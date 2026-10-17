@@ -257,3 +257,28 @@ export const matchLineupSnapshotSchema = z.object({
   players: z.array(matchLineupPlayerSchema),
 });
 export type MatchLineupSnapshot = z.infer<typeof matchLineupSnapshotSchema>;
+
+// ---------------------------------------------------------------------------
+// Match Lineup Views & Workflow (M09-T03)
+// ---------------------------------------------------------------------------
+
+export const putMatchLineupSchema = submitMatchLineupSchema;
+export type PutMatchLineupInput = SubmitMatchLineupInput;
+
+export const matchTeamLineupViewSchema = z.object({
+  teamId: z.string().uuid(),
+  current: matchLineupSnapshotSchema.nullable(),
+  lineup: matchLineupSnapshotSchema.nullable().optional(),
+  history: z.array(matchLineupSnapshotSchema).optional(),
+});
+export type MatchTeamLineupView = z.infer<typeof matchTeamLineupViewSchema>;
+
+export const matchLineupsResponseSchema = z.object({
+  matchId: z.string().uuid(),
+  homeTeamId: z.string().uuid(),
+  awayTeamId: z.string().uuid(),
+  homeTeam: matchTeamLineupViewSchema,
+  awayTeam: matchTeamLineupViewSchema,
+  lineups: z.array(matchTeamLineupViewSchema),
+});
+export type MatchLineupsResponse = z.infer<typeof matchLineupsResponseSchema>;

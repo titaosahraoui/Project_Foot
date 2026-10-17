@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   formatMatchAlgiersLabels,
   matchDetailSchema,
+  matchLineupsResponseSchema,
   matchParticipantRoleSchema,
   matchParticipantSchema,
   matchStatusSchema,
   matchSummarySchema,
+  matchTeamLineupViewSchema,
   scheduleMatchFromBookingSchema,
   scheduledMatchSummarySchema,
 } from "./match";
@@ -203,5 +205,66 @@ describe("match schemas", () => {
     expect(parsedDetail.participants).toHaveLength(1);
     expect(parsedDetail.viewerActions.canSubmitLineup).toBe(true);
     expect(parsedDetail.pitchOwner.displayName).toBe("Stadium Owner");
+  });
+
+  it("validates matchTeamLineupViewSchema and matchLineupsResponseSchema with hidden and visible history", () => {
+    const samplePlayer = {
+      id: "33333333-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      snapshotId: "44444444-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      userId: "55555555-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      displayName: "Youcef Atal",
+      avatarUrl: null,
+      primaryPosition: "DEF",
+      positionCode: "RB",
+      sortOrder: 1,
+    };
+
+    const snapshotV1 = {
+      id: "44444444-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      matchId: "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      teamId: "c1c1c1c1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      formationCode: "1-2-1",
+      submittedById: "e1e1e1e1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      submittedAt: "2026-10-10T12:00:00.000Z",
+      version: 1,
+      isCurrent: true,
+      replacedAt: null,
+      replacedById: null,
+      replacementReason: null,
+      players: [samplePlayer],
+    };
+
+    // Owning captain view (includes history)
+    const homeView = matchTeamLineupViewSchema.parse({
+      teamId: "c1c1c1c1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      current: snapshotV1,
+      lineup: snapshotV1,
+      history: [snapshotV1],
+    });
+    expect(homeView.current?.version).toBe(1);
+    expect(homeView.history).toHaveLength(1);
+
+    // Other viewer view (history hidden / undefined)
+    const awayView = matchTeamLineupViewSchema.parse({
+      teamId: "d1d1d1d1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      current: null,
+      lineup: null,
+    });
+    expect(awayView.current).toBeNull();
+    expect(awayView.history).toBeUndefined();
+
+    // Full response
+    const fullResponse = matchLineupsResponseSchema.parse({
+      matchId: "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      homeTeamId: "c1c1c1c1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      awayTeamId: "d1d1d1d1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+      homeTeam: homeView,
+      awayTeam: awayView,
+      lineups: [homeView, awayView],
+    });
+
+    expect(fullResponse.matchId).toBe("a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5");
+    expect(fullResponse.homeTeam.history).toHaveLength(1);
+    expect(fullResponse.awayTeam.history).toBeUndefined();
   });
 });

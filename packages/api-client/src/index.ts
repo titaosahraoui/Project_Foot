@@ -23,6 +23,8 @@ import type {
   MatchChallengeDetail,
   MatchChallengesQuery,
   MatchDetail,
+  MatchLineupSnapshot,
+  MatchLineupsResponse,
   PaginatedBookings,
   PaginatedMatchChallenges,
   PaginatedMatches,
@@ -33,10 +35,13 @@ import type {
   PitchBlock,
   PitchDetail,
   PitchQuery,
+  PutMatchLineupInput,
   RegisterInput,
+  ReplaceMatchLineupInput,
   ScheduledMatchSummary,
   SetPitchAvailabilityRulesInput,
   SetTeamLineupInput,
+  SubmitMatchLineupInput,
   TeamAvailability,
   TeamDetail,
   TeamLineup,
@@ -206,6 +211,22 @@ export interface ApiClient {
   getOwnerMatches(query?: ListMatchesQuery): Promise<PaginatedMatches>;
   getMatch(id: string): Promise<MatchDetail>;
   getMatchByBooking(bookingId: string): Promise<ScheduledMatchSummary | MatchDetail>;
+  getMatchLineups(id: string): Promise<MatchLineupsResponse>;
+  putMatchLineup(
+    id: string,
+    teamId: string,
+    input: PutMatchLineupInput,
+  ): Promise<MatchLineupSnapshot>;
+  submitMatchLineup(
+    id: string,
+    teamId: string,
+    input: SubmitMatchLineupInput,
+  ): Promise<MatchLineupSnapshot>;
+  replaceMatchLineup(
+    id: string,
+    teamId: string,
+    input: ReplaceMatchLineupInput,
+  ): Promise<MatchLineupSnapshot>;
 }
 
 
@@ -540,5 +561,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     getMatch: (id) => request<MatchDetail>(`/api/v1/matches/${id}`),
     getMatchByBooking: (bookingId) =>
       request<ScheduledMatchSummary | MatchDetail>(`/api/v1/matches/by-booking/${bookingId}`),
+    getMatchLineups: (id) => request<MatchLineupsResponse>(`/api/v1/matches/${id}/lineups`),
+    putMatchLineup: (id, teamId, input) =>
+      put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}`, input),
+    submitMatchLineup: (id, teamId, input) =>
+      put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}`, input),
+    replaceMatchLineup: (id, teamId, input) =>
+      put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}?replace=true`, {
+        ...input,
+        replace: true,
+      }),
   };
 }

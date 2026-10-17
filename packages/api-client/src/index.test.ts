@@ -248,4 +248,74 @@ describe("ApiClient - Matches methods", () => {
     expect(capturedUrl).toBe("https://api.test/api/v1/matches/by-booking/b-789");
     expect(res.id).toBe("m-123");
   });
+
+  it("getMatchLineups sends GET to /api/v1/matches/:id/lineups", async () => {
+    let capturedUrl = "";
+
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      capturedUrl = String(url);
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ matchId: "m-123", lineups: [] }),
+      } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test" });
+    const res = await client.getMatchLineups("m-123");
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-123/lineups");
+    expect(res.matchId).toBe("m-123");
+  });
+
+  it("putMatchLineup sends PUT to /api/v1/matches/:id/lineups/:teamId", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ id: "snap-1", version: 1 }),
+      } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test" });
+    const res = await client.putMatchLineup("m-123", "t-456", {
+      formationCode: "1-2-1",
+      slots: [{ userId: "u-1", positionCode: "GK", sortOrder: 0 }],
+    });
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-123/lineups/t-456");
+    expect(capturedInit?.method).toBe("PUT");
+    expect(res.version).toBe(1);
+  });
+
+  it("replaceMatchLineup sends PUT to /api/v1/matches/:id/lineups/:teamId?replace=true", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ id: "snap-2", version: 2 }),
+      } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test" });
+    const res = await client.replaceMatchLineup("m-123", "t-456", {
+      formationCode: "1-2-1",
+      slots: [{ userId: "u-1", positionCode: "GK", sortOrder: 0 }],
+      reason: "Tactical change",
+    });
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-123/lineups/t-456?replace=true");
+    expect(capturedInit?.method).toBe("PUT");
+    const parsedBody = JSON.parse(String(capturedInit?.body));
+    expect(parsedBody.replace).toBe(true);
+    expect(parsedBody.reason).toBe("Tactical change");
+    expect(res.version).toBe(2);
+  });
 });
