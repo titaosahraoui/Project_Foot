@@ -66,6 +66,29 @@ export function PlayScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Upcoming Fixtures Entry Point */}
+        <Card style={styles.matchmakingBannerCard}>
+          <View style={styles.matchmakingBannerLeft}>
+            <View style={styles.matchmakingIconWrap}>
+              <Icon name="trophy" size={20} color={colors.primaryContainer} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text variant="titleS" color={colors.primary}>
+                UPCOMING FIXTURES
+              </Text>
+              <Text variant="caption" color={colors.onSurfaceVariant}>
+                View confirmed fixtures, pitch logistics, and squad lineups.
+              </Text>
+            </View>
+          </View>
+          <Button
+            label="View Scheduled Fixtures"
+            size="sm"
+            onPress={() => navigation.navigate("UpcomingMatches")}
+            style={{ marginTop: 8 }}
+          />
+        </Card>
+
         {/* Looking For Match / Availability Entry Point */}
         <Card style={styles.matchmakingBannerCard}>
           <View style={styles.matchmakingBannerLeft}>
@@ -84,6 +107,7 @@ export function PlayScreen() {
           <Button
             label="Squad Availability & Windows"
             size="sm"
+            variant="secondary"
             onPress={() => navigation.navigate("LookingForMatchList")}
             style={{ marginTop: 8 }}
           />
@@ -140,271 +164,269 @@ export function PlayScreen() {
                 activeOpacity={0.7}
               >
                 <Text
-                  style={[
-                    styles.chipText,
-                    selectedFormat === f && { color: colors.primaryContainer, fontWeight: "700" },
-                  ]}
+                  variant="labelSm"
+                  color={selectedFormat === f ? colors.primaryContainer : colors.onSurfaceVariant}
+                  style={selectedFormat === f ? styles.chipTextActive : undefined}
                 >
-                  {f}
+                  {f.toUpperCase()}
                 </Text>
               </TouchableOpacity>
             ))}
           </View>
 
-          {/* Date selector & Elo range */}
-          <View style={styles.dateAndEloRow}>
-            <View style={styles.dateSelector}>
-              {DATES.map((d) => (
-                <TouchableOpacity
-                  key={d}
-                  style={[styles.ghostDateChip, selectedDate === d && styles.ghostDateChipActive]}
-                  onPress={() => setSelectedDate(d)}
-                  activeOpacity={0.7}
+          {/* Date selector */}
+          <View style={styles.chipRow}>
+            {DATES.map((d) => (
+              <TouchableOpacity
+                key={d}
+                style={[styles.ghostChip, selectedDate === d && styles.ghostChipActive]}
+                onPress={() => setSelectedDate(d)}
+                activeOpacity={0.7}
+              >
+                <Text
+                  variant="labelSm"
+                  color={selectedDate === d ? colors.primaryContainer : colors.onSurfaceVariant}
+                  style={selectedDate === d ? styles.chipTextActive : undefined}
                 >
-                  <Text
-                    style={[
-                      styles.dateChipText,
-                      selectedDate === d && { color: colors.primary, fontWeight: "600" },
-                    ]}
-                  >
-                    {d}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <View style={styles.eloRangeBox}>
-              <Text variant="labelXs" color={colors.onSurfaceVariant}>
-                ELO:
-              </Text>
-              <Text style={styles.eloRangeText}>1200 - 1400</Text>
-            </View>
+                  {d.toUpperCase()}
+                </Text>
+              </TouchableOpacity>
+            ))}
           </View>
         </Card>
 
-        {/* Tab switcher: Matches vs Pitches */}
-        <View style={styles.tabSwitcher}>
+        {/* Discovery Tab Navigation: Matches vs Pitches */}
+        <View style={styles.segmentContainer}>
           <TouchableOpacity
-            style={[styles.tabButton, activeTab === "matches" && styles.tabButtonActive]}
+            style={[styles.segmentBtn, activeTab === "matches" && styles.segmentBtnActive]}
+            activeOpacity={0.8}
             onPress={() => setActiveTab("matches")}
-            activeOpacity={0.7}
           >
+            <Icon
+              name="zap"
+              size={16}
+              color={activeTab === "matches" ? colors.onPrimary : colors.onSurfaceVariant}
+            />
             <Text
-              style={[
-                styles.tabButtonText,
-                activeTab === "matches" && { color: colors.primaryContainer, fontWeight: "700" },
-              ]}
+              variant="labelSm"
+              color={activeTab === "matches" ? colors.onPrimary : colors.onSurfaceVariant}
+              style={{ fontWeight: "700" }}
             >
-              RECOMMENDED MATCHES
+              Opponents
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            style={[styles.tabButton, activeTab === "pitches" && styles.tabButtonActive]}
+            style={[styles.segmentBtn, activeTab === "pitches" && styles.segmentBtnActive]}
+            activeOpacity={0.8}
             onPress={() => setActiveTab("pitches")}
-            activeOpacity={0.7}
           >
+            <Icon
+              name="map-pin"
+              size={16}
+              color={activeTab === "pitches" ? colors.onPrimary : colors.onSurfaceVariant}
+            />
             <Text
-              style={[
-                styles.tabButtonText,
-                activeTab === "pitches" && { color: colors.primaryContainer, fontWeight: "700" },
-              ]}
+              variant="labelSm"
+              color={activeTab === "pitches" ? colors.onPrimary : colors.onSurfaceVariant}
+              style={{ fontWeight: "700" }}
             >
-              PITCHES & SLOTS
+              Pitches ({pitches?.length ?? 0})
             </Text>
           </TouchableOpacity>
         </View>
 
-        {activeTab === "matches" ? (
-          <View style={styles.matchList}>
-            {/* Match 1: FC HYDRA (Elite Match) */}
-            <Card elite glow padded style={styles.matchChallengeCard}>
-              <View style={styles.matchHeaderRow}>
-                <View>
-                  <Text variant="headlineMd" color={colors.primary}>
-                    FC HYDRA
-                  </Text>
-                  <Text variant="labelSm" color={colors.secondaryFixed}>
-                    ELITE MATCH
-                  </Text>
-                </View>
-                <Badge label="OPEN CHALLENGE" tone="win" />
-              </View>
-
-              <View style={styles.matchQualityRow}>
-                <View style={styles.qualityLeft}>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    MATCH QUALITY
-                  </Text>
-                  <TrustSignalRing percentage={96} size={42} color={colors.primaryContainer} />
-                </View>
-                <View style={styles.qualityRight}>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    AVG ELO
-                  </Text>
-                  <Text variant="statsXl" color={colors.primaryContainer}>
-                    1385
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.matchFooterRow}>
-                <View style={styles.metaRow}>
-                  <View style={styles.metaItem}>
-                    <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
-                    <Text variant="labelSm" color={colors.onSurface}>
-                      2.0 km
-                    </Text>
-                  </View>
-                  <View style={styles.metaItem}>
-                    <Icon name="shield" color={colors.secondaryFixed} size={14} />
-                    <Text variant="labelSm" color={colors.secondaryFixed}>
-                      100% REP
-                    </Text>
-                  </View>
-                </View>
-                <Button label="CHALLENGE" size="sm" style={{ width: 120 }} />
-              </View>
-            </Card>
-
-            {/* Match 2: ALGIERS SHARKS (Silver Tier Border) */}
-            <Card tierBorderColor="#C0C0C0" padded style={styles.matchChallengeCard}>
-              <View style={styles.matchHeaderRow}>
-                <View>
-                  <Text variant="headlineMd" color={colors.primary}>
-                    ALGIERS SHARKS
-                  </Text>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    HIGH SKILL MATCH
-                  </Text>
-                </View>
-                <Badge label="7V7 ONLY" tone="neutral" />
-              </View>
-
-              <View style={styles.matchQualityRow}>
-                <View style={styles.qualityLeft}>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    MATCH QUALITY
-                  </Text>
-                  <TrustSignalRing percentage={89} size={42} color={colors.secondaryFixedDim} />
-                </View>
-                <View style={styles.qualityRight}>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    AVG ELO
-                  </Text>
-                  <Text variant="statsXl" color={colors.secondaryFixedDim}>
-                    1290
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.matchFooterRow}>
-                <View style={styles.metaRow}>
-                  <View style={styles.metaItem}>
-                    <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
-                    <Text variant="labelSm" color={colors.onSurface}>
-                      4.0 km
-                    </Text>
-                  </View>
-                  <View style={styles.metaItem}>
-                    <Icon name="shield" color={colors.outline} size={14} />
-                    <Text variant="labelSm" color={colors.onSurface}>
-                      92% REP
-                    </Text>
-                  </View>
-                </View>
-                <Button label="CHALLENGE" variant="secondary" size="sm" style={{ width: 120 }} />
-              </View>
-            </Card>
-          </View>
-        ) : (
+        {activeTab === "pitches" ? (
           <View style={styles.pitchesContainer}>
             {isLoading ? (
-              <View style={styles.pitchesLoading}>
-                <ActivityIndicator size="large" color={colors.primaryContainer} />
-                <Text
-                  variant="caption"
-                  color={colors.textSecondary}
-                  style={{ marginTop: 8 }}
-                  allowFontScaling={true}
-                >
-                  Loading available pitches...
-                </Text>
-              </View>
-            ) : !pitches || pitches.length === 0 ? (
-              <Card style={styles.emptyPitchesCard}>
-                <Icon name="search" size={28} color={colors.outline} />
-                <Text
-                  variant="titleS"
-                  color={colors.primary}
-                  style={{ marginTop: 8 }}
-                  allowFontScaling={true}
-                >
-                  No Pitches Found
-                </Text>
-                <Text
-                  variant="caption"
-                  color={colors.textSecondary}
-                  style={{ textAlign: "center", marginTop: 4 }}
-                  allowFontScaling={true}
-                >
-                  No football pitches are currently listed in this area.
-                </Text>
-              </Card>
+              <ActivityIndicator
+                size="large"
+                color={colors.primaryContainer}
+                style={{ marginVertical: 32 }}
+              />
             ) : (
-              pitches.map((p) => (
+              pitches?.map((pitch) => (
                 <PitchCard
-                  key={p.id}
-                  pitch={p}
-                  userLat={user?.lat}
-                  userLng={user?.lng}
-                  onPress={() => setSelectedPitch(p)}
+                  key={pitch.id}
+                  pitch={pitch}
+                  onPress={() => setSelectedPitch(pitch)}
                 />
               ))
             )}
           </View>
+        ) : (
+          /* Match Discovery List */
+          <View style={styles.oppList}>
+            {/* Match Opportunity 1: Bab El Oued Warriors */}
+            <Card style={styles.oppCard}>
+              <View style={styles.oppCardHeader}>
+                <View style={styles.oppEmblem}>
+                  <Text style={styles.oppEmblemText}>BW</Text>
+                </View>
+                <View style={styles.oppInfo}>
+                  <Text variant="titleS" color={colors.primary}>
+                    BAB EL OUED WARRIORS
+                  </Text>
+                  <Text variant="caption" color={colors.onSurfaceVariant}>
+                    #3 BAB EL OUED · 12.1 KM
+                  </Text>
+                </View>
+                <TrustSignalRing size={36} percentage={88} />
+              </View>
+
+              <View style={styles.oppDetails}>
+                <View style={styles.oppDetailRow}>
+                  <Icon name="calendar" color={colors.primaryContainer} size={14} />
+                  <Text variant="caption" color={colors.onSurface}>
+                    CE SOIR 22:00 – 23:00 (1H)
+                  </Text>
+                </View>
+                <View style={styles.oppDetailRow}>
+                  <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
+                  <Text variant="caption" color={colors.onSurfaceVariant}>
+                    STADE HYDRA (TERRAIN SYNTHÉTIQUE)
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.oppFooter}>
+                <Badge label="1410 ELO" tone="neutral" />
+                <Badge label="7V7" tone="win" />
+                <Button
+                  label="CHALLENGE"
+                  size="sm"
+                  glow
+                  onPress={() => navigation.navigate("LookingForMatchList")}
+                  style={styles.challengeBtn}
+                />
+              </View>
+            </Card>
+
+            {/* Match Opportunity 2: Alger Centre FC */}
+            <Card style={styles.oppCard}>
+              <View style={styles.oppCardHeader}>
+                <View style={[styles.oppEmblem, { borderColor: colors.secondaryContainer }]}>
+                  <Text style={[styles.oppEmblemText, { color: colors.secondaryContainer }]}>
+                    AC
+                  </Text>
+                </View>
+                <View style={styles.oppInfo}>
+                  <Text variant="titleS" color={colors.primary}>
+                    ALGER CENTRE FC
+                  </Text>
+                  <Text variant="caption" color={colors.onSurfaceVariant}>
+                    #5 ALGER CENTRAL · 4.2 KM
+                  </Text>
+                </View>
+                <TrustSignalRing size={36} percentage={94} />
+              </View>
+
+              <View style={styles.oppDetails}>
+                <View style={styles.oppDetailRow}>
+                  <Icon name="calendar" color={colors.primaryContainer} size={14} />
+                  <Text variant="caption" color={colors.onSurface}>
+                    DEMAIN 20:00 – 21:30 (1H30)
+                  </Text>
+                </View>
+                <View style={styles.oppDetailRow}>
+                  <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
+                  <Text variant="caption" color={colors.onSurfaceVariant}>
+                    ARENA HUB (DELY IBRAHIM)
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.oppFooter}>
+                <Badge label="1380 ELO" tone="neutral" />
+                <Badge label="5V5" tone="win" />
+                <Button
+                  label="CHALLENGE"
+                  size="sm"
+                  glow
+                  onPress={() => navigation.navigate("LookingForMatchList")}
+                  style={styles.challengeBtn}
+                />
+              </View>
+            </Card>
+          </View>
         )}
 
-        {/* Pitch Detail & Exact Inventory Modal */}
-        <PitchDetailModal
-          pitch={selectedPitch}
-          visible={!!selectedPitch}
-          onClose={() => setSelectedPitch(null)}
-          userLat={user?.lat}
-          userLng={user?.lng}
-        />
-
-        <View style={{ height: 80 }} />
+        <View style={{ height: 24 }} />
       </ScrollView>
+
+      {/* Pitch Detail Modal for pitch preview */}
+      <PitchDetailModal
+        pitch={selectedPitch}
+        visible={!!selectedPitch}
+        onClose={() => setSelectedPitch(null)}
+      />
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bgBase },
+  safe: {
+    flex: 1,
+    backgroundColor: colors.bgBase,
+  },
   headerBar: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 12,
-    backgroundColor: colors.layer0,
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
+    borderBottomColor: colors.borderSubtle,
   },
   headerTitle: {
-    letterSpacing: -0.5,
+    fontFamily: fontFamily.display,
+    fontSize: 22,
+    letterSpacing: 1,
   },
   headerIconBtn: {
-    padding: 8,
+    padding: spacing.xs,
   },
   scrollContent: {
-    padding: spacing.sm,
+    padding: spacing.md,
     gap: spacing.md,
+  },
+  matchmakingBannerCard: {
+    padding: spacing.md,
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  matchmakingBannerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  matchmakingIconWrap: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  challengeInboxCard: {
+    padding: spacing.md,
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  challengeInboxActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
+  challengeInboxAction: {
+    flex: 1,
   },
   filterCard: {
     gap: spacing.sm,
-    padding: 12,
+    padding: spacing.md,
   },
   filterHeader: {
     flexDirection: "row",
@@ -420,191 +442,109 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 4,
-    backgroundColor: colors.surfaceContainer,
+    backgroundColor: colors.surfaceContainerHighest,
     paddingHorizontal: 8,
     paddingVertical: 3,
     borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
   },
   distanceText: {
     fontFamily: fontFamily.stats,
-    fontSize: 11,
-    color: colors.onSurface,
+    fontSize: 10,
+    color: colors.primaryContainer,
+    fontWeight: "700",
   },
   chipRow: {
     flexDirection: "row",
-    gap: 8,
+    gap: spacing.xs,
   },
   ghostChip: {
-    flex: 1,
-    alignItems: "center",
+    paddingHorizontal: 12,
     paddingVertical: 6,
-    borderRadius: radii.default,
+    borderRadius: radii.sm,
     borderWidth: 1,
-    borderColor: colors.outline,
-    backgroundColor: "transparent",
+    borderColor: colors.borderSubtle,
+    backgroundColor: colors.surfaceContainerLowest,
   },
   ghostChipActive: {
     borderColor: colors.primaryContainer,
-    backgroundColor: "rgba(195, 244, 0, 0.08)",
+    backgroundColor: "rgba(195, 244, 0, 0.1)",
   },
-  chipText: {
-    fontFamily: fontFamily.label,
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-    textTransform: "uppercase",
+  chipTextActive: {
+    fontWeight: "700",
   },
-  dateAndEloRow: {
+  segmentContainer: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    gap: 8,
-  },
-  dateSelector: {
-    flexDirection: "row",
-    flex: 1,
-    gap: 4,
-  },
-  ghostDateChip: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.default,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  ghostDateChipActive: {
-    borderColor: colors.outline,
     backgroundColor: colors.surfaceContainerHigh,
-  },
-  dateChipText: {
-    fontFamily: fontFamily.body,
-    fontSize: 11,
-    color: colors.onSurfaceVariant,
-  },
-  eloRangeBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: colors.layer0,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.05)",
-  },
-  eloRangeText: {
-    fontFamily: fontFamily.stats,
-    fontSize: 11,
-    color: colors.primaryContainer,
-  },
-  tabSwitcher: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  tabButton: {
-    flex: 1,
-    alignItems: "center",
-    paddingVertical: 10,
-    borderRadius: radii.default,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-  },
-  tabButtonActive: {
-    borderColor: colors.primaryContainer,
-    backgroundColor: colors.surfaceContainerHigh,
-  },
-  tabButtonText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 13,
-    color: colors.onSurfaceVariant,
-    letterSpacing: 0.4,
-  },
-  matchList: {
-    gap: spacing.md,
-  },
-  matchChallengeCard: {
-    gap: spacing.sm,
-  },
-  matchHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-  },
-  matchQualityRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-  },
-  qualityLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  qualityRight: {
-    alignItems: "flex-end",
-  },
-  matchFooterRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingTop: 4,
-  },
-  metaRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  metaItem: {
-    flexDirection: "row",
-    alignItems: "center",
+    padding: 4,
+    borderRadius: radii.md,
     gap: 4,
   },
-  pitchesContainer: {
-    gap: spacing.sm,
-  },
-  pitchesLoading: {
-    paddingVertical: spacing.xl,
-    alignItems: "center",
-  },
-  emptyPitchesCard: {
-    padding: spacing.xl,
-    alignItems: "center",
-  },
-  matchmakingBannerCard: {
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: "rgba(195, 244, 0, 0.25)",
-    padding: spacing.sm,
-    gap: spacing.xs,
-  },
-  challengeInboxCard: {
-    gap: spacing.sm,
-    backgroundColor: colors.surfaceContainer,
-  },
-  challengeInboxActions: {
-    flexDirection: "row",
-    gap: spacing.sm,
-  },
-  challengeInboxAction: {
+  segmentBtn: {
     flex: 1,
-  },
-  matchmakingBannerLeft: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  matchmakingIconWrap: {
-    width: 38,
-    height: 38,
-    borderRadius: radii.sm,
-    backgroundColor: "rgba(195, 244, 0, 0.12)",
     alignItems: "center",
     justifyContent: "center",
+    gap: 8,
+    paddingVertical: 8,
+    borderRadius: radii.sm,
+  },
+  segmentBtnActive: {
+    backgroundColor: colors.primaryContainer,
+  },
+  pitchesContainer: {
+    gap: spacing.md,
+  },
+  oppList: {
+    gap: spacing.md,
+  },
+  oppCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  oppCardHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  oppEmblem: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderWidth: 1.5,
+    borderColor: colors.primaryContainer,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  oppEmblemText: {
+    fontFamily: fontFamily.display,
+    fontSize: 15,
+    color: colors.primaryContainer,
+  },
+  oppInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  oppDetails: {
+    gap: 4,
+    backgroundColor: colors.surfaceContainerLowest,
+    padding: spacing.sm,
+    borderRadius: radii.sm,
+  },
+  oppDetailRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  oppFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    paddingTop: spacing.xs,
+  },
+  challengeBtn: {
+    marginLeft: "auto",
   },
 });

@@ -1,7 +1,8 @@
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
+import type { PaginatedMatches } from "@footconnect/shared";
 import { colors, spacing, radii } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
@@ -21,6 +22,17 @@ export function HomeScreen() {
   const { user } = useAuth();
   const nav = useNavigation<any>();
   const { data: teams } = useQuery({ queryKey: ["myTeams"], queryFn: () => api.getMyTeams() });
+
+  // Query next real upcoming fixture
+  const {
+    data: upcomingMatchesData,
+    isLoading: isLoadingMatches,
+  } = useQuery<PaginatedMatches>({
+    queryKey: ["my-matches", "upcoming", "next"],
+    queryFn: () => api.getMyMatches({ page: 1, pageSize: 1, state: "upcoming" }),
+  });
+
+  const nextMatch = upcomingMatchesData?.items?.[0] ?? null;
 
   const activeTeam = teams && teams.length > 0 ? teams[0] : null;
   const firstName = user?.displayName ? user.displayName.toUpperCase() : "YACINE";
@@ -62,10 +74,8 @@ export function HomeScreen() {
           </View>
 
           <View style={styles.teamCardBottom}>
-            <View>
-              <Text variant="labelSm" color={colors.onSurfaceVariant} style={{ marginBottom: 2 }}>
-                TEAM ELO
-              </Text>
+            {/* Horizontal Elo Indicator */}
+            <View style={styles.eloContainer}>
               <EloStat
                 elo={activeTeam?.skillRating ?? 1316}
                 delta={24}
@@ -84,55 +94,122 @@ export function HomeScreen() {
           </View>
         </Card>
 
-        {/* Next Match Card */}
-        <Card style={styles.matchCard}>
-          <View style={styles.matchCardHeader}>
-            <View style={styles.matchBadgeRow}>
-              <Icon name="trophy" color={colors.primaryContainer} size={16} />
-              <Text variant="labelSm" color={colors.primary} style={{ fontWeight: "700" }}>
-                NEXT MATCH
-              </Text>
-            </View>
-            <Badge label="TONIGHT 21:00" tone="win" />
-          </View>
+        {/* Next Match Card Section */}
+        {isLoadingMatches ? (
+          <Card style={styles.matchCard}>
+            <ActivityIndicator size="small" color={colors.primaryContainer} />
+            <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 6 }}>
+              Checking upcoming fixtures...
+            </Text>
+          </Card>
+        ) : nextMatch ? (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() =>
+              nav.navigate("Play", {
+                screen: "MatchDetail",
+                params: { matchId: nextMatch.id },
+              })
+            }
+          >
+            <Card style={styles.matchCard}>
+              <View style={styles.matchCardHeader}>
+                <View style={styles.matchBadgeRow}>
+                  <Icon name="trophy" color={colors.primaryContainer} size={16} />
+                  <Text variant="labelSm" color={colors.primary} style={{ fontWeight: "700" }}>
+                    NEXT FIXTURE
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() =>
+                    nav.navigate("Play", { screen: "UpcomingMatches" })
+                  }
+                  style={styles.viewAllBtn}
+                >
+                  <Text style={styles.viewAllText}>ALL FIXTURES →</Text>
+                </TouchableOpacity>
+              </View>
 
-          <View style={styles.matchVersusRow}>
-            {/* Team 1 */}
-            <View style={styles.versusTeam}>
-              <View style={styles.teamEmblem}>
-                <Text style={styles.teamEmblemText}>
-                  {activeTeam ? activeTeam.name.slice(0, 2).toUpperCase() : "EK"}
+              <View style={styles.matchVersusRow}>
+                {/* Home Team */}
+                <View style={styles.versusTeam}>
+                  <View style={styles.teamEmblem}>
+                    <Text style={styles.teamEmblemText}>
+                      {nextMatch.homeTeam.name.slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text variant="labelSm" color={colors.onSurface} numberOfLines={1}>
+                    {nextMatch.homeTeam.name.toUpperCase()}
+                  </Text>
+                  <Text variant="caption" color={colors.onSurfaceVariant}>
+                    ELO: {nextMatch.homeTeam.elo}
+                  </Text>
+                </View>
+
+                {/* VS & Kickoff */}
+                <View style={styles.vsBadge}>
+                  <Text style={styles.vsText}>VS</Text>
+                  <Text style={styles.vsKickoffText}>{nextMatch.algiersKickoffLabel}</Text>
+                </View>
+
+                {/* Away Team */}
+                <View style={styles.versusTeam}>
+                  <View style={[styles.teamEmblem, { borderColor: colors.secondaryContainer }]}>
+                    <Text style={[styles.teamEmblemText, { color: colors.secondaryContainer }]}>
+                      {nextMatch.awayTeam.name.slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <Text variant="labelSm" color={colors.onSurface} numberOfLines={1}>
+                    {nextMatch.awayTeam.name.toUpperCase()}
+                  </Text>
+                  <Text variant="caption" color={colors.onSurfaceVariant}>
+                    ELO: {nextMatch.awayTeam.elo}
+                  </Text>
+                </View>
+              </View>
+
+              {/* Location pill */}
+              <View style={styles.locationPill}>
+                <Icon name="map-pin" color={colors.onSurfaceVariant} size={15} />
+                <Text variant="labelSm" color={colors.onSurfaceVariant} numberOfLines={1}>
+                  {nextMatch.pitch.name.toUpperCase()} <Text color={colors.onSurface}>({nextMatch.pitch.city.toUpperCase()})</Text>
                 </Text>
               </View>
-              <Text variant="labelSm" color={colors.onSurface} numberOfLines={1}>
-                {activeTeam ? activeTeam.name.toUpperCase() : "EL KHELIJ"}
+            </Card>
+          </TouchableOpacity>
+        ) : (
+          /* Empty Next Match State */
+          <Card style={styles.emptyMatchCard}>
+            <View style={styles.emptyMatchHeader}>
+              <Icon name="calendar" color={colors.primaryContainer} size={18} />
+              <Text variant="labelSm" color={colors.primary} style={{ fontWeight: "700" }}>
+                NO UPCOMING FIXTURES
               </Text>
             </View>
-
-            {/* VS */}
-            <View style={styles.vsBadge}>
-              <Text style={styles.vsText}>VS</Text>
-            </View>
-
-            {/* Team 2 */}
-            <View style={styles.versusTeam}>
-              <View style={[styles.teamEmblem, { borderColor: colors.danger }]}>
-                <Text style={[styles.teamEmblemText, { color: colors.danger }]}>HL</Text>
-              </View>
-              <Text variant="labelSm" color={colors.onSurface} numberOfLines={1}>
-                HYDRA LIONS
-              </Text>
-            </View>
-          </View>
-
-          {/* Location pill */}
-          <View style={styles.locationPill}>
-            <Icon name="map-pin" color={colors.onSurfaceVariant} size={15} />
-            <Text variant="labelSm" color={colors.onSurfaceVariant}>
-              ARENA HUB <Text color={colors.onSurface}>(DELY IBRAHIM)</Text>
+            <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
+              Your squad has no scheduled matches yet. Challenge an opponent or set pitch availability!
             </Text>
-          </View>
-        </Card>
+            <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
+              <TouchableOpacity
+                style={styles.findMatchBtn}
+                onPress={() => nav.navigate("Play")}
+                activeOpacity={0.8}
+              >
+                <Icon name="zap" size={14} color={colors.onPrimary} />
+                <Text style={styles.findMatchBtnText}>FIND OPPONENT</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.allFixturesBtn}
+                onPress={() => nav.navigate("Play", { screen: "UpcomingMatches" })}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.allFixturesBtnText}>VIEW FIXTURES</Text>
+              </TouchableOpacity>
+            </View>
+          </Card>
+        )}
 
         {/* Primary CTA */}
         <Button
@@ -158,61 +235,63 @@ export function HomeScreen() {
           activeOpacity={0.8}
           onPress={() => nav.navigate("Play")}
         >
-          <Card style={styles.opponentCard}>
-            <View style={styles.opponentLeft}>
-              <View style={styles.opponentAvatar}>
-                <Text style={styles.opponentAvatarText}>KK</Text>
+          <Card style={styles.oppCard}>
+            <View style={styles.oppCardHeader}>
+              <View style={styles.oppEmblem}>
+                <Text style={styles.oppEmblemText}>KK</Text>
               </View>
-              <View>
-                <Text variant="labelSm" color={colors.primary} style={{ fontWeight: "700" }}>
+              <View style={styles.oppInfo}>
+                <Text variant="titleS" color={colors.primary}>
                   KOUBA KNIGHTS
                 </Text>
-                <View style={styles.opponentStatsRow}>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    ELO: 1290
-                  </Text>
-                  <View style={styles.dotSeparator} />
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    4.2 km
-                  </Text>
-                </View>
+                <Text variant="caption" color={colors.onSurfaceVariant}>
+                  #8 KOUBA · 8.4 KM
+                </Text>
               </View>
+              <TrustSignalRing size={36} percentage={92} />
             </View>
-            <TrustSignalRing percentage={94} size={38} color={colors.secondaryContainer} />
+            <View style={styles.oppFooter}>
+              <Badge label="1340 ELO" tone="neutral" />
+              <Badge label="5V5 & 7V7" tone="win" />
+              <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
+                3 SLOTS DISPO
+              </Text>
+            </View>
           </Card>
         </TouchableOpacity>
 
-        {/* Opponent 2: BEO United */}
+        {/* Opponent 2: Bab El Oued Warriors */}
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => nav.navigate("Play")}
         >
-          <Card style={styles.opponentCard}>
-            <View style={styles.opponentLeft}>
-              <View style={[styles.opponentAvatar, { borderColor: "#CD7F32" }]}>
-                <Text style={[styles.opponentAvatarText, { color: "#CD7F32" }]}>BU</Text>
+          <Card style={styles.oppCard}>
+            <View style={styles.oppCardHeader}>
+              <View style={[styles.oppEmblem, { borderColor: colors.secondaryContainer }]}>
+                <Text style={[styles.oppEmblemText, { color: colors.secondaryContainer }]}>BW</Text>
               </View>
-              <View>
-                <Text variant="labelSm" color={colors.primary} style={{ fontWeight: "700" }}>
-                  BEO UNITED
+              <View style={styles.oppInfo}>
+                <Text variant="titleS" color={colors.primary}>
+                  BAB EL OUED WARRIORS
                 </Text>
-                <View style={styles.opponentStatsRow}>
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    ELO: 1350
-                  </Text>
-                  <View style={styles.dotSeparator} />
-                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                    6.1 km
-                  </Text>
-                </View>
+                <Text variant="caption" color={colors.onSurfaceVariant}>
+                  #3 BAB EL OUED · 12.1 KM
+                </Text>
               </View>
+              <TrustSignalRing size={36} percentage={88} />
             </View>
-            <TrustSignalRing percentage={88} size={38} color={colors.primaryContainer} />
+            <View style={styles.oppFooter}>
+              <Badge label="1410 ELO" tone="neutral" />
+              <Badge label="7V7 ONLY" tone="win" />
+              <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
+                CE SOIR 22:00
+              </Text>
+            </View>
           </Card>
         </TouchableOpacity>
 
-        {/* Bottom spacer for tab bar */}
-        <View style={{ height: 80 }} />
+        {/* Spacing at bottom for tab bar */}
+        <View style={{ height: 24 }} />
       </ScrollView>
     </SafeAreaView>
   );
@@ -225,42 +304,39 @@ const styles = StyleSheet.create({
   },
   headerBar: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 12,
-    backgroundColor: colors.layer0,
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
     borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
+    borderBottomColor: colors.borderSubtle,
   },
   headerProfile: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: spacing.sm,
   },
   headerSubtitle: {
-    fontFamily: fontFamily.label,
-    fontSize: 11,
+    fontFamily: fontFamily.stats,
+    fontSize: 10,
     color: colors.onSurfaceVariant,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
+    letterSpacing: 1,
   },
   headerTitle: {
-    fontFamily: fontFamily.headlineItalic,
-    fontSize: 26,
-    color: colors.primaryContainer,
-    letterSpacing: -0.5,
+    fontFamily: fontFamily.display,
+    fontSize: 18,
+    color: colors.primary,
+    letterSpacing: 0.5,
   },
   headerIconBtn: {
-    padding: 8,
-    borderRadius: radii.pill,
+    padding: spacing.xs,
   },
   scrollContent: {
-    padding: spacing.sm,
+    padding: spacing.md,
     gap: spacing.md,
   },
   teamCard: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   teamCardTop: {
     flexDirection: "row",
@@ -268,27 +344,29 @@ const styles = StyleSheet.create({
     alignItems: "flex-start",
   },
   roleBadge: {
-    backgroundColor: colors.surfaceVariant,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: radii.sm,
+    backgroundColor: "rgba(195, 244, 0, 0.15)",
     borderWidth: 1,
-    borderColor: colors.outlineVariant,
+    borderColor: colors.primaryContainer,
+    borderRadius: radii.sm,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   roleBadgeText: {
-    fontFamily: fontFamily.label,
-    fontSize: 11,
+    fontFamily: fontFamily.headline,
+    fontSize: 10,
     color: colors.primaryContainer,
-    fontWeight: "700",
+    letterSpacing: 1,
   },
   teamCardBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "flex-end",
+    alignItems: "center",
     borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.08)",
-    paddingTop: 10,
-    marginTop: 4,
+    borderTopColor: colors.borderSubtle,
+    paddingTop: spacing.sm,
+  },
+  eloContainer: {
+    flex: 1,
   },
   starsRow: {
     flexDirection: "row",
@@ -296,107 +374,169 @@ const styles = StyleSheet.create({
   },
   matchCard: {
     gap: spacing.sm,
+    padding: spacing.md,
   },
   matchCardHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.08)",
-    paddingBottom: 8,
   },
   matchBadgeRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
   },
+  viewAllBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderRadius: radii.sm,
+  },
+  viewAllText: {
+    fontFamily: fontFamily.headline,
+    fontSize: 10,
+    color: colors.primaryContainer,
+    letterSpacing: 0.5,
+  },
   matchVersusRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
     alignItems: "center",
-    paddingVertical: 6,
+    justifyContent: "space-between",
+    paddingVertical: spacing.xs,
   },
   versusTeam: {
+    flex: 1,
     alignItems: "center",
-    width: "35%",
     gap: 4,
   },
   teamEmblem: {
     width: 44,
     height: 44,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: colors.outline,
+    borderRadius: 22,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderWidth: 1.5,
+    borderColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
   teamEmblemText: {
-    fontFamily: fontFamily.headline,
+    fontFamily: fontFamily.display,
     fontSize: 16,
-    color: colors.primary,
+    color: colors.primaryContainer,
   },
   vsBadge: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
     alignItems: "center",
-    justifyContent: "center",
   },
   vsText: {
-    fontFamily: fontFamily.headlineItalic,
-    fontSize: 24,
+    fontFamily: fontFamily.headline,
+    fontSize: 12,
     color: colors.onSurfaceVariant,
+    letterSpacing: 1,
+  },
+  vsKickoffText: {
+    fontFamily: fontFamily.stats,
+    fontSize: 11,
+    color: colors.primaryContainer,
+    fontWeight: "700",
   },
   locationPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    backgroundColor: colors.surfaceContainerLow,
-    paddingHorizontal: 10,
+    backgroundColor: colors.surfaceContainerHigh,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+  },
+  emptyMatchCard: {
+    padding: spacing.md,
+    gap: spacing.xs,
+  },
+  emptyMatchHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  findMatchBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.primaryContainer,
+    paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: radii.default,
+    borderRadius: radii.sm,
+  },
+  findMatchBtnText: {
+    fontFamily: fontFamily.headline,
+    fontSize: 11,
+    color: colors.onPrimary,
+    letterSpacing: 0.5,
+  },
+  allFixturesBtn: {
+    backgroundColor: colors.surfaceContainerHighest,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radii.sm,
+    justifyContent: "center",
+  },
+  allFixturesBtnText: {
+    fontFamily: fontFamily.headline,
+    fontSize: 11,
+    color: colors.onSurface,
+    letterSpacing: 0.5,
   },
   sectionHeaderRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginTop: 6,
+    marginTop: spacing.xs,
   },
-  opponentCard: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+  oppCard: {
+    gap: spacing.sm,
+    padding: spacing.md,
   },
-  opponentLeft: {
+  oppCardHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: spacing.sm,
   },
-  opponentAvatar: {
-    width: 42,
-    height: 42,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: colors.outline,
+  oppEmblem: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderWidth: 1.5,
+    borderColor: colors.primaryContainer,
     alignItems: "center",
     justifyContent: "center",
   },
-  opponentAvatarText: {
-    fontFamily: fontFamily.headline,
+  oppEmblemText: {
+    fontFamily: fontFamily.display,
     fontSize: 15,
-    color: colors.primary,
+    color: colors.primaryContainer,
   },
-  opponentStatsRow: {
+  oppInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  oppFooter: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    marginTop: 2,
+    gap: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    paddingTop: spacing.xs,
   },
-  dotSeparator: {
-    width: 3,
-    height: 3,
-    borderRadius: 1.5,
-    backgroundColor: colors.outline,
+  oppSlots: {
+    marginLeft: "auto",
+    fontFamily: fontFamily.stats,
+    fontSize: 10,
+    letterSpacing: 0.5,
   },
 });

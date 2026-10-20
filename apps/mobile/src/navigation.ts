@@ -15,6 +15,8 @@ export type SquadStackParamList = {
 
 export type PlayStackParamList = {
   PlayHome: undefined;
+  UpcomingMatches: undefined;
+  MatchDetail: { matchId: string };
   LookingForMatchList: undefined;
   LookingForMatchEditor:
     | {
