@@ -1,6 +1,7 @@
 import type {
   Booking,
   BookingStatus,
+  BookingTeamOutcomeType,
   OfflinePaymentStatus,
   Prisma,
 } from "@prisma/client";
@@ -388,4 +389,62 @@ export async function expireDueBookings(
     },
   });
   return { count: result.count };
+}
+
+export const outcomeReportInclude = {
+  teamOutcomes: {
+    include: {
+      dispute: true,
+    },
+  },
+} satisfies Prisma.BookingOutcomeReportInclude;
+
+export type BookingOutcomeReportWithRelations = Prisma.BookingOutcomeReportGetPayload<{
+  include: typeof outcomeReportInclude;
+}>;
+
+export function findOutcomeReportByBookingId(
+  bookingId: string,
+  db: RepositoryContext = prisma,
+): Promise<BookingOutcomeReportWithRelations | null> {
+  return db.bookingOutcomeReport.findUnique({
+    where: { bookingId },
+    include: outcomeReportInclude,
+  });
+}
+
+export interface CreateOutcomeReportData {
+  bookingId: string;
+  ownerId: string;
+  reportedAt: Date;
+  notes?: string | null;
+  outcomes: Array<{
+    teamId: string;
+    type: BookingTeamOutcomeType;
+    responseDeadline: Date;
+  }>;
+}
+
+export function createOutcomeReport(
+  data: CreateOutcomeReportData,
+  db: RepositoryContext = prisma,
+): Promise<BookingOutcomeReportWithRelations> {
+  return db.bookingOutcomeReport.create({
+    data: {
+      bookingId: data.bookingId,
+      ownerId: data.ownerId,
+      reportedAt: data.reportedAt,
+      notes: data.notes ?? null,
+      teamOutcomes: {
+        create: data.outcomes.map((o) => ({
+          bookingId: data.bookingId,
+          teamId: o.teamId,
+          type: o.type,
+          state: "PENDING_RESPONSE",
+          responseDeadline: o.responseDeadline,
+        })),
+      },
+    },
+    include: outcomeReportInclude,
+  });
 }
