@@ -2,16 +2,29 @@ import { describe, expect, it } from "vitest";
 import {
   BOOKING_MAX_DURATION_MINUTES,
   BOOKING_MIN_DURATION_MINUTES,
+  OUTCOME_QUARTER_POINTS,
   bookingDecisionSchema,
   bookingDetailSchema,
+  bookingOutcomeDisputeSchema,
+  bookingOutcomeDisputeStatusSchema,
+  bookingOutcomeReportSchema,
   bookingSchema,
+  bookingTeamOutcomeSchema,
+  bookingTeamOutcomeStateSchema,
+  bookingTeamOutcomeTypeSchema,
   calculateOwnerResponseDeadline,
   cancelBookingSchema,
   confirmBookingSchema,
   createBookingSchema,
   declineBookingSchema,
+  disputeBookingOutcomeSchema,
+  getOutcomeQuarterPoints,
   isLateCancellation,
   listBookingsQuerySchema,
+  reportBookingOutcomeSchema,
+  resolveBookingOutcomeDisputeSchema,
+  teamReliabilitySchema,
+  teamReliabilitySummarySchema,
 } from "./booking";
 
 describe("booking shared contracts (Milestone 08)", () => {
@@ -253,6 +266,215 @@ describe("booking shared contracts (Milestone 08)", () => {
 
       expect(detail.pitch?.name).toBe("Stade du 5 Juillet Annex");
       expect(detail.viewerPermissions?.canConfirm).toBe(true);
+    });
+  });
+
+  describe("booking outcomes & team reliability models (Milestone 10 - M10-T01)", () => {
+    it("defines integer quarter points for team outcomes", () => {
+      expect(OUTCOME_QUARTER_POINTS.COMPLETED).toBe(4);
+      expect(OUTCOME_QUARTER_POINTS.LATE_CANCELLATION).toBe(1);
+      expect(OUTCOME_QUARTER_POINTS.NO_SHOW).toBe(0);
+
+      expect(getOutcomeQuarterPoints("COMPLETED")).toBe(4);
+      expect(getOutcomeQuarterPoints("LATE_CANCELLATION")).toBe(1);
+      expect(getOutcomeQuarterPoints("NO_SHOW")).toBe(0);
+      expect(getOutcomeQuarterPoints("EXCLUDED_OWNER_CANCELLATION")).toBeNull();
+    });
+
+    it("validates bookingTeamOutcomeTypeSchema enums", () => {
+      expect(bookingTeamOutcomeTypeSchema.parse("COMPLETED")).toBe("COMPLETED");
+      expect(bookingTeamOutcomeTypeSchema.parse("LATE_CANCELLATION")).toBe("LATE_CANCELLATION");
+      expect(bookingTeamOutcomeTypeSchema.parse("NO_SHOW")).toBe("NO_SHOW");
+      expect(bookingTeamOutcomeTypeSchema.parse("EXCLUDED_OWNER_CANCELLATION")).toBe(
+        "EXCLUDED_OWNER_CANCELLATION",
+      );
+      expect(() => bookingTeamOutcomeTypeSchema.parse("UNKNOWN")).toThrow();
+    });
+
+    it("validates bookingTeamOutcomeStateSchema enums", () => {
+      expect(bookingTeamOutcomeStateSchema.parse("PENDING_RESPONSE")).toBe("PENDING_RESPONSE");
+      expect(bookingTeamOutcomeStateSchema.parse("ACCEPTED")).toBe("ACCEPTED");
+      expect(bookingTeamOutcomeStateSchema.parse("DISPUTED")).toBe("DISPUTED");
+      expect(bookingTeamOutcomeStateSchema.parse("RESOLVED")).toBe("RESOLVED");
+      expect(() => bookingTeamOutcomeStateSchema.parse("INVALID")).toThrow();
+    });
+
+    it("validates bookingOutcomeDisputeStatusSchema enums", () => {
+      expect(bookingOutcomeDisputeStatusSchema.parse("OPEN")).toBe("OPEN");
+      expect(bookingOutcomeDisputeStatusSchema.parse("RESOLVED")).toBe("RESOLVED");
+      expect(() => bookingOutcomeDisputeStatusSchema.parse("CLOSED")).toThrow();
+    });
+
+    describe("reportBookingOutcomeSchema", () => {
+      it("validates owner report input with trimmed notes and exactly two team outcomes", () => {
+        const input = {
+          notes: "  Great match, both teams arrived on time and played well.  ",
+          outcomes: [
+            { teamId: validUUIDs.challengerTeamId, type: "COMPLETED" },
+            { teamId: validUUIDs.opponentTeamId, type: "COMPLETED" },
+          ],
+        };
+        const parsed = reportBookingOutcomeSchema.parse(input);
+        expect(parsed.notes).toBe("Great match, both teams arrived on time and played well.");
+        expect(parsed.outcomes).toHaveLength(2);
+      });
+
+      it("permits report without optional notes", () => {
+        const input = {
+          outcomes: [
+            { teamId: validUUIDs.challengerTeamId, type: "COMPLETED" },
+            { teamId: validUUIDs.opponentTeamId, type: "NO_SHOW" },
+          ],
+        };
+        const parsed = reportBookingOutcomeSchema.parse(input);
+        expect(parsed.notes).toBeUndefined();
+      });
+
+      it("rejects empty whitespace-only notes", () => {
+        expect(() =>
+          reportBookingOutcomeSchema.parse({
+            notes: "   ",
+            outcomes: [
+              { teamId: validUUIDs.challengerTeamId, type: "COMPLETED" },
+              { teamId: validUUIDs.opponentTeamId, type: "COMPLETED" },
+            ],
+          }),
+        ).toThrow();
+      });
+
+      it("rejects notes exceeding 500 characters", () => {
+        expect(() =>
+          reportBookingOutcomeSchema.parse({
+            notes: "a".repeat(501),
+            outcomes: [
+              { teamId: validUUIDs.challengerTeamId, type: "COMPLETED" },
+              { teamId: validUUIDs.opponentTeamId, type: "COMPLETED" },
+            ],
+          }),
+        ).toThrow();
+      });
+
+      it("rejects outcome arrays not having exactly two entries", () => {
+        expect(() =>
+          reportBookingOutcomeSchema.parse({
+            outcomes: [{ teamId: validUUIDs.challengerTeamId, type: "COMPLETED" }],
+          }),
+        ).toThrow();
+
+        expect(() =>
+          reportBookingOutcomeSchema.parse({
+            outcomes: [
+              { teamId: validUUIDs.challengerTeamId, type: "COMPLETED" },
+              { teamId: validUUIDs.opponentTeamId, type: "COMPLETED" },
+              { teamId: "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5", type: "COMPLETED" },
+            ],
+          }),
+        ).toThrow();
+      });
+    });
+
+    describe("disputeBookingOutcomeSchema", () => {
+      it("validates dispute reason trimmed within 1-500 characters", () => {
+        const parsed = disputeBookingOutcomeSchema.parse({
+          reason: "   We were at the pitch 15 minutes before scheduled kickoff.   ",
+        });
+        expect(parsed.reason).toBe("We were at the pitch 15 minutes before scheduled kickoff.");
+      });
+
+      it("rejects empty or whitespace reason", () => {
+        expect(() => disputeBookingOutcomeSchema.parse({ reason: "   " })).toThrow();
+      });
+
+      it("rejects reason exceeding 500 characters", () => {
+        expect(() =>
+          disputeBookingOutcomeSchema.parse({ reason: "x".repeat(501) }),
+        ).toThrow();
+      });
+    });
+
+    describe("resolveBookingOutcomeDisputeSchema", () => {
+      it("validates admin dispute resolution command", () => {
+        const parsed = resolveBookingOutcomeDisputeSchema.parse({
+          adjustedType: "COMPLETED",
+          resolutionNotes: "Confirmed via venue CCTV that team arrived on time.",
+        });
+        expect(parsed.adjustedType).toBe("COMPLETED");
+        expect(parsed.resolutionNotes).toContain("CCTV");
+      });
+    });
+
+    describe("DTO schemas", () => {
+      it("validates bookingOutcomeDisputeSchema", () => {
+        const dispute = bookingOutcomeDisputeSchema.parse({
+          id: validUUIDs.bookingId,
+          teamOutcomeId: validUUIDs.challengeId,
+          captainId: validUUIDs.organizerUserId,
+          reason: "We arrived on time.",
+          status: "OPEN",
+          createdAt: startAt,
+        });
+        expect(dispute.status).toBe("OPEN");
+        expect(dispute.resolvedAt).toBeUndefined();
+      });
+
+      it("validates bookingTeamOutcomeSchema", () => {
+        const teamOutcome = bookingTeamOutcomeSchema.parse({
+          id: validUUIDs.bookingId,
+          reportId: validUUIDs.challengeId,
+          bookingId: validUUIDs.bookingId,
+          teamId: validUUIDs.challengerTeamId,
+          type: "COMPLETED",
+          state: "PENDING_RESPONSE",
+          responseDeadline: endAt,
+          createdAt: startAt,
+          updatedAt: startAt,
+        });
+        expect(teamOutcome.type).toBe("COMPLETED");
+        expect(teamOutcome.state).toBe("PENDING_RESPONSE");
+      });
+
+      it("validates bookingOutcomeReportSchema", () => {
+        const report = bookingOutcomeReportSchema.parse({
+          id: validUUIDs.bookingId,
+          bookingId: validUUIDs.bookingId,
+          ownerId: validUUIDs.organizerUserId,
+          reportedAt: startAt,
+          notes: "Match conducted smoothly",
+        });
+        expect(report.ownerId).toBe(validUUIDs.organizerUserId);
+      });
+
+      it("validates teamReliabilitySchema & teamReliabilitySummarySchema", () => {
+        const reliability = teamReliabilitySchema.parse({
+          teamId: validUUIDs.challengerTeamId,
+          completed: 10,
+          lateCancellations: 1,
+          noShows: 0,
+          resolvedCount: 11,
+          earnedQuarterPoints: 41, // 10*4 + 1*1 = 41
+          percentage: 93,
+          updatedAt: startAt,
+        });
+        expect(reliability.percentage).toBe(93);
+
+        const summary = teamReliabilitySummarySchema.parse({
+          ...reliability,
+          label: "RELIABLE",
+        });
+        expect(summary.label).toBe("RELIABLE");
+
+        const newTeam = teamReliabilitySchema.parse({
+          teamId: validUUIDs.opponentTeamId,
+          completed: 1,
+          lateCancellations: 0,
+          noShows: 0,
+          resolvedCount: 1,
+          earnedQuarterPoints: 4,
+          percentage: null,
+          updatedAt: startAt,
+        });
+        expect(newTeam.percentage).toBeNull();
+      });
     });
   });
 });
