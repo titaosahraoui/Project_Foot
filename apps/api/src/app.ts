@@ -17,6 +17,7 @@ import { matchesRouter } from "./modules/matches/matches.routes";
 import { socialRouter } from "./modules/social/social.routes";
 import { notificationsRouter } from "./modules/notifications/notifications.routes";
 import { matchmakingRouter } from "./modules/matchmaking/matchmaking.routes";
+import { adminRouter } from "./modules/admin/admin.routes";
 
 export function createApp(): Express {
   const app = express();
@@ -72,6 +73,7 @@ export function createApp(): Express {
   api.use("/matches", matchesRouter);
   api.use("/social", socialRouter);
   api.use("/notifications", notificationsRouter);
+  api.use("/admin", adminRouter);
   app.use("/api/v1", api);
 
   app.use(notFound);

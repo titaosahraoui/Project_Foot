@@ -5,6 +5,8 @@ import type {
   AvailableSlotQuery,
   BookingDetailDto,
   BookingDto,
+  BookingOutcomeReport,
+  BookingTeamOutcome,
   CancelBookingInput,
   ConfirmBookingInput,
   CreateBookingInput,
@@ -14,6 +16,7 @@ import type {
   CreateTeamAvailabilityInput,
   CreateTeamInput,
   DeclineBookingInput,
+  DisputeBookingOutcomeInput,
   FormatCode,
   HealthStatus,
   Invitation,
@@ -23,6 +26,8 @@ import type {
   MatchChallengeDetail,
   MatchChallengesQuery,
   MatchDetail,
+  MatchLineupSnapshot,
+  MatchLineupsResponse,
   PaginatedBookings,
   PaginatedMatchChallenges,
   PaginatedMatches,
@@ -33,18 +38,25 @@ import type {
   PitchBlock,
   PitchDetail,
   PitchQuery,
+  PutMatchLineupInput,
   RegisterInput,
+  ReplaceMatchLineupInput,
+  ReportBookingOutcomeInput,
+  ResolveDisputeInput,
   ScheduledMatchSummary,
   SetPitchAvailabilityRulesInput,
   SetTeamLineupInput,
+  SubmitMatchLineupInput,
   TeamAvailability,
   TeamDetail,
   TeamLineup,
+  TeamReliabilitySummary,
   TransferCaptainInput,
   UpdatePitchInput,
   UpdateProfileInput,
   UpdateTeamAvailabilityInput,
   UpdateTeamInput,
+  ViewerActionQueueResponse,
 } from "@footconnect/shared";
 
 export interface ApiClientOptions {
@@ -206,6 +218,43 @@ export interface ApiClient {
   getOwnerMatches(query?: ListMatchesQuery): Promise<PaginatedMatches>;
   getMatch(id: string): Promise<MatchDetail>;
   getMatchByBooking(bookingId: string): Promise<ScheduledMatchSummary | MatchDetail>;
+  getMatchLineups(id: string): Promise<MatchLineupsResponse>;
+  putMatchLineup(
+    id: string,
+    teamId: string,
+    input: PutMatchLineupInput,
+  ): Promise<MatchLineupSnapshot>;
+  submitMatchLineup(
+    id: string,
+    teamId: string,
+    input: SubmitMatchLineupInput,
+  ): Promise<MatchLineupSnapshot>;
+  replaceMatchLineup(
+    id: string,
+    teamId: string,
+    input: ReplaceMatchLineupInput,
+  ): Promise<MatchLineupSnapshot>;
+
+  // Reputation & Outcomes (Milestone 10)
+  reportBookingOutcome(
+    bookingId: string,
+    input: ReportBookingOutcomeInput,
+    idempotencyKey?: string,
+  ): Promise<BookingOutcomeReport>;
+  getBookingOutcomeReport(bookingId: string): Promise<BookingOutcomeReport | null>;
+  acceptTeamOutcome(teamOutcomeId: string): Promise<BookingTeamOutcome>;
+  disputeTeamOutcome(
+    teamOutcomeId: string,
+    input: DisputeBookingOutcomeInput,
+  ): Promise<BookingTeamOutcome>;
+  getTeamOutcome(teamOutcomeId: string): Promise<BookingTeamOutcome>;
+  getTeamReliability(teamId: string): Promise<TeamReliabilitySummary>;
+  getViewerActionQueue(): Promise<ViewerActionQueueResponse>;
+  getAdminBookingOutcomeDisputes(status?: string): Promise<any[]>;
+  resolveAdminBookingOutcomeDispute(
+    disputeId: string,
+    input: ResolveDisputeInput,
+  ): Promise<any>;
 }
 
 
@@ -540,5 +589,70 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     getMatch: (id) => request<MatchDetail>(`/api/v1/matches/${id}`),
     getMatchByBooking: (bookingId) =>
       request<ScheduledMatchSummary | MatchDetail>(`/api/v1/matches/by-booking/${bookingId}`),
+    getMatchLineups: (id) => request<MatchLineupsResponse>(`/api/v1/matches/${id}/lineups`),
+    putMatchLineup: (id, teamId, input) =>
+      put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}`, input),
+    submitMatchLineup: (id, teamId, input) =>
+      put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}`, input),
+    replaceMatchLineup: (id, teamId, input) =>
+      put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}?replace=true`, {
+        ...input,
+        replace: true,
+      }),
+    // Reputation & Outcomes (Milestone 10)
+    reportBookingOutcome: (bookingId, input, idempotencyKey) => {
+      const headers: Record<string, string> = {};
+      if (idempotencyKey) headers["Idempotency-Key"] = idempotencyKey;
+      return request<BookingOutcomeReport>(
+        `/api/v1/bookings/${bookingId}/outcome-report`,
+        {
+          method: "POST",
+          headers,
+          body: json(input),
+        },
+      );
+    },
+    getBookingOutcomeReport: (bookingId) =>
+      request<BookingOutcomeReport | null>(
+        `/api/v1/bookings/${bookingId}/outcome-report`,
+      ),
+    acceptTeamOutcome: (teamOutcomeId) =>
+      request<BookingTeamOutcome>(
+        `/api/v1/bookings/team-outcomes/${teamOutcomeId}/accept`,
+        {
+          method: "POST",
+          body: json({}),
+        },
+      ),
+    disputeTeamOutcome: (teamOutcomeId, input) =>
+      request<BookingTeamOutcome>(
+        `/api/v1/bookings/team-outcomes/${teamOutcomeId}/dispute`,
+        {
+          method: "POST",
+          body: json(input),
+        },
+      ),
+    getTeamOutcome: (teamOutcomeId) =>
+      request<BookingTeamOutcome>(
+        `/api/v1/bookings/team-outcomes/${teamOutcomeId}`,
+      ),
+    getTeamReliability: (teamId) =>
+      request<TeamReliabilitySummary>(
+        `/api/v1/bookings/teams/${teamId}/reliability`,
+      ),
+    getViewerActionQueue: () =>
+      request<ViewerActionQueueResponse>(`/api/v1/bookings/action-queue`),
+    getAdminBookingOutcomeDisputes: (status) => {
+      const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+      return request<any[]>(`/api/v1/admin/booking-outcome-disputes${qs}`);
+    },
+    resolveAdminBookingOutcomeDispute: (disputeId, input) =>
+      request<any>(
+        `/api/v1/admin/booking-outcome-disputes/${disputeId}/resolve`,
+        {
+          method: "POST",
+          body: json(input),
+        },
+      ),
   };
 }

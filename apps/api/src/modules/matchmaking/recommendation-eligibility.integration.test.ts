@@ -441,7 +441,7 @@ describe("M06-T07: Recommendation Eligibility Exclusions (at least 6 teams)", ()
     expect(eligibleItem.distanceKm).toBeGreaterThan(0);
     expect(eligibleItem.distanceKm).toBeLessThan(10);
     expect(eligibleItem.score).toBeGreaterThan(0);
-    expect(eligibleItem.reliability).toBeNull();
+    expect(eligibleItem.reliability).toMatchObject({ label: "NEW", percentage: null });
   });
 });
 

@@ -58,44 +58,39 @@ describe("RecommendedOpponents State & Privacy Logic (M06-T06)", () => {
   describe("2. Pagination Logic", () => {
     const PAGE_SIZE = 10;
 
-    it("calculates total pages and boundaries correctly", () => {
-      const paginated25: PaginatedRecommendations = {
-        items: [sampleRec],
-        page: 1,
-        pageSize: PAGE_SIZE,
-        total: 25,
-      };
+    it("correctly slices items per page", () => {
+      const allItems: OpponentRecommendation[] = Array.from(
+        { length: 25 },
+        (_, i) => ({
+          ...sampleRec,
+          availabilityId: `avail-${i}`,
+          team: { ...sampleRec.team, id: `team-${i}`, name: `Team ${i}` },
+          teamSummary: { ...sampleRec.teamSummary, id: `team-${i}`, name: `Team ${i}` },
+        }),
+      );
 
-      const totalPages = Math.max(1, Math.ceil(paginated25.total / PAGE_SIZE));
-      expect(totalPages).toBe(3);
+      const page1 = allItems.slice(0, PAGE_SIZE);
+      expect(page1.length).toBe(10);
+      expect(page1[0].availabilityId).toBe("avail-0");
 
-      // Page 1: can go next, cannot go previous
-      const canPrevP1 = paginated25.page > 1;
-      const canNextP1 = paginated25.page < totalPages;
-      expect(canPrevP1).toBe(false);
-      expect(canNextP1).toBe(true);
+      const page2 = allItems.slice(PAGE_SIZE, PAGE_SIZE * 2);
+      expect(page2.length).toBe(10);
+      expect(page2[0].availabilityId).toBe("avail-10");
 
-      // Page 3: can go prev, cannot go next
-      const canPrevP3 = 3 > 1;
-      const canNextP3 = 3 < totalPages;
-      expect(canPrevP3).toBe(true);
-      expect(canNextP3).toBe(false);
+      const page3 = allItems.slice(PAGE_SIZE * 2, PAGE_SIZE * 3);
+      expect(page3.length).toBe(5);
+      expect(page3[0].availabilityId).toBe("avail-20");
     });
 
-    it("handles single page results", () => {
-      const paginated5: PaginatedRecommendations = {
-        items: [sampleRec],
-        page: 1,
-        pageSize: PAGE_SIZE,
-        total: 5,
-      };
-      const totalPages = Math.max(1, Math.ceil(paginated5.total / PAGE_SIZE));
-      expect(totalPages).toBe(1);
+    it("indicates total pages based on count and pageSize", () => {
+      const total = 25;
+      const totalPages = Math.ceil(total / PAGE_SIZE);
+      expect(totalPages).toBe(3);
     });
   });
 
-  describe("3. Empty State & Pilot Fallback Copy", () => {
-    it("identifies empty results when items array is empty", () => {
+  describe("3. Empty State Logic", () => {
+    it("returns zero items and total 0 when no opponents qualify", () => {
       const emptyResult: PaginatedRecommendations = {
         items: [],
         page: 1,
@@ -122,6 +117,27 @@ describe("RecommendedOpponents State & Privacy Logic (M06-T06)", () => {
       expect(sampleRec.reliability).toBeNull();
       const reliabilityLabel = sampleRec.reliability ?? "NEW";
       expect(reliabilityLabel).toBe("NEW");
+    });
+
+    it("displays populated reliability percentage plus counts beside Elo", () => {
+      const recWithReliability: OpponentRecommendation = {
+        ...sampleRec,
+        reliability: {
+          teamId: "team-456",
+          completed: 8,
+          lateCancellations: 1,
+          noShows: 0,
+          resolvedCount: 9,
+          earnedQuarterPoints: 33,
+          percentage: 92,
+          label: "RELIABLE",
+          updatedAt: new Date().toISOString(),
+        },
+      };
+      expect(recWithReliability.reliability?.percentage).toBe(92);
+      expect(recWithReliability.reliability?.completed).toBe(8);
+      expect(recWithReliability.reliability?.lateCancellations).toBe(1);
+      expect(recWithReliability.reliability?.noShows).toBe(0);
     });
 
     it("displays 0-100 recommendation percentage", () => {

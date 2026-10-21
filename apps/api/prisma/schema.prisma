@@ -47,21 +47,28 @@ model User {
   createdAt    DateTime        @default(now())
   updatedAt    DateTime        @updatedAt
 
-  teamMemberships          TeamMembership[]
-  invitationsReceived      Invitation[]          @relation("invitee")
-  invitationsSent          Invitation[]          @relation("inviter")
-  pitches                  Pitch[]
-  refreshSessions          RefreshSession[]
-  organizedChallenges      MatchChallenge[]
-  organizedBookings        Booking[]             @relation("organizedBookings")
-  homeCaptainMatches       Match[]               @relation("homeCaptainMatches")
-  awayCaptainMatches       Match[]               @relation("awayCaptainMatches")
-  pitchOwnerMatches        Match[]               @relation("pitchOwnerMatches")
-  matchParticipations      MatchParticipant[]
-  cancelledBookings        Booking[]             @relation("cancelledBookings")
-  submittedLineupSnapshots MatchLineupSnapshot[] @relation("submittedLineupSnapshots")
-  replacedLineupSnapshots  MatchLineupSnapshot[] @relation("replacedLineupSnapshots")
-  matchLineupPlayers       MatchLineupPlayer[]
+  teamMemberships             TeamMembership[]
+  invitationsReceived         Invitation[]             @relation("invitee")
+  invitationsSent             Invitation[]             @relation("inviter")
+  pitches                     Pitch[]
+  refreshSessions             RefreshSession[]
+  organizedChallenges         MatchChallenge[]
+  organizedBookings           Booking[]                @relation("organizedBookings")
+  homeCaptainMatches          Match[]                  @relation("homeCaptainMatches")
+  awayCaptainMatches          Match[]                  @relation("awayCaptainMatches")
+  pitchOwnerMatches           Match[]                  @relation("pitchOwnerMatches")
+  matchParticipations         MatchParticipant[]
+  cancelledBookings           Booking[]                @relation("cancelledBookings")
+  submittedLineupSnapshots    MatchLineupSnapshot[]    @relation("submittedLineupSnapshots")
+  replacedLineupSnapshots     MatchLineupSnapshot[]    @relation("replacedLineupSnapshots")
+  matchLineupPlayers          MatchLineupPlayer[]
+  reportedOutcomeReports      BookingOutcomeReport[]   @relation("ReportedOutcomeReports")
+  outcomeDisputes             BookingOutcomeDispute[]  @relation("OutcomeDisputes")
+  resolvedOutcomeDisputes     BookingOutcomeDispute[]  @relation("ResolvedOutcomeDisputes")
+  matchResultSubmissions      MatchResultSubmission[]  @relation("MatchResultSubmissions")
+  verifiedMatchResults        MatchResult[]            @relation("VerifiedMatchResults")
+  openedMatchResultDisputes   MatchResultDispute[]     @relation("OpenedMatchResultDisputes")
+  resolvedMatchResultDisputes MatchResultDispute[]     @relation("ResolvedMatchResultDisputes")
 
   @@map("users")
 }
@@ -199,6 +206,8 @@ model Team {
   matchParticipants    MatchParticipant[]
   responsibleBookings  Booking[]             @relation("responsibleBookings")
   lineupSnapshots      MatchLineupSnapshot[]
+  reliability          TeamReliability?
+  teamOutcomes         BookingTeamOutcome[]
 
   @@map("teams")
 }
@@ -424,6 +433,8 @@ model Booking {
   match           Match?
   cancelledByUser User?          @relation("cancelledBookings", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
   responsibleTeam Team?          @relation("responsibleBookings", fields: [responsibleTeamId], references: [id], onDelete: SetNull)
+  outcomeReport   BookingOutcomeReport?
+  teamOutcomes    BookingTeamOutcome[]
 
   @@index([pitchId, status])
   @@index([challengeId])
@@ -435,6 +446,105 @@ model Booking {
   @@index([responsibleTeamId])
   @@index([cancelledByUserId])
   @@map("bookings")
+}
+
+// ---- Booking Outcomes & Team Reliability (owned by the bookings module, Milestone 10) ----
+
+enum BookingTeamOutcomeType {
+  COMPLETED
+  LATE_CANCELLATION
+  NO_SHOW
+  EXCLUDED_OWNER_CANCELLATION
+}
+
+enum BookingTeamOutcomeState {
+  PENDING_RESPONSE
+  ACCEPTED
+  DISPUTED
+  RESOLVED
+}
+
+enum BookingOutcomeDisputeStatus {
+  OPEN
+  RESOLVED
+}
+
+model BookingOutcomeReport {
+  id         String   @id @default(uuid())
+  bookingId  String   @unique
+  ownerId    String
+  reportedAt DateTime @default(now())
+  notes      String?  @db.VarChar(500)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  booking      Booking              @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  owner        User                 @relation("ReportedOutcomeReports", fields: [ownerId], references: [id], onDelete: Cascade)
+  teamOutcomes BookingTeamOutcome[]
+
+  @@index([ownerId])
+  @@map("booking_outcome_reports")
+}
+
+model BookingTeamOutcome {
+  id               String                  @id @default(uuid())
+  reportId         String
+  bookingId        String
+  teamId           String
+  type             BookingTeamOutcomeType
+  state            BookingTeamOutcomeState @default(PENDING_RESPONSE)
+  responseDeadline DateTime
+  finalizedAt      DateTime?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+
+  report  BookingOutcomeReport  @relation(fields: [reportId], references: [id], onDelete: Cascade)
+  booking Booking               @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  team    Team                  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  dispute BookingOutcomeDispute?
+
+  @@unique([bookingId, teamId])
+  @@index([reportId])
+  @@index([bookingId])
+  @@index([teamId])
+  @@index([state, responseDeadline])
+  @@map("booking_team_outcomes")
+}
+
+model BookingOutcomeDispute {
+  id              String                      @id @default(uuid())
+  teamOutcomeId   String                      @unique
+  captainId       String
+  reason          String                      @db.VarChar(500)
+  status          BookingOutcomeDisputeStatus @default(OPEN)
+  createdAt       DateTime                    @default(now())
+  resolvedAt      DateTime?
+  resolvedById    String?
+  resolutionNotes String?                     @db.VarChar(500)
+
+  teamOutcome BookingTeamOutcome @relation(fields: [teamOutcomeId], references: [id], onDelete: Cascade)
+  captain     User               @relation("OutcomeDisputes", fields: [captainId], references: [id], onDelete: Cascade)
+  resolvedBy  User?              @relation("ResolvedOutcomeDisputes", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([captainId])
+  @@index([status])
+  @@index([resolvedById])
+  @@map("booking_outcome_disputes")
+}
+
+model TeamReliability {
+  teamId              String   @id
+  completed           Int      @default(0)
+  lateCancellations   Int      @default(0)
+  noShows             Int      @default(0)
+  resolvedCount       Int      @default(0)
+  earnedQuarterPoints Int      @default(0)
+  percentage          Int?
+  updatedAt           DateTime @updatedAt
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@map("team_reliabilities")
 }
 
 model IdempotencyRecord {
@@ -485,14 +595,17 @@ model Match {
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
-  booking         Booking               @relation(fields: [bookingId], references: [id], onDelete: Cascade)
-  homeTeam        Team                  @relation("homeMatches", fields: [homeTeamId], references: [id], onDelete: Cascade)
-  awayTeam        Team                  @relation("awayMatches", fields: [awayTeamId], references: [id], onDelete: Cascade)
-  homeCaptain     User                  @relation("homeCaptainMatches", fields: [homeCaptainId], references: [id], onDelete: Cascade)
-  awayCaptain     User                  @relation("awayCaptainMatches", fields: [awayCaptainId], references: [id], onDelete: Cascade)
-  pitchOwner      User                  @relation("pitchOwnerMatches", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
-  participants    MatchParticipant[]
-  lineupSnapshots MatchLineupSnapshot[]
+  booking           Booking                 @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  homeTeam          Team                    @relation("homeMatches", fields: [homeTeamId], references: [id], onDelete: Cascade)
+  awayTeam          Team                    @relation("awayMatches", fields: [awayTeamId], references: [id], onDelete: Cascade)
+  homeCaptain       User                    @relation("homeCaptainMatches", fields: [homeCaptainId], references: [id], onDelete: Cascade)
+  awayCaptain       User                    @relation("awayCaptainMatches", fields: [awayCaptainId], references: [id], onDelete: Cascade)
+  pitchOwner        User                    @relation("pitchOwnerMatches", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
+  participants      MatchParticipant[]
+  lineupSnapshots   MatchLineupSnapshot[]
+  result            MatchResult?
+  resultSubmissions MatchResultSubmission[]
+  resultDisputes    MatchResultDispute[]
 
   @@index([homeTeamId, status])
   @@index([awayTeamId, status])
@@ -562,4 +675,86 @@ model MatchLineupPlayer {
   @@index([snapshotId])
   @@index([userId])
   @@map("match_lineup_players")
+}
+
+// ---- Match Result Consensus (Milestone 11) ----
+
+enum MatchResultSubmitterRole {
+  HOME_CAPTAIN
+  AWAY_CAPTAIN
+  PITCH_OWNER
+}
+
+enum ResultVerificationMethod {
+  UNANIMOUS
+  MAJORITY
+  CAPTAINS_AGREED
+  ADMIN_RESOLVED
+}
+
+enum MatchResultDisputeStatus {
+  OPEN
+  RESOLVED
+}
+
+model MatchResultSubmission {
+  id              String                   @id @default(uuid())
+  matchId         String
+  submitterUserId String
+  role            MatchResultSubmitterRole
+  homeScore       Int
+  awayScore       Int
+  submittedAt     DateTime                 @default(now())
+
+  match     Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  submitter User  @relation("MatchResultSubmissions", fields: [submitterUserId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, role])
+  @@index([matchId])
+  @@index([submitterUserId])
+  @@map("match_result_submissions")
+}
+
+model MatchResult {
+  id                 String                   @id @default(uuid())
+  matchId            String                   @unique
+  homeScore          Int
+  awayScore          Int
+  verificationMethod ResultVerificationMethod
+  verifiedAt         DateTime                 @default(now())
+  verifiedById       String?
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
+
+  match      Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  verifiedBy User? @relation("VerifiedMatchResults", fields: [verifiedById], references: [id], onDelete: SetNull)
+
+  @@index([verificationMethod])
+  @@index([verifiedById])
+  @@map("match_results")
+}
+
+model MatchResultDispute {
+  id                String                   @id @default(uuid())
+  matchId           String
+  openedById        String?
+  reason            String                   @db.VarChar(500)
+  status            MatchResultDisputeStatus @default(OPEN)
+  resolutionNotes   String?                  @db.VarChar(500)
+  resolvedAt        DateTime?
+  resolvedById      String?
+  resolvedHomeScore Int?
+  resolvedAwayScore Int?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  match      Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  openedBy   User? @relation("OpenedMatchResultDisputes", fields: [openedById], references: [id], onDelete: SetNull)
+  resolvedBy User? @relation("ResolvedMatchResultDisputes", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([matchId])
+  @@index([status])
+  @@index([openedById])
+  @@index([resolvedById])
+  @@map("match_result_disputes")
 }

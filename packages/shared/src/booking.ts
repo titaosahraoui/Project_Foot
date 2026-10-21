@@ -236,6 +236,207 @@ export const bookingSchema = z
 export type BookingDto = z.infer<typeof bookingSchema>;
 
 // ---------------------------------------------------------------------------
+// Booking Outcomes & Team Reliability (Milestone 10)
+// ---------------------------------------------------------------------------
+
+export const OUTCOME_QUARTER_POINTS = {
+  COMPLETED: 4,
+  LATE_CANCELLATION: 1,
+  NO_SHOW: 0,
+} as const;
+
+export type OutcomeQuarterPointType = keyof typeof OUTCOME_QUARTER_POINTS;
+
+export function getOutcomeQuarterPoints(
+  type: BookingTeamOutcomeType,
+): number | null {
+  if (type === "COMPLETED") return OUTCOME_QUARTER_POINTS.COMPLETED;
+  if (type === "LATE_CANCELLATION") return OUTCOME_QUARTER_POINTS.LATE_CANCELLATION;
+  if (type === "NO_SHOW") return OUTCOME_QUARTER_POINTS.NO_SHOW;
+  return null;
+}
+
+export const bookingTeamOutcomeTypeSchema = z.enum([
+  "COMPLETED",
+  "LATE_CANCELLATION",
+  "NO_SHOW",
+  "EXCLUDED_OWNER_CANCELLATION",
+]);
+export type BookingTeamOutcomeType = z.infer<typeof bookingTeamOutcomeTypeSchema>;
+
+export const bookingTeamOutcomeStateSchema = z.enum([
+  "PENDING_RESPONSE",
+  "ACCEPTED",
+  "DISPUTED",
+  "RESOLVED",
+]);
+export type BookingTeamOutcomeState = z.infer<
+  typeof bookingTeamOutcomeStateSchema
+>;
+
+export const bookingOutcomeDisputeStatusSchema = z.enum(["OPEN", "RESOLVED"]);
+export type BookingOutcomeDisputeStatus = z.infer<
+  typeof bookingOutcomeDisputeStatusSchema
+>;
+
+export const outcomeTextSchema = z
+  .string()
+  .trim()
+  .min(1, "Text must not be empty")
+  .max(500, "Text must not exceed 500 characters");
+
+export const teamOutcomeReportEntrySchema = z
+  .object({
+    teamId: z.string().uuid(),
+    type: bookingTeamOutcomeTypeSchema,
+  })
+  .strict();
+export type TeamOutcomeReportEntry = z.infer<typeof teamOutcomeReportEntrySchema>;
+
+export const reportBookingOutcomeSchema = z
+  .object({
+    notes: outcomeTextSchema.optional(),
+    outcomes: z.array(teamOutcomeReportEntrySchema).length(2),
+  })
+  .strict();
+export type ReportBookingOutcomeInput = z.infer<
+  typeof reportBookingOutcomeSchema
+>;
+
+export const disputeBookingOutcomeSchema = z
+  .object({
+    reason: outcomeTextSchema,
+  })
+  .strict();
+export type DisputeBookingOutcomeInput = z.infer<
+  typeof disputeBookingOutcomeSchema
+>;
+
+export const resolveDisputeInputSchema = z
+  .object({
+    outcome: bookingTeamOutcomeTypeSchema,
+    reason: outcomeTextSchema,
+  })
+  .strict();
+export type ResolveDisputeInput = z.infer<typeof resolveDisputeInputSchema>;
+
+export const resolveBookingOutcomeDisputeSchema = z
+  .object({
+    adjustedType: bookingTeamOutcomeTypeSchema.optional(),
+    resolutionNotes: outcomeTextSchema.optional(),
+  })
+  .strict();
+export type ResolveBookingOutcomeDisputeInput = z.infer<
+  typeof resolveBookingOutcomeDisputeSchema
+>;
+
+export const bookingOutcomeDisputeSchema = z
+  .object({
+    id: z.string().uuid(),
+    teamOutcomeId: z.string().uuid(),
+    captainId: z.string().uuid(),
+    reason: z.string().min(1).max(500),
+    status: bookingOutcomeDisputeStatusSchema,
+    createdAt: utcDateTimeSchema,
+    resolvedAt: utcDateTimeSchema.nullable().optional(),
+    resolvedById: z.string().uuid().nullable().optional(),
+    resolutionNotes: z.string().max(500).nullable().optional(),
+  })
+  .strict();
+export type BookingOutcomeDispute = z.infer<typeof bookingOutcomeDisputeSchema>;
+
+export const bookingTeamOutcomeSchema = z
+  .object({
+    id: z.string().uuid(),
+    reportId: z.string().uuid(),
+    bookingId: z.string().uuid(),
+    teamId: z.string().uuid(),
+    type: bookingTeamOutcomeTypeSchema,
+    state: bookingTeamOutcomeStateSchema,
+    responseDeadline: utcDateTimeSchema,
+    finalizedAt: utcDateTimeSchema.nullable().optional(),
+    createdAt: utcDateTimeSchema,
+    updatedAt: utcDateTimeSchema,
+    dispute: bookingOutcomeDisputeSchema.nullable().optional(),
+  })
+  .strict();
+export type BookingTeamOutcome = z.infer<typeof bookingTeamOutcomeSchema>;
+
+export const bookingOutcomeReportSchema = z
+  .object({
+    id: z.string().uuid(),
+    bookingId: z.string().uuid(),
+    ownerId: z.string().uuid(),
+    reportedAt: utcDateTimeSchema,
+    notes: z.string().max(500).nullable().optional(),
+    createdAt: utcDateTimeSchema.optional(),
+    teamOutcomes: z.array(bookingTeamOutcomeSchema).optional(),
+  })
+  .strict();
+export type BookingOutcomeReport = z.infer<typeof bookingOutcomeReportSchema>;
+
+export const teamReliabilitySchema = z
+  .object({
+    teamId: z.string().uuid(),
+    completed: z.number().int().nonnegative(),
+    lateCancellations: z.number().int().nonnegative(),
+    noShows: z.number().int().nonnegative(),
+    resolvedCount: z.number().int().nonnegative(),
+    earnedQuarterPoints: z.number().int().nonnegative(),
+    percentage: z.number().int().min(0).max(100).nullable(),
+    updatedAt: utcDateTimeSchema,
+  })
+  .strict();
+export type TeamReliability = z.infer<typeof teamReliabilitySchema>;
+
+export const teamReliabilitySummarySchema = teamReliabilitySchema
+  .extend({
+    label: z.enum(["NEW", "RELIABLE", "AT_RISK"]).optional(),
+  })
+  .strict();
+export type TeamReliabilitySummary = z.infer<
+  typeof teamReliabilitySummarySchema
+>;
+
+// ---------------------------------------------------------------------------
+// Viewer Action Queues (Milestone 10 - T06)
+// ---------------------------------------------------------------------------
+
+export const viewerActionQueueItemSchema = z
+  .object({
+    id: z.string(),
+    bookingId: z.string().uuid(),
+    type: z.enum(["OWNER_REPORT", "CAPTAIN_REVIEW", "ADMIN_DISPUTE"]),
+    title: z.string(),
+    description: z.string().optional(),
+    pitchName: z.string().optional(),
+    teamId: z.string().uuid().optional(),
+    teamName: z.string().optional(),
+    outcomeId: z.string().uuid().optional(),
+    outcomeType: bookingTeamOutcomeTypeSchema.optional(),
+    disputeId: z.string().uuid().optional(),
+    disputeStatus: z.string().optional(),
+    state: z.string().optional(),
+    deadline: utcDateTimeSchema.optional(),
+    canAct: z.boolean(),
+    createdAt: utcDateTimeSchema,
+  })
+  .strict();
+export type ViewerActionQueueItem = z.infer<typeof viewerActionQueueItemSchema>;
+
+export const viewerActionQueueResponseSchema = z
+  .object({
+    items: z.array(viewerActionQueueItemSchema),
+    ownerReportsPending: z.array(viewerActionQueueItemSchema),
+    captainReviewsPending: z.array(viewerActionQueueItemSchema),
+    adminDisputesPending: z.array(viewerActionQueueItemSchema).optional(),
+  })
+  .strict();
+export type ViewerActionQueueResponse = z.infer<
+  typeof viewerActionQueueResponseSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Detail Schema & Accepted Condition Comparison
 // ---------------------------------------------------------------------------
 
@@ -302,10 +503,14 @@ export const bookingDetailSchema = bookingSchema
         canConfirm: z.boolean(),
         canDecline: z.boolean(),
         canCancel: z.boolean(),
+        canReportOutcome: z.boolean().optional(),
+        canAcceptOutcome: z.boolean().optional(),
+        canDisputeOutcome: z.boolean().optional(),
       })
       .optional(),
     acceptedConditions: acceptedConditionComparisonSchema.optional(),
     comparison: acceptedConditionComparisonSchema.optional(),
+    outcomeReport: bookingOutcomeReportSchema.nullable().optional(),
   })
   .strict();
 export type BookingDetailDto = z.infer<typeof bookingDetailSchema>;

@@ -1,7 +1,12 @@
 import {
   calculateOwnerResponseDeadline,
-  createBookingSchema,
   isLateCancellation,
+  disputeBookingOutcomeSchema,
+  reportBookingOutcomeSchema,
+  type BookingTeamOutcome,
+  type BookingOutcomeReport,
+  type BookingTeamOutcomeType,
+  type ReportBookingOutcomeInput,
   type AcceptedConditionComparison,
   type BlockingRange,
   type BookingDetailDto,
@@ -12,6 +17,9 @@ import {
   type DeclineBookingInput,
   type ListBookingsQuery,
   type PaginatedBookings,
+  type TeamReliabilitySummary,
+  type ViewerActionQueueItem,
+  type ViewerActionQueueResponse,
 } from "@footconnect/shared";
 import {
   hashIdempotencyRequest,
@@ -27,6 +35,7 @@ import * as teamsService from "../teams/teams.service";
 import { haversineKm } from "../matchmaking/recommendation-score";
 import { assertBookingCompatible } from "./booking-compatibility";
 import * as repo from "./bookings.repository";
+import { calculateReliability } from "./reliability";
 
 export * from "./booking-compatibility";
 export { isBookingCollisionError } from "./bookings.repository";
@@ -197,6 +206,14 @@ export function toBookingDetailDto(
           (booking.status === "CONFIRMED" &&
             (isOwner || isChallengerCaptain || isOpponentCaptain)),
       ),
+      canReportOutcome: Boolean(
+        isOwner &&
+          (booking.status === "CONFIRMED" ||
+            booking.status === "CANCELLED_BY_OWNER" ||
+            booking.status === "CANCELLED_BY_TEAM"),
+      ),
+      canAcceptOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
+      canDisputeOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
     },
     acceptedConditions: comparison,
     comparison,
@@ -480,7 +497,12 @@ export async function getBookingById(
       "FORBIDDEN",
     );
   }
-  return toBookingDetailDto(booking, viewerUserId);
+  const outcomeReport = await repo.findOutcomeReportByBookingId(id);
+  const dto = toBookingDetailDto(booking, viewerUserId);
+  if (outcomeReport) {
+    dto.outcomeReport = toBookingOutcomeReportDto(outcomeReport);
+  }
+  return dto;
 }
 
 export async function getBlockingBookingRangesForPitch(
@@ -560,7 +582,7 @@ export async function confirmBooking(
   ownerId: string,
   bookingId: string,
   now: Date = new Date(),
-  input?: ConfirmBookingInput,
+  _input?: ConfirmBookingInput,
 ): Promise<BookingDto> {
   const existing = await repo.findBookingById(bookingId);
   if (!existing) {
@@ -935,4 +957,852 @@ export async function expireDueBookings(
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
   return repo.expireDueBookings(now, tx);
+}
+
+export function toBookingOutcomeReportDto(
+  report: repo.BookingOutcomeReportWithRelations,
+): BookingOutcomeReport {
+  return {
+    id: report.id,
+    bookingId: report.bookingId,
+    ownerId: report.ownerId,
+    reportedAt:
+      report.reportedAt instanceof Date ? report.reportedAt.toISOString() : String(report.reportedAt),
+    notes: report.notes ?? null,
+    createdAt:
+      report.createdAt instanceof Date ? report.createdAt.toISOString() : String(report.createdAt),
+    teamOutcomes: (report.teamOutcomes ?? []).map((to) => ({
+      id: to.id,
+      reportId: to.reportId,
+      bookingId: to.bookingId,
+      teamId: to.teamId,
+      type: to.type,
+      state: to.state,
+      responseDeadline:
+        to.responseDeadline instanceof Date ? to.responseDeadline.toISOString() : String(to.responseDeadline),
+      finalizedAt: to.finalizedAt
+        ? to.finalizedAt instanceof Date ? to.finalizedAt.toISOString() : String(to.finalizedAt)
+        : null,
+      createdAt:
+        to.createdAt instanceof Date ? to.createdAt.toISOString() : String(to.createdAt),
+      updatedAt:
+        to.updatedAt instanceof Date ? to.updatedAt.toISOString() : String(to.updatedAt),
+      dispute: to.dispute
+        ? {
+            id: to.dispute.id,
+            teamOutcomeId: to.dispute.teamOutcomeId,
+            captainId: to.dispute.captainId,
+            reason: to.dispute.reason,
+            status: to.dispute.status,
+            createdAt:
+              to.dispute.createdAt instanceof Date ? to.dispute.createdAt.toISOString() : String(to.dispute.createdAt),
+            resolvedAt: to.dispute.resolvedAt
+              ? to.dispute.resolvedAt instanceof Date ? to.dispute.resolvedAt.toISOString() : String(to.dispute.resolvedAt)
+              : null,
+            resolvedById: to.dispute.resolvedById ?? null,
+            resolutionNotes: to.dispute.resolutionNotes ?? null,
+          }
+        : null,
+    })),
+  };
+}
+
+/**
+ * Reports booking outcomes for teams after match completion or cancellation.
+ * Only the pitch owner may report, once, within 24 hours after scheduled end.
+ *
+ * Requirements:
+ * - Only the pitch owner may report.
+ * - Scheduled end <= now <= scheduled end + 24 hours.
+ * - CONFIRMED played match: one outcome for each team using COMPLETED or NO_SHOW.
+ * - CANCELLED_BY_OWNER: both outcomes must be EXCLUDED_OWNER_CANCELLATION.
+ * - Late CANCELLED_BY_TEAM: LATE_CANCELLATION for responsible team and COMPLETED for other team.
+ * - Early team cancellation creates no reputation report (409 STATE_CONFLICT).
+ * - Response deadline: reportedAt + 24 hours.
+ * - Idempotent retry returns existing report; changed payload conflicts (409 STATE_CONFLICT).
+ * - Does NOT update reliability yet.
+ */
+export async function reportBookingOutcome(
+  ownerId: string,
+  bookingId: string,
+  input: ReportBookingOutcomeInput,
+  now: Date = new Date(),
+): Promise<BookingOutcomeReport> {
+  const sanitizedInput = {
+    ...input,
+    notes: input.notes === null || input.notes === undefined || input.notes.trim() === "" ? undefined : input.notes.trim(),
+  };
+  const parsedInput = reportBookingOutcomeSchema.parse(sanitizedInput);
+
+  const booking = await repo.findBookingById(bookingId);
+  if (!booking) {
+    throw new HttpError(404, "Booking not found", "NOT_FOUND");
+  }
+
+  // 1. Only the pitch owner may report
+  if (booking.pitch.ownerId !== ownerId) {
+    throw new HttpError(
+      403,
+      "Only the pitch owner can report outcomes for this booking",
+      "FORBIDDEN",
+    );
+  }
+
+  // 2. Check for idempotent retry or conflict against existing report
+  const existingReport = await repo.findOutcomeReportByBookingId(bookingId);
+  if (existingReport) {
+    if (existingReport.ownerId !== ownerId) {
+      throw new HttpError(
+        403,
+        "Only the pitch owner can report outcomes for this booking",
+        "FORBIDDEN",
+      );
+    }
+
+    const existingNotes = existingReport.notes?.trim() || undefined;
+    const inputNotes = parsedInput.notes;
+    const notesMatch = existingNotes === inputNotes;
+
+    const existingOutcomes = existingReport.teamOutcomes ?? [];
+    const outcomesMatch =
+      existingOutcomes.length === parsedInput.outcomes.length &&
+      parsedInput.outcomes.every((inOutcome) => {
+        const match = existingOutcomes.find((eo) => eo.teamId === inOutcome.teamId);
+        return match && match.type === inOutcome.type;
+      });
+
+    if (notesMatch && outcomesMatch) {
+      return toBookingOutcomeReportDto(existingReport);
+    }
+
+    throw new HttpError(
+      409,
+      "An outcome report with different data already exists for this booking",
+      "STATE_CONFLICT",
+    );
+  }
+
+  // 3. Timing: must be within 24 hours after scheduled end
+  const scheduledEnd = booking.endAt;
+  if (now.getTime() < scheduledEnd.getTime()) {
+    throw new HttpError(
+      409,
+      "Outcome report cannot be submitted before scheduled booking end",
+      "STATE_CONFLICT",
+    );
+  }
+
+  const reportingDeadline = new Date(scheduledEnd.getTime() + 24 * 60 * 60 * 1000);
+  if (now.getTime() > reportingDeadline.getTime()) {
+    throw new HttpError(
+      409,
+      "Outcome reporting window has closed",
+      "STATE_CONFLICT",
+    );
+  }
+
+  // 4. Validate outcomes match the two booking teams
+  const challengerOutcome = parsedInput.outcomes.find((o) => o.teamId === booking.challengerTeamId);
+  const opponentOutcome = parsedInput.outcomes.find((o) => o.teamId === booking.opponentTeamId);
+  if (!challengerOutcome || !opponentOutcome) {
+    throw new HttpError(
+      422,
+      "Report must include outcomes for both booking teams",
+      "CONDITIONS_VIOLATION",
+    );
+  }
+
+  // 5. Status-specific outcome validation
+  if (booking.status === "CONFIRMED") {
+    const validPlayedTypes: BookingTeamOutcomeType[] = ["COMPLETED", "NO_SHOW"];
+    if (
+      !validPlayedTypes.includes(challengerOutcome.type) ||
+      !validPlayedTypes.includes(opponentOutcome.type)
+    ) {
+      throw new HttpError(
+        422,
+        "Outcomes for played confirmed bookings must be COMPLETED or NO_SHOW",
+        "CONDITIONS_VIOLATION",
+      );
+    }
+  } else if (booking.status === "CANCELLED_BY_OWNER") {
+    if (
+      challengerOutcome.type !== "EXCLUDED_OWNER_CANCELLATION" ||
+      opponentOutcome.type !== "EXCLUDED_OWNER_CANCELLATION"
+    ) {
+      throw new HttpError(
+        422,
+        "Both team outcomes must be EXCLUDED_OWNER_CANCELLATION for owner cancelled bookings",
+        "CONDITIONS_VIOLATION",
+      );
+    }
+  } else if (booking.status === "CANCELLED_BY_TEAM") {
+    if (!booking.isLateCancellation) {
+      throw new HttpError(
+        409,
+        "Early team cancellations do not create reputation reports",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const responsibleTeamId = booking.responsibleTeamId ?? booking.challengerTeamId;
+    const responsibleOutcome = parsedInput.outcomes.find((o) => o.teamId === responsibleTeamId);
+    const otherOutcome = parsedInput.outcomes.find((o) => o.teamId !== responsibleTeamId);
+
+    if (
+      !responsibleOutcome || responsibleOutcome.type !== "LATE_CANCELLATION" ||
+      !otherOutcome || otherOutcome.type !== "COMPLETED"
+    ) {
+      throw new HttpError(
+        422,
+        "Late team cancellation requires LATE_CANCELLATION for responsible team and COMPLETED for other team",
+        "CONDITIONS_VIOLATION",
+      );
+    }
+  } else {
+    throw new HttpError(
+      409,
+      `Cannot report outcome for booking with status ${booking.status}`,
+      "STATE_CONFLICT",
+    );
+  }
+
+  // 6. Atomically persist report and team outcomes
+  const responseDeadline = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+
+  return withTransaction(async (tx) => {
+    const freshExisting = await repo.findOutcomeReportByBookingId(bookingId, tx);
+    if (freshExisting) {
+      const existingNotes = freshExisting.notes?.trim() || undefined;
+      const inputNotes = parsedInput.notes;
+      const notesMatch = existingNotes === inputNotes;
+
+      const existingOutcomes = freshExisting.teamOutcomes ?? [];
+      const outcomesMatch =
+        existingOutcomes.length === parsedInput.outcomes.length &&
+        parsedInput.outcomes.every((inOutcome) => {
+          const match = existingOutcomes.find((eo) => eo.teamId === inOutcome.teamId);
+          return match && match.type === inOutcome.type;
+        });
+
+      if (notesMatch && outcomesMatch) {
+        return toBookingOutcomeReportDto(freshExisting);
+      }
+
+      throw new HttpError(
+        409,
+        "An outcome report with different data already exists for this booking",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const created = await repo.createOutcomeReport(
+      {
+        bookingId: booking.id,
+        ownerId,
+        reportedAt: now,
+        notes: parsedInput.notes ?? null,
+        outcomes: parsedInput.outcomes.map((o) => ({
+          teamId: o.teamId,
+          type: o.type,
+          responseDeadline,
+        })),
+      },
+      tx,
+    );
+
+    return toBookingOutcomeReportDto(created);
+  });
+}
+
+export function toBookingTeamOutcomeDto(
+  to: repo.BookingTeamOutcomeWithRelations,
+): BookingTeamOutcome {
+  return {
+    id: to.id,
+    reportId: to.reportId,
+    bookingId: to.bookingId,
+    teamId: to.teamId,
+    type: to.type,
+    state: to.state,
+    responseDeadline:
+      to.responseDeadline instanceof Date
+        ? to.responseDeadline.toISOString()
+        : String(to.responseDeadline),
+    finalizedAt: to.finalizedAt
+      ? to.finalizedAt instanceof Date ? to.finalizedAt.toISOString() : String(to.finalizedAt)
+      : null,
+    createdAt:
+      to.createdAt instanceof Date
+        ? to.createdAt.toISOString()
+        : String(to.createdAt),
+    updatedAt:
+      to.updatedAt instanceof Date
+        ? to.updatedAt.toISOString()
+        : String(to.updatedAt),
+    dispute: to.dispute
+      ? {
+          id: to.dispute.id,
+          teamOutcomeId: to.dispute.teamOutcomeId,
+          captainId: to.dispute.captainId,
+          reason: to.dispute.reason,
+          status: to.dispute.status,
+          createdAt:
+            to.dispute.createdAt instanceof Date
+              ? to.dispute.createdAt.toISOString()
+              : String(to.dispute.createdAt),
+          resolvedAt: to.dispute.resolvedAt
+            ? to.dispute.resolvedAt instanceof Date ? to.dispute.resolvedAt.toISOString() : String(to.dispute.resolvedAt)
+            : null,
+          resolvedById: to.dispute.resolvedById ?? null,
+          resolutionNotes: to.dispute.resolutionNotes ?? null,
+        }
+      : null,
+  };
+}
+
+export function getDesignatedMatchCaptainId(
+  outcome: repo.BookingTeamOutcomeWithRelations,
+): string | null {
+  const booking = outcome.booking;
+  if (!booking) return null;
+
+  // 1. If match snapshot exists, match participant / captain snapshot is immutable truth
+  if (booking.match) {
+    const participant = booking.match.participants?.find(
+      (p) => p.teamId === outcome.teamId,
+    );
+    if (participant) return participant.captainId;
+
+    if (booking.match.homeTeamId === outcome.teamId) {
+      return booking.match.homeCaptainId;
+    }
+    if (booking.match.awayTeamId === outcome.teamId) {
+      return booking.match.awayCaptainId;
+    }
+  }
+
+  // 2. If no match snapshot (e.g. cancelled before confirmation)
+  if (booking.challengerTeamId === outcome.teamId) {
+    return booking.organizerUserId;
+  }
+  if (booking.opponentTeamId === outcome.teamId) {
+    if (booking.challenge?.opponentAvailability?.createdById) {
+      return booking.challenge.opponentAvailability.createdById;
+    }
+    const captainMember = booking.opponentTeam?.members?.find(
+      (m) => m.role === "CAPTAIN" && m.status === "ACTIVE",
+    );
+    if (captainMember) return captainMember.userId;
+  }
+
+  return null;
+}
+
+export async function recomputeTeamReliability(
+  teamId: string,
+  tx?: RepositoryContext,
+): Promise<void> {
+  const outcomes = await repo.findTeamOutcomesByTeamId(teamId, tx);
+  const mapped = outcomes.map((o) => ({
+    type: o.type,
+    state: o.state,
+    dispute: o.dispute ? { status: o.dispute.status } : null,
+  }));
+  const calc = calculateReliability(mapped);
+
+  await repo.upsertTeamReliability(
+    {
+      teamId,
+      completed: calc.completed,
+      lateCancellations: calc.lateCancellations,
+      noShows: calc.noShows,
+      resolvedCount: calc.resolvedCount,
+      earnedQuarterPoints: calc.earnedQuarterPoints,
+      percentage: calc.percentage,
+    },
+    tx,
+  );
+}
+
+/**
+ * Accepts a reported outcome for a team.
+ * Only the designated match captain for that team responds.
+ * Atomically marks the outcome ACCEPTED, sets finalizedAt, and recomputes TeamReliability.
+ * Idempotent retry returns existing outcome; conflicting/opposite transitions throw 409.
+ */
+export async function acceptTeamOutcome(
+  captainId: string,
+  teamOutcomeId: string,
+  now: Date = new Date(),
+): Promise<BookingTeamOutcome> {
+  const outcome = await repo.findTeamOutcomeById(teamOutcomeId);
+  if (!outcome) {
+    throw new HttpError(404, "Team outcome not found", "NOT_FOUND");
+  }
+
+  const designatedCaptainId = getDesignatedMatchCaptainId(outcome);
+  if (designatedCaptainId !== captainId) {
+    throw new HttpError(
+      403,
+      "Only the designated match captain for this team can respond to the outcome",
+      "FORBIDDEN",
+    );
+  }
+
+  if (outcome.state === "ACCEPTED") {
+    return toBookingTeamOutcomeDto(outcome);
+  }
+  if (outcome.state === "DISPUTED") {
+    throw new HttpError(
+      409,
+      "Cannot accept an outcome that has already been disputed",
+      "STATE_CONFLICT",
+    );
+  }
+  if (outcome.state === "RESOLVED") {
+    throw new HttpError(
+      409,
+      "Cannot accept an outcome that has already been resolved",
+      "STATE_CONFLICT",
+    );
+  }
+  if (now.getTime() > outcome.responseDeadline.getTime()) {
+    throw new HttpError(
+      409,
+      "The response deadline for this outcome has expired",
+      "STATE_CONFLICT",
+    );
+  }
+
+  return withTransaction(async (tx) => {
+    const fresh = await repo.findTeamOutcomeById(teamOutcomeId, tx);
+    if (!fresh) {
+      throw new HttpError(404, "Team outcome not found", "NOT_FOUND");
+    }
+    if (fresh.state === "ACCEPTED") {
+      return toBookingTeamOutcomeDto(fresh);
+    }
+    if (fresh.state !== "PENDING_RESPONSE") {
+      throw new HttpError(
+        409,
+        `Cannot accept outcome in ${fresh.state} state`,
+        "STATE_CONFLICT",
+      );
+    }
+    if (now.getTime() > fresh.responseDeadline.getTime()) {
+      throw new HttpError(
+        409,
+        "The response deadline for this outcome has expired",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const updated = await repo.updateTeamOutcome(
+      teamOutcomeId,
+      {
+        state: "ACCEPTED",
+        finalizedAt: now,
+      },
+      tx,
+    );
+
+    await recomputeTeamReliability(fresh.teamId, tx);
+
+    return toBookingTeamOutcomeDto(updated);
+  });
+}
+
+/**
+ * Disputes a reported outcome for a team.
+ * Only the designated match captain for that team responds.
+ * Creates an immutable dispute record, transitions state to DISPUTED, and does NOT change reliability.
+ * Idempotent retry returns existing outcome; conflicting/opposite transitions throw 409.
+ */
+export async function disputeTeamOutcome(
+  captainId: string,
+  teamOutcomeId: string,
+  reason: string,
+  now: Date = new Date(),
+): Promise<BookingTeamOutcome> {
+  const parsed = disputeBookingOutcomeSchema.parse({ reason });
+  const trimmedReason = parsed.reason;
+
+  const outcome = await repo.findTeamOutcomeById(teamOutcomeId);
+  if (!outcome) {
+    throw new HttpError(404, "Team outcome not found", "NOT_FOUND");
+  }
+
+  const designatedCaptainId = getDesignatedMatchCaptainId(outcome);
+  if (designatedCaptainId !== captainId) {
+    throw new HttpError(
+      403,
+      "Only the designated match captain for this team can respond to the outcome",
+      "FORBIDDEN",
+    );
+  }
+
+  if (outcome.state === "DISPUTED") {
+    if (outcome.dispute?.reason === trimmedReason) {
+      return toBookingTeamOutcomeDto(outcome);
+    }
+    throw new HttpError(
+      409,
+      "Outcome has already been disputed with a different reason",
+      "STATE_CONFLICT",
+    );
+  }
+  if (outcome.state === "ACCEPTED") {
+    throw new HttpError(
+      409,
+      "Cannot dispute an outcome that has already been accepted",
+      "STATE_CONFLICT",
+    );
+  }
+  if (outcome.state === "RESOLVED") {
+    throw new HttpError(
+      409,
+      "Cannot dispute an outcome that has already been resolved",
+      "STATE_CONFLICT",
+    );
+  }
+  if (now.getTime() > outcome.responseDeadline.getTime()) {
+    throw new HttpError(
+      409,
+      "The response deadline for this outcome has expired",
+      "STATE_CONFLICT",
+    );
+  }
+
+  return withTransaction(async (tx) => {
+    const fresh = await repo.findTeamOutcomeById(teamOutcomeId, tx);
+    if (!fresh) {
+      throw new HttpError(404, "Team outcome not found", "NOT_FOUND");
+    }
+    if (fresh.state === "DISPUTED") {
+      if (fresh.dispute?.reason === trimmedReason) {
+        return toBookingTeamOutcomeDto(fresh);
+      }
+      throw new HttpError(
+        409,
+        "Outcome has already been disputed with a different reason",
+        "STATE_CONFLICT",
+      );
+    }
+    if (fresh.state !== "PENDING_RESPONSE") {
+      throw new HttpError(
+        409,
+        `Cannot dispute outcome in ${fresh.state} state`,
+        "STATE_CONFLICT",
+      );
+    }
+    if (now.getTime() > fresh.responseDeadline.getTime()) {
+      throw new HttpError(
+        409,
+        "The response deadline for this outcome has expired",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const updated = await repo.createOutcomeDispute(
+      {
+        teamOutcomeId,
+        captainId,
+        reason: trimmedReason,
+        createdAt: now,
+      },
+      tx,
+    );
+
+    // Dispute creates one immutable dispute and does not change reliability
+    return toBookingTeamOutcomeDto(updated);
+  });
+}
+
+/**
+ * Automatically finalizes due team outcomes whose response deadline has passed without dispute.
+ * Marks state ACCEPTED, sets finalizedAt = now, and recomputes TeamReliability for affected teams.
+ */
+export async function finalizeDueTeamOutcomes(
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<{ finalizedCount: number }> {
+  if (tx) {
+    const dueOutcomes = await repo.findDuePendingTeamOutcomes(now, tx);
+    if (dueOutcomes.length === 0) {
+      return { finalizedCount: 0 };
+    }
+
+    const ids = dueOutcomes.map((o) => o.id);
+    await repo.markTeamOutcomesAccepted(ids, now, tx);
+
+    const affectedTeamIds = Array.from(new Set(dueOutcomes.map((o) => o.teamId)));
+    for (const teamId of affectedTeamIds) {
+      await recomputeTeamReliability(teamId, tx);
+    }
+
+    return { finalizedCount: dueOutcomes.length };
+  }
+
+  const dueOutcomes = await repo.findDuePendingTeamOutcomes(now);
+  if (dueOutcomes.length === 0) {
+    return { finalizedCount: 0 };
+  }
+
+  const byTeam = new Map<string, string[]>();
+  for (const outcome of dueOutcomes) {
+    const list = byTeam.get(outcome.teamId) ?? [];
+    list.push(outcome.id);
+    byTeam.set(outcome.teamId, list);
+  }
+
+  let finalizedCount = 0;
+  for (const [teamId, outcomeIds] of byTeam.entries()) {
+    await withTransaction(async (teamTx) => {
+      await repo.markTeamOutcomesAccepted(outcomeIds, now, teamTx);
+      await recomputeTeamReliability(teamId, teamTx);
+    });
+    finalizedCount += outcomeIds.length;
+  }
+
+  return { finalizedCount };
+}
+
+export async function getTeamReliability(
+  teamId: string,
+  tx?: RepositoryContext,
+) {
+  return repo.findTeamReliability(teamId, tx);
+}
+
+export async function getBookingOutcomeReport(
+  bookingId: string,
+  tx?: RepositoryContext,
+): Promise<BookingOutcomeReport | null> {
+  const report = await repo.findOutcomeReportByBookingId(bookingId, tx);
+  if (!report) return null;
+  return toBookingOutcomeReportDto(report);
+}
+
+export async function getTeamOutcome(
+  teamOutcomeId: string,
+  tx?: RepositoryContext,
+): Promise<BookingTeamOutcome> {
+  const outcome = await repo.findTeamOutcomeById(teamOutcomeId, tx);
+  if (!outcome) {
+    throw new HttpError(404, "Team outcome not found", "NOT_FOUND");
+  }
+  return toBookingTeamOutcomeDto(outcome);
+}
+
+export function toTeamReliabilitySummary(
+  teamId: string,
+  rel: {
+    teamId: string;
+    completed: number;
+    lateCancellations: number;
+    noShows: number;
+    resolvedCount: number;
+    earnedQuarterPoints: number;
+    percentage: number | null;
+    updatedAt: Date | string;
+  } | null,
+): TeamReliabilitySummary {
+  if (!rel) {
+    return {
+      teamId,
+      completed: 0,
+      lateCancellations: 0,
+      noShows: 0,
+      resolvedCount: 0,
+      earnedQuarterPoints: 0,
+      percentage: null,
+      label: "NEW",
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  const label =
+    rel.percentage === null
+      ? "NEW"
+      : rel.percentage >= 80
+        ? "RELIABLE"
+        : "AT_RISK";
+  return {
+    teamId: rel.teamId,
+    completed: rel.completed,
+    lateCancellations: rel.lateCancellations,
+    noShows: rel.noShows,
+    resolvedCount: rel.resolvedCount,
+    earnedQuarterPoints: rel.earnedQuarterPoints,
+    percentage: rel.percentage,
+    label,
+    updatedAt:
+      rel.updatedAt instanceof Date
+        ? rel.updatedAt.toISOString()
+        : String(rel.updatedAt),
+  };
+}
+
+export async function getTeamReliabilitySummary(
+  teamId: string,
+  tx?: RepositoryContext,
+): Promise<TeamReliabilitySummary> {
+  const rel = await repo.findTeamReliability(teamId, tx);
+  return toTeamReliabilitySummary(teamId, rel);
+}
+
+export async function getTeamReliabilityBatch(
+  teamIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, TeamReliabilitySummary>> {
+  const map = new Map<string, TeamReliabilitySummary>();
+  if (teamIds.length === 0) {
+    return map;
+  }
+  const records = await repo.findTeamReliabilitiesByTeamIds(teamIds, tx);
+  const foundMap = new Map(records.map((r) => [r.teamId, r]));
+
+  for (const teamId of teamIds) {
+    const rel = foundMap.get(teamId) ?? null;
+    map.set(teamId, toTeamReliabilitySummary(teamId, rel));
+  }
+  return map;
+}
+
+export async function getViewerActionQueue(
+  userId: string,
+  userRoles: string[] = [],
+  now: Date = new Date(),
+): Promise<ViewerActionQueueResponse> {
+  const ownerReportsPending: ViewerActionQueueItem[] = [];
+  const captainReviewsPending: ViewerActionQueueItem[] = [];
+  const adminDisputesPending: ViewerActionQueueItem[] = [];
+
+  // 1. Pitch Owner pending outcome reports
+  const pendingBookings = await repo.findPendingOwnerReportBookings(userId);
+  for (const b of pendingBookings) {
+    const scheduledEnd = b.endAt;
+    const reportingDeadline = new Date(
+      scheduledEnd.getTime() + 24 * 60 * 60 * 1000,
+    );
+
+    if (b.status === "CONFIRMED") {
+      if (
+        now.getTime() >= scheduledEnd.getTime() &&
+        now.getTime() <= reportingDeadline.getTime()
+      ) {
+        ownerReportsPending.push({
+          id: `owner_report_${b.id}`,
+          bookingId: b.id,
+          type: "OWNER_REPORT",
+          title: `Report Match Outcome: ${b.pitch.name}`,
+          description: `${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchName: b.pitch.name,
+          deadline: reportingDeadline.toISOString(),
+          canAct: true,
+          createdAt: b.createdAt.toISOString(),
+        });
+      }
+    } else if (b.status === "CANCELLED_BY_OWNER") {
+      if (now.getTime() <= reportingDeadline.getTime()) {
+        ownerReportsPending.push({
+          id: `owner_report_${b.id}`,
+          bookingId: b.id,
+          type: "OWNER_REPORT",
+          title: `Report Cancelled Booking: ${b.pitch.name}`,
+          description: `Cancelled by owner. Exclusion report for ${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchName: b.pitch.name,
+          deadline: reportingDeadline.toISOString(),
+          canAct: true,
+          createdAt: b.createdAt.toISOString(),
+        });
+      }
+    } else if (b.status === "CANCELLED_BY_TEAM" && b.isLateCancellation) {
+      if (now.getTime() <= reportingDeadline.getTime()) {
+        ownerReportsPending.push({
+          id: `owner_report_${b.id}`,
+          bookingId: b.id,
+          type: "OWNER_REPORT",
+          title: `Report Late Cancellation: ${b.pitch.name}`,
+          description: `Late cancellation. Report late outcome for ${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchName: b.pitch.name,
+          deadline: reportingDeadline.toISOString(),
+          canAct: true,
+          createdAt: b.createdAt.toISOString(),
+        });
+      }
+    }
+  }
+
+  // 2. Captain pending outcome reviews
+  const pendingOutcomes = await repo.findPendingCaptainOutcomes();
+  for (const outcome of pendingOutcomes) {
+    if (now.getTime() > outcome.responseDeadline.getTime()) continue;
+    const designatedCaptainId = getDesignatedMatchCaptainId(outcome);
+    if (designatedCaptainId === userId) {
+      const teamName =
+        outcome.booking.challengerTeamId === outcome.teamId
+          ? outcome.booking.challengerTeam.name
+          : outcome.booking.opponentTeam.name;
+
+      captainReviewsPending.push({
+        id: `captain_review_${outcome.id}`,
+        bookingId: outcome.bookingId,
+        type: "CAPTAIN_REVIEW",
+        title: `Review Outcome for ${teamName}`,
+        description: `Owner reported ${outcome.type}. Review and accept or dispute before deadline.`,
+        pitchName: outcome.booking.pitch.name,
+        teamId: outcome.teamId,
+        teamName,
+        outcomeId: outcome.id,
+        outcomeType: outcome.type,
+        state: outcome.state,
+        deadline: outcome.responseDeadline.toISOString(),
+        canAct: true,
+        createdAt: outcome.createdAt.toISOString(),
+      });
+    }
+  }
+
+  // 3. Admin open disputes
+  if (userRoles.includes("ADMIN")) {
+    const openDisputes = await repo.findOpenDisputes();
+    for (const d of openDisputes) {
+      const teamName =
+        d.teamOutcome.booking.challengerTeamId === d.teamOutcome.teamId
+          ? d.teamOutcome.booking.challengerTeam.name
+          : d.teamOutcome.booking.opponentTeam.name;
+
+      adminDisputesPending.push({
+        id: `admin_dispute_${d.id}`,
+        bookingId: d.teamOutcome.bookingId,
+        type: "ADMIN_DISPUTE",
+        title: `Resolve Dispute: ${teamName}`,
+        description: `Captain disputed "${d.teamOutcome.type}": ${d.reason}`,
+        pitchName: d.teamOutcome.booking.pitch.name,
+        teamId: d.teamOutcome.teamId,
+        teamName,
+        outcomeId: d.teamOutcome.id,
+        outcomeType: d.teamOutcome.type,
+        disputeId: d.id,
+        disputeStatus: d.status,
+        state: d.teamOutcome.state,
+        canAct: true,
+        createdAt: d.createdAt.toISOString(),
+      });
+    }
+  }
+
+  const items = [
+    ...ownerReportsPending,
+    ...captainReviewsPending,
+    ...adminDisputesPending,
+  ];
+
+  return {
+    items,
+    ownerReportsPending,
+    captainReviewsPending,
+    adminDisputesPending,
+  };
 }

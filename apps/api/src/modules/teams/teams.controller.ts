@@ -7,6 +7,7 @@ import {
   transferCaptainSchema,
   updateTeamSchema,
 } from "@footconnect/shared";
+import * as bookingsService from "../bookings/bookings.service";
 import * as service from "./teams.service";
 
 export async function createTeamHandler(req: Request, res: Response): Promise<void> {
@@ -72,4 +73,9 @@ export async function declineInvitationHandler(req: Request, res: Response): Pro
 export async function removeMemberHandler(req: Request, res: Response): Promise<void> {
   await service.removeMember(req.params.id!, req.userId!, req.params.userId!);
   res.status(204).send();
+}
+
+export async function getTeamReliabilityHandler(req: Request, res: Response): Promise<void> {
+  const result = await bookingsService.getTeamReliabilitySummary(req.params.id!);
+  res.json(result);
 }

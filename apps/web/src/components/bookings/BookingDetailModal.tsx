@@ -6,6 +6,7 @@ import type { BookingDetailDto, BookingDto } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { formatAlgiersDateTime, formatAlgiersTime } from "@/lib/format-time";
 import { formatDzd } from "@/lib/format-money";
+import { BookingOutcomeSection } from "./BookingOutcomeSection";
 
 interface BookingDetailModalProps {
   bookingId: string;
@@ -30,7 +31,7 @@ export function BookingDetailModal({
   const [declineReason, setDeclineReason] = useState("");
 
   // Query full booking detail including condition comparison, pitch, and teams
-  const { data: detailData, isLoading } = useQuery<BookingDetailDto>({
+  const { data: detailData } = useQuery<BookingDetailDto>({
     queryKey: ["booking-detail", bookingId],
     queryFn: () => api.getBooking(bookingId),
     enabled: isOpen && !!bookingId,
@@ -101,82 +102,89 @@ export function BookingDetailModal({
                 {booking.status.replace(/_/g, " ")}
               </span>
             </div>
+
             {isPending && (
               <div className="text-right">
-                <span className="text-[11px] font-mono text-[#c4c9ac] uppercase block">
+                <span className="text-xs font-mono block text-[#c4c9ac]">
                   Response Deadline
                 </span>
                 <span
-                  className={`text-sm font-mono font-bold ${
-                    isExpired ? "text-[#ff5449]" : diffHours < 4 ? "text-[#ffb200]" : "text-white"
+                  className={`font-mono text-sm font-bold ${
+                    isExpired ? "text-[#ff5449]" : "text-[#c3f400]"
                   }`}
                 >
                   {isExpired
                     ? "EXPIRED"
-                    : `${Math.floor(diffHours)}h ${Math.round((diffHours % 1) * 60)}m left`}
+                    : `${diffHours.toFixed(1)}h remaining`}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Teams Matchup */}
-          <div className="bg-[#181c19] border border-white/5 rounded-xl p-4">
-            <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block mb-2">
-              SCHEDULED TEAMS
+          {/* Teams / Match Matchup Card */}
+          <div className="bg-[#151916] border border-white/10 rounded-xl p-4">
+            <span className="text-xs font-mono text-[#8e9379] uppercase tracking-wider block mb-2">
+              FIXTURE TEAMS
             </span>
-            <div className="flex items-center justify-between text-center">
-              <div className="flex-1">
-                <div className="font-headline text-lg font-bold text-white">
-                  {booking.challengerTeam?.name ?? "Challenger Team"}
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-[#c3f400]/20 text-[#c3f400] font-headline font-bold flex items-center justify-center text-xs">
+                  {booking.challengerTeam?.name?.slice(0, 2).toUpperCase() ?? "CH"}
                 </div>
-                <span className="text-xs text-[#00fd93] font-mono">
-                  ORGANIZER SQUAD
-                </span>
+                <div>
+                  <h4 className="font-headline font-bold text-white text-sm">
+                    {booking.challengerTeam?.name ?? "Challenger Team"}
+                  </h4>
+                  <span className="text-[11px] font-mono text-[#8e9379]">Organizer Team</span>
+                </div>
               </div>
-              <span className="font-headline text-sm font-black text-[#c3f400] px-3">
-                VS
-              </span>
-              <div className="flex-1">
-                <div className="font-headline text-lg font-bold text-white">
-                  {booking.opponentTeam?.name ?? "Opponent Team"}
+
+              <span className="font-headline font-black text-[#8e9379] text-xs">VS</span>
+
+              <div className="flex items-center gap-2 text-right">
+                <div>
+                  <h4 className="font-headline font-bold text-white text-sm">
+                    {booking.opponentTeam?.name ?? "Opponent Team"}
+                  </h4>
+                  <span className="text-[11px] font-mono text-[#8e9379]">Opponent Team</span>
                 </div>
-                <span className="text-xs text-[#c4c9ac] font-mono">
-                  OPPONENT SQUAD
-                </span>
+                <div className="w-8 h-8 rounded-lg bg-white/10 text-white font-headline font-bold flex items-center justify-center text-xs">
+                  {booking.opponentTeam?.name?.slice(0, 2).toUpperCase() ?? "OP"}
+                </div>
               </div>
             </div>
           </div>
 
-          {/* Slot & Venue Details */}
+          {/* Time & Financials Summary */}
           <div className="grid grid-cols-2 gap-3">
-            <div className="bg-[#181c19] border border-white/5 rounded-xl p-3.5">
-              <span className="font-mono text-xs text-[#8e9379] uppercase block">
-                Kickoff Time
+            <div className="p-3 bg-[#151916] border border-white/10 rounded-xl">
+              <span className="text-xs font-mono text-[#8e9379] block mb-1">
+                SCHEDULED TIME (ALGIERS)
               </span>
-              <span className="font-headline text-base font-bold text-white mt-1 block">
-                {formatAlgiersTime(booking.startAt)} – {formatAlgiersTime(booking.endAt)}
-              </span>
-              <span className="text-xs text-[#c4c9ac] mt-0.5 block">
-                {formatAlgiersDateTime(booking.startAt).split(",")[0]}
-              </span>
+              <p className="font-headline font-bold text-white text-sm">
+                {formatAlgiersDateTime(booking.startAt)}
+              </p>
+              <p className="text-xs font-mono text-[#c4c9ac]">
+                {formatAlgiersTime(booking.startAt)} - {formatAlgiersTime(booking.endAt)}
+              </p>
             </div>
 
-            <div className="bg-[#181c19] border border-white/5 rounded-xl p-3.5">
-              <span className="font-mono text-xs text-[#8e9379] uppercase block">
-                Snapshot Price
+            <div className="p-3 bg-[#151916] border border-white/10 rounded-xl">
+              <span className="text-xs font-mono text-[#8e9379] block mb-1">
+                LOCK-IN PRICE & SPLIT
               </span>
-              <span className="font-headline text-lg font-extrabold text-[#c3f400] mt-1 block">
+              <p className="font-headline font-bold text-[#c3f400] text-sm">
                 {formatDzd(booking.priceAmountMinor)}
-              </span>
-              <span className="text-[11px] text-[#00fd93] font-mono block">
-                Offline cash at venue
-              </span>
+              </p>
+              <p className="text-xs font-mono text-[#c4c9ac]">
+                Split: {formatDzd(booking.priceAmountMinor / 2)} / team
+              </p>
             </div>
           </div>
 
-          {/* Condition Comparison Checks */}
-          <div className="bg-[#181c19] border border-white/5 rounded-xl p-4 space-y-2">
-            <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block mb-2">
+          {/* Accepted Conditions & Verification Audit */}
+          <div className="bg-[#151916] border border-white/10 rounded-xl p-4 space-y-2">
+            <span className="text-xs font-mono text-[#8e9379] uppercase tracking-wider block mb-1">
               ACCEPTED CONDITIONS AUDIT
             </span>
 
@@ -203,6 +211,9 @@ export function BookingDetailModal({
               </span>
             </div>
           </div>
+
+          {/* Outcome Reporting and Dispute Status Section */}
+          <BookingOutcomeSection booking={booking} />
 
           {/* Destructive Decline Confirmation Box */}
           {showDeclineConfirm && (
@@ -269,8 +280,8 @@ export function BookingDetailModal({
               <button
                 type="button"
                 onClick={() => setShowDeclineConfirm(true)}
-                disabled={isProcessing}
-                className="px-4 py-2.5 rounded-lg border border-[#ff5449]/40 hover:bg-[#ff5449]/10 text-[#ffb4ab] text-xs font-headline font-bold uppercase tracking-wider transition-all"
+                disabled={isProcessing || isExpired}
+                className="px-4 py-2.5 rounded-lg border border-[#ff5449]/40 hover:bg-[#ff5449]/10 text-[#ffb4ab] text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
               >
                 Decline
               </button>
@@ -278,9 +289,9 @@ export function BookingDetailModal({
                 type="button"
                 onClick={handleConfirmSubmit}
                 disabled={isProcessing || isExpired}
-                className="px-5 py-2.5 rounded-lg bg-[#c3f400] hover:bg-[#abd600] text-[#161e00] text-xs font-headline font-bold uppercase tracking-wider shadow-[0_0_12px_rgba(195,244,0,0.3)] transition-all disabled:opacity-50"
+                className="px-5 py-2.5 rounded-lg bg-[#c3f400] hover:bg-[#b0dc00] text-black text-xs font-headline font-bold uppercase tracking-wider transition-all shadow-[0_0_15px_rgba(195,244,0,0.3)] disabled:opacity-50"
               >
-                {isProcessing ? "Confirming..." : "Confirm Booking"}
+                {isProcessing ? "Processing..." : "Confirm Booking"}
               </button>
             </div>
           )}

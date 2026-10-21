@@ -159,6 +159,35 @@ export async function findMatchDetailById(
 }
 
 /**
+ * Returns matches for a viewer with participant, pitch, and booking projection
+ * in a single Prisma query.
+ */
+export async function countMatchesForViewer(
+  where: Prisma.MatchWhereInput,
+  db: RepositoryContext = prisma,
+): Promise<number> {
+  return db.match.count({ where });
+}
+
+export async function findMatchesForViewer(
+  options: {
+    where: Prisma.MatchWhereInput;
+    orderBy?: Prisma.MatchOrderByWithRelationInput;
+    skip?: number;
+    take?: number;
+  },
+  db: RepositoryContext = prisma,
+): Promise<MatchWithDetail[]> {
+  return db.match.findMany({
+    where: options.where,
+    orderBy: options.orderBy,
+    skip: options.skip,
+    take: options.take,
+    include: matchDetailInclude,
+  });
+}
+
+/**
  * Finds matches with detailed view and pagination support.
  */
 export async function findMatchesWithDetail(
@@ -171,19 +200,35 @@ export async function findMatchesWithDetail(
   db: RepositoryContext = prisma,
 ): Promise<{ items: MatchWithDetail[]; total: number }> {
   const [items, total] = await Promise.all([
-    db.match.findMany({
-      where: options.where,
-      orderBy: options.orderBy,
-      skip: options.skip,
-      take: options.take,
-      include: matchDetailInclude,
-    }),
+    findMatchesForViewer(options, db),
     db.match.count({
       where: options.where,
     }),
   ]);
 
   return { items, total };
+}
+
+/**
+ * Checks whether a team has any confirmed future matches scheduled.
+ */
+export async function hasFutureConfirmedMatch(
+  teamId: string,
+  now: Date = new Date(),
+  db: RepositoryContext = prisma,
+): Promise<boolean> {
+  const match = await db.match.findFirst({
+    where: {
+      status: "SCHEDULED",
+      endAt: { gt: now },
+      OR: [
+        { homeTeamId: teamId },
+        { awayTeamId: teamId },
+      ],
+    },
+    select: { id: true },
+  });
+  return match !== null;
 }
 
 /**

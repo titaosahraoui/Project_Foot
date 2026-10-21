@@ -19,6 +19,8 @@ import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { PlayScreen } from "./src/screens/PlayScreen";
+import { UpcomingMatchesScreen } from "./src/screens/UpcomingMatchesScreen";
+import { MatchDetailScreen } from "./src/screens/MatchDetailScreen";
 import { LookingForMatchListScreen } from "./src/screens/LookingForMatchListScreen";
 import { LookingForMatchEditorScreen } from "./src/screens/LookingForMatchEditorScreen";
 import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsScreen";
@@ -32,6 +34,7 @@ import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
+import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -62,9 +65,13 @@ const navTheme: NavTheme = {
 const stackScreenOptions = {
   headerStyle: { backgroundColor: colors.surfaceContainerHigh },
   headerTintColor: colors.onSurface,
-  headerTitleStyle: { fontFamily: fontFamily.headline, fontSize: 18, textTransform: "uppercase" as const },
-  contentStyle: { backgroundColor: colors.bgBase },
-} as const;
+  headerTitleStyle: {
+    fontFamily: fontFamily.headline,
+    fontSize: 18,
+    color: colors.onSurface,
+  },
+  headerShadowVisible: false,
+};
 
 function SquadNavigator() {
   return (
@@ -84,6 +91,16 @@ function PlayNavigator() {
         name="PlayHome"
         component={PlayScreen}
         options={{ headerShown: false }}
+      />
+      <PlayStack.Screen
+        name="UpcomingMatches"
+        component={UpcomingMatchesScreen}
+        options={{ title: "Upcoming Matches" }}
+      />
+      <PlayStack.Screen
+        name="MatchDetail"
+        component={MatchDetailScreen}
+        options={{ title: "Match Fixture" }}
       />
       <PlayStack.Screen
         name="LookingForMatchList"
@@ -130,6 +147,11 @@ function PlayNavigator() {
         component={TeamDetailScreen as any}
         options={{ title: "Squad Tactical" }}
       />
+      <PlayStack.Screen
+        name="OutcomeReview"
+        component={OutcomeReviewScreen}
+        options={{ title: "Match Outcome Review" }}
+      />
     </PlayStack.Navigator>
   );
 }
@@ -141,7 +163,7 @@ const tabIcon: Record<keyof TabParamList, IconName> = {
   Profile: "user",
 };
 
-function Tabs() {
+function MainTabs() {
   const { data: invitations } = useQuery({
     queryKey: ["invitations"],
     queryFn: () => api.getInvitations(),
@@ -154,34 +176,25 @@ function Tabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        tabBarStyle: {
+          backgroundColor: colors.surfaceContainerLowest,
+          borderTopColor: colors.borderSubtle,
+          borderTopWidth: 1,
+          height: 64,
+          paddingBottom: 10,
+          paddingTop: 8,
+        },
         tabBarActiveTintColor: colors.primaryContainer,
         tabBarInactiveTintColor: colors.onSurfaceVariant,
-        tabBarStyle: {
-          backgroundColor: colors.surfaceContainerHigh,
-          borderTopColor: colors.borderSubtle,
-          height: 74,
-          paddingTop: 8,
-          paddingBottom: 14,
-          borderTopLeftRadius: 16,
-          borderTopRightRadius: 16,
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-        },
         tabBarLabelStyle: {
           fontFamily: fontFamily.headline,
-          fontSize: 12,
+          fontSize: 10,
           letterSpacing: 0.5,
-          textTransform: "uppercase",
         },
-        tabBarIcon: ({ color, focused }) => (
-          <Icon
-            name={tabIcon[route.name]}
-            color={color}
-            size={focused ? 24 : 22}
-          />
-        ),
+        tabBarIcon: ({ color, size }) => {
+          const iconName = tabIcon[route.name] ?? "zap";
+          return <Icon name={iconName} size={size} color={color} />;
+        },
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
@@ -204,40 +217,57 @@ function Tabs() {
   );
 }
 
-function Root() {
+function NavigationRoot() {
   const { user, loading } = useAuth();
+
   if (loading) {
     return (
-      <View style={{ flex: 1, justifyContent: "center", backgroundColor: colors.bgBase }}>
-        <ActivityIndicator color={colors.primaryContainer} size="large" />
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          alignItems: "center",
+          backgroundColor: colors.bgBase,
+        }}
+      >
+        <ActivityIndicator size="large" color={colors.primaryContainer} />
       </View>
     );
   }
-  if (user) return <Tabs />;
+
   return (
-    <AuthStack.Navigator screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bgBase } }}>
-      <AuthStack.Screen name="Login" component={LoginScreen} />
-      <AuthStack.Screen name="Register" component={RegisterScreen} />
-    </AuthStack.Navigator>
+    <NavigationContainer theme={navTheme}>
+      {user ? (
+        <MainTabs />
+      ) : (
+        <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+          <AuthStack.Screen name="Login" component={LoginScreen} />
+          <AuthStack.Screen name="Register" component={RegisterScreen} />
+        </AuthStack.Navigator>
+      )}
+    </NavigationContainer>
   );
 }
 
 export default function App() {
-  const [loaded] = useFonts(fontMap);
-  const onReady = useCallback(async () => {
-    if (loaded) await SplashScreen.hideAsync().catch(() => undefined);
-  }, [loaded]);
+  const [fontsLoaded] = useFonts(fontMap);
 
-  if (!loaded) return null;
+  const onLayoutRootView = useCallback(async () => {
+    if (fontsLoaded) {
+      await SplashScreen.hideAsync();
+    }
+  }, [fontsLoaded]);
+
+  if (!fontsLoaded) {
+    return null;
+  }
 
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider onLayout={onLayoutRootView}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <NavigationContainer theme={navTheme} onReady={onReady}>
-            <Root />
-            <StatusBar style="light" />
-          </NavigationContainer>
+          <StatusBar style="light" />
+          <NavigationRoot />
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

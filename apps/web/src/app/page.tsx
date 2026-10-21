@@ -6,6 +6,7 @@ import type { HealthStatus } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { PendingBookingsQueue } from "@/components/bookings/PendingBookingsQueue";
+import { OwnerSchedule } from "@/components/schedule/OwnerSchedule";
 
 function ApiStatus() {
   const { data, isLoading, isError } = useQuery<HealthStatus>({
@@ -61,18 +62,18 @@ export default function Home() {
             <span>MY PITCHES</span>
           </Link>
           <a
+            href="#schedule"
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+          >
+            <span>📅</span>
+            <span>MATCH SCHEDULE</span>
+          </a>
+          <a
             href="#bookings"
             className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
           >
             <span>📋</span>
             <span>RESERVATIONS</span>
-          </a>
-          <a
-            href="#schedule"
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
-          >
-            <span>📅</span>
-            <span>TODAY&apos;S SLOTS</span>
           </a>
           <Link
             href="/profile"
@@ -80,6 +81,13 @@ export default function Home() {
           >
             <span>⚙️</span>
             <span>SETTINGS</span>
+          </Link>
+          <Link
+            href="/admin/disputes"
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+          >
+            <span>⚖️</span>
+            <span>ADMIN DISPUTES</span>
           </Link>
         </nav>
 
@@ -176,6 +184,11 @@ export default function Home() {
               <div className="font-mono text-3xl font-bold text-white mt-2">48,000 <span className="text-sm font-sans text-[#8e9379]">DZD</span></div>
               <div className="text-xs text-[#00fd93] mt-1">+18% vs last week</div>
             </div>
+          </div>
+
+          {/* Confirmed Matches Schedule */}
+          <div id="schedule">
+            <OwnerSchedule />
           </div>
 
           {/* Pending Bookings Queue */}

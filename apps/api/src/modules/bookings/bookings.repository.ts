@@ -1,6 +1,7 @@
 import type {
   Booking,
   BookingStatus,
+  BookingTeamOutcomeType,
   OfflinePaymentStatus,
   Prisma,
 } from "@prisma/client";
@@ -388,4 +389,320 @@ export async function expireDueBookings(
     },
   });
   return { count: result.count };
+}
+
+export const outcomeReportInclude = {
+  teamOutcomes: {
+    include: {
+      dispute: true,
+    },
+  },
+} satisfies Prisma.BookingOutcomeReportInclude;
+
+export type BookingOutcomeReportWithRelations = Prisma.BookingOutcomeReportGetPayload<{
+  include: typeof outcomeReportInclude;
+}>;
+
+export function findOutcomeReportByBookingId(
+  bookingId: string,
+  db: RepositoryContext = prisma,
+): Promise<BookingOutcomeReportWithRelations | null> {
+  return db.bookingOutcomeReport.findUnique({
+    where: { bookingId },
+    include: outcomeReportInclude,
+  });
+}
+
+export interface CreateOutcomeReportData {
+  bookingId: string;
+  ownerId: string;
+  reportedAt: Date;
+  notes?: string | null;
+  outcomes: Array<{
+    teamId: string;
+    type: BookingTeamOutcomeType;
+    responseDeadline: Date;
+  }>;
+}
+
+export function createOutcomeReport(
+  data: CreateOutcomeReportData,
+  db: RepositoryContext = prisma,
+): Promise<BookingOutcomeReportWithRelations> {
+  return db.bookingOutcomeReport.create({
+    data: {
+      bookingId: data.bookingId,
+      ownerId: data.ownerId,
+      reportedAt: data.reportedAt,
+      notes: data.notes ?? null,
+      teamOutcomes: {
+        create: data.outcomes.map((o) => ({
+          bookingId: data.bookingId,
+          teamId: o.teamId,
+          type: o.type,
+          state: "PENDING_RESPONSE",
+          responseDeadline: o.responseDeadline,
+        })),
+      },
+    },
+    include: outcomeReportInclude,
+  });
+}
+
+export const teamOutcomeWithRelationsInclude = {
+  report: true,
+  dispute: true,
+  team: true,
+  booking: {
+    include: {
+      match: {
+        include: {
+          participants: true,
+        },
+      },
+      challenge: {
+        include: {
+          challengerAvailability: true,
+          opponentAvailability: true,
+        },
+      },
+      challengerTeam: {
+        include: {
+          members: true,
+        },
+      },
+      opponentTeam: {
+        include: {
+          members: true,
+        },
+      },
+      pitch: true,
+    },
+  },
+} satisfies Prisma.BookingTeamOutcomeInclude;
+
+export type BookingTeamOutcomeWithRelations = Prisma.BookingTeamOutcomeGetPayload<{
+  include: typeof teamOutcomeWithRelationsInclude;
+}>;
+
+export function findTeamOutcomeById(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<BookingTeamOutcomeWithRelations | null> {
+  return db.bookingTeamOutcome.findUnique({
+    where: { id },
+    include: teamOutcomeWithRelationsInclude,
+  });
+}
+
+export function updateTeamOutcome(
+  id: string,
+  data: Prisma.BookingTeamOutcomeUpdateInput,
+  db: RepositoryContext = prisma,
+): Promise<BookingTeamOutcomeWithRelations> {
+  return db.bookingTeamOutcome.update({
+    where: { id },
+    data,
+    include: teamOutcomeWithRelationsInclude,
+  });
+}
+
+export async function createOutcomeDispute(
+  data: {
+    teamOutcomeId: string;
+    captainId: string;
+    reason: string;
+    createdAt?: Date;
+  },
+  db: RepositoryContext = prisma,
+): Promise<BookingTeamOutcomeWithRelations> {
+  await db.bookingOutcomeDispute.create({
+    data: {
+      teamOutcomeId: data.teamOutcomeId,
+      captainId: data.captainId,
+      reason: data.reason,
+      status: "OPEN",
+      createdAt: data.createdAt ?? new Date(),
+    },
+  });
+
+  return db.bookingTeamOutcome.update({
+    where: { id: data.teamOutcomeId },
+    data: {
+      state: "DISPUTED",
+    },
+    include: teamOutcomeWithRelationsInclude,
+  });
+}
+
+export interface DuePendingTeamOutcomeSummary {
+  id: string;
+  teamId: string;
+}
+
+export function findDuePendingTeamOutcomes(
+  now: Date,
+  db: RepositoryContext = prisma,
+): Promise<DuePendingTeamOutcomeSummary[]> {
+  return db.bookingTeamOutcome.findMany({
+    where: {
+      state: "PENDING_RESPONSE",
+      responseDeadline: {
+        lte: now,
+      },
+    },
+    select: {
+      id: true,
+      teamId: true,
+    },
+  });
+}
+
+export function markTeamOutcomesAccepted(
+  ids: string[],
+  finalizedAt: Date,
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingTeamOutcome.updateMany({
+    where: {
+      id: { in: ids },
+      state: "PENDING_RESPONSE",
+    },
+    data: {
+      state: "ACCEPTED",
+      finalizedAt,
+    },
+  });
+}
+
+export function findTeamOutcomesByTeamId(
+  teamId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingTeamOutcome.findMany({
+    where: { teamId },
+    include: {
+      dispute: true,
+    },
+    orderBy: {
+      createdAt: "asc",
+    },
+  });
+}
+
+export interface UpsertTeamReliabilityData {
+  teamId: string;
+  completed: number;
+  lateCancellations: number;
+  noShows: number;
+  resolvedCount: number;
+  earnedQuarterPoints: number;
+  percentage: number | null;
+}
+
+export function upsertTeamReliability(
+  data: UpsertTeamReliabilityData,
+  db: RepositoryContext = prisma,
+) {
+  return db.teamReliability.upsert({
+    where: { teamId: data.teamId },
+    create: {
+      teamId: data.teamId,
+      completed: data.completed,
+      lateCancellations: data.lateCancellations,
+      noShows: data.noShows,
+      resolvedCount: data.resolvedCount,
+      earnedQuarterPoints: data.earnedQuarterPoints,
+      percentage: data.percentage,
+    },
+    update: {
+      completed: data.completed,
+      lateCancellations: data.lateCancellations,
+      noShows: data.noShows,
+      resolvedCount: data.resolvedCount,
+      earnedQuarterPoints: data.earnedQuarterPoints,
+      percentage: data.percentage,
+    },
+  });
+}
+
+export function findTeamReliability(
+  teamId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.teamReliability.findUnique({
+    where: { teamId },
+  });
+}
+
+export function findTeamReliabilitiesByTeamIds(
+  teamIds: string[],
+  db: RepositoryContext = prisma,
+) {
+  if (teamIds.length === 0) return Promise.resolve([]);
+  return db.teamReliability.findMany({
+    where: { teamId: { in: teamIds } },
+  });
+}
+
+export function findPendingOwnerReportBookings(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.booking.findMany({
+    where: {
+      pitch: { ownerId },
+      status: { in: ["CONFIRMED", "CANCELLED_BY_OWNER", "CANCELLED_BY_TEAM"] },
+      outcomeReport: null,
+    },
+    include: {
+      pitch: true,
+      challengerTeam: true,
+      opponentTeam: true,
+    },
+    orderBy: {
+      endAt: "desc",
+    },
+  });
+}
+
+export function findPendingCaptainOutcomes(
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingTeamOutcome.findMany({
+    where: {
+      state: "PENDING_RESPONSE",
+    },
+    include: teamOutcomeWithRelationsInclude,
+    orderBy: {
+      responseDeadline: "asc",
+    },
+  });
+}
+
+export function findOpenDisputes(
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingOutcomeDispute.findMany({
+    where: {
+      status: "OPEN",
+    },
+    include: {
+      teamOutcome: {
+        include: {
+          team: true,
+          booking: {
+            include: {
+              pitch: true,
+              challengerTeam: true,
+              opponentTeam: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
 }

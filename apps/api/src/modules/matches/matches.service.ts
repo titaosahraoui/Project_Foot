@@ -4,9 +4,11 @@ import type {
   MatchDetail,
   MatchFormat,
   MatchLineupSnapshot,
+  MatchLineupsResponse,
   MatchParticipantRole,
   MatchStatus,
   MatchSummary,
+  MatchTeamLineupView,
   OfflinePaymentStatus,
   PaginatedMatches,
   ReplaceMatchLineupInput,
@@ -314,6 +316,17 @@ export async function getMatchById(
 }
 
 /**
+ * Checks whether a team has any confirmed future matches scheduled.
+ */
+export async function hasFutureConfirmedMatch(
+  teamId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<boolean> {
+  return repo.hasFutureConfirmedMatch(teamId, now, tx);
+}
+
+/**
  * Cancels a match by its bookingId in the provided transaction.
  */
 export async function cancelMatchByBookingId(
@@ -427,12 +440,15 @@ export async function getMyMatches(
   const skip = (page - 1) * pageSize;
   const take = pageSize;
 
-  const { items, total } = await repo.findMatchesWithDetail({
-    where,
-    orderBy,
-    skip,
-    take,
-  });
+  const [items, total] = await Promise.all([
+    repo.findMatchesForViewer({
+      where,
+      orderBy,
+      skip,
+      take,
+    }),
+    repo.countMatchesForViewer(where),
+  ]);
 
   return {
     items: items.map(toMatchSummary),
@@ -484,12 +500,15 @@ export async function getOwnerMatches(
   const skip = (page - 1) * pageSize;
   const take = pageSize;
 
-  const { items, total } = await repo.findMatchesWithDetail({
-    where,
-    orderBy,
-    skip,
-    take,
-  });
+  const [items, total] = await Promise.all([
+    repo.findMatchesForViewer({
+      where,
+      orderBy,
+      skip,
+      take,
+    }),
+    repo.countMatchesForViewer(where),
+  ]);
 
   return {
     items: items.map(toMatchSummary),
@@ -519,7 +538,7 @@ export async function submitMatchLineup(
   matchId: string,
   teamId: string,
   input: SubmitMatchLineupInput,
-  options?: { isReplacement?: boolean; reason?: string },
+  options?: { isReplacement?: boolean; reason?: string; actorRoles?: string[] },
   now: Date = new Date(),
 ): Promise<MatchLineupSnapshot> {
   const match = await repo.findMatchById(matchId);
@@ -534,7 +553,8 @@ export async function submitMatchLineup(
   }
 
   const designatedCaptainId = isHome ? match.homeCaptainId : match.awayCaptainId;
-  if (actorId !== designatedCaptainId) {
+  const isAdmin = options?.actorRoles?.includes("ADMIN") ?? false;
+  if (actorId !== designatedCaptainId && !isAdmin) {
     throw new HttpError(
       403,
       "Only the designated captain for that team may submit before match start",
@@ -677,4 +697,100 @@ export async function getMatchLineups(
 ): Promise<MatchLineupSnapshot[]> {
   const snapshots = await repo.findCurrentLineupsByMatchId(matchId);
   return snapshots.map(toMatchLineupSnapshot);
+}
+
+/**
+ * Retrieves match lineups for home and away teams.
+ * Authorization:
+ * - Match viewer check: actor must be ADMIN, pitch owner, home captain, away captain,
+ *   or active member of home or away team. Otherwise 403.
+ * Visibility:
+ * - Current public lineup is visible to all authorized viewers.
+ * - Latest snapshot and version history are visible ONLY to the owning team captain or an admin.
+ *   For other viewers, history is hidden (omitted/undefined).
+ */
+export async function getMatchLineupsView(
+  actorId: string,
+  actorRoles: string[],
+  matchId: string,
+): Promise<MatchLineupsResponse> {
+  const match = await repo.findMatchDetailById(matchId);
+  if (!match) {
+    throw new HttpError(404, "Match not found", "NOT_FOUND");
+  }
+
+  const isAdmin = actorRoles.includes("ADMIN");
+  const isPitchOwner = match.pitchOwnerId === actorId;
+  const isHomeCaptain = match.homeCaptainId === actorId;
+  const isAwayCaptain = match.awayCaptainId === actorId;
+
+  let isHomePlayer = false;
+  let isAwayPlayer = false;
+
+  if (!isAdmin && !isPitchOwner && !isHomeCaptain && !isAwayCaptain) {
+    const activeMemberships = await prisma.teamMembership.findMany({
+      where: {
+        userId: actorId,
+        teamId: { in: [match.homeTeamId, match.awayTeamId] },
+        status: "ACTIVE",
+      },
+    });
+
+    isHomePlayer = activeMemberships.some((m) => m.teamId === match.homeTeamId);
+    isAwayPlayer = activeMemberships.some((m) => m.teamId === match.awayTeamId);
+
+    if (!isHomePlayer && !isAwayPlayer) {
+      throw new HttpError(
+        403,
+        "You do not have permission to view this match fixture",
+        "FORBIDDEN",
+      );
+    }
+  }
+
+  // Fetch current snapshots
+  const homeCurrent = await repo.findLatestLineupSnapshot(matchId, match.homeTeamId);
+  const awayCurrent = await repo.findLatestLineupSnapshot(matchId, match.awayTeamId);
+
+  const homeCurrentDto = homeCurrent ? toMatchLineupSnapshot(homeCurrent) : null;
+  const awayCurrentDto = awayCurrent ? toMatchLineupSnapshot(awayCurrent) : null;
+
+  // Check history visibility: owning team captain or admin can see version history
+  const canSeeHomeHistory = isHomeCaptain || isAdmin;
+  const canSeeAwayHistory = isAwayCaptain || isAdmin;
+
+  let homeHistory: MatchLineupSnapshot[] | undefined = undefined;
+  if (canSeeHomeHistory) {
+    const homeSnaps = await repo.findLineupSnapshotsByMatchAndTeam(matchId, match.homeTeamId);
+    homeHistory = homeSnaps.map(toMatchLineupSnapshot);
+  }
+
+  let awayHistory: MatchLineupSnapshot[] | undefined = undefined;
+  if (canSeeAwayHistory) {
+    const awaySnaps = await repo.findLineupSnapshotsByMatchAndTeam(matchId, match.awayTeamId);
+    awayHistory = awaySnaps.map(toMatchLineupSnapshot);
+  }
+
+  const homeTeamView: MatchTeamLineupView = {
+    teamId: match.homeTeamId,
+    current: homeCurrentDto,
+    lineup: homeCurrentDto,
+    ...(homeHistory !== undefined ? { history: homeHistory } : {}),
+  };
+
+  const awayTeamView: MatchTeamLineupView = {
+    teamId: match.awayTeamId,
+    current: awayCurrentDto,
+    lineup: awayCurrentDto,
+    ...(awayHistory !== undefined ? { history: awayHistory } : {}),
+  };
+
+  return {
+    matchId,
+    homeTeamId: match.homeTeamId,
+    awayTeamId: match.awayTeamId,
+    homeTeam: homeTeamView,
+    awayTeam: awayTeamView,
+    lineups: [homeTeamView, awayTeamView],
+  };
 }

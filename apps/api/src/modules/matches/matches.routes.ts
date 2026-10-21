@@ -24,6 +24,18 @@ matchesRouter.get(
 );
 
 matchesRouter.get(
+  "/:id/lineups",
+  requireAuth,
+  asyncHandler(c.getMatchLineupsHandler),
+);
+
+matchesRouter.put(
+  "/:id/lineups/:teamId",
+  requireAuth,
+  asyncHandler(c.putMatchLineupHandler),
+);
+
+matchesRouter.get(
   "/:id",
   requireAuth,
   asyncHandler(c.getMatchHandler),
