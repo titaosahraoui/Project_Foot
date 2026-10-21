@@ -669,7 +669,7 @@ describe("GET /api/v1/matchmaking/availability/:id/recommendations", { timeout: 
     expect(rec.explanation.overlapMinutes).toBe(90);
 
     // Reliability null (meaning NEW until milestone 10)
-    expect(rec.reliability).toBeNull();
+    expect(rec.reliability).toMatchObject({ label: 'NEW', percentage: null });
 
     // Privacy: raw coordinates must NEVER be exposed
     expect(rec.originLat).toBeUndefined();

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { playerPositionSchema } from "./user";
+import { teamReliabilitySummarySchema } from "./booking";
 
 export const teamMemberRoleSchema = z.enum(["CAPTAIN", "MEMBER"]);
 export type TeamMemberRole = z.infer<typeof teamMemberRoleSchema>;
@@ -78,6 +79,7 @@ export const teamSchema = z.object({
   skillRating: z.number().optional(),
   wins: z.number().optional(),
   losses: z.number().optional(),
+  reliability: teamReliabilitySummarySchema.optional().nullable(),
 });
 export type Team = z.infer<typeof teamSchema>;
 

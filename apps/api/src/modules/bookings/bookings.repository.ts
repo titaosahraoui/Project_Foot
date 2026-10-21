@@ -635,6 +635,16 @@ export function findTeamReliability(
   });
 }
 
+export function findTeamReliabilitiesByTeamIds(
+  teamIds: string[],
+  db: RepositoryContext = prisma,
+) {
+  if (teamIds.length === 0) return Promise.resolve([]);
+  return db.teamReliability.findMany({
+    where: { teamId: { in: teamIds } },
+  });
+}
+
 export function findPendingOwnerReportBookings(
   ownerId: string,
   db: RepositoryContext = prisma,

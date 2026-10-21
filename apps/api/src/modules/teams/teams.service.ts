@@ -7,12 +7,14 @@ import type {
   TeamDetail,
   TeamLineup,
   TeamCompetitiveSummary,
+  TeamReliabilitySummary,
   TransferCaptainInput,
   UpdateTeamInput,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import * as ratingsService from "../ratings/ratings.service";
+import * as bookingsService from "../bookings/bookings.service";
 import { validateLineup } from "./lineup-rules";
 import * as matchesService from "../matches/matches.service";
 import * as repo from "./teams.repository";
@@ -36,7 +38,11 @@ function toPlayerCard(m: TeamWithMembers["members"][number]): PlayerCard {
   };
 }
 
-function toTeamDetail(t: TeamWithMembers, rating: TeamCompetitiveSummary): TeamDetail {
+function toTeamDetail(
+  t: TeamWithMembers,
+  rating: TeamCompetitiveSummary,
+  reliability?: TeamReliabilitySummary | null,
+): TeamDetail {
   return {
     id: t.id,
     name: t.name,
@@ -51,6 +57,7 @@ function toTeamDetail(t: TeamWithMembers, rating: TeamCompetitiveSummary): TeamD
     skillRating: rating.rating,
     wins: rating.wins,
     losses: rating.losses,
+    reliability: reliability ?? null,
   };
 }
 
@@ -132,21 +139,28 @@ export async function createTeam(userId: string, input: CreateTeamInput): Promis
   return withTransaction(async (tx) => {
     const team = await repo.createTeamWithCaptain(userId, input, tx);
     const rating = await ratingsService.createInitialTeamRating(team.id, tx);
-    return toTeamDetail(team, rating);
+    const reliability = await bookingsService.getTeamReliabilitySummary(team.id, tx);
+    return toTeamDetail(team, rating, reliability);
   });
 }
 
 export async function getTeam(teamId: string): Promise<TeamDetail> {
   const team = await repo.findTeamById(teamId);
   if (!team) throw new HttpError(404, "Team not found");
-  const rating = await ratingsService.getTeamRating(teamId);
-  return toTeamDetail(team, rating);
+  const [rating, reliability] = await Promise.all([
+    ratingsService.getTeamRating(teamId),
+    bookingsService.getTeamReliabilitySummary(teamId),
+  ]);
+  return toTeamDetail(team, rating, reliability);
 }
 
 export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, TeamDetail>> {
   if (teamIds.length === 0) return new Map();
-  const teams = await repo.findTeamsByIds(teamIds);
-  const ratings = await ratingsService.getTeamRatingsBatch(teamIds);
+  const [teams, ratings, reliabilities] = await Promise.all([
+    repo.findTeamsByIds(teamIds),
+    ratingsService.getTeamRatingsBatch(teamIds),
+    bookingsService.getTeamReliabilityBatch(teamIds),
+  ]);
   const map = new Map<string, TeamDetail>();
   for (const t of teams) {
     const rating = ratings.get(t.id) ?? {
@@ -156,19 +170,30 @@ export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, Team
       draws: 0,
       losses: 0,
     };
-    map.set(t.id, toTeamDetail(t, rating));
+    const reliability = reliabilities.get(t.id) ?? null;
+    map.set(t.id, toTeamDetail(t, rating, reliability));
   }
   return map;
 }
 
 export async function getMyTeams(userId: string): Promise<TeamDetail[]> {
   const teams = await repo.findMyTeams(userId);
-  return Promise.all(
-    teams.map(async (t) => {
-      const rating = await ratingsService.getTeamRating(t.id);
-      return toTeamDetail(t, rating);
-    }),
-  );
+  const teamIds = teams.map((t) => t.id);
+  const [ratings, reliabilities] = await Promise.all([
+    ratingsService.getTeamRatingsBatch(teamIds),
+    bookingsService.getTeamReliabilityBatch(teamIds),
+  ]);
+  return teams.map((t) => {
+    const rating = ratings.get(t.id) ?? {
+      rating: 1000,
+      matchesPlayed: 0,
+      wins: 0,
+      draws: 0,
+      losses: 0,
+    };
+    const reliability = reliabilities.get(t.id) ?? null;
+    return toTeamDetail(t, rating, reliability);
+  });
 }
 
 export async function updateTeam(
@@ -178,8 +203,11 @@ export async function updateTeam(
 ): Promise<TeamDetail> {
   await assertActiveCaptain(teamId, userId);
   const updated = await repo.updateTeam(teamId, input);
-  const rating = await ratingsService.getTeamRating(teamId);
-  return toTeamDetail(updated, rating);
+  const [rating, reliability] = await Promise.all([
+    ratingsService.getTeamRating(teamId),
+    bookingsService.getTeamReliabilitySummary(teamId),
+  ]);
+  return toTeamDetail(updated, rating, reliability);
 }
 
 export async function transferCaptain(
@@ -201,8 +229,11 @@ export async function transferCaptain(
     const updatedTeam = await withTransaction(async (tx) => {
       return repo.transferCaptain(teamId, userId, input.newCaptainUserId, tx);
     });
-    const rating = await ratingsService.getTeamRating(teamId);
-    return toTeamDetail(updatedTeam, rating);
+    const [rating, reliability] = await Promise.all([
+      ratingsService.getTeamRating(teamId),
+      bookingsService.getTeamReliabilitySummary(teamId),
+    ]);
+    return toTeamDetail(updatedTeam, rating, reliability);
   } catch (err: unknown) {
     if (
       err instanceof Error &&
@@ -218,8 +249,11 @@ export async function transferCaptain(
 export async function archiveTeam(teamId: string, userId: string): Promise<TeamDetail> {
   const team = await assertActiveCaptain(teamId, userId, true);
   if (team.status === "ARCHIVED") {
-    const rating = await ratingsService.getTeamRating(teamId);
-    return toTeamDetail(team, rating);
+    const [rating, reliability] = await Promise.all([
+      ratingsService.getTeamRating(teamId),
+      bookingsService.getTeamReliabilitySummary(teamId),
+    ]);
+    return toTeamDetail(team, rating, reliability);
   }
 
   const hasMatches = await matchesService.hasFutureConfirmedMatch(teamId);
@@ -228,20 +262,29 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
   }
 
   const updated = await repo.updateTeamStatus(teamId, "ARCHIVED");
-  const rating = await ratingsService.getTeamRating(teamId);
-  return toTeamDetail(updated, rating);
+  const [rating, reliability] = await Promise.all([
+    ratingsService.getTeamRating(teamId),
+    bookingsService.getTeamReliabilitySummary(teamId),
+  ]);
+  return toTeamDetail(updated, rating, reliability);
 }
 
 export async function reactivateTeam(teamId: string, userId: string): Promise<TeamDetail> {
   const team = await assertActiveCaptain(teamId, userId, true);
   if (team.status === "ACTIVE") {
-    const rating = await ratingsService.getTeamRating(teamId);
-    return toTeamDetail(team, rating);
+    const [rating, reliability] = await Promise.all([
+      ratingsService.getTeamRating(teamId),
+      bookingsService.getTeamReliabilitySummary(teamId),
+    ]);
+    return toTeamDetail(team, rating, reliability);
   }
 
   const updated = await repo.updateTeamStatus(teamId, "ACTIVE");
-  const rating = await ratingsService.getTeamRating(teamId);
-  return toTeamDetail(updated, rating);
+  const [rating, reliability] = await Promise.all([
+    ratingsService.getTeamRating(teamId),
+    bookingsService.getTeamReliabilitySummary(teamId),
+  ]);
+  return toTeamDetail(updated, rating, reliability);
 }
 
 export async function setLineup(

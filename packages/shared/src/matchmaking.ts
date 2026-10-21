@@ -6,6 +6,9 @@ import {
   type PaginationQuery,
 } from "./common";
 import { matchFormatSchema, utcDateTimeSchema } from "./domain";
+import {
+  teamReliabilitySummarySchema,
+} from "./booking";
 
 // ---------------------------------------------------------------------------
 // Locked team-availability rules (see docs/superpowers/specs, "Locked defaults").
@@ -293,7 +296,7 @@ export const opponentRecommendationSchema = z
     eloDifference: z.number(),
     score: z.number().int().min(0).max(100),
     explanation: recommendationExplanationSchema,
-    reliability: z.null(),
+    reliability: teamReliabilitySummarySchema.nullable().default(null),
   })
   .strict();
 export type OpponentRecommendation = z.infer<

@@ -41,6 +41,7 @@ import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
+import * as bookingsService from "../bookings/bookings.service";
 import {
   assertCanCancelAvailability,
   assertNoOpenOverlap,
@@ -443,11 +444,12 @@ export async function getRecommendations(
     return { items: [], page, pageSize, total: 0 };
   }
 
-  // 5. Batch retrieve candidate teams and ratings in single queries (O(1) queries)
+  // 5. Batch retrieve candidate teams, ratings, and reliability in single queries (O(1) queries)
   const candidateTeamIds = Array.from(new Set(candidates.map((c) => c.teamId)));
-  const [candidateTeamsMap, candidateRatingsMap] = await Promise.all([
+  const [candidateTeamsMap, candidateRatingsMap, candidateReliabilitiesMap] = await Promise.all([
     teamsService.getTeamsBatch(candidateTeamIds),
     ratingsService.getTeamRatingsBatch(candidateTeamIds, tx),
+    bookingsService.getTeamReliabilityBatch(candidateTeamIds, tx),
   ]);
 
   const eligible: OpponentRecommendation[] = [];
@@ -538,6 +540,8 @@ export async function getRecommendations(
       elo: candidateElo,
     };
 
+    const candidateReliability = candidateReliabilitiesMap.get(candidate.teamId) ?? null;
+
     eligible.push({
       availabilityId: candidate.id,
       team: teamSummary,
@@ -556,11 +560,11 @@ export async function getRecommendations(
         distanceKm: roundedDistance,
         format: candidate.format,
         overlapMinutes: overlapMins,
-        opponentReliability: null,
+        opponentReliability: candidateReliability?.label ?? "NEW",
         eloScore,
         distanceScore,
       },
-      reliability: null,
+      reliability: candidateReliability,
     });
   }
 

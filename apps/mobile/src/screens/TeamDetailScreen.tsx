@@ -256,7 +256,14 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             <Badge label={`${competitive.draws}D`} tone="draw" />
             <Badge label={`${competitive.losses}L`} tone="loss" />
             {/* Reliability Badge */}
-            <Badge label="Reliability: NEW" tone="neutral" />
+            {team.reliability && team.reliability.percentage !== null && team.reliability.percentage !== undefined ? (
+              <Badge
+                label={`${team.reliability.percentage}% (${team.reliability.completed} completed, ${team.reliability.lateCancellations} late, ${team.reliability.noShows} no-show)`}
+                tone={team.reliability.percentage >= 80 ? "win" : "loss"}
+              />
+            ) : (
+              <Badge label="NEW" tone="neutral" />
+            )}
           </View>
         </View>
       </Card>

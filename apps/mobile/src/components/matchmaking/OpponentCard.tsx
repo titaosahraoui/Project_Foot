@@ -28,6 +28,7 @@ export function OpponentCard({
     score,
     overlappingWindow,
     explanation,
+    reliability,
   } = recommendation;
 
   const formatLabel =
@@ -47,6 +48,9 @@ export function OpponentCard({
         ? colors.secondaryFixed
         : colors.secondaryFixedDim;
 
+  const hasReliabilityPercentage =
+    reliability && reliability.percentage !== null && reliability.percentage !== undefined;
+
   return (
     <Card style={styles.card}>
       {/* Top Header: Team Logo, Name, Badges */}
@@ -59,7 +63,14 @@ export function OpponentCard({
           </Text>
           <View style={styles.badgeRow}>
             <Badge label={`${team.elo} ELO`} tone="neutral" />
-            <Badge label="NEW" tone="brand" />
+            {hasReliabilityPercentage ? (
+              <Badge
+                label={`${reliability!.percentage}% (${reliability!.completed}W / ${reliability!.lateCancellations}L / ${reliability!.noShows}NS)`}
+                tone={reliability!.percentage! >= 80 ? "win" : "loss"}
+              />
+            ) : (
+              <Badge label="NEW" tone="brand" />
+            )}
             <Badge label={formatLabel} tone="neutral" />
           </View>
         </View>
@@ -159,8 +170,19 @@ export function OpponentCard({
             <Text variant="caption" color={colors.onSurfaceVariant}>
               Reliability:
             </Text>
-            <Text variant="caption" color={colors.brand}>
-              NEW (Pilot Participant)
+            <Text
+              variant="caption"
+              color={
+                hasReliabilityPercentage
+                  ? reliability!.percentage! >= 80
+                    ? colors.win
+                    : colors.loss
+                  : colors.brand
+              }
+            >
+              {hasReliabilityPercentage
+                ? `${reliability!.percentage}% (${reliability!.completed} completed, ${reliability!.lateCancellations} late, ${reliability!.noShows} no-show)`
+                : "NEW (Pilot Participant)"}
             </Text>
           </View>
         </View>

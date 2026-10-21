@@ -1230,9 +1230,7 @@ export function toBookingTeamOutcomeDto(
         ? to.responseDeadline.toISOString()
         : String(to.responseDeadline),
     finalizedAt: to.finalizedAt
-      ? to.finalizedAt instanceof Date
-        ? to.finalizedAt.toISOString()
-        : String(to.finalizedAt)
+      ? to.finalizedAt instanceof Date ? to.finalizedAt.toISOString() : String(to.finalizedAt)
       : null,
     createdAt:
       to.createdAt instanceof Date
@@ -1254,9 +1252,7 @@ export function toBookingTeamOutcomeDto(
               ? to.dispute.createdAt.toISOString()
               : String(to.dispute.createdAt),
           resolvedAt: to.dispute.resolvedAt
-            ? to.dispute.resolvedAt instanceof Date
-              ? to.dispute.resolvedAt.toISOString()
-              : String(to.dispute.resolvedAt)
+            ? to.dispute.resolvedAt instanceof Date ? to.dispute.resolvedAt.toISOString() : String(to.dispute.resolvedAt)
             : null,
           resolvedById: to.dispute.resolvedById ?? null,
           resolutionNotes: to.dispute.resolutionNotes ?? null,
@@ -1305,7 +1301,7 @@ export function getDesignatedMatchCaptainId(
 
 export async function recomputeTeamReliability(
   teamId: string,
-  tx: RepositoryContext,
+  tx?: RepositoryContext,
 ): Promise<void> {
   const outcomes = await repo.findTeamOutcomesByTeamId(teamId, tx);
   const mapped = outcomes.map((o) => ({
@@ -1599,11 +1595,19 @@ export async function getTeamOutcome(
   return toBookingTeamOutcomeDto(outcome);
 }
 
-export async function getTeamReliabilitySummary(
+export function toTeamReliabilitySummary(
   teamId: string,
-  tx?: RepositoryContext,
-): Promise<TeamReliabilitySummary> {
-  const rel = await repo.findTeamReliability(teamId, tx);
+  rel: {
+    teamId: string;
+    completed: number;
+    lateCancellations: number;
+    noShows: number;
+    resolvedCount: number;
+    earnedQuarterPoints: number;
+    percentage: number | null;
+    updatedAt: Date | string;
+  } | null,
+): TeamReliabilitySummary {
   if (!rel) {
     return {
       teamId,
@@ -1637,6 +1641,32 @@ export async function getTeamReliabilitySummary(
         ? rel.updatedAt.toISOString()
         : String(rel.updatedAt),
   };
+}
+
+export async function getTeamReliabilitySummary(
+  teamId: string,
+  tx?: RepositoryContext,
+): Promise<TeamReliabilitySummary> {
+  const rel = await repo.findTeamReliability(teamId, tx);
+  return toTeamReliabilitySummary(teamId, rel);
+}
+
+export async function getTeamReliabilityBatch(
+  teamIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, TeamReliabilitySummary>> {
+  const map = new Map<string, TeamReliabilitySummary>();
+  if (teamIds.length === 0) {
+    return map;
+  }
+  const records = await repo.findTeamReliabilitiesByTeamIds(teamIds, tx);
+  const foundMap = new Map(records.map((r) => [r.teamId, r]));
+
+  for (const teamId of teamIds) {
+    const rel = foundMap.get(teamId) ?? null;
+    map.set(teamId, toTeamReliabilitySummary(teamId, rel));
+  }
+  return map;
 }
 
 export async function getViewerActionQueue(
