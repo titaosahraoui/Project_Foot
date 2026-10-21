@@ -27,6 +27,8 @@ import {
   type MatchResultSubmission as MatchResultSubmissionDto,
   type MatchResult as MatchResultDto,
   type MatchResultDispute as MatchResultDisputeDto,
+  type MatchConsensusWindow,
+  type MatchConsensusWindowStatus,
 } from "@footconnect/shared";
 import {
   hashIdempotencyRequest,
@@ -852,6 +854,37 @@ export function toMatchResultDto(
   };
 }
 
+export type MatchConsensusWindowDto = MatchConsensusWindow;
+
+export function toMatchConsensusWindowDto(
+  w: NonNullable<repo.MatchWithConsensus["consensusWindow"]>,
+): MatchConsensusWindowDto {
+  return {
+    id: w.id,
+    matchId: w.matchId,
+    proposedHomeScore: w.proposedHomeScore,
+    proposedAwayScore: w.proposedAwayScore,
+    dissentingRole: (w.dissentingRole as MatchResultSubmitterRole) ?? null,
+    opensAt:
+      w.opensAt instanceof Date
+        ? w.opensAt.toISOString()
+        : String(w.opensAt),
+    closesAt:
+      w.closesAt instanceof Date
+        ? w.closesAt.toISOString()
+        : String(w.closesAt),
+    status: w.status as MatchConsensusWindowStatus,
+    createdAt:
+      w.createdAt instanceof Date
+        ? w.createdAt.toISOString()
+        : String(w.createdAt),
+    updatedAt:
+      w.updatedAt instanceof Date
+        ? w.updatedAt.toISOString()
+        : String(w.updatedAt),
+  };
+}
+
 export function toMatchResultDisputeDto(
   d: repo.MatchWithConsensus["resultDisputes"][number],
 ): MatchResultDisputeDto {
@@ -951,15 +984,26 @@ export async function submitResult(
     );
   }
 
+  const isConsensusPending = existing.status === "CONSENSUS_PENDING";
   if (
     existing.status !== "SCHEDULED" &&
-    existing.status !== "AWAITING_RESULTS"
+    existing.status !== "AWAITING_RESULTS" &&
+    !isConsensusPending
   ) {
     throw new HttpError(
       409,
       `Cannot submit result for match with status ${existing.status}`,
       "STATE_CONFLICT",
     );
+  }
+
+  if (isConsensusPending) {
+    if (!existing.consensusWindow || existing.consensusWindow.status !== "OPEN") {
+      throw new HttpError(409, "Consensus window is not open", "STATE_CONFLICT");
+    }
+    if (now.getTime() >= existing.consensusWindow.closesAt.getTime()) {
+      throw new HttpError(409, "Consensus window has closed", "STATE_CONFLICT");
+    }
   }
 
   const existingRoleSub = existing.resultSubmissions.find((s) => s.role === role);
@@ -976,6 +1020,9 @@ export async function submitResult(
         result: existing.result ? toMatchResultDto(existing.result) : null,
         dispute: existing.resultDisputes[0]
           ? toMatchResultDisputeDto(existing.resultDisputes[0])
+          : null,
+        consensusWindow: existing.consensusWindow
+          ? toMatchConsensusWindowDto(existing.consensusWindow)
           : null,
       });
     }
@@ -1002,15 +1049,26 @@ export async function submitResult(
       );
     }
 
+    const txIsConsensusPending = match.status === "CONSENSUS_PENDING";
     if (
       match.status !== "SCHEDULED" &&
-      match.status !== "AWAITING_RESULTS"
+      match.status !== "AWAITING_RESULTS" &&
+      !txIsConsensusPending
     ) {
       throw new HttpError(
         409,
         `Cannot submit result for match with status ${match.status}`,
         "STATE_CONFLICT",
       );
+    }
+
+    if (txIsConsensusPending) {
+      if (!match.consensusWindow || match.consensusWindow.status !== "OPEN") {
+        throw new HttpError(409, "Consensus window is not open", "STATE_CONFLICT");
+      }
+      if (now.getTime() >= match.consensusWindow.closesAt.getTime()) {
+        throw new HttpError(409, "Consensus window has closed", "STATE_CONFLICT");
+      }
     }
 
     const txRoleSub = match.resultSubmissions.find((s) => s.role === assignedRole);
@@ -1027,6 +1085,9 @@ export async function submitResult(
           result: match.result ? toMatchResultDto(match.result) : null,
           dispute: match.resultDisputes[0]
             ? toMatchResultDisputeDto(match.resultDisputes[0])
+            : null,
+          consensusWindow: match.consensusWindow
+            ? toMatchConsensusWindowDto(match.consensusWindow)
             : null,
         });
       }
@@ -1061,6 +1122,7 @@ export async function submitResult(
 
     let nextStatus: MatchStatus = match.status;
     let createdResultRecord: repo.MatchWithConsensus["result"] = null;
+    let updatedWindowRecord: repo.MatchWithConsensus["consensusWindow"] = match.consensusWindow ?? null;
 
     if (consensus.type === "VERIFY_UNANIMOUS") {
       // Gate check
@@ -1070,19 +1132,28 @@ export async function submitResult(
       );
 
       if (gate.permitted) {
-        createdResultRecord = await repo.createMatchResult(
-          {
-            matchId,
-            homeScore: consensus.score.homeScore,
-            awayScore: consensus.score.awayScore,
-            verificationMethod: "UNANIMOUS",
-            verifiedAt: now,
-            verifiedById: null,
-          },
-          tx,
-        );
+        if (!match.result) {
+          createdResultRecord = await repo.createMatchResult(
+            {
+              matchId,
+              homeScore: consensus.score.homeScore,
+              awayScore: consensus.score.awayScore,
+              verificationMethod: "UNANIMOUS",
+              verifiedAt: now,
+              verifiedById: null,
+            },
+            tx,
+          );
+        }
         await repo.updateMatchStatus(matchId, "VERIFIED", tx);
         nextStatus = "VERIFIED";
+        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
+          updatedWindowRecord = await repo.updateMatchConsensusWindow(
+            matchId,
+            { status: "VERIFIED" },
+            tx,
+          );
+        }
       } else {
         if (match.status === "SCHEDULED") {
           await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
@@ -1090,11 +1161,43 @@ export async function submitResult(
         }
       }
     } else if (consensus.type === "START_MAJORITY_PENDING") {
+      if (!match.consensusWindow) {
+        updatedWindowRecord = await repo.createMatchConsensusWindow(
+          {
+            matchId,
+            proposedHomeScore: consensus.score.homeScore,
+            proposedAwayScore: consensus.score.awayScore,
+            dissentingRole: consensus.dissentingRole ?? null,
+            opensAt: now,
+            closesAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+            status: "OPEN",
+          },
+          tx,
+        );
+      } else {
+        if (
+          consensus.dissentingRole &&
+          match.consensusWindow.dissentingRole !== consensus.dissentingRole
+        ) {
+          updatedWindowRecord = await repo.updateMatchConsensusWindow(
+            matchId,
+            { dissentingRole: consensus.dissentingRole },
+            tx,
+          );
+        }
+      }
       await repo.updateMatchStatus(matchId, "CONSENSUS_PENDING", tx);
       nextStatus = "CONSENSUS_PENDING";
     } else if (consensus.type === "DISPUTED") {
       await repo.updateMatchStatus(matchId, "DISPUTED", tx);
       nextStatus = "DISPUTED";
+      if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
+        updatedWindowRecord = await repo.updateMatchConsensusWindow(
+          matchId,
+          { status: "DISPUTED" },
+          tx,
+        );
+      }
     } else if (consensus.type === "AWAITING_SUBMISSIONS") {
       if (match.status === "SCHEDULED") {
         await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
@@ -1114,6 +1217,9 @@ export async function submitResult(
           : null,
       dispute: match.resultDisputes[0]
         ? toMatchResultDisputeDto(match.resultDisputes[0])
+        : null,
+      consensusWindow: updatedWindowRecord
+        ? toMatchConsensusWindowDto(updatedWindowRecord)
         : null,
     });
   });
@@ -1165,5 +1271,253 @@ export async function getMatchResultViewerState(
     dispute: match.resultDisputes[0]
       ? toMatchResultDisputeDto(match.resultDisputes[0])
       : null,
+    consensusWindow: match.consensusWindow
+      ? toMatchConsensusWindowDto(match.consensusWindow)
+      : null,
   });
+}
+
+/**
+ * Processes match score submission deadlines (48 hours after match endAt).
+ *
+ * Rules:
+ * - Matching captains with missing owner verifies CAPTAINS_AGREED without a majority window.
+ * - Two matching with one missing captain creates one 24-hour window and moves match to CONSENSUS_PENDING.
+ * - Fewer than two matching moves match to DISPUTED.
+ * - Retry-safe / idempotent.
+ */
+export async function processResultDeadlines(
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<{
+  processedCount: number;
+  verifiedCaptainsAgreedCount: number;
+  consensusPendingCount: number;
+  disputedCount: number;
+}> {
+  const processMatch = async (
+    matchId: string,
+    currentTx: RepositoryContext,
+  ): Promise<{
+    processed: boolean;
+    outcomeType?: "CAPTAINS_AGREED" | "CONSENSUS_PENDING" | "DISPUTED" | "VERIFIED_UNANIMOUS";
+  }> => {
+    const match = await repo.findMatchWithConsensus(matchId, currentTx);
+    if (!match) return { processed: false };
+
+    if (match.status !== "SCHEDULED" && match.status !== "AWAITING_RESULTS") {
+      return { processed: false };
+    }
+
+    const submissionDeadline = new Date(match.endAt.getTime() + 48 * 60 * 60 * 1000);
+    if (now.getTime() < submissionDeadline.getTime()) {
+      return { processed: false };
+    }
+
+    const consensus = evaluateConsensus(
+      match.resultSubmissions.map((s) => ({
+        role: s.role as MatchResultSubmitterRole,
+        homeScore: s.homeScore,
+        awayScore: s.awayScore,
+      })),
+      true, // deadlinePassed = true
+    );
+
+    if (consensus.type === "VERIFY_CAPTAINS_AGREED") {
+      const gate = await bookingsService.assertBookingOutcomesPermitVerification(
+        match.bookingId,
+        currentTx,
+      );
+      if (gate.permitted) {
+        if (!match.result) {
+          await repo.createMatchResult(
+            {
+              matchId: match.id,
+              homeScore: consensus.score.homeScore,
+              awayScore: consensus.score.awayScore,
+              verificationMethod: "CAPTAINS_AGREED",
+              verifiedAt: now,
+              verifiedById: null,
+            },
+            currentTx,
+          );
+        }
+        await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
+        return { processed: true, outcomeType: "CAPTAINS_AGREED" };
+      }
+      return { processed: false };
+    }
+
+    if (consensus.type === "START_MAJORITY_PENDING") {
+      if (!match.consensusWindow) {
+        await repo.createMatchConsensusWindow(
+          {
+            matchId: match.id,
+            proposedHomeScore: consensus.score.homeScore,
+            proposedAwayScore: consensus.score.awayScore,
+            dissentingRole: consensus.dissentingRole ?? null,
+            opensAt: now,
+            closesAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
+            status: "OPEN",
+          },
+          currentTx,
+        );
+      }
+      await repo.updateMatchStatus(match.id, "CONSENSUS_PENDING", currentTx);
+      return { processed: true, outcomeType: "CONSENSUS_PENDING" };
+    }
+
+    if (consensus.type === "DISPUTED") {
+      await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
+      return { processed: true, outcomeType: "DISPUTED" };
+    }
+
+    if (consensus.type === "VERIFY_UNANIMOUS") {
+      const gate = await bookingsService.assertBookingOutcomesPermitVerification(
+        match.bookingId,
+        currentTx,
+      );
+      if (gate.permitted) {
+        if (!match.result) {
+          await repo.createMatchResult(
+            {
+              matchId: match.id,
+              homeScore: consensus.score.homeScore,
+              awayScore: consensus.score.awayScore,
+              verificationMethod: "UNANIMOUS",
+              verifiedAt: now,
+              verifiedById: null,
+            },
+            currentTx,
+          );
+        }
+        await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
+        return { processed: true, outcomeType: "VERIFIED_UNANIMOUS" };
+      }
+      return { processed: false };
+    }
+
+    return { processed: false };
+  };
+
+  let processedCount = 0;
+  let verifiedCaptainsAgreedCount = 0;
+  let consensusPendingCount = 0;
+  let disputedCount = 0;
+
+  if (tx) {
+    const dueMatches = await repo.findMatchesDueForSubmissionDeadline(now, tx);
+    for (const match of dueMatches) {
+      const outcome = await processMatch(match.id, tx);
+      if (outcome.processed) {
+        processedCount++;
+        if (outcome.outcomeType === "CAPTAINS_AGREED") verifiedCaptainsAgreedCount++;
+        else if (outcome.outcomeType === "CONSENSUS_PENDING") consensusPendingCount++;
+        else if (outcome.outcomeType === "DISPUTED") disputedCount++;
+      }
+    }
+  } else {
+    const dueMatches = await repo.findMatchesDueForSubmissionDeadline(now);
+    for (const match of dueMatches) {
+      const outcome = await withTransaction(async (matchTx) => {
+        return processMatch(match.id, matchTx);
+      });
+      if (outcome.processed) {
+        processedCount++;
+        if (outcome.outcomeType === "CAPTAINS_AGREED") verifiedCaptainsAgreedCount++;
+        else if (outcome.outcomeType === "CONSENSUS_PENDING") consensusPendingCount++;
+        else if (outcome.outcomeType === "DISPUTED") disputedCount++;
+      }
+    }
+  }
+
+  return {
+    processedCount,
+    verifiedCaptainsAgreedCount,
+    consensusPendingCount,
+    disputedCount,
+  };
+}
+
+/**
+ * Automatically finalizes due consensus windows after closesAt.
+ *
+ * Rules:
+ * - No dispute before closesAt verifies MAJORITY.
+ * - Retry-safe / idempotent.
+ */
+export async function finalizeConsensusWindows(
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<{ finalizedCount: number }> {
+  const finalizeWindow = async (
+    matchId: string,
+    currentTx: RepositoryContext,
+  ): Promise<boolean> => {
+    const currentWindow = await repo.findMatchConsensusWindow(matchId, currentTx);
+    if (!currentWindow || currentWindow.status !== "OPEN") {
+      return false;
+    }
+
+    if (now.getTime() < currentWindow.closesAt.getTime()) {
+      return false;
+    }
+
+    const match = await repo.findMatchWithConsensus(matchId, currentTx);
+    if (!match) return false;
+
+    // Check if any dispute was filed
+    const hasDispute =
+      Boolean(match.resultDisputes && match.resultDisputes.length > 0);
+    if (hasDispute) {
+      return false;
+    }
+
+    const gate = await bookingsService.assertBookingOutcomesPermitVerification(
+      match.bookingId,
+      currentTx,
+    );
+
+    if (!gate.permitted) {
+      return false;
+    }
+
+    if (!match.result) {
+      await repo.createMatchResult(
+        {
+          matchId: match.id,
+          homeScore: currentWindow.proposedHomeScore,
+          awayScore: currentWindow.proposedAwayScore,
+          verificationMethod: "MAJORITY",
+          verifiedAt: now,
+          verifiedById: null,
+        },
+        currentTx,
+      );
+    }
+
+    await repo.updateMatchConsensusWindow(match.id, { status: "VERIFIED" }, currentTx);
+    await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
+    return true;
+  };
+
+  let finalizedCount = 0;
+
+  if (tx) {
+    const dueWindows = await repo.findDueConsensusWindows(now, tx);
+    for (const win of dueWindows) {
+      const finalized = await finalizeWindow(win.matchId, tx);
+      if (finalized) finalizedCount++;
+    }
+  } else {
+    const dueWindows = await repo.findDueConsensusWindows(now);
+    for (const win of dueWindows) {
+      const finalized = await withTransaction(async (winTx) => {
+        return finalizeWindow(win.matchId, winTx);
+      });
+      if (finalized) finalizedCount++;
+    }
+  }
+
+  return { finalizedCount };
 }

@@ -606,6 +606,7 @@ model Match {
   result            MatchResult?
   resultSubmissions MatchResultSubmission[]
   resultDisputes    MatchResultDispute[]
+  consensusWindow   MatchConsensusWindow?
 
   @@index([homeTeamId, status])
   @@index([awayTeamId, status])
@@ -757,4 +758,29 @@ model MatchResultDispute {
   @@index([openedById])
   @@index([resolvedById])
   @@map("match_result_disputes")
+}
+
+enum MatchConsensusWindowStatus {
+  OPEN
+  DISPUTED
+  VERIFIED
+}
+
+model MatchConsensusWindow {
+  id                String                     @id @default(uuid())
+  matchId           String                     @unique
+  proposedHomeScore Int
+  proposedAwayScore Int
+  dissentingRole    MatchResultSubmitterRole?
+  opensAt           DateTime
+  closesAt          DateTime
+  status            MatchConsensusWindowStatus @default(OPEN)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([closesAt])
+  @@map("match_consensus_windows")
 }

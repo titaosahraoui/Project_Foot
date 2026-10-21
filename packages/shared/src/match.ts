@@ -366,6 +366,29 @@ export const matchResultDisputeSchema = z.object({
 });
 export type MatchResultDispute = z.infer<typeof matchResultDisputeSchema>;
 
+export const matchConsensusWindowStatusSchema = z.enum([
+  "OPEN",
+  "DISPUTED",
+  "VERIFIED",
+]);
+export type MatchConsensusWindowStatus = z.infer<
+  typeof matchConsensusWindowStatusSchema
+>;
+
+export const matchConsensusWindowSchema = z.object({
+  id: z.string().uuid(),
+  matchId: z.string().uuid(),
+  proposedHomeScore: matchScoreSchema,
+  proposedAwayScore: matchScoreSchema,
+  dissentingRole: matchResultSubmitterRoleSchema.nullable().optional(),
+  opensAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+  closesAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+  status: matchConsensusWindowStatusSchema.default("OPEN"),
+  createdAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+  updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+});
+export type MatchConsensusWindow = z.infer<typeof matchConsensusWindowSchema>;
+
 // Hidden viewer response types:
 // Before a viewer submits, return only submitted role count;
 // after submission or consensus closure, return allowed details.
@@ -380,6 +403,7 @@ export const matchResultViewerPendingViewSchema = z.object({
   mySubmission: z.null(),
   result: z.null(),
   dispute: matchResultDisputeSchema.nullable().optional(),
+  consensusWindow: matchConsensusWindowSchema.nullable().optional(),
 });
 export type MatchResultViewerPendingView = z.infer<
   typeof matchResultViewerPendingViewSchema
@@ -395,6 +419,7 @@ export const matchResultViewerSubmittedViewSchema = z.object({
   mySubmission: matchResultSubmissionSchema,
   result: matchResultSchema.nullable().optional(),
   dispute: matchResultDisputeSchema.nullable().optional(),
+  consensusWindow: matchConsensusWindowSchema.nullable().optional(),
   allSubmissions: z.array(matchResultSubmissionSchema).optional(),
 });
 export type MatchResultViewerSubmittedView = z.infer<
@@ -411,6 +436,7 @@ export const matchResultViewerClosedViewSchema = z.object({
   mySubmission: matchResultSubmissionSchema.nullable().optional(),
   result: matchResultSchema.nullable().optional(),
   dispute: matchResultDisputeSchema.nullable().optional(),
+  consensusWindow: matchConsensusWindowSchema.nullable().optional(),
   allSubmissions: z.array(matchResultSubmissionSchema),
 });
 export type MatchResultViewerClosedView = z.infer<
@@ -427,6 +453,7 @@ export const matchResultViewerStateSchema = z.object({
   mySubmission: matchResultSubmissionSchema.nullable().optional(),
   result: matchResultSchema.nullable().optional(),
   dispute: matchResultDisputeSchema.nullable().optional(),
+  consensusWindow: matchConsensusWindowSchema.nullable().optional(),
   allSubmissions: z.array(matchResultSubmissionSchema).optional(),
 });
 export type MatchResultViewerState = z.infer<
@@ -440,6 +467,7 @@ export function formatMatchResultViewerState(params: {
   submissions: MatchResultSubmission[];
   result?: MatchResult | null;
   dispute?: MatchResultDispute | null;
+  consensusWindow?: MatchConsensusWindow | null;
 }): MatchResultViewerState {
   const {
     matchId,
@@ -448,6 +476,7 @@ export function formatMatchResultViewerState(params: {
     submissions,
     result = null,
     dispute = null,
+    consensusWindow = null,
   } = params;
 
   const mySubmission = viewerRole
@@ -470,6 +499,7 @@ export function formatMatchResultViewerState(params: {
       mySubmission,
       result,
       dispute,
+      consensusWindow,
       allSubmissions: submissions,
     };
   }
@@ -485,6 +515,7 @@ export function formatMatchResultViewerState(params: {
       mySubmission,
       result: null,
       dispute,
+      consensusWindow,
     };
   }
 
@@ -498,5 +529,6 @@ export function formatMatchResultViewerState(params: {
     mySubmission: null,
     result: null,
     dispute: null,
+    consensusWindow: null,
   };
 }

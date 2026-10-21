@@ -5,6 +5,7 @@ import type {
   PlayerPosition,
   MatchResultSubmitterRole,
   ResultVerificationMethod,
+  MatchConsensusWindowStatus,
   Prisma,
 } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
@@ -371,6 +372,7 @@ export const matchWithConsensusInclude = {
   resultDisputes: {
     orderBy: { createdAt: "desc" as const },
   },
+  consensusWindow: true,
 } satisfies Prisma.MatchInclude;
 
 export type MatchWithConsensus = Prisma.MatchGetPayload<{
@@ -455,5 +457,88 @@ export async function updateMatchStatus(
   return db.match.update({
     where: { id: matchId },
     data: { status },
+  });
+}
+
+export interface CreateMatchConsensusWindowData {
+  matchId: string;
+  proposedHomeScore: number;
+  proposedAwayScore: number;
+  dissentingRole?: MatchResultSubmitterRole | null;
+  opensAt: Date;
+  closesAt: Date;
+  status?: MatchConsensusWindowStatus;
+}
+
+export async function createMatchConsensusWindow(
+  data: CreateMatchConsensusWindowData,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchConsensusWindow.create({
+    data: {
+      matchId: data.matchId,
+      proposedHomeScore: data.proposedHomeScore,
+      proposedAwayScore: data.proposedAwayScore,
+      dissentingRole: data.dissentingRole ?? null,
+      opensAt: data.opensAt,
+      closesAt: data.closesAt,
+      status: data.status ?? "OPEN",
+    },
+  });
+}
+
+export async function findMatchConsensusWindow(
+  matchId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchConsensusWindow.findUnique({
+    where: { matchId },
+  });
+}
+
+export async function updateMatchConsensusWindow(
+  matchId: string,
+  data: {
+    status?: MatchConsensusWindowStatus;
+    dissentingRole?: MatchResultSubmitterRole | null;
+  },
+  db: RepositoryContext = prisma,
+) {
+  return db.matchConsensusWindow.update({
+    where: { matchId },
+    data,
+  });
+}
+
+export async function findMatchesDueForSubmissionDeadline(
+  now: Date,
+  db: RepositoryContext = prisma,
+) {
+  const submissionDeadlineBoundary = new Date(now.getTime() - 48 * 60 * 60 * 1000);
+  return db.match.findMany({
+    where: {
+      status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
+      endAt: { lte: submissionDeadlineBoundary },
+    },
+    include: matchWithConsensusInclude,
+    orderBy: { endAt: "asc" },
+  });
+}
+
+export async function findDueConsensusWindows(
+  now: Date,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchConsensusWindow.findMany({
+    where: {
+      status: "OPEN",
+      closesAt: { lte: now },
+    },
+    include: {
+      match: {
+        include: matchWithConsensusInclude,
+      },
+    },
+    orderBy: { closesAt: "asc" },
   });
 }
