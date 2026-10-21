@@ -1287,7 +1287,7 @@ export function getDesignatedMatchCaptainId(
   return null;
 }
 
-async function recomputeTeamReliability(
+export async function recomputeTeamReliability(
   teamId: string,
   tx: RepositoryContext,
 ): Promise<void> {
@@ -1554,4 +1554,11 @@ export async function finalizeDueTeamOutcomes(
   }
 
   return { finalizedCount };
+}
+
+export async function getTeamReliability(
+  teamId: string,
+  tx?: RepositoryContext,
+) {
+  return repo.findTeamReliability(teamId, tx);
 }

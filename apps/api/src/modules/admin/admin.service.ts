@@ -1,0 +1,151 @@
+import type { BookingOutcomeDisputeStatus } from "@prisma/client";
+import type { ResolveDisputeInput } from "@footconnect/shared";
+import { HttpError } from "../../middleware/error-handler";
+import { withTransaction } from "../../lib/transaction";
+import * as bookingsService from "../bookings/bookings.service";
+import * as repo from "./admin.repository";
+
+export function toDisputeDto(d: repo.BookingOutcomeDisputeWithRelations) {
+  return {
+    id: d.id,
+    teamOutcomeId: d.teamOutcomeId,
+    captainId: d.captainId,
+    reason: d.reason,
+    status: d.status,
+    createdAt:
+      d.createdAt instanceof Date ? d.createdAt.toISOString() : String(d.createdAt),
+    resolvedAt: d.resolvedAt
+      ? d.resolvedAt instanceof Date
+        ? d.resolvedAt.toISOString()
+        : String(d.resolvedAt)
+      : null,
+    resolvedById: d.resolvedById ?? null,
+    resolutionNotes: d.resolutionNotes ?? null,
+    captain: d.captain,
+    resolvedBy: d.resolvedBy,
+    teamOutcome: {
+      id: d.teamOutcome.id,
+      reportId: d.teamOutcome.reportId,
+      bookingId: d.teamOutcome.bookingId,
+      teamId: d.teamOutcome.teamId,
+      type: d.teamOutcome.type,
+      state: d.teamOutcome.state,
+      responseDeadline:
+        d.teamOutcome.responseDeadline instanceof Date
+          ? d.teamOutcome.responseDeadline.toISOString()
+          : String(d.teamOutcome.responseDeadline),
+      finalizedAt: d.teamOutcome.finalizedAt
+        ? d.teamOutcome.finalizedAt instanceof Date
+          ? d.teamOutcome.finalizedAt.toISOString()
+          : String(d.teamOutcome.finalizedAt)
+        : null,
+      createdAt:
+        d.teamOutcome.createdAt instanceof Date
+          ? d.teamOutcome.createdAt.toISOString()
+          : String(d.teamOutcome.createdAt),
+      updatedAt:
+        d.teamOutcome.updatedAt instanceof Date
+          ? d.teamOutcome.updatedAt.toISOString()
+          : String(d.teamOutcome.updatedAt),
+      team: d.teamOutcome.team,
+      booking: {
+        id: d.teamOutcome.booking.id,
+        pitchId: d.teamOutcome.booking.pitchId,
+        pitch: d.teamOutcome.booking.pitch,
+        challengerTeam: d.teamOutcome.booking.challengerTeam,
+        opponentTeam: d.teamOutcome.booking.opponentTeam,
+        startAt:
+          d.teamOutcome.booking.startAt instanceof Date
+            ? d.teamOutcome.booking.startAt.toISOString()
+            : String(d.teamOutcome.booking.startAt),
+        endAt:
+          d.teamOutcome.booking.endAt instanceof Date
+            ? d.teamOutcome.booking.endAt.toISOString()
+            : String(d.teamOutcome.booking.endAt),
+      },
+      report: {
+        id: d.teamOutcome.report.id,
+        ownerId: d.teamOutcome.report.ownerId,
+        owner: d.teamOutcome.report.owner,
+        reportedAt:
+          d.teamOutcome.report.reportedAt instanceof Date
+            ? d.teamOutcome.report.reportedAt.toISOString()
+            : String(d.teamOutcome.report.reportedAt),
+        notes: d.teamOutcome.report.notes,
+      },
+    },
+  };
+}
+
+export async function listBookingOutcomeDisputes(filters?: {
+  status?: BookingOutcomeDisputeStatus;
+}) {
+  const disputes = await repo.findBookingOutcomeDisputes(filters);
+  return disputes.map(toDisputeDto);
+}
+
+export async function resolveBookingOutcomeDispute(
+  resolverId: string,
+  disputeId: string,
+  input: ResolveDisputeInput,
+  now: Date = new Date(),
+) {
+  const trimmedReason = input.reason.trim();
+  const existing = await repo.findBookingOutcomeDisputeById(disputeId);
+  if (!existing) {
+    throw new HttpError(404, "Booking outcome dispute not found", "NOT_FOUND");
+  }
+
+  // Idempotency check on already RESOLVED dispute
+  if (existing.status === "RESOLVED") {
+    if (
+      existing.teamOutcome.type === input.outcome &&
+      existing.resolutionNotes === trimmedReason
+    ) {
+      return toDisputeDto(existing);
+    }
+    throw new HttpError(
+      409,
+      "Dispute has already been resolved with different outcome or reason",
+      "STATE_CONFLICT",
+    );
+  }
+
+  return withTransaction(async (tx) => {
+    const fresh = await repo.findBookingOutcomeDisputeById(disputeId, tx);
+    if (!fresh) {
+      throw new HttpError(404, "Booking outcome dispute not found", "NOT_FOUND");
+    }
+
+    if (fresh.status === "RESOLVED") {
+      if (
+        fresh.teamOutcome.type === input.outcome &&
+        fresh.resolutionNotes === trimmedReason
+      ) {
+        return toDisputeDto(fresh);
+      }
+      throw new HttpError(
+        409,
+        "Dispute has already been resolved with different outcome or reason",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const updated = await repo.updateDisputeAndOutcome(
+      {
+        disputeId,
+        teamOutcomeId: fresh.teamOutcomeId,
+        resolverId,
+        selectedOutcome: input.outcome,
+        reason: trimmedReason,
+        resolvedAt: now,
+      },
+      tx,
+    );
+
+    // Atomically recompute only the affected team's reliability
+    await bookingsService.recomputeTeamReliability(fresh.teamOutcome.teamId, tx);
+
+    return toDisputeDto(updated);
+  });
+}

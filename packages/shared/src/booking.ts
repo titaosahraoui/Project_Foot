@@ -397,6 +397,14 @@ export type DisputeBookingOutcomeInput = z.infer<
   typeof disputeBookingOutcomeSchema
 >;
 
+export const resolveDisputeInputSchema = z
+  .object({
+    outcome: bookingTeamOutcomeTypeSchema,
+    reason: outcomeTextSchema,
+  })
+  .strict();
+export type ResolveDisputeInput = z.infer<typeof resolveDisputeInputSchema>;
+
 export const resolveBookingOutcomeDisputeSchema = z
   .object({
     adjustedType: bookingTeamOutcomeTypeSchema.optional(),
