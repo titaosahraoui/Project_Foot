@@ -3,6 +3,8 @@ import type {
   MatchParticipantRole,
   MatchStatus,
   PlayerPosition,
+  MatchResultSubmitterRole,
+  ResultVerificationMethod,
   Prisma,
 } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
@@ -352,5 +354,106 @@ export async function supersedeLineupSnapshot(
       replacedById: data.replacedById,
       replacementReason: data.replacementReason ?? null,
     },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Match Result Consensus & Submissions (Milestone 11)
+// ---------------------------------------------------------------------------
+
+export const matchWithConsensusInclude = {
+  booking: true,
+  participants: true,
+  resultSubmissions: {
+    orderBy: { submittedAt: "asc" as const },
+  },
+  result: true,
+  resultDisputes: {
+    orderBy: { createdAt: "desc" as const },
+  },
+} satisfies Prisma.MatchInclude;
+
+export type MatchWithConsensus = Prisma.MatchGetPayload<{
+  include: typeof matchWithConsensusInclude;
+}>;
+
+export async function findMatchWithConsensus(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<MatchWithConsensus | null> {
+  return db.match.findUnique({
+    where: { id },
+    include: matchWithConsensusInclude,
+  });
+}
+
+export interface CreateMatchResultSubmissionData {
+  matchId: string;
+  submitterUserId: string;
+  role: MatchResultSubmitterRole;
+  homeScore: number;
+  awayScore: number;
+  submittedAt?: Date;
+}
+
+export async function createMatchResultSubmission(
+  data: CreateMatchResultSubmissionData,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchResultSubmission.create({
+    data: {
+      matchId: data.matchId,
+      submitterUserId: data.submitterUserId,
+      role: data.role,
+      homeScore: data.homeScore,
+      awayScore: data.awayScore,
+      submittedAt: data.submittedAt ?? new Date(),
+    },
+  });
+}
+
+export async function findMatchResultSubmissions(
+  matchId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchResultSubmission.findMany({
+    where: { matchId },
+    orderBy: { submittedAt: "asc" },
+  });
+}
+
+export interface CreateMatchResultData {
+  matchId: string;
+  homeScore: number;
+  awayScore: number;
+  verificationMethod: ResultVerificationMethod;
+  verifiedAt?: Date;
+  verifiedById?: string | null;
+}
+
+export async function createMatchResult(
+  data: CreateMatchResultData,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchResult.create({
+    data: {
+      matchId: data.matchId,
+      homeScore: data.homeScore,
+      awayScore: data.awayScore,
+      verificationMethod: data.verificationMethod,
+      verifiedAt: data.verifiedAt ?? new Date(),
+      verifiedById: data.verifiedById ?? null,
+    },
+  });
+}
+
+export async function updateMatchStatus(
+  matchId: string,
+  status: MatchStatus,
+  db: RepositoryContext = prisma,
+) {
+  return db.match.update({
+    where: { id: matchId },
+    data: { status },
   });
 }

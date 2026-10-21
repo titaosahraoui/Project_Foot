@@ -15,7 +15,26 @@ import type {
   ScheduledMatchSummary,
   SubmitMatchLineupInput,
 } from "@footconnect/shared";
-import { formatMatchAlgiersLabels } from "@footconnect/shared";
+import {
+  formatMatchAlgiersLabels,
+  formatMatchResultViewerState,
+  submitMatchResultInputSchema,
+  type MatchResultViewerState,
+  type SubmitMatchResultInput,
+  type MatchResultSubmitterRole,
+  type ResultVerificationMethod,
+  type MatchResultDisputeStatus,
+  type MatchResultSubmission as MatchResultSubmissionDto,
+  type MatchResult as MatchResultDto,
+  type MatchResultDispute as MatchResultDisputeDto,
+} from "@footconnect/shared";
+import {
+  hashIdempotencyRequest,
+  readIdempotentResult,
+  storeIdempotentResult,
+} from "../../lib/idempotency";
+import * as bookingsService from "../bookings/bookings.service";
+import { evaluateConsensus } from "./result-consensus";
 import { prisma } from "../../lib/prisma";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -793,4 +812,358 @@ export async function getMatchLineupsView(
     awayTeam: awayTeamView,
     lineups: [homeTeamView, awayTeamView],
   };
+}
+
+// ---------------------------------------------------------------------------
+// Match Result Consensus (Milestone 11)
+// ---------------------------------------------------------------------------
+
+export function toMatchResultSubmissionDto(
+  s: repo.MatchWithConsensus["resultSubmissions"][number],
+): MatchResultSubmissionDto {
+  return {
+    id: s.id,
+    matchId: s.matchId,
+    submitterUserId: s.submitterUserId,
+    role: s.role as MatchResultSubmitterRole,
+    homeScore: s.homeScore,
+    awayScore: s.awayScore,
+    submittedAt:
+      s.submittedAt instanceof Date
+        ? s.submittedAt.toISOString()
+        : String(s.submittedAt),
+  };
+}
+
+export function toMatchResultDto(
+  r: NonNullable<repo.MatchWithConsensus["result"]>,
+): MatchResultDto {
+  return {
+    id: r.id,
+    matchId: r.matchId,
+    homeScore: r.homeScore,
+    awayScore: r.awayScore,
+    verificationMethod: r.verificationMethod as ResultVerificationMethod,
+    verifiedAt:
+      r.verifiedAt instanceof Date
+        ? r.verifiedAt.toISOString()
+        : String(r.verifiedAt),
+    verifiedById: r.verifiedById ?? null,
+  };
+}
+
+export function toMatchResultDisputeDto(
+  d: repo.MatchWithConsensus["resultDisputes"][number],
+): MatchResultDisputeDto {
+  return {
+    id: d.id,
+    matchId: d.matchId,
+    openedById: d.openedById ?? null,
+    reason: d.reason,
+    status: d.status as MatchResultDisputeStatus,
+    resolutionNotes: d.resolutionNotes ?? null,
+    resolvedAt: d.resolvedAt
+      ? d.resolvedAt instanceof Date
+        ? d.resolvedAt.toISOString()
+        : String(d.resolvedAt)
+      : null,
+    resolvedById: d.resolvedById ?? null,
+    resolvedHomeScore: d.resolvedHomeScore ?? null,
+    resolvedAwayScore: d.resolvedAwayScore ?? null,
+    createdAt:
+      d.createdAt instanceof Date
+        ? d.createdAt.toISOString()
+        : String(d.createdAt),
+    updatedAt:
+      d.updatedAt instanceof Date
+        ? d.updatedAt.toISOString()
+        : String(d.updatedAt),
+  };
+}
+
+/**
+ * Submits an independent, hidden match score (Milestone 11 - Task 03).
+ *
+ * Rules:
+ * - Authorizes exactly the snapshotted home captain, away captain, or pitch owner.
+ * - Match must have ended and be in SCHEDULED or AWAITING_RESULTS status.
+ * - Inserts the role's immutable submission and evaluates consensus in the same transaction.
+ * - Identical retry returns the submission state; changed score conflicts (409).
+ * - Viewer response reveals only which roles have submitted, never scores (until closed).
+ * - After actor's submission, shows their score only.
+ * - On unanimous verification candidate, calls the booking-outcome compatibility gate before creating MatchResult.
+ * - Does NOT update Elo in this milestone.
+ */
+export async function submitResult(
+  actorId: string,
+  matchId: string,
+  input: SubmitMatchResultInput,
+  idempotencyKey?: string,
+  now: Date = new Date(),
+): Promise<MatchResultViewerState> {
+  const parsedInput = submitMatchResultInputSchema.parse(input);
+
+  const scope = `match_submit_result_${matchId}`;
+  const requestHash = hashIdempotencyRequest({ matchId, input: parsedInput });
+
+  if (idempotencyKey) {
+    const cached = await readIdempotentResult(actorId, scope, idempotencyKey);
+    if (cached) {
+      if (cached.requestHash === requestHash) {
+        return cached.responseBody as MatchResultViewerState;
+      }
+      throw new HttpError(
+        409,
+        "Idempotency key was already used for a different request",
+        "CONFLICT",
+      );
+    }
+  }
+
+  // Pre-flight check
+  const existing = await repo.findMatchWithConsensus(matchId);
+  if (!existing) {
+    throw new HttpError(404, "Match not found", "NOT_FOUND");
+  }
+
+  let role: MatchResultSubmitterRole | null = null;
+  if (actorId === existing.homeCaptainId) {
+    role = "HOME_CAPTAIN";
+  } else if (actorId === existing.awayCaptainId) {
+    role = "AWAY_CAPTAIN";
+  } else if (actorId === existing.pitchOwnerId) {
+    role = "PITCH_OWNER";
+  }
+
+  if (!role) {
+    throw new HttpError(
+      403,
+      "Only the snapshotted home captain, away captain, or pitch owner can submit match results",
+      "FORBIDDEN",
+    );
+  }
+
+  if (now.getTime() < existing.endAt.getTime()) {
+    throw new HttpError(
+      409,
+      "Cannot submit match result before match scheduled end time",
+      "STATE_CONFLICT",
+    );
+  }
+
+  if (
+    existing.status !== "SCHEDULED" &&
+    existing.status !== "AWAITING_RESULTS"
+  ) {
+    throw new HttpError(
+      409,
+      `Cannot submit result for match with status ${existing.status}`,
+      "STATE_CONFLICT",
+    );
+  }
+
+  const existingRoleSub = existing.resultSubmissions.find((s) => s.role === role);
+  if (existingRoleSub) {
+    if (
+      existingRoleSub.homeScore === parsedInput.homeScore &&
+      existingRoleSub.awayScore === parsedInput.awayScore
+    ) {
+      return formatMatchResultViewerState({
+        matchId: existing.id,
+        status: existing.status,
+        viewerRole: role,
+        submissions: existing.resultSubmissions.map(toMatchResultSubmissionDto),
+        result: existing.result ? toMatchResultDto(existing.result) : null,
+        dispute: existing.resultDisputes[0]
+          ? toMatchResultDisputeDto(existing.resultDisputes[0])
+          : null,
+      });
+    }
+    throw new HttpError(
+      409,
+      "A result submission with different scores already exists for this role",
+      "STATE_CONFLICT",
+    );
+  }
+
+  const assignedRole = role;
+
+  const resultState = await withTransaction(async (tx) => {
+    const match = await repo.findMatchWithConsensus(matchId, tx);
+    if (!match) {
+      throw new HttpError(404, "Match not found", "NOT_FOUND");
+    }
+
+    if (now.getTime() < match.endAt.getTime()) {
+      throw new HttpError(
+        409,
+        "Cannot submit match result before match scheduled end time",
+        "STATE_CONFLICT",
+      );
+    }
+
+    if (
+      match.status !== "SCHEDULED" &&
+      match.status !== "AWAITING_RESULTS"
+    ) {
+      throw new HttpError(
+        409,
+        `Cannot submit result for match with status ${match.status}`,
+        "STATE_CONFLICT",
+      );
+    }
+
+    const txRoleSub = match.resultSubmissions.find((s) => s.role === assignedRole);
+    if (txRoleSub) {
+      if (
+        txRoleSub.homeScore === parsedInput.homeScore &&
+        txRoleSub.awayScore === parsedInput.awayScore
+      ) {
+        return formatMatchResultViewerState({
+          matchId: match.id,
+          status: match.status,
+          viewerRole: assignedRole,
+          submissions: match.resultSubmissions.map(toMatchResultSubmissionDto),
+          result: match.result ? toMatchResultDto(match.result) : null,
+          dispute: match.resultDisputes[0]
+            ? toMatchResultDisputeDto(match.resultDisputes[0])
+            : null,
+        });
+      }
+      throw new HttpError(
+        409,
+        "A result submission with different scores already exists for this role",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const createdSub = await repo.createMatchResultSubmission(
+      {
+        matchId,
+        submitterUserId: actorId,
+        role: assignedRole,
+        homeScore: parsedInput.homeScore,
+        awayScore: parsedInput.awayScore,
+        submittedAt: now,
+      },
+      tx,
+    );
+
+    const allSubmissions = [...match.resultSubmissions, createdSub];
+    const consensus = evaluateConsensus(
+      allSubmissions.map((s) => ({
+        role: s.role as MatchResultSubmitterRole,
+        homeScore: s.homeScore,
+        awayScore: s.awayScore,
+      })),
+      false,
+    );
+
+    let nextStatus: MatchStatus = match.status;
+    let createdResultRecord: repo.MatchWithConsensus["result"] = null;
+
+    if (consensus.type === "VERIFY_UNANIMOUS") {
+      // Gate check
+      const gate = await bookingsService.assertBookingOutcomesPermitVerification(
+        match.bookingId,
+        tx,
+      );
+
+      if (gate.permitted) {
+        createdResultRecord = await repo.createMatchResult(
+          {
+            matchId,
+            homeScore: consensus.score.homeScore,
+            awayScore: consensus.score.awayScore,
+            verificationMethod: "UNANIMOUS",
+            verifiedAt: now,
+            verifiedById: null,
+          },
+          tx,
+        );
+        await repo.updateMatchStatus(matchId, "VERIFIED", tx);
+        nextStatus = "VERIFIED";
+      } else {
+        if (match.status === "SCHEDULED") {
+          await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
+          nextStatus = "AWAITING_RESULTS";
+        }
+      }
+    } else if (consensus.type === "START_MAJORITY_PENDING") {
+      await repo.updateMatchStatus(matchId, "CONSENSUS_PENDING", tx);
+      nextStatus = "CONSENSUS_PENDING";
+    } else if (consensus.type === "DISPUTED") {
+      await repo.updateMatchStatus(matchId, "DISPUTED", tx);
+      nextStatus = "DISPUTED";
+    } else if (consensus.type === "AWAITING_SUBMISSIONS") {
+      if (match.status === "SCHEDULED") {
+        await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
+        nextStatus = "AWAITING_RESULTS";
+      }
+    }
+
+    return formatMatchResultViewerState({
+      matchId,
+      status: nextStatus,
+      viewerRole: assignedRole,
+      submissions: allSubmissions.map(toMatchResultSubmissionDto),
+      result: createdResultRecord
+        ? toMatchResultDto(createdResultRecord)
+        : match.result
+          ? toMatchResultDto(match.result)
+          : null,
+      dispute: match.resultDisputes[0]
+        ? toMatchResultDisputeDto(match.resultDisputes[0])
+        : null,
+    });
+  });
+
+  if (idempotencyKey) {
+    await storeIdempotentResult({
+      actorId,
+      scope,
+      key: idempotencyKey,
+      requestHash,
+      resourceType: "MatchResultSubmission",
+      resourceId: `${matchId}_${assignedRole}`,
+      responseStatus: 200,
+      responseBody: resultState,
+      expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+    });
+  }
+
+  return resultState;
+}
+
+export async function getMatchResultViewerState(
+  actorId: string | null,
+  matchId: string,
+  tx?: RepositoryContext,
+): Promise<MatchResultViewerState> {
+  const match = await repo.findMatchWithConsensus(matchId, tx);
+  if (!match) {
+    throw new HttpError(404, "Match not found", "NOT_FOUND");
+  }
+
+  let viewerRole: MatchResultSubmitterRole | null = null;
+  if (actorId) {
+    if (actorId === match.homeCaptainId) {
+      viewerRole = "HOME_CAPTAIN";
+    } else if (actorId === match.awayCaptainId) {
+      viewerRole = "AWAY_CAPTAIN";
+    } else if (actorId === match.pitchOwnerId) {
+      viewerRole = "PITCH_OWNER";
+    }
+  }
+
+  return formatMatchResultViewerState({
+    matchId,
+    status: match.status,
+    viewerRole,
+    submissions: match.resultSubmissions.map(toMatchResultSubmissionDto),
+    result: match.result ? toMatchResultDto(match.result) : null,
+    dispute: match.resultDisputes[0]
+      ? toMatchResultDisputeDto(match.resultDisputes[0])
+      : null,
+  });
 }

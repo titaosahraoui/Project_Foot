@@ -1806,3 +1806,57 @@ export async function getViewerActionQueue(
     adminDisputesPending,
   };
 }
+
+export interface BookingOutcomeVerificationGateResult {
+  permitted: boolean;
+  status: 'PERMITTED' | 'PENDING_OUTCOMES' | 'OUTCOME_CONFLICT';
+  reason?: string;
+}
+
+/**
+ * Asserts whether booking outcomes permit match verification (Milestone 11).
+ * Requires both resolved team outcomes to be COMPLETED.
+ * Pending outcomes delay final verification; NO_SHOW, LATE_CANCELLATION,
+ * or EXCLUDED_OWNER_CANCELLATION creates an outcome conflict.
+ */
+export async function assertBookingOutcomesPermitVerification(
+  bookingId: string,
+  tx?: RepositoryContext,
+): Promise<BookingOutcomeVerificationGateResult> {
+  const report = await repo.findOutcomeReportByBookingId(bookingId, tx);
+  if (!report || (report.teamOutcomes ?? []).length < 2) {
+    return {
+      permitted: false,
+      status: 'PENDING_OUTCOMES',
+      reason: 'Booking outcome report has not been submitted yet',
+    };
+  }
+
+  const outcomes = report.teamOutcomes ?? [];
+  const anyPending = outcomes.some(
+    (o) =>
+      o.state === 'PENDING_RESPONSE' ||
+      (o.state === 'DISPUTED' && o.dispute?.status === 'OPEN'),
+  );
+  if (anyPending) {
+    return {
+      permitted: false,
+      status: 'PENDING_OUTCOMES',
+      reason: 'Booking team outcomes are pending captain review or dispute resolution',
+    };
+  }
+
+  const nonCompleted = outcomes.find((o) => o.type !== 'COMPLETED');
+  if (nonCompleted) {
+    return {
+      permitted: false,
+      status: 'OUTCOME_CONFLICT',
+      reason: `Booking outcome indicates ${nonCompleted.type}`,
+    };
+  }
+
+  return {
+    permitted: true,
+    status: 'PERMITTED',
+  };
+}
