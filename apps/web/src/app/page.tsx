@@ -82,6 +82,13 @@ export default function Home() {
             <span>⚙️</span>
             <span>SETTINGS</span>
           </Link>
+          <Link
+            href="/admin/disputes"
+            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+          >
+            <span>⚖️</span>
+            <span>ADMIN DISPUTES</span>
+          </Link>
         </nav>
 
         <div className="pt-4 border-t border-white/5 px-2">

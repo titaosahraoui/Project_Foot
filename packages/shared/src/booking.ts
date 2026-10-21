@@ -236,91 +236,6 @@ export const bookingSchema = z
 export type BookingDto = z.infer<typeof bookingSchema>;
 
 // ---------------------------------------------------------------------------
-// Detail Schema & Accepted Condition Comparison
-// ---------------------------------------------------------------------------
-
-export const acceptedConditionComparisonSchema = z
-  .object({
-    agreedFormat: z.string(),
-    pitchFormat: z.string(),
-    formatMatches: z.boolean(),
-    agreedWindowStartAt: utcDateTimeSchema,
-    agreedWindowEndAt: utcDateTimeSchema,
-    bookingStartAt: utcDateTimeSchema,
-    bookingEndAt: utcDateTimeSchema,
-    withinWindow: z.boolean(),
-    agreedOriginLat: z.number(),
-    agreedOriginLng: z.number(),
-    agreedRadiusKm: z.number(),
-    pitchLat: z.number().nullable().optional(),
-    pitchLng: z.number().nullable().optional(),
-    pitchDistanceKm: z.number().nullable().optional(),
-    withinRadius: z.boolean(),
-  })
-  .strict();
-export type AcceptedConditionComparison = z.infer<typeof acceptedConditionComparisonSchema>;
-
-export const bookingDetailSchema = bookingSchema
-  .extend({
-    pitch: z
-      .object({
-        id: z.string().uuid(),
-        name: z.string(),
-        address: z.string(),
-        city: z.string(),
-        surface: z.string(),
-        size: z.string(),
-        priceAmountMinor: z.number().int(),
-        currency: z.string(),
-        photos: z.array(z.string()).default([]),
-      })
-      .optional(),
-    challengerTeam: z
-      .object({
-        id: z.string().uuid(),
-        name: z.string(),
-        logoUrl: z.string().nullable().optional(),
-      })
-      .optional(),
-    opponentTeam: z
-      .object({
-        id: z.string().uuid(),
-        name: z.string(),
-        logoUrl: z.string().nullable().optional(),
-      })
-      .optional(),
-    organizerUser: z
-      .object({
-        id: z.string().uuid(),
-        displayName: z.string(),
-        email: z.string().optional(),
-      })
-      .optional(),
-    matchId: z.string().uuid().nullable().optional(),
-    viewerPermissions: z
-      .object({
-        canConfirm: z.boolean(),
-        canDecline: z.boolean(),
-        canCancel: z.boolean(),
-      })
-      .optional(),
-    acceptedConditions: acceptedConditionComparisonSchema.optional(),
-    comparison: acceptedConditionComparisonSchema.optional(),
-  })
-  .strict();
-export type BookingDetailDto = z.infer<typeof bookingDetailSchema>;
-
-export const paginatedBookingsSchema = z
-  .object({
-    items: z.array(bookingDetailSchema),
-    page: z.number().int().min(1),
-    pageSize: z.number().int().min(1),
-    total: z.number().int().min(0),
-  })
-  .strict();
-export type PaginatedBookings = z.infer<typeof paginatedBookingsSchema>;
-
-// ---------------------------------------------------------------------------
 // Booking Outcomes & Team Reliability (Milestone 10)
 // ---------------------------------------------------------------------------
 
@@ -482,3 +397,130 @@ export const teamReliabilitySummarySchema = teamReliabilitySchema
 export type TeamReliabilitySummary = z.infer<
   typeof teamReliabilitySummarySchema
 >;
+
+// ---------------------------------------------------------------------------
+// Viewer Action Queues (Milestone 10 - T06)
+// ---------------------------------------------------------------------------
+
+export const viewerActionQueueItemSchema = z
+  .object({
+    id: z.string(),
+    bookingId: z.string().uuid(),
+    type: z.enum(["OWNER_REPORT", "CAPTAIN_REVIEW", "ADMIN_DISPUTE"]),
+    title: z.string(),
+    description: z.string().optional(),
+    pitchName: z.string().optional(),
+    teamId: z.string().uuid().optional(),
+    teamName: z.string().optional(),
+    outcomeId: z.string().uuid().optional(),
+    outcomeType: bookingTeamOutcomeTypeSchema.optional(),
+    disputeId: z.string().uuid().optional(),
+    disputeStatus: z.string().optional(),
+    state: z.string().optional(),
+    deadline: utcDateTimeSchema.optional(),
+    canAct: z.boolean(),
+    createdAt: utcDateTimeSchema,
+  })
+  .strict();
+export type ViewerActionQueueItem = z.infer<typeof viewerActionQueueItemSchema>;
+
+export const viewerActionQueueResponseSchema = z
+  .object({
+    items: z.array(viewerActionQueueItemSchema),
+    ownerReportsPending: z.array(viewerActionQueueItemSchema),
+    captainReviewsPending: z.array(viewerActionQueueItemSchema),
+    adminDisputesPending: z.array(viewerActionQueueItemSchema).optional(),
+  })
+  .strict();
+export type ViewerActionQueueResponse = z.infer<
+  typeof viewerActionQueueResponseSchema
+>;
+
+// ---------------------------------------------------------------------------
+// Detail Schema & Accepted Condition Comparison
+// ---------------------------------------------------------------------------
+
+export const acceptedConditionComparisonSchema = z
+  .object({
+    agreedFormat: z.string(),
+    pitchFormat: z.string(),
+    formatMatches: z.boolean(),
+    agreedWindowStartAt: utcDateTimeSchema,
+    agreedWindowEndAt: utcDateTimeSchema,
+    bookingStartAt: utcDateTimeSchema,
+    bookingEndAt: utcDateTimeSchema,
+    withinWindow: z.boolean(),
+    agreedOriginLat: z.number(),
+    agreedOriginLng: z.number(),
+    agreedRadiusKm: z.number(),
+    pitchLat: z.number().nullable().optional(),
+    pitchLng: z.number().nullable().optional(),
+    pitchDistanceKm: z.number().nullable().optional(),
+    withinRadius: z.boolean(),
+  })
+  .strict();
+export type AcceptedConditionComparison = z.infer<typeof acceptedConditionComparisonSchema>;
+
+export const bookingDetailSchema = bookingSchema
+  .extend({
+    pitch: z
+      .object({
+        id: z.string().uuid(),
+        name: z.string(),
+        address: z.string(),
+        city: z.string(),
+        surface: z.string(),
+        size: z.string(),
+        priceAmountMinor: z.number().int(),
+        currency: z.string(),
+        photos: z.array(z.string()).default([]),
+      })
+      .optional(),
+    challengerTeam: z
+      .object({
+        id: z.string().uuid(),
+        name: z.string(),
+        logoUrl: z.string().nullable().optional(),
+      })
+      .optional(),
+    opponentTeam: z
+      .object({
+        id: z.string().uuid(),
+        name: z.string(),
+        logoUrl: z.string().nullable().optional(),
+      })
+      .optional(),
+    organizerUser: z
+      .object({
+        id: z.string().uuid(),
+        displayName: z.string(),
+        email: z.string().optional(),
+      })
+      .optional(),
+    matchId: z.string().uuid().nullable().optional(),
+    viewerPermissions: z
+      .object({
+        canConfirm: z.boolean(),
+        canDecline: z.boolean(),
+        canCancel: z.boolean(),
+        canReportOutcome: z.boolean().optional(),
+        canAcceptOutcome: z.boolean().optional(),
+        canDisputeOutcome: z.boolean().optional(),
+      })
+      .optional(),
+    acceptedConditions: acceptedConditionComparisonSchema.optional(),
+    comparison: acceptedConditionComparisonSchema.optional(),
+    outcomeReport: bookingOutcomeReportSchema.nullable().optional(),
+  })
+  .strict();
+export type BookingDetailDto = z.infer<typeof bookingDetailSchema>;
+
+export const paginatedBookingsSchema = z
+  .object({
+    items: z.array(bookingDetailSchema),
+    page: z.number().int().min(1),
+    pageSize: z.number().int().min(1),
+    total: z.number().int().min(0),
+  })
+  .strict();
+export type PaginatedBookings = z.infer<typeof paginatedBookingsSchema>;

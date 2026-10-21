@@ -4,7 +4,9 @@ import {
   confirmBookingSchema,
   createBookingSchema,
   declineBookingSchema,
+  disputeBookingOutcomeSchema,
   listBookingsQuerySchema,
+  reportBookingOutcomeSchema,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import * as service from "./bookings.service";
@@ -94,6 +96,89 @@ export async function cancelBookingHandler(req: Request, res: Response): Promise
     req.userId!,
     req.params.id!,
     input,
+    new Date(),
+  );
+  res.json(result);
+}
+
+export async function reportBookingOutcomeHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const input = reportBookingOutcomeSchema.parse(req.body);
+  const result = await service.reportBookingOutcome(
+    req.userId!,
+    req.params.id!,
+    input,
+    new Date(),
+  );
+  res.status(201).json(result);
+}
+
+export async function getBookingOutcomeReportHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const result = await service.getBookingOutcomeReport(req.params.id!);
+  if (!result) {
+    throw new HttpError(404, "Outcome report not found", "NOT_FOUND");
+  }
+  res.json(result);
+}
+
+export async function acceptTeamOutcomeHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const result = await service.acceptTeamOutcome(
+    req.userId!,
+    req.params.id!,
+    new Date(),
+  );
+  res.json(result);
+}
+
+export async function disputeTeamOutcomeHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const input = disputeBookingOutcomeSchema.parse(req.body);
+  const result = await service.disputeTeamOutcome(
+    req.userId!,
+    req.params.id!,
+    input.reason,
+    new Date(),
+  );
+  res.json(result);
+}
+
+export async function getTeamOutcomeHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const result = await service.getTeamOutcome(req.params.id!);
+  res.json(result);
+}
+
+export async function getTeamReliabilityHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const teamId = req.params.teamId ?? req.params.id;
+  if (!teamId) {
+    throw new HttpError(400, "Team ID is required", "VALIDATION_ERROR");
+  }
+  const result = await service.getTeamReliabilitySummary(teamId);
+  res.json(result);
+}
+
+export async function getViewerActionQueueHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const result = await service.getViewerActionQueue(
+    req.userId!,
+    req.userRoles ?? [],
     new Date(),
   );
   res.json(result);

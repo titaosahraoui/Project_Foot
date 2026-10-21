@@ -452,6 +452,7 @@ export function createOutcomeReport(
 export const teamOutcomeWithRelationsInclude = {
   report: true,
   dispute: true,
+  team: true,
   booking: {
     include: {
       match: {
@@ -631,5 +632,67 @@ export function findTeamReliability(
 ) {
   return db.teamReliability.findUnique({
     where: { teamId },
+  });
+}
+
+export function findPendingOwnerReportBookings(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.booking.findMany({
+    where: {
+      pitch: { ownerId },
+      status: { in: ["CONFIRMED", "CANCELLED_BY_OWNER", "CANCELLED_BY_TEAM"] },
+      outcomeReport: null,
+    },
+    include: {
+      pitch: true,
+      challengerTeam: true,
+      opponentTeam: true,
+    },
+    orderBy: {
+      endAt: "desc",
+    },
+  });
+}
+
+export function findPendingCaptainOutcomes(
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingTeamOutcome.findMany({
+    where: {
+      state: "PENDING_RESPONSE",
+    },
+    include: teamOutcomeWithRelationsInclude,
+    orderBy: {
+      responseDeadline: "asc",
+    },
+  });
+}
+
+export function findOpenDisputes(
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingOutcomeDispute.findMany({
+    where: {
+      status: "OPEN",
+    },
+    include: {
+      teamOutcome: {
+        include: {
+          team: true,
+          booking: {
+            include: {
+              pitch: true,
+              challengerTeam: true,
+              opponentTeam: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
   });
 }

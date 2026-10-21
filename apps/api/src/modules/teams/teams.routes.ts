@@ -15,6 +15,7 @@ teamsRouter.post("/invitations/:id/decline", asyncHandler(c.declineInvitationHan
 teamsRouter.get("/mine", asyncHandler(c.getMyTeamsHandler));
 
 teamsRouter.post("/", asyncHandler(c.createTeamHandler));
+teamsRouter.get("/:id/reliability", asyncHandler(c.getTeamReliabilityHandler));
 teamsRouter.get("/:id", asyncHandler(c.getTeamHandler));
 teamsRouter.patch("/:id", asyncHandler(c.updateTeamHandler));
 teamsRouter.post("/:id/captain-transfer", asyncHandler(c.transferCaptainHandler));

@@ -34,6 +34,7 @@ import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
+import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -145,6 +146,11 @@ function PlayNavigator() {
         name="TeamDetail"
         component={TeamDetailScreen as any}
         options={{ title: "Squad Tactical" }}
+      />
+      <PlayStack.Screen
+        name="OutcomeReview"
+        component={OutcomeReviewScreen}
+        options={{ title: "Match Outcome Review" }}
       />
     </PlayStack.Navigator>
   );

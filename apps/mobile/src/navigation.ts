@@ -44,6 +44,7 @@ export type PlayStackParamList = {
     challenge?: MatchChallengeDetail;
   };
   TeamDetail: { teamId: string };
+  OutcomeReview: { outcomeId: string; bookingId?: string };
 };
 
 export type TabParamList = {

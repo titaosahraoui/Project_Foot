@@ -32,6 +32,13 @@ export function HomeScreen() {
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 1, state: "upcoming" }),
   });
 
+  // Query Viewer Action Queue for Captain Outcome Reviews
+  const { data: actionQueue } = useQuery({
+    queryKey: ["viewer-action-queue"],
+    queryFn: () => api.getViewerActionQueue(),
+    refetchInterval: 15000,
+  });
+
   const nextMatch = upcomingMatchesData?.items?.[0] ?? null;
 
   const activeTeam = teams && teams.length > 0 ? teams[0] : null;
@@ -57,6 +64,35 @@ export function HomeScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Pending Match Outcome Review Alert */}
+        {actionQueue?.captainReviewsPending && actionQueue.captainReviewsPending.length > 0 && (
+          <TouchableOpacity
+            activeOpacity={0.85}
+            onPress={() =>
+              nav.navigate("Play", {
+                screen: "OutcomeReview",
+                params: { outcomeId: actionQueue.captainReviewsPending[0].id },
+              })
+            }
+          >
+            <Card style={styles.actionBannerCard}>
+              <View style={styles.actionBannerTop}>
+                <View style={styles.actionIconBox}>
+                  <Icon name="alert-triangle" size={18} color={colors.primaryContainer} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text variant="labelSm" color={colors.primaryContainer} style={styles.actionBannerTitle}>
+                    MATCH OUTCOME NEEDS REVIEW ({actionQueue.captainReviewsPending.length})
+                  </Text>
+                  <Text variant="bodySm" color={colors.onSurface} style={{ marginTop: 2 }}>
+                    Pitch owner submitted an attendance report. Tap to review, accept or dispute before the 24h deadline.
+                  </Text>
+                </View>
+              </View>
+            </Card>
+          </TouchableOpacity>
+        )}
+
         {/* Team Stats Card - Elite Tier */}
         <Card elite glow padded style={styles.teamCard}>
           <View style={styles.teamCardTop}>
@@ -334,6 +370,25 @@ const styles = StyleSheet.create({
   scrollContent: {
     padding: spacing.md,
     gap: spacing.md,
+  },
+  actionBannerCard: {
+    backgroundColor: colors.surfaceContainer,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    borderLeftWidth: 4,
+    borderLeftColor: colors.primaryContainer,
+  },
+  actionBannerTop: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.sm,
+  },
+  actionIconBox: {
+    marginTop: 2,
+  },
+  actionBannerTitle: {
+    fontFamily: fontFamily.headline,
+    letterSpacing: 0.5,
   },
   teamCard: {
     gap: spacing.md,

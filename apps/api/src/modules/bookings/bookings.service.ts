@@ -17,6 +17,9 @@ import {
   type DeclineBookingInput,
   type ListBookingsQuery,
   type PaginatedBookings,
+  type TeamReliabilitySummary,
+  type ViewerActionQueueItem,
+  type ViewerActionQueueResponse,
 } from "@footconnect/shared";
 import {
   hashIdempotencyRequest,
@@ -203,6 +206,14 @@ export function toBookingDetailDto(
           (booking.status === "CONFIRMED" &&
             (isOwner || isChallengerCaptain || isOpponentCaptain)),
       ),
+      canReportOutcome: Boolean(
+        isOwner &&
+          (booking.status === "CONFIRMED" ||
+            booking.status === "CANCELLED_BY_OWNER" ||
+            booking.status === "CANCELLED_BY_TEAM"),
+      ),
+      canAcceptOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
+      canDisputeOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
     },
     acceptedConditions: comparison,
     comparison,
@@ -486,7 +497,12 @@ export async function getBookingById(
       "FORBIDDEN",
     );
   }
-  return toBookingDetailDto(booking, viewerUserId);
+  const outcomeReport = await repo.findOutcomeReportByBookingId(id);
+  const dto = toBookingDetailDto(booking, viewerUserId);
+  if (outcomeReport) {
+    dto.outcomeReport = toBookingOutcomeReportDto(outcomeReport);
+  }
+  return dto;
 }
 
 export async function getBlockingBookingRangesForPitch(
@@ -1561,4 +1577,202 @@ export async function getTeamReliability(
   tx?: RepositoryContext,
 ) {
   return repo.findTeamReliability(teamId, tx);
+}
+
+export async function getBookingOutcomeReport(
+  bookingId: string,
+  tx?: RepositoryContext,
+): Promise<BookingOutcomeReport | null> {
+  const report = await repo.findOutcomeReportByBookingId(bookingId, tx);
+  if (!report) return null;
+  return toBookingOutcomeReportDto(report);
+}
+
+export async function getTeamOutcome(
+  teamOutcomeId: string,
+  tx?: RepositoryContext,
+): Promise<BookingTeamOutcome> {
+  const outcome = await repo.findTeamOutcomeById(teamOutcomeId, tx);
+  if (!outcome) {
+    throw new HttpError(404, "Team outcome not found", "NOT_FOUND");
+  }
+  return toBookingTeamOutcomeDto(outcome);
+}
+
+export async function getTeamReliabilitySummary(
+  teamId: string,
+  tx?: RepositoryContext,
+): Promise<TeamReliabilitySummary> {
+  const rel = await repo.findTeamReliability(teamId, tx);
+  if (!rel) {
+    return {
+      teamId,
+      completed: 0,
+      lateCancellations: 0,
+      noShows: 0,
+      resolvedCount: 0,
+      earnedQuarterPoints: 0,
+      percentage: null,
+      label: "NEW",
+      updatedAt: new Date().toISOString(),
+    };
+  }
+  const label =
+    rel.percentage === null
+      ? "NEW"
+      : rel.percentage >= 80
+        ? "RELIABLE"
+        : "AT_RISK";
+  return {
+    teamId: rel.teamId,
+    completed: rel.completed,
+    lateCancellations: rel.lateCancellations,
+    noShows: rel.noShows,
+    resolvedCount: rel.resolvedCount,
+    earnedQuarterPoints: rel.earnedQuarterPoints,
+    percentage: rel.percentage,
+    label,
+    updatedAt:
+      rel.updatedAt instanceof Date
+        ? rel.updatedAt.toISOString()
+        : String(rel.updatedAt),
+  };
+}
+
+export async function getViewerActionQueue(
+  userId: string,
+  userRoles: string[] = [],
+  now: Date = new Date(),
+): Promise<ViewerActionQueueResponse> {
+  const ownerReportsPending: ViewerActionQueueItem[] = [];
+  const captainReviewsPending: ViewerActionQueueItem[] = [];
+  const adminDisputesPending: ViewerActionQueueItem[] = [];
+
+  // 1. Pitch Owner pending outcome reports
+  const pendingBookings = await repo.findPendingOwnerReportBookings(userId);
+  for (const b of pendingBookings) {
+    const scheduledEnd = b.endAt;
+    const reportingDeadline = new Date(
+      scheduledEnd.getTime() + 24 * 60 * 60 * 1000,
+    );
+
+    if (b.status === "CONFIRMED") {
+      if (
+        now.getTime() >= scheduledEnd.getTime() &&
+        now.getTime() <= reportingDeadline.getTime()
+      ) {
+        ownerReportsPending.push({
+          id: `owner_report_${b.id}`,
+          bookingId: b.id,
+          type: "OWNER_REPORT",
+          title: `Report Match Outcome: ${b.pitch.name}`,
+          description: `${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchName: b.pitch.name,
+          deadline: reportingDeadline.toISOString(),
+          canAct: true,
+          createdAt: b.createdAt.toISOString(),
+        });
+      }
+    } else if (b.status === "CANCELLED_BY_OWNER") {
+      if (now.getTime() <= reportingDeadline.getTime()) {
+        ownerReportsPending.push({
+          id: `owner_report_${b.id}`,
+          bookingId: b.id,
+          type: "OWNER_REPORT",
+          title: `Report Cancelled Booking: ${b.pitch.name}`,
+          description: `Cancelled by owner. Exclusion report for ${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchName: b.pitch.name,
+          deadline: reportingDeadline.toISOString(),
+          canAct: true,
+          createdAt: b.createdAt.toISOString(),
+        });
+      }
+    } else if (b.status === "CANCELLED_BY_TEAM" && b.isLateCancellation) {
+      if (now.getTime() <= reportingDeadline.getTime()) {
+        ownerReportsPending.push({
+          id: `owner_report_${b.id}`,
+          bookingId: b.id,
+          type: "OWNER_REPORT",
+          title: `Report Late Cancellation: ${b.pitch.name}`,
+          description: `Late cancellation. Report late outcome for ${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchName: b.pitch.name,
+          deadline: reportingDeadline.toISOString(),
+          canAct: true,
+          createdAt: b.createdAt.toISOString(),
+        });
+      }
+    }
+  }
+
+  // 2. Captain pending outcome reviews
+  const pendingOutcomes = await repo.findPendingCaptainOutcomes();
+  for (const outcome of pendingOutcomes) {
+    if (now.getTime() > outcome.responseDeadline.getTime()) continue;
+    const designatedCaptainId = getDesignatedMatchCaptainId(outcome);
+    if (designatedCaptainId === userId) {
+      const teamName =
+        outcome.booking.challengerTeamId === outcome.teamId
+          ? outcome.booking.challengerTeam.name
+          : outcome.booking.opponentTeam.name;
+
+      captainReviewsPending.push({
+        id: `captain_review_${outcome.id}`,
+        bookingId: outcome.bookingId,
+        type: "CAPTAIN_REVIEW",
+        title: `Review Outcome for ${teamName}`,
+        description: `Owner reported ${outcome.type}. Review and accept or dispute before deadline.`,
+        pitchName: outcome.booking.pitch.name,
+        teamId: outcome.teamId,
+        teamName,
+        outcomeId: outcome.id,
+        outcomeType: outcome.type,
+        state: outcome.state,
+        deadline: outcome.responseDeadline.toISOString(),
+        canAct: true,
+        createdAt: outcome.createdAt.toISOString(),
+      });
+    }
+  }
+
+  // 3. Admin open disputes
+  if (userRoles.includes("ADMIN")) {
+    const openDisputes = await repo.findOpenDisputes();
+    for (const d of openDisputes) {
+      const teamName =
+        d.teamOutcome.booking.challengerTeamId === d.teamOutcome.teamId
+          ? d.teamOutcome.booking.challengerTeam.name
+          : d.teamOutcome.booking.opponentTeam.name;
+
+      adminDisputesPending.push({
+        id: `admin_dispute_${d.id}`,
+        bookingId: d.teamOutcome.bookingId,
+        type: "ADMIN_DISPUTE",
+        title: `Resolve Dispute: ${teamName}`,
+        description: `Captain disputed "${d.teamOutcome.type}": ${d.reason}`,
+        pitchName: d.teamOutcome.booking.pitch.name,
+        teamId: d.teamOutcome.teamId,
+        teamName,
+        outcomeId: d.teamOutcome.id,
+        outcomeType: d.teamOutcome.type,
+        disputeId: d.id,
+        disputeStatus: d.status,
+        state: d.teamOutcome.state,
+        canAct: true,
+        createdAt: d.createdAt.toISOString(),
+      });
+    }
+  }
+
+  const items = [
+    ...ownerReportsPending,
+    ...captainReviewsPending,
+    ...adminDisputesPending,
+  ];
+
+  return {
+    items,
+    ownerReportsPending,
+    captainReviewsPending,
+    adminDisputesPending,
+  };
 }
