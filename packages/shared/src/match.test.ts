@@ -1,15 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
   formatMatchAlgiersLabels,
+  formatMatchResultViewerState,
   matchDetailSchema,
   matchLineupsResponseSchema,
   matchParticipantRoleSchema,
   matchParticipantSchema,
+  matchResultDisputeSchema,
+  matchResultDisputeStatusSchema,
+  matchResultSchema,
+  matchResultSubmissionSchema,
+  matchResultSubmitterRoleSchema,
+  matchResultViewerClosedViewSchema,
+  matchResultViewerPendingViewSchema,
+  matchResultViewerSubmittedViewSchema,
+  matchScoreSchema,
   matchStatusSchema,
   matchSummarySchema,
   matchTeamLineupViewSchema,
+  resultVerificationMethodSchema,
   scheduleMatchFromBookingSchema,
   scheduledMatchSummarySchema,
+  submitMatchResultInputSchema,
+  type MatchResultSubmission,
 } from "./match";
 
 describe("match schemas", () => {
@@ -266,5 +279,212 @@ describe("match schemas", () => {
     expect(fullResponse.matchId).toBe("a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5");
     expect(fullResponse.homeTeam.history).toHaveLength(1);
     expect(fullResponse.awayTeam.history).toBeUndefined();
+  });
+
+  // =========================================================================
+  // Milestone 11: Match Result Consensus & Verification (M11-T01)
+  // =========================================================================
+
+  describe("match result consensus schemas (M11-T01)", () => {
+    it("validates matchScoreSchema integers 0-99 and rejects out of bounds or non-integers", () => {
+      expect(matchScoreSchema.parse(0)).toBe(0);
+      expect(matchScoreSchema.parse(5)).toBe(5);
+      expect(matchScoreSchema.parse(99)).toBe(99);
+
+      expect(() => matchScoreSchema.parse(-1)).toThrow();
+      expect(() => matchScoreSchema.parse(100)).toThrow();
+      expect(() => matchScoreSchema.parse(3.5)).toThrow();
+      expect(() => matchScoreSchema.parse("5")).toThrow();
+    });
+
+    it("validates canonical home/away orientation via submitMatchResultInputSchema", () => {
+      const valid = submitMatchResultInputSchema.parse({
+        homeScore: 3,
+        awayScore: 2,
+      });
+      expect(valid.homeScore).toBe(3);
+      expect(valid.awayScore).toBe(2);
+
+      // Rejects invalid scores
+      expect(() =>
+        submitMatchResultInputSchema.parse({
+          homeScore: -1,
+          awayScore: 2,
+        }),
+      ).toThrow();
+      expect(() =>
+        submitMatchResultInputSchema.parse({
+          homeScore: 3,
+          awayScore: 100,
+        }),
+      ).toThrow();
+    });
+
+    it("validates MatchResultSubmitterRole values", () => {
+      expect(matchResultSubmitterRoleSchema.parse("HOME_CAPTAIN")).toBe("HOME_CAPTAIN");
+      expect(matchResultSubmitterRoleSchema.parse("AWAY_CAPTAIN")).toBe("AWAY_CAPTAIN");
+      expect(matchResultSubmitterRoleSchema.parse("PITCH_OWNER")).toBe("PITCH_OWNER");
+      expect(() => matchResultSubmitterRoleSchema.parse("REFEREE")).toThrow();
+      expect(() => matchResultSubmitterRoleSchema.parse("ADMIN")).toThrow();
+    });
+
+    it("validates ResultVerificationMethod values", () => {
+      expect(resultVerificationMethodSchema.parse("UNANIMOUS")).toBe("UNANIMOUS");
+      expect(resultVerificationMethodSchema.parse("MAJORITY")).toBe("MAJORITY");
+      expect(resultVerificationMethodSchema.parse("CAPTAINS_AGREED")).toBe("CAPTAINS_AGREED");
+      expect(resultVerificationMethodSchema.parse("ADMIN_RESOLVED")).toBe("ADMIN_RESOLVED");
+      expect(() => resultVerificationMethodSchema.parse("AUTOMATIC")).toThrow();
+    });
+
+    it("validates MatchResultDisputeStatus values", () => {
+      expect(matchResultDisputeStatusSchema.parse("OPEN")).toBe("OPEN");
+      expect(matchResultDisputeStatusSchema.parse("RESOLVED")).toBe("RESOLVED");
+      expect(() => matchResultDisputeStatusSchema.parse("PENDING")).toThrow();
+    });
+
+    it("validates MatchResultSubmission schema with immutable audit fields", () => {
+      const submission: MatchResultSubmission = {
+        id: "77777777-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        matchId: "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        submitterUserId: "e1e1e1e1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        role: "HOME_CAPTAIN",
+        homeScore: 4,
+        awayScore: 1,
+        submittedAt: "2026-10-15T20:00:00.000Z",
+      };
+
+      const parsed = matchResultSubmissionSchema.parse(submission);
+      expect(parsed.role).toBe("HOME_CAPTAIN");
+      expect(parsed.homeScore).toBe(4);
+      expect(parsed.awayScore).toBe(1);
+    });
+
+    it("validates MatchResult schema", () => {
+      const result = {
+        id: "88888888-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        matchId: "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        homeScore: 3,
+        awayScore: 3,
+        verificationMethod: "UNANIMOUS",
+        verifiedAt: "2026-10-15T21:00:00.000Z",
+        verifiedById: null,
+      };
+
+      const parsed = matchResultSchema.parse(result);
+      expect(parsed.verificationMethod).toBe("UNANIMOUS");
+      expect(parsed.homeScore).toBe(3);
+      expect(parsed.verifiedById).toBeNull();
+    });
+
+    it("validates MatchResultDispute schema with resolution audit fields", () => {
+      const dispute = {
+        id: "99999999-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        matchId: "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        openedById: "f1f1f1f1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        reason: "The score was 2-1 not 4-1; owner mistakenly reported opponent's claims.",
+        status: "RESOLVED",
+        resolutionNotes: "Admin verified pitch camera footage; final score set to 2-1.",
+        resolvedAt: "2026-10-16T10:00:00.000Z",
+        resolvedById: "00000000-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        resolvedHomeScore: 2,
+        resolvedAwayScore: 1,
+        createdAt: "2026-10-15T22:00:00.000Z",
+        updatedAt: "2026-10-16T10:00:00.000Z",
+      };
+
+      const parsed = matchResultDisputeSchema.parse(dispute);
+      expect(parsed.status).toBe("RESOLVED");
+      expect(parsed.resolvedHomeScore).toBe(2);
+      expect(parsed.resolvedAwayScore).toBe(1);
+    });
+
+    describe("hidden viewer response types and formatMatchResultViewerState", () => {
+      const matchId = "a1a1a1a1-b2b2-c3c3-d4d4-e5e5e5e5e5e5";
+      const homeSubmission: MatchResultSubmission = {
+        id: "11111111-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        matchId,
+        submitterUserId: "e1e1e1e1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        role: "HOME_CAPTAIN",
+        homeScore: 3,
+        awayScore: 2,
+        submittedAt: "2026-10-15T20:00:00.000Z",
+      };
+      const awaySubmission: MatchResultSubmission = {
+        id: "22222222-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        matchId,
+        submitterUserId: "f1f1f1f1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+        role: "AWAY_CAPTAIN",
+        homeScore: 3,
+        awayScore: 2,
+        submittedAt: "2026-10-15T20:10:00.000Z",
+      };
+
+      it("returns only submitted role count before a viewer submits (all scores hidden)", () => {
+        // Away captain hasn't submitted yet, but Home captain has submitted
+        const viewerState = formatMatchResultViewerState({
+          matchId,
+          status: "AWAITING_RESULTS",
+          viewerRole: "AWAY_CAPTAIN",
+          submissions: [homeSubmission],
+        });
+
+        // Conforms to pending view schema
+        const validated = matchResultViewerPendingViewSchema.parse(viewerState);
+        expect(validated.hasViewerSubmitted).toBe(false);
+        expect(validated.submittedRoleCount).toBe(1);
+        expect(validated.submittedRoles).toEqual(["HOME_CAPTAIN"]);
+        expect(validated.mySubmission).toBeNull();
+        expect(validated.result).toBeNull();
+        expect(viewerState.allSubmissions).toBeUndefined();
+      });
+
+      it("reveals viewer's own submission after they submit, keeping other scores hidden while pending", () => {
+        // Home captain has submitted; Away captain has also submitted
+        const viewerState = formatMatchResultViewerState({
+          matchId,
+          status: "AWAITING_RESULTS",
+          viewerRole: "HOME_CAPTAIN",
+          submissions: [homeSubmission, awaySubmission],
+        });
+
+        // Conforms to submitted view schema
+        const validated = matchResultViewerSubmittedViewSchema.parse(viewerState);
+        expect(validated.hasViewerSubmitted).toBe(true);
+        expect(validated.submittedRoleCount).toBe(2);
+        expect(validated.submittedRoles).toEqual(["HOME_CAPTAIN", "AWAY_CAPTAIN"]);
+        expect(validated.mySubmission?.role).toBe("HOME_CAPTAIN");
+        expect(validated.mySubmission?.homeScore).toBe(3);
+        expect(validated.mySubmission?.awayScore).toBe(2);
+        // While still awaiting results, allSubmissions is not exposed
+        expect(viewerState.allSubmissions).toBeUndefined();
+      });
+
+      it("reveals all allowed details and all submissions upon consensus closure (VERIFIED)", () => {
+        const result = {
+          id: "33333333-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+          matchId,
+          homeScore: 3,
+          awayScore: 2,
+          verificationMethod: "UNANIMOUS" as const,
+          verifiedAt: "2026-10-15T20:30:00.000Z",
+          verifiedById: null,
+        };
+
+        const viewerState = formatMatchResultViewerState({
+          matchId,
+          status: "VERIFIED",
+          viewerRole: "HOME_CAPTAIN",
+          submissions: [homeSubmission, awaySubmission],
+          result,
+        });
+
+        const validated = matchResultViewerClosedViewSchema.parse(viewerState);
+        expect(validated.status).toBe("VERIFIED");
+        expect(validated.result?.verificationMethod).toBe("UNANIMOUS");
+        expect(validated.result?.homeScore).toBe(3);
+        expect(validated.allSubmissions).toHaveLength(2);
+        expect(validated.allSubmissions[0]?.homeScore).toBe(3);
+      });
+    });
   });
 });

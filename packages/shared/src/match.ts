@@ -282,3 +282,221 @@ export const matchLineupsResponseSchema = z.object({
   lineups: z.array(matchTeamLineupViewSchema),
 });
 export type MatchLineupsResponse = z.infer<typeof matchLineupsResponseSchema>;
+
+// ---------------------------------------------------------------------------
+// Match Result Consensus & Verification (Milestone 11)
+// ---------------------------------------------------------------------------
+
+export const MATCH_SCORE_MIN = 0;
+export const MATCH_SCORE_MAX = 99;
+
+export const matchScoreSchema = z
+  .number()
+  .int()
+  .min(MATCH_SCORE_MIN)
+  .max(MATCH_SCORE_MAX);
+
+export const matchResultSubmitterRoleSchema = z.enum([
+  "HOME_CAPTAIN",
+  "AWAY_CAPTAIN",
+  "PITCH_OWNER",
+]);
+export type MatchResultSubmitterRole = z.infer<
+  typeof matchResultSubmitterRoleSchema
+>;
+
+export const resultVerificationMethodSchema = z.enum([
+  "UNANIMOUS",
+  "MAJORITY",
+  "CAPTAINS_AGREED",
+  "ADMIN_RESOLVED",
+]);
+export type ResultVerificationMethod = z.infer<
+  typeof resultVerificationMethodSchema
+>;
+
+export const matchResultDisputeStatusSchema = z.enum(["OPEN", "RESOLVED"]);
+export type MatchResultDisputeStatus = z.infer<
+  typeof matchResultDisputeStatusSchema
+>;
+
+export const matchResultSubmissionSchema = z.object({
+  id: z.string().uuid(),
+  matchId: z.string().uuid(),
+  submitterUserId: z.string().uuid(),
+  role: matchResultSubmitterRoleSchema,
+  homeScore: matchScoreSchema,
+  awayScore: matchScoreSchema,
+  submittedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+});
+export type MatchResultSubmission = z.infer<typeof matchResultSubmissionSchema>;
+
+export const submitMatchResultInputSchema = z.object({
+  homeScore: matchScoreSchema,
+  awayScore: matchScoreSchema,
+});
+export type SubmitMatchResultInput = z.infer<
+  typeof submitMatchResultInputSchema
+>;
+
+export const matchResultSchema = z.object({
+  id: z.string().uuid(),
+  matchId: z.string().uuid(),
+  homeScore: matchScoreSchema,
+  awayScore: matchScoreSchema,
+  verificationMethod: resultVerificationMethodSchema,
+  verifiedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+  verifiedById: z.string().uuid().nullable().optional(),
+});
+export type MatchResult = z.infer<typeof matchResultSchema>;
+
+export const matchResultDisputeSchema = z.object({
+  id: z.string().uuid(),
+  matchId: z.string().uuid(),
+  openedById: z.string().uuid().nullable().optional(),
+  reason: z.string().min(1).max(500),
+  status: matchResultDisputeStatusSchema.default("OPEN"),
+  resolutionNotes: z.string().max(500).nullable().optional(),
+  resolvedAt: z.union([z.string().datetime({ offset: true }), z.date()]).nullable().optional(),
+  resolvedById: z.string().uuid().nullable().optional(),
+  resolvedHomeScore: matchScoreSchema.nullable().optional(),
+  resolvedAwayScore: matchScoreSchema.nullable().optional(),
+  createdAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+  updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+});
+export type MatchResultDispute = z.infer<typeof matchResultDisputeSchema>;
+
+// Hidden viewer response types:
+// Before a viewer submits, return only submitted role count;
+// after submission or consensus closure, return allowed details.
+
+export const matchResultViewerPendingViewSchema = z.object({
+  matchId: z.string().uuid(),
+  viewerRole: matchResultSubmitterRoleSchema.nullable(),
+  hasViewerSubmitted: z.literal(false),
+  submittedRoleCount: z.number().int().min(0).max(3),
+  submittedRoles: z.array(matchResultSubmitterRoleSchema),
+  status: matchStatusSchema,
+  mySubmission: z.null(),
+  result: z.null(),
+  dispute: matchResultDisputeSchema.nullable().optional(),
+});
+export type MatchResultViewerPendingView = z.infer<
+  typeof matchResultViewerPendingViewSchema
+>;
+
+export const matchResultViewerSubmittedViewSchema = z.object({
+  matchId: z.string().uuid(),
+  viewerRole: matchResultSubmitterRoleSchema.nullable(),
+  hasViewerSubmitted: z.literal(true),
+  submittedRoleCount: z.number().int().min(0).max(3),
+  submittedRoles: z.array(matchResultSubmitterRoleSchema),
+  status: matchStatusSchema,
+  mySubmission: matchResultSubmissionSchema,
+  result: matchResultSchema.nullable().optional(),
+  dispute: matchResultDisputeSchema.nullable().optional(),
+  allSubmissions: z.array(matchResultSubmissionSchema).optional(),
+});
+export type MatchResultViewerSubmittedView = z.infer<
+  typeof matchResultViewerSubmittedViewSchema
+>;
+
+export const matchResultViewerClosedViewSchema = z.object({
+  matchId: z.string().uuid(),
+  viewerRole: matchResultSubmitterRoleSchema.nullable(),
+  hasViewerSubmitted: z.boolean(),
+  submittedRoleCount: z.number().int().min(0).max(3),
+  submittedRoles: z.array(matchResultSubmitterRoleSchema),
+  status: matchStatusSchema,
+  mySubmission: matchResultSubmissionSchema.nullable().optional(),
+  result: matchResultSchema.nullable().optional(),
+  dispute: matchResultDisputeSchema.nullable().optional(),
+  allSubmissions: z.array(matchResultSubmissionSchema),
+});
+export type MatchResultViewerClosedView = z.infer<
+  typeof matchResultViewerClosedViewSchema
+>;
+
+export const matchResultViewerStateSchema = z.object({
+  matchId: z.string().uuid(),
+  viewerRole: matchResultSubmitterRoleSchema.nullable(),
+  hasViewerSubmitted: z.boolean(),
+  submittedRoleCount: z.number().int().min(0).max(3),
+  submittedRoles: z.array(matchResultSubmitterRoleSchema),
+  status: matchStatusSchema,
+  mySubmission: matchResultSubmissionSchema.nullable().optional(),
+  result: matchResultSchema.nullable().optional(),
+  dispute: matchResultDisputeSchema.nullable().optional(),
+  allSubmissions: z.array(matchResultSubmissionSchema).optional(),
+});
+export type MatchResultViewerState = z.infer<
+  typeof matchResultViewerStateSchema
+>;
+
+export function formatMatchResultViewerState(params: {
+  matchId: string;
+  status: MatchStatus;
+  viewerRole: MatchResultSubmitterRole | null;
+  submissions: MatchResultSubmission[];
+  result?: MatchResult | null;
+  dispute?: MatchResultDispute | null;
+}): MatchResultViewerState {
+  const {
+    matchId,
+    status,
+    viewerRole,
+    submissions,
+    result = null,
+    dispute = null,
+  } = params;
+
+  const mySubmission = viewerRole
+    ? submissions.find((s) => s.role === viewerRole) ?? null
+    : null;
+  const hasViewerSubmitted = mySubmission !== null;
+  const submittedRoleCount = submissions.length;
+  const submittedRoles = submissions.map((s) => s.role);
+  const isConsensusClosed =
+    result !== null || status === "VERIFIED" || status === "DISPUTED";
+
+  if (isConsensusClosed) {
+    return {
+      matchId,
+      viewerRole,
+      hasViewerSubmitted,
+      submittedRoleCount,
+      submittedRoles,
+      status,
+      mySubmission,
+      result,
+      dispute,
+      allSubmissions: submissions,
+    };
+  }
+
+  if (hasViewerSubmitted) {
+    return {
+      matchId,
+      viewerRole,
+      hasViewerSubmitted: true,
+      submittedRoleCount,
+      submittedRoles,
+      status,
+      mySubmission,
+      result: null,
+      dispute,
+    };
+  }
+
+  return {
+    matchId,
+    viewerRole,
+    hasViewerSubmitted: false,
+    submittedRoleCount,
+    submittedRoles,
+    status,
+    mySubmission: null,
+    result: null,
+    dispute: null,
+  };
+}
