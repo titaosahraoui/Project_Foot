@@ -14,7 +14,7 @@ import { HttpError } from "../../middleware/error-handler";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import * as ratingsService from "../ratings/ratings.service";
 import { validateLineup } from "./lineup-rules";
-import * as matchesAdapter from "./matches.adapter";
+import * as matchesService from "../matches/matches.service";
 import * as repo from "./teams.repository";
 import type {
   InvitationWithRefs,
@@ -222,7 +222,7 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
     return toTeamDetail(team, rating);
   }
 
-  const hasMatches = await matchesAdapter.hasConfirmedFutureMatches(teamId);
+  const hasMatches = await matchesService.hasFutureConfirmedMatch(teamId);
   if (hasMatches) {
     throw new HttpError(400, "Cannot archive team with confirmed future matches");
   }

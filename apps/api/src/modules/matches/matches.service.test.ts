@@ -682,3 +682,119 @@ describe("getMatchLineupsView (M09-T03 unit)", () => {
     expect(result.awayTeam.history).toHaveLength(1);
   });
 });
+
+describe("findMatchesForViewer single query list projection (M09-T05 unit)", () => {
+  it("spies on repo.findMatchesForViewer and asserts exactly one call for a multi-row list response", async () => {
+    const mockMatchesWithDetail = [
+      {
+        id: "match-row-1",
+        bookingId: "b-1",
+        homeTeamId: "team-1",
+        awayTeamId: "team-2",
+        homeCaptainId: "cap-1",
+        awayCaptainId: "cap-2",
+        pitchOwnerId: "owner-1",
+        startAt: new Date("2026-11-20T18:00:00.000Z"),
+        endAt: new Date("2026-11-20T19:30:00.000Z"),
+        format: "FIVE_A_SIDE" as const,
+        status: "SCHEDULED" as const,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        homeTeam: { id: "team-1", name: "Team 1", logoUrl: null, rating: { rating: 1200 } },
+        awayTeam: { id: "team-2", name: "Team 2", logoUrl: null, rating: { rating: 1150 } },
+        homeCaptain: { id: "cap-1", displayName: "Captain One" },
+        awayCaptain: { id: "cap-2", displayName: "Captain Two" },
+        pitchOwner: { id: "owner-1", displayName: "Owner" },
+        booking: {
+          priceAmountMinor: 400000,
+          currency: "DZD",
+          paymentStatus: "UNPAID",
+          pitchId: "pitch-1",
+          pitch: {
+            id: "pitch-1",
+            name: "Pitch 1",
+            address: "Address 1",
+            city: "Algiers",
+            surface: "TURF",
+            size: "FIVE_A_SIDE",
+          },
+        },
+        participants: [
+          { id: "part-1", matchId: "match-row-1", teamId: "team-1", captainId: "cap-1", role: "HOME" as const, createdAt: new Date() },
+          { id: "part-2", matchId: "match-row-1", teamId: "team-2", captainId: "cap-2", role: "AWAY" as const, createdAt: new Date() },
+        ],
+      },
+      {
+        id: "match-row-2",
+        bookingId: "b-2",
+        homeTeamId: "team-1",
+        awayTeamId: "team-3",
+        homeCaptainId: "cap-1",
+        awayCaptainId: "cap-3",
+        pitchOwnerId: "owner-1",
+        startAt: new Date("2026-11-22T18:00:00.000Z"),
+        endAt: new Date("2026-11-22T19:30:00.000Z"),
+        format: "FIVE_A_SIDE" as const,
+        status: "SCHEDULED" as const,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        homeTeam: { id: "team-1", name: "Team 1", logoUrl: null, rating: { rating: 1200 } },
+        awayTeam: { id: "team-3", name: "Team 3", logoUrl: null, rating: { rating: 1300 } },
+        homeCaptain: { id: "cap-1", displayName: "Captain One" },
+        awayCaptain: { id: "cap-3", displayName: "Captain Three" },
+        pitchOwner: { id: "owner-1", displayName: "Owner" },
+        booking: {
+          priceAmountMinor: 450000,
+          currency: "DZD",
+          paymentStatus: "CONFIRMED",
+          pitchId: "pitch-1",
+          pitch: {
+            id: "pitch-1",
+            name: "Pitch 1",
+            address: "Address 1",
+            city: "Algiers",
+            surface: "TURF",
+            size: "FIVE_A_SIDE",
+          },
+        },
+        participants: [
+          { id: "part-3", matchId: "match-row-2", teamId: "team-1", captainId: "cap-1", role: "HOME" as const, createdAt: new Date() },
+          { id: "part-4", matchId: "match-row-2", teamId: "team-3", captainId: "cap-3", role: "AWAY" as const, createdAt: new Date() },
+        ],
+      },
+    ];
+
+    vi.spyOn(prisma.teamMembership, "findMany").mockResolvedValueOnce([
+      { teamId: "team-1", userId: "cap-1", role: "CAPTAIN", status: "ACTIVE" } as any,
+    ]);
+    const findMatchesSpy = vi
+      .spyOn(repo, "findMatchesForViewer")
+      .mockResolvedValueOnce(mockMatchesWithDetail as any);
+
+    const result = await matchesService.getMyMatches("cap-1", { state: "upcoming", page: 1, pageSize: 10 });
+
+    expect(findMatchesSpy).toHaveBeenCalledTimes(1);
+    expect(result.items).toHaveLength(2);
+    expect(result.items[0]?.id).toBe("match-row-1");
+    expect(result.items[0]?.pitch.name).toBe("Pitch 1");
+    expect(result.items[0]?.homeTeam.name).toBe("Team 1");
+    expect(result.items[0]?.priceAmountMinor).toBe(400000);
+    expect(result.items[1]?.id).toBe("match-row-2");
+    expect(result.items[1]?.awayTeam.name).toBe("Team 3");
+    expect(result.items[1]?.priceAmountMinor).toBe(450000);
+  });
+});
+
+describe("hasFutureConfirmedMatch (M09-T05 unit)", () => {
+  it("returns true when repo.hasFutureConfirmedMatch returns true", async () => {
+    vi.spyOn(repo, "hasFutureConfirmedMatch").mockResolvedValueOnce(true);
+    const res = await matchesService.hasFutureConfirmedMatch("team-1");
+    expect(res).toBe(true);
+  });
+
+  it("returns false when repo.hasFutureConfirmedMatch returns false", async () => {
+    vi.spyOn(repo, "hasFutureConfirmedMatch").mockResolvedValueOnce(false);
+    const res = await matchesService.hasFutureConfirmedMatch("team-1");
+    expect(res).toBe(false);
+  });
+});

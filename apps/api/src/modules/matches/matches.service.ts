@@ -316,6 +316,17 @@ export async function getMatchById(
 }
 
 /**
+ * Checks whether a team has any confirmed future matches scheduled.
+ */
+export async function hasFutureConfirmedMatch(
+  teamId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<boolean> {
+  return repo.hasFutureConfirmedMatch(teamId, now, tx);
+}
+
+/**
  * Cancels a match by its bookingId in the provided transaction.
  */
 export async function cancelMatchByBookingId(
@@ -429,12 +440,15 @@ export async function getMyMatches(
   const skip = (page - 1) * pageSize;
   const take = pageSize;
 
-  const { items, total } = await repo.findMatchesWithDetail({
-    where,
-    orderBy,
-    skip,
-    take,
-  });
+  const [items, total] = await Promise.all([
+    repo.findMatchesForViewer({
+      where,
+      orderBy,
+      skip,
+      take,
+    }),
+    repo.countMatchesForViewer(where),
+  ]);
 
   return {
     items: items.map(toMatchSummary),
@@ -486,12 +500,15 @@ export async function getOwnerMatches(
   const skip = (page - 1) * pageSize;
   const take = pageSize;
 
-  const { items, total } = await repo.findMatchesWithDetail({
-    where,
-    orderBy,
-    skip,
-    take,
-  });
+  const [items, total] = await Promise.all([
+    repo.findMatchesForViewer({
+      where,
+      orderBy,
+      skip,
+      take,
+    }),
+    repo.countMatchesForViewer(where),
+  ]);
 
   return {
     items: items.map(toMatchSummary),
