@@ -448,3 +448,188 @@ export function createOutcomeReport(
     include: outcomeReportInclude,
   });
 }
+
+export const teamOutcomeWithRelationsInclude = {
+  report: true,
+  dispute: true,
+  booking: {
+    include: {
+      match: {
+        include: {
+          participants: true,
+        },
+      },
+      challenge: {
+        include: {
+          challengerAvailability: true,
+          opponentAvailability: true,
+        },
+      },
+      challengerTeam: {
+        include: {
+          members: true,
+        },
+      },
+      opponentTeam: {
+        include: {
+          members: true,
+        },
+      },
+      pitch: true,
+    },
+  },
+} satisfies Prisma.BookingTeamOutcomeInclude;
+
+export type BookingTeamOutcomeWithRelations = Prisma.BookingTeamOutcomeGetPayload<{
+  include: typeof teamOutcomeWithRelationsInclude;
+}>;
+
+export function findTeamOutcomeById(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<BookingTeamOutcomeWithRelations | null> {
+  return db.bookingTeamOutcome.findUnique({
+    where: { id },
+    include: teamOutcomeWithRelationsInclude,
+  });
+}
+
+export function updateTeamOutcome(
+  id: string,
+  data: Prisma.BookingTeamOutcomeUpdateInput,
+  db: RepositoryContext = prisma,
+): Promise<BookingTeamOutcomeWithRelations> {
+  return db.bookingTeamOutcome.update({
+    where: { id },
+    data,
+    include: teamOutcomeWithRelationsInclude,
+  });
+}
+
+export async function createOutcomeDispute(
+  data: {
+    teamOutcomeId: string;
+    captainId: string;
+    reason: string;
+    createdAt?: Date;
+  },
+  db: RepositoryContext = prisma,
+): Promise<BookingTeamOutcomeWithRelations> {
+  await db.bookingOutcomeDispute.create({
+    data: {
+      teamOutcomeId: data.teamOutcomeId,
+      captainId: data.captainId,
+      reason: data.reason,
+      status: "OPEN",
+      createdAt: data.createdAt ?? new Date(),
+    },
+  });
+
+  return db.bookingTeamOutcome.update({
+    where: { id: data.teamOutcomeId },
+    data: {
+      state: "DISPUTED",
+    },
+    include: teamOutcomeWithRelationsInclude,
+  });
+}
+
+export interface DuePendingTeamOutcomeSummary {
+  id: string;
+  teamId: string;
+}
+
+export function findDuePendingTeamOutcomes(
+  now: Date,
+  db: RepositoryContext = prisma,
+): Promise<DuePendingTeamOutcomeSummary[]> {
+  return db.bookingTeamOutcome.findMany({
+    where: {
+      state: "PENDING_RESPONSE",
+      responseDeadline: {
+        lte: now,
+      },
+    },
+    select: {
+      id: true,
+      teamId: true,
+    },
+  });
+}
+
+export function markTeamOutcomesAccepted(
+  ids: string[],
+  finalizedAt: Date,
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingTeamOutcome.updateMany({
+    where: {
+      id: { in: ids },
+      state: "PENDING_RESPONSE",
+    },
+    data: {
+      state: "ACCEPTED",
+      finalizedAt,
+    },
+  });
+}
+
+export function findTeamOutcomesByTeamId(
+  teamId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingTeamOutcome.findMany({
+    where: { teamId },
+    include: {
+      dispute: true,
+    },
+    orderBy: {
+      createdAt: "asc",
+    },
+  });
+}
+
+export interface UpsertTeamReliabilityData {
+  teamId: string;
+  completed: number;
+  lateCancellations: number;
+  noShows: number;
+  resolvedCount: number;
+  earnedQuarterPoints: number;
+  percentage: number | null;
+}
+
+export function upsertTeamReliability(
+  data: UpsertTeamReliabilityData,
+  db: RepositoryContext = prisma,
+) {
+  return db.teamReliability.upsert({
+    where: { teamId: data.teamId },
+    create: {
+      teamId: data.teamId,
+      completed: data.completed,
+      lateCancellations: data.lateCancellations,
+      noShows: data.noShows,
+      resolvedCount: data.resolvedCount,
+      earnedQuarterPoints: data.earnedQuarterPoints,
+      percentage: data.percentage,
+    },
+    update: {
+      completed: data.completed,
+      lateCancellations: data.lateCancellations,
+      noShows: data.noShows,
+      resolvedCount: data.resolvedCount,
+      earnedQuarterPoints: data.earnedQuarterPoints,
+      percentage: data.percentage,
+    },
+  });
+}
+
+export function findTeamReliability(
+  teamId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.teamReliability.findUnique({
+    where: { teamId },
+  });
+}
