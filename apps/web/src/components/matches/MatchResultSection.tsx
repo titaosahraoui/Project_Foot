@@ -71,6 +71,24 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
     },
   });
 
+  // Query team rating history when match is verified
+  const isVerified = resultStatus?.result != null || match.status === "VERIFIED";
+
+  const { data: homeHistoryData, isLoading: isLoadingHomeHistory } = useQuery({
+    queryKey: ["team-rating-history", match.homeTeamId],
+    queryFn: () => api.getTeamRatingHistory(match.homeTeamId, { page: 1, pageSize: 50 }),
+    enabled: isVerified,
+  });
+
+  const { data: awayHistoryData, isLoading: isLoadingAwayHistory } = useQuery({
+    queryKey: ["team-rating-history", match.awayTeamId],
+    queryFn: () => api.getTeamRatingHistory(match.awayTeamId, { page: 1, pageSize: 50 }),
+    enabled: isVerified,
+  });
+
+  const homeRatingHistory = homeHistoryData?.items?.find((h) => h.matchId === match.id);
+  const awayRatingHistory = awayHistoryData?.items?.find((h) => h.matchId === match.id);
+
   // Determine viewer role
   const viewerRole: MatchResultSubmitterRole | null =
     resultStatus?.viewerRole ??
@@ -588,6 +606,112 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
             <p className="font-mono text-xs text-[#8e9379]">
               Verified on {formatAlgiersDateTime(resultStatus.result.verifiedAt)}
             </p>
+          </div>
+
+          {/* Official Rating Changes (Read-Only) */}
+          <div className="p-6 rounded-xl bg-black/30 border border-white/10 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <div className="flex items-center gap-2">
+                <span className="font-headline text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                  <span className="text-[#00fd93]">⚡</span> RATING MOVEMENT & ELO UPDATES (READ-ONLY)
+                </span>
+              </div>
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
+                {resultStatus.result.verificationMethod}
+              </span>
+            </div>
+
+            {isLoadingHomeHistory || isLoadingAwayHistory ? (
+              <div className="py-4 text-center text-xs font-mono text-[#8e9379]">
+                Synchronizing team rating history…
+              </div>
+            ) : homeRatingHistory && awayRatingHistory ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Home Team Movement */}
+                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-headline text-xs font-bold text-[#c3f400] uppercase truncate">
+                      {match.homeTeam.name}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#8e9379]">Home Squad</span>
+                  </div>
+
+                  <div className="flex items-center gap-2 font-mono text-base font-bold text-white">
+                    <span>{homeRatingHistory.ratingBefore}</span>
+                    <span className="text-[#8e9379]">→</span>
+                    <span
+                      className={
+                        homeRatingHistory.ratingChange > 0
+                          ? "text-[#00fd93]"
+                          : homeRatingHistory.ratingChange < 0
+                            ? "text-[#ff5449]"
+                            : "text-[#ffb200]"
+                      }
+                    >
+                      {homeRatingHistory.ratingChange > 0
+                        ? `+${homeRatingHistory.ratingChange}`
+                        : homeRatingHistory.ratingChange}
+                    </span>
+                    <span className="text-[#8e9379]">→</span>
+                    <span className="text-white">{homeRatingHistory.ratingAfter}</span>
+                  </div>
+
+                  <div className="text-[11px] font-mono text-[#8e9379]">
+                    Result:{" "}
+                    {resultStatus.result.homeScore > resultStatus.result.awayScore
+                      ? "Win"
+                      : resultStatus.result.homeScore < resultStatus.result.awayScore
+                        ? "Loss"
+                        : "Draw"}
+                    {" · "}Expected: {Number(homeRatingHistory.expectedScore).toFixed(2)}
+                  </div>
+                </div>
+
+                {/* Away Team Movement */}
+                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-headline text-xs font-bold text-[#00fd93] uppercase truncate">
+                      {match.awayTeam.name}
+                    </span>
+                    <span className="font-mono text-[11px] text-[#8e9379]">Away Squad</span>
+                  </div>
+
+                  <div className="flex items-center gap-2 font-mono text-base font-bold text-white">
+                    <span>{awayRatingHistory.ratingBefore}</span>
+                    <span className="text-[#8e9379]">→</span>
+                    <span
+                      className={
+                        awayRatingHistory.ratingChange > 0
+                          ? "text-[#00fd93]"
+                          : awayRatingHistory.ratingChange < 0
+                            ? "text-[#ff5449]"
+                            : "text-[#ffb200]"
+                      }
+                    >
+                      {awayRatingHistory.ratingChange > 0
+                        ? `+${awayRatingHistory.ratingChange}`
+                        : awayRatingHistory.ratingChange}
+                    </span>
+                    <span className="text-[#8e9379]">→</span>
+                    <span className="text-white">{awayRatingHistory.ratingAfter}</span>
+                  </div>
+
+                  <div className="text-[11px] font-mono text-[#8e9379]">
+                    Result:{" "}
+                    {resultStatus.result.awayScore > resultStatus.result.homeScore
+                      ? "Win"
+                      : resultStatus.result.awayScore < resultStatus.result.homeScore
+                        ? "Loss"
+                        : "Draw"}
+                    {" · "}Expected: {Number(awayRatingHistory.expectedScore).toFixed(2)}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="py-2 text-center text-xs font-mono text-[#8e9379]">
+                Rating calculation recorded atomically upon verification.
+              </div>
+            )}
           </div>
 
           {/* All Submissions Breakdown */}

@@ -24,6 +24,17 @@ export function TeamsListScreen({ navigation }: Props) {
           </Card>
         </Pressable>
 
+        <Pressable onPress={() => navigation.navigate("Leaderboard")}>
+          <Card style={styles.row}>
+            <Icon name="trophy" color={colors.primaryContainer} />
+            <Text variant="titleS" style={{ flex: 1 }}>
+              Algiers Leaderboard
+            </Text>
+            <Badge label="Standings" tone="brand" />
+            <Icon name="chevron-right" color={colors.textMuted} />
+          </Card>
+        </Pressable>
+
         <Text variant="overline" style={{ marginTop: spacing.sm }}>
           Your squads
         </Text>

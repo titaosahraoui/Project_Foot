@@ -11,6 +11,7 @@ export type SquadStackParamList = {
   CreateTeam: undefined;
   TeamDetail: { teamId: string };
   Invitations: undefined;
+  Leaderboard: { area?: string } | undefined;
 };
 
 export type PlayStackParamList = {
@@ -45,6 +46,7 @@ export type PlayStackParamList = {
   };
   TeamDetail: { teamId: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
+  Leaderboard: { area?: string } | undefined;
 };
 
 export type TabParamList = {

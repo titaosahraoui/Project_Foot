@@ -35,6 +35,7 @@ import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
+import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -80,6 +81,7 @@ function SquadNavigator() {
       <SquadStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Squad" }} />
       <SquadStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Squad Tactical" }} />
       <SquadStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
+      <SquadStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Algiers Leaderboard" }} />
     </SquadStack.Navigator>
   );
 }
@@ -151,6 +153,11 @@ function PlayNavigator() {
         name="OutcomeReview"
         component={OutcomeReviewScreen}
         options={{ title: "Match Outcome Review" }}
+      />
+      <PlayStack.Screen
+        name="Leaderboard"
+        component={LeaderboardScreen}
+        options={{ title: "Algiers Leaderboard" }}
       />
     </PlayStack.Navigator>
   );

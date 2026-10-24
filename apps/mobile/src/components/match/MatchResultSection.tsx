@@ -19,6 +19,7 @@ import { useAuth } from "../../lib/auth-context";
 import { api } from "../../lib/api";
 import { useIdempotencyKey } from "../../lib/idempotency";
 import { formatAlgiersDateTime } from "../../lib/algiers-time";
+import { formatRatingMovement } from "../../lib/competition-ui";
 import { fontFamily } from "../../theme/fonts";
 
 export interface MatchResultSectionProps {
@@ -66,6 +67,24 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       return false;
     },
   });
+
+  // Query team rating histories when match is verified
+  const isVerified = resultStatus?.result != null || match.status === "VERIFIED";
+
+  const { data: homeHistoryData } = useQuery({
+    queryKey: ["team-rating-history", match.homeTeamId],
+    queryFn: () => api.getTeamRatingHistory(match.homeTeamId, { page: 1, pageSize: 50 }),
+    enabled: isVerified,
+  });
+
+  const { data: awayHistoryData } = useQuery({
+    queryKey: ["team-rating-history", match.awayTeamId],
+    queryFn: () => api.getTeamRatingHistory(match.awayTeamId, { page: 1, pageSize: 50 }),
+    enabled: isVerified,
+  });
+
+  const homeRatingHistory = homeHistoryData?.items?.find((h) => h.matchId === match.id);
+  const awayRatingHistory = awayHistoryData?.items?.find((h) => h.matchId === match.id);
 
   const isHomeCaptain = match.homeCaptainId === user?.id;
   const isAwayCaptain = match.awayCaptainId === user?.id;
@@ -609,6 +628,81 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                   : resultStatus.result.verifiedAt.toISOString(),
               )}
             </Text>
+
+            {/* Rating Movement for Home and Away */}
+            {homeRatingHistory && awayRatingHistory && (
+              <View style={styles.ratingMovementCard}>
+                <Text variant="overline" color={colors.primaryContainer} style={{ letterSpacing: 0.5, marginBottom: 4 }}>
+                  OFFICIAL RATING MOVEMENT (ELO)
+                </Text>
+                {(() => {
+                  const hm = formatRatingMovement(
+                    homeRatingHistory.ratingBefore,
+                    homeRatingHistory.ratingChange,
+                    homeRatingHistory.ratingAfter,
+                  );
+                  const am = formatRatingMovement(
+                    awayRatingHistory.ratingBefore,
+                    awayRatingHistory.ratingChange,
+                    awayRatingHistory.ratingAfter,
+                  );
+
+                  return (
+                    <View style={{ gap: 6 }}>
+                      <View style={styles.teamMovementRow}>
+                        <Text variant="labelSm" color={colors.onSurface} numberOfLines={1} style={{ flex: 1 }}>
+                          {match.homeTeam.name}:
+                        </Text>
+                        <Text style={styles.movementText}>
+                          {hm.before}
+                          <Text style={{ color: colors.textMuted }}> → </Text>
+                          <Text
+                            style={{
+                              color:
+                                hm.tone === "win"
+                                  ? colors.secondaryContainer
+                                  : hm.tone === "loss"
+                                    ? colors.danger
+                                    : colors.draw,
+                              fontWeight: "700",
+                            }}
+                          >
+                            {hm.formattedDelta}
+                          </Text>
+                          <Text style={{ color: colors.textMuted }}> → </Text>
+                          {hm.after}
+                        </Text>
+                      </View>
+
+                      <View style={styles.teamMovementRow}>
+                        <Text variant="labelSm" color={colors.onSurface} numberOfLines={1} style={{ flex: 1 }}>
+                          {match.awayTeam.name}:
+                        </Text>
+                        <Text style={styles.movementText}>
+                          {am.before}
+                          <Text style={{ color: colors.textMuted }}> → </Text>
+                          <Text
+                            style={{
+                              color:
+                                am.tone === "win"
+                                  ? colors.secondaryContainer
+                                  : am.tone === "loss"
+                                    ? colors.danger
+                                    : colors.draw,
+                              fontWeight: "700",
+                            }}
+                          >
+                            {am.formattedDelta}
+                          </Text>
+                          <Text style={{ color: colors.textMuted }}> → </Text>
+                          {am.after}
+                        </Text>
+                      </View>
+                    </View>
+                  );
+                })()}
+              </View>
+            )}
           </View>
 
           {/* All Submissions Breakdown */}
@@ -978,5 +1072,24 @@ const styles = StyleSheet.create({
   },
   statusBadgeTextSky: {
     color: "#38bdf8",
+  },
+  ratingMovementCard: {
+    marginTop: spacing.sm,
+    padding: spacing.sm,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  teamMovementRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: spacing.xs,
+  },
+  movementText: {
+    fontFamily: fontFamily.stats,
+    fontSize: 13,
+    color: colors.onSurface,
   },
 });

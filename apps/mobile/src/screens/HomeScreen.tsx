@@ -2,7 +2,16 @@ import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } fro
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
-import type { PaginatedMatches } from "@footconnect/shared";
+import type {
+  LeaderboardEntry,
+  OpponentRecommendation,
+  PaginatedLeaderboard,
+  PaginatedMatches,
+  PaginatedRecommendations,
+  PaginatedRatingHistory,
+  TeamAvailability,
+  TeamReliabilitySummary,
+} from "@footconnect/shared";
 import { colors, spacing, radii } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
@@ -11,19 +20,35 @@ import {
   Badge,
   Button,
   Card,
-  EloStat,
   Icon,
   Text,
   TrustSignalRing,
 } from "../components/ui";
 import { fontFamily } from "../theme/fonts";
+import {
+  formatRatingMovement,
+  formatVerificationMethod,
+  getAlgiersRankDisplay,
+  getReliabilityBadgeInfo,
+} from "../lib/competition-ui";
 
 export function HomeScreen() {
   const { user } = useAuth();
   const nav = useNavigation<any>();
-  const { data: teams } = useQuery({ queryKey: ["myTeams"], queryFn: () => api.getMyTeams() });
 
-  // Query next real upcoming fixture
+  // 1. My teams query
+  const {
+    data: teams,
+    isLoading: isLoadingTeams,
+    refetch: refetchTeams,
+  } = useQuery({
+    queryKey: ["myTeams"],
+    queryFn: () => api.getMyTeams(),
+  });
+
+  const activeTeam = teams && teams.length > 0 ? teams[0] : null;
+
+  // 2. Next fixture query
   const {
     data: upcomingMatchesData,
     isLoading: isLoadingMatches,
@@ -32,17 +57,74 @@ export function HomeScreen() {
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 1, state: "upcoming" }),
   });
 
-  // Query Viewer Action Queue for Captain Outcome Reviews
+  // 3. Pending Viewer Action Queue for Captain Outcome Reviews
   const { data: actionQueue } = useQuery({
     queryKey: ["viewer-action-queue"],
     queryFn: () => api.getViewerActionQueue(),
     refetchInterval: 15000,
   });
 
-  const nextMatch = upcomingMatchesData?.items?.[0] ?? null;
+  // 4. Algiers Leaderboard query (for calculating real rank and recommended opponents)
+  const { data: leaderboardData, isLoading: isLoadingLeaderboard } = useQuery<PaginatedLeaderboard>({
+    queryKey: ["leaderboard", "algiers"],
+    queryFn: () => api.getLeaderboard({ area: "algiers", page: 1, pageSize: 50 }),
+  });
 
-  const activeTeam = teams && teams.length > 0 ? teams[0] : null;
-  const firstName = user?.displayName ? user.displayName.toUpperCase() : "YACINE";
+  // 5. Active team rating history (latest 5 matches)
+  const { data: historyData, isLoading: isLoadingHistory } = useQuery<PaginatedRatingHistory>({
+    queryKey: ["teamRatingHistory", activeTeam?.id],
+    queryFn: () => api.getTeamRatingHistory(activeTeam!.id, { page: 1, pageSize: 5 }),
+    enabled: !!activeTeam?.id,
+  });
+
+  // 6. Active team reliability summary
+  const { data: reliabilityData } = useQuery<TeamReliabilitySummary>({
+    queryKey: ["teamReliability", activeTeam?.id],
+    queryFn: () => api.getTeamReliability(activeTeam!.id),
+    enabled: !!activeTeam?.id,
+  });
+
+  // 7. Team availability query (to query recommendations)
+  const { data: myAvailabilities } = useQuery<TeamAvailability[]>({
+    queryKey: ["myAvailability"],
+    queryFn: () => api.getMyAvailability(),
+    enabled: !!activeTeam?.id,
+  });
+
+  const activeAvailability = myAvailabilities && myAvailabilities.length > 0 ? myAvailabilities[0] : null;
+
+  // 8. Matchmaking recommendations if availability exists
+  const { data: recommendationsData } = useQuery<PaginatedRecommendations>({
+    queryKey: ["recommendations", activeAvailability?.id],
+    queryFn: () => api.getRecommendations(activeAvailability!.id, { page: 1, pageSize: 3 }),
+    enabled: !!activeAvailability?.id,
+  });
+
+  const nextMatch = upcomingMatchesData?.items?.[0] ?? null;
+  const firstName = user?.displayName ? user.displayName.toUpperCase() : "PLAYER";
+
+  // Derive rank & reliability info
+  const rankDisplay = getAlgiersRankDisplay(activeTeam?.id, leaderboardData?.items);
+  const reliabilityInfo = getReliabilityBadgeInfo(reliabilityData ?? activeTeam?.reliability);
+
+  const competitive = activeTeam?.competitive ?? {
+    rating: activeTeam?.skillRating ?? 1000,
+    matchesPlayed: (activeTeam?.wins ?? 0) + (activeTeam?.losses ?? 0),
+    wins: activeTeam?.wins ?? 0,
+    draws: 0,
+    losses: activeTeam?.losses ?? 0,
+  };
+
+  const latestHistory = historyData?.items && historyData.items.length > 0 ? historyData.items[0] : null;
+
+  // Recommended opponents fallback to leaderboard teams when no availability exists
+  const recommendedFromLeaderboard: LeaderboardEntry[] = (leaderboardData?.items ?? [])
+    .filter((entry) => entry.team.id !== activeTeam?.id)
+    .slice(0, 3);
+
+  const hasRecommendations =
+    (recommendationsData?.items && recommendationsData.items.length > 0) ||
+    recommendedFromLeaderboard.length > 0;
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -55,8 +137,15 @@ export function HomeScreen() {
             <Text style={styles.headerTitle}>{firstName}.</Text>
           </View>
         </View>
-        <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7}>
-          <Icon name="bell" color={colors.onSurfaceVariant} size={22} />
+
+        {/* Leaderboard Quick Link Button */}
+        <TouchableOpacity
+          style={styles.leaderboardHeaderBtn}
+          activeOpacity={0.7}
+          onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+        >
+          <Icon name="trophy" color={colors.primaryContainer} size={18} />
+          <Text style={styles.leaderboardHeaderBtnText}>RANKINGS</Text>
         </TouchableOpacity>
       </View>
 
@@ -93,49 +182,171 @@ export function HomeScreen() {
           </TouchableOpacity>
         )}
 
-        {/* Team Stats Card - Elite Tier */}
-        <Card elite glow padded style={styles.teamCard}>
-          <View style={styles.teamCardTop}>
-            <View>
-              <Text variant="headlineLgMobile" color={colors.primary}>
-                {activeTeam ? activeTeam.name.toUpperCase() : "EL KHELIJ FC"}
-              </Text>
-              <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                #14 ALGER CENTRAL
-              </Text>
+        {/* SQUAD COMPETITIVE HERO CARD */}
+        {isLoadingTeams ? (
+          <Card padded style={styles.teamCard}>
+            <ActivityIndicator size="small" color={colors.primaryContainer} />
+            <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 6 }}>
+              Loading squad profile…
+            </Text>
+          </Card>
+        ) : !activeTeam ? (
+          /* NO TEAM STATE */
+          <Card padded style={styles.noTeamCard}>
+            <View style={styles.noTeamHeader}>
+              <Icon name="users" color={colors.primaryContainer} size={28} />
+              <View style={{ flex: 1 }}>
+                <Text variant="titleS" color={colors.primary}>
+                  NO ACTIVE SQUAD
+                </Text>
+                <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
+                  Create or join a squad to earn an Elo rating and compete on the Algiers leaderboard.
+                </Text>
+              </View>
             </View>
-            <View style={styles.roleBadge}>
-              <Text style={styles.roleBadgeText}>CAPTAIN</Text>
-            </View>
-          </View>
 
-          <View style={styles.teamCardBottom}>
-            {/* Horizontal Elo Indicator */}
-            <View style={styles.eloContainer}>
-              <EloStat
-                elo={activeTeam?.skillRating ?? 1316}
-                delta={24}
-                newElo={(activeTeam?.skillRating ?? 1316) + 24}
-                horizontal
+            <View style={styles.noTeamActions}>
+              <Button
+                label="CREATE SQUAD"
+                size="sm"
+                onPress={() => nav.navigate("Squad", { screen: "CreateTeam" })}
+              />
+              <Button
+                label="VIEW STANDINGS"
+                variant="secondary"
+                size="sm"
+                onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
               />
             </View>
+          </Card>
+        ) : (
+          /* ACTIVE SQUAD PRESENT */
+          <Card elite glow padded style={styles.teamCard}>
+            <View style={styles.teamCardTop}>
+              <View style={{ flex: 1, marginRight: spacing.xs }}>
+                {/* Long team name truncated cleanly */}
+                <Text variant="headlineLgMobile" color={colors.primary} numberOfLines={1}>
+                  {activeTeam.name.toUpperCase()}
+                </Text>
 
-            {/* Trust Signal Sportsmanship Stars */}
-            <View style={styles.starsRow}>
-              {[1, 2, 3, 4].map((i) => (
-                <Icon key={i} name="star" color={colors.primaryContainer} size={15} />
-              ))}
-              <Icon name="star" color={colors.surfaceVariant} size={15} />
+                {/* Algiers Rank Display & Navigation */}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+                  style={styles.rankPill}
+                >
+                  <Icon name="trophy" size={12} color={colors.primaryContainer} />
+                  <Text variant="labelSm" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
+                    {rankDisplay.displayText}
+                  </Text>
+                  <Icon name="chevron-right" size={12} color={colors.primaryContainer} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.headerBadgesCol}>
+                <View style={styles.roleBadge}>
+                  <Text style={styles.roleBadgeText}>CAPTAIN</Text>
+                </View>
+
+                {/* Reliability Badge (NEW or Established) */}
+                <Badge label={reliabilityInfo.badgeText} tone={reliabilityInfo.tone} />
+              </View>
             </View>
-          </View>
-        </Card>
 
-        {/* Next Match Card Section */}
+            {/* Rating Movement & Statistics Section */}
+            <View style={styles.teamCardBottom}>
+              <View style={styles.eloContainer}>
+                <Text variant="caption" color={colors.textSecondary} style={{ letterSpacing: 0.5 }}>
+                  COMPETITIVE ELO RATING
+                </Text>
+
+                {latestHistory ? (
+                  /* Shows rating movement: 1292 → +24 → 1316 */
+                  (() => {
+                    const movement = formatRatingMovement(
+                      latestHistory.ratingBefore,
+                      latestHistory.ratingChange,
+                      latestHistory.ratingAfter,
+                    );
+                    const method = formatVerificationMethod(latestHistory.match?.verificationMethod);
+                    const opp = latestHistory.opponent?.name ?? "Opponent";
+
+                    return (
+                      <View style={styles.movementBox}>
+                        <View style={styles.movementRow}>
+                          <Text style={styles.movementNumber}>{movement.before}</Text>
+                          <Text style={styles.movementArrow}> → </Text>
+                          <Text
+                            style={[
+                              styles.movementNumber,
+                              {
+                                color:
+                                  movement.tone === "win"
+                                    ? colors.secondaryContainer
+                                    : movement.tone === "loss"
+                                      ? colors.danger
+                                      : colors.draw,
+                                fontWeight: "700",
+                              },
+                            ]}
+                          >
+                            {movement.formattedDelta}
+                          </Text>
+                          <Text style={styles.movementArrow}> → </Text>
+                          <Text style={styles.movementNumber}>{movement.after}</Text>
+                        </View>
+                        <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
+                          {method} · vs {opp}
+                        </Text>
+                      </View>
+                    );
+                  })()
+                ) : (
+                  /* New Team State: 1000 base Elo, no match history yet */
+                  <View style={styles.movementBox}>
+                    <Text style={styles.baseEloText}>{competitive.rating} ELO</Text>
+                    <Text variant="caption" color={colors.onSurfaceVariant}>
+                      NEW SQUAD · Base rating (0 verified matches)
+                    </Text>
+                  </View>
+                )}
+              </View>
+
+              {/* Record Summary */}
+              <View style={styles.recordCol}>
+                <Text variant="caption" color={colors.textSecondary}>
+                  RECORD
+                </Text>
+                <Text style={styles.recordNumbers}>
+                  {competitive.wins}W - {competitive.draws}D - {competitive.losses}L
+                </Text>
+                <Text variant="caption" color={colors.textMuted}>
+                  {reliabilityInfo.description}
+                </Text>
+              </View>
+            </View>
+
+            {/* Standings Link Footer */}
+            <TouchableOpacity
+              style={styles.teamCardFooterLink}
+              onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.teamCardFooterText}>
+                {rankDisplay.isRanked
+                  ? `Ranked #${rankDisplay.rank} in Algiers · View Standings →`
+                  : `Play matches to enter Algiers Leaderboard →`}
+              </Text>
+            </TouchableOpacity>
+          </Card>
+        )}
+
+        {/* NEXT MATCH FIXTURE SECTION */}
         {isLoadingMatches ? (
           <Card style={styles.matchCard}>
             <ActivityIndicator size="small" color={colors.primaryContainer} />
             <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 6 }}>
-              Checking upcoming fixtures...
+              Checking upcoming fixtures…
             </Text>
           </Card>
         ) : nextMatch ? (
@@ -158,9 +369,7 @@ export function HomeScreen() {
                 </View>
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={() =>
-                    nav.navigate("Play", { screen: "UpcomingMatches" })
-                  }
+                  onPress={() => nav.navigate("Play", { screen: "UpcomingMatches" })}
                   style={styles.viewAllBtn}
                 >
                   <Text style={styles.viewAllText}>ALL FIXTURES →</Text>
@@ -209,7 +418,8 @@ export function HomeScreen() {
               <View style={styles.locationPill}>
                 <Icon name="map-pin" color={colors.onSurfaceVariant} size={15} />
                 <Text variant="labelSm" color={colors.onSurfaceVariant} numberOfLines={1}>
-                  {nextMatch.pitch.name.toUpperCase()} <Text color={colors.onSurface}>({nextMatch.pitch.city.toUpperCase()})</Text>
+                  {nextMatch.pitch.name.toUpperCase()}{" "}
+                  <Text color={colors.onSurface}>({nextMatch.pitch.city.toUpperCase()})</Text>
                 </Text>
               </View>
             </Card>
@@ -247,7 +457,7 @@ export function HomeScreen() {
           </Card>
         )}
 
-        {/* Primary CTA */}
+        {/* PRIMARY CTA: PLAY / MATCHMAKING */}
         <Button
           label="PLAY / TROUVER UN MATCH"
           size="lg"
@@ -256,75 +466,139 @@ export function HomeScreen() {
           icon={<Icon name="zap" color={colors.onPrimary} size={20} />}
         />
 
-        {/* Recommended Opponents Section */}
+        {/* STANDINGS BANNER CARD */}
+        <TouchableOpacity
+          activeOpacity={0.8}
+          onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+        >
+          <Card style={styles.standingsBannerCard}>
+            <View style={styles.standingsBannerRow}>
+              <View style={styles.trophyIconBox}>
+                <Icon name="trophy" size={20} color={colors.primaryContainer} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text variant="titleS" color={colors.primary}>
+                  ALGIERS COMPETITIVE STANDINGS
+                </Text>
+                <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
+                  Browse active squads, Elo ratings, and climb the Algiers leaderboards.
+                </Text>
+              </View>
+              <Icon name="chevron-right" size={18} color={colors.primaryContainer} />
+            </View>
+          </Card>
+        </TouchableOpacity>
+
+        {/* RECOMMENDED OPPONENTS SECTION */}
         <View style={styles.sectionHeaderRow}>
           <Text variant="headlineMd" color={colors.primary}>
             RECOMMENDED OPPONENTS
           </Text>
-          <TouchableOpacity activeOpacity={0.7}>
-            <Icon name="sliders" color={colors.onSurfaceVariant} size={18} />
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => nav.navigate("Play")}
+          >
+            <Text style={styles.viewAllText}>EXPLORE →</Text>
           </TouchableOpacity>
         </View>
 
-        {/* Opponent 1: Kouba Knights */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => nav.navigate("Play")}
-        >
-          <Card style={styles.oppCard}>
-            <View style={styles.oppCardHeader}>
-              <View style={styles.oppEmblem}>
-                <Text style={styles.oppEmblemText}>KK</Text>
-              </View>
-              <View style={styles.oppInfo}>
-                <Text variant="titleS" color={colors.primary}>
-                  KOUBA KNIGHTS
-                </Text>
-                <Text variant="caption" color={colors.onSurfaceVariant}>
-                  #8 KOUBA · 8.4 KM
-                </Text>
-              </View>
-              <TrustSignalRing size={36} percentage={92} />
-            </View>
-            <View style={styles.oppFooter}>
-              <Badge label="1340 ELO" tone="neutral" />
-              <Badge label="5V5 & 7V7" tone="win" />
-              <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
-                3 SLOTS DISPO
-              </Text>
-            </View>
-          </Card>
-        </TouchableOpacity>
+        {/* Recommendations list */}
+        {recommendationsData?.items && recommendationsData.items.length > 0 ? (
+          /* Real Matchmaking Recommendations from active availability */
+          recommendationsData.items.map((rec: OpponentRecommendation) => {
+            const oppRelInfo = getReliabilityBadgeInfo(rec.reliability);
+            const emblem = rec.team.name.slice(0, 2).toUpperCase();
 
-        {/* Opponent 2: Bab El Oued Warriors */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => nav.navigate("Play")}
-        >
-          <Card style={styles.oppCard}>
-            <View style={styles.oppCardHeader}>
-              <View style={[styles.oppEmblem, { borderColor: colors.secondaryContainer }]}>
-                <Text style={[styles.oppEmblemText, { color: colors.secondaryContainer }]}>BW</Text>
-              </View>
-              <View style={styles.oppInfo}>
-                <Text variant="titleS" color={colors.primary}>
-                  BAB EL OUED WARRIORS
-                </Text>
-                <Text variant="caption" color={colors.onSurfaceVariant}>
-                  #3 BAB EL OUED · 12.1 KM
-                </Text>
-              </View>
-              <TrustSignalRing size={36} percentage={88} />
-            </View>
-            <View style={styles.oppFooter}>
-              <Badge label="1410 ELO" tone="neutral" />
-              <Badge label="7V7 ONLY" tone="win" />
-              <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
-                CE SOIR 22:00
-              </Text>
-            </View>
+            return (
+              <TouchableOpacity
+                key={rec.availabilityId}
+                activeOpacity={0.8}
+                onPress={() => nav.navigate("Play")}
+              >
+                <Card style={styles.oppCard}>
+                  <View style={styles.oppCardHeader}>
+                    <View style={styles.oppEmblem}>
+                      <Text style={styles.oppEmblemText}>{emblem}</Text>
+                    </View>
+                    <View style={styles.oppInfo}>
+                      <Text variant="titleS" color={colors.primary} numberOfLines={1}>
+                        {rec.team.name}
+                      </Text>
+                      <Text variant="caption" color={colors.onSurfaceVariant}>
+                        {rec.distanceKm != null ? `${rec.distanceKm.toFixed(1)} KM · ` : ""}
+                        MATCH SCORE {rec.score}/100
+                      </Text>
+                    </View>
+                    {oppRelInfo.isNew ? (
+                      <Badge label="NEW" tone="neutral" />
+                    ) : (
+                      <TrustSignalRing size={36} percentage={rec.reliability?.percentage ?? 100} />
+                    )}
+                  </View>
+                  <View style={styles.oppFooter}>
+                    <Badge label={`${rec.team.elo} ELO`} tone="neutral" />
+                    <Badge label={rec.format.replace(/_/g, " ")} tone="win" />
+                    <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
+                      AVAILABLE NOW
+                    </Text>
+                  </View>
+                </Card>
+              </TouchableOpacity>
+            );
+          })
+        ) : recommendedFromLeaderboard.length > 0 ? (
+          /* Recommended opponents from Algiers Leaderboard */
+          recommendedFromLeaderboard.map((opp: LeaderboardEntry) => {
+            const oppRelInfo = getReliabilityBadgeInfo(opp.reliability);
+            const emblem = opp.team.name.slice(0, 2).toUpperCase();
+
+            return (
+              <TouchableOpacity
+                key={opp.team.id}
+                activeOpacity={0.8}
+                onPress={() => nav.navigate("Squad", { screen: "TeamDetail", params: { teamId: opp.team.id } })}
+              >
+                <Card style={styles.oppCard}>
+                  <View style={styles.oppCardHeader}>
+                    <View style={styles.oppEmblem}>
+                      <Text style={styles.oppEmblemText}>{emblem}</Text>
+                    </View>
+                    <View style={styles.oppInfo}>
+                      <Text variant="titleS" color={colors.primary} numberOfLines={1}>
+                        {opp.team.name}
+                      </Text>
+                      <Text variant="caption" color={colors.onSurfaceVariant}>
+                        #{opp.rank} ALGIERS · {opp.wins}W {opp.draws}D {opp.losses}L
+                      </Text>
+                    </View>
+                    {oppRelInfo.isNew ? (
+                      <Badge label="NEW" tone="neutral" />
+                    ) : (
+                      <TrustSignalRing size={36} percentage={opp.reliability?.percentage ?? 100} />
+                    )}
+                  </View>
+                  <View style={styles.oppFooter}>
+                    <Badge label={`${opp.rating} ELO`} tone="neutral" />
+                    <Badge label={oppRelInfo.badgeText} tone={oppRelInfo.tone} />
+                    <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
+                      CHALLENGE SQUAD →
+                    </Text>
+                  </View>
+                </Card>
+              </TouchableOpacity>
+            );
+          })
+        ) : (
+          /* Empty opponents state */
+          <Card style={styles.emptyMatchCard}>
+            <Text variant="titleS" color={colors.onSurface}>
+              NO OPPONENTS FOUND
+            </Text>
+            <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
+              Set squad pitch availability or invite opponent captains to enter the Algiers matchmaking pool.
+            </Text>
           </Card>
-        </TouchableOpacity>
+        )}
 
         {/* Spacing at bottom for tab bar */}
         <View style={{ height: 24 }} />
@@ -364,8 +638,22 @@ const styles = StyleSheet.create({
     color: colors.primary,
     letterSpacing: 0.5,
   },
-  headerIconBtn: {
-    padding: spacing.xs,
+  leaderboardHeaderBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceContainerHighest,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  leaderboardHeaderBtnText: {
+    fontFamily: fontFamily.headline,
+    fontSize: 10,
+    color: colors.primaryContainer,
+    letterSpacing: 0.8,
   },
   scrollContent: {
     padding: spacing.md,
@@ -390,6 +678,19 @@ const styles = StyleSheet.create({
     fontFamily: fontFamily.headline,
     letterSpacing: 0.5,
   },
+  noTeamCard: {
+    gap: spacing.md,
+    borderRadius: radii.md,
+  },
+  noTeamHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  noTeamActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+  },
   teamCard: {
     gap: spacing.md,
   },
@@ -397,6 +698,23 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "flex-start",
+  },
+  headerBadgesCol: {
+    alignItems: "flex-end",
+    gap: 4,
+  },
+  rankPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(195, 244, 0, 0.12)",
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
+    alignSelf: "flex-start",
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: "rgba(195, 244, 0, 0.3)",
   },
   roleBadge: {
     backgroundColor: "rgba(195, 244, 0, 0.15)",
@@ -415,17 +733,61 @@ const styles = StyleSheet.create({
   teamCardBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
-    alignItems: "center",
+    alignItems: "flex-start",
     borderTopWidth: 1,
     borderTopColor: colors.borderSubtle,
     paddingTop: spacing.sm,
+    gap: spacing.sm,
   },
   eloContainer: {
-    flex: 1,
+    flex: 1.2,
   },
-  starsRow: {
+  movementBox: {
+    marginTop: 4,
+    gap: 2,
+  },
+  movementRow: {
     flexDirection: "row",
-    gap: 3,
+    alignItems: "center",
+  },
+  movementNumber: {
+    fontFamily: fontFamily.stats,
+    fontSize: 15,
+    color: colors.primary,
+  },
+  movementArrow: {
+    fontFamily: fontFamily.body,
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  baseEloText: {
+    fontFamily: fontFamily.stats,
+    fontSize: 18,
+    color: colors.primary,
+    fontWeight: "700",
+  },
+  recordCol: {
+    flex: 1,
+    alignItems: "flex-end",
+    gap: 2,
+  },
+  recordNumbers: {
+    fontFamily: fontFamily.stats,
+    fontSize: 13,
+    color: colors.primary,
+    fontWeight: "700",
+  },
+  teamCardFooterLink: {
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSubtle,
+    paddingTop: 6,
+    alignItems: "center",
+  },
+  teamCardFooterText: {
+    fontFamily: fontFamily.headline,
+    fontSize: 11,
+    color: colors.primaryContainer,
+    letterSpacing: 0.5,
   },
   matchCard: {
     gap: spacing.sm,
@@ -545,6 +907,26 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.onSurface,
     letterSpacing: 0.5,
+  },
+  standingsBannerCard: {
+    padding: spacing.md,
+    borderRadius: radii.md,
+    backgroundColor: colors.surfaceContainerHigh,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  standingsBannerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  trophyIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: radii.sm,
+    backgroundColor: "rgba(195, 244, 0, 0.15)",
+    alignItems: "center",
+    justifyContent: "center",
   },
   sectionHeaderRow: {
     flexDirection: "row",
