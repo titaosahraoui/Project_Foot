@@ -247,7 +247,112 @@ export function countRatingHistoriesByTeamId(
   teamId: string,
   db: RepositoryContext = prisma,
 ) {
+  if (!(db as any).ratingHistory) {
+    return Promise.resolve(0);
+  }
   return db.ratingHistory.count({
     where: { teamId },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Standings & Leaderboard Repository Methods (M12-T04)
+// ---------------------------------------------------------------------------
+
+export function findTeamForRating(teamId: string, db: RepositoryContext = prisma) {
+  if (!(db as any).team) {
+    return Promise.resolve(null);
+  }
+  return db.team.findUnique({
+    where: { id: teamId },
+    select: { id: true, name: true, status: true },
+  });
+}
+
+export interface LeaderboardQueryOptions {
+  area?: string;
+  skip?: number;
+  take?: number;
+}
+
+export function buildLeaderboardWhere(area?: string): Prisma.TeamRatingWhereInput {
+  const isAlgiers = !area || area.trim().toLowerCase() === "algiers";
+  if (isAlgiers) {
+    return {
+      matchesPlayed: { gt: 0 },
+      team: {
+        status: "ACTIVE",
+        OR: [
+          { lat: null },
+          {
+            lat: { gte: 36.4, lte: 37.1 },
+            lng: { gte: 2.5, lte: 3.6 },
+          },
+        ],
+      },
+    };
+  }
+  if (area?.trim().toLowerCase() === "oran") {
+    return {
+      matchesPlayed: { gt: 0 },
+      team: {
+        status: "ACTIVE",
+        lat: { gte: 35.4, lte: 36.0 },
+        lng: { gte: -0.9, lte: -0.3 },
+      },
+    };
+  }
+  return {
+    teamId: "unrecognized_area_no_match",
+  };
+}
+
+export function findLeaderboardEntries(
+  options: LeaderboardQueryOptions,
+  db: RepositoryContext = prisma,
+) {
+  if (!(db as any).teamRating) {
+    return Promise.resolve([]);
+  }
+  const where = buildLeaderboardWhere(options.area);
+  return db.teamRating.findMany({
+    where,
+    orderBy: [
+      { rating: "desc" },
+      { wins: "desc" },
+      { teamId: "asc" },
+    ],
+    skip: options.skip,
+    take: options.take,
+    include: {
+      team: {
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+          lat: true,
+          lng: true,
+          _count: {
+            select: {
+              members: {
+                where: { status: "ACTIVE" },
+              },
+            },
+          },
+        },
+      },
+    },
+  });
+}
+
+export function countLeaderboardEntries(
+  options: { area?: string },
+  db: RepositoryContext = prisma,
+) {
+  if (!(db as any).teamRating) {
+    return Promise.resolve(0);
+  }
+  const where = buildLeaderboardWhere(options.area);
+  return db.teamRating.count({ where });
+}
+

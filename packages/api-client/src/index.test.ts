@@ -443,4 +443,83 @@ describe("ApiClient - Matches methods", () => {
       expect(res.status).toBe("RESOLVED");
     });
   });
+
+  describe("ApiClient - Ratings and Leaderboard methods", () => {
+    it("getTeamRating sends GET to /api/v1/ratings/teams/:teamId", async () => {
+      let capturedUrl = "";
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              teamId: "team-123",
+              rating: 1250,
+              matchesPlayed: 8,
+              wins: 6,
+              draws: 1,
+              losses: 1,
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getTeamRating("team-123");
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/ratings/teams/team-123");
+      expect(res.teamId).toBe("team-123");
+      expect(res.rating).toBe(1250);
+      expect(res.matchesPlayed).toBe(8);
+    });
+
+    it("getTeamRatingHistory sends GET with pagination query", async () => {
+      let capturedUrl = "";
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              items: [],
+              total: 0,
+              page: 2,
+              pageSize: 10,
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getTeamRatingHistory("team-123", { page: 2, pageSize: 10 });
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/ratings/teams/team-123/history?page=2&pageSize=10");
+      expect(res.page).toBe(2);
+      expect(res.pageSize).toBe(10);
+    });
+
+    it("getLeaderboard sends GET with area, page, and pageSize queries", async () => {
+      let capturedUrl = "";
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              items: [],
+              total: 0,
+              page: 1,
+              pageSize: 20,
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getLeaderboard({ area: "algiers", page: 1, pageSize: 20 });
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/ratings/leaderboard?area=algiers&page=1&pageSize=20");
+      expect(res.total).toBe(0);
+    });
+  });
 });

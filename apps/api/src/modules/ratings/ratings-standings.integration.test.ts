@@ -1,0 +1,707 @@
+/**
+ * Integration Test Suite for Competitive Standings, Ratings, History & Leaderboard (M12-T04)
+ *
+ * Verifies:
+ * 1. GET /api/v1/ratings/teams/:teamId
+ *    - Returns team rating summary (rating, W/D/L, matchesPlayed).
+ *    - Returns 404 for non-existent team ID.
+ *    - Returns initial rating for a newly created team with 0 matches.
+ * 2. GET /api/v1/ratings/teams/:teamId/history
+ *    - Newest first ordering.
+ *    - Includes opponent summary (id, name, logoUrl).
+ *    - Includes match summary (id, score, verificationMethod).
+ *    - Includes before, change, and after rating values.
+ *    - Supports pagination (page, pageSize, total, items).
+ *    - Returns 404 for non-existent team ID.
+ * 3. GET /api/v1/ratings/leaderboard?area=algiers&page=&pageSize=
+ *    - Ranking and deterministic tie-breaking (rating desc, wins desc, team ID asc).
+ *    - Correct 1-based sequential rank calculation across pages.
+ *    - Zero-match exclusion (teams with 0 matches played omitted).
+ *    - Archived team exclusion (inactive teams omitted).
+ *    - Area filtering (Algiers teams included, Oran teams excluded when area=algiers).
+ *    - Pagination (page and pageSize).
+ *    - Privacy: No personal credentials, emails, or member rosters leaked in public responses.
+ *    - No N+1 repository calls: Uses bookingsService.getTeamReliabilityBatch exactly once.
+ */
+
+import { randomUUID } from "node:crypto";
+import type { Express } from "express";
+import request from "supertest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createApp } from "../../app";
+import { prisma } from "../../lib/prisma";
+import * as bookingsService from "../bookings/bookings.service";
+
+describe("ratings and leaderboard competitive standings (integration - M12-T04)", { timeout: 60000 }, () => {
+  let app: Express;
+  const runId = randomUUID().slice(0, 8);
+
+  let captainUserId: string;
+  let pitchOwnerId: string;
+  let pitchId: string;
+
+  let teamAlphaId: string; // 1300 rating, 8 wins
+  let teamBetaId: string;  // 1200 rating, 4 wins
+  let teamGammaId: string; // 1200 rating, 2 wins
+  let teamDeltaId: string; // 1200 rating, 2 wins (tied with Gamma, broken by ID)
+  let teamZeroId: string;  // 1000 rating, 0 matches
+  let teamArchivedId: string; // 1250 rating, ARCHIVED
+  let teamOranId: string;  // 1400 rating, Oran location
+
+  let matchFixtureId: string;
+  let bookingFixtureId: string;
+  let challengeFixtureId: string;
+  let availHomeId: string;
+  let availAwayId: string;
+
+  beforeAll(async () => {
+    app = createApp();
+
+    // 1. Users
+    const captain = await prisma.user.create({
+      data: {
+        email: `captain-${runId}@example.test`,
+        passwordHash: "hash-placeholder",
+        displayName: `Captain ${runId}`,
+        roles: ["PLAYER"],
+        lat: 36.75,
+        lng: 3.05,
+      },
+    });
+    captainUserId = captain.id;
+
+    const owner = await prisma.user.create({
+      data: {
+        email: `owner-${runId}@example.test`,
+        passwordHash: "hash-placeholder",
+        displayName: `Pitch Owner ${runId}`,
+        roles: ["PITCH_OWNER"],
+        lat: 36.75,
+        lng: 3.05,
+      },
+    });
+    pitchOwnerId = owner.id;
+
+    // 2. Pitch
+    const pitch = await prisma.pitch.create({
+      data: {
+        ownerId: pitchOwnerId,
+        name: `Standings Arena ${runId}`,
+        address: "Hydra, Algiers",
+        city: "Algiers",
+        lat: 36.75,
+        lng: 3.05,
+        surface: "ARTIFICIAL_TURF",
+        size: "FIVE_A_SIDE",
+        priceAmountMinor: 450000,
+        currency: "DZD",
+        isActive: true,
+      },
+    });
+    pitchId = pitch.id;
+
+    // 3. Teams setup
+    // Team Alpha: 1300 rating, 10 matches, 8 wins, 1 draw, 1 loss (Algiers)
+    const teamAlpha = await prisma.team.create({
+      data: {
+        name: `Alpha Hydra ${runId}`,
+        lat: 36.75,
+        lng: 3.05,
+        status: "ACTIVE",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamAlphaId = teamAlpha.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamAlphaId,
+        rating: 1300,
+        matchesPlayed: 10,
+        wins: 8,
+        draws: 1,
+        losses: 1,
+      },
+    });
+
+    // Team Beta: 1200 rating, 6 matches, 4 wins, 1 draw, 1 loss (Algiers)
+    const teamBeta = await prisma.team.create({
+      data: {
+        name: `Beta ElBiar ${runId}`,
+        lat: 36.76,
+        lng: 3.04,
+        status: "ACTIVE",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamBetaId = teamBeta.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamBetaId,
+        rating: 1200,
+        matchesPlayed: 6,
+        wins: 4,
+        draws: 1,
+        losses: 1,
+      },
+    });
+
+    // Team Gamma: 1200 rating, 6 matches, 2 wins, 3 draws, 1 loss (Algiers)
+    const teamGamma = await prisma.team.create({
+      data: {
+        name: `Gamma Kouba ${runId}`,
+        lat: 36.73,
+        lng: 3.08,
+        status: "ACTIVE",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamGammaId = teamGamma.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamGammaId,
+        rating: 1200,
+        matchesPlayed: 6,
+        wins: 2,
+        draws: 3,
+        losses: 1,
+      },
+    });
+
+    // Team Delta: 1200 rating, 6 matches, 2 wins, 3 draws, 1 loss (Algiers)
+    const teamDelta = await prisma.team.create({
+      data: {
+        name: `Delta Birkhadem ${runId}`,
+        lat: 36.71,
+        lng: 3.05,
+        status: "ACTIVE",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamDeltaId = teamDelta.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamDeltaId,
+        rating: 1200,
+        matchesPlayed: 6,
+        wins: 2,
+        draws: 3,
+        losses: 1,
+      },
+    });
+
+    // Team Zero: 1000 rating, 0 matches played (Algiers) -> ZERO MATCHES
+    const teamZero = await prisma.team.create({
+      data: {
+        name: `Zero FC ${runId}`,
+        lat: 36.75,
+        lng: 3.05,
+        status: "ACTIVE",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamZeroId = teamZero.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamZeroId,
+        rating: 1000,
+        matchesPlayed: 0,
+        wins: 0,
+        draws: 0,
+        losses: 0,
+      },
+    });
+
+    // Team Archived: 1250 rating, 5 matches, 4 wins, ARCHIVED status
+    const teamArchived = await prisma.team.create({
+      data: {
+        name: `Archived FC ${runId}`,
+        lat: 36.75,
+        lng: 3.05,
+        status: "ARCHIVED",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamArchivedId = teamArchived.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamArchivedId,
+        rating: 1250,
+        matchesPlayed: 5,
+        wins: 4,
+        draws: 1,
+        losses: 0,
+      },
+    });
+
+    // Team Oran: 1400 rating, 8 matches, Oran coordinates (35.69, -0.63)
+    const teamOran = await prisma.team.create({
+      data: {
+        name: `Oran Coastal ${runId}`,
+        lat: 35.6971,
+        lng: -0.6308,
+        status: "ACTIVE",
+        members: { create: { userId: captainUserId, role: "CAPTAIN", status: "ACTIVE" } },
+      },
+    });
+    teamOranId = teamOran.id;
+    await prisma.teamRating.create({
+      data: {
+        teamId: teamOranId,
+        rating: 1400,
+        matchesPlayed: 8,
+        wins: 7,
+        draws: 1,
+        losses: 0,
+      },
+    });
+
+    // 4. Team Reliability fixture for Alpha
+    await prisma.teamReliability.create({
+      data: {
+        teamId: teamAlphaId,
+        completed: 10,
+        lateCancellations: 0,
+        noShows: 0,
+        resolvedCount: 10,
+        earnedQuarterPoints: 40,
+        percentage: 100,
+      },
+    });
+
+    // 5. Match & RatingHistory fixtures for Alpha vs Beta
+    const startAt = new Date(Date.UTC(2026, 9, 10, 18, 0, 0));
+    const endAt = new Date(Date.UTC(2026, 9, 10, 19, 30, 0));
+
+    const availHome = await prisma.teamAvailability.create({
+      data: {
+        teamId: teamAlphaId,
+        createdById: captainUserId,
+        startAt,
+        endAt,
+        format: "FIVE_A_SIDE",
+        originLat: 36.75,
+        originLng: 3.05,
+        radiusKm: 10,
+        eloTolerance: 150,
+        expiresAt: startAt,
+        status: "MATCHED",
+      },
+    });
+    availHomeId = availHome.id;
+
+    const availAway = await prisma.teamAvailability.create({
+      data: {
+        teamId: teamBetaId,
+        createdById: captainUserId,
+        startAt,
+        endAt,
+        format: "FIVE_A_SIDE",
+        originLat: 36.75,
+        originLng: 3.05,
+        radiusKm: 10,
+        eloTolerance: 150,
+        expiresAt: startAt,
+        status: "MATCHED",
+      },
+    });
+    availAwayId = availAway.id;
+
+    const challenge = await prisma.matchChallenge.create({
+      data: {
+        challengerTeamId: teamAlphaId,
+        opponentTeamId: teamBetaId,
+        challengerAvailabilityId: availHomeId,
+        opponentAvailabilityId: availAwayId,
+        organizerUserId: captainUserId,
+        originLat: 36.75,
+        originLng: 3.05,
+        format: "FIVE_A_SIDE",
+        startAt,
+        endAt,
+        radiusKm: 10,
+        responseDeadline: startAt,
+        bookingDeadline: startAt,
+        status: "ACCEPTED",
+      },
+    });
+    challengeFixtureId = challenge.id;
+
+    const booking = await prisma.booking.create({
+      data: {
+        pitchId,
+        challengeId: challenge.id,
+        organizerUserId: captainUserId,
+        challengerTeamId: teamAlphaId,
+        opponentTeamId: teamBetaId,
+        startAt,
+        endAt,
+        priceAmountMinor: 450000,
+        currency: "DZD",
+        status: "CONFIRMED",
+        paymentStatus: "UNPAID",
+        ownerResponseDeadline: startAt,
+        confirmedAt: new Date(),
+      },
+    });
+    bookingFixtureId = booking.id;
+
+    const match = await prisma.match.create({
+      data: {
+        bookingId: booking.id,
+        homeTeamId: teamAlphaId,
+        awayTeamId: teamBetaId,
+        homeCaptainId: captainUserId,
+        awayCaptainId: captainUserId,
+        pitchOwnerId,
+        startAt,
+        endAt,
+        format: "FIVE_A_SIDE",
+        status: "VERIFIED",
+        result: {
+          create: {
+            homeScore: 3,
+            awayScore: 1,
+            verificationMethod: "UNANIMOUS",
+            verifiedAt: new Date(),
+            ratingAppliedAt: new Date(),
+          },
+        },
+      },
+    });
+    matchFixtureId = match.id;
+
+    // Create rating histories for match: Alpha (home win) and Beta (away loss)
+    const earlierDate = new Date(Date.now() - 3600000);
+    const laterDate = new Date();
+
+    await prisma.ratingHistory.create({
+      data: {
+        teamId: teamAlphaId,
+        opponentTeamId: teamBetaId,
+        matchId: matchFixtureId,
+        ratingBefore: 1284,
+        expectedScore: 0.6401,
+        actualScore: 1.0,
+        ratingChange: 16,
+        ratingAfter: 1300,
+        createdAt: earlierDate,
+      },
+    });
+
+    await prisma.ratingHistory.create({
+      data: {
+        teamId: teamBetaId,
+        opponentTeamId: teamAlphaId,
+        matchId: matchFixtureId,
+        ratingBefore: 1216,
+        expectedScore: 0.3599,
+        actualScore: 0.0,
+        ratingChange: -16,
+        ratingAfter: 1200,
+        createdAt: earlierDate,
+      },
+    });
+  });
+
+  afterAll(async () => {
+    vi.restoreAllMocks();
+    try {
+      if (matchFixtureId) {
+        await prisma.ratingHistory.deleteMany({ where: { matchId: matchFixtureId } });
+        await prisma.matchResult.deleteMany({ where: { matchId: matchFixtureId } });
+        await prisma.matchParticipant.deleteMany({ where: { matchId: matchFixtureId } });
+        await prisma.match.deleteMany({ where: { id: matchFixtureId } });
+      }
+      if (bookingFixtureId) {
+        await prisma.booking.deleteMany({ where: { id: bookingFixtureId } });
+      }
+      if (challengeFixtureId) {
+        await prisma.matchChallenge.deleteMany({ where: { id: challengeFixtureId } });
+      }
+      if (availHomeId || availAwayId) {
+        await prisma.teamAvailability.deleteMany({
+          where: { id: { in: [availHomeId, availAwayId].filter(Boolean) } },
+        });
+      }
+
+      const teamIds = [
+        teamAlphaId,
+        teamBetaId,
+        teamGammaId,
+        teamDeltaId,
+        teamZeroId,
+        teamArchivedId,
+        teamOranId,
+      ].filter(Boolean);
+
+      if (teamIds.length > 0) {
+        await prisma.teamReliability.deleteMany({ where: { teamId: { in: teamIds } } });
+        await prisma.teamRating.deleteMany({ where: { teamId: { in: teamIds } } });
+        await prisma.teamMembership.deleteMany({ where: { teamId: { in: teamIds } } });
+        await prisma.team.deleteMany({ where: { id: { in: teamIds } } });
+      }
+
+      if (pitchId) {
+        await prisma.pitch.deleteMany({ where: { id: pitchId } });
+      }
+
+      const userIds = [captainUserId, pitchOwnerId].filter(Boolean);
+      if (userIds.length > 0) {
+        await prisma.user.deleteMany({ where: { id: { in: userIds } } });
+      }
+    } catch {
+      // Best-effort cleanup
+    }
+  });
+
+  // ---------------------------------------------------------------------------
+  // 1. GET /api/v1/ratings/teams/:teamId
+  // ---------------------------------------------------------------------------
+  describe("GET /api/v1/ratings/teams/:teamId", () => {
+    it("returns team rating summary with competitive record for an active team", async () => {
+      const res = await request(app).get(`/api/v1/ratings/teams/${teamAlphaId}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.teamId).toBe(teamAlphaId);
+      expect(res.body.rating).toBe(1300);
+      expect(res.body.matchesPlayed).toBe(10);
+      expect(res.body.wins).toBe(8);
+      expect(res.body.draws).toBe(1);
+      expect(res.body.losses).toBe(1);
+    });
+
+    it("returns initial 1000 rating for an existing team with 0 matches", async () => {
+      const res = await request(app).get(`/api/v1/ratings/teams/${teamZeroId}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.teamId).toBe(teamZeroId);
+      expect(res.body.rating).toBe(1000);
+      expect(res.body.matchesPlayed).toBe(0);
+      expect(res.body.wins).toBe(0);
+      expect(res.body.draws).toBe(0);
+      expect(res.body.losses).toBe(0);
+    });
+
+    it("returns 404 NOT_FOUND for a non-existent team ID", async () => {
+      const nonExistentId = randomUUID();
+      const res = await request(app).get(`/api/v1/ratings/teams/${nonExistentId}`);
+
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe("NOT_FOUND");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 2. GET /api/v1/ratings/teams/:teamId/history
+  // ---------------------------------------------------------------------------
+  describe("GET /api/v1/ratings/teams/:teamId/history", () => {
+    it("returns newest-first rating history with opponent, match summary, and delta", async () => {
+      const res = await request(app).get(`/api/v1/ratings/teams/${teamAlphaId}/history`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.total).toBeGreaterThanOrEqual(1);
+      expect(res.body.page).toBe(1);
+      expect(res.body.pageSize).toBe(20);
+
+      const entry = res.body.items.find((item: any) => item.matchId === matchFixtureId);
+      expect(entry).toBeDefined();
+      expect(entry.teamId).toBe(teamAlphaId);
+      expect(entry.opponentTeamId).toBe(teamBetaId);
+      expect(entry.ratingBefore).toBe(1284);
+      expect(entry.ratingChange).toBe(16);
+      expect(entry.ratingAfter).toBe(1300);
+      expect(entry.expectedScore).toBeCloseTo(0.6401, 2);
+      expect(entry.actualScore).toBe(1.0);
+
+      // Opponent details
+      expect(entry.opponent).toBeDefined();
+      expect(entry.opponent.id).toBe(teamBetaId);
+      expect(entry.opponent.name).toContain("Beta ElBiar");
+
+      // Match details
+      expect(entry.match).toBeDefined();
+      expect(entry.match.id).toBe(matchFixtureId);
+      expect(entry.match.homeScore).toBe(3);
+      expect(entry.match.awayScore).toBe(1);
+      expect(entry.match.verificationMethod).toBe("UNANIMOUS");
+    });
+
+    it("supports pagination on history", async () => {
+      const res = await request(app)
+        .get(`/api/v1/ratings/teams/${teamAlphaId}/history`)
+        .query({ page: 1, pageSize: 1 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.page).toBe(1);
+      expect(res.body.pageSize).toBe(1);
+      expect(res.body.items.length).toBeLessThanOrEqual(1);
+    });
+
+    it("returns 404 NOT_FOUND for history of a non-existent team", async () => {
+      const nonExistentId = randomUUID();
+      const res = await request(app).get(`/api/v1/ratings/teams/${nonExistentId}/history`);
+
+      expect(res.status).toBe(404);
+      expect(res.body.code).toBe("NOT_FOUND");
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 3. GET /api/v1/ratings/leaderboard
+  // ---------------------------------------------------------------------------
+  describe("GET /api/v1/ratings/leaderboard", () => {
+    it("orders by rating desc, wins desc, team ID asc and resolves ties deterministically", async () => {
+      const res = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", pageSize: 50 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.items).toBeDefined();
+
+      const items: any[] = res.body.items;
+      const ids = items.map((i) => i.team.id);
+
+      // Verify all our test Algiers active teams with matches appear
+      expect(ids).toContain(teamAlphaId);
+      expect(ids).toContain(teamBetaId);
+      expect(ids).toContain(teamGammaId);
+      expect(ids).toContain(teamDeltaId);
+
+      const alphaIdx = ids.indexOf(teamAlphaId);
+      const betaIdx = ids.indexOf(teamBetaId);
+      const gammaIdx = ids.indexOf(teamGammaId);
+      const deltaIdx = ids.indexOf(teamDeltaId);
+
+      // Alpha (1300) must rank ahead of Beta, Gamma, Delta (1200)
+      expect(alphaIdx).toBeLessThan(betaIdx);
+      expect(alphaIdx).toBeLessThan(gammaIdx);
+      expect(alphaIdx).toBeLessThan(deltaIdx);
+
+      // Beta (1200 rating, 4 wins) must rank ahead of Gamma and Delta (1200 rating, 2 wins)
+      expect(betaIdx).toBeLessThan(gammaIdx);
+      expect(betaIdx).toBeLessThan(deltaIdx);
+
+      // Gamma and Delta: same rating (1200) and same wins (2).
+      // Tie broken by team ID ascending:
+      if (teamGammaId < teamDeltaId) {
+        expect(gammaIdx).toBeLessThan(deltaIdx);
+      } else {
+        expect(deltaIdx).toBeLessThan(gammaIdx);
+      }
+
+      // Verify ranks are 1-based sequential
+      items.forEach((item, idx) => {
+        expect(item.rank).toBe(idx + 1);
+      });
+    });
+
+    it("excludes zero-match teams from competitive standings", async () => {
+      const res = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", pageSize: 50 });
+
+      expect(res.status).toBe(200);
+      const ids = res.body.items.map((i: any) => i.team.id);
+      expect(ids).not.toContain(teamZeroId);
+    });
+
+    it("excludes archived teams from competitive standings", async () => {
+      const res = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", pageSize: 50 });
+
+      expect(res.status).toBe(200);
+      const ids = res.body.items.map((i: any) => i.team.id);
+      expect(ids).not.toContain(teamArchivedId);
+    });
+
+    it("excludes teams outside Algiers (e.g. Oran) when querying area=algiers", async () => {
+      const res = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", pageSize: 50 });
+
+      expect(res.status).toBe(200);
+      const ids = res.body.items.map((i: any) => i.team.id);
+      expect(ids).not.toContain(teamOranId);
+    });
+
+    it("paginates leaderboard and assigns correct sequential rank across pages", async () => {
+      const resPage1 = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", page: 1, pageSize: 2 });
+
+      expect(resPage1.status).toBe(200);
+      expect(resPage1.body.page).toBe(1);
+      expect(resPage1.body.pageSize).toBe(2);
+      expect(resPage1.body.items.length).toBe(2);
+      expect(resPage1.body.items[0].rank).toBe(1);
+      expect(resPage1.body.items[1].rank).toBe(2);
+
+      const resPage2 = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", page: 2, pageSize: 2 });
+
+      expect(resPage2.status).toBe(200);
+      expect(resPage2.body.page).toBe(2);
+      expect(resPage2.body.pageSize).toBe(2);
+      expect(resPage2.body.items.length).toBeGreaterThanOrEqual(1);
+      expect(resPage2.body.items[0].rank).toBe(3);
+      if (resPage2.body.items[1]) {
+        expect(resPage2.body.items[1].rank).toBe(4);
+      }
+    });
+
+    it("respects privacy: exposes only public team summary without members or personal credentials", async () => {
+      const res = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", pageSize: 10 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.items.length).toBeGreaterThan(0);
+
+      const serialized = JSON.stringify(res.body);
+
+      // Must never leak password hashes or tokens
+      expect(serialized).not.toContain("passwordHash");
+      expect(serialized).not.toContain("password123");
+
+      // Must never leak member emails or personal user info
+      expect(serialized).not.toContain(`captain-${runId}@example.test`);
+
+      for (const entry of res.body.items) {
+        expect(entry.team).toBeDefined();
+        expect(entry.team.id).toBeDefined();
+        expect(entry.team.name).toBeDefined();
+        expect(entry.team.members).toBeUndefined(); // No roster or user cards in leaderboard
+        expect(entry.team.email).toBeUndefined();
+      }
+    });
+
+    it("prevents N+1 queries by retrieving team reliabilities in a single batch call", async () => {
+      const batchSpy = vi.spyOn(bookingsService, "getTeamReliabilityBatch");
+      const singleSpy = vi.spyOn(bookingsService, "getTeamReliabilitySummary");
+
+      batchSpy.mockClear();
+      singleSpy.mockClear();
+
+      const res = await request(app)
+        .get("/api/v1/ratings/leaderboard")
+        .query({ area: "algiers", page: 1, pageSize: 10 });
+
+      expect(res.status).toBe(200);
+      expect(res.body.items.length).toBeGreaterThan(0);
+
+      // Verify getTeamReliabilityBatch was called exactly once for the whole page
+      expect(batchSpy).toHaveBeenCalledTimes(1);
+      // Verify getTeamReliabilitySummary was not called individually per item
+      expect(singleSpy).not.toHaveBeenCalled();
+
+      // Verify that teamAlpha has populated reliability
+      const alphaEntry = res.body.items.find((i: any) => i.team.id === teamAlphaId);
+      expect(alphaEntry).toBeDefined();
+      expect(alphaEntry.reliability).toBeDefined();
+      expect(alphaEntry.reliability.label).toBe("RELIABLE");
+      expect(alphaEntry.reliability.percentage).toBe(100);
+    });
+  });
+});

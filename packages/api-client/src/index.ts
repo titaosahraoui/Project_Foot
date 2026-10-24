@@ -21,6 +21,7 @@ import type {
   FormatCode,
   HealthStatus,
   Invitation,
+  LeaderboardQuery,
   ListBookingsQuery,
   ListMatchesQuery,
   LoginInput,
@@ -32,8 +33,10 @@ import type {
   MatchResultDispute,
   MatchResultViewerState,
   PaginatedBookings,
+  PaginatedLeaderboard,
   PaginatedMatchChallenges,
   PaginatedMatches,
+  PaginatedRatingHistory,
   PaginatedRecommendations,
   PaginationQuery,
   Pitch,
@@ -55,6 +58,7 @@ import type {
   TeamAvailability,
   TeamDetail,
   TeamLineup,
+  TeamRatingSummary,
   TeamReliabilitySummary,
   TransferCaptainInput,
   UpdatePitchInput,
@@ -277,6 +281,14 @@ export interface ApiClient {
     disputeId: string,
     input: ResolveMatchResultDisputeInput,
   ): Promise<any>;
+
+  // Ratings & Leaderboard (Milestone 12)
+  getTeamRating(teamId: string): Promise<TeamRatingSummary>;
+  getTeamRatingHistory(
+    teamId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedRatingHistory>;
+  getLeaderboard(query?: LeaderboardQuery): Promise<PaginatedLeaderboard>;
 }
 
 
@@ -709,5 +721,28 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           body: json(input),
         },
       ),
+
+    // Ratings & Leaderboard (Milestone 12)
+    getTeamRating: (teamId: string) =>
+      request<TeamRatingSummary>(`/api/v1/ratings/teams/${teamId}`),
+    getTeamRatingHistory: (teamId: string, query?: PaginationQuery) => {
+      const params = new URLSearchParams();
+      if (query?.page !== undefined) params.set("page", String(query.page));
+      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+      const qs = params.toString();
+      return request<PaginatedRatingHistory>(
+        `/api/v1/ratings/teams/${teamId}/history${qs ? `?${qs}` : ""}`,
+      );
+    },
+    getLeaderboard: (query?: LeaderboardQuery) => {
+      const params = new URLSearchParams();
+      if (query?.area !== undefined) params.set("area", query.area);
+      if (query?.page !== undefined) params.set("page", String(query.page));
+      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+      const qs = params.toString();
+      return request<PaginatedLeaderboard>(
+        `/api/v1/ratings/leaderboard${qs ? `?${qs}` : ""}`,
+      );
+    },
   };
 }

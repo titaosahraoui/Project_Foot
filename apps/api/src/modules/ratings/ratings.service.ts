@@ -1,11 +1,18 @@
 import { Prisma } from "@prisma/client";
 import {
   applyVerifiedResultInputSchema,
+  leaderboardQuerySchema,
   type ApplyVerifiedResultInput,
+  type LeaderboardEntry,
+  type LeaderboardQuery,
+  type PaginatedLeaderboard,
+  type PaginatedRatingHistory,
   type TeamCompetitiveSummary,
+  type TeamRatingSummary,
 } from "@footconnect/shared";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
+import * as bookingsService from "../bookings/bookings.service";
 import { calculateEloDelta } from "./elo";
 import * as repo from "./ratings.repository";
 
@@ -29,6 +36,27 @@ export async function getTeamRating(
     wins: rating.wins,
     draws: rating.draws,
     losses: rating.losses,
+  };
+}
+
+export async function getTeamRatingSummary(
+  teamId: string,
+  tx?: RepositoryContext,
+): Promise<TeamRatingSummary> {
+  const team = await repo.findTeamForRating(teamId, tx);
+  if (!team) {
+    throw new HttpError(404, "Team not found", "NOT_FOUND");
+  }
+  const rating = await repo.findRatingByTeamId(teamId, tx);
+  return {
+    teamId: team.id,
+    rating: rating?.rating ?? 1000,
+    matchesPlayed: rating?.matchesPlayed ?? 0,
+    wins: rating?.wins ?? 0,
+    draws: rating?.draws ?? 0,
+    losses: rating?.losses ?? 0,
+    createdAt: rating?.createdAt ? (rating.createdAt instanceof Date ? rating.createdAt.toISOString() : String(rating.createdAt)) : undefined,
+    updatedAt: rating?.updatedAt ? (rating.updatedAt instanceof Date ? rating.updatedAt.toISOString() : String(rating.updatedAt)) : undefined,
   };
 }
 
@@ -147,7 +175,12 @@ export async function getTeamRatingHistory(
   teamId: string,
   options?: { page?: number; pageSize?: number },
   tx?: RepositoryContext,
-) {
+): Promise<PaginatedRatingHistory> {
+  const team = await repo.findTeamForRating(teamId, tx);
+  if (!team) {
+    throw new HttpError(404, "Team not found", "NOT_FOUND");
+  }
+
   const page = options?.page ?? 1;
   const pageSize = options?.pageSize ?? 20;
   const skip = (page - 1) * pageSize;
@@ -160,6 +193,52 @@ export async function getTeamRatingHistory(
 
   return {
     items: items.map(toRatingHistoryEntryDto),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export async function getLeaderboard(
+  query: LeaderboardQuery,
+  tx?: RepositoryContext,
+): Promise<PaginatedLeaderboard> {
+  const parsed = leaderboardQuerySchema.parse(query);
+  const page = parsed.page;
+  const pageSize = parsed.pageSize;
+  const skip = (page - 1) * pageSize;
+  const take = pageSize;
+
+  const [rows, total] = await Promise.all([
+    repo.findLeaderboardEntries({ area: parsed.area, skip, take }, tx),
+    repo.countLeaderboardEntries({ area: parsed.area }, tx),
+  ]);
+
+  const teamIds = rows.map((r) => r.teamId);
+  const reliabilities = await bookingsService.getTeamReliabilityBatch(teamIds, tx);
+
+  const items: LeaderboardEntry[] = rows.map((row, index) => {
+    const rank = skip + index + 1;
+    const reliability = reliabilities.get(row.teamId) ?? null;
+    return {
+      rank,
+      team: {
+        id: row.team.id,
+        name: row.team.name,
+        logoUrl: row.team.logoUrl ?? null,
+        memberCount: row.team._count?.members ?? 0,
+      },
+      rating: row.rating,
+      matchesPlayed: row.matchesPlayed,
+      wins: row.wins,
+      draws: row.draws,
+      losses: row.losses,
+      reliability,
+    };
+  });
+
+  return {
+    items,
     total,
     page,
     pageSize,
