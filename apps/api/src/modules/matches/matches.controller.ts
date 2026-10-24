@@ -116,3 +116,18 @@ export async function getMatchResultStatusHandler(
   const result = await service.getMatchResultViewerState(actorId, matchId);
   res.json(result);
 }
+
+export async function disputeMatchResultHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const matchId = req.params.id!;
+  const actorId = req.userId!;
+
+  const result = await service.disputeMatchResult(
+    actorId,
+    matchId,
+    req.body,
+  );
+  res.json(result);
+}

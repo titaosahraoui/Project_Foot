@@ -6,6 +6,7 @@ import type {
   MatchResultSubmitterRole,
   ResultVerificationMethod,
   MatchConsensusWindowStatus,
+  MatchResultDisputeStatus,
   Prisma,
 } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
@@ -457,6 +458,40 @@ export async function updateMatchStatus(
   return db.match.update({
     where: { id: matchId },
     data: { status },
+  });
+}
+
+export interface CreateMatchResultDisputeData {
+  matchId: string;
+  openedById?: string | null;
+  reason: string;
+  status?: MatchResultDisputeStatus;
+}
+
+export async function createMatchResultDispute(
+  data: CreateMatchResultDisputeData,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchResultDispute.create({
+    data: {
+      matchId: data.matchId,
+      openedById: data.openedById ?? null,
+      reason: data.reason,
+      status: data.status ?? "OPEN",
+    },
+  });
+}
+
+export async function findOpenMatchResultDispute(
+  matchId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.matchResultDispute.findFirst({
+    where: {
+      matchId,
+      status: "OPEN",
+    },
+    orderBy: { createdAt: "desc" },
   });
 }
 

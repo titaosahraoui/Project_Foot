@@ -366,6 +366,17 @@ export const matchResultDisputeSchema = z.object({
 });
 export type MatchResultDispute = z.infer<typeof matchResultDisputeSchema>;
 
+export const disputeMatchResultInputSchema = z
+  .object({
+    reason: z.string().trim().min(1).max(500),
+  })
+  .strict();
+export type DisputeMatchResultInput = z.infer<
+  typeof disputeMatchResultInputSchema
+>;
+
+export const disputeMatchResultSchema = disputeMatchResultInputSchema;
+
 export const matchConsensusWindowStatusSchema = z.enum([
   "OPEN",
   "DISPUTED",

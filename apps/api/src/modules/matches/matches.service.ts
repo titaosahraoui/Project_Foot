@@ -19,8 +19,10 @@ import {
   formatMatchAlgiersLabels,
   formatMatchResultViewerState,
   submitMatchResultInputSchema,
+  disputeMatchResultInputSchema,
   type MatchResultViewerState,
   type SubmitMatchResultInput,
+  type DisputeMatchResultInput,
   type MatchResultSubmitterRole,
   type ResultVerificationMethod,
   type MatchResultDisputeStatus,
@@ -914,6 +916,26 @@ export function toMatchResultDisputeDto(
   };
 }
 
+async function ensureSystemDispute(
+  matchId: string,
+  reason: string,
+  tx: RepositoryContext,
+): Promise<repo.MatchWithConsensus["resultDisputes"][number]> {
+  const existingDispute = await repo.findOpenMatchResultDispute(matchId, tx);
+  if (existingDispute) {
+    return existingDispute;
+  }
+  return repo.createMatchResultDispute(
+    {
+      matchId,
+      openedById: null,
+      reason,
+      status: "OPEN",
+    },
+    tx,
+  );
+}
+
 /**
  * Submits an independent, hidden match score (Milestone 11 - Task 03).
  *
@@ -1123,6 +1145,8 @@ export async function submitResult(
     let nextStatus: MatchStatus = match.status;
     let createdResultRecord: repo.MatchWithConsensus["result"] = null;
     let updatedWindowRecord: repo.MatchWithConsensus["consensusWindow"] = match.consensusWindow ?? null;
+    let createdDisputeRecord: repo.MatchWithConsensus["resultDisputes"][number] | null =
+      match.resultDisputes[0] ?? null;
 
     if (consensus.type === "VERIFY_UNANIMOUS") {
       // Gate check
@@ -1151,6 +1175,22 @@ export async function submitResult(
           updatedWindowRecord = await repo.updateMatchConsensusWindow(
             matchId,
             { status: "VERIFIED" },
+            tx,
+          );
+        }
+      } else if (gate.status === "OUTCOME_CONFLICT") {
+        const dispute = await ensureSystemDispute(
+          matchId,
+          gate.reason ?? "Booking outcome conflict",
+          tx,
+        );
+        createdDisputeRecord = dispute;
+        await repo.updateMatchStatus(matchId, "DISPUTED", tx);
+        nextStatus = "DISPUTED";
+        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
+          updatedWindowRecord = await repo.updateMatchConsensusWindow(
+            matchId,
+            { status: "DISPUTED" },
             tx,
           );
         }
@@ -1189,6 +1229,9 @@ export async function submitResult(
       await repo.updateMatchStatus(matchId, "CONSENSUS_PENDING", tx);
       nextStatus = "CONSENSUS_PENDING";
     } else if (consensus.type === "DISPUTED") {
+      const reason = consensus.reason ?? "ALL_DIFFERENT";
+      const dispute = await ensureSystemDispute(matchId, reason, tx);
+      createdDisputeRecord = dispute;
       await repo.updateMatchStatus(matchId, "DISPUTED", tx);
       nextStatus = "DISPUTED";
       if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
@@ -1215,8 +1258,8 @@ export async function submitResult(
         : match.result
           ? toMatchResultDto(match.result)
           : null,
-      dispute: match.resultDisputes[0]
-        ? toMatchResultDisputeDto(match.resultDisputes[0])
+      dispute: createdDisputeRecord
+        ? toMatchResultDisputeDto(createdDisputeRecord)
         : null,
       consensusWindow: updatedWindowRecord
         ? toMatchConsensusWindowDto(updatedWindowRecord)
@@ -1344,6 +1387,17 @@ export async function processResultDeadlines(
         }
         await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
         return { processed: true, outcomeType: "CAPTAINS_AGREED" };
+      } else if (gate.status === "OUTCOME_CONFLICT") {
+        await ensureSystemDispute(
+          match.id,
+          gate.reason ?? "Booking outcome conflict",
+          currentTx,
+        );
+        await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
+        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
+          await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
+        }
+        return { processed: true, outcomeType: "DISPUTED" };
       }
       return { processed: false };
     }
@@ -1368,7 +1422,12 @@ export async function processResultDeadlines(
     }
 
     if (consensus.type === "DISPUTED") {
+      const reason = consensus.reason ?? "NO_AGREEMENT";
+      await ensureSystemDispute(match.id, reason, currentTx);
       await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
+      if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
+        await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
+      }
       return { processed: true, outcomeType: "DISPUTED" };
     }
 
@@ -1393,6 +1452,17 @@ export async function processResultDeadlines(
         }
         await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
         return { processed: true, outcomeType: "VERIFIED_UNANIMOUS" };
+      } else if (gate.status === "OUTCOME_CONFLICT") {
+        await ensureSystemDispute(
+          match.id,
+          gate.reason ?? "Booking outcome conflict",
+          currentTx,
+        );
+        await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
+        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
+          await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
+        }
+        return { processed: true, outcomeType: "DISPUTED" };
       }
       return { processed: false };
     }
@@ -1470,6 +1540,9 @@ export async function finalizeConsensusWindows(
     const hasDispute =
       Boolean(match.resultDisputes && match.resultDisputes.length > 0);
     if (hasDispute) {
+      if (currentWindow.status === "OPEN") {
+        await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
+      }
       return false;
     }
 
@@ -1477,6 +1550,17 @@ export async function finalizeConsensusWindows(
       match.bookingId,
       currentTx,
     );
+
+    if (gate.status === "OUTCOME_CONFLICT") {
+      await ensureSystemDispute(
+        match.id,
+        gate.reason ?? "Booking outcome conflict",
+        currentTx,
+      );
+      await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
+      await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
+      return false;
+    }
 
     if (!gate.permitted) {
       return false;
@@ -1520,4 +1604,129 @@ export async function finalizeConsensusWindows(
   }
 
   return { finalizedCount };
+}
+
+/**
+ * Allows the dissenting role to POST a reason during an OPEN majority window (Milestone 11 - Task 05).
+ *
+ * Rules:
+ * - Match must exist.
+ * - Only the snapshotted home captain, away captain, or pitch owner can dispute.
+ * - Majority consensus window must exist and be in OPEN status.
+ * - Window deadline (closesAt) must not have passed.
+ * - Only the dissenting role can dispute the proposed majority result.
+ *   (If window opened with dissentingRole null, the missing non-agreeing role is permitted).
+ * - Creates an immutable MatchResultDispute with status OPEN.
+ * - Transitions consensus window status to DISPUTED and match status to DISPUTED.
+ * - Idempotent for identical reason retried by the same dissenting actor.
+ */
+export async function disputeMatchResult(
+  actorId: string,
+  matchId: string,
+  input: DisputeMatchResultInput,
+  now: Date = new Date(),
+): Promise<MatchResultDisputeDto> {
+  const parsed = disputeMatchResultInputSchema.parse(input);
+
+  const match = await repo.findMatchWithConsensus(matchId);
+  if (!match) {
+    throw new HttpError(404, "Match not found", "NOT_FOUND");
+  }
+
+  // 1. Authorize actor
+  let role: MatchResultSubmitterRole | null = null;
+  if (actorId === match.homeCaptainId) {
+    role = "HOME_CAPTAIN";
+  } else if (actorId === match.awayCaptainId) {
+    role = "AWAY_CAPTAIN";
+  } else if (actorId === match.pitchOwnerId) {
+    role = "PITCH_OWNER";
+  }
+
+  if (!role) {
+    throw new HttpError(
+      403,
+      "Only the snapshotted home captain, away captain, or pitch owner can dispute match results",
+      "FORBIDDEN",
+    );
+  }
+
+  // 2. Check window state
+  const window = match.consensusWindow;
+  if (!window || window.status !== "OPEN") {
+    throw new HttpError(
+      409,
+      "No open majority consensus window exists for this match",
+      "STATE_CONFLICT",
+    );
+  }
+
+  // 3. Check deadline
+  if (now.getTime() >= window.closesAt.getTime()) {
+    throw new HttpError(
+      409,
+      "Majority consensus window has closed",
+      "STATE_CONFLICT",
+    );
+  }
+
+  // 4. Check dissenting role
+  let dissentingRole = window.dissentingRole;
+  if (!dissentingRole) {
+    const submittedRoles = new Set(match.resultSubmissions.map((s) => s.role));
+    const allRoles: MatchResultSubmitterRole[] = [
+      "HOME_CAPTAIN",
+      "AWAY_CAPTAIN",
+      "PITCH_OWNER",
+    ];
+    const missingRole = allRoles.find((r) => !submittedRoles.has(r));
+    dissentingRole = missingRole ?? null;
+  }
+
+  if (dissentingRole && role !== dissentingRole) {
+    throw new HttpError(
+      403,
+      `Only the dissenting role (${dissentingRole}) can dispute the proposed majority result`,
+      "FORBIDDEN",
+    );
+  }
+
+  // 5. Idempotent check
+  const existingOpenDispute = match.resultDisputes.find(
+    (d) => d.status === "OPEN" && d.openedById === actorId,
+  );
+  if (existingOpenDispute) {
+    if (existingOpenDispute.reason === parsed.reason) {
+      return toMatchResultDisputeDto(existingOpenDispute);
+    }
+    throw new HttpError(
+      409,
+      "An open dispute with a different reason already exists for this match",
+      "STATE_CONFLICT",
+    );
+  }
+
+  return withTransaction(async (tx) => {
+    const dispute = await repo.createMatchResultDispute(
+      {
+        matchId,
+        openedById: actorId,
+        reason: parsed.reason,
+        status: "OPEN",
+      },
+      tx,
+    );
+
+    await repo.updateMatchConsensusWindow(
+      matchId,
+      {
+        status: "DISPUTED",
+        ...(window.dissentingRole ? {} : { dissentingRole: role }),
+      },
+      tx,
+    );
+    await repo.updateMatchStatus(matchId, "DISPUTED", tx);
+
+    return toMatchResultDisputeDto(dispute);
+  });
 }

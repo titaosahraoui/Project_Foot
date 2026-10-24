@@ -58,3 +58,27 @@ matchesRouter.get(
   requireAuth,
   asyncHandler(c.getMatchResultStatusHandler),
 );
+
+matchesRouter.post(
+  "/:id/result-disputes",
+  requireAuth,
+  asyncHandler(c.disputeMatchResultHandler),
+);
+
+matchesRouter.post(
+  "/:id/disputes",
+  requireAuth,
+  asyncHandler(c.disputeMatchResultHandler),
+);
+
+matchesRouter.post(
+  "/:id/dispute",
+  requireAuth,
+  asyncHandler(c.disputeMatchResultHandler),
+);
+
+matchesRouter.post(
+  "/:id/results/dispute",
+  requireAuth,
+  asyncHandler(c.disputeMatchResultHandler),
+);
