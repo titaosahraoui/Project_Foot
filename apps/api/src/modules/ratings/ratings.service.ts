@@ -70,3 +70,91 @@ export async function createInitialTeamRating(
     losses: rating.losses,
   };
 }
+
+// ---------------------------------------------------------------------------
+// Rating History (M12-T02)
+// ---------------------------------------------------------------------------
+
+export function toRatingHistoryEntryDto(h: {
+  id: string;
+  teamId: string;
+  opponentTeamId: string;
+  matchId: string;
+  ratingBefore: number;
+  expectedScore: { toNumber?: () => number } | number | string;
+  actualScore: { toNumber?: () => number } | number | string;
+  ratingChange: number;
+  ratingAfter: number;
+  createdAt: Date | string;
+  opponentTeam?: { id: string; name: string; logoUrl?: string | null } | null;
+  match?: {
+    id: string;
+    result?: {
+      homeScore?: number;
+      awayScore?: number;
+      verificationMethod?: string;
+    } | null;
+  } | null;
+}) {
+  return {
+    id: h.id,
+    teamId: h.teamId,
+    opponentTeamId: h.opponentTeamId,
+    matchId: h.matchId,
+    ratingBefore: h.ratingBefore,
+    expectedScore:
+      typeof h.expectedScore === "number"
+        ? h.expectedScore
+        : typeof (h.expectedScore as any)?.toNumber === "function"
+          ? (h.expectedScore as any).toNumber()
+          : Number(h.expectedScore),
+    actualScore:
+      typeof h.actualScore === "number"
+        ? h.actualScore
+        : typeof (h.actualScore as any)?.toNumber === "function"
+          ? (h.actualScore as any).toNumber()
+          : Number(h.actualScore),
+    ratingChange: h.ratingChange,
+    ratingAfter: h.ratingAfter,
+    createdAt:
+      h.createdAt instanceof Date ? h.createdAt.toISOString() : String(h.createdAt),
+    opponent: h.opponentTeam
+      ? {
+          id: h.opponentTeam.id,
+          name: h.opponentTeam.name,
+          logoUrl: h.opponentTeam.logoUrl ?? null,
+        }
+      : undefined,
+    match: h.match?.result
+      ? {
+          id: h.match.id,
+          homeScore: h.match.result.homeScore,
+          awayScore: h.match.result.awayScore,
+          verificationMethod: h.match.result.verificationMethod,
+        }
+      : undefined,
+  };
+}
+
+export async function getTeamRatingHistory(
+  teamId: string,
+  options?: { page?: number; pageSize?: number },
+  tx?: RepositoryContext,
+) {
+  const page = options?.page ?? 1;
+  const pageSize = options?.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+  const take = pageSize;
+
+  const [items, total] = await Promise.all([
+    repo.findRatingHistoriesByTeamId(teamId, { skip, take }, tx),
+    repo.countRatingHistoriesByTeamId(teamId, tx),
+  ]);
+
+  return {
+    items: items.map(toRatingHistoryEntryDto),
+    total,
+    page,
+    pageSize,
+  };
+}

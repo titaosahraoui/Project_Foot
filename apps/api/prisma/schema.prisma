@@ -208,6 +208,8 @@ model Team {
   lineupSnapshots      MatchLineupSnapshot[]
   reliability          TeamReliability?
   teamOutcomes         BookingTeamOutcome[]
+  ratingHistories      RatingHistory[]       @relation("teamRatingHistories")
+  opponentRatingHistories RatingHistory[]    @relation("opponentRatingHistories")
 
   @@map("teams")
 }
@@ -224,6 +226,28 @@ model TeamRating {
   updatedAt     DateTime @updatedAt
 
   @@map("team_ratings")
+}
+
+model RatingHistory {
+  id             String   @id @default(uuid())
+  teamId         String
+  opponentTeamId String
+  matchId        String
+  ratingBefore   Int
+  expectedScore  Decimal  @db.Decimal(6, 4)
+  actualScore    Decimal  @db.Decimal(6, 4)
+  ratingChange   Int
+  ratingAfter    Int
+  createdAt      DateTime @default(now())
+
+  team         Team  @relation("teamRatingHistories", fields: [teamId], references: [id], onDelete: Cascade)
+  opponentTeam Team  @relation("opponentRatingHistories", fields: [opponentTeamId], references: [id], onDelete: Cascade)
+  match        Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, teamId])
+  @@index([teamId, createdAt])
+  @@index([matchId])
+  @@map("rating_histories")
 }
 
 model TeamLineup {
@@ -607,6 +631,7 @@ model Match {
   resultSubmissions MatchResultSubmission[]
   resultDisputes    MatchResultDispute[]
   consensusWindow   MatchConsensusWindow?
+  ratingHistories   RatingHistory[]
 
   @@index([homeTeamId, status])
   @@index([awayTeamId, status])
