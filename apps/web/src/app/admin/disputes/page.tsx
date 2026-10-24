@@ -127,8 +127,22 @@ export default function AdminDisputesPage() {
             </p>
           </div>
 
-          {/* Filter Toggle */}
-          <div className="flex items-center bg-[#151916] border border-white/10 rounded-lg p-1">
+          {/* Navigation & Filter */}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <div className="flex items-center gap-2">
+              <span className="px-3 py-1.5 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
+                Booking Outcome Disputes
+              </span>
+              <Link
+                href="/admin/match-disputes"
+                className="px-3 py-1.5 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all"
+              >
+                Match Result Disputes
+              </Link>
+            </div>
+
+            {/* Filter Toggle */}
+            <div className="flex items-center bg-[#151916] border border-white/10 rounded-lg p-1">
             <button
               onClick={() => setStatusFilter("OPEN")}
               className={`px-3 py-1.5 rounded-md font-mono text-xs font-bold transition-all ${
@@ -151,6 +165,7 @@ export default function AdminDisputesPage() {
             </button>
           </div>
         </div>
+      </div>
 
         {/* Global Explanatory Banner: Explicit Effect on Reliability */}
         <div className="bg-[#151916] border border-white/10 rounded-xl p-5 space-y-3">

@@ -17,6 +17,7 @@ import type {
   CreateTeamInput,
   DeclineBookingInput,
   DisputeBookingOutcomeInput,
+  DisputeMatchResultInput,
   FormatCode,
   HealthStatus,
   Invitation,
@@ -28,6 +29,8 @@ import type {
   MatchDetail,
   MatchLineupSnapshot,
   MatchLineupsResponse,
+  MatchResultDispute,
+  MatchResultViewerState,
   PaginatedBookings,
   PaginatedMatchChallenges,
   PaginatedMatches,
@@ -43,10 +46,12 @@ import type {
   ReplaceMatchLineupInput,
   ReportBookingOutcomeInput,
   ResolveDisputeInput,
+  ResolveMatchResultDisputeInput,
   ScheduledMatchSummary,
   SetPitchAvailabilityRulesInput,
   SetTeamLineupInput,
   SubmitMatchLineupInput,
+  SubmitMatchResultInput,
   TeamAvailability,
   TeamDetail,
   TeamLineup,
@@ -254,6 +259,23 @@ export interface ApiClient {
   resolveAdminBookingOutcomeDispute(
     disputeId: string,
     input: ResolveDisputeInput,
+  ): Promise<any>;
+
+  // Result Consensus & Verification (Milestone 11)
+  submitMatchResult(
+    matchId: string,
+    input: SubmitMatchResultInput,
+    idempotencyKey?: string,
+  ): Promise<MatchResultViewerState>;
+  getMatchResultStatus(matchId: string): Promise<MatchResultViewerState>;
+  disputeMatchResult(
+    matchId: string,
+    input: DisputeMatchResultInput,
+  ): Promise<MatchResultDispute>;
+  getAdminMatchResultDisputes(status?: string): Promise<any[]>;
+  resolveAdminMatchResultDispute(
+    disputeId: string,
+    input: ResolveMatchResultDisputeInput,
   ): Promise<any>;
 }
 
@@ -649,6 +671,39 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     resolveAdminBookingOutcomeDispute: (disputeId, input) =>
       request<any>(
         `/api/v1/admin/booking-outcome-disputes/${disputeId}/resolve`,
+        {
+          method: "POST",
+          body: json(input),
+        },
+      ),
+
+    // Result Consensus & Verification (Milestone 11)
+    submitMatchResult: (matchId, input, idempotencyKey) => {
+      const headers: Record<string, string> = {};
+      if (idempotencyKey) {
+        headers["Idempotency-Key"] = idempotencyKey;
+        headers["X-Idempotency-Key"] = idempotencyKey;
+      }
+      return request<MatchResultViewerState>(`/api/v1/matches/${matchId}/results`, {
+        method: "POST",
+        headers,
+        body: json(input),
+      });
+    },
+    getMatchResultStatus: (matchId) =>
+      request<MatchResultViewerState>(`/api/v1/matches/${matchId}/results`),
+    disputeMatchResult: (matchId, input) =>
+      request<MatchResultDispute>(`/api/v1/matches/${matchId}/results/dispute`, {
+        method: "POST",
+        body: json(input),
+      }),
+    getAdminMatchResultDisputes: (status) => {
+      const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+      return request<any[]>(`/api/v1/admin/match-result-disputes${qs}`);
+    },
+    resolveAdminMatchResultDispute: (disputeId, input) =>
+      request<any>(
+        `/api/v1/admin/match-result-disputes/${disputeId}/resolve`,
         {
           method: "POST",
           body: json(input),

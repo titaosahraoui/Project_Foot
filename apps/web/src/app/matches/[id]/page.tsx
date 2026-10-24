@@ -12,6 +12,7 @@ import type {
 } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { formatDzd } from "@/lib/format-money";
+import { MatchResultSection } from "@/components/matches/MatchResultSection";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -352,6 +353,9 @@ export default function MatchDetailPage({ params }: PageProps) {
             </div>
           </div>
         </div>
+
+        {/* Three-Party Result Consensus Section */}
+        <MatchResultSection match={match} onUpdated={() => void refetchMatch()} />
 
         {/* Read-Only Lineup & Tactical Section */}
         <div className="layer-1 rounded-2xl p-6 md:p-8 border border-white/5 flex flex-col gap-6">

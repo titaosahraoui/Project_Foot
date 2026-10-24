@@ -318,4 +318,129 @@ describe("ApiClient - Matches methods", () => {
     expect(parsedBody.reason).toBe("Tactical change");
     expect(res.version).toBe(2);
   });
+
+  describe("Match Result Consensus & Verification (Milestone 11)", () => {
+    it("submitMatchResult sends POST with Idempotency-Key and body", async () => {
+      let capturedUrl = "";
+      let capturedInit: RequestInit | undefined;
+
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        capturedUrl = String(url);
+        capturedInit = init;
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ matchId: "m-100", hasViewerSubmitted: true }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.submitMatchResult(
+        "m-100",
+        { homeScore: 3, awayScore: 2 },
+        "idem-submit-123",
+      );
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-100/results");
+      expect(capturedInit?.method).toBe("POST");
+      const headers = new Headers(capturedInit?.headers);
+      expect(headers.get("Idempotency-Key")).toBe("idem-submit-123");
+      expect(headers.get("X-Idempotency-Key")).toBe("idem-submit-123");
+      const parsedBody = JSON.parse(String(capturedInit?.body));
+      expect(parsedBody.homeScore).toBe(3);
+      expect(parsedBody.awayScore).toBe(2);
+      expect(res.matchId).toBe("m-100");
+    });
+
+    it("getMatchResultStatus sends GET to /api/v1/matches/:id/results", async () => {
+      let capturedUrl = "";
+      let capturedInit: RequestInit | undefined;
+
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        capturedUrl = String(url);
+        capturedInit = init;
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ matchId: "m-100", status: "SCHEDULED" }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getMatchResultStatus("m-100");
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-100/results");
+      expect(res.matchId).toBe("m-100");
+    });
+
+    it("disputeMatchResult sends POST to /api/v1/matches/:id/results/dispute", async () => {
+      let capturedUrl = "";
+      let capturedInit: RequestInit | undefined;
+
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        capturedUrl = String(url);
+        capturedInit = init;
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ id: "disp-1", reason: "Score incorrect" }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.disputeMatchResult("m-100", {
+        reason: "Score incorrect",
+      });
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-100/results/dispute");
+      expect(capturedInit?.method).toBe("POST");
+      const parsedBody = JSON.parse(String(capturedInit?.body));
+      expect(parsedBody.reason).toBe("Score incorrect");
+      expect(res.id).toBe("disp-1");
+    });
+
+    it("getAdminMatchResultDisputes sends GET with optional status query", async () => {
+      let capturedUrl = "";
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () => JSON.stringify([{ id: "disp-1", status: "OPEN" }]),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getAdminMatchResultDisputes("OPEN");
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/admin/match-result-disputes?status=OPEN");
+      expect(res.length).toBe(1);
+    });
+
+    it("resolveAdminMatchResultDispute sends POST to /api/v1/admin/match-result-disputes/:id/resolve", async () => {
+      let capturedUrl = "";
+      let capturedInit: RequestInit | undefined;
+
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        capturedUrl = String(url);
+        capturedInit = init;
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ id: "disp-1", status: "RESOLVED" }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.resolveAdminMatchResultDispute("disp-1", {
+        homeScore: 3,
+        awayScore: 2,
+        reason: "Admin verified CCTV",
+      });
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/admin/match-result-disputes/disp-1/resolve");
+      expect(capturedInit?.method).toBe("POST");
+      const parsedBody = JSON.parse(String(capturedInit?.body));
+      expect(parsedBody.homeScore).toBe(3);
+      expect(parsedBody.awayScore).toBe(2);
+      expect(parsedBody.reason).toBe("Admin verified CCTV");
+      expect(res.status).toBe("RESOLVED");
+    });
+  });
 });

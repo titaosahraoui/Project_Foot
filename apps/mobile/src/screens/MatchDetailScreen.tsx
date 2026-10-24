@@ -24,6 +24,7 @@ import type {
 } from "@footconnect/shared";
 import { colors, radii, shadows, spacing } from "@footconnect/ui";
 import { Avatar, Badge, Button, Card, Icon, PlayerCard, Text } from "../components/ui";
+import { MatchResultSection } from "../components/match/MatchResultSection";
 import {
   FORMATION_CONFIGS,
   FormationBoard,
@@ -640,6 +641,9 @@ export function MatchDetailScreen({ route, navigation }: Props) {
             />
           </Card>
         )}
+
+        {/* Three-Party Result Consensus & Score Verification */}
+        <MatchResultSection match={match} onUpdated={() => void refetchMatch()} />
 
         {/* FootConnect Cards & Formation (Lineups Section) */}
         <View style={styles.lineupSection}>
