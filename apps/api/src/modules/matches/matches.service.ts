@@ -29,6 +29,7 @@ import {
   type MatchResultSubmission as MatchResultSubmissionDto,
   type MatchResult as MatchResultDto,
   type MatchResultDispute as MatchResultDisputeDto,
+  type ResolveMatchResultDisputeInput,
   type MatchConsensusWindow,
   type MatchConsensusWindowStatus,
 } from "@footconnect/shared";
@@ -1728,5 +1729,229 @@ export async function disputeMatchResult(
     await repo.updateMatchStatus(matchId, "DISPUTED", tx);
 
     return toMatchResultDisputeDto(dispute);
+  });
+}
+
+export function toMatchResultDisputeDetailedDto(
+  d: repo.MatchResultDisputeWithRelations,
+) {
+  return {
+    id: d.id,
+    matchId: d.matchId,
+    openedById: d.openedById ?? null,
+    reason: d.reason,
+    status: d.status as MatchResultDisputeStatus,
+    resolutionNotes: d.resolutionNotes ?? null,
+    resolvedAt: d.resolvedAt
+      ? d.resolvedAt instanceof Date
+        ? d.resolvedAt.toISOString()
+        : String(d.resolvedAt)
+      : null,
+    resolvedById: d.resolvedById ?? null,
+    resolvedHomeScore: d.resolvedHomeScore ?? null,
+    resolvedAwayScore: d.resolvedAwayScore ?? null,
+    createdAt:
+      d.createdAt instanceof Date
+        ? d.createdAt.toISOString()
+        : String(d.createdAt),
+    updatedAt:
+      d.updatedAt instanceof Date
+        ? d.updatedAt.toISOString()
+        : String(d.updatedAt),
+    openedBy: d.openedBy ?? null,
+    resolvedBy: d.resolvedBy ?? null,
+    match: d.match
+      ? {
+          id: d.match.id,
+          bookingId: d.match.bookingId,
+          startAt:
+            d.match.startAt instanceof Date
+              ? d.match.startAt.toISOString()
+              : String(d.match.startAt),
+          endAt:
+            d.match.endAt instanceof Date
+              ? d.match.endAt.toISOString()
+              : String(d.match.endAt),
+          format: d.match.format,
+          status: d.match.status,
+          homeTeam: d.match.homeTeam,
+          awayTeam: d.match.awayTeam,
+          homeCaptain: d.match.homeCaptain,
+          awayCaptain: d.match.awayCaptain,
+          pitchOwner: d.match.pitchOwner,
+          booking: {
+            id: d.match.booking.id,
+            pitchId: d.match.booking.pitchId,
+            pitch: d.match.booking.pitch,
+            startAt:
+              d.match.booking.startAt instanceof Date
+                ? d.match.booking.startAt.toISOString()
+                : String(d.match.booking.startAt),
+            endAt:
+              d.match.booking.endAt instanceof Date
+                ? d.match.booking.endAt.toISOString()
+                : String(d.match.booking.endAt),
+          },
+          resultSubmissions: d.match.resultSubmissions.map((s) => ({
+            id: s.id,
+            matchId: s.matchId,
+            submitterUserId: s.submitterUserId,
+            role: s.role,
+            homeScore: s.homeScore,
+            awayScore: s.awayScore,
+            submittedAt:
+              s.submittedAt instanceof Date
+                ? s.submittedAt.toISOString()
+                : String(s.submittedAt),
+          })),
+          result: d.match.result
+            ? {
+                id: d.match.result.id,
+                matchId: d.match.result.matchId,
+                homeScore: d.match.result.homeScore,
+                awayScore: d.match.result.awayScore,
+                verificationMethod: d.match.result.verificationMethod,
+                verifiedAt:
+                  d.match.result.verifiedAt instanceof Date
+                    ? d.match.result.verifiedAt.toISOString()
+                    : String(d.match.result.verifiedAt),
+                verifiedById: d.match.result.verifiedById ?? null,
+              }
+            : null,
+          consensusWindow: d.match.consensusWindow
+            ? {
+                id: d.match.consensusWindow.id,
+                matchId: d.match.consensusWindow.matchId,
+                proposedHomeScore: d.match.consensusWindow.proposedHomeScore,
+                proposedAwayScore: d.match.consensusWindow.proposedAwayScore,
+                dissentingRole: d.match.consensusWindow.dissentingRole,
+                opensAt:
+                  d.match.consensusWindow.opensAt instanceof Date
+                    ? d.match.consensusWindow.opensAt.toISOString()
+                    : String(d.match.consensusWindow.opensAt),
+                closesAt:
+                  d.match.consensusWindow.closesAt instanceof Date
+                    ? d.match.consensusWindow.closesAt.toISOString()
+                    : String(d.match.consensusWindow.closesAt),
+                status: d.match.consensusWindow.status,
+              }
+            : null,
+        }
+      : null,
+  };
+}
+
+export async function listMatchResultDisputes(filters?: {
+  status?: MatchResultDisputeStatus;
+}) {
+  const disputes = await repo.findMatchResultDisputes(filters);
+  return disputes.map(toMatchResultDisputeDetailedDto);
+}
+
+export async function resolveMatchResultDispute(
+  resolverId: string,
+  disputeId: string,
+  input: ResolveMatchResultDisputeInput,
+  now: Date = new Date(),
+) {
+  const trimmedReason = input.reason.trim();
+  const existing = await repo.findMatchResultDisputeById(disputeId);
+  if (!existing) {
+    throw new HttpError(404, "Match result dispute not found", "NOT_FOUND");
+  }
+
+  // Idempotency check on already RESOLVED dispute
+  if (existing.status === "RESOLVED") {
+    if (
+      existing.resolvedHomeScore === input.homeScore &&
+      existing.resolvedAwayScore === input.awayScore &&
+      existing.resolutionNotes === trimmedReason
+    ) {
+      return toMatchResultDisputeDetailedDto(existing);
+    }
+    throw new HttpError(
+      409,
+      "Dispute has already been resolved with different score or reason",
+      "STATE_CONFLICT",
+    );
+  }
+
+  return withTransaction(async (tx) => {
+    const fresh = await repo.findMatchResultDisputeById(disputeId, tx);
+    if (!fresh) {
+      throw new HttpError(404, "Match result dispute not found", "NOT_FOUND");
+    }
+
+    if (fresh.status === "RESOLVED") {
+      if (
+        fresh.resolvedHomeScore === input.homeScore &&
+        fresh.resolvedAwayScore === input.awayScore &&
+        fresh.resolutionNotes === trimmedReason
+      ) {
+        return toMatchResultDisputeDetailedDto(fresh);
+      }
+      throw new HttpError(
+        409,
+        "Dispute has already been resolved with different score or reason",
+        "STATE_CONFLICT",
+      );
+    }
+
+    // Gate verification check
+    const gate = await bookingsService.assertBookingOutcomesPermitVerification(
+      fresh.match.bookingId,
+      tx,
+    );
+    if (!gate.permitted) {
+      throw new HttpError(
+        409,
+        gate.reason ?? "Booking outcomes do not permit match verification",
+        "STATE_CONFLICT",
+      );
+    }
+
+    // 1. Update dispute with audit fields
+    const updatedDispute = await repo.updateMatchResultDisputeResolution(
+      {
+        disputeId,
+        resolverId,
+        homeScore: input.homeScore,
+        awayScore: input.awayScore,
+        reason: trimmedReason,
+        resolvedAt: now,
+      },
+      tx,
+    );
+
+    // 2. Create MatchResult with ADMIN_RESOLVED
+    if (!fresh.match.result) {
+      await repo.createMatchResult(
+        {
+          matchId: fresh.matchId,
+          homeScore: input.homeScore,
+          awayScore: input.awayScore,
+          verificationMethod: "ADMIN_RESOLVED",
+          verifiedAt: now,
+          verifiedById: resolverId,
+        },
+        tx,
+      );
+    } else {
+      if (
+        fresh.match.result.homeScore !== input.homeScore ||
+        fresh.match.result.awayScore !== input.awayScore
+      ) {
+        throw new HttpError(
+          409,
+          "Match already has a conflicting result verified",
+          "STATE_CONFLICT",
+        );
+      }
+    }
+
+    // 3. Set Match status to VERIFIED
+    await repo.updateMatchStatus(fresh.matchId, "VERIFIED", tx);
+
+    return toMatchResultDisputeDetailedDto(updatedDispute);
   });
 }

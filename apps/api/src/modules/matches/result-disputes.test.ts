@@ -420,4 +420,228 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
       );
     });
   });
+
+  describe("Admin match result dispute resolution (M11-T06)", () => {
+    const disputeId = "dispute-admin-1";
+    const resolverId = "admin-user-1";
+    const now = new Date("2026-11-22T10:00:00.000Z");
+
+    function buildMockDisputeWithRelations(
+      overrides: Partial<repo.MatchResultDisputeWithRelations> = {},
+    ): repo.MatchResultDisputeWithRelations {
+      return {
+        id: disputeId,
+        matchId,
+        openedById: homeCaptainId,
+        reason: "Original dispute reason: score was 3-2",
+        status: "OPEN",
+        resolutionNotes: null,
+        resolvedAt: null,
+        resolvedById: null,
+        resolvedHomeScore: null,
+        resolvedAwayScore: null,
+        createdAt: new Date("2026-11-20T21:00:00.000Z"),
+        updatedAt: new Date("2026-11-20T21:00:00.000Z"),
+        openedBy: { id: homeCaptainId, displayName: "Home Cap", email: "home@example.com" },
+        resolvedBy: null,
+        match: {
+          id: matchId,
+          bookingId: "booking-111",
+          homeTeamId: "team-home",
+          awayTeamId: "team-away",
+          pitchOwnerId,
+          homeCaptainId,
+          awayCaptainId,
+          startAt: new Date("2026-11-20T18:00:00.000Z"),
+          endAt: new Date("2026-11-20T19:30:00.000Z"),
+          format: "FIVE_A_SIDE",
+          status: "DISPUTED",
+          createdAt: new Date("2026-11-20T12:00:00.000Z"),
+          updatedAt: new Date("2026-11-20T21:00:00.000Z"),
+          homeTeam: { id: "team-home", name: "Home FC", logoUrl: null },
+          awayTeam: { id: "team-away", name: "Away FC", logoUrl: null },
+          homeCaptain: { id: homeCaptainId, displayName: "Home Cap", email: "home@example.com" },
+          awayCaptain: { id: awayCaptainId, displayName: "Away Cap", email: "away@example.com" },
+          pitchOwner: { id: pitchOwnerId, displayName: "Pitch Owner", email: "owner@example.com" },
+          booking: {
+            id: "booking-111",
+            pitchId: "pitch-1",
+            pitch: { id: "pitch-1", name: "Pitch 1", address: "123 Rd", city: "Algiers" },
+            startAt: new Date("2026-11-20T18:00:00.000Z"),
+            endAt: new Date("2026-11-20T19:30:00.000Z"),
+          },
+          resultSubmissions: [],
+          result: null,
+          consensusWindow: null,
+        } as any,
+        ...overrides,
+      };
+    }
+
+    it("throws 404 when dispute is not found", async () => {
+      vi.spyOn(repo, "findMatchResultDisputeById").mockResolvedValue(null);
+
+      await expect(
+        service.resolveMatchResultDispute(resolverId, "non-existent", {
+          homeScore: 3,
+          awayScore: 2,
+          reason: "Resolution notes",
+        }),
+      ).rejects.toThrow(HttpError);
+    });
+
+    it("returns existing dispute on identical resolution (idempotent retry)", async () => {
+      const resolvedDispute = buildMockDisputeWithRelations({
+        status: "RESOLVED",
+        resolvedHomeScore: 3,
+        resolvedAwayScore: 2,
+        resolutionNotes: "Admin verified score",
+        resolvedAt: now,
+        resolvedById: resolverId,
+      });
+      vi.spyOn(repo, "findMatchResultDisputeById").mockResolvedValue(resolvedDispute);
+
+      const result = await service.resolveMatchResultDispute(
+        resolverId,
+        disputeId,
+        {
+          homeScore: 3,
+          awayScore: 2,
+          reason: "Admin verified score",
+        },
+        now,
+      );
+
+      expect(result.status).toBe("RESOLVED");
+      expect(result.resolvedHomeScore).toBe(3);
+      expect(result.resolvedAwayScore).toBe(2);
+      expect(result.resolutionNotes).toBe("Admin verified score");
+    });
+
+    it("throws 409 STATE_CONFLICT on changed second resolution", async () => {
+      const resolvedDispute = buildMockDisputeWithRelations({
+        status: "RESOLVED",
+        resolvedHomeScore: 3,
+        resolvedAwayScore: 2,
+        resolutionNotes: "Admin verified score",
+        resolvedAt: now,
+        resolvedById: resolverId,
+      });
+      vi.spyOn(repo, "findMatchResultDisputeById").mockResolvedValue(resolvedDispute);
+
+      await expect(
+        service.resolveMatchResultDispute(
+          resolverId,
+          disputeId,
+          {
+            homeScore: 4, // Changed score
+            awayScore: 2,
+            reason: "Admin verified score",
+          },
+          now,
+        ),
+      ).rejects.toThrow(new HttpError(409, "Dispute has already been resolved with different score or reason", "STATE_CONFLICT"));
+    });
+
+    it("throws 409 STATE_CONFLICT when booking-outcome gate does not permit verification", async () => {
+      const openDispute = buildMockDisputeWithRelations();
+      vi.spyOn(repo, "findMatchResultDisputeById").mockResolvedValue(openDispute);
+      vi.spyOn(bookingsService, "assertBookingOutcomesPermitVerification").mockResolvedValue({
+        permitted: false,
+        status: "OUTCOME_CONFLICT",
+        reason: "Booking outcome indicates NO_SHOW",
+      });
+
+      await expect(
+        service.resolveMatchResultDispute(
+          resolverId,
+          disputeId,
+          {
+            homeScore: 3,
+            awayScore: 2,
+            reason: "Attempting resolution with conflicting outcome",
+          },
+          now,
+        ),
+      ).rejects.toThrow(new HttpError(409, "Booking outcome indicates NO_SHOW", "STATE_CONFLICT"));
+    });
+
+    it("resolves dispute, creates ADMIN_RESOLVED MatchResult, and sets match VERIFIED when gate permits", async () => {
+      const openDispute = buildMockDisputeWithRelations();
+      const resolvedDispute = buildMockDisputeWithRelations({
+        status: "RESOLVED",
+        resolvedHomeScore: 3,
+        resolvedAwayScore: 2,
+        resolutionNotes: "Footage review confirms 3-2",
+        resolvedAt: now,
+        resolvedById: resolverId,
+      });
+
+      vi.spyOn(repo, "findMatchResultDisputeById").mockResolvedValue(openDispute);
+      vi.spyOn(bookingsService, "assertBookingOutcomesPermitVerification").mockResolvedValue({
+        permitted: true,
+        status: "PERMITTED",
+      });
+      vi.spyOn(repo, "updateMatchResultDisputeResolution").mockResolvedValue(resolvedDispute);
+      vi.spyOn(repo, "createMatchResult").mockResolvedValue({ id: "res-admin" } as any);
+      vi.spyOn(repo, "updateMatchStatus").mockResolvedValue({} as any);
+
+      const result = await service.resolveMatchResultDispute(
+        resolverId,
+        disputeId,
+        {
+          homeScore: 3,
+          awayScore: 2,
+          reason: "Footage review confirms 3-2",
+        },
+        now,
+      );
+
+      expect(result.status).toBe("RESOLVED");
+      expect(result.resolvedHomeScore).toBe(3);
+      expect(result.resolvedAwayScore).toBe(2);
+      expect(result.resolvedById).toBe(resolverId);
+      expect(result.reason).toBe(openDispute.reason); // Preserves original reason!
+
+      expect(repo.updateMatchResultDisputeResolution).toHaveBeenCalledWith(
+        {
+          disputeId,
+          resolverId,
+          homeScore: 3,
+          awayScore: 2,
+          reason: "Footage review confirms 3-2",
+          resolvedAt: now,
+        },
+        expect.anything(),
+      );
+      expect(repo.createMatchResult).toHaveBeenCalledWith(
+        {
+          matchId,
+          homeScore: 3,
+          awayScore: 2,
+          verificationMethod: "ADMIN_RESOLVED",
+          verifiedAt: now,
+          verifiedById: resolverId,
+        },
+        expect.anything(),
+      );
+      expect(repo.updateMatchStatus).toHaveBeenCalledWith(
+        matchId,
+        "VERIFIED",
+        expect.anything(),
+      );
+    });
+
+    it("lists match result disputes and formats detailed DTOs", async () => {
+      const dispute1 = buildMockDisputeWithRelations({ id: "disp-1" });
+      const dispute2 = buildMockDisputeWithRelations({ id: "disp-2", status: "RESOLVED" });
+      vi.spyOn(repo, "findMatchResultDisputes").mockResolvedValue([dispute1, dispute2]);
+
+      const list = await service.listMatchResultDisputes({ status: "OPEN" });
+      expect(repo.findMatchResultDisputes).toHaveBeenCalledWith({ status: "OPEN" });
+      expect(list.length).toBe(2);
+      expect(list[0]?.id).toBe("disp-1");
+      expect(list[1]?.id).toBe("disp-2");
+    });
+  });
 });

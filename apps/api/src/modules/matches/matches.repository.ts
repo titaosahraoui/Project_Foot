@@ -495,6 +495,134 @@ export async function findOpenMatchResultDispute(
   });
 }
 
+export const matchResultDisputeInclude = {
+  openedBy: {
+    select: {
+      id: true,
+      displayName: true,
+      email: true,
+    },
+  },
+  resolvedBy: {
+    select: {
+      id: true,
+      displayName: true,
+      email: true,
+    },
+  },
+  match: {
+    include: {
+      homeTeam: {
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+        },
+      },
+      awayTeam: {
+        select: {
+          id: true,
+          name: true,
+          logoUrl: true,
+        },
+      },
+      homeCaptain: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
+      awayCaptain: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
+      pitchOwner: {
+        select: {
+          id: true,
+          displayName: true,
+          email: true,
+        },
+      },
+      booking: {
+        include: {
+          pitch: {
+            select: {
+              id: true,
+              name: true,
+              address: true,
+              city: true,
+            },
+          },
+        },
+      },
+      resultSubmissions: {
+        orderBy: { submittedAt: "asc" },
+      },
+      result: true,
+      consensusWindow: true,
+    },
+  },
+} satisfies Prisma.MatchResultDisputeInclude;
+
+export type MatchResultDisputeWithRelations =
+  Prisma.MatchResultDisputeGetPayload<{
+    include: typeof matchResultDisputeInclude;
+  }>;
+
+export function findMatchResultDisputes(
+  filters?: { status?: MatchResultDisputeStatus },
+  db: RepositoryContext = prisma,
+): Promise<MatchResultDisputeWithRelations[]> {
+  const where: Prisma.MatchResultDisputeWhereInput = {};
+  if (filters?.status) {
+    where.status = filters.status;
+  }
+  return db.matchResultDispute.findMany({
+    where,
+    include: matchResultDisputeInclude,
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+export function findMatchResultDisputeById(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<MatchResultDisputeWithRelations | null> {
+  return db.matchResultDispute.findUnique({
+    where: { id },
+    include: matchResultDisputeInclude,
+  });
+}
+
+export async function updateMatchResultDisputeResolution(
+  data: {
+    disputeId: string;
+    resolverId: string;
+    homeScore: number;
+    awayScore: number;
+    reason: string;
+    resolvedAt: Date;
+  },
+  db: RepositoryContext = prisma,
+): Promise<MatchResultDisputeWithRelations> {
+  return db.matchResultDispute.update({
+    where: { id: data.disputeId },
+    data: {
+      status: "RESOLVED",
+      resolvedById: data.resolverId,
+      resolvedAt: data.resolvedAt,
+      resolvedHomeScore: data.homeScore,
+      resolvedAwayScore: data.awayScore,
+      resolutionNotes: data.reason,
+    },
+    include: matchResultDisputeInclude,
+  });
+}
+
 export interface CreateMatchConsensusWindowData {
   matchId: string;
   proposedHomeScore: number;
