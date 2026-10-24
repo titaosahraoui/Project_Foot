@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyVerifiedResultInputSchema,
   leaderboardEntrySchema,
   leaderboardQuerySchema,
   paginatedLeaderboardSchema,
@@ -81,5 +82,31 @@ describe("rating schemas (M12-T02)", () => {
     expect(q.page).toBe(1);
     expect(q.pageSize).toBe(20);
     expect(q.area).toBe("algiers");
+  });
+
+  it("validates applyVerifiedResultInputSchema", () => {
+    const input = {
+      matchId: "d0eebc99-9c0b-4ef8-bb6d-6bb9bd380a44",
+      homeTeamId: "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11",
+      awayTeamId: "c0eebc99-9c0b-4ef8-bb6d-6bb9bd380a33",
+      homeScore: 2,
+      awayScore: 1,
+      verificationMethod: "UNANIMOUS",
+    };
+    expect(applyVerifiedResultInputSchema.parse(input)).toEqual(input);
+
+    expect(() =>
+      applyVerifiedResultInputSchema.parse({
+        ...input,
+        homeScore: -1,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      applyVerifiedResultInputSchema.parse({
+        ...input,
+        verificationMethod: "INVALID_METHOD",
+      }),
+    ).toThrow();
   });
 });

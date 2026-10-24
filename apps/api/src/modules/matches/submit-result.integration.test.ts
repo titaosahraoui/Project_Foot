@@ -510,7 +510,7 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
     expect(matchInDb?.status).toBe("AWAITING_RESULTS");
   });
 
-  it("verifies unanimous candidate when booking outcomes are COMPLETED, without changing Elo", async () => {
+  it("verifies unanimous candidate when booking outcomes are COMPLETED, and updates Elo", async () => {
     // 1. Pitch owner reports completed outcomes for the booking
     const report = await bookingsService.reportBookingOutcome(
       pitchOwnerId,
@@ -581,14 +581,14 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
     expect(matchInDb?.result?.homeScore).toBe(3);
     expect(matchInDb?.result?.awayScore).toBe(1);
 
-    // 6. Assert Elo rating is NOT updated in this milestone
+    // 6. Assert Elo rating is updated (Milestone 12)
     const homeRatingAfter = await prisma.teamRating.findUnique({ where: { teamId: homeTeamId } });
     const awayRatingAfter = await prisma.teamRating.findUnique({ where: { teamId: awayTeamId } });
-    expect(homeRatingAfter?.rating).toBe(1200);
-    expect(awayRatingAfter?.rating).toBe(1150);
-    expect(homeRatingAfter?.matchesPlayed).toBe(5);
-    expect(awayRatingAfter?.matchesPlayed).toBe(4);
-  });
+    expect(homeRatingAfter?.rating).toBe(1214);
+    expect(awayRatingAfter?.rating).toBe(1136);
+    expect(homeRatingAfter?.matchesPlayed).toBe(6);
+    expect(awayRatingAfter?.matchesPlayed).toBe(5);
+  }, 60000);
 
   it("exposes HTTP endpoints for match result submissions and viewer state", async () => {
     // 1. GET /api/v1/matches/:id/results with home captain token

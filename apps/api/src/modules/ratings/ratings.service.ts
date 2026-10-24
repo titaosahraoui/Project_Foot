@@ -1,5 +1,12 @@
-import type { TeamCompetitiveSummary } from "@footconnect/shared";
-import type { RepositoryContext } from "../../lib/transaction";
+import { Prisma } from "@prisma/client";
+import {
+  applyVerifiedResultInputSchema,
+  type ApplyVerifiedResultInput,
+  type TeamCompetitiveSummary,
+} from "@footconnect/shared";
+import { withTransaction, type RepositoryContext } from "../../lib/transaction";
+import { HttpError } from "../../middleware/error-handler";
+import { calculateEloDelta } from "./elo";
 import * as repo from "./ratings.repository";
 
 export async function getTeamRating(
@@ -157,4 +164,138 @@ export async function getTeamRatingHistory(
     page,
     pageSize,
   };
+}
+
+// ---------------------------------------------------------------------------
+// Apply Verified Result (M12-T03)
+// ---------------------------------------------------------------------------
+
+export async function applyVerifiedResult(
+  input: ApplyVerifiedResultInput,
+  tx?: RepositoryContext,
+) {
+  const parsed = applyVerifiedResultInputSchema.parse(input);
+
+  if (parsed.homeTeamId === parsed.awayTeamId) {
+    throw new HttpError(400, "Home and away teams must be distinct", "VALIDATION_ERROR");
+  }
+
+  const execute = async (currentTx: RepositoryContext) => {
+    // 1. Fast-path idempotency check: if histories already exist for this match, return them unchanged.
+    const preCheck = await repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+    if (preCheck.length >= 2) {
+      return preCheck;
+    }
+
+    // 2. Lock both TeamRating rows in deterministic team-ID order to prevent deadlocks
+    const sortedTeamIds = [parsed.homeTeamId, parsed.awayTeamId].sort();
+    const lockedFirst = await repo.lockTeamRating(sortedTeamIds[0]!, currentTx);
+    const lockedSecond = await repo.lockTeamRating(sortedTeamIds[1]!, currentTx);
+
+    // 3. Double-check after acquiring locks in case a concurrent transaction finished
+    const doubleCheck = await repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+    if (doubleCheck.length >= 2) {
+      return doubleCheck;
+    }
+
+    // Map locked rows to home and away teams
+    const homeLocked = sortedTeamIds[0] === parsed.homeTeamId ? lockedFirst : lockedSecond;
+    const awayLocked = sortedTeamIds[1] === parsed.awayTeamId ? lockedSecond : lockedFirst;
+
+    // 4. Calculate from both pre-match ratings
+    const homeRatingBefore = homeLocked.rating;
+    const awayRatingBefore = awayLocked.rating;
+
+    const elo = calculateEloDelta(
+      homeRatingBefore,
+      awayRatingBefore,
+      parsed.homeScore,
+      parsed.awayScore,
+    );
+
+    // 5. Update rating and matchesPlayed/wins/draws/losses
+    let homeWins = homeLocked.wins;
+    let homeDraws = homeLocked.draws;
+    let homeLosses = homeLocked.losses;
+    let awayWins = awayLocked.wins;
+    let awayDraws = awayLocked.draws;
+    let awayLosses = awayLocked.losses;
+
+    if (parsed.homeScore > parsed.awayScore) {
+      homeWins += 1;
+      awayLosses += 1;
+    } else if (parsed.homeScore === parsed.awayScore) {
+      homeDraws += 1;
+      awayDraws += 1;
+    } else {
+      homeLosses += 1;
+      awayWins += 1;
+    }
+
+    await repo.updateTeamCompetitiveRecord(
+      parsed.homeTeamId,
+      {
+        rating: elo.home.after,
+        matchesPlayed: homeLocked.matchesPlayed + 1,
+        wins: homeWins,
+        draws: homeDraws,
+        losses: homeLosses,
+      },
+      currentTx,
+    );
+
+    await repo.updateTeamCompetitiveRecord(
+      parsed.awayTeamId,
+      {
+        rating: elo.away.after,
+        matchesPlayed: awayLocked.matchesPlayed + 1,
+        wins: awayWins,
+        draws: awayDraws,
+        losses: awayLosses,
+      },
+      currentTx,
+    );
+
+    // 6. Insert two RatingHistory rows
+    const now = new Date();
+    const homeHistoryData: repo.CreateRatingHistoryData = {
+      teamId: parsed.homeTeamId,
+      opponentTeamId: parsed.awayTeamId,
+      matchId: parsed.matchId,
+      ratingBefore: elo.home.before,
+      expectedScore: new Prisma.Decimal(elo.home.expected.toFixed(4)),
+      actualScore: new Prisma.Decimal(elo.home.actual.toFixed(4)),
+      ratingChange: elo.home.delta,
+      ratingAfter: elo.home.after,
+      createdAt: now,
+    };
+
+    const awayHistoryData: repo.CreateRatingHistoryData = {
+      teamId: parsed.awayTeamId,
+      opponentTeamId: parsed.homeTeamId,
+      matchId: parsed.matchId,
+      ratingBefore: elo.away.before,
+      expectedScore: new Prisma.Decimal(elo.away.expected.toFixed(4)),
+      actualScore: new Prisma.Decimal(elo.away.actual.toFixed(4)),
+      ratingChange: elo.away.delta,
+      ratingAfter: elo.away.after,
+      createdAt: now,
+    };
+
+    try {
+      await repo.createRatingHistories([homeHistoryData, awayHistoryData], currentTx);
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+      }
+      throw err;
+    }
+
+    return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+  };
+
+  if (tx) {
+    return execute(tx);
+  }
+  return withTransaction(execute);
 }

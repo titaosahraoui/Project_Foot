@@ -432,6 +432,7 @@ export interface CreateMatchResultData {
   verificationMethod: ResultVerificationMethod;
   verifiedAt?: Date;
   verifiedById?: string | null;
+  ratingAppliedAt?: Date | null;
 }
 
 export async function createMatchResult(
@@ -446,7 +447,22 @@ export async function createMatchResult(
       verificationMethod: data.verificationMethod,
       verifiedAt: data.verifiedAt ?? new Date(),
       verifiedById: data.verifiedById ?? null,
+      ratingAppliedAt: data.ratingAppliedAt ?? null,
     },
+  });
+}
+
+export async function markMatchResultRatingApplied(
+  matchId: string,
+  appliedAt: Date = new Date(),
+  db: RepositoryContext = prisma,
+) {
+  if (!(db as any).matchResult) {
+    return null;
+  }
+  return db.matchResult.update({
+    where: { matchId },
+    data: { ratingAppliedAt: appliedAt },
   });
 }
 

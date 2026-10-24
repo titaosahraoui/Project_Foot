@@ -749,6 +749,7 @@ model MatchResult {
   verificationMethod ResultVerificationMethod
   verifiedAt         DateTime                 @default(now())
   verifiedById       String?
+  ratingAppliedAt    DateTime?
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
@@ -757,6 +758,7 @@ model MatchResult {
 
   @@index([verificationMethod])
   @@index([verifiedById])
+  @@index([ratingAppliedAt])
   @@map("match_results")
 }
 

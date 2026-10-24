@@ -39,6 +39,7 @@ import {
   storeIdempotentResult,
 } from "../../lib/idempotency";
 import * as bookingsService from "../bookings/bookings.service";
+import * as ratingsService from "../ratings/ratings.service";
 import { evaluateConsensus } from "./result-consensus";
 import { prisma } from "../../lib/prisma";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
@@ -854,6 +855,12 @@ export function toMatchResultDto(
         ? r.verifiedAt.toISOString()
         : String(r.verifiedAt),
     verifiedById: r.verifiedById ?? null,
+    ratingAppliedAt:
+      (r as any).ratingAppliedAt instanceof Date
+        ? (r as any).ratingAppliedAt.toISOString()
+        : (r as any).ratingAppliedAt
+          ? String((r as any).ratingAppliedAt)
+          : null,
   };
 }
 
@@ -1179,6 +1186,18 @@ export async function submitResult(
             tx,
           );
         }
+        await ratingsService.applyVerifiedResult(
+          {
+            matchId,
+            homeTeamId: match.homeTeamId,
+            awayTeamId: match.awayTeamId,
+            homeScore: consensus.score.homeScore,
+            awayScore: consensus.score.awayScore,
+            verificationMethod: "UNANIMOUS",
+          },
+          tx,
+        );
+        await repo.markMatchResultRatingApplied(matchId, now, tx);
       } else if (gate.status === "OUTCOME_CONFLICT") {
         const dispute = await ensureSystemDispute(
           matchId,
@@ -1387,6 +1406,18 @@ export async function processResultDeadlines(
           );
         }
         await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
+        await ratingsService.applyVerifiedResult(
+          {
+            matchId: match.id,
+            homeTeamId: match.homeTeamId,
+            awayTeamId: match.awayTeamId,
+            homeScore: consensus.score.homeScore,
+            awayScore: consensus.score.awayScore,
+            verificationMethod: "CAPTAINS_AGREED",
+          },
+          currentTx,
+        );
+        await repo.markMatchResultRatingApplied(match.id, now, currentTx);
         return { processed: true, outcomeType: "CAPTAINS_AGREED" };
       } else if (gate.status === "OUTCOME_CONFLICT") {
         await ensureSystemDispute(
@@ -1452,6 +1483,18 @@ export async function processResultDeadlines(
           );
         }
         await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
+        await ratingsService.applyVerifiedResult(
+          {
+            matchId: match.id,
+            homeTeamId: match.homeTeamId,
+            awayTeamId: match.awayTeamId,
+            homeScore: consensus.score.homeScore,
+            awayScore: consensus.score.awayScore,
+            verificationMethod: "UNANIMOUS",
+          },
+          currentTx,
+        );
+        await repo.markMatchResultRatingApplied(match.id, now, currentTx);
         return { processed: true, outcomeType: "VERIFIED_UNANIMOUS" };
       } else if (gate.status === "OUTCOME_CONFLICT") {
         await ensureSystemDispute(
@@ -1583,6 +1626,18 @@ export async function finalizeConsensusWindows(
 
     await repo.updateMatchConsensusWindow(match.id, { status: "VERIFIED" }, currentTx);
     await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
+    await ratingsService.applyVerifiedResult(
+      {
+        matchId: match.id,
+        homeTeamId: match.homeTeamId,
+        awayTeamId: match.awayTeamId,
+        homeScore: currentWindow.proposedHomeScore,
+        awayScore: currentWindow.proposedAwayScore,
+        verificationMethod: "MAJORITY",
+      },
+      currentTx,
+    );
+    await repo.markMatchResultRatingApplied(match.id, now, currentTx);
     return true;
   };
 
@@ -1952,6 +2007,94 @@ export async function resolveMatchResultDispute(
     // 3. Set Match status to VERIFIED
     await repo.updateMatchStatus(fresh.matchId, "VERIFIED", tx);
 
+    // 4. Apply ratings atomically and mark rating applied on MatchResult
+    await ratingsService.applyVerifiedResult(
+      {
+        matchId: fresh.matchId,
+        homeTeamId: fresh.match.homeTeamId,
+        awayTeamId: fresh.match.awayTeamId,
+        homeScore: input.homeScore,
+        awayScore: input.awayScore,
+        verificationMethod: "ADMIN_RESOLVED",
+      },
+      tx,
+    );
+    await repo.markMatchResultRatingApplied(fresh.matchId, now, tx);
+
     return toMatchResultDisputeDetailedDto(updatedDispute);
   });
+}
+
+// ---------------------------------------------------------------------------
+// Apply Match Result Ratings (M12-T03)
+// ---------------------------------------------------------------------------
+
+export async function applyMatchResultRatings(
+  matchId: string,
+  externalTx?: RepositoryContext,
+) {
+  const execute = async (tx: RepositoryContext) => {
+    const match = await repo.findMatchWithConsensus(matchId, tx);
+    if (!match) {
+      throw new HttpError(404, "Match not found", "NOT_FOUND");
+    }
+
+    if (match.status === "CANCELLED") {
+      throw new HttpError(
+        409,
+        "Cannot apply ratings for a cancelled match",
+        "STATE_CONFLICT",
+      );
+    }
+
+    if (match.status !== "VERIFIED") {
+      throw new HttpError(
+        409,
+        `Cannot apply ratings for unverified match (current status: ${match.status})`,
+        "STATE_CONFLICT",
+      );
+    }
+
+    // Booking outcome gate check (no-show check)
+    const gate = await bookingsService.assertBookingOutcomesPermitVerification(
+      match.bookingId,
+      tx,
+    );
+    if (!gate.permitted) {
+      throw new HttpError(
+        409,
+        `Cannot apply ratings: booking outcome not permitted (${gate.reason})`,
+        "STATE_CONFLICT",
+      );
+    }
+
+    if (!match.result) {
+      throw new HttpError(
+        409,
+        "Cannot apply ratings: match does not have a verified result",
+        "STATE_CONFLICT",
+      );
+    }
+
+    const histories = await ratingsService.applyVerifiedResult(
+      {
+        matchId: match.id,
+        homeTeamId: match.homeTeamId,
+        awayTeamId: match.awayTeamId,
+        homeScore: match.result.homeScore,
+        awayScore: match.result.awayScore,
+        verificationMethod: match.result.verificationMethod,
+      },
+      tx,
+    );
+
+    await repo.markMatchResultRatingApplied(match.id, new Date(), tx);
+
+    return histories;
+  };
+
+  if (externalTx) {
+    return execute(externalTx);
+  }
+  return withTransaction(execute);
 }

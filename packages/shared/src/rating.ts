@@ -107,3 +107,24 @@ export const paginatedLeaderboardSchema = z.object({
   pageSize: z.number().int().positive(),
 });
 export type PaginatedLeaderboard = z.infer<typeof paginatedLeaderboardSchema>;
+
+// ---------------------------------------------------------------------------
+// Apply Verified Result Input Schema (M12-T03)
+// ---------------------------------------------------------------------------
+
+export const applyVerifiedResultInputSchema = z.object({
+  matchId: z.string().min(1),
+  homeTeamId: z.string().min(1),
+  awayTeamId: z.string().min(1),
+  homeScore: z.number().int().min(0),
+  awayScore: z.number().int().min(0),
+  verificationMethod: z.enum([
+    "UNANIMOUS",
+    "MAJORITY",
+    "CAPTAINS_AGREED",
+    "ADMIN_RESOLVED",
+  ]),
+});
+export type ApplyVerifiedResultInput = z.infer<
+  typeof applyVerifiedResultInputSchema
+>;

@@ -347,6 +347,10 @@ export const matchResultSchema = z.object({
   verificationMethod: resultVerificationMethodSchema,
   verifiedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
   verifiedById: z.string().uuid().nullable().optional(),
+  ratingAppliedAt: z
+    .union([z.string().datetime({ offset: true }), z.date()])
+    .nullable()
+    .optional(),
 });
 export type MatchResult = z.infer<typeof matchResultSchema>;
 
