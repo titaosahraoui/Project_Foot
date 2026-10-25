@@ -833,3 +833,18 @@ model Notification {
   @@index([recipientUserId, createdAt])
   @@map("notifications")
 }
+
+model NotificationOutbox {
+  eventKey      String    @id @db.VarChar(255)
+  eventType     String    @db.VarChar(100)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  processedAt   DateTime?
+  attemptCount  Int       @default(0)
+  lastError     String?   @db.VarChar(1000)
+  nextAttemptAt DateTime  @default(now())
+
+  @@index([processedAt, nextAttemptAt])
+  @@index([occurredAt])
+  @@map("notification_outbox")
+}

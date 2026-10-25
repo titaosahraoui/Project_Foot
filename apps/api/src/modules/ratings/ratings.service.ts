@@ -14,6 +14,8 @@ import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { logger } from "../../lib/logger";
 import * as bookingsService from "../bookings/bookings.service";
+import * as notificationsService from "../notifications/notifications.service";
+import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import { calculateEloDelta } from "./elo";
 import * as repo from "./ratings.repository";
 
@@ -364,6 +366,18 @@ export async function applyVerifiedResult(
 
     try {
       await repo.createRatingHistories([homeHistoryData, awayHistoryData], currentTx);
+      await notificationsService.recordOutboxEvent(
+        `elo:applied:${parsed.matchId}`,
+        "elo.applied",
+        {
+          matchId: parsed.matchId,
+          homeTeamId: parsed.homeTeamId,
+          awayTeamId: parsed.awayTeamId,
+          homeRatingChange: elo.home.delta,
+          awayRatingChange: elo.away.delta,
+        },
+        currentTx,
+      );
     } catch (err: any) {
       if (err?.code === "P2002") {
         return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
@@ -374,10 +388,9 @@ export async function applyVerifiedResult(
     return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
   };
 
-  if (tx) {
-    return execute(tx);
-  }
-  return withTransaction(execute);
+  const result = tx ? await execute(tx) : await withTransaction(execute);
+  await tryEnqueueLifecycleJob("notification-delivery", `elo:applied:${parsed.matchId}`, new Date().toISOString());
+  return result;
 }
 
 // ---------------------------------------------------------------------------

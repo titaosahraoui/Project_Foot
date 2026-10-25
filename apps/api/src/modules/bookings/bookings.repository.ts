@@ -374,6 +374,33 @@ export function updateBooking(
   });
 }
 
+export function findDueBookings(
+  now: Date,
+  db: RepositoryContext = prisma,
+): Promise<
+  Array<{
+    id: string;
+    pitchId: string;
+    organizerUserId: string;
+    challengerTeamId: string;
+    opponentTeamId: string;
+  }>
+> {
+  return db.booking.findMany({
+    where: {
+      status: "PENDING_OWNER_CONFIRMATION",
+      ownerResponseDeadline: { lte: now },
+    },
+    select: {
+      id: true,
+      pitchId: true,
+      organizerUserId: true,
+      challengerTeamId: true,
+      opponentTeamId: true,
+    },
+  });
+}
+
 export async function expireDueBookings(
   now: Date = new Date(),
   db: RepositoryContext = prisma,

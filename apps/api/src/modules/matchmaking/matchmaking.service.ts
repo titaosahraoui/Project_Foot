@@ -43,6 +43,7 @@ import { HttpError } from "../../middleware/error-handler";
 import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as bookingsService from "../bookings/bookings.service";
+import * as notificationsService from "../notifications/notifications.service";
 import {
   assertCanCancelAvailability,
   assertNoOpenOverlap,
@@ -946,6 +947,25 @@ export async function createChallenge(
       client,
     );
 
+    const opponentCaptainId = opponentTeam.members.find(
+      (m) => m.teamRole === "CAPTAIN" || m.role === "CAPTAIN",
+    )?.userId;
+    if (opponentCaptainId) {
+      await notificationsService.recordOutboxEvent(
+        `challenge:received:${created.id}`,
+        "challenge.received",
+        {
+          challengeId: created.id,
+          challengerTeamId: challengerAvail.teamId,
+          challengerTeamName: challengerTeam.name,
+          opponentTeamId: opponentAvail.teamId,
+          opponentCaptainId,
+          organizerUserId: actorId,
+        },
+        client,
+      );
+    }
+
     const challengeResponse = toMatchChallengeResponse(created);
 
     await storeIdempotentResult(
@@ -969,6 +989,7 @@ export async function createChallenge(
   try {
     const result = tx ? await execute(tx) : await withTransaction(execute);
     await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.responseDeadline);
+    await tryEnqueueLifecycleJob("notification-delivery", `challenge:received:${result.id}`, new Date().toISOString());
     return result;
   } catch (err: unknown) {
     if (err instanceof HttpError) {
@@ -1137,6 +1158,18 @@ export async function acceptChallenge(
       client,
     );
 
+    await notificationsService.recordOutboxEvent(
+      `challenge:accepted:${updatedChallenge.id}`,
+      "challenge.accepted",
+      {
+        challengeId: updatedChallenge.id,
+        challengerTeamId: updatedChallenge.challengerTeamId,
+        opponentTeamId: updatedChallenge.opponentTeamId,
+        organizerUserId: updatedChallenge.organizerUserId,
+      },
+      client,
+    );
+
     return toMatchChallengeResponse(updatedChallenge);
   };
 
@@ -1144,6 +1177,7 @@ export async function acceptChallenge(
   if (result.bookingDeadline) {
     await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.bookingDeadline);
   }
+  await tryEnqueueLifecycleJob("notification-delivery", `challenge:accepted:${result.id}`, new Date().toISOString());
   return result;
 }
 
@@ -1218,13 +1252,23 @@ export async function declineChallenge(
     if (!updated) {
       throw new HttpError(409, "Challenge was updated by another request", "CONFLICT");
     }
+    await notificationsService.recordOutboxEvent(
+      `challenge:declined:${updated.id}`,
+      "challenge.declined",
+      {
+        challengeId: updated.id,
+        challengerTeamId: updated.challengerTeamId,
+        opponentTeamId: updated.opponentTeamId,
+        organizerUserId: updated.organizerUserId,
+      },
+      client,
+    );
     return toMatchChallengeResponse(updated);
   };
 
-  if (tx) {
-    return await execute(tx);
-  }
-  return await withTransaction(execute);
+  const result = tx ? await execute(tx) : await withTransaction(execute);
+  await tryEnqueueLifecycleJob("notification-delivery", `challenge:declined:${result.id}`, new Date().toISOString());
+  return result;
 }
 
 /**
@@ -1319,13 +1363,24 @@ export async function cancelChallenge(
     if (!updated) {
       throw new HttpError(409, "Challenge was updated by another request", "CONFLICT");
     }
+
+    await notificationsService.recordOutboxEvent(
+      `challenge:cancelled:${updated.id}`,
+      "challenge.cancelled",
+      {
+        challengeId: updated.id,
+        challengerTeamId: updated.challengerTeamId,
+        opponentTeamId: updated.opponentTeamId,
+      },
+      client,
+    );
+
     return toMatchChallengeResponse(updated);
   };
 
-  if (tx) {
-    return await execute(tx);
-  }
-  return await withTransaction(execute);
+  const result = tx ? await execute(tx) : await withTransaction(execute);
+  await tryEnqueueLifecycleJob("notification-delivery", `challenge:cancelled:${result.id}`, new Date().toISOString());
+  return result;
 }
 
 /**
@@ -1336,7 +1391,26 @@ export async function expireDueChallenges(
   now: Date = new Date(),
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
-  return repo.expireDueChallenges(now, tx);
+  const execute = async (client?: RepositoryContext) => {
+    const due = await repo.findDueChallenges(now, client);
+    const result = await repo.expireDueChallenges(now, client);
+    for (const c of (Array.isArray(due) ? due : [])) {
+      await notificationsService.recordOutboxEvent(
+        `challenge:expired:${c.id}`,
+        "challenge.expired",
+        {
+          challengeId: c.id,
+          challengerCaptainId: c.organizerUserId,
+          challengerTeamId: c.challengerTeamId,
+          opponentTeamId: c.opponentTeamId,
+        },
+        client,
+      );
+    }
+    return result;
+  };
+
+  return execute(tx);
 }
 
 export function computeChallengeAvailableActions(

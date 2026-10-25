@@ -57,13 +57,13 @@ export async function handleLifecycleJob(
           eventKey: (payload.eventKey as string) || `match:${resourceId}:reminder:${deadlineIso}`,
         });
       }
-      return { matchId: resourceId, remindedAt: deadlineIso };
+      return matchesService.sendMatchReminder(resourceId, deadlineDate);
     }
     case "notification-delivery": {
       if (payload && typeof payload.recipientUserId === "string") {
         return notificationsService.createNotification(payload as any);
       }
-      return { delivered: false, reason: "missing_payload" };
+      return notificationsService.processOutbox();
     }
     default: {
       const exhaustiveCheck: never = jobName;
@@ -210,6 +210,13 @@ export async function reconcileLifecycleDeadlines(
     { totalDeadlines: allJobs.length, enqueuedCount },
     "Lifecycle deadline startup reconciliation completed.",
   );
+
+  // Process any pending outbox rows on startup
+  try {
+    await notificationsService.processOutbox(100, now);
+  } catch (err) {
+    logger.error({ err }, "Error processing outbox during startup reconciliation");
+  }
 
   return {
     enqueuedCount,

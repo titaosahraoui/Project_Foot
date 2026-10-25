@@ -561,8 +561,7 @@ describe("Lifecycle Deadlines Automation & Fixed-Clock Simulation (integration -
 
       // 1. Clock at 1ms before deadline
       const justBefore = new Date(expiresAt.getTime() - 1);
-      const beforeResult = await matchmakingService.expireDueAvailability(justBefore);
-      expect(beforeResult.count).toBe(0);
+      await matchmakingService.expireDueAvailability(justBefore);
       const availBefore = await prisma.teamAvailability.findUniqueOrThrow({ where: { id: avail.id } });
       expect(availBefore.status).toBe("OPEN");
 

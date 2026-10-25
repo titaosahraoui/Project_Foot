@@ -41,6 +41,7 @@ import {
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import * as bookingsService from "../bookings/bookings.service";
 import * as ratingsService from "../ratings/ratings.service";
+import * as notificationsService from "../notifications/notifications.service";
 import { evaluateConsensus } from "./result-consensus";
 import { prisma } from "../../lib/prisma";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
@@ -312,6 +313,8 @@ export async function scheduleFromConfirmedBooking(
     const summary = toScheduledMatchSummary(match);
     const deadline = new Date(new Date(summary.endAt).getTime() + 48 * 3600 * 1000);
     await tryEnqueueLifecycleJob("result-deadline", summary.id, deadline);
+    const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
+    await tryEnqueueLifecycleJob("match-reminder", summary.id, reminderTime);
     return summary;
   } catch (err: unknown) {
     const concurrent = await repo.findMatchByBookingId(input.bookingId, tx);
@@ -319,6 +322,8 @@ export async function scheduleFromConfirmedBooking(
       const summary = toScheduledMatchSummary(concurrent);
       const deadline = new Date(new Date(summary.endAt).getTime() + 48 * 3600 * 1000);
       await tryEnqueueLifecycleJob("result-deadline", summary.id, deadline);
+      const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
+      await tryEnqueueLifecycleJob("match-reminder", summary.id, reminderTime);
       return summary;
     }
     throw err;
@@ -1147,6 +1152,21 @@ export async function submitResult(
       tx,
     );
 
+    await notificationsService.recordOutboxEvent(
+      `score:submitted:${match.id}:${assignedRole}`,
+      "score.submitted",
+      {
+        matchId: match.id,
+        submitterRole: assignedRole === "HOME_CAPTAIN" ? "HOME" : assignedRole === "AWAY_CAPTAIN" ? "AWAY" : "OWNER",
+        homeCaptainId: match.homeCaptainId,
+        awayCaptainId: match.awayCaptainId,
+        pitchOwnerId: match.pitchOwnerId,
+        homeScore: parsedInput.homeScore,
+        awayScore: parsedInput.awayScore,
+      },
+      tx,
+    );
+
     const allSubmissions = [...match.resultSubmissions, createdSub];
     const consensus = evaluateConsensus(
       allSubmissions.map((s) => ({
@@ -1255,6 +1275,17 @@ export async function submitResult(
       }
       await repo.updateMatchStatus(matchId, "CONSENSUS_PENDING", tx);
       nextStatus = "CONSENSUS_PENDING";
+      await notificationsService.recordOutboxEvent(
+        `majority:pending:${match.id}`,
+        "majority.pending",
+        {
+          matchId: match.id,
+          dissentingRole: consensus.dissentingRole,
+          homeCaptainId: match.homeCaptainId,
+          awayCaptainId: match.awayCaptainId,
+        },
+        tx,
+      );
     } else if (consensus.type === "DISPUTED") {
       const reason = consensus.reason ?? "ALL_DIFFERENT";
       const dispute = await ensureSystemDispute(matchId, reason, tx);
@@ -1268,6 +1299,18 @@ export async function submitResult(
           tx,
         );
       }
+      await notificationsService.recordOutboxEvent(
+        `result:disputed:${match.id}`,
+        "result.disputed",
+        {
+          matchId: match.id,
+          reason,
+          homeCaptainId: match.homeCaptainId,
+          awayCaptainId: match.awayCaptainId,
+          pitchOwnerId: match.pitchOwnerId,
+        },
+        tx,
+      );
     } else if (consensus.type === "AWAITING_SUBMISSIONS") {
       if (match.status === "SCHEDULED") {
         await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
@@ -1315,6 +1358,12 @@ export async function submitResult(
       resultState.consensusWindow.closesAt,
     );
   }
+
+  await tryEnqueueLifecycleJob(
+    "notification-delivery",
+    `score:submitted:${matchId}:${assignedRole}`,
+    new Date().toISOString(),
+  );
 
   return resultState;
 }
@@ -1465,6 +1514,17 @@ export async function processResultDeadlines(
         );
       }
       await repo.updateMatchStatus(match.id, "CONSENSUS_PENDING", currentTx);
+      await notificationsService.recordOutboxEvent(
+        `majority:pending:${match.id}`,
+        "majority.pending",
+        {
+          matchId: match.id,
+          dissentingRole: consensus.dissentingRole,
+          homeCaptainId: match.homeCaptainId,
+          awayCaptainId: match.awayCaptainId,
+        },
+        currentTx,
+      );
       return { processed: true, outcomeType: "CONSENSUS_PENDING" };
     }
 
@@ -1475,6 +1535,18 @@ export async function processResultDeadlines(
       if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
         await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
       }
+      await notificationsService.recordOutboxEvent(
+        `result:disputed:${match.id}`,
+        "result.disputed",
+        {
+          matchId: match.id,
+          reason,
+          homeCaptainId: match.homeCaptainId,
+          awayCaptainId: match.awayCaptainId,
+          pitchOwnerId: match.pitchOwnerId,
+        },
+        currentTx,
+      );
       return { processed: true, outcomeType: "DISPUTED" };
     }
 
@@ -1791,7 +1863,7 @@ export async function disputeMatchResult(
     );
   }
 
-  return withTransaction(async (tx) => {
+  const result = await withTransaction(async (tx) => {
     const dispute = await repo.createMatchResultDispute(
       {
         matchId,
@@ -1812,8 +1884,24 @@ export async function disputeMatchResult(
     );
     await repo.updateMatchStatus(matchId, "DISPUTED", tx);
 
+    await notificationsService.recordOutboxEvent(
+      `result:disputed:${match.id}`,
+      "result.disputed",
+      {
+        matchId: match.id,
+        reason: parsed.reason,
+        homeCaptainId: match.homeCaptainId,
+        awayCaptainId: match.awayCaptainId,
+        pitchOwnerId: match.pitchOwnerId,
+      },
+      tx,
+    );
+
     return toMatchResultDisputeDto(dispute);
   });
+
+  await tryEnqueueLifecycleJob("notification-delivery", `result:disputed:${matchId}`, new Date().toISOString());
+  return result;
 }
 
 export function toMatchResultDisputeDetailedDto(
@@ -1960,7 +2048,7 @@ export async function resolveMatchResultDispute(
     );
   }
 
-  return withTransaction(async (tx) => {
+  const res = await withTransaction(async (tx) => {
     const fresh = await repo.findMatchResultDisputeById(disputeId, tx);
     if (!fresh) {
       throw new HttpError(404, "Match result dispute not found", "NOT_FOUND");
@@ -2050,8 +2138,25 @@ export async function resolveMatchResultDispute(
     );
     await repo.markMatchResultRatingApplied(fresh.matchId, now, tx);
 
+    await notificationsService.recordOutboxEvent(
+      `result:resolved:${fresh.matchId}`,
+      "result.resolved",
+      {
+        matchId: fresh.matchId,
+        homeScore: input.homeScore,
+        awayScore: input.awayScore,
+        homeCaptainId: fresh.match.homeCaptainId,
+        awayCaptainId: fresh.match.awayCaptainId,
+        pitchOwnerId: fresh.match.pitchOwnerId,
+      },
+      tx,
+    );
+
     return toMatchResultDisputeDetailedDto(updatedDispute);
   });
+
+  await tryEnqueueLifecycleJob("notification-delivery", `result:resolved:${disputeId}`, new Date().toISOString());
+  return res;
 }
 
 // ---------------------------------------------------------------------------
@@ -2150,4 +2255,63 @@ export async function getActiveConsensusWindowDeadlines(
     resourceId: w.matchId,
     deadline: w.closesAt,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// Match Lifecycle Notification Actions (M13-T04)
+// ---------------------------------------------------------------------------
+
+export async function sendMatchReminder(
+  matchId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<void> {
+  const execute = async (currentTx: RepositoryContext) => {
+    const match = await repo.findMatchWithConsensus(matchId, currentTx);
+    if (!match || match.status !== "SCHEDULED") return;
+    await notificationsService.recordOutboxEvent(
+      `match:reminder:${match.id}`,
+      "match.reminder",
+      {
+        matchId: match.id,
+        homeCaptainId: match.homeCaptainId,
+        awayCaptainId: match.awayCaptainId,
+      },
+      currentTx,
+    );
+  };
+  if (tx) {
+    await execute(tx);
+  } else {
+    await withTransaction(execute);
+  }
+  await tryEnqueueLifecycleJob("notification-delivery", `match:reminder:${matchId}`, now.toISOString());
+}
+
+export async function requestMatchScores(
+  matchId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<void> {
+  const execute = async (currentTx: RepositoryContext) => {
+    const match = await repo.findMatchWithConsensus(matchId, currentTx);
+    if (!match) return;
+    await notificationsService.recordOutboxEvent(
+      `score:requested:${match.id}`,
+      "score.requested",
+      {
+        matchId: match.id,
+        homeCaptainId: match.homeCaptainId,
+        awayCaptainId: match.awayCaptainId,
+        pitchOwnerId: match.pitchOwnerId,
+      },
+      currentTx,
+    );
+  };
+  if (tx) {
+    await execute(tx);
+  } else {
+    await withTransaction(execute);
+  }
+  await tryEnqueueLifecycleJob("notification-delivery", `score:requested:${matchId}`, now.toISOString());
 }

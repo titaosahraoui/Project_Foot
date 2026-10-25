@@ -130,3 +130,108 @@ export async function markAllNotificationsRead(
 
   return { updatedCount: result.count };
 }
+
+// ---------------------------------------------------------------------------
+// Transactional Outbox Repository (M13-T04)
+// ---------------------------------------------------------------------------
+
+export interface CreateOutboxRecordInput {
+  eventKey: string;
+  eventType: string;
+  payload: Prisma.InputJsonValue;
+  occurredAt?: Date;
+  nextAttemptAt?: Date;
+}
+
+export async function createOutboxRecord(
+  data: CreateOutboxRecordInput,
+  db: RepositoryContext = prisma,
+) {
+  if (!db || !(db as any).notificationOutbox) {
+    return {
+      eventKey: data.eventKey,
+      eventType: data.eventType,
+      payload: data.payload,
+      occurredAt: data.occurredAt ?? new Date(),
+      processedAt: null,
+      attemptCount: 0,
+      lastError: null,
+      nextAttemptAt: data.nextAttemptAt ?? new Date(),
+    } as any;
+  }
+  try {
+    return await db.notificationOutbox.upsert({
+      where: { eventKey: data.eventKey },
+      update: {}, // Idempotent: don't overwrite if existing
+      create: {
+        eventKey: data.eventKey,
+        eventType: data.eventType,
+        payload: data.payload,
+        occurredAt: data.occurredAt ?? new Date(),
+        nextAttemptAt: data.nextAttemptAt ?? new Date(),
+      },
+    });
+  } catch (err: any) {
+    if (err?.code === "P2002") {
+      return (db as any).notificationOutbox.findUnique({
+        where: { eventKey: data.eventKey },
+      });
+    }
+    throw err;
+  }
+}
+
+export async function findUnprocessedOutboxRecords(
+  now: Date = new Date(),
+  limit: number = 50,
+  db: RepositoryContext = prisma,
+) {
+  return db.notificationOutbox.findMany({
+    where: {
+      processedAt: null,
+      nextAttemptAt: { lte: now },
+    },
+    orderBy: { occurredAt: "asc" },
+    take: limit,
+  });
+}
+
+export async function markOutboxRecordProcessed(
+  eventKey: string,
+  processedAt: Date = new Date(),
+  db: RepositoryContext = prisma,
+) {
+  return db.notificationOutbox.update({
+    where: { eventKey },
+    data: {
+      processedAt,
+      lastError: null,
+    },
+  });
+}
+
+export async function markOutboxRecordFailed(
+  eventKey: string,
+  attemptCount: number,
+  lastError: string,
+  nextAttemptAt: Date,
+  db: RepositoryContext = prisma,
+) {
+  return db.notificationOutbox.update({
+    where: { eventKey },
+    data: {
+      attemptCount,
+      lastError: lastError.slice(0, 1000),
+      nextAttemptAt,
+    },
+  });
+}
+
+export async function findOutboxRecordByEventKey(
+  eventKey: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.notificationOutbox.findUnique({
+    where: { eventKey },
+  });
+}

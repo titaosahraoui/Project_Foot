@@ -33,6 +33,7 @@ import * as matchesService from "../matches/matches.service";
 import * as matchmakingService from "../matchmaking/matchmaking.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
+import * as notificationsService from "../notifications/notifications.service";
 import { haversineKm } from "../matchmaking/recommendation-score";
 import { assertBookingCompatible } from "./booking-compatibility";
 import * as repo from "./bookings.repository";
@@ -420,6 +421,21 @@ export async function createBooking(
         client,
       );
 
+      await notificationsService.recordOutboxEvent(
+        `booking:requested:${created.id}`,
+        "booking.requested",
+        {
+          bookingId: created.id,
+          pitchId: pitch.id,
+          pitchOwnerId: pitch.ownerId,
+          pitchName: pitch.name,
+          challengerCaptainId: actorId,
+          challengerTeamId: challenge.challengerTeamId,
+          opponentTeamId: challenge.opponentTeamId,
+        },
+        client,
+      );
+
       const bookingDto = toBookingDto(created);
 
       if (key) {
@@ -488,6 +504,11 @@ export async function createBooking(
       "booking-expiry",
       result.id,
       result.ownerResponseDeadline,
+    );
+    await tryEnqueueLifecycleJob(
+      "notification-delivery",
+      `booking:requested:${result.id}`,
+      new Date().toISOString(),
     );
   }
 
@@ -633,7 +654,7 @@ export async function confirmBooking(
     );
   }
 
-  return withTransaction(async (tx) => {
+  const result = await withTransaction(async (tx) => {
     const fresh = await repo.findBookingById(bookingId, tx);
     if (!fresh) {
       throw new HttpError(404, "Booking not found", "NOT_FOUND");
@@ -679,9 +700,30 @@ export async function confirmBooking(
       tx,
     );
 
+    await notificationsService.recordOutboxEvent(
+      `booking:confirmed:${fresh.id}`,
+      "booking.confirmed",
+      {
+        bookingId: fresh.id,
+        pitchId: fresh.pitchId,
+        pitchName: fresh.pitch.name,
+        challengerCaptainId: fresh.organizerUserId,
+        challengerTeamId: fresh.challengerTeamId,
+        opponentTeamId: fresh.opponentTeamId,
+      },
+      tx,
+    );
+
     const reloaded = await repo.findBookingById(bookingId, tx);
     return toBookingDto(reloaded ?? updated);
   });
+
+  await tryEnqueueLifecycleJob(
+    "notification-delivery",
+    `booking:confirmed:${bookingId}`,
+    new Date().toISOString(),
+  );
+  return result;
 }
 
 /**
@@ -733,7 +775,7 @@ export async function declineBooking(
     );
   }
 
-  return withTransaction(async (tx) => {
+  const result = await withTransaction(async (tx) => {
     const fresh = await repo.findBookingById(bookingId, tx);
     if (!fresh) {
       throw new HttpError(404, "Booking not found", "NOT_FOUND");
@@ -766,9 +808,30 @@ export async function declineBooking(
       tx,
     );
 
+    await notificationsService.recordOutboxEvent(
+      `booking:declined:${fresh.id}`,
+      "booking.declined",
+      {
+        bookingId: fresh.id,
+        pitchId: fresh.pitchId,
+        pitchName: fresh.pitch.name,
+        challengerCaptainId: fresh.organizerUserId,
+        challengerTeamId: fresh.challengerTeamId,
+        opponentTeamId: fresh.opponentTeamId,
+      },
+      tx,
+    );
+
     const reloaded = await repo.findBookingById(bookingId, tx);
     return toBookingDto(reloaded ?? updated);
   });
+
+  await tryEnqueueLifecycleJob(
+    "notification-delivery",
+    `booking:declined:${bookingId}`,
+    new Date().toISOString(),
+  );
+  return result;
 }
 
 /**
@@ -851,6 +914,22 @@ export async function cancelBooking(
           responsibleTeamId: fresh.challengerTeamId,
           cancellationReason: input?.reason ?? null,
           isLateCancellation: isLate,
+        },
+        tx,
+      );
+
+      await notificationsService.recordOutboxEvent(
+        `booking:cancelled:${fresh.id}`,
+        "booking.cancelled",
+        {
+          bookingId: fresh.id,
+          pitchId: fresh.pitchId,
+          pitchName: fresh.pitch.name,
+          cancelledByRole: "TEAM",
+          pitchOwnerId: fresh.pitch.ownerId,
+          challengerCaptainId: fresh.organizerUserId,
+          challengerTeamId: fresh.challengerTeamId,
+          opponentTeamId: fresh.opponentTeamId,
         },
         tx,
       );
@@ -949,6 +1028,22 @@ export async function cancelBooking(
       // Cancel the match in the same transaction
       await matchesService.cancelMatchByBookingId(bookingId, tx);
 
+      await notificationsService.recordOutboxEvent(
+        `booking:cancelled:${fresh.id}`,
+        "booking.cancelled",
+        {
+          bookingId: fresh.id,
+          pitchId: fresh.pitchId,
+          pitchName: fresh.pitch.name,
+          cancelledByRole: targetStatus === "CANCELLED_BY_OWNER" ? "OWNER" : "TEAM",
+          pitchOwnerId: fresh.pitch.ownerId,
+          challengerCaptainId: fresh.organizerUserId,
+          challengerTeamId: fresh.challengerTeamId,
+          opponentTeamId: fresh.opponentTeamId,
+        },
+        tx,
+      );
+
       const reloaded = await repo.findBookingById(bookingId, tx);
       return toBookingDto(reloaded ?? updated);
     });
@@ -968,7 +1063,27 @@ export async function expireDueBookings(
   now: Date = new Date(),
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
-  return repo.expireDueBookings(now, tx);
+  const execute = async (client?: RepositoryContext) => {
+    const due = await repo.findDueBookings(now, client);
+    const result = await repo.expireDueBookings(now, client);
+    for (const b of (Array.isArray(due) ? due : [])) {
+      await notificationsService.recordOutboxEvent(
+        `booking:expired:${b.id}`,
+        "booking.expired",
+        {
+          bookingId: b.id,
+          pitchId: b.pitchId,
+          challengerCaptainId: b.organizerUserId,
+          challengerTeamId: b.challengerTeamId,
+          opponentTeamId: b.opponentTeamId,
+        },
+        client,
+      );
+    }
+    return result;
+  };
+
+  return execute(tx);
 }
 
 export function toBookingOutcomeReportDto(
@@ -1223,6 +1338,24 @@ export async function reportBookingOutcome(
       tx,
     );
 
+    if (created.teamOutcomes) {
+      for (const to of created.teamOutcomes) {
+        await notificationsService.recordOutboxEvent(
+          `outcome:reported:${to.id}`,
+          "outcome.reported",
+          {
+            outcomeId: to.id,
+            bookingId: booking.id,
+            teamId: to.teamId,
+            pitchOwnerId: ownerId,
+            challengerTeamId: booking.challengerTeamId,
+            opponentTeamId: booking.opponentTeamId,
+          },
+          tx,
+        );
+      }
+    }
+
     return toBookingOutcomeReportDto(created);
   });
 
@@ -1433,6 +1566,18 @@ export async function acceptTeamOutcome(
 
     await recomputeTeamReliability(fresh.teamId, tx);
 
+    await notificationsService.recordOutboxEvent(
+      `outcome:accepted:${teamOutcomeId}`,
+      "outcome.accepted",
+      {
+        outcomeId: teamOutcomeId,
+        bookingId: fresh.bookingId,
+        pitchOwnerId: fresh.report?.ownerId ?? null,
+        teamId: fresh.teamId,
+      },
+      tx,
+    );
+
     return toBookingTeamOutcomeDto(updated);
   });
 }
@@ -1538,6 +1683,19 @@ export async function disputeTeamOutcome(
       tx,
     );
 
+    await notificationsService.recordOutboxEvent(
+      `outcome:disputed:${teamOutcomeId}`,
+      "outcome.disputed",
+      {
+        outcomeId: teamOutcomeId,
+        bookingId: fresh.bookingId,
+        pitchOwnerId: fresh.report?.ownerId ?? null,
+        captainId,
+        teamId: fresh.teamId,
+      },
+      tx,
+    );
+
     // Dispute creates one immutable dispute and does not change reliability
     return toBookingTeamOutcomeDto(updated);
   });
@@ -1565,6 +1723,18 @@ export async function finalizeDueTeamOutcomes(
       await recomputeTeamReliability(teamId, tx);
     }
 
+    for (const o of dueOutcomes) {
+      await notificationsService.recordOutboxEvent(
+        `outcome:accepted:${o.id}`,
+        "outcome.accepted",
+        {
+          outcomeId: o.id,
+          teamId: o.teamId,
+        },
+        tx,
+      );
+    }
+
     return { finalizedCount: dueOutcomes.length };
   }
 
@@ -1585,6 +1755,18 @@ export async function finalizeDueTeamOutcomes(
     await withTransaction(async (teamTx) => {
       await repo.markTeamOutcomesAccepted(outcomeIds, now, teamTx);
       await recomputeTeamReliability(teamId, teamTx);
+
+      for (const oId of outcomeIds) {
+        await notificationsService.recordOutboxEvent(
+          `outcome:accepted:${oId}`,
+          "outcome.accepted",
+          {
+            outcomeId: oId,
+            teamId,
+          },
+          teamTx,
+        );
+      }
     });
     finalizedCount += outcomeIds.length;
   }

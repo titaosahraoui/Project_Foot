@@ -344,6 +344,38 @@ export function expireOtherPendingChallenges(
   });
 }
 
+export function findDueChallenges(
+  now: Date,
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; challengerTeamId: string; opponentTeamId: string; organizerUserId: string }>> {
+  return db.matchChallenge.findMany({
+    where: {
+      OR: [
+        {
+          status: "PENDING",
+          OR: [
+            { responseDeadline: { lte: now } },
+            { startAt: { lte: now } },
+          ],
+        },
+        {
+          status: "ACCEPTED",
+          OR: [
+            { bookingDeadline: { lte: now } },
+            { startAt: { lte: now } },
+          ],
+        },
+      ],
+    },
+    select: {
+      id: true,
+      challengerTeamId: true,
+      opponentTeamId: true,
+      organizerUserId: true,
+    },
+  });
+}
+
 export function expireDueChallenges(
   now: Date,
   db: RepositoryContext = prisma,
