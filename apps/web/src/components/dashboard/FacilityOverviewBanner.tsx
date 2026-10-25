@@ -98,13 +98,13 @@ export function FacilityOverviewBanner({
         <div className="flex items-center gap-3">
           <Link
             href={`/pitches/${pitch.id}/availability`}
-            className="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white border border-white/10 font-headline text-xs font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+            className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white border border-white/10 font-headline text-xs font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             Availability Rules
           </Link>
           <Link
             href={`/pitches/${pitch.id}`}
-            className="px-4 py-2 rounded-lg bg-[#c3f400] text-[#161e00] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+            className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#c3f400] text-[#161e00] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             Manage Pitch
           </Link>
@@ -144,7 +144,7 @@ export function FacilityOverviewBanner({
         <div className="flex items-center gap-3">
           <Link
             href="/pitches/new"
-            className="px-4 py-2 rounded-lg bg-[#c3f400] text-[#161e00] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+            className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-[#c3f400] text-[#161e00] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             + Add Another Pitch
           </Link>
@@ -157,7 +157,7 @@ export function FacilityOverviewBanner({
         <button
           type="button"
           onClick={() => onSelectPitch(null)}
-          className={`px-3 py-1.5 rounded-md text-xs font-semibold font-headline transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+          className={`min-h-[44px] px-4 py-2 rounded-md text-xs font-semibold font-headline transition-all inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
             selectedPitchId === null
               ? "bg-[#c3f400] text-[#161e00] shadow-[0_0_8px_rgba(195,244,0,0.3)]"
               : "bg-white/5 text-[#c4c9ac] hover:text-white hover:bg-white/10"
@@ -172,7 +172,7 @@ export function FacilityOverviewBanner({
             key={p.id}
             type="button"
             onClick={() => onSelectPitch(p.id)}
-            className={`px-3 py-1.5 rounded-md text-xs font-semibold font-headline transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+            className={`min-h-[44px] px-4 py-2 rounded-md text-xs font-semibold font-headline transition-all inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
               selectedPitchId === p.id
                 ? "bg-[#c3f400] text-[#161e00] shadow-[0_0_8px_rgba(195,244,0,0.3)]"
                 : "bg-white/5 text-[#c4c9ac] hover:text-white hover:bg-white/10"

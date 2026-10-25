@@ -101,7 +101,7 @@ export function AdminQueuesCard() {
           <div className="flex items-center justify-between pt-2 border-t border-white/5">
             <Link
               href="/admin/disputes"
-              className="px-4 py-2 rounded-md bg-[#c3f400] text-[#161e00] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-md bg-[#c3f400] text-[#161e00] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
             >
               Open Booking Dispute Queue →
             </Link>
@@ -109,7 +109,7 @@ export function AdminQueuesCard() {
               <button
                 type="button"
                 onClick={() => void refetchOutcomes()}
-                className="text-[11px] text-[#ffb4ab] underline"
+                className="min-h-[44px] px-3 py-1.5 text-xs text-[#ffb4ab] underline hover:text-white inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb4ab] rounded"
               >
                 Retry
               </button>
@@ -131,7 +131,7 @@ export function AdminQueuesCard() {
                     : "bg-white/5 text-[#8e9379]"
                 }`}
               >
-                {loadingMatches ? "Loading…" : `${matchCount} Open`}
+                {loadingMatches ? "Loading." : `${matchCount} Open`}
               </span>
             </div>
             <h3 className="font-headline text-lg font-bold text-white mt-2">
@@ -145,7 +145,7 @@ export function AdminQueuesCard() {
           <div className="flex items-center justify-between pt-2 border-t border-white/5">
             <Link
               href="/admin/match-disputes"
-              className="px-4 py-2 rounded-md bg-[#ffb200] text-[#1f1400] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#ffc233] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
+              className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-md bg-[#ffb200] text-[#1f1400] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#ffc233] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
             >
               Open Match Dispute Queue →
             </Link>
@@ -153,7 +153,7 @@ export function AdminQueuesCard() {
               <button
                 type="button"
                 onClick={() => void refetchMatches()}
-                className="text-[11px] text-[#ffb4ab] underline"
+                className="min-h-[44px] px-3 py-1.5 text-xs text-[#ffb4ab] underline hover:text-white inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200] rounded"
               >
                 Retry
               </button>

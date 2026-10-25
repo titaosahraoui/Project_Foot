@@ -10,7 +10,7 @@ import { useAuth } from "@/lib/auth-context";
 export default function PitchesPage() {
   const { user, loading: authLoading } = useAuth();
 
-  const { data: pitches, isLoading, error } = useQuery<Pitch[]>({
+  const { data: pitches, isLoading, error, refetch } = useQuery<Pitch[]>({
     queryKey: ["my-pitches"],
     queryFn: () => api.getMyPitches(),
     enabled: !!user,
@@ -18,29 +18,29 @@ export default function PitchesPage() {
 
   if (authLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center p-12 text-gray-400">
-        Loading session...
-      </div>
+      <main id="main-content" className="flex flex-1 items-center justify-center p-12 text-gray-400" aria-busy="true">
+        <span>Loading session.</span>
+      </main>
     );
   }
 
   if (!user) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-12 text-center">
-        <h1 className="text-2xl font-bold">Pitch Owner Dashboard</h1>
-        <p className="text-gray-400">Please sign in to manage your pitches.</p>
+      <main id="main-content" className="flex flex-1 flex-col items-center justify-center gap-4 p-12 text-center min-h-[60vh]">
+        <h1 className="text-2xl font-bold text-white">Pitch Owner Dashboard</h1>
+        <p className="text-gray-400 text-sm">Please sign in to manage your stadium pitches and availability.</p>
         <Link
           href="/login"
-          className="rounded-lg bg-emerald-600 px-6 py-2.5 font-medium text-white shadow-md hover:bg-emerald-500 transition-colors"
+          className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-emerald-600 px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-white shadow-md hover:bg-emerald-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           Sign In
         </Link>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="mx-auto max-w-6xl p-6 md:p-8 space-y-8">
+    <main id="main-content" className="mx-auto max-w-6xl p-6 md:p-8 space-y-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-6">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-zinc-900 dark:text-zinc-100">
@@ -52,14 +52,14 @@ export default function PitchesPage() {
         </div>
         <Link
           href="/pitches/new"
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-emerald-500 transition-all hover:scale-[1.02]"
+          className="min-h-[44px] inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg hover:bg-emerald-500 transition-all hover:scale-[1.02] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           + Add New Pitch
         </Link>
       </div>
 
       {isLoading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" aria-busy="true" aria-label="Loading pitches">
           {[1, 2, 3].map((i) => (
             <div
               key={i}
@@ -68,21 +68,28 @@ export default function PitchesPage() {
           ))}
         </div>
       ) : error ? (
-        <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-center text-red-500">
-          Failed to load pitches. Please try again.
+        <div role="alert" aria-live="polite" className="rounded-xl border border-red-500/20 bg-red-500/10 p-6 text-center text-red-500 space-y-3">
+          <p className="text-sm font-semibold">Failed to load pitches. Please try again.</p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="min-h-[44px] px-4 py-2 bg-red-600 hover:bg-red-500 text-white rounded-lg text-xs font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white inline-flex items-center justify-center"
+          >
+            Retry Request
+          </button>
         </div>
       ) : !pitches || pitches.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-zinc-300 dark:border-zinc-800 p-12 text-center">
-          <div className="text-4xl mb-3">🏟️</div>
-          <h3 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
-            No pitches registered yet
-          </h3>
+          <div className="text-4xl mb-3" aria-hidden="true">🏟️</div>
+          <h2 className="text-lg font-semibold text-zinc-900 dark:text-zinc-100">
+            No Pitches Registered Yet
+          </h2>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm mb-6">
             Get started by adding your first football pitch facility to host teams and matches.
           </p>
           <Link
             href="/pitches/new"
-            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-emerald-500 transition-all"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow hover:bg-emerald-500 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             Create Your First Pitch
           </Link>
@@ -106,20 +113,20 @@ export default function PitchesPage() {
                         : "bg-zinc-500/10 text-zinc-500 border border-zinc-500/20"
                     }`}
                   >
-                    {pitch.isActive ? "Active" : "Inactive"}
+                    {pitch.isActive ? "[ACTIVE] Open" : "[INACTIVE] Closed"}
                   </span>
                 </div>
 
                 <p className="text-xs font-medium text-zinc-500 dark:text-zinc-400 mb-4 flex items-center gap-1">
-                  📍 {pitch.address}, {pitch.city}
+                  <span aria-hidden="true">📍</span> {pitch.address}, {pitch.city}
                 </p>
 
                 <div className="flex flex-wrap gap-2 mb-4">
                   <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    {pitch.size.replace("_", " ")}
+                    {pitch.size.replace(/_/g, " ")}
                   </span>
                   <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    {pitch.surface.replace("_", " ")}
+                    {pitch.surface.replace(/_/g, " ")}
                   </span>
                 </div>
 
@@ -140,7 +147,7 @@ export default function PitchesPage() {
 
                 <Link
                   href={`/pitches/${pitch.id}`}
-                  className="rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-emerald-600 dark:hover:bg-emerald-400 dark:hover:text-zinc-900 transition-colors"
+                  className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-emerald-600 dark:hover:bg-emerald-400 dark:hover:text-zinc-900 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
                   Manage Slots →
                 </Link>
@@ -149,6 +156,6 @@ export default function PitchesPage() {
           ))}
         </div>
       )}
-    </div>
+    </main>
   );
 }

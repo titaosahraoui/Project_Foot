@@ -136,28 +136,28 @@ export function Dashboard() {
         <nav aria-label="Main sidebar navigation" className="flex-1 flex flex-col gap-1.5">
           <Link
             href="/"
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-[#272b29]/80 border-l-4 border-[#c3f400] text-[#c3f400] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg bg-[#272b29]/80 border-l-4 border-[#c3f400] text-[#c3f400] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <span>⚡</span>
             <span>DASHBOARD</span>
           </Link>
           <Link
             href="/pitches"
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <span>🏟️</span>
             <span>MY PITCHES ({pitches.length})</span>
           </Link>
           <a
             href="#schedule"
-            className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <span>📅</span>
             <span>TODAY&apos;S SCHEDULE</span>
           </a>
           <a
             href="#pending-bookings"
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <div className="flex items-center gap-3">
               <span>📋</span>
@@ -171,7 +171,7 @@ export function Dashboard() {
           </a>
           <a
             href="#outcomes-due"
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <div className="flex items-center gap-3">
               <span>🛡️</span>
@@ -185,7 +185,7 @@ export function Dashboard() {
           </a>
           <a
             href="#scores-due"
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <div className="flex items-center gap-3">
               <span>⚽</span>
@@ -199,7 +199,7 @@ export function Dashboard() {
           </a>
           <a
             href="#active-disputes"
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+            className="min-h-[44px] flex items-center justify-between px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
             <div className="flex items-center gap-3">
               <span>⚖️</span>
@@ -220,14 +220,14 @@ export function Dashboard() {
               </span>
               <Link
                 href="/admin/disputes"
-                className="flex items-center gap-3 px-3.5 py-2 rounded-lg text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e] font-headline text-xs font-semibold tracking-wide transition-all"
+                className="min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-lg text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e] font-headline text-xs font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
               >
                 <span>⚖️</span>
                 <span>OUTCOME QUEUE</span>
               </Link>
               <Link
                 href="/admin/match-disputes"
-                className="flex items-center gap-3 px-3.5 py-2 rounded-lg text-[#c4c9ac] hover:text-[#ffb200] hover:bg-[#1d201e] font-headline text-xs font-semibold tracking-wide transition-all"
+                className="min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-lg text-[#c4c9ac] hover:text-[#ffb200] hover:bg-[#1d201e] font-headline text-xs font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
               >
                 <span>🏆</span>
                 <span>MATCH QUEUE</span>
@@ -238,7 +238,7 @@ export function Dashboard() {
           <div className="mt-auto">
             <Link
               href="/profile"
-              className="flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all"
+              className="min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-[#c4c9ac] hover:text-white hover:bg-[#1d201e] font-headline text-sm font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
             >
               <span>⚙️</span>
               <span>SETTINGS</span>
@@ -269,7 +269,7 @@ export function Dashboard() {
 
           <div className="flex items-center gap-4">
             {loading ? (
-              <span className="text-xs text-[#8e9379]">Loading…</span>
+              <span className="text-xs text-[#8e9379]">Loading session.</span>
             ) : user ? (
               <div className="flex items-center gap-3">
                 <span className="text-xs text-[#c4c9ac] hidden sm:inline">
@@ -283,7 +283,7 @@ export function Dashboard() {
                 <button
                   type="button"
                   onClick={() => void logout()}
-                  className="text-xs font-semibold px-3 py-1.5 rounded-md border border-white/10 text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                  className="min-h-[44px] inline-flex items-center text-xs font-semibold px-4 py-2 rounded-md border border-white/10 text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
                 >
                   Sign Out
                 </button>
@@ -291,7 +291,7 @@ export function Dashboard() {
             ) : (
               <Link
                 href="/login"
-                className="font-headline text-sm font-bold uppercase tracking-wider bg-[#c3f400] text-[#161e00] px-4 py-1.5 rounded-md glow-neon transition-all hover:bg-[#abd600]"
+                className="min-h-[44px] inline-flex items-center font-headline text-sm font-bold uppercase tracking-wider bg-[#c3f400] text-[#161e00] px-5 py-2.5 rounded-md glow-neon transition-all hover:bg-[#abd600] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 Sign In
               </Link>

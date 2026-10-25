@@ -24,12 +24,7 @@ export function PendingBookingsQueue() {
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   // Fetch bookings for the owner
-  const {
-    data: bookingsData,
-    isLoading,
-    isRefetching,
-    refetch,
-  } = useQuery({
+  const { data: bookingsData, isLoading } = useQuery({
     queryKey: ["owner-bookings", activeTab],
     queryFn: () => {
       const statusParam =

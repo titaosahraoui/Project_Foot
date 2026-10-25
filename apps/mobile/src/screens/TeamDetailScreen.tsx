@@ -553,7 +553,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
               <Card padded style={{ alignItems: "center", paddingVertical: spacing.lg }}>
                 <ActivityIndicator color={colors.primaryContainer} size="small" />
                 <Text variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
-                  Loading rating history…
+                  Loading rating history.
                 </Text>
               </Card>
             ) : historyError ? (

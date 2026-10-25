@@ -34,6 +34,7 @@ export function PendingBookingsCard({
 }: PendingBookingsCardProps) {
   const queryClient = useQueryClient();
   const [selectedBookingId, setSelectedBookingId] = useState<string | null>(null);
+  const [confirmDeclineId, setConfirmDeclineId] = useState<string | null>(null);
   const [isProcessingId, setIsProcessingId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function PendingBookingsCard({
     try {
       await api.declineBooking(bookingId, idempotencyKey, { reason: "Declined by arena owner" });
       setActionSuccess("Booking declined. Time slot released back to available inventory.");
+      setConfirmDeclineId(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["owner-actions"] }),
         queryClient.invalidateQueries({ queryKey: ["owner-schedule-matches"] }),
@@ -128,13 +130,14 @@ export function PendingBookingsCard({
       {actionSuccess && (
         <div
           role="status"
+          aria-live="polite"
           className="my-3 p-3 rounded-lg bg-[#00fd93]/15 border border-[#00fd93]/30 text-xs font-semibold text-[#00fd93] flex items-center justify-between"
         >
           <span>✓ {actionSuccess}</span>
           <button
             type="button"
             onClick={() => setActionSuccess(null)}
-            className="text-[#00fd93] hover:text-white ml-2"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#00fd93] hover:text-white ml-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
             aria-label="Dismiss success message"
           >
             ✕
@@ -145,13 +148,14 @@ export function PendingBookingsCard({
       {actionError && (
         <div
           role="alert"
+          aria-live="polite"
           className="my-3 p-3 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 text-xs font-semibold text-[#ffb4ab] flex items-center justify-between"
         >
           <span>✕ {actionError}</span>
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="text-[#ffb4ab] hover:text-white ml-2"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#ffb4ab] hover:text-white ml-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb4ab]"
             aria-label="Dismiss error message"
           >
             ✕
@@ -175,6 +179,7 @@ export function PendingBookingsCard({
       {!isLoading && isError && (
         <div
           role="alert"
+          aria-live="polite"
           className="py-6 px-4 my-4 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
         >
           <div>
@@ -182,15 +187,15 @@ export function PendingBookingsCard({
               Failed to load pending booking requests
             </p>
             <p className="text-xs text-[#c4c9ac] mt-0.5">
-              {error instanceof Error ? error.message : "Network error or API unreachable"}
+              {error instanceof Error ? error.message : "Network error or API unreachable."}
             </p>
           </div>
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-1.5 rounded-md text-xs font-semibold bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg text-xs font-headline font-bold uppercase tracking-wider bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
           >
-            Retry
+            Retry Request
           </button>
         </div>
       )}
@@ -215,6 +220,7 @@ export function PendingBookingsCard({
         <ul className="divide-y divide-white/5 mt-3" aria-label="Pending booking requests list">
           {filteredItems.map((item: OwnerBookingActionItem) => {
             const isActing = isProcessingId === item.id;
+            const isConfirmingDecline = confirmDeclineId === item.id;
             const deadlineMeta = formatAlgiersDeadline(item.deadline);
 
             return (
@@ -245,13 +251,13 @@ export function PendingBookingsCard({
                     </span>
                   </div>
 
-                  {/* Deadline Info (Africa/Algiers) */}
+                  {/* Deadline Info (Africa/Algiers) with non-color status text */}
                   <div className="mt-2 flex items-center gap-2">
                     <span className="text-[11px] font-mono text-[#8e9379]">
                       Response Deadline:
                     </span>
                     <span
-                      className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded ${
+                      className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded ${
                         deadlineMeta.isPast
                           ? "bg-[#ff5449]/20 text-[#ff5449] border border-[#ff5449]/30"
                           : deadlineMeta.isUrgent
@@ -259,7 +265,14 @@ export function PendingBookingsCard({
                             : "bg-white/5 text-[#c4c9ac]"
                       }`}
                     >
-                      <span>⏱️</span>
+                      <span aria-hidden="true">⏱️</span>
+                      <span className="font-bold">
+                        {deadlineMeta.isPast
+                          ? "[EXPIRED]"
+                          : deadlineMeta.isUrgent
+                            ? "[URGENT]"
+                            : "[PENDING]"}
+                      </span>
                       <span>{deadlineMeta.formatted} (Africa/Algiers)</span>
                       <span>•</span>
                       <strong>{deadlineMeta.relative}</strong>
@@ -267,31 +280,59 @@ export function PendingBookingsCard({
                   </div>
                 </div>
 
-                {/* Actions */}
+                {/* Actions & Destructive Confirmation State */}
                 <div className="flex flex-wrap items-center gap-2 self-start lg:self-center">
-                  <button
-                    type="button"
-                    disabled={isActing}
-                    onClick={() => handleConfirm(item.id)}
-                    className="px-4 py-2 rounded-lg bg-[#c3f400] text-[#161e00] font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#abd600] disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
-                  >
-                    {isActing ? "Confirming…" : "Accept & Confirm"}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isActing}
-                    onClick={() => handleDecline(item.id)}
-                    className="px-3.5 py-2 rounded-lg bg-white/5 hover:bg-[#ff5449]/20 text-[#c4c9ac] hover:text-[#ff5449] border border-white/10 font-headline text-sm font-semibold tracking-wide disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5449]"
-                  >
-                    Decline
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedBookingId(item.id)}
-                    className="px-3 py-2 rounded-lg text-xs font-semibold text-[#8e9379] hover:text-white hover:bg-white/5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
-                  >
-                    Details
-                  </button>
+                  {isConfirmingDecline ? (
+                    <div className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-2.5 rounded-lg bg-[#93000a]/20 border border-[#ff5449]/40">
+                      <span className="text-xs font-semibold text-[#ffb4ab]">
+                        Decline booking and release slot?
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={isActing}
+                          onClick={() => handleDecline(item.id)}
+                          className="min-h-[44px] px-3.5 py-2 rounded-lg bg-[#ff5449] text-white font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#d9382f] disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
+                        >
+                          {isActing ? "Declining." : "Yes, Decline"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isActing}
+                          onClick={() => setConfirmDeclineId(null)}
+                          className="min-h-[44px] px-3 py-2 rounded-lg bg-white/10 text-[#c4c9ac] hover:text-white text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
+                        >
+                          Keep
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        disabled={isActing}
+                        onClick={() => handleConfirm(item.id)}
+                        className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#c3f400] text-[#161e00] font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#abd600] disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] flex items-center justify-center"
+                      >
+                        {isActing ? "Confirming." : "Accept & Confirm"}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isActing}
+                        onClick={() => setConfirmDeclineId(item.id)}
+                        className="min-h-[44px] px-3.5 py-2.5 rounded-lg bg-white/5 hover:bg-[#ff5449]/20 text-[#c4c9ac] hover:text-[#ff5449] border border-white/10 font-headline text-sm font-semibold tracking-wide disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5449] flex items-center justify-center"
+                      >
+                        Decline
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBookingId(item.id)}
+                        className="min-h-[44px] px-3 py-2 rounded-lg text-xs font-semibold text-[#8e9379] hover:text-white hover:bg-white/5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] flex items-center justify-center"
+                      >
+                        Details
+                      </button>
+                    </>
+                  )}
                 </div>
               </li>
             );

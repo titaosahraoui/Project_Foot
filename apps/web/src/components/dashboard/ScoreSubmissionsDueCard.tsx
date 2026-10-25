@@ -104,23 +104,24 @@ export function ScoreSubmissionsDueCard({
             Score Submissions Due
           </h2>
           <p className="text-xs text-[#c4c9ac] mt-0.5">
-            Finished matches awaiting owner score submission to participate in consensus or majority windows.
+            Confirmed played matches requiring official stadium score recording to establish consensus.
           </p>
         </div>
       </div>
 
-      {/* Action Banners */}
+      {/* Success/Error Alerts */}
       {submitSuccess && (
         <div
           role="status"
+          aria-live="polite"
           className="my-3 p-3 rounded-lg bg-[#00fd93]/15 border border-[#00fd93]/30 text-xs font-semibold text-[#00fd93] flex items-center justify-between"
         >
           <span>✓ {submitSuccess}</span>
           <button
             type="button"
             onClick={() => setSubmitSuccess(null)}
-            className="text-[#00fd93] hover:text-white ml-2"
-            aria-label="Dismiss message"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#00fd93] hover:text-white ml-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+            aria-label="Dismiss success message"
           >
             ✕
           </button>
@@ -130,14 +131,15 @@ export function ScoreSubmissionsDueCard({
       {submitError && (
         <div
           role="alert"
+          aria-live="polite"
           className="my-3 p-3 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 text-xs font-semibold text-[#ffb4ab] flex items-center justify-between"
         >
           <span>✕ {submitError}</span>
           <button
             type="button"
             onClick={() => setSubmitError(null)}
-            className="text-[#ffb4ab] hover:text-white ml-2"
-            aria-label="Dismiss error"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#ffb4ab] hover:text-white ml-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb4ab]"
+            aria-label="Dismiss error message"
           >
             ✕
           </button>
@@ -146,7 +148,7 @@ export function ScoreSubmissionsDueCard({
 
       {/* Loading State */}
       {isLoading && (
-        <div className="py-8 flex flex-col gap-3" aria-busy="true" aria-label="Loading score submissions">
+        <div className="py-8 flex flex-col gap-3" aria-busy="true" aria-label="Loading score submission requests">
           {[1, 2].map((idx) => (
             <div
               key={idx}
@@ -160,6 +162,7 @@ export function ScoreSubmissionsDueCard({
       {!isLoading && isError && (
         <div
           role="alert"
+          aria-live="polite"
           className="py-6 px-4 my-4 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
         >
           <div>
@@ -167,15 +170,15 @@ export function ScoreSubmissionsDueCard({
               Failed to load score submission queue
             </p>
             <p className="text-xs text-[#c4c9ac] mt-0.5">
-              {error instanceof Error ? error.message : "Network error or API unreachable"}
+              {error instanceof Error ? error.message : "Network error or API unreachable."}
             </p>
           </div>
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-1.5 rounded-md text-xs font-semibold bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg text-xs font-headline font-bold uppercase tracking-wider bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
           >
-            Retry
+            Retry Request
           </button>
         </div>
       )}
@@ -190,7 +193,7 @@ export function ScoreSubmissionsDueCard({
             No Score Submissions Due
           </h3>
           <p className="text-xs text-[#c4c9ac] max-w-sm mt-1">
-            All concluded matches have received owner scores or resolved consensus. New match scores will appear here when games finish.
+            All finished matches on your pitches have operator score submissions recorded. New matches awaiting consensus will appear here automatically.
           </p>
         </div>
       )}
@@ -218,30 +221,23 @@ export function ScoreSubmissionsDueCard({
                         {item.awayTeamName}
                       </span>
                       <span className="text-xs font-mono px-2 py-0.5 rounded bg-white/5 text-[#c4c9ac]">
-                        {item.status.replace(/_/g, " ")}
+                        FIXTURE CONCLUDED
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-[#c4c9ac]">
                       <span>🏟️ {item.pitchName}</span>
                       <span>•</span>
-                      <span>Finished: {formatAlgiersDateTime(item.endAt)}</span>
-                      <span>•</span>
-                      <span className="text-[11px] font-mono text-[#8e9379]">
-                        Submitted roles:{" "}
-                        {item.submittedRoles.length > 0
-                          ? item.submittedRoles.join(", ").replace(/_/g, " ")
-                          : "None yet"}
-                      </span>
+                      <span>Played: {formatAlgiersDateTime(item.endAt)}</span>
                     </div>
 
-                    {/* Deadline in Africa/Algiers */}
+                    {/* Deadline in Africa/Algiers with non-color status text */}
                     <div className="mt-2 flex items-center gap-2">
                       <span className="text-[11px] font-mono text-[#8e9379]">
                         Submission Deadline:
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded ${
                           deadlineMeta.isPast
                             ? "bg-[#ff5449]/20 text-[#ff5449] border border-[#ff5449]/30"
                             : deadlineMeta.isUrgent
@@ -249,7 +245,14 @@ export function ScoreSubmissionsDueCard({
                               : "bg-white/5 text-[#ffb200]"
                         }`}
                       >
-                        <span>⏱️</span>
+                        <span aria-hidden="true">⏱️</span>
+                        <span className="font-bold">
+                          {deadlineMeta.isPast
+                            ? "[EXPIRED]"
+                            : deadlineMeta.isUrgent
+                              ? "[URGENT]"
+                              : "[PENDING]"}
+                        </span>
                         <span>{deadlineMeta.formatted} (Africa/Algiers)</span>
                         <span>•</span>
                         <strong>{deadlineMeta.relative}</strong>
@@ -263,13 +266,13 @@ export function ScoreSubmissionsDueCard({
                       onClick={() =>
                         setActiveScoreMatchId(isEditing ? null : item.matchId)
                       }
-                      className="px-4 py-2 rounded-lg bg-[#ffb200] text-[#1f1400] font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#ffc233] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
+                      className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#ffb200] text-[#1f1400] font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#ffc233] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200] flex items-center justify-center"
                     >
                       {isEditing ? "Close" : "Enter Match Score"}
                     </button>
                     <Link
                       href={`/matches/${item.matchId}`}
-                      className="px-3 py-2 rounded-lg text-xs font-semibold text-[#8e9379] hover:text-white hover:bg-white/5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                      className="min-h-[44px] px-4 py-2 rounded-lg text-xs font-semibold text-[#8e9379] hover:text-white hover:bg-white/5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
                     >
                       Match Center
                     </Link>
@@ -289,7 +292,7 @@ export function ScoreSubmissionsDueCard({
                           htmlFor={`home-score-${item.id}`}
                           className="block text-xs font-semibold text-white mb-1 truncate"
                         >
-                          {item.homeTeamName}
+                          {item.homeTeamName} Goals
                         </label>
                         <input
                           id={`home-score-${item.id}`}
@@ -298,7 +301,7 @@ export function ScoreSubmissionsDueCard({
                           max="99"
                           value={homeScore}
                           onChange={(e) => setHomeScore(Math.max(0, parseInt(e.target.value) || 0))}
-                          className="w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 font-mono text-xl text-center font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
+                          className="min-h-[44px] w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 font-mono text-xl text-center font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
                         />
                       </div>
 
@@ -307,7 +310,7 @@ export function ScoreSubmissionsDueCard({
                           htmlFor={`away-score-${item.id}`}
                           className="block text-xs font-semibold text-white mb-1 truncate"
                         >
-                          {item.awayTeamName}
+                          {item.awayTeamName} Goals
                         </label>
                         <input
                           id={`away-score-${item.id}`}
@@ -316,7 +319,7 @@ export function ScoreSubmissionsDueCard({
                           max="99"
                           value={awayScore}
                           onChange={(e) => setAwayScore(Math.max(0, parseInt(e.target.value) || 0))}
-                          className="w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 font-mono text-xl text-center font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
+                          className="min-h-[44px] w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 font-mono text-xl text-center font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
                         />
                       </div>
                     </div>
@@ -325,7 +328,7 @@ export function ScoreSubmissionsDueCard({
                       <button
                         type="button"
                         onClick={() => setActiveScoreMatchId(null)}
-                        className="px-3.5 py-1.5 rounded text-xs font-semibold text-[#c4c9ac] hover:text-white"
+                        className="min-h-[44px] px-4 py-2 rounded text-xs font-semibold text-[#c4c9ac] hover:text-white flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         Cancel
                       </button>
@@ -333,9 +336,9 @@ export function ScoreSubmissionsDueCard({
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => handleSubmitScore(item.matchId)}
-                        className="px-4 py-2 rounded bg-[#ffb200] text-[#1f1400] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#ffc233] disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200]"
+                        className="min-h-[44px] px-5 py-2.5 rounded bg-[#ffb200] text-[#1f1400] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#ffc233] disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb200] flex items-center justify-center"
                       >
-                        {isSubmitting ? "Submitting…" : "Confirm Score Submission"}
+                        {isSubmitting ? "Submitting." : `Confirm Score: ${homeScore} - ${awayScore}`}
                       </button>
                     </div>
                   </div>

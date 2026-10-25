@@ -50,8 +50,6 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
   const {
     data: resultStatus,
     isLoading,
-    isRefetching,
-    refetch: refetchResultStatus,
   } = useQuery<MatchResultViewerState>({
     queryKey: ["match-result-status", match.id],
     queryFn: () => api.getMatchResultStatus(match.id),
@@ -579,7 +577,7 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
             {resultStatus?.dispute?.reason && (
               <div className="p-3 rounded-lg bg-black/40 border border-[#ff5449]/20 font-mono text-xs text-[#ffb4ab]">
                 <strong className="text-white block mb-0.5">Dispute Reason:</strong>
-                "{resultStatus.dispute.reason}"
+                &quot;{resultStatus.dispute.reason}&quot;
               </div>
             )}
           </div>

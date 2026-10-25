@@ -24,6 +24,7 @@ function generateIdempotencyKey(): string {
 
 export function BookingOutcomeSection({ booking, onUpdated }: BookingOutcomeSectionProps) {
   const queryClient = useQueryClient();
+  const [currentTime] = useState(() => Date.now());
 
   // Form states - preserved across errors
   const [challengerOutcome, setChallengerOutcome] = useState<BookingTeamOutcomeType>("COMPLETED");
@@ -260,7 +261,7 @@ export function BookingOutcomeSection({ booking, onUpdated }: BookingOutcomeSect
                   : (booking.opponentTeam?.name ?? "Opponent Team");
 
                 const deadline = new Date(teamOutcome.responseDeadline);
-                const isExpired = deadline.getTime() <= Date.now();
+                const isExpired = deadline.getTime() <= currentTime;
 
                 return (
                   <div

@@ -74,6 +74,7 @@ export function ActiveDisputesCard({
       {!isLoading && isError && (
         <div
           role="alert"
+          aria-live="polite"
           className="py-6 px-4 my-4 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
         >
           <div>
@@ -81,15 +82,15 @@ export function ActiveDisputesCard({
               Failed to load active disputes
             </p>
             <p className="text-xs text-[#c4c9ac] mt-0.5">
-              {error instanceof Error ? error.message : "Network error or API unreachable"}
+              {error instanceof Error ? error.message : "Network error or API unreachable."}
             </p>
           </div>
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-1.5 rounded-md text-xs font-semibold bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg text-xs font-headline font-bold uppercase tracking-wider bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
           >
-            Retry
+            Retry Request
           </button>
         </div>
       )}
@@ -153,12 +154,12 @@ export function ActiveDisputesCard({
                   {isAdmin ? (
                     <Link
                       href={isMatchDispute ? "/admin/match-disputes" : "/admin/disputes"}
-                      className="px-3.5 py-1.5 rounded bg-white/10 hover:bg-[#c3f400] text-white hover:text-[#161e00] text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] px-4 py-2 rounded-lg bg-white/10 hover:bg-[#c3f400] text-white hover:text-[#161e00] text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] inline-flex items-center justify-center"
                     >
                       Resolve as Admin
                     </Link>
                   ) : (
-                    <span className="text-xs text-[#8e9379] font-mono bg-white/5 px-2.5 py-1 rounded">
+                    <span className="text-xs text-[#8e9379] font-mono bg-white/5 px-3 py-1.5 rounded inline-flex items-center">
                       Under Review
                     </span>
                   )}

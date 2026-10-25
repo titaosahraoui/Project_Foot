@@ -17,11 +17,20 @@ export function Input({ label, error, style, ...rest }: InputProps) {
       )}
       <TextInput
         placeholderTextColor={colors.textMuted}
+        accessibilityLabel={label ?? rest.placeholder}
+        aria-invalid={Boolean(error)}
+        accessibilityHint={error ?? undefined}
         style={[styles.input, error ? styles.inputError : null, style]}
         {...rest}
       />
       {error ? (
-        <Text variant="caption" color={colors.danger} style={styles.error}>
+        <Text
+          variant="caption"
+          color={colors.danger}
+          style={styles.error}
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+        >
           {error}
         </Text>
       ) : null}
@@ -40,6 +49,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     height: 50,
+    minHeight: 44,
     fontFamily: "Archivo_500Medium",
     fontSize: 15,
   },

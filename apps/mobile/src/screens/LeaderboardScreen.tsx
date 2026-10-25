@@ -143,7 +143,7 @@ export function LeaderboardScreen({ navigation }: Props) {
         <View style={styles.centerContainer}>
           <ActivityIndicator size="large" color={colors.primaryContainer} />
           <Text variant="bodySmall" color={colors.onSurfaceVariant} style={{ marginTop: 12 }}>
-            Loading Algiers leaderboard…
+            Loading Algiers leaderboard.
           </Text>
         </View>
       ) : error ? (

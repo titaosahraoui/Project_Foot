@@ -4,7 +4,6 @@ import React, { use, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import type {
-  FormatCode,
   MatchDetail,
   MatchLineupSnapshot,
   MatchLineupsResponse,
@@ -36,19 +35,14 @@ export default function MatchDetailPage({ params }: PageProps) {
   });
 
   // 2. Query match lineups
-  const {
-    data: lineups,
-    isLoading: isLineupsLoading,
-    error: lineupsError,
-    refetch: refetchLineups,
-  } = useQuery<MatchLineupsResponse>({
+  const { data: lineups } = useQuery<MatchLineupsResponse>({
     queryKey: ["match-lineups", matchId],
     queryFn: () => api.getMatchLineups(matchId),
     enabled: !!matchId,
   });
 
   const isForbidden =
-    (matchError as any)?.status === 403 ||
+    (matchError as { status?: number } | null)?.status === 403 ||
     matchError?.message?.toLowerCase().includes("forbidden") ||
     matchError?.message?.toLowerCase().includes("permission");
 

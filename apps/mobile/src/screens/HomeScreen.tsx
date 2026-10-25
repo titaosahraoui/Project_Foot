@@ -1,4 +1,5 @@
-import { ActivityIndicator, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import React, { useState } from "react";
+import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
@@ -52,40 +53,49 @@ export function HomeScreen() {
   const {
     data: upcomingMatchesData,
     isLoading: isLoadingMatches,
+    refetch: refetchMatches,
   } = useQuery<PaginatedMatches>({
     queryKey: ["my-matches", "upcoming", "next"],
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 1, state: "upcoming" }),
   });
 
   // 3. Pending Viewer Action Queue for Captain Outcome Reviews
-  const { data: actionQueue } = useQuery({
+  const { data: actionQueue, refetch: refetchActionQueue } = useQuery({
     queryKey: ["viewer-action-queue"],
     queryFn: () => api.getViewerActionQueue(),
     refetchInterval: 15000,
   });
 
   // 4. Algiers Leaderboard query (for calculating real rank and recommended opponents)
-  const { data: leaderboardData, isLoading: isLoadingLeaderboard } = useQuery<PaginatedLeaderboard>({
+  const {
+    data: leaderboardData,
+    isLoading: isLoadingLeaderboard,
+    refetch: refetchLeaderboard,
+  } = useQuery<PaginatedLeaderboard>({
     queryKey: ["leaderboard", "algiers"],
     queryFn: () => api.getLeaderboard({ area: "algiers", page: 1, pageSize: 50 }),
   });
 
   // 5. Active team rating history (latest 5 matches)
-  const { data: historyData, isLoading: isLoadingHistory } = useQuery<PaginatedRatingHistory>({
+  const {
+    data: historyData,
+    isLoading: isLoadingHistory,
+    refetch: refetchHistory,
+  } = useQuery<PaginatedRatingHistory>({
     queryKey: ["teamRatingHistory", activeTeam?.id],
     queryFn: () => api.getTeamRatingHistory(activeTeam!.id, { page: 1, pageSize: 5 }),
     enabled: !!activeTeam?.id,
   });
 
   // 6. Active team reliability summary
-  const { data: reliabilityData } = useQuery<TeamReliabilitySummary>({
+  const { data: reliabilityData, refetch: refetchReliability } = useQuery<TeamReliabilitySummary>({
     queryKey: ["teamReliability", activeTeam?.id],
     queryFn: () => api.getTeamReliability(activeTeam!.id),
     enabled: !!activeTeam?.id,
   });
 
   // 7. Team availability query (to query recommendations)
-  const { data: myAvailabilities } = useQuery<TeamAvailability[]>({
+  const { data: myAvailabilities, refetch: refetchAvailabilities } = useQuery<TeamAvailability[]>({
     queryKey: ["myAvailability"],
     queryFn: () => api.getMyAvailability(),
     enabled: !!activeTeam?.id,
@@ -94,11 +104,30 @@ export function HomeScreen() {
   const activeAvailability = myAvailabilities && myAvailabilities.length > 0 ? myAvailabilities[0] : null;
 
   // 8. Matchmaking recommendations if availability exists
-  const { data: recommendationsData } = useQuery<PaginatedRecommendations>({
+  const { data: recommendationsData, refetch: refetchRecommendations } = useQuery<PaginatedRecommendations>({
     queryKey: ["recommendations", activeAvailability?.id],
     queryFn: () => api.getRecommendations(activeAvailability!.id, { page: 1, pageSize: 3 }),
     enabled: !!activeAvailability?.id,
   });
+
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const handleRefresh = async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([
+        refetchTeams(),
+        refetchMatches(),
+        refetchActionQueue(),
+        refetchLeaderboard(),
+        refetchHistory(),
+        refetchReliability(),
+        refetchAvailabilities(),
+        refetchRecommendations(),
+      ]);
+    } finally {
+      setIsRefreshing(false);
+    }
+  };
 
   const nextMatch = upcomingMatchesData?.items?.[0] ?? null;
   const firstName = user?.displayName ? user.displayName.toUpperCase() : "PLAYER";
@@ -142,6 +171,8 @@ export function HomeScreen() {
         <TouchableOpacity
           style={styles.leaderboardHeaderBtn}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          accessibilityLabel="Algiers Rankings Leaderboard"
           onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
         >
           <Icon name="trophy" color={colors.primaryContainer} size={18} />
@@ -152,6 +183,14 @@ export function HomeScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={handleRefresh}
+            tintColor={colors.primaryContainer}
+            colors={[colors.primaryContainer]}
+          />
+        }
       >
         {/* Pending Match Outcome Review Alert */}
         {actionQueue?.captainReviewsPending && actionQueue.captainReviewsPending.length > 0 && (
@@ -187,7 +226,7 @@ export function HomeScreen() {
           <Card padded style={styles.teamCard}>
             <ActivityIndicator size="small" color={colors.primaryContainer} />
             <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 6 }}>
-              Loading squad profile…
+              Loading squad profile.
             </Text>
           </Card>
         ) : !activeTeam ? (
@@ -346,7 +385,7 @@ export function HomeScreen() {
           <Card style={styles.matchCard}>
             <ActivityIndicator size="small" color={colors.primaryContainer} />
             <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 6 }}>
-              Checking upcoming fixtures…
+              Checking upcoming fixtures.
             </Text>
           </Card>
         ) : nextMatch ? (

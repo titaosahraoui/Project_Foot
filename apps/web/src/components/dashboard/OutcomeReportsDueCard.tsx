@@ -38,6 +38,7 @@ export function OutcomeReportsDueCard({
   const [opponentOutcome, setOpponentOutcome] =
     useState<BookingTeamOutcomeType>("COMPLETED");
   const [notes, setNotes] = useState("");
+  const [confirmedPenalty, setConfirmedPenalty] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
@@ -46,7 +47,19 @@ export function OutcomeReportsDueCard({
     ? items.filter((o) => o.pitchId === pitchIdFilter)
     : items;
 
+  const hasNegativeOutcome =
+    challengerOutcome === "NO_SHOW" ||
+    challengerOutcome === "LATE_CANCELLATION" ||
+    opponentOutcome === "NO_SHOW" ||
+    opponentOutcome === "LATE_CANCELLATION";
+
   const handleSubmitOutcome = async (item: OwnerOutcomeActionItem) => {
+    // If negative outcome selected and not yet acknowledged, prompt confirmation
+    if (hasNegativeOutcome && !confirmedPenalty) {
+      setConfirmedPenalty(true);
+      return;
+    }
+
     setIsSubmitting(true);
     setSubmitError(null);
     setSubmitSuccess(null);
@@ -69,6 +82,7 @@ export function OutcomeReportsDueCard({
       setSubmitSuccess("Outcome report submitted! Team reliability records updated.");
       setActiveReportBookingId(null);
       setNotes("");
+      setConfirmedPenalty(false);
 
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["owner-actions"] }),
@@ -119,14 +133,15 @@ export function OutcomeReportsDueCard({
       {submitSuccess && (
         <div
           role="status"
+          aria-live="polite"
           className="my-3 p-3 rounded-lg bg-[#00fd93]/15 border border-[#00fd93]/30 text-xs font-semibold text-[#00fd93] flex items-center justify-between"
         >
           <span>✓ {submitSuccess}</span>
           <button
             type="button"
             onClick={() => setSubmitSuccess(null)}
-            className="text-[#00fd93] hover:text-white ml-2"
-            aria-label="Dismiss message"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#00fd93] hover:text-white ml-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+            aria-label="Dismiss success message"
           >
             ✕
           </button>
@@ -136,14 +151,15 @@ export function OutcomeReportsDueCard({
       {submitError && (
         <div
           role="alert"
+          aria-live="polite"
           className="my-3 p-3 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 text-xs font-semibold text-[#ffb4ab] flex items-center justify-between"
         >
           <span>✕ {submitError}</span>
           <button
             type="button"
             onClick={() => setSubmitError(null)}
-            className="text-[#ffb4ab] hover:text-white ml-2"
-            aria-label="Dismiss error"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-[#ffb4ab] hover:text-white ml-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ffb4ab]"
+            aria-label="Dismiss error message"
           >
             ✕
           </button>
@@ -166,6 +182,7 @@ export function OutcomeReportsDueCard({
       {!isLoading && isError && (
         <div
           role="alert"
+          aria-live="polite"
           className="py-6 px-4 my-4 rounded-lg bg-[#93000a]/20 border border-[#ffb4ab]/30 flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left"
         >
           <div>
@@ -173,15 +190,15 @@ export function OutcomeReportsDueCard({
               Failed to load outcome reports
             </p>
             <p className="text-xs text-[#c4c9ac] mt-0.5">
-              {error instanceof Error ? error.message : "Network error or API unreachable"}
+              {error instanceof Error ? error.message : "Network error or API unreachable."}
             </p>
           </div>
           <button
             type="button"
             onClick={onRetry}
-            className="px-4 py-1.5 rounded-md text-xs font-semibold bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] px-5 py-2.5 rounded-lg text-xs font-headline font-bold uppercase tracking-wider bg-[#ffb4ab] text-[#690005] hover:bg-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
           >
-            Retry
+            Retry Request
           </button>
         </div>
       )}
@@ -234,13 +251,13 @@ export function OutcomeReportsDueCard({
                       <span>Concluded: {formatAlgiersDateTime(item.endAt)}</span>
                     </div>
 
-                    {/* Deadline in Africa/Algiers */}
+                    {/* Deadline in Africa/Algiers with non-color status text */}
                     <div className="mt-2 flex items-center gap-2">
                       <span className="text-[11px] font-mono text-[#8e9379]">
                         24h Reporting Deadline:
                       </span>
                       <span
-                        className={`inline-flex items-center gap-1 text-[11px] font-mono px-2 py-0.5 rounded ${
+                        className={`inline-flex items-center gap-1.5 text-[11px] font-mono px-2.5 py-1 rounded ${
                           deadlineMeta.isPast
                             ? "bg-[#ff5449]/20 text-[#ff5449] border border-[#ff5449]/30"
                             : deadlineMeta.isUrgent
@@ -248,7 +265,14 @@ export function OutcomeReportsDueCard({
                               : "bg-white/5 text-[#00fd93]"
                         }`}
                       >
-                        <span>⏱️</span>
+                        <span aria-hidden="true">⏱️</span>
+                        <span className="font-bold">
+                          {deadlineMeta.isPast
+                            ? "[EXPIRED]"
+                            : deadlineMeta.isUrgent
+                              ? "[URGENT]"
+                              : "[PENDING]"}
+                        </span>
                         <span>{deadlineMeta.formatted} (Africa/Algiers)</span>
                         <span>•</span>
                         <strong>{deadlineMeta.relative}</strong>
@@ -259,10 +283,11 @@ export function OutcomeReportsDueCard({
                   <div className="self-start lg:self-center">
                     <button
                       type="button"
-                      onClick={() =>
-                        setActiveReportBookingId(isEditing ? null : item.bookingId)
-                      }
-                      className="px-4 py-2 rounded-lg bg-[#00fd93] text-[#00391d] font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#5affa2] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+                      onClick={() => {
+                        setConfirmedPenalty(false);
+                        setActiveReportBookingId(isEditing ? null : item.bookingId);
+                      }}
+                      className="min-h-[44px] px-4 py-2.5 rounded-lg bg-[#00fd93] text-[#00391d] font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#5affa2] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93] flex items-center justify-center"
                     >
                       {isEditing ? "Close Form" : "Submit Outcome Report"}
                     </button>
@@ -279,15 +304,16 @@ export function OutcomeReportsDueCard({
                           htmlFor={`challenger-outcome-${item.id}`}
                           className="block text-xs font-semibold text-[#c4c9ac] mb-1.5"
                         >
-                          {item.challengerTeamName} Status:
+                          {item.challengerTeamName} Attendance Status:
                         </label>
                         <select
                           id={`challenger-outcome-${item.id}`}
                           value={challengerOutcome}
-                          onChange={(e) =>
-                            setChallengerOutcome(e.target.value as BookingTeamOutcomeType)
-                          }
-                          className="w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+                          onChange={(e) => {
+                            setChallengerOutcome(e.target.value as BookingTeamOutcomeType);
+                            setConfirmedPenalty(false);
+                          }}
+                          className="min-h-[44px] w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
                         >
                           <option value="COMPLETED">COMPLETED (Attended & Played)</option>
                           <option value="NO_SHOW">NO_SHOW (Did Not Arrive)</option>
@@ -303,15 +329,16 @@ export function OutcomeReportsDueCard({
                           htmlFor={`opponent-outcome-${item.id}`}
                           className="block text-xs font-semibold text-[#c4c9ac] mb-1.5"
                         >
-                          {item.opponentTeamName} Status:
+                          {item.opponentTeamName} Attendance Status:
                         </label>
                         <select
                           id={`opponent-outcome-${item.id}`}
                           value={opponentOutcome}
-                          onChange={(e) =>
-                            setOpponentOutcome(e.target.value as BookingTeamOutcomeType)
-                          }
-                          className="w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+                          onChange={(e) => {
+                            setOpponentOutcome(e.target.value as BookingTeamOutcomeType);
+                            setConfirmedPenalty(false);
+                          }}
+                          className="min-h-[44px] w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 text-xs font-medium text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
                         >
                           <option value="COMPLETED">COMPLETED (Attended & Played)</option>
                           <option value="NO_SHOW">NO_SHOW (Did Not Arrive)</option>
@@ -336,15 +363,39 @@ export function OutcomeReportsDueCard({
                         value={notes}
                         onChange={(e) => setNotes(e.target.value)}
                         placeholder="e.g. Both teams arrived on time and completed 90 minutes."
-                        className="w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 text-xs text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+                        className="min-h-[44px] w-full bg-[#1d201e] border border-white/10 rounded-md px-3 py-2 text-xs text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
                       />
                     </div>
+
+                    {/* Destructive Warning Confirmation State for Reliability Penalties */}
+                    {hasNegativeOutcome && (
+                      <div
+                        role="alert"
+                        aria-live="polite"
+                        className="p-3 rounded-lg bg-[#93000a]/20 border border-[#ff5449]/40 flex flex-col gap-1.5 text-xs"
+                      >
+                        <span className="font-bold text-[#ffb4ab]">
+                          ⚠️ Attendance Penalty Warning
+                        </span>
+                        <span className="text-[#c4c9ac]">
+                          Reporting NO_SHOW or LATE_CANCELLATION degrades team reliability and places accounts AT_RISK. Please verify your attendance notes before submitting.
+                        </span>
+                        {confirmedPenalty && (
+                          <span className="text-[#00fd93] font-semibold mt-1">
+                            ✓ Penalty verified. Click &apos;Confirm Outcome Report&apos; below to apply.
+                          </span>
+                        )}
+                      </div>
+                    )}
 
                     <div className="flex items-center gap-3 justify-end">
                       <button
                         type="button"
-                        onClick={() => setActiveReportBookingId(null)}
-                        className="px-3.5 py-1.5 rounded text-xs font-semibold text-[#c4c9ac] hover:text-white"
+                        onClick={() => {
+                          setConfirmedPenalty(false);
+                          setActiveReportBookingId(null);
+                        }}
+                        className="min-h-[44px] px-4 py-2 rounded text-xs font-semibold text-[#c4c9ac] hover:text-white flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         Cancel
                       </button>
@@ -352,9 +403,17 @@ export function OutcomeReportsDueCard({
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => handleSubmitOutcome(item)}
-                        className="px-4 py-2 rounded bg-[#00fd93] text-[#00391d] font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#5affa2] disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#00fd93]"
+                        className={`min-h-[44px] px-5 py-2.5 rounded font-headline text-xs font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 flex items-center justify-center ${
+                          hasNegativeOutcome && !confirmedPenalty
+                            ? "bg-[#ff5449] text-white hover:bg-[#d9382f] focus-visible:ring-white"
+                            : "bg-[#00fd93] text-[#00391d] hover:bg-[#5affa2] focus-visible:ring-[#00fd93]"
+                        } disabled:opacity-50`}
                       >
-                        {isSubmitting ? "Submitting…" : "Confirm Outcome Report"}
+                        {isSubmitting
+                          ? "Submitting."
+                          : hasNegativeOutcome && !confirmedPenalty
+                            ? "Review & Confirm Penalty"
+                            : "Confirm Outcome Report"}
                       </button>
                     </div>
                   </div>

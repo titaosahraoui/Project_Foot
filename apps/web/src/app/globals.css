@@ -46,6 +46,17 @@
 :root {
   --background: #0A0F0A;
   --foreground: #e1e3e0;
+  color-scheme: dark;
+}
+
+html {
+  color-scheme: dark;
+  scroll-behavior: smooth;
+}
+
+:focus-visible {
+  outline: 2px solid #c3f400;
+  outline-offset: 2px;
 }
 
 body {

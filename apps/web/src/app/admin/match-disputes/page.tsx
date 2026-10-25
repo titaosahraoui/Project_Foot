@@ -314,7 +314,7 @@ export default function AdminMatchDisputesPage() {
                     </div>
 
                     <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-[#ffb4ab] truncate">
-                      "{dispute.reason}"
+                      &quot;{dispute.reason}&quot;
                     </div>
 
                     {dispute.status === "RESOLVED" && dispute.resolvedHomeScore !== null && (
@@ -451,7 +451,7 @@ export default function AdminMatchDisputesPage() {
                       </span>
                     </div>
                     <p className="font-mono text-xs text-white leading-relaxed">
-                      "{selectedDispute.reason}"
+                      &quot;{selectedDispute.reason}&quot;
                     </p>
                   </div>
                 </div>
@@ -488,7 +488,7 @@ export default function AdminMatchDisputesPage() {
                     {selectedDispute.resolutionNotes && (
                       <div className="p-3 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-[#c4c9ac]">
                         <strong className="text-white block mb-0.5">Admin Resolution Notes:</strong>
-                        "{selectedDispute.resolutionNotes}"
+                        &quot;{selectedDispute.resolutionNotes}&quot;
                       </div>
                     )}
                   </div>

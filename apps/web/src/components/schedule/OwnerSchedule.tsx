@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import type { MatchStatus, MatchSummary, PaginatedMatches } from "@footconnect/shared";
+import type { MatchStatus, PaginatedMatches } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { formatDzd } from "@/lib/format-money";
 
@@ -15,7 +15,6 @@ export function OwnerSchedule() {
   const {
     data: matchesData,
     isLoading,
-    isRefetching,
     error,
     refetch,
   } = useQuery<PaginatedMatches>({
@@ -32,7 +31,7 @@ export function OwnerSchedule() {
   const matches = matchesData?.items ?? [];
 
   const isForbidden =
-    (error as any)?.status === 403 ||
+    (error as { status?: number } | null)?.status === 403 ||
     error?.message?.toLowerCase().includes("forbidden") ||
     error?.message?.toLowerCase().includes("permission");
 
