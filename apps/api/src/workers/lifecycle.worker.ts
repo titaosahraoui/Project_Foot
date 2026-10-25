@@ -1,5 +1,6 @@
 import { Worker, type ConnectionOptions, type Job, type Queue } from "bullmq";
 import { logger } from "../lib/logger";
+import { metrics, recordWorkerHeartbeat } from "../lib/observability";
 import {
   enqueueLifecycleJob,
   tryEnqueueLifecycleJob,
@@ -83,16 +84,22 @@ export function createLifecycleWorker(
   const worker = new Worker<LifecycleJobData>(
     LIFECYCLE_QUEUE_NAME,
     async (job) => {
+      await recordWorkerHeartbeat("lifecycle-worker");
+      const stopTimer = metrics.startTimer("worker_job", { jobName: job.name });
       logger.info(
         { jobId: job.id, jobName: job.name, resourceId: job.data.resourceId },
         `Processing lifecycle job: ${job.name}`,
       );
-      const result = await handler(job);
-      logger.info(
-        { jobId: job.id, jobName: job.name },
-        `Completed lifecycle job: ${job.name}`,
-      );
-      return result;
+      try {
+        const result = await handler(job);
+        logger.info(
+          { jobId: job.id, jobName: job.name },
+          `Completed lifecycle job: ${job.name}`,
+        );
+        return result;
+      } finally {
+        stopTimer();
+      }
     },
     {
       connection,
@@ -101,6 +108,7 @@ export function createLifecycleWorker(
   );
 
   worker.on("failed", (job, err) => {
+    metrics.incrementCounter("worker_failures", { jobName: job?.name ?? "unknown" });
     logger.error(
       { jobId: job?.id, jobName: job?.name, error: err.message, stack: err.stack },
       `Lifecycle job failed: ${job?.name}`,
@@ -210,6 +218,8 @@ export async function reconcileLifecycleDeadlines(
     { totalDeadlines: allJobs.length, enqueuedCount },
     "Lifecycle deadline startup reconciliation completed.",
   );
+
+  await recordWorkerHeartbeat("lifecycle-worker");
 
   // Process any pending outbox rows on startup
   try {

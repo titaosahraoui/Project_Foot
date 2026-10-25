@@ -13,6 +13,7 @@ import {
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { logger } from "../../lib/logger";
+import { metrics } from "../../lib/observability";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
@@ -388,9 +389,14 @@ export async function applyVerifiedResult(
     return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
   };
 
-  const result = tx ? await execute(tx) : await withTransaction(execute);
-  await tryEnqueueLifecycleJob("notification-delivery", `elo:applied:${parsed.matchId}`, new Date().toISOString());
-  return result;
+  try {
+    const result = tx ? await execute(tx) : await withTransaction(execute);
+    await tryEnqueueLifecycleJob("notification-delivery", `elo:applied:${parsed.matchId}`, new Date().toISOString());
+    return result;
+  } catch (err) {
+    metrics.incrementCounter("rating_application_failures");
+    throw err;
+  }
 }
 
 // ---------------------------------------------------------------------------

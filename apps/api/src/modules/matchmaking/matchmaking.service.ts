@@ -37,6 +37,7 @@ import {
   readIdempotentResult,
   storeIdempotentResult,
 } from "../../lib/idempotency";
+import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -1174,6 +1175,19 @@ export async function acceptChallenge(
   };
 
   const result = tx ? await execute(tx) : await withTransaction(execute);
+  metrics.incrementCounter("challenge_conversion");
+  logLifecycleTransition({
+    actorId,
+    teamId: result.opponentTeamId,
+    transition: "challenge.accept",
+    previousState: "PENDING",
+    nextState: "ACCEPTED",
+    metadata: {
+      challengeId: result.id,
+      challengerTeamId: result.challengerTeamId,
+      opponentTeamId: result.opponentTeamId,
+    },
+  });
   if (result.bookingDeadline) {
     await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.bookingDeadline);
   }

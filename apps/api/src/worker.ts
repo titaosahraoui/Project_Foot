@@ -1,9 +1,10 @@
 import { logger } from "./lib/logger";
+import { recordWorkerHeartbeat } from "./lib/observability";
 import { closeLifecycleQueue } from "./lib/queue";
 import { createLifecycleWorker, reconcileLifecycleDeadlines } from "./workers/lifecycle.worker";
 
 // ---------------------------------------------------------------------------
-// Worker Process Entrypoint with Graceful Shutdown (M13-T02 / M13-T03)
+// Worker Process Entrypoint with Graceful Shutdown (M13-T02 / M13-T03 / M14-T04)
 // ---------------------------------------------------------------------------
 
 export async function startWorker() {
@@ -14,12 +15,25 @@ export async function startWorker() {
 
   const worker = createLifecycleWorker();
 
+  // Heartbeat loop: periodically refresh worker heartbeat in Redis (every 20s, TTL is 60s)
+  await recordWorkerHeartbeat("lifecycle-worker");
+  const heartbeatInterval = setInterval(async () => {
+    try {
+      await recordWorkerHeartbeat("lifecycle-worker");
+    } catch (err: any) {
+      logger.warn({ error: err?.message }, "Failed to refresh lifecycle worker heartbeat");
+    }
+  }, 20_000);
+  heartbeatInterval.unref();
+
   let isShuttingDown = false;
 
   async function shutdown(signal: string) {
     if (isShuttingDown) return;
     isShuttingDown = true;
     logger.info({ signal }, "Shutting down lifecycle worker gracefully...");
+
+    clearInterval(heartbeatInterval);
 
     try {
       await worker.close();

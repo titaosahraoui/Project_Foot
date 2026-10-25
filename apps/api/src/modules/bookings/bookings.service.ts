@@ -32,6 +32,7 @@ import {
   readIdempotentResult,
   storeIdempotentResult,
 } from "../../lib/idempotency";
+import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -469,7 +470,16 @@ export async function createBooking(
         return await execute(tx);
       }
       return await withTransaction(execute);
-    } catch (err) {
+    } catch (err: any) {
+      if (err?.code === "INVENTORY_CONFLICT" || err?.message?.includes("bookings_pitch_time_exclusion")) {
+        metrics.incrementCounter("booking_conflict");
+        logLifecycleTransition({
+          actorId,
+          pitchId: input.pitchId,
+          transition: "booking.conflict",
+          idempotencyKey: key,
+        });
+      }
       // Conflict recovery for concurrent requests sharing the same key
       if (key) {
         const recovered = await readIdempotentResult(actorId, scope, key);
@@ -503,6 +513,18 @@ export async function createBooking(
     result = await p;
   } else {
     result = await doCreate();
+  }
+
+  if (result) {
+    logLifecycleTransition({
+      actorId,
+      pitchId: result.pitchId,
+      bookingId: result.id,
+      transition: "booking.request",
+      previousState: null,
+      nextState: result.status,
+      idempotencyKey: key,
+    });
   }
 
   if (result?.ownerResponseDeadline) {
@@ -729,6 +751,17 @@ export async function confirmBooking(
     `booking:confirmed:${bookingId}`,
     new Date().toISOString(),
   );
+
+  metrics.incrementCounter("booking_confirmation");
+  logLifecycleTransition({
+    actorId: ownerId,
+    pitchId: result.pitchId,
+    bookingId: result.id,
+    transition: "booking.confirm",
+    previousState: "PENDING_OWNER_CONFIRMATION",
+    nextState: "CONFIRMED",
+  });
+
   return result;
 }
 
@@ -1346,6 +1379,17 @@ export async function reportBookingOutcome(
 
     if (created.teamOutcomes) {
       for (const to of created.teamOutcomes) {
+        if (to.type === "NO_SHOW") {
+          metrics.incrementCounter("no_show");
+          logLifecycleTransition({
+            actorId: ownerId,
+            bookingId: booking.id,
+            teamId: to.teamId,
+            transition: "outcome.no_show",
+            previousState: null,
+            nextState: "NO_SHOW",
+          });
+        }
         await notificationsService.recordOutboxEvent(
           `outcome:reported:${to.id}`,
           "outcome.reported",
@@ -1701,6 +1745,17 @@ export async function disputeTeamOutcome(
       },
       tx,
     );
+
+    metrics.incrementCounter("disputes", { type: "booking_outcome" });
+    logLifecycleTransition({
+      actorId: captainId,
+      bookingId: fresh.bookingId,
+      teamId: fresh.teamId,
+      transition: "outcome.dispute",
+      previousState: fresh.state,
+      nextState: "DISPUTED",
+      metadata: { reason: trimmedReason },
+    });
 
     // Dispute creates one immutable dispute and does not change reliability
     return toBookingTeamOutcomeDto(updated);

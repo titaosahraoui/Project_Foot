@@ -38,6 +38,7 @@ import {
   readIdempotentResult,
   storeIdempotentResult,
 } from "../../lib/idempotency";
+import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import * as bookingsService from "../bookings/bookings.service";
 import * as ratingsService from "../ratings/ratings.service";
@@ -1226,6 +1227,14 @@ export async function submitResult(
           tx,
         );
         await repo.markMatchResultRatingApplied(matchId, now, tx);
+        metrics.incrementCounter("result_verification_method", { method: "UNANIMOUS" });
+        logLifecycleTransition({
+          matchId,
+          transition: "match.verified",
+          previousState: match.status,
+          nextState: "VERIFIED",
+          metadata: { verificationMethod: "UNANIMOUS" },
+        });
       } else if (gate.status === "OUTCOME_CONFLICT") {
         const dispute = await ensureSystemDispute(
           matchId,
@@ -1483,6 +1492,14 @@ export async function processResultDeadlines(
           currentTx,
         );
         await repo.markMatchResultRatingApplied(match.id, now, currentTx);
+        metrics.incrementCounter("result_verification_method", { method: "CAPTAINS_AGREED" });
+        logLifecycleTransition({
+          matchId: match.id,
+          transition: "match.verified",
+          previousState: match.status,
+          nextState: "VERIFIED",
+          metadata: { verificationMethod: "CAPTAINS_AGREED" },
+        });
         return { processed: true, outcomeType: "CAPTAINS_AGREED" };
       } else if (gate.status === "OUTCOME_CONFLICT") {
         await ensureSystemDispute(
@@ -1740,6 +1757,14 @@ export async function finalizeConsensusWindows(
       currentTx,
     );
     await repo.markMatchResultRatingApplied(match.id, now, currentTx);
+    metrics.incrementCounter("result_verification_method", { method: "MAJORITY" });
+    logLifecycleTransition({
+      matchId: match.id,
+      transition: "match.verified",
+      previousState: match.status,
+      nextState: "VERIFIED",
+      metadata: { verificationMethod: "MAJORITY" },
+    });
     return true;
   };
 
@@ -1897,6 +1922,16 @@ export async function disputeMatchResult(
       },
       tx,
     );
+
+    metrics.incrementCounter("disputes", { type: "match_result" });
+    logLifecycleTransition({
+      actorId,
+      matchId,
+      transition: "match.dispute",
+      previousState: match.status,
+      nextState: "DISPUTED",
+      metadata: { reason: parsed.reason },
+    });
 
     return toMatchResultDisputeDto(dispute);
   });
@@ -2152,6 +2187,16 @@ export async function resolveMatchResultDispute(
       },
       tx,
     );
+
+    metrics.incrementCounter("result_verification_method", { method: "ADMIN_RESOLVED" });
+    logLifecycleTransition({
+      actorId: resolverId,
+      matchId: fresh.matchId,
+      transition: "match.admin_resolved",
+      previousState: fresh.match.status,
+      nextState: "VERIFIED",
+      metadata: { verificationMethod: "ADMIN_RESOLVED" },
+    });
 
     return toMatchResultDisputeDetailedDto(updatedDispute);
   });
