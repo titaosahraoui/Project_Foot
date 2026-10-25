@@ -1,0 +1,108 @@
+import { Worker, type ConnectionOptions, type Job } from "bullmq";
+import { logger } from "../lib/logger";
+import {
+  LIFECYCLE_QUEUE_NAME,
+  parseRedisConnection,
+  type LifecycleJobData,
+} from "../lib/queue";
+import * as bookingsService from "../modules/bookings/bookings.service";
+import * as matchesService from "../modules/matches/matches.service";
+import * as matchmakingService from "../modules/matchmaking/matchmaking.service";
+import * as notificationsService from "../modules/notifications/notifications.service";
+
+// ---------------------------------------------------------------------------
+// Lifecycle Job Processor Router (M13-T02)
+// 
+// Worker handlers re-read PostgreSQL and call public services;
+// they NEVER mutate repositories directly.
+// ---------------------------------------------------------------------------
+
+export async function handleLifecycleJob(
+  job: Job<LifecycleJobData>,
+): Promise<unknown> {
+  const { jobName, resourceId, deadlineIso, payload } = job.data;
+  const deadlineDate = new Date(deadlineIso);
+
+  switch (jobName) {
+    case "challenge-expiry": {
+      return matchmakingService.expireDueChallenges(deadlineDate);
+    }
+    case "availability-expiry": {
+      return matchmakingService.expireDueAvailability(deadlineDate);
+    }
+    case "booking-expiry": {
+      return bookingsService.expireDueBookings(deadlineDate);
+    }
+    case "outcome-finalization": {
+      return bookingsService.finalizeDueTeamOutcomes(deadlineDate);
+    }
+    case "result-deadline": {
+      return matchesService.processResultDeadlines(deadlineDate);
+    }
+    case "consensus-finalization": {
+      return matchesService.finalizeConsensusWindows(deadlineDate);
+    }
+    case "match-reminder": {
+      if (payload && typeof payload.recipientUserId === "string") {
+        return notificationsService.createNotification({
+          recipientUserId: payload.recipientUserId as string,
+          type: (payload.type as string) || "MATCH_REMINDER",
+          title: (payload.title as string) || "Upcoming Match Reminder",
+          body: (payload.body as string) || "You have an upcoming match scheduled soon.",
+          resourceType: "match",
+          resourceId,
+          eventKey: (payload.eventKey as string) || `match:${resourceId}:reminder:${deadlineIso}`,
+        });
+      }
+      return { matchId: resourceId, remindedAt: deadlineIso };
+    }
+    case "notification-delivery": {
+      if (payload && typeof payload.recipientUserId === "string") {
+        return notificationsService.createNotification(payload as any);
+      }
+      return { delivered: false, reason: "missing_payload" };
+    }
+    default: {
+      const exhaustiveCheck: never = jobName;
+      throw new Error(`Unhandled lifecycle job name: ${exhaustiveCheck}`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Worker Instance Factory
+// ---------------------------------------------------------------------------
+
+export function createLifecycleWorker(
+  handler: (job: Job<LifecycleJobData>) => Promise<unknown> = handleLifecycleJob,
+  connection: ConnectionOptions = parseRedisConnection(),
+): Worker<LifecycleJobData> {
+  const worker = new Worker<LifecycleJobData>(
+    LIFECYCLE_QUEUE_NAME,
+    async (job) => {
+      logger.info(
+        { jobId: job.id, jobName: job.name, resourceId: job.data.resourceId },
+        `Processing lifecycle job: ${job.name}`,
+      );
+      const result = await handler(job);
+      logger.info(
+        { jobId: job.id, jobName: job.name },
+        `Completed lifecycle job: ${job.name}`,
+      );
+      return result;
+    },
+    {
+      connection,
+      concurrency: 5,
+    },
+  );
+
+  worker.on("failed", (job, err) => {
+    logger.error(
+      { jobId: job?.id, jobName: job?.name, error: err.message, stack: err.stack },
+      `Lifecycle job failed: ${job?.name}`,
+    );
+  });
+
+  return worker;
+}

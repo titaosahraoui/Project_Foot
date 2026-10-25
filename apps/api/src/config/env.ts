@@ -116,7 +116,11 @@ const envSchema = z.object({
   UPSTASH_REDIS_REST_TOKEN: z
     .string()
     .default("Aa0xAAIgcDFjMzA5OTQ0NDc4ZDU0ZmY4YmE2MmFhYzc1ZDlmYzhkMg"),
-  REDIS_URL: z.string().optional(),
+  REDIS_URL: z
+    .string()
+    .default(
+      "rediss://default:Aa0xAAIgcDFjMzA5OTQ0NDc4ZDU0ZmY4YmE2MmFhYzc1ZDlmYzhkMg@loyal-herring-44337.upstash.io:6379",
+    ),
 
   // Auth. Defaults let dev/test run out of the box; OVERRIDE these in production.
   JWT_ACCESS_SECRET: z.string().default("dev-access-secret-change-me"),
