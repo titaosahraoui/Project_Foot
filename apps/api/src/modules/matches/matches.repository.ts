@@ -755,3 +755,90 @@ export function findActiveConsensusWindowsForReconciliation(
     orderBy: { matchId: "asc" },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Owner Score Submission & Dispute Queries (M13-T06)
+// ---------------------------------------------------------------------------
+
+export const ownerScoreMatchInclude = {
+  booking: {
+    include: {
+      pitch: true,
+    },
+  },
+  homeTeam: true,
+  awayTeam: true,
+  resultSubmissions: true,
+  consensusWindow: true,
+} satisfies Prisma.MatchInclude;
+
+export type OwnerScoreMatchWithRelations = Prisma.MatchGetPayload<{
+  include: typeof ownerScoreMatchInclude;
+}>;
+
+export async function findPendingOwnerScoreMatches(
+  ownerId: string,
+  now: Date = new Date(),
+  db: RepositoryContext = prisma,
+): Promise<OwnerScoreMatchWithRelations[]> {
+  const matches = await db.match.findMany({
+    where: {
+      pitchOwnerId: ownerId,
+      status: { in: ["SCHEDULED", "AWAITING_RESULTS", "CONSENSUS_PENDING"] },
+      result: null,
+      endAt: { lte: now },
+    },
+    include: ownerScoreMatchInclude,
+    orderBy: {
+      endAt: "desc",
+    },
+  });
+
+  return matches.filter((m) => {
+    const hasOwnerSubmitted = m.resultSubmissions.some(
+      (s) => s.role === "PITCH_OWNER" || s.submitterUserId === ownerId,
+    );
+    if (hasOwnerSubmitted) return false;
+
+    const deadline =
+      m.consensusWindow?.closesAt ??
+      new Date(m.endAt.getTime() + 48 * 3600 * 1000);
+    return now.getTime() <= deadline.getTime();
+  });
+}
+
+export const ownerMatchResultDisputeInclude = {
+  match: {
+    include: {
+      homeTeam: true,
+      awayTeam: true,
+      booking: {
+        include: {
+          pitch: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.MatchResultDisputeInclude;
+
+export type OwnerMatchResultDisputeWithRelations = Prisma.MatchResultDisputeGetPayload<{
+  include: typeof ownerMatchResultDisputeInclude;
+}>;
+
+export async function findOpenMatchResultDisputesForOwner(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+): Promise<OwnerMatchResultDisputeWithRelations[]> {
+  return db.matchResultDispute.findMany({
+    where: {
+      status: "OPEN",
+      match: {
+        pitchOwnerId: ownerId,
+      },
+    },
+    include: ownerMatchResultDisputeInclude,
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+}

@@ -70,6 +70,7 @@ import type {
   UpdateTeamAvailabilityInput,
   UpdateTeamInput,
   ViewerActionQueueResponse,
+  OwnerActionsResponse,
 } from "@footconnect/shared";
 
 export interface ApiClientOptions {
@@ -263,6 +264,7 @@ export interface ApiClient {
   getTeamOutcome(teamOutcomeId: string): Promise<BookingTeamOutcome>;
   getTeamReliability(teamId: string): Promise<TeamReliabilitySummary>;
   getViewerActionQueue(): Promise<ViewerActionQueueResponse>;
+  getOwnerActions(): Promise<OwnerActionsResponse>;
   getAdminBookingOutcomeDisputes(status?: string): Promise<any[]>;
   resolveAdminBookingOutcomeDispute(
     disputeId: string,
@@ -685,6 +687,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ),
     getViewerActionQueue: () =>
       request<ViewerActionQueueResponse>(`/api/v1/bookings/action-queue`),
+    getOwnerActions: () =>
+      request<OwnerActionsResponse>(`/api/v1/bookings/owner/actions`),
     getAdminBookingOutcomeDisputes: (status) => {
       const qs = status ? `?status=${encodeURIComponent(status)}` : "";
       return request<any[]>(`/api/v1/admin/booking-outcome-disputes${qs}`);

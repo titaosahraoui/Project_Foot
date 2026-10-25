@@ -2315,3 +2315,22 @@ export async function requestMatchScores(
   }
   await tryEnqueueLifecycleJob("notification-delivery", `score:requested:${matchId}`, now.toISOString());
 }
+
+// ---------------------------------------------------------------------------
+// Owner Score Submission & Dispute Service Functions (M13-T06)
+// ---------------------------------------------------------------------------
+
+export async function getPendingOwnerScoreMatches(
+  ownerId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<repo.OwnerScoreMatchWithRelations[]> {
+  return repo.findPendingOwnerScoreMatches(ownerId, now, tx);
+}
+
+export async function getOpenMatchResultDisputesForOwner(
+  ownerId: string,
+  tx?: RepositoryContext,
+): Promise<repo.OwnerMatchResultDisputeWithRelations[]> {
+  return repo.findOpenMatchResultDisputesForOwner(ownerId, tx);
+}

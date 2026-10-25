@@ -697,5 +697,36 @@ describe("ApiClient - Matches methods", () => {
       expect(capturedInit?.method).toBe("POST");
       expect(res.updatedCount).toBe(3);
     });
+
+    it("getOwnerActions sends GET to /api/v1/bookings/owner/actions (M13-T06)", async () => {
+      let capturedUrl = "";
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              pendingBookings: [],
+              outcomeReportsDue: [],
+              scoreSubmissionsDue: [],
+              activeDisputes: [],
+              counts: {
+                pendingBookings: 0,
+                outcomeReportsDue: 0,
+                scoreSubmissionsDue: 0,
+                activeDisputes: 0,
+                total: 0,
+              },
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getOwnerActions();
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/bookings/owner/actions");
+      expect(res.counts.total).toBe(0);
+    });
   });
 });

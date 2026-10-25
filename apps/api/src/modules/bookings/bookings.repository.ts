@@ -734,6 +734,62 @@ export function findOpenDisputes(
   });
 }
 
+export function findPendingOwnerBookings(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.booking.findMany({
+    where: {
+      pitch: { ownerId },
+      status: "PENDING_OWNER_CONFIRMATION",
+    },
+    include: {
+      pitch: true,
+      challengerTeam: true,
+      opponentTeam: true,
+      challenge: true,
+      organizerUser: true,
+    },
+    orderBy: {
+      ownerResponseDeadline: "asc",
+    },
+  });
+}
+
+export function findOpenDisputesForOwner(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingOutcomeDispute.findMany({
+    where: {
+      status: "OPEN",
+      teamOutcome: {
+        booking: {
+          pitch: { ownerId },
+        },
+      },
+    },
+    include: {
+      captain: true,
+      teamOutcome: {
+        include: {
+          team: true,
+          booking: {
+            include: {
+              pitch: true,
+              challengerTeam: true,
+              opponentTeam: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Reconciliation Queries (M13-T03)
 // ---------------------------------------------------------------------------

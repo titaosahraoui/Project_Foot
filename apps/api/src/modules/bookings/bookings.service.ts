@@ -20,6 +20,12 @@ import {
   type TeamReliabilitySummary,
   type ViewerActionQueueItem,
   type ViewerActionQueueResponse,
+  type OwnerActionsResponse,
+  type OwnerBookingActionItem,
+  type OwnerOutcomeActionItem,
+  type OwnerScoreActionItem,
+  type OwnerDisputeActionItem,
+  type OwnerActionsCounts,
 } from "@footconnect/shared";
 import {
   hashIdempotencyRequest,
@@ -2010,6 +2016,157 @@ export async function getViewerActionQueue(
     ownerReportsPending,
     captainReviewsPending,
     adminDisputesPending,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Owner Actions Queue (M13-T06)
+// ---------------------------------------------------------------------------
+
+export async function getOwnerActions(
+  ownerId: string,
+  now: Date = new Date(),
+): Promise<OwnerActionsResponse> {
+  // 1. Pending booking confirmation requests
+  const pendingBookingsRaw = await repo.findPendingOwnerBookings(ownerId);
+  const pendingBookings: OwnerBookingActionItem[] = pendingBookingsRaw.map((b) => ({
+    id: b.id,
+    bookingId: b.id,
+    pitchId: b.pitchId,
+    pitchName: b.pitch.name,
+    challengerTeamId: b.challengerTeamId,
+    challengerTeamName: b.challengerTeam.name,
+    opponentTeamId: b.opponentTeamId,
+    opponentTeamName: b.opponentTeam.name,
+    startAt: b.startAt.toISOString(),
+    endAt: b.endAt.toISOString(),
+    priceAmountMinor: b.priceAmountMinor,
+    currency: b.currency,
+    status: b.status,
+    deadline: b.ownerResponseDeadline.toISOString(),
+    createdAt: b.createdAt.toISOString(),
+  }));
+
+  // 2. Pending outcome reports due
+  const outcomeBookingsRaw = await repo.findPendingOwnerReportBookings(ownerId);
+  const outcomeReportsDue: OwnerOutcomeActionItem[] = [];
+  for (const b of outcomeBookingsRaw) {
+    const scheduledEnd = b.endAt;
+    const reportingDeadline = new Date(
+      scheduledEnd.getTime() + 24 * 60 * 60 * 1000,
+    );
+
+    let isDue = false;
+    if (b.status === "CONFIRMED") {
+      isDue =
+        now.getTime() >= scheduledEnd.getTime() &&
+        now.getTime() <= reportingDeadline.getTime();
+    } else if (b.status === "CANCELLED_BY_OWNER") {
+      isDue = now.getTime() <= reportingDeadline.getTime();
+    } else if (b.status === "CANCELLED_BY_TEAM" && b.isLateCancellation) {
+      isDue = now.getTime() <= reportingDeadline.getTime();
+    }
+
+    if (isDue) {
+      outcomeReportsDue.push({
+        id: `outcome_${b.id}`,
+        bookingId: b.id,
+        pitchId: b.pitchId,
+        pitchName: b.pitch.name,
+        challengerTeamId: b.challengerTeamId,
+        challengerTeamName: b.challengerTeam.name,
+        opponentTeamId: b.opponentTeamId,
+        opponentTeamName: b.opponentTeam.name,
+        startAt: b.startAt.toISOString(),
+        endAt: b.endAt.toISOString(),
+        status: b.status,
+        deadline: reportingDeadline.toISOString(),
+        createdAt: b.createdAt.toISOString(),
+      });
+    }
+  }
+
+  // 3. Score submissions due
+  const scoreMatchesRaw = await matchesService.getPendingOwnerScoreMatches(
+    ownerId,
+    now,
+  );
+  const scoreSubmissionsDue: OwnerScoreActionItem[] = scoreMatchesRaw.map((m) => {
+    const deadline =
+      m.consensusWindow?.closesAt ??
+      new Date(m.endAt.getTime() + 48 * 3600 * 1000);
+    return {
+      id: `score_${m.id}`,
+      matchId: m.id,
+      bookingId: m.bookingId,
+      pitchId: m.booking.pitchId,
+      pitchName: m.booking.pitch.name,
+      homeTeamId: m.homeTeamId,
+      homeTeamName: m.homeTeam.name,
+      awayTeamId: m.awayTeamId,
+      awayTeamName: m.awayTeam.name,
+      startAt: m.startAt.toISOString(),
+      endAt: m.endAt.toISOString(),
+      status: m.status,
+      deadline: deadline.toISOString(),
+      submittedRoles: m.resultSubmissions.map((s) => s.role),
+      createdAt: m.createdAt.toISOString(),
+    };
+  });
+
+  // 4. Active disputes on owner pitches
+  const [outcomeDisputesRaw, matchDisputesRaw] = await Promise.all([
+    repo.findOpenDisputesForOwner(ownerId),
+    matchesService.getOpenMatchResultDisputesForOwner(ownerId),
+  ]);
+
+  const activeDisputes: OwnerDisputeActionItem[] = [
+    ...outcomeDisputesRaw.map((d) => ({
+      id: d.id,
+      disputeType: "BOOKING_OUTCOME" as const,
+      bookingId: d.teamOutcome.bookingId,
+      matchId: null,
+      pitchId: d.teamOutcome.booking.pitchId,
+      pitchName: d.teamOutcome.booking.pitch.name,
+      teamId: d.teamOutcome.teamId,
+      teamName: d.teamOutcome.team.name,
+      reason: d.reason,
+      status: d.status,
+      createdAt: d.createdAt.toISOString(),
+    })),
+    ...matchDisputesRaw.map((d) => ({
+      id: d.id,
+      disputeType: "MATCH_RESULT" as const,
+      bookingId: d.match.bookingId,
+      matchId: d.matchId,
+      pitchId: d.match.booking.pitchId,
+      pitchName: d.match.booking.pitch.name,
+      teamId: d.match.homeTeamId,
+      teamName: `${d.match.homeTeam.name} vs ${d.match.awayTeam.name}`,
+      reason: d.reason,
+      status: d.status,
+      createdAt: d.createdAt.toISOString(),
+    })),
+  ];
+
+  const counts: OwnerActionsCounts = {
+    pendingBookings: pendingBookings.length,
+    outcomeReportsDue: outcomeReportsDue.length,
+    scoreSubmissionsDue: scoreSubmissionsDue.length,
+    activeDisputes: activeDisputes.length,
+    total:
+      pendingBookings.length +
+      outcomeReportsDue.length +
+      scoreSubmissionsDue.length +
+      activeDisputes.length,
+  };
+
+  return {
+    pendingBookings,
+    outcomeReportsDue,
+    scoreSubmissionsDue,
+    activeDisputes,
+    counts,
   };
 }
 
