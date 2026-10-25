@@ -26,6 +26,7 @@ import {
   readIdempotentResult,
   storeIdempotentResult,
 } from "../../lib/idempotency";
+import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as matchesService from "../matches/matches.service";
@@ -466,6 +467,7 @@ export async function createBooking(
     }
   };
 
+  let result: BookingDto;
   if (key) {
     const flightKey = `${actorId}:${scope}:${key}`;
     const p = (async () => {
@@ -476,10 +478,20 @@ export async function createBooking(
       }
     })();
     inFlightBookingRequests.set(flightKey, p);
-    return await p;
+    result = await p;
+  } else {
+    result = await doCreate();
   }
 
-  return await doCreate();
+  if (result?.ownerResponseDeadline) {
+    await tryEnqueueLifecycleJob(
+      "booking-expiry",
+      result.id,
+      result.ownerResponseDeadline,
+    );
+  }
+
+  return result;
 }
 
 export async function getBookingById(
@@ -1170,7 +1182,7 @@ export async function reportBookingOutcome(
   // 6. Atomically persist report and team outcomes
   const responseDeadline = new Date(now.getTime() + 24 * 60 * 60 * 1000);
 
-  return withTransaction(async (tx) => {
+  const report = await withTransaction(async (tx) => {
     const freshExisting = await repo.findOutcomeReportByBookingId(bookingId, tx);
     if (freshExisting) {
       const existingNotes = freshExisting.notes?.trim() || undefined;
@@ -1213,6 +1225,18 @@ export async function reportBookingOutcome(
 
     return toBookingOutcomeReportDto(created);
   });
+
+  if (report?.teamOutcomes) {
+    for (const to of report.teamOutcomes) {
+      await tryEnqueueLifecycleJob(
+        "outcome-finalization",
+        to.id,
+        to.responseDeadline,
+      );
+    }
+  }
+
+  return report;
 }
 
 export function toBookingTeamOutcomeDto(
@@ -1859,4 +1883,28 @@ export async function assertBookingOutcomesPermitVerification(
     permitted: true,
     status: 'PERMITTED',
   };
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation Service Functions (M13-T03)
+// ---------------------------------------------------------------------------
+
+export async function getActiveBookingDeadlines(
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveBookingsForReconciliation(tx);
+  return items.map((b) => ({
+    resourceId: b.id,
+    deadline: b.ownerResponseDeadline,
+  }));
+}
+
+export async function getActiveOutcomeDeadlines(
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveOutcomesForReconciliation(tx);
+  return items.map((o) => ({
+    resourceId: o.id,
+    deadline: o.responseDeadline,
+  }));
 }

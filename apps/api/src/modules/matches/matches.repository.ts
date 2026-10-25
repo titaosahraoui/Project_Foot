@@ -721,3 +721,37 @@ export async function findDueConsensusWindows(
     orderBy: { closesAt: "asc" },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Reconciliation Queries (M13-T03)
+// ---------------------------------------------------------------------------
+
+export function findActiveMatchesForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; endAt: Date }>> {
+  return db.match.findMany({
+    where: {
+      status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
+    },
+    select: {
+      id: true,
+      endAt: true,
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+export function findActiveConsensusWindowsForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ matchId: string; closesAt: Date }>> {
+  return db.matchConsensusWindow.findMany({
+    where: {
+      status: "OPEN",
+    },
+    select: {
+      matchId: true,
+      closesAt: true,
+    },
+    orderBy: { matchId: "asc" },
+  });
+}

@@ -38,6 +38,7 @@ import {
   readIdempotentResult,
   storeIdempotentResult,
 } from "../../lib/idempotency";
+import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import * as bookingsService from "../bookings/bookings.service";
 import * as ratingsService from "../ratings/ratings.service";
 import { evaluateConsensus } from "./result-consensus";
@@ -308,11 +309,17 @@ export async function scheduleFromConfirmedBooking(
       tx,
     );
 
-    return toScheduledMatchSummary(match);
+    const summary = toScheduledMatchSummary(match);
+    const deadline = new Date(new Date(summary.endAt).getTime() + 48 * 3600 * 1000);
+    await tryEnqueueLifecycleJob("result-deadline", summary.id, deadline);
+    return summary;
   } catch (err: unknown) {
     const concurrent = await repo.findMatchByBookingId(input.bookingId, tx);
     if (concurrent) {
-      return toScheduledMatchSummary(concurrent);
+      const summary = toScheduledMatchSummary(concurrent);
+      const deadline = new Date(new Date(summary.endAt).getTime() + 48 * 3600 * 1000);
+      await tryEnqueueLifecycleJob("result-deadline", summary.id, deadline);
+      return summary;
     }
     throw err;
   }
@@ -1301,6 +1308,14 @@ export async function submitResult(
     });
   }
 
+  if (resultState.consensusWindow && resultState.consensusWindow.status === "OPEN") {
+    await tryEnqueueLifecycleJob(
+      "consensus-finalization",
+      matchId,
+      resultState.consensusWindow.closesAt,
+    );
+  }
+
   return resultState;
 }
 
@@ -1526,7 +1541,14 @@ export async function processResultDeadlines(
       if (outcome.processed) {
         processedCount++;
         if (outcome.outcomeType === "CAPTAINS_AGREED") verifiedCaptainsAgreedCount++;
-        else if (outcome.outcomeType === "CONSENSUS_PENDING") consensusPendingCount++;
+        else if (outcome.outcomeType === "CONSENSUS_PENDING") {
+          consensusPendingCount++;
+          await tryEnqueueLifecycleJob(
+            "consensus-finalization",
+            match.id,
+            new Date(now.getTime() + 24 * 60 * 60 * 1000),
+          );
+        }
         else if (outcome.outcomeType === "DISPUTED") disputedCount++;
       }
     }
@@ -1539,7 +1561,14 @@ export async function processResultDeadlines(
       if (outcome.processed) {
         processedCount++;
         if (outcome.outcomeType === "CAPTAINS_AGREED") verifiedCaptainsAgreedCount++;
-        else if (outcome.outcomeType === "CONSENSUS_PENDING") consensusPendingCount++;
+        else if (outcome.outcomeType === "CONSENSUS_PENDING") {
+          consensusPendingCount++;
+          await tryEnqueueLifecycleJob(
+            "consensus-finalization",
+            match.id,
+            new Date(now.getTime() + 24 * 60 * 60 * 1000),
+          );
+        }
         else if (outcome.outcomeType === "DISPUTED") disputedCount++;
       }
     }
@@ -2097,4 +2126,28 @@ export async function applyMatchResultRatings(
     return execute(externalTx);
   }
   return withTransaction(execute);
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation Service Functions (M13-T03)
+// ---------------------------------------------------------------------------
+
+export async function getActiveResultDeadlines(
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveMatchesForReconciliation(tx);
+  return items.map((m) => ({
+    resourceId: m.id,
+    deadline: new Date(m.endAt.getTime() + 48 * 3600 * 1000),
+  }));
+}
+
+export async function getActiveConsensusWindowDeadlines(
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveConsensusWindowsForReconciliation(tx);
+  return items.map((w) => ({
+    resourceId: w.matchId,
+    deadline: w.closesAt,
+  }));
 }

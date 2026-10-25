@@ -1,13 +1,16 @@
 import { logger } from "./lib/logger";
 import { closeLifecycleQueue } from "./lib/queue";
-import { createLifecycleWorker } from "./workers/lifecycle.worker";
+import { createLifecycleWorker, reconcileLifecycleDeadlines } from "./workers/lifecycle.worker";
 
 // ---------------------------------------------------------------------------
-// Worker Process Entrypoint with Graceful Shutdown (M13-T02)
+// Worker Process Entrypoint with Graceful Shutdown (M13-T02 / M13-T03)
 // ---------------------------------------------------------------------------
 
 export async function startWorker() {
   logger.info("Starting FootConnect lifecycle worker process...");
+
+  // Run startup reconciliation: scan due/incomplete deadlines via public services
+  await reconcileLifecycleDeadlines();
 
   const worker = createLifecycleWorker();
 

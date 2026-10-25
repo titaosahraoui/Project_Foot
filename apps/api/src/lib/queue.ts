@@ -139,3 +139,22 @@ export async function enqueueLifecycleJob(
     },
   );
 }
+
+/**
+ * Safe wrapper for enqueueLifecycleJob that catches any connection issues
+ * without aborting main domain operations when Redis is unavailable or unconfigured.
+ */
+export async function tryEnqueueLifecycleJob(
+  jobName: LifecycleJobName,
+  resourceId: string,
+  deadline: string | Date,
+  payload?: Record<string, unknown>,
+  queue?: Queue<LifecycleJobData>,
+  now?: Date,
+): Promise<Job<LifecycleJobData> | null> {
+  try {
+    return await enqueueLifecycleJob(jobName, resourceId, deadline, payload, queue, now);
+  } catch {
+    return null;
+  }
+}

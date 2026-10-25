@@ -1,9 +1,12 @@
-import { Worker, type ConnectionOptions, type Job } from "bullmq";
+import { Worker, type ConnectionOptions, type Job, type Queue } from "bullmq";
 import { logger } from "../lib/logger";
 import {
+  enqueueLifecycleJob,
+  tryEnqueueLifecycleJob,
   LIFECYCLE_QUEUE_NAME,
   parseRedisConnection,
   type LifecycleJobData,
+  type LifecycleJobName,
 } from "../lib/queue";
 import * as bookingsService from "../modules/bookings/bookings.service";
 import * as matchesService from "../modules/matches/matches.service";
@@ -105,4 +108,111 @@ export function createLifecycleWorker(
   });
 
   return worker;
+}
+
+// ---------------------------------------------------------------------------
+// Startup Reconciliation Function (M13-T03)
+//
+// Queries due/incomplete deadlines through each public service
+// and re-enqueues missing jobs; NEVER scans another module's tables directly.
+// ---------------------------------------------------------------------------
+
+export interface ReconciliationResult {
+  enqueuedCount: number;
+  deadlines: Array<{
+    jobName: LifecycleJobName;
+    resourceId: string;
+    deadlineIso: string;
+  }>;
+}
+
+export async function reconcileLifecycleDeadlines(
+  now: Date = new Date(),
+  queue?: Queue<LifecycleJobData>,
+): Promise<ReconciliationResult> {
+  const [
+    availabilities,
+    challenges,
+    bookings,
+    outcomes,
+    matchResults,
+    consensusWindows,
+  ] = await Promise.all([
+    matchmakingService.getActiveAvailabilityDeadlines(),
+    matchmakingService.getActiveChallengeDeadlines(),
+    bookingsService.getActiveBookingDeadlines(),
+    bookingsService.getActiveOutcomeDeadlines(),
+    matchesService.getActiveResultDeadlines(),
+    matchesService.getActiveConsensusWindowDeadlines(),
+  ]);
+
+  const allJobs: Array<{
+    jobName: LifecycleJobName;
+    resourceId: string;
+    deadline: Date;
+  }> = [
+    ...availabilities.map((a) => ({
+      jobName: "availability-expiry" as const,
+      resourceId: a.resourceId,
+      deadline: a.deadline,
+    })),
+    ...challenges.map((c) => ({
+      jobName: "challenge-expiry" as const,
+      resourceId: c.resourceId,
+      deadline: c.deadline,
+    })),
+    ...bookings.map((b) => ({
+      jobName: "booking-expiry" as const,
+      resourceId: b.resourceId,
+      deadline: b.deadline,
+    })),
+    ...outcomes.map((o) => ({
+      jobName: "outcome-finalization" as const,
+      resourceId: o.resourceId,
+      deadline: o.deadline,
+    })),
+    ...matchResults.map((m) => ({
+      jobName: "result-deadline" as const,
+      resourceId: m.resourceId,
+      deadline: m.deadline,
+    })),
+    ...consensusWindows.map((w) => ({
+      jobName: "consensus-finalization" as const,
+      resourceId: w.resourceId,
+      deadline: w.deadline,
+    })),
+  ];
+
+  let enqueuedCount = 0;
+  const deadlines: Array<{
+    jobName: LifecycleJobName;
+    resourceId: string;
+    deadlineIso: string;
+  }> = [];
+
+  for (const item of allJobs) {
+    const deadlineIso = item.deadline.toISOString();
+    if (queue) {
+      await enqueueLifecycleJob(item.jobName, item.resourceId, item.deadline, undefined, queue, now);
+      enqueuedCount++;
+    } else {
+      const res = await tryEnqueueLifecycleJob(item.jobName, item.resourceId, item.deadline, undefined, undefined, now);
+      if (res) enqueuedCount++;
+    }
+    deadlines.push({
+      jobName: item.jobName,
+      resourceId: item.resourceId,
+      deadlineIso,
+    });
+  }
+
+  logger.info(
+    { totalDeadlines: allJobs.length, enqueuedCount },
+    "Lifecycle deadline startup reconciliation completed.",
+  );
+
+  return {
+    enqueuedCount,
+    deadlines,
+  };
 }

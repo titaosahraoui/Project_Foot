@@ -37,6 +37,7 @@ import {
   readIdempotentResult,
   storeIdempotentResult,
 } from "../../lib/idempotency";
+import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as ratingsService from "../ratings/ratings.service";
@@ -156,10 +157,13 @@ export async function createAvailability(
   };
 
   try {
-    if (tx) {
-      return await execute(tx);
-    }
-    return await withTransaction(execute);
+    const result = tx ? await execute(tx) : await withTransaction(execute);
+    const deadline =
+      new Date(result.expiresAt) < new Date(result.endAt)
+        ? new Date(result.expiresAt)
+        : new Date(result.endAt);
+    await tryEnqueueLifecycleJob("availability-expiry", result.id, deadline);
+    return result;
   } catch (err: unknown) {
     if (err instanceof HttpError) {
       throw err;
@@ -317,10 +321,13 @@ export async function updateAvailability(
   };
 
   try {
-    if (tx) {
-      return await execute(tx);
-    }
-    return await withTransaction(execute);
+    const result = tx ? await execute(tx) : await withTransaction(execute);
+    const deadline =
+      new Date(result.expiresAt) < new Date(result.endAt)
+        ? new Date(result.expiresAt)
+        : new Date(result.endAt);
+    await tryEnqueueLifecycleJob("availability-expiry", result.id, deadline);
+    return result;
   } catch (err: unknown) {
     if (err instanceof HttpError) {
       throw err;
@@ -960,10 +967,9 @@ export async function createChallenge(
   };
 
   try {
-    if (tx) {
-      return await execute(tx);
-    }
-    return await withTransaction(execute);
+    const result = tx ? await execute(tx) : await withTransaction(execute);
+    await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.responseDeadline);
+    return result;
   } catch (err: unknown) {
     if (err instanceof HttpError) {
       throw err;
@@ -1134,10 +1140,11 @@ export async function acceptChallenge(
     return toMatchChallengeResponse(updatedChallenge);
   };
 
-  if (tx) {
-    return await execute(tx);
+  const result = tx ? await execute(tx) : await withTransaction(execute);
+  if (result.bookingDeadline) {
+    await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.bookingDeadline);
   }
-  return await withTransaction(execute);
+  return result;
 }
 
 /**
@@ -1749,4 +1756,31 @@ export async function getChallengeForBooking(
     return repo.lockChallengeById(challengeId, tx);
   }
   return repo.findChallengeById(challengeId, tx);
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation Service Functions (M13-T03)
+// ---------------------------------------------------------------------------
+
+export async function getActiveAvailabilityDeadlines(
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveAvailabilitiesForReconciliation(tx);
+  return items.map((item) => ({
+    resourceId: item.id,
+    deadline: item.expiresAt < item.endAt ? item.expiresAt : item.endAt,
+  }));
+}
+
+export async function getActiveChallengeDeadlines(
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveChallengesForReconciliation(tx);
+  return items.map((item) => ({
+    resourceId: item.id,
+    deadline:
+      item.status === "ACCEPTED" && item.bookingDeadline
+        ? item.bookingDeadline
+        : item.responseDeadline,
+  }));
 }

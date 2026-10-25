@@ -706,3 +706,37 @@ export function findOpenDisputes(
     },
   });
 }
+
+// ---------------------------------------------------------------------------
+// Reconciliation Queries (M13-T03)
+// ---------------------------------------------------------------------------
+
+export function findActiveBookingsForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; ownerResponseDeadline: Date }>> {
+  return db.booking.findMany({
+    where: {
+      status: "PENDING_OWNER_CONFIRMATION",
+    },
+    select: {
+      id: true,
+      ownerResponseDeadline: true,
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+export function findActiveOutcomesForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; responseDeadline: Date }>> {
+  return db.bookingTeamOutcome.findMany({
+    where: {
+      state: "PENDING_RESPONSE",
+    },
+    select: {
+      id: true,
+      responseDeadline: true,
+    },
+    orderBy: { id: "asc" },
+  });
+}
