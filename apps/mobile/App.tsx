@@ -14,7 +14,7 @@ import { fontMap, fontFamily } from "./src/theme/fonts";
 import { Icon, type IconName } from "./src/components/ui";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
-import type { AuthStackParamList, PlayStackParamList, SquadStackParamList, TabParamList } from "./src/navigation";
+import type { AuthStackParamList, PlayStackParamList, SquadStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -36,6 +36,7 @@ import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
+import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -165,8 +166,10 @@ function PlayNavigator() {
 
 const tabIcon: Record<keyof TabParamList, IconName> = {
   Home: "zap",
+  Teams: "users",
   Squad: "users",
   Play: "trophy",
+  Notifications: "bell",
   Profile: "user",
 };
 
@@ -177,7 +180,14 @@ function MainTabs() {
     refetchInterval: 15000,
   });
 
+  const { data: notificationsData } = useQuery({
+    queryKey: ["notifications", "badge"],
+    queryFn: () => api.getNotifications({ page: 1, pageSize: 1, unread: true }),
+    refetchInterval: 15000,
+  });
+
   const pendingCount = invitations?.length ?? 0;
+  const unreadNotificationsCount = notificationsData?.unreadCount ?? 0;
 
   return (
     <Tab.Navigator
@@ -206,7 +216,7 @@ function MainTabs() {
     >
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen
-        name="Squad"
+        name="Teams"
         component={SquadNavigator}
         options={{
           tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
@@ -219,7 +229,30 @@ function MainTabs() {
         }}
       />
       <Tab.Screen name="Play" component={PlayNavigator} />
+      <Tab.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{
+          tabBarBadge:
+            unreadNotificationsCount > 0
+              ? unreadNotificationsCount > 99
+                ? "99+"
+                : unreadNotificationsCount
+              : undefined,
+          tabBarBadgeStyle: {
+            backgroundColor: colors.primaryContainer,
+            color: colors.onPrimary,
+            fontSize: 10,
+            fontFamily: fontFamily.headline,
+          },
+        }}
+      />
       <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen
+        name="Squad"
+        component={SquadNavigator}
+        options={{ tabBarItemStyle: { display: "none" } }}
+      />
     </Tab.Navigator>
   );
 }

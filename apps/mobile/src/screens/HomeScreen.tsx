@@ -142,7 +142,7 @@ export function HomeScreen() {
         <TouchableOpacity
           style={styles.leaderboardHeaderBtn}
           activeOpacity={0.7}
-          onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+          onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
         >
           <Icon name="trophy" color={colors.primaryContainer} size={18} />
           <Text style={styles.leaderboardHeaderBtnText}>RANKINGS</Text>
@@ -209,13 +209,13 @@ export function HomeScreen() {
               <Button
                 label="CREATE SQUAD"
                 size="sm"
-                onPress={() => nav.navigate("Squad", { screen: "CreateTeam" })}
+                onPress={() => nav.navigate("Teams", { screen: "CreateTeam" })}
               />
               <Button
                 label="VIEW STANDINGS"
                 variant="secondary"
                 size="sm"
-                onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+                onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
               />
             </View>
           </Card>
@@ -232,7 +232,7 @@ export function HomeScreen() {
                 {/* Algiers Rank Display & Navigation */}
                 <TouchableOpacity
                   activeOpacity={0.7}
-                  onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+                  onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
                   style={styles.rankPill}
                 >
                   <Icon name="trophy" size={12} color={colors.primaryContainer} />
@@ -329,7 +329,7 @@ export function HomeScreen() {
             {/* Standings Link Footer */}
             <TouchableOpacity
               style={styles.teamCardFooterLink}
-              onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+              onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
               activeOpacity={0.7}
             >
               <Text style={styles.teamCardFooterText}>
@@ -469,7 +469,7 @@ export function HomeScreen() {
         {/* STANDINGS BANNER CARD */}
         <TouchableOpacity
           activeOpacity={0.8}
-          onPress={() => nav.navigate("Squad", { screen: "Leaderboard" })}
+          onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
         >
           <Card style={styles.standingsBannerCard}>
             <View style={styles.standingsBannerRow}>
@@ -556,7 +556,7 @@ export function HomeScreen() {
               <TouchableOpacity
                 key={opp.team.id}
                 activeOpacity={0.8}
-                onPress={() => nav.navigate("Squad", { screen: "TeamDetail", params: { teamId: opp.team.id } })}
+                onPress={() => nav.navigate("Teams", { screen: "TeamDetail", params: { teamId: opp.team.id } })}
               >
                 <Card style={styles.oppCard}>
                   <View style={styles.oppCardHeader}>
