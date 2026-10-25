@@ -84,6 +84,9 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
         queryClient.invalidateQueries({ queryKey: ["viewer-action-queue"] }),
       ]);
     } catch (err: unknown) {
+      // Refresh outcome and reliability on error to handle stale state
+      void refetchOutcome();
+      void refetchReliability();
       setActionError(
         err instanceof Error ? err.message : "Failed to accept outcome. Please try again.",
       );
@@ -112,6 +115,9 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
         queryClient.invalidateQueries({ queryKey: ["viewer-action-queue"] }),
       ]);
     } catch (err: unknown) {
+      // Refresh outcome and reliability on error to handle stale state
+      void refetchOutcome();
+      void refetchReliability();
       // PRESERVE REASON INPUT ON ERROR: disputeReason remains intact in state
       setActionError(
         err instanceof Error ? err.message : "Failed to submit dispute. Reason input is preserved.",

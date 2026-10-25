@@ -133,11 +133,18 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       ]);
       onUpdated?.();
     } catch (err: unknown) {
+      // Refresh match result status and match to handle stale state
+      void Promise.all([
+        refetchResultStatus(),
+        queryClient.invalidateQueries({ queryKey: ["match", match.id] }),
+      ]);
+      onUpdated?.();
+
       // Keep inputs and same idempotency key for safe retry
       setScoreError(
         err instanceof Error
           ? err.message
-          : "Failed to submit score. You can safely retry.",
+          : "Failed to submit score. State has been refreshed.",
       );
     } finally {
       setIsSubmittingScore(false);
@@ -168,10 +175,17 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       ]);
       onUpdated?.();
     } catch (err: unknown) {
+      // Refresh match result status and match to handle stale state
+      void Promise.all([
+        refetchResultStatus(),
+        queryClient.invalidateQueries({ queryKey: ["match", match.id] }),
+      ]);
+      onUpdated?.();
+
       setDisputeError(
         err instanceof Error
           ? err.message
-          : "Failed to submit dispute. Please check and retry.",
+          : "Failed to submit dispute. State has been refreshed.",
       );
     } finally {
       setIsSubmittingDispute(false);

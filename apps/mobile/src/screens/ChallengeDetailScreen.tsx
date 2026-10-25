@@ -101,6 +101,11 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
         setActionError,
       },
       task,
+      async () => {
+        // Refresh challenge and all related queries on error to sync with backend state (stale state prevention)
+        await invalidateAllChallengeQueries();
+        await refetch();
+      },
     );
   };
 

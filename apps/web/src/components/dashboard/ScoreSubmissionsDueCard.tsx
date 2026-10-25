@@ -69,8 +69,10 @@ export function ScoreSubmissionsDueCard({
         queryClient.invalidateQueries({ queryKey: ["owner-schedule-matches"] }),
       ]);
     } catch (err: unknown) {
+      onRetry?.();
+      void queryClient.invalidateQueries({ queryKey: ["owner-actions"] });
       setSubmitError(
-        err instanceof Error ? err.message : "Failed to submit score. Please try again.",
+        err instanceof Error ? err.message : "Failed to submit score. Queue has been refreshed.",
       );
     } finally {
       setIsSubmitting(false);

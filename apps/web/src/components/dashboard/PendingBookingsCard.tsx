@@ -58,8 +58,10 @@ export function PendingBookingsCard({
         queryClient.invalidateQueries({ queryKey: ["owner-bookings"] }),
       ]);
     } catch (err: unknown) {
+      onRetry?.();
+      void queryClient.invalidateQueries({ queryKey: ["owner-actions"] });
       setActionError(
-        err instanceof Error ? err.message : "Failed to confirm booking. Please try again.",
+        err instanceof Error ? err.message : "Failed to confirm booking. Queue has been refreshed.",
       );
     } finally {
       setIsProcessingId(null);
@@ -82,8 +84,10 @@ export function PendingBookingsCard({
         queryClient.invalidateQueries({ queryKey: ["owner-bookings"] }),
       ]);
     } catch (err: unknown) {
+      onRetry?.();
+      void queryClient.invalidateQueries({ queryKey: ["owner-actions"] });
       setActionError(
-        err instanceof Error ? err.message : "Failed to decline booking. Please try again.",
+        err instanceof Error ? err.message : "Failed to decline booking. Queue has been refreshed.",
       );
     } finally {
       setIsProcessingId(null);
