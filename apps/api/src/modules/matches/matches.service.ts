@@ -1078,6 +1078,7 @@ export async function submitResult(
   const assignedRole = role;
 
   const resultState = await withTransaction(async (tx) => {
+    await repo.lockMatch(matchId, tx);
     const match = await repo.findMatchWithConsensus(matchId, tx);
     if (!match) {
       throw new HttpError(404, "Match not found", "NOT_FOUND");

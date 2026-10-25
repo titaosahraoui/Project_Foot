@@ -380,6 +380,13 @@ export type MatchWithConsensus = Prisma.MatchGetPayload<{
   include: typeof matchWithConsensusInclude;
 }>;
 
+export async function lockMatch(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<void> {
+  await (db as any).$queryRaw`SELECT id FROM matches WHERE id = ${id} FOR UPDATE`;
+}
+
 export async function findMatchWithConsensus(
   id: string,
   db: RepositoryContext = prisma,
