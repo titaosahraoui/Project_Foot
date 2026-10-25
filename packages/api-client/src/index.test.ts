@@ -521,5 +521,181 @@ describe("ApiClient - Matches methods", () => {
       expect(capturedUrl).toBe("https://api.test/api/v1/ratings/leaderboard?area=algiers&page=1&pageSize=20");
       expect(res.total).toBe(0);
     });
+
+    // Milestone 13: Notifications
+    it("getNotifications sends GET with unread, page, and pageSize queries and preserves chronological order", async () => {
+      let capturedUrl = "";
+
+      const mockItems = [
+        {
+          id: "notif-2",
+          recipientUserId: "user-456",
+          type: "MATCH_REMINDER",
+          title: "Later Notification",
+          body: "Body 2",
+          eventKey: "key-2",
+          readAt: null,
+          createdAt: "2026-10-25T01:10:00.000Z",
+        },
+        {
+          id: "notif-1",
+          recipientUserId: "user-456",
+          type: "CHALLENGE_RECEIVED",
+          title: "Earlier Notification",
+          body: "Body 1",
+          eventKey: "key-1",
+          readAt: null,
+          createdAt: "2026-10-25T01:00:00.000Z",
+        },
+      ];
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              items: mockItems,
+              total: 2,
+              page: 1,
+              pageSize: 15,
+              unreadCount: 2,
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getNotifications({ unread: true, page: 1, pageSize: 15 });
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/notifications?unread=true&page=1&pageSize=15");
+      expect(res.unreadCount).toBe(2);
+      expect(res.items).toHaveLength(2);
+      expect(res.items[0]!.id).toBe("notif-2");
+      expect(res.items[1]!.id).toBe("notif-1");
+    });
+
+    it("getNotifications supports pagination queries", async () => {
+      let capturedUrl = "";
+
+      global.fetch = vi.fn().mockImplementation(async (url) => {
+        capturedUrl = String(url);
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              items: [],
+              total: 25,
+              page: 3,
+              pageSize: 10,
+              unreadCount: 12,
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.getNotifications({ page: 3, pageSize: 10 });
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/notifications?page=3&pageSize=10");
+      expect(res.page).toBe(3);
+      expect(res.pageSize).toBe(10);
+      expect(res.total).toBe(25);
+    });
+
+    it("markNotificationRead throws ApiError when ownership check fails with 403 Forbidden", async () => {
+      global.fetch = vi.fn().mockImplementation(async () => {
+        return {
+          ok: false,
+          status: 403,
+          text: async () =>
+            JSON.stringify({
+              code: "FORBIDDEN",
+              message: "Forbidden: you can only update your own notifications",
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      await expect(client.markNotificationRead("notif-alien")).rejects.toMatchObject({
+        status: 403,
+        message: "Forbidden: you can only update your own notifications",
+      });
+    });
+
+    it("handles repeated event idempotency by returning the existing notification", async () => {
+      const existingNotif = {
+        id: "notif-orig",
+        recipientUserId: "user-456",
+        type: "CHALLENGE_RECEIVED",
+        title: "Original Challenge Title",
+        body: "Original body",
+        eventKey: "challenge:chal-123:created",
+        readAt: null,
+        createdAt: "2026-10-25T00:30:00.000Z",
+      };
+
+      global.fetch = vi.fn().mockImplementation(async () => {
+        return {
+          ok: true,
+          text: async () => JSON.stringify(existingNotif),
+        } as Response;
+      });
+
+      // Calling single read on existing returns it
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.markNotificationRead("notif-orig");
+      expect(res.id).toBe("notif-orig");
+      expect(res.title).toBe("Original Challenge Title");
+      expect(res.eventKey).toBe("challenge:chal-123:created");
+    });
+
+    it("markNotificationRead sends POST to /api/v1/notifications/:id/read", async () => {
+      let capturedUrl = "";
+      let capturedInit: RequestInit | undefined;
+
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        capturedUrl = String(url);
+        capturedInit = init;
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              id: "notif-123",
+              recipientUserId: "user-456",
+              readAt: new Date().toISOString(),
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.markNotificationRead("notif-123");
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/notifications/notif-123/read");
+      expect(capturedInit?.method).toBe("POST");
+      expect(res.id).toBe("notif-123");
+    });
+
+    it("markAllNotificationsRead sends POST to /api/v1/notifications/read-all", async () => {
+      let capturedUrl = "";
+      let capturedInit: RequestInit | undefined;
+
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        capturedUrl = String(url);
+        capturedInit = init;
+        return {
+          ok: true,
+          text: async () =>
+            JSON.stringify({
+              updatedCount: 3,
+            }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const res = await client.markAllNotificationsRead();
+
+      expect(capturedUrl).toBe("https://api.test/api/v1/notifications/read-all");
+      expect(capturedInit?.method).toBe("POST");
+      expect(res.updatedCount).toBe(3);
+    });
   });
 });

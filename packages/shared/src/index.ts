@@ -10,3 +10,4 @@ export * from "./booking";
 export * from "./registration-error";
 export * from "./match";
 export * from "./rating";
+export * from "./notification";

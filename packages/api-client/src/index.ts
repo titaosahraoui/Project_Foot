@@ -24,6 +24,7 @@ import type {
   LeaderboardQuery,
   ListBookingsQuery,
   ListMatchesQuery,
+  ListNotificationsQuery,
   LoginInput,
   MatchChallengeDetail,
   MatchChallengesQuery,
@@ -32,10 +33,13 @@ import type {
   MatchLineupsResponse,
   MatchResultDispute,
   MatchResultViewerState,
+  MarkAllNotificationsReadResult,
+  NotificationDto,
   PaginatedBookings,
   PaginatedLeaderboard,
   PaginatedMatchChallenges,
   PaginatedMatches,
+  PaginatedNotifications,
   PaginatedRatingHistory,
   PaginatedRecommendations,
   PaginationQuery,
@@ -289,6 +293,11 @@ export interface ApiClient {
     query?: PaginationQuery,
   ): Promise<PaginatedRatingHistory>;
   getLeaderboard(query?: LeaderboardQuery): Promise<PaginatedLeaderboard>;
+
+  // Notifications (Milestone 13)
+  getNotifications(query?: ListNotificationsQuery): Promise<PaginatedNotifications>;
+  markNotificationRead(id: string): Promise<NotificationDto>;
+  markAllNotificationsRead(): Promise<MarkAllNotificationsReadResult>;
 }
 
 
@@ -744,5 +753,25 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         `/api/v1/ratings/leaderboard${qs ? `?${qs}` : ""}`,
       );
     },
+
+    // Notifications (Milestone 13)
+    getNotifications: (query?: ListNotificationsQuery) => {
+      const params = new URLSearchParams();
+      if (query?.unread !== undefined) params.set("unread", String(query.unread));
+      if (query?.page !== undefined) params.set("page", String(query.page));
+      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+      const qs = params.toString();
+      return request<PaginatedNotifications>(
+        `/api/v1/notifications${qs ? `?${qs}` : ""}`,
+      );
+    },
+    markNotificationRead: (id: string) =>
+      request<NotificationDto>(`/api/v1/notifications/${id}/read`, {
+        method: "POST",
+      }),
+    markAllNotificationsRead: () =>
+      request<MarkAllNotificationsReadResult>(`/api/v1/notifications/read-all`, {
+        method: "POST",
+      }),
   };
 }

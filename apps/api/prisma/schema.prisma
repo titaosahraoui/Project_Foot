@@ -69,6 +69,7 @@ model User {
   verifiedMatchResults        MatchResult[]            @relation("VerifiedMatchResults")
   openedMatchResultDisputes   MatchResultDispute[]     @relation("OpenedMatchResultDisputes")
   resolvedMatchResultDisputes MatchResultDispute[]     @relation("ResolvedMatchResultDisputes")
+  notifications               Notification[]
 
   @@map("users")
 }
@@ -810,4 +811,25 @@ model MatchConsensusWindow {
   @@index([status])
   @@index([closesAt])
   @@map("match_consensus_windows")
+}
+
+model Notification {
+  id              String    @id @default(uuid())
+  recipientUserId String
+  type            String    @db.VarChar(100)
+  title           String    @db.VarChar(200)
+  body            String    @db.VarChar(1000)
+  resourceType    String?   @db.VarChar(100)
+  resourceId      String?   @db.VarChar(100)
+  eventKey        String    @db.VarChar(255)
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  recipientUser   User      @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientUserId, eventKey])
+  @@index([recipientUserId, readAt, createdAt])
+  @@index([recipientUserId, createdAt])
+  @@map("notifications")
 }
