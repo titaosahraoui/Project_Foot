@@ -12,6 +12,7 @@ import {
 } from "@footconnect/shared";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
+import { logger } from "../../lib/logger";
 import * as bookingsService from "../bookings/bookings.service";
 import { calculateEloDelta } from "./elo";
 import * as repo from "./ratings.repository";
@@ -377,4 +378,67 @@ export async function applyVerifiedResult(
     return execute(tx);
   }
   return withTransaction(execute);
+}
+
+// ---------------------------------------------------------------------------
+// Match Rating History Invariant Verification (M12-T06)
+// ---------------------------------------------------------------------------
+
+export interface MatchRatingHistoryInvariantResult {
+  valid: boolean;
+  totalVerifiedMatches: number;
+  repairablePreApplicationMatches: Array<{ matchId: string }>;
+  violations: Array<{ matchId: string; historyCount: number; teamIds: string[] }>;
+}
+
+/**
+ * Enforces and verifies the one-result-one-rating invariant for VERIFIED matches:
+ * Every VERIFIED match must have either:
+ *   - 0 histories: Documented as a repairable pre-application state (logged as info).
+ *   - 2 histories: Exactly one history per team (home and away) representing atomic Elo application.
+ * Any other count (e.g. 1 or > 2) is a fatal invariant violation (logged as error).
+ */
+export async function verifyMatchRatingHistoryInvariants(
+  matchId?: string,
+  tx?: RepositoryContext,
+): Promise<MatchRatingHistoryInvariantResult> {
+  const records = await repo.findVerifiedMatchesRatingHistoryCounts(matchId, tx);
+  const repairablePreApplicationMatches: Array<{ matchId: string }> = [];
+  const violations: Array<{ matchId: string; historyCount: number; teamIds: string[] }> = [];
+
+  for (const record of records) {
+    if (record.historyCount === 0) {
+      // Document zero as a repairable pre-application state and expose in logs
+      logger.info(
+        { matchId: record.matchId, state: "REPAIRABLE_PRE_APPLICATION" },
+        "Match is in repairable pre-application state (VERIFIED with 0 rating histories)",
+      );
+      repairablePreApplicationMatches.push({ matchId: record.matchId });
+    } else if (record.historyCount === 2) {
+      // Invariant satisfied: exactly 2 histories (one for home, one for away)
+    } else {
+      // Invariant violation: exactly 1 or more than 2 histories
+      logger.error(
+        {
+          matchId: record.matchId,
+          historyCount: record.historyCount,
+          teamIds: record.teamIds,
+          invariant: "EVERY_VERIFIED_MATCH_ZERO_OR_TWO_HISTORIES",
+        },
+        "INVARIANT VIOLATION: VERIFIED match has invalid rating history count (must be 0 or 2, never 1)",
+      );
+      violations.push({
+        matchId: record.matchId,
+        historyCount: record.historyCount,
+        teamIds: record.teamIds,
+      });
+    }
+  }
+
+  return {
+    valid: violations.length === 0,
+    totalVerifiedMatches: records.length,
+    repairablePreApplicationMatches,
+    violations,
+  };
 }

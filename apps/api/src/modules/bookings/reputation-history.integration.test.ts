@@ -19,9 +19,10 @@ import * as teamsService from "../teams/teams.service";
 import { calculateReliability } from "./reliability";
 
 describe("reputation history and projection integrity (integration - M10-T07)", { timeout: 60000 }, () => {
-  const baseTime = new Date("2026-11-29T10:00:00.000Z");
-  const slotStart = new Date("2026-11-29T18:00:00.000Z");
-  const slotEnd = new Date("2026-11-29T19:30:00.000Z");
+  const dayOffset = Math.floor(Math.random() * 5000) + 100;
+  const baseTime = new Date(Date.UTC(2028, 0, dayOffset, 10, 0, 0));
+  const slotStart = new Date(Date.UTC(2028, 0, dayOffset, 18, 0, 0));
+  const slotEnd = new Date(Date.UTC(2028, 0, dayOffset, 19, 30, 0));
 
   let adminUserId: string;
   let pitchOwnerId: string;
@@ -203,6 +204,11 @@ describe("reputation history and projection integrity (integration - M10-T07)", 
       for (const chId of createdChallengeIds) {
         await prisma.matchChallenge.deleteMany({
           where: { id: chId },
+        });
+      }
+      if (challengerAvailId || opponentAvailId) {
+        await prisma.teamAvailability.deleteMany({
+          where: { id: { in: [challengerAvailId, opponentAvailId].filter(Boolean) } },
         });
       }
       if (challengerTeamId) {

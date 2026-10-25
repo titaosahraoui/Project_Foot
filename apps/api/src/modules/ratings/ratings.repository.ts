@@ -356,3 +356,47 @@ export function countLeaderboardEntries(
   return db.teamRating.count({ where });
 }
 
+// ---------------------------------------------------------------------------
+// Match Rating History Invariant Queries (M12-T06)
+// ---------------------------------------------------------------------------
+
+export interface VerifiedMatchRatingInvariantRecord {
+  matchId: string;
+  status: string;
+  historyCount: number;
+  teamIds: string[];
+}
+
+export async function findVerifiedMatchesRatingHistoryCounts(
+  matchId?: string,
+  db: RepositoryContext = prisma,
+): Promise<VerifiedMatchRatingInvariantRecord[]> {
+  if (!(db as any).match) {
+    return Promise.resolve([]);
+  }
+
+  const matches = await db.match.findMany({
+    where: {
+      status: "VERIFIED",
+      ...(matchId ? { id: matchId } : {}),
+    },
+    select: {
+      id: true,
+      status: true,
+      ratingHistories: {
+        select: {
+          teamId: true,
+        },
+      },
+    },
+    orderBy: { id: "asc" },
+  });
+
+  return matches.map((m: any) => ({
+    matchId: m.id,
+    status: m.status,
+    historyCount: m.ratingHistories.length,
+    teamIds: m.ratingHistories.map((rh: any) => rh.teamId),
+  }));
+}
+
