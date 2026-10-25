@@ -147,7 +147,7 @@ export function LookingForMatchListScreen({ navigation }: Props) {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => void refetch()}
               tintColor={colors.primaryContainer}
             />
           }
