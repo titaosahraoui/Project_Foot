@@ -16,7 +16,7 @@ import * as notificationsService from "./notifications.service";
 
 describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M13-T04)", { timeout: 60000 }, () => {
   const runId = randomUUID().slice(0, 8);
-  const now = new Date("2026-11-01T12:00:00.000Z");
+  const now = new Date();
 
   let captainAId: string;
   let captainBId: string;
@@ -181,7 +181,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       expect(outboxRow).toBeNull();
 
       // Process any outstanding outbox rows
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       // Verify zero notifications were emitted for captain B
       const notifications = await notificationsService.listNotifications(captainBId);
@@ -217,7 +217,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       });
 
       // 1. First execution processes outbox row
-      const firstRun = await notificationsService.processOutbox(50, now);
+      const firstRun = await notificationsService.processOutbox(50, new Date());
       expect(firstRun.processedCount).toBeGreaterThanOrEqual(1);
 
       // Verify notification created
@@ -234,7 +234,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       });
 
       // 3. Second execution re-processes the row
-      const secondRun = await notificationsService.processOutbox(50, now);
+      const secondRun = await notificationsService.processOutbox(50, new Date());
       expect(secondRun.processedCount).toBeGreaterThanOrEqual(1);
 
       // Verify STILL exactly 1 notification exists in DB (idempotent upsert)
@@ -268,7 +268,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       // Opponent captain receives notification
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -297,7 +297,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       // Pitch owner receives notification
       const ownerNotifs = await notificationsService.listNotifications(pitchOwnerId);
@@ -327,7 +327,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       const aNotifs = await notificationsService.listNotifications(captainAId);
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -355,7 +355,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       // Away captain receives notification
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -383,7 +383,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       const aNotifs = await notificationsService.listNotifications(captainAId);
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -428,7 +428,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       const aNotifs = await notificationsService.listNotifications(captainAId);
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -471,7 +471,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       const aNotifs = await notificationsService.listNotifications(captainAId);
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -501,7 +501,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         },
       );
 
-      await notificationsService.processOutbox(50, now);
+      await notificationsService.processOutbox(50, new Date());
 
       const aNotifs = await notificationsService.listNotifications(captainAId);
       const bNotifs = await notificationsService.listNotifications(captainBId);
@@ -527,7 +527,7 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         { invalid: true },
       );
 
-      const run = await notificationsService.processOutbox(50, now);
+      const run = await notificationsService.processOutbox(50, new Date());
       expect(run.failedCount).toBeGreaterThanOrEqual(1);
 
       const row = await prisma.notificationOutbox.findUniqueOrThrow({

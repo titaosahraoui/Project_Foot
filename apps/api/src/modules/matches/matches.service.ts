@@ -1382,6 +1382,7 @@ export async function getMatchResultViewerState(
   actorId: string | null,
   matchId: string,
   tx?: RepositoryContext,
+  actorRoles: string[] = [],
 ): Promise<MatchResultViewerState> {
   const match = await repo.findMatchWithConsensus(matchId, tx);
   if (!match) {
@@ -1397,6 +1398,14 @@ export async function getMatchResultViewerState(
     } else if (actorId === match.pitchOwnerId) {
       viewerRole = "PITCH_OWNER";
     }
+  }
+
+  if (!viewerRole && !actorRoles.includes("ADMIN")) {
+    const isMember = actorId && (
+      await teamsService.isActiveTeamMember(match.homeTeamId, actorId, tx) ||
+      await teamsService.isActiveTeamMember(match.awayTeamId, actorId, tx)
+    );
+    if (!isMember) throw new HttpError(403, "Forbidden", "FORBIDDEN");
   }
 
   return formatMatchResultViewerState({

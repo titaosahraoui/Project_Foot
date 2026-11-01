@@ -2,17 +2,18 @@
  * Unit Test Suite for Lifecycle Queue & Worker Infrastructure (M13-T02)
  *
  * Verifies:
- * 1. Deterministic Job IDs (<name>:<resourceId>:<deadlineIso>)
+ * 1. Deterministic Job IDs (<name>.<base64url(resourceId)>.<base64url(deadlineIso)>)
  * 2. Bounded Exponential Backoff & Retained Failed Jobs
  * 3. Enqueueing with Calculated Delays
  * 4. Worker Handler Routing to Public Services
  */
 
-import type { Job, Queue } from "bullmq";
+import { Job, type Queue } from "bullmq";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   buildLifecycleJobId,
   enqueueLifecycleJob,
+  tryEnqueueLifecycleJob,
   LIFECYCLE_JOB_DEFAULTS,
   LIFECYCLE_JOB_NAMES,
   type LifecycleJobData,
@@ -54,12 +55,12 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
   // ---------------------------------------------------------------------------
 
   describe("Deterministic Job IDs", () => {
-    it("generates deterministic job IDs with format <name>:<resourceId>:<deadlineIso>", () => {
+    it("generates deterministic job IDs with format <name>.<base64url(resourceId)>.<base64url(deadlineIso)>", () => {
       const deadline = new Date("2026-10-25T12:00:00.000Z");
       const resourceId = "res-uuid-123";
 
       const jobId = buildLifecycleJobId("challenge-expiry", resourceId, deadline);
-      expect(jobId).toBe("challenge-expiry:res-uuid-123:2026-10-25T12:00:00.000Z");
+      expect(jobId).toBe("challenge-expiry.cmVzLXV1aWQtMTIz.MjAyNi0xMC0yNVQxMjowMDowMC4wMDBa");
 
       // Works identically when passing string ISO vs Date instance
       const jobIdStr = buildLifecycleJobId(
@@ -70,14 +71,23 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
       expect(jobIdStr).toBe(jobId);
     });
 
+    it("passes BullMQ job-option validation with colon-bearing resource IDs", async () => {
+      const backend = { addJob: vi.fn().mockResolvedValue("job") };
+      const queue = { name: "lifecycle", qualifiedName: "bull:lifecycle", toKey: (key: string) => key, backend } as unknown as Queue;
+      const id = buildLifecycleJobId("notification-delivery", "score:submitted:123", "2026-10-25T12:00:00.000Z");
+      await expect(Job.create(queue, "notification-delivery", {}, { jobId: id })).resolves.toBeDefined();
+      await expect(Job.create(queue, "notification-delivery", {}, { jobId: "score:submitted:123:2026-10-25T12:00:00.000Z" })).rejects.toThrow("Custom Id cannot contain :");
+      expect(backend.addJob).toHaveBeenCalledTimes(1);
+    });
+
     it("supports all 8 named lifecycle jobs", () => {
       const deadline = "2026-11-01T15:30:00.000Z";
       const resourceId = "resource-abc";
 
       for (const name of LIFECYCLE_JOB_NAMES) {
         const jobId = buildLifecycleJobId(name, resourceId, deadline);
-        expect(jobId).toBe(`${name}:${resourceId}:${deadline}`);
-        expect(jobId.startsWith(`${name}:`)).toBe(true);
+        expect(jobId).toBe(`${name}.${Buffer.from(resourceId).toString("base64url")}.${Buffer.from(deadline).toString("base64url")}`);
+        expect(jobId).not.toContain(":");
       }
     });
   });
@@ -105,6 +115,16 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
   // ---------------------------------------------------------------------------
 
   describe("enqueueLifecycleJob", () => {
+    it("returns promptly when Redis does not respond", async () => {
+      vi.useFakeTimers();
+      try {
+        const queue = { add: vi.fn().mockImplementation(() => new Promise(() => {})) } as unknown as Queue<LifecycleJobData>;
+        const pending = tryEnqueueLifecycleJob("booking-expiry", "booking", new Date(), undefined, queue);
+        await vi.advanceTimersByTimeAsync(2000);
+        await expect(pending).resolves.toBeNull();
+      } finally { vi.useRealTimers(); }
+    });
+
     it("calculates positive delay for future deadlines and attaches deterministic jobId", async () => {
       const now = new Date("2026-10-25T10:00:00.000Z");
       const futureDeadline = new Date("2026-10-25T10:15:00.000Z"); // 15 mins = 900,000ms
@@ -133,7 +153,7 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
         deadlineIso: "2026-10-25T10:15:00.000Z",
         payload: { extra: "data" },
       });
-      expect(calledOpts.jobId).toBe("result-deadline:match-456:2026-10-25T10:15:00.000Z");
+      expect(calledOpts.jobId).toBe("result-deadline.bWF0Y2gtNDU2.MjAyNi0xMC0yNVQxMDoxNTowMC4wMDBa");
       expect(calledOpts.delay).toBe(900000);
       expect(calledOpts.attempts).toBe(5);
       expect(calledOpts.removeOnFail).toBe(false);
@@ -159,7 +179,7 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
 
       const [, , calledOpts] = (mockQueue.add as any).mock.calls[0];
       expect(calledOpts.delay).toBe(0);
-      expect(calledOpts.jobId).toBe("booking-expiry:booking-789:2026-10-25T11:00:00.000Z");
+      expect(calledOpts.jobId).toBe("booking-expiry.Ym9va2luZy03ODk.MjAyNi0xMC0yNVQxMTowMDowMC4wMDBa");
     });
   });
 

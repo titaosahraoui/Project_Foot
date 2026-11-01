@@ -37,7 +37,7 @@ export function makeDeterministicUuid(prefix8: string, index: number): string {
  * Guard against running seed automatically or accidentally in production.
  */
 export function assertSeedAllowed(nodeEnv?: string): void {
-  if (nodeEnv === "production" || process.env.VERCEL_ENV === "production") {
+  if ((nodeEnv !== "development" && nodeEnv !== "test") || process.env.VERCEL_ENV === "production") {
     throw new Error("Refusing to seed database in production environment.");
   }
 }

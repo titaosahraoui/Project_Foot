@@ -15,7 +15,7 @@ const app = createApp();
 
 describe("Competitive Journey Notification Links Integration (M13-T07)", { timeout: 60000 }, () => {
   const runId = randomUUID().slice(0, 8);
-  const now = new Date("2026-11-01T12:00:00.000Z");
+  const now = new Date();
 
   let captainAId: string;
   let captainAToken: string;
@@ -308,7 +308,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         opponentCaptainId: captainBId,
       },
     );
-    await notificationsService.processOutbox(50, now);
+    await notificationsService.processOutbox(50, new Date());
 
     // 1. Recipient (Captain Beta) fetches notifications
     const res = await request(app)
@@ -351,7 +351,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         challengerCaptainId: captainAId,
       },
     );
-    await notificationsService.processOutbox(50, now);
+    await notificationsService.processOutbox(50, new Date());
 
     // 1. Pitch Owner fetches notifications
     const notifsRes = await request(app)
@@ -401,7 +401,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         awayCaptainId: captainBId,
       },
     );
-    await notificationsService.processOutbox(50, now);
+    await notificationsService.processOutbox(50, new Date());
 
     // 1. Captain Alpha fetches notifications
     const notifsRes = await request(app)
@@ -444,7 +444,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         opponentCaptainId: captainBId,
       },
     );
-    await notificationsService.processOutbox(50, now);
+    await notificationsService.processOutbox(50, new Date());
 
     // 1. Captain Beta fetches notifications
     const notifsRes = await request(app)

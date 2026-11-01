@@ -1,3 +1,4 @@
+import * as notificationsService from "./modules/notifications/notifications.service";
 import { logger } from "./lib/logger";
 import { recordWorkerHeartbeat } from "./lib/observability";
 import { closeLifecycleQueue } from "./lib/queue";
@@ -26,6 +27,21 @@ export async function startWorker() {
   }, 20_000);
   heartbeatInterval.unref();
 
+  let processingOutbox = false;
+  const outboxInterval = setInterval(async () => {
+    if (processingOutbox) return;
+    processingOutbox = true;
+    try {
+      const result = await notificationsService.processOutbox();
+      if (result.failedCount) logger.warn({ failedCount: result.failedCount }, "Outbox processing failed for some records");
+    } catch (err: any) {
+      logger.error({ error: err?.message }, "Failed to process notification outbox");
+    } finally {
+      processingOutbox = false;
+    }
+  }, 20_000);
+  outboxInterval.unref();
+
   let isShuttingDown = false;
 
   async function shutdown(signal: string) {
@@ -34,6 +50,7 @@ export async function startWorker() {
     logger.info({ signal }, "Shutting down lifecycle worker gracefully...");
 
     clearInterval(heartbeatInterval);
+    clearInterval(outboxInterval);
 
     try {
       await worker.close();

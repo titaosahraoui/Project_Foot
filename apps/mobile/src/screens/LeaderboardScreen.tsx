@@ -7,9 +7,9 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type { LeaderboardEntry, PaginatedLeaderboard } from "@footconnect/shared";
+import type { LeaderboardEntry } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { Badge, Button, Card, Icon, Text } from "../components/ui";
@@ -20,7 +20,6 @@ type Props = NativeStackScreenProps<any, "Leaderboard">;
 
 export function LeaderboardScreen({ navigation }: Props) {
   const [area, setArea] = useState("algiers");
-  const [page, setPage] = useState(1);
   const pageSize = 20;
 
   const {
@@ -29,14 +28,18 @@ export function LeaderboardScreen({ navigation }: Props) {
     isRefetching,
     error,
     refetch,
-  } = useQuery<PaginatedLeaderboard>({
-    queryKey: ["leaderboard", area, page, pageSize],
-    queryFn: () => api.getLeaderboard({ area, page, pageSize }),
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useInfiniteQuery({
+    queryKey: ["leaderboard", area, pageSize],
+    initialPageParam: 1,
+    queryFn: ({ pageParam }) => api.getLeaderboard({ area, page: pageParam, pageSize }),
+    getNextPageParam: (lastPage) => lastPage.page * lastPage.pageSize < lastPage.total ? lastPage.page + 1 : undefined,
   });
 
-  const items = data?.items ?? [];
-  const total = data?.total ?? 0;
-  const hasMore = items.length < total;
+  const items = data?.pages.flatMap((page) => page.items) ?? [];
+  const hasMore = hasNextPage;
 
   const renderRankBadge = (rank: number) => {
     let bg: string = colors.surfaceContainerHighest;
@@ -146,7 +149,7 @@ export function LeaderboardScreen({ navigation }: Props) {
             Loading Algiers leaderboard.
           </Text>
         </View>
-      ) : error ? (
+      ) : error && !data ? (
         <View style={styles.centerContainer}>
           <Icon name="alert-triangle" size={32} color={colors.danger} />
           <Text variant="titleS" color={colors.danger} style={{ marginTop: 10 }}>
@@ -185,7 +188,7 @@ export function LeaderboardScreen({ navigation }: Props) {
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
-              refreshing={isRefetching}
+              refreshing={isRefetching && !isFetchingNextPage}
               onRefresh={() => void refetch()}
               tintColor={colors.primaryContainer}
             />
@@ -196,7 +199,8 @@ export function LeaderboardScreen({ navigation }: Props) {
                 label="LOAD MORE TEAMS"
                 variant="secondary"
                 size="sm"
-                onPress={() => setPage((p) => p + 1)}
+                onPress={() => void fetchNextPage()}
+                loading={isFetchingNextPage}
                 style={{ marginTop: spacing.md }}
               />
             ) : (
