@@ -73,13 +73,21 @@ model User {
   @@map("users")
 }
 
+/// Which FootConnect app a session belongs to. Mirrors ClientSurface in @footconnect/shared.
+enum ClientSurface {
+  web
+  mobile
+}
+
 model RefreshSession {
-  jti           String    @id
+  jti           String         @id
   userId        String
-  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt     DateTime
   revokedAt     DateTime?
   replacedByJti String?
+  /// Null only for sessions created before app-surface enforcement.
+  surface       ClientSurface?
   createdAt     DateTime  @default(now())
   lastUsedAt    DateTime  @default(now())
 

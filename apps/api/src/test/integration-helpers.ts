@@ -3,6 +3,7 @@ import type { Express } from "express";
 import request from "supertest";
 import type {
   AuthResponse,
+  ClientSurface,
   RegisterInput,
   UserRole,
 } from "@footconnect/shared";
@@ -12,6 +13,11 @@ const defaultPassword = "password123";
 
 export function uniqueEmail(prefix: string): string {
   return `${prefix}_${randomUUID()}@test.com`;
+}
+
+/** The app a test account signs in from: Players use mobile, everyone else the web dashboard. */
+export function surfaceForRoles(roles: readonly UserRole[]): ClientSurface {
+  return roles.includes("PLAYER") ? "mobile" : "web";
 }
 
 export function authHeader(token: string): { Authorization: string } {
@@ -28,7 +34,9 @@ export async function registerTestUser(
     displayName: "Test User",
     ...overrides,
   };
-  const response = await request(app).post("/api/v1/auth/register").send(input);
+  const response = await request(app)
+    .post("/api/v1/auth/register")
+    .send({ ...input, surface: "mobile" });
 
   if (response.status !== 201) {
     throw new Error(
@@ -69,7 +77,11 @@ export async function createTestUserWithRoles(
 
   const loginResponse = await request(app)
     .post("/api/v1/auth/login")
-    .send({ email: input.email, password: input.password });
+    .send({
+      email: input.email,
+      password: input.password,
+      surface: surfaceForRoles(roles),
+    });
 
   if (loginResponse.status !== 200) {
     throw new Error(

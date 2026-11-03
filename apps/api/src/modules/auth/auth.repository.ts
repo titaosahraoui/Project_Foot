@@ -1,3 +1,4 @@
+import type { ClientSurface } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 
 export function findByEmail(email: string) {
@@ -10,7 +11,7 @@ export function findById(id: string) {
 
 export function createUserWithRefreshSession(input: {
   user: { email: string; passwordHash: string; displayName: string };
-  session: { jti: string; expiresAt: Date };
+  session: { jti: string; surface: ClientSurface; expiresAt: Date };
 }) {
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({ data: input.user });
@@ -24,15 +25,25 @@ export function createUserWithRefreshSession(input: {
 export function createRefreshSession(input: {
   jti: string;
   userId: string;
+  surface: ClientSurface;
   expiresAt: Date;
 }) {
   return prisma.refreshSession.create({ data: input });
+}
+
+/** The session behind a refresh token, if it is still usable. */
+export function findActiveRefreshSession(jti: string, userId: string) {
+  return prisma.refreshSession.findFirst({
+    where: { jti, userId, revokedAt: null, expiresAt: { gt: new Date() } },
+    select: { surface: true },
+  });
 }
 
 export function rotateRefreshSession(input: {
   currentJti: string;
   userId: string;
   replacementJti: string;
+  replacementSurface: ClientSurface;
   replacementExpiresAt: Date;
 }): Promise<boolean> {
   const now = new Date();
@@ -56,6 +67,7 @@ export function rotateRefreshSession(input: {
       data: {
         jti: input.replacementJti,
         userId: input.userId,
+        surface: input.replacementSurface,
         expiresAt: input.replacementExpiresAt,
       },
     });

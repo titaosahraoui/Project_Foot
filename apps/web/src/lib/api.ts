@@ -14,5 +14,7 @@ export const apiBaseUrl =
 export const api = createApiClient({
   baseUrl: apiBaseUrl,
   withCredentials: true,
+  // The dashboard is the Pitch Owner / Admin app; the API refuses Player accounts here.
+  surface: "web",
   getToken: () => accessToken,
 });

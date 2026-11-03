@@ -8,6 +8,7 @@ import type {
   BookingOutcomeReport,
   BookingTeamOutcome,
   CancelBookingInput,
+  ClientSurface,
   ConfirmBookingInput,
   CreateBookingInput,
   CreateMatchChallengeInput,
@@ -66,6 +67,11 @@ export interface ApiClientOptions {
   getToken?: () => string | null | undefined | Promise<string | null | undefined>;
   /** Send cookies with requests (web uses this for the httpOnly refresh cookie). */
   withCredentials?: boolean;
+  /**
+   * Which FootConnect app this client belongs to. Sent on sign-in, registration and
+   * refresh; the API refuses accounts whose Role does not belong on this app.
+   */
+  surface: ClientSurface;
 }
 
 /** Error thrown for non-2xx API responses. */
@@ -302,10 +308,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<T>(path, { method: "PATCH", body: json(data) }),
     delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
     health: () => request<HealthStatus>("/health"),
-    register: (input) => post<AuthResponse>("/api/v1/auth/register", input),
-    login: (input) => post<AuthResponse>("/api/v1/auth/login", input),
+    register: (input) =>
+      post<AuthResponse>("/api/v1/auth/register", { ...input, surface: options.surface }),
+    login: (input) =>
+      post<AuthResponse>("/api/v1/auth/login", { ...input, surface: options.surface }),
     refresh: (refreshToken) =>
-      post<AuthResponse>("/api/v1/auth/refresh", refreshToken ? { refreshToken } : {}),
+      post<AuthResponse>(
+        "/api/v1/auth/refresh",
+        refreshToken
+          ? { refreshToken, surface: options.surface }
+          : { surface: options.surface },
+      ),
     logout: async (refreshToken) => {
       await post<void>("/api/v1/auth/logout", refreshToken ? { refreshToken } : {});
     },

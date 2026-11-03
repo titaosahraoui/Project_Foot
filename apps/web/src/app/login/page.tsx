@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getLoginErrorMessage, loginSchema } from "@footconnect/shared";
@@ -9,7 +8,7 @@ import { apiBaseUrl } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -43,6 +42,11 @@ export default function LoginPage() {
         className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-gray-200 p-6 dark:border-gray-800"
       >
         <h1 className="text-2xl font-bold">Sign in</h1>
+        {notice && !error && (
+          <p role="status" className="rounded border border-amber-400 px-3 py-2 text-sm text-amber-600">
+            {notice}
+          </p>
+        )}
         <input
           type="email"
           placeholder="Email"
@@ -66,13 +70,8 @@ export default function LoginPage() {
           {submitting ? "Signing in…" : "Sign in"}
         </button>
         <p className="text-center text-sm text-gray-600 dark:text-gray-400">
-          New to FootConnect?{" "}
-          <Link
-            href="/register"
-            className="font-medium text-green-600 hover:underline"
-          >
-            Create an account
-          </Link>
+          Pitch owner accounts are issued by FootConnect. Contact the FootConnect
+          team to list your pitch. Players sign in on the FootConnect mobile app.
         </p>
       </form>
     </main>

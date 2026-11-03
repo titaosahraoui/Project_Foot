@@ -13,7 +13,7 @@ import type { AuthStackParamList } from "../navigation";
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
 
 export function LoginScreen({ navigation }: Props) {
-  const { login } = useAuth();
+  const { login, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -59,6 +59,7 @@ export function LoginScreen({ navigation }: Props) {
                 onChangeText={setEmail}
               />
               <Input label="Password" placeholder="••••••••" secureTextEntry value={password} onChangeText={setPassword} />
+              {notice && !error ? <Text color={colors.warning}>{notice}</Text> : null}
               {error ? <Text color={colors.danger}>{error}</Text> : null}
               <Button label="Sign in" loading={submitting} onPress={onSubmit} size="lg" />
             </View>

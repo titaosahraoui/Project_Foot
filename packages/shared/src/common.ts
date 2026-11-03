@@ -38,6 +38,7 @@ export const apiErrorCodeSchema = z.enum([
   "CONDITIONS_VIOLATION",
   "RATE_LIMITED",
   "INTERNAL_ERROR",
+  "WRONG_APP_SURFACE",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 

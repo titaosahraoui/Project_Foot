@@ -1,0 +1,197 @@
+import request from "supertest";
+import { afterAll, describe, expect, it } from "vitest";
+import { createApp } from "../../app";
+import { prisma } from "../../lib/prisma";
+import {
+  disconnectTestDependencies,
+  uniqueEmail,
+} from "../../test/integration-helpers";
+
+const app = createApp();
+const password = "password123";
+const createdEmails: string[] = [];
+
+async function registerPlayer(): Promise<string> {
+  const email = uniqueEmail("surface");
+  createdEmails.push(email);
+  const res = await request(app)
+    .post("/api/v1/auth/register")
+    .send({ email, password, displayName: "Surface Player", surface: "mobile" });
+  expect(res.status).toBe(201);
+  return email;
+}
+
+afterAll(async () => {
+  await prisma.user.deleteMany({ where: { email: { in: createdEmails } } });
+  await disconnectTestDependencies();
+});
+
+describe("app surface enforcement (integration)", () => {
+  it("refuses a Player signing in on the web dashboard", async () => {
+    const email = await registerPlayer();
+
+    const res = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password, surface: "web" });
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("WRONG_APP_SURFACE");
+  });
+
+  it("refuses a sign-in that does not say which app is calling", async () => {
+    const email = await registerPlayer();
+
+    const res = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("refuses registration from the web dashboard", async () => {
+    const email = uniqueEmail("surface-web-register");
+    createdEmails.push(email);
+
+    const res = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "Would-be Owner", surface: "web" });
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("WRONG_APP_SURFACE");
+    const signIn = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password, surface: "mobile" });
+    expect(signIn.status).toBe(401);
+  });
+
+  it("refuses a registration that does not say which app is calling", async () => {
+    const email = uniqueEmail("surface-no-app-register");
+    createdEmails.push(email);
+
+    const res = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "No App" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("registers a Player from the mobile app", async () => {
+    const email = uniqueEmail("surface-mobile-register");
+    createdEmails.push(email);
+
+    const res = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "New Player", surface: "mobile" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.user.roles).toEqual(["PLAYER"]);
+  });
+
+  it("refuses refreshing a mobile session as the web dashboard, and ends that session", async () => {
+    const email = uniqueEmail("surface-refresh-switch");
+    createdEmails.push(email);
+    const registered = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "Switcher", surface: "mobile" });
+    const { refreshToken } = registered.body;
+
+    const asWeb = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken, surface: "web" });
+    expect(asWeb.status).toBe(403);
+    expect(asWeb.body.code).toBe("WRONG_APP_SURFACE");
+
+    const backOnMobile = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken, surface: "mobile" });
+    expect(backOnMobile.status).toBe(401);
+  });
+
+  it("signs a Player out of a dashboard session that predates app enforcement", async () => {
+    const email = uniqueEmail("surface-legacy-web");
+    createdEmails.push(email);
+    const registered = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "Legacy Player", surface: "mobile" });
+    // Fixture: sessions issued before this change carry no app at all.
+    await prisma.refreshSession.updateMany({
+      where: { userId: registered.body.user.id },
+      data: { surface: null },
+    });
+    const { refreshToken } = registered.body;
+
+    const onDashboard = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken, surface: "web" });
+    expect(onDashboard.status).toBe(403);
+    expect(onDashboard.body.code).toBe("WRONG_APP_SURFACE");
+
+    const retry = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken, surface: "web" });
+    expect(retry.status).toBe(401);
+  });
+
+  it("keeps a pre-enforcement mobile session working for a Player", async () => {
+    const email = uniqueEmail("surface-legacy-mobile");
+    createdEmails.push(email);
+    const registered = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "Legacy Mobile", surface: "mobile" });
+    await prisma.refreshSession.updateMany({
+      where: { userId: registered.body.user.id },
+      data: { surface: null },
+    });
+
+    const res = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken: registered.body.refreshToken, surface: "mobile" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.refreshToken).toBeTruthy();
+  });
+
+  it("refuses a refresh that does not say which app is calling", async () => {
+    const email = uniqueEmail("surface-refresh-no-app");
+    createdEmails.push(email);
+    const registered = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "No App Refresh", surface: "mobile" });
+
+    const res = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken: registered.body.refreshToken });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it.each([
+    { roles: ["PLAYER"], surface: "mobile", allowed: true },
+    { roles: ["PITCH_OWNER"], surface: "web", allowed: true },
+    { roles: ["PITCH_OWNER"], surface: "mobile", allowed: false },
+    { roles: ["ADMIN"], surface: "web", allowed: true },
+    { roles: ["ADMIN"], surface: "mobile", allowed: false },
+  ] as const)(
+    "$roles signing in on $surface is allowed: $allowed",
+    async ({ roles, surface, allowed }) => {
+      const email = await registerPlayer();
+      await prisma.user.update({ where: { email }, data: { roles: [...roles] } });
+
+      const res = await request(app)
+        .post("/api/v1/auth/login")
+        .send({ email, password, surface });
+
+      if (allowed) {
+        expect(res.status).toBe(200);
+        expect(res.body.user.roles).toEqual(roles);
+      } else {
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe("WRONG_APP_SURFACE");
+        expect(res.body.message).toMatch(/web dashboard/);
+      }
+    },
+  );
+});

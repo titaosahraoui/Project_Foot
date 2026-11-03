@@ -6,7 +6,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { AuthResponse, AuthUser, LoginInput, RegisterInput } from "@footconnect/shared";
+import {
+  getWrongAppMessage,
+  type AuthResponse,
+  type AuthUser,
+  type LoginInput,
+  type RegisterInput,
+} from "@footconnect/shared";
 import { useQueryClient } from "@tanstack/react-query";
 import { api, setAccessToken } from "./api";
 import { clearRefreshToken, getRefreshToken, saveRefreshToken } from "./token-storage";
@@ -14,6 +20,8 @@ import { clearRefreshToken, getRefreshToken, saveRefreshToken } from "./token-st
 interface AuthState {
   user: AuthUser | null;
   loading: boolean;
+  /** Why the user was signed out automatically, shown on the sign-in screen. */
+  notice: string | null;
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
@@ -26,12 +34,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
 
   // Persist the rotated refresh token and apply the new session.
   const applySession = useCallback(async (res: AuthResponse) => {
     setAccessToken(res.accessToken);
     if (res.refreshToken) await saveRefreshToken(res.refreshToken);
     setUser(res.user);
+    setNotice(null);
   }, []);
 
   // Restore the session on launch from the stored refresh token.
@@ -40,7 +50,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         const stored = await getRefreshToken();
         if (stored) await applySession(await api.refresh(stored));
-      } catch {
+      } catch (error: unknown) {
+        // The API ends sessions of accounts that belong on the web dashboard.
+        setNotice(getWrongAppMessage(error));
         await clearRefreshToken();
         setAccessToken(null);
         setUser(null);
@@ -71,7 +83,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout, setUser }}>
+    <AuthContext.Provider value={{ user, loading, notice, login, register, logout, setUser }}>
       {children}
     </AuthContext.Provider>
   );

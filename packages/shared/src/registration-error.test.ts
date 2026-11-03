@@ -36,6 +36,18 @@ describe("getRegistrationErrorMessage", () => {
 });
 
 describe("getLoginErrorMessage", () => {
+  it("shows the server message when the account belongs on the other app", () => {
+    const error = {
+      status: 403,
+      body: {
+        code: "WRONG_APP_SURFACE",
+        message: "This dashboard is for pitch owners. Players use the FootConnect mobile app.",
+      },
+    };
+    expect(getLoginErrorMessage(error)).toBe(
+      "This dashboard is for pitch owners. Players use the FootConnect mobile app.",
+    );
+  });
   it("identifies invalid credentials on 401", () => {
     expect(getLoginErrorMessage({ status: 401 })).toBe(
       "Invalid email or password.",

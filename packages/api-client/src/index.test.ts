@@ -39,6 +39,7 @@ describe("ApiClient - Bookings methods", () => {
 
     const client = createApiClient({
       baseUrl: "https://api.test",
+      surface: "mobile",
       getToken: () => "test-token",
     });
 
@@ -71,7 +72,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.getMyBookings({ page: 2, pageSize: 5, status: "CONFIRMED" });
 
     expect(capturedUrl).toContain("/api/v1/bookings/mine?page=2&pageSize=5&status=CONFIRMED");
@@ -88,7 +89,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.getOwnerBookings({ page: 1, pageSize: 10 });
 
     expect(capturedUrl).toContain("/api/v1/bookings/owner?page=1&pageSize=10");
@@ -105,7 +106,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.getBooking("test-id-123");
 
     expect(capturedUrl).toBe("https://api.test/api/v1/bookings/test-id-123");
@@ -124,7 +125,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.confirmBooking("b-123", "conf-key");
 
     expect(capturedUrl).toBe("https://api.test/api/v1/bookings/b-123/confirm");
@@ -146,7 +147,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.declineBooking("b-123", "dec-key", { reason: "Slot unavailable" });
 
     expect(capturedUrl).toBe("https://api.test/api/v1/bookings/b-123/decline");
@@ -168,7 +169,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.cancelBooking("b-123", { reason: "Emergency" }, "cancel-key");
 
     expect(capturedUrl).toBe("https://api.test/api/v1/bookings/b-123/cancel");
@@ -190,7 +191,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.getMyMatches({ state: "upcoming", page: 1, pageSize: 10 });
 
     expect(capturedUrl).toBe("https://api.test/api/v1/matches/mine?page=1&pageSize=10&state=upcoming");
@@ -207,7 +208,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     await client.getOwnerMatches({ state: "past", pitchId: "p-456", page: 2, pageSize: 5 });
 
     expect(capturedUrl).toBe("https://api.test/api/v1/matches/owner?page=2&pageSize=5&state=past&pitchId=p-456");
@@ -224,7 +225,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     const res = await client.getMatch("m-123");
 
     expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-123");
@@ -242,7 +243,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     const res = await client.getMatchByBooking("b-789");
 
     expect(capturedUrl).toBe("https://api.test/api/v1/matches/by-booking/b-789");
@@ -260,7 +261,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     const res = await client.getMatchLineups("m-123");
 
     expect(capturedUrl).toBe("https://api.test/api/v1/matches/m-123/lineups");
@@ -280,7 +281,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     const res = await client.putMatchLineup("m-123", "t-456", {
       formationCode: "1-2-1",
       slots: [{ userId: "u-1", positionCode: "GK", sortOrder: 0 }],
@@ -304,7 +305,7 @@ describe("ApiClient - Matches methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
     const res = await client.replaceMatchLineup("m-123", "t-456", {
       formationCode: "1-2-1",
       slots: [{ userId: "u-1", positionCode: "GK", sortOrder: 0 }],

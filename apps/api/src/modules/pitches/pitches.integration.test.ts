@@ -1101,6 +1101,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         email: maliciousPitchOwnerEmail,
         password: "password123",
         displayName: "Malicious Owner",
+        surface: "mobile",
         roles: ["PITCH_OWNER"],
       });
 
@@ -1119,6 +1120,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         email: maliciousAdminEmail,
         password: "password123",
         displayName: "Malicious Admin",
+        surface: "mobile",
         roles: ["ADMIN"],
       });
 
