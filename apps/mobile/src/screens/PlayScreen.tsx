@@ -12,7 +12,14 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import type { Pitch } from "@footconnect/shared";
+import type {
+  LeaderboardEntry,
+  OpponentRecommendation,
+  PaginatedLeaderboard,
+  PaginatedRecommendations,
+  Pitch,
+  TeamAvailability,
+} from "@footconnect/shared";
 import { colors, spacing, radii } from "@footconnect/ui";
 import {
   Badge,
@@ -26,6 +33,7 @@ import { PitchCard, PitchDetailModal } from "../components/pitch";
 import { useAuth } from "../lib/auth-context";
 import { api } from "../lib/api";
 import { fontFamily } from "../theme/fonts";
+import { getReliabilityBadgeInfo } from "../lib/competition-ui";
 import type { PlayStackParamList } from "../navigation";
 
 const FORMATS = ["5v5", "7v7", "11v11"] as const;
@@ -42,13 +50,75 @@ export function PlayScreen() {
 
   const {
     data: pitches,
-    isLoading,
-    refetch,
-    isRefetching,
+    isLoading: isPitchesLoading,
+    refetch: refetchPitches,
+    isRefetching: isPitchesRefetching,
   } = useQuery<Pitch[]>({
     queryKey: ["pitches-discovery"],
     queryFn: () => api.getPitches(),
   });
+
+  // Query user's teams to determine active squad
+  const { data: teams } = useQuery({
+    queryKey: ["myTeams"],
+    queryFn: () => api.getMyTeams(),
+  });
+  const activeTeam = teams && teams.length > 0 ? teams[0] : null;
+
+  // Query user's active availability windows
+  const {
+    data: myAvailabilities,
+    refetch: refetchAvailabilities,
+  } = useQuery<TeamAvailability[]>({
+    queryKey: ["myAvailability"],
+    queryFn: () => api.getMyAvailability(),
+    enabled: !!activeTeam?.id,
+  });
+  const activeAvailability =
+    myAvailabilities && myAvailabilities.length > 0 ? myAvailabilities[0] : null;
+
+  // Query matchmaking recommendations if availability exists
+  const {
+    data: recommendationsData,
+    isLoading: isLoadingRecommendations,
+    refetch: refetchRecommendations,
+    isRefetching: isRefetchingRecommendations,
+  } = useQuery<PaginatedRecommendations>({
+    queryKey: ["recommendations", activeAvailability?.id],
+    queryFn: () =>
+      api.getRecommendations(activeAvailability!.id, { page: 1, pageSize: 10 }),
+    enabled: !!activeAvailability?.id,
+  });
+
+  // Query real Algiers leaderboard squads for discovery
+  const {
+    data: leaderboardData,
+    isLoading: isLoadingLeaderboard,
+    refetch: refetchLeaderboard,
+    isRefetching: isRefetchingLeaderboard,
+  } = useQuery<PaginatedLeaderboard>({
+    queryKey: ["leaderboard", "algiers"],
+    queryFn: () => api.getLeaderboard({ area: "algiers", page: 1, pageSize: 25 }),
+  });
+
+  const isRefreshingAll =
+    isPitchesRefetching ||
+    isRefetchingRecommendations ||
+    isRefetchingLeaderboard;
+
+  const onRefreshAll = async () => {
+    await Promise.all([
+      refetchPitches(),
+      refetchAvailabilities(),
+      activeAvailability ? refetchRecommendations() : Promise.resolve(),
+      refetchLeaderboard(),
+    ]);
+  };
+
+  const realRecommendations = recommendationsData?.items ?? [];
+  const realLeaderboardTeams = (leaderboardData?.items ?? []).filter(
+    (item) => item.team.id !== activeTeam?.id,
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
@@ -57,7 +127,13 @@ export function PlayScreen() {
         <Text variant="headlineLgMobile" color={colors.primaryContainer} style={styles.headerTitle}>
           FIND MATCH
         </Text>
-        <TouchableOpacity style={styles.headerIconBtn} activeOpacity={0.7}>
+        <TouchableOpacity
+          style={styles.headerIconBtn}
+          activeOpacity={0.7}
+          onPress={() => (navigation as any).getParent()?.navigate("Notifications") ?? (navigation as any).navigate("Notifications")}
+          accessibilityRole="button"
+          accessibilityLabel="Notifications"
+        >
           <Icon name="bell" color={colors.onSurfaceVariant} size={22} />
         </TouchableOpacity>
       </View>
@@ -65,6 +141,13 @@ export function PlayScreen() {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshingAll}
+            onRefresh={onRefreshAll}
+            tintColor={colors.primaryContainer}
+          />
+        }
       >
         {/* Upcoming Fixtures Entry Point */}
         <Card style={styles.matchmakingBannerCard}>
@@ -238,7 +321,7 @@ export function PlayScreen() {
 
         {activeTab === "pitches" ? (
           <View style={styles.pitchesContainer}>
-            {isLoading ? (
+            {isPitchesLoading ? (
               <ActivityIndicator
                 size="large"
                 color={colors.primaryContainer}
@@ -257,97 +340,143 @@ export function PlayScreen() {
         ) : (
           /* Match Discovery List */
           <View style={styles.oppList}>
-            {/* Match Opportunity 1: Bab El Oued Warriors */}
-            <Card style={styles.oppCard}>
-              <View style={styles.oppCardHeader}>
-                <View style={styles.oppEmblem}>
-                  <Text style={styles.oppEmblemText}>BW</Text>
-                </View>
-                <View style={styles.oppInfo}>
-                  <Text variant="titleS" color={colors.primary}>
-                    BAB EL OUED WARRIORS
-                  </Text>
-                  <Text variant="caption" color={colors.onSurfaceVariant}>
-                    #3 BAB EL OUED · 12.1 KM
-                  </Text>
-                </View>
-                <TrustSignalRing size={36} percentage={88} />
-              </View>
+            {isLoadingRecommendations || isLoadingLeaderboard ? (
+              <ActivityIndicator
+                size="large"
+                color={colors.primaryContainer}
+                style={{ marginVertical: 32 }}
+              />
+            ) : realRecommendations.length > 0 ? (
+              realRecommendations.map((rec) => {
+                const opp = rec.team;
+                const emblem = opp.name.slice(0, 2).toUpperCase();
+                const relInfo = getReliabilityBadgeInfo(rec.reliability);
 
-              <View style={styles.oppDetails}>
-                <View style={styles.oppDetailRow}>
-                  <Icon name="calendar" color={colors.primaryContainer} size={14} />
-                  <Text variant="caption" color={colors.onSurface}>
-                    CE SOIR 22:00 – 23:00 (1H)
-                  </Text>
-                </View>
-                <View style={styles.oppDetailRow}>
-                  <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
-                  <Text variant="caption" color={colors.onSurfaceVariant}>
-                    STADE HYDRA (TERRAIN SYNTHÉTIQUE)
-                  </Text>
-                </View>
-              </View>
+                return (
+                  <Card key={rec.availabilityId} style={styles.oppCard}>
+                    <View style={styles.oppCardHeader}>
+                      <View style={styles.oppEmblem}>
+                        <Text style={styles.oppEmblemText}>{emblem}</Text>
+                      </View>
+                      <View style={styles.oppInfo}>
+                        <Text variant="titleS" color={colors.primary} numberOfLines={1}>
+                          {opp.name}
+                        </Text>
+                        <Text variant="caption" color={colors.onSurfaceVariant}>
+                          MATCH SCORE: {rec.score} · {rec.distanceKm.toFixed(1)} KM
+                        </Text>
+                      </View>
+                      <TrustSignalRing size={36} percentage={rec.reliability?.percentage ?? 100} />
+                    </View>
 
-              <View style={styles.oppFooter}>
-                <Badge label="1410 ELO" tone="neutral" />
-                <Badge label="7V7" tone="win" />
+                    <View style={styles.oppDetails}>
+                      <View style={styles.oppDetailRow}>
+                        <Icon name="calendar" color={colors.primaryContainer} size={14} />
+                        <Text variant="caption" color={colors.onSurface}>
+                          {rec.overlappingWindow.durationMinutes} MIN OVERLAP WINDOW
+                        </Text>
+                      </View>
+                      <View style={styles.oppDetailRow}>
+                        <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
+                        <Text variant="caption" color={colors.onSurfaceVariant}>
+                          ALGIERS REGION
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.oppFooter}>
+                      <Badge label={`${opp.elo} ELO`} tone="neutral" />
+                      <Badge label={rec.format} tone="win" />
+                      <Button
+                        label="CHALLENGE"
+                        size="sm"
+                        glow
+                        onPress={() => {
+                          if (activeAvailability) {
+                            navigation.navigate("SendChallengeConfirmation", {
+                              challengerAvailability: activeAvailability,
+                              recommendation: rec,
+                            });
+                          } else {
+                            navigation.navigate("LookingForMatchEditor");
+                          }
+                        }}
+                        style={styles.challengeBtn}
+                      />
+                    </View>
+                  </Card>
+                );
+              })
+            ) : realLeaderboardTeams.length > 0 ? (
+              realLeaderboardTeams.map((entry: LeaderboardEntry) => {
+                const team = entry.team;
+                const emblem = team.name.slice(0, 2).toUpperCase();
+                const relInfo = getReliabilityBadgeInfo(entry.reliability);
+
+                return (
+                  <Card key={team.id} style={styles.oppCard}>
+                    <View style={styles.oppCardHeader}>
+                      <View style={styles.oppEmblem}>
+                        <Text style={styles.oppEmblemText}>{emblem}</Text>
+                      </View>
+                      <View style={styles.oppInfo}>
+                        <Text variant="titleS" color={colors.primary} numberOfLines={1}>
+                          {team.name}
+                        </Text>
+                        <Text variant="caption" color={colors.onSurfaceVariant}>
+                          #{entry.rank} ALGIERS · {entry.wins}W {entry.draws}D {entry.losses}L
+                        </Text>
+                      </View>
+                      {relInfo.isNew ? (
+                        <Badge label="NEW" tone="neutral" />
+                      ) : (
+                        <TrustSignalRing size={36} percentage={entry.reliability?.percentage ?? 100} />
+                      )}
+                    </View>
+
+                    <View style={styles.oppFooter}>
+                      <Badge label={`${entry.rating} ELO`} tone="neutral" />
+                      <Badge label={relInfo.badgeText} tone={relInfo.tone} />
+                      <Button
+                        label="CHALLENGE"
+                        size="sm"
+                        glow
+                        onPress={() => {
+                          if (activeAvailability) {
+                            navigation.navigate("RecommendedOpponents", {
+                              availabilityId: activeAvailability.id,
+                              teamName: activeTeam?.name,
+                              teamId: activeTeam?.id,
+                              availability: activeAvailability,
+                            });
+                          } else {
+                            navigation.navigate("LookingForMatchEditor", {
+                              teamId: activeTeam?.id,
+                            });
+                          }
+                        }}
+                        style={styles.challengeBtn}
+                      />
+                    </View>
+                  </Card>
+                );
+              })
+            ) : (
+              <Card style={styles.emptyMatchCard}>
+                <Text variant="titleS" color={colors.onSurface}>
+                  NO OPPONENTS FOUND
+                </Text>
+                <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
+                  Set squad pitch availability or invite opponent captains to enter the Algiers matchmaking pool.
+                </Text>
                 <Button
-                  label="CHALLENGE"
+                  label="Set Squad Availability"
                   size="sm"
-                  glow
-                  onPress={() => navigation.navigate("LookingForMatchList")}
-                  style={styles.challengeBtn}
+                  onPress={() => navigation.navigate("LookingForMatchEditor")}
+                  style={{ marginTop: 12 }}
                 />
-              </View>
-            </Card>
-
-            {/* Match Opportunity 2: Alger Centre FC */}
-            <Card style={styles.oppCard}>
-              <View style={styles.oppCardHeader}>
-                <View style={[styles.oppEmblem, { borderColor: colors.secondaryContainer }]}>
-                  <Text style={[styles.oppEmblemText, { color: colors.secondaryContainer }]}>
-                    AC
-                  </Text>
-                </View>
-                <View style={styles.oppInfo}>
-                  <Text variant="titleS" color={colors.primary}>
-                    ALGER CENTRE FC
-                  </Text>
-                  <Text variant="caption" color={colors.onSurfaceVariant}>
-                    #5 ALGER CENTRAL · 4.2 KM
-                  </Text>
-                </View>
-                <TrustSignalRing size={36} percentage={94} />
-              </View>
-
-              <View style={styles.oppDetails}>
-                <View style={styles.oppDetailRow}>
-                  <Icon name="calendar" color={colors.primaryContainer} size={14} />
-                  <Text variant="caption" color={colors.onSurface}>
-                    DEMAIN 20:00 – 21:30 (1H30)
-                  </Text>
-                </View>
-                <View style={styles.oppDetailRow}>
-                  <Icon name="map-pin" color={colors.onSurfaceVariant} size={14} />
-                  <Text variant="caption" color={colors.onSurfaceVariant}>
-                    ARENA HUB (DELY IBRAHIM)
-                  </Text>
-                </View>
-              </View>
-
-              <View style={styles.oppFooter}>
-                <Badge label="1380 ELO" tone="neutral" />
-                <Badge label="5V5" tone="win" />
-                <Button
-                  label="CHALLENGE"
-                  size="sm"
-                  glow
-                  onPress={() => navigation.navigate("LookingForMatchList")}
-                  style={styles.challengeBtn}
-                />
-              </View>
-            </Card>
+              </Card>
+            )}
           </View>
         )}
 
@@ -546,5 +675,12 @@ const styles = StyleSheet.create({
   },
   challengeBtn: {
     marginLeft: "auto",
+  },
+  emptyMatchCard: {
+    padding: spacing.lg,
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radii.md,
   },
 });

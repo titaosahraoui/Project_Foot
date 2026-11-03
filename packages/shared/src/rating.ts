@@ -1,0 +1,130 @@
+import { z } from "zod";
+import { paginationQuerySchema } from "./common";
+import { teamReliabilitySummarySchema } from "./booking";
+
+// ---------------------------------------------------------------------------
+// Team Rating Summary Schema
+// ---------------------------------------------------------------------------
+
+export const teamRatingSummarySchema = z.object({
+  teamId: z.string().uuid().optional(),
+  rating: z.number().int(),
+  matchesPlayed: z.number().int().nonnegative(),
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  createdAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
+  updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
+});
+export type TeamRatingSummary = z.infer<typeof teamRatingSummarySchema>;
+
+// ---------------------------------------------------------------------------
+// Rating History Entry Schema (M12-T02)
+// ---------------------------------------------------------------------------
+
+export const ratingHistoryOpponentSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  logoUrl: z.string().nullable().optional(),
+});
+export type RatingHistoryOpponentSummary = z.infer<
+  typeof ratingHistoryOpponentSummarySchema
+>;
+
+export const ratingHistoryMatchSummarySchema = z.object({
+  id: z.string().uuid(),
+  homeScore: z.number().int().nonnegative().optional(),
+  awayScore: z.number().int().nonnegative().optional(),
+  verificationMethod: z.string().optional(),
+});
+export type RatingHistoryMatchSummary = z.infer<
+  typeof ratingHistoryMatchSummarySchema
+>;
+
+export const ratingHistoryEntrySchema = z.object({
+  id: z.string().uuid(),
+  teamId: z.string().uuid(),
+  opponentTeamId: z.string().uuid(),
+  matchId: z.string().uuid(),
+  ratingBefore: z.number().int(),
+  expectedScore: z.union([z.number(), z.string()]),
+  actualScore: z.union([z.number(), z.string()]),
+  ratingChange: z.number().int(),
+  ratingAfter: z.number().int(),
+  createdAt: z.union([z.string().datetime({ offset: true }), z.date()]),
+  opponent: ratingHistoryOpponentSummarySchema.optional(),
+  match: ratingHistoryMatchSummarySchema.optional(),
+});
+export type RatingHistoryEntry = z.infer<typeof ratingHistoryEntrySchema>;
+
+export const paginatedRatingHistorySchema = z.object({
+  items: z.array(ratingHistoryEntrySchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export type PaginatedRatingHistory = z.infer<
+  typeof paginatedRatingHistorySchema
+>;
+
+// ---------------------------------------------------------------------------
+// Leaderboard Schemas
+// ---------------------------------------------------------------------------
+
+export const leaderboardTeamSummarySchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  logoUrl: z.string().nullable().optional(),
+  lat: z.number().nullable().optional(),
+  lng: z.number().nullable().optional(),
+  memberCount: z.number().int().nonnegative().optional(),
+});
+export type LeaderboardTeamSummary = z.infer<
+  typeof leaderboardTeamSummarySchema
+>;
+
+export const leaderboardEntrySchema = z.object({
+  rank: z.number().int().positive(),
+  team: leaderboardTeamSummarySchema,
+  rating: z.number().int(),
+  matchesPlayed: z.number().int().nonnegative(),
+  wins: z.number().int().nonnegative(),
+  draws: z.number().int().nonnegative(),
+  losses: z.number().int().nonnegative(),
+  reliability: teamReliabilitySummarySchema.nullable().optional(),
+});
+export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
+
+export const leaderboardQuerySchema = paginationQuerySchema.extend({
+  area: z.string().optional().default("algiers"),
+});
+export type LeaderboardQuery = z.infer<typeof leaderboardQuerySchema>;
+
+export const paginatedLeaderboardSchema = z.object({
+  items: z.array(leaderboardEntrySchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  pageSize: z.number().int().positive(),
+});
+export type PaginatedLeaderboard = z.infer<typeof paginatedLeaderboardSchema>;
+
+// ---------------------------------------------------------------------------
+// Apply Verified Result Input Schema (M12-T03)
+// ---------------------------------------------------------------------------
+
+export const applyVerifiedResultInputSchema = z.object({
+  matchId: z.string().min(1),
+  homeTeamId: z.string().min(1),
+  awayTeamId: z.string().min(1),
+  homeScore: z.number().int().min(0),
+  awayScore: z.number().int().min(0),
+  verificationMethod: z.enum([
+    "UNANIMOUS",
+    "MAJORITY",
+    "CAPTAINS_AGREED",
+    "ADMIN_RESOLVED",
+  ]),
+});
+export type ApplyVerifiedResultInput = z.infer<
+  typeof applyVerifiedResultInputSchema
+>;

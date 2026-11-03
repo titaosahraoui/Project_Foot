@@ -19,6 +19,7 @@ import {
   matchSummarySchema,
   matchTeamLineupViewSchema,
   resultVerificationMethodSchema,
+  resolveMatchResultDisputeInputSchema,
   scheduleMatchFromBookingSchema,
   scheduledMatchSummarySchema,
   submitMatchResultInputSchema,
@@ -396,6 +397,71 @@ describe("match schemas", () => {
       expect(parsed.status).toBe("RESOLVED");
       expect(parsed.resolvedHomeScore).toBe(2);
       expect(parsed.resolvedAwayScore).toBe(1);
+    });
+
+    it("validates resolveMatchResultDisputeInputSchema", () => {
+      const valid = resolveMatchResultDisputeInputSchema.parse({
+        homeScore: 3,
+        awayScore: 2,
+        reason: "Admin review of footage confirmed score 3-2",
+      });
+      expect(valid.homeScore).toBe(3);
+      expect(valid.awayScore).toBe(2);
+      expect(valid.reason).toBe("Admin review of footage confirmed score 3-2");
+
+      // Trims reason
+      const trimmed = resolveMatchResultDisputeInputSchema.parse({
+        homeScore: 0,
+        awayScore: 0,
+        reason: "  Valid reason trimmed  ",
+      });
+      expect(trimmed.reason).toBe("Valid reason trimmed");
+
+      // Rejects negative score
+      expect(() =>
+        resolveMatchResultDisputeInputSchema.parse({
+          homeScore: -1,
+          awayScore: 2,
+          reason: "Valid reason",
+        }),
+      ).toThrow();
+
+      // Rejects score > 99
+      expect(() =>
+        resolveMatchResultDisputeInputSchema.parse({
+          homeScore: 100,
+          awayScore: 2,
+          reason: "Valid reason",
+        }),
+      ).toThrow();
+
+      // Rejects empty or whitespace reason
+      expect(() =>
+        resolveMatchResultDisputeInputSchema.parse({
+          homeScore: 3,
+          awayScore: 2,
+          reason: "   ",
+        }),
+      ).toThrow();
+
+      // Rejects reason > 500 chars
+      expect(() =>
+        resolveMatchResultDisputeInputSchema.parse({
+          homeScore: 3,
+          awayScore: 2,
+          reason: "a".repeat(501),
+        }),
+      ).toThrow();
+
+      // Strict rejection of unknown keys
+      expect(() =>
+        resolveMatchResultDisputeInputSchema.parse({
+          homeScore: 3,
+          awayScore: 2,
+          reason: "Valid reason",
+          extra: true,
+        }),
+      ).toThrow();
     });
 
     describe("hidden viewer response types and formatMatchResultViewerState", () => {

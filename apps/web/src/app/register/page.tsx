@@ -25,7 +25,7 @@ export default function RegisterPage() {
 
     const parsed = registerSchema.safeParse({ displayName, email, password });
     if (!parsed.success) {
-      setError("Check your name, email, and a password of 8+ characters.");
+      setError("Check your name, email, and ensure password has at least 8 characters.");
       return;
     }
 
@@ -41,54 +41,96 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center p-8">
+    <main id="main-content" className="flex flex-1 flex-col items-center justify-center p-6 md:p-8 min-h-screen">
       <form
         onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-gray-200 p-6 dark:border-gray-800"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#111412] p-6 shadow-xl"
+        noValidate
       >
-        <h1 className="text-2xl font-bold">Create account</h1>
-        <p className="text-sm text-gray-600 dark:text-gray-400">
-          Start your FootConnect profile.
-        </p>
-        <input
-          type="text"
-          autoComplete="name"
-          placeholder="Display name"
-          value={displayName}
-          onChange={(event) => setDisplayName(event.target.value)}
-          className="rounded border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-transparent"
-        />
-        <input
-          type="email"
-          autoComplete="email"
-          placeholder="Email"
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
-          className="rounded border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-transparent"
-        />
-        <input
-          type="password"
-          autoComplete="new-password"
-          placeholder="Password (8+ characters)"
-          value={password}
-          onChange={(event) => setPassword(event.target.value)}
-          className="rounded border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-transparent"
-        />
-        {error && <p className="text-sm text-red-500">{error}</p>}
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Create Account</h1>
+          <p className="text-xs text-[#c4c9ac] mt-1">
+            Register your arena facility or join FootConnect.
+          </p>
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="register-name" className="text-xs font-semibold text-[#c4c9ac]">
+            Display Name
+          </label>
+          <input
+            id="register-name"
+            name="displayName"
+            type="text"
+            autoComplete="name"
+            placeholder="e.g. Arena Manager Algiers."
+            value={displayName}
+            onChange={(event) => setDisplayName(event.target.value)}
+            required
+            className="w-full rounded-lg border border-zinc-700 bg-transparent px-3 py-2.5 text-sm text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="register-email" className="text-xs font-semibold text-[#c4c9ac]">
+            Email Address
+          </label>
+          <input
+            id="register-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            placeholder="manager@arena.dz."
+            value={email}
+            onChange={(event) => setEmail(event.target.value)}
+            required
+            className="w-full rounded-lg border border-zinc-700 bg-transparent px-3 py-2.5 text-sm text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="register-password" className="text-xs font-semibold text-[#c4c9ac]">
+            Password (8+ characters)
+          </label>
+          <input
+            id="register-password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="••••••••."
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            required
+            className="w-full rounded-lg border border-zinc-700 bg-transparent px-3 py-2.5 text-sm text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="p-3 rounded-lg bg-red-950/40 border border-red-500/30 text-xs text-red-400 font-medium"
+          >
+            {error}
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={submitting}
-          className="rounded bg-green-600 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className="min-h-[44px] w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-headline text-sm font-bold uppercase tracking-wider text-white shadow hover:bg-emerald-500 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
         >
-          {submitting ? "Creating account…" : "Create account"}
+          {submitting ? "Creating Account." : "Create Account"}
         </button>
-        <p className="text-center text-sm text-gray-600 dark:text-gray-400">
+
+        <p className="text-center text-xs text-[#c4c9ac] mt-2">
           Already registered?{" "}
           <Link
             href="/login"
-            className="font-medium text-green-600 hover:underline"
+            className="font-semibold text-emerald-500 hover:text-emerald-400 underline underline-offset-2 p-1 inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded"
           >
-            Sign in
+            Sign In
           </Link>
         </p>
       </form>

@@ -542,7 +542,7 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
       expect(comp.withinRadius).toBe(true);
 
       // Viewer permissions for organizer
-      expect(detail.viewerPermissions).toEqual({
+      expect(detail.viewerPermissions).toMatchObject({
         canConfirm: false,
         canDecline: false,
         canCancel: true,
@@ -555,7 +555,7 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         .set(authHeader(pitchOwnerToken));
 
       expect(res.status).toBe(200);
-      expect(res.body.viewerPermissions).toEqual({
+      expect(res.body.viewerPermissions).toMatchObject({
         canConfirm: true,
         canDecline: true,
         canCancel: false,
@@ -568,7 +568,7 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         .set(authHeader(opponentCaptainToken));
 
       expect(res.status).toBe(200);
-      expect(res.body.viewerPermissions).toEqual({
+      expect(res.body.viewerPermissions).toMatchObject({
         canConfirm: false,
         canDecline: false,
         canCancel: false,

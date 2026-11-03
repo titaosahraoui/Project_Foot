@@ -87,3 +87,47 @@ export async function putMatchLineupHandler(
 
   res.json(snapshot);
 }
+
+export async function submitResultHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const matchId = req.params.id!;
+  const actorId = req.userId!;
+  const idempotencyKey =
+    (req.header('x-idempotency-key') || req.header('idempotency-key')) ?? undefined;
+
+  const result = await service.submitResult(
+    actorId,
+    matchId,
+    req.body,
+    idempotencyKey,
+  );
+  res.json(result);
+}
+
+export async function getMatchResultStatusHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const matchId = req.params.id!;
+  const actorId = req.userId ?? null;
+
+  const result = await service.getMatchResultViewerState(actorId, matchId, undefined, req.userRoles ?? []);
+  res.json(result);
+}
+
+export async function disputeMatchResultHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const matchId = req.params.id!;
+  const actorId = req.userId!;
+
+  const result = await service.disputeMatchResult(
+    actorId,
+    matchId,
+    req.body,
+  );
+  res.json(result);
+}

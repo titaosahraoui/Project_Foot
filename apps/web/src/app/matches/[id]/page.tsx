@@ -4,7 +4,6 @@ import React, { use, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import type {
-  FormatCode,
   MatchDetail,
   MatchLineupSnapshot,
   MatchLineupsResponse,
@@ -12,6 +11,7 @@ import type {
 } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { formatDzd } from "@/lib/format-money";
+import { MatchResultSection } from "@/components/matches/MatchResultSection";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -35,19 +35,14 @@ export default function MatchDetailPage({ params }: PageProps) {
   });
 
   // 2. Query match lineups
-  const {
-    data: lineups,
-    isLoading: isLineupsLoading,
-    error: lineupsError,
-    refetch: refetchLineups,
-  } = useQuery<MatchLineupsResponse>({
+  const { data: lineups } = useQuery<MatchLineupsResponse>({
     queryKey: ["match-lineups", matchId],
     queryFn: () => api.getMatchLineups(matchId),
     enabled: !!matchId,
   });
 
   const isForbidden =
-    (matchError as any)?.status === 403 ||
+    (matchError as { status?: number } | null)?.status === 403 ||
     matchError?.message?.toLowerCase().includes("forbidden") ||
     matchError?.message?.toLowerCase().includes("permission");
 
@@ -352,6 +347,9 @@ export default function MatchDetailPage({ params }: PageProps) {
             </div>
           </div>
         </div>
+
+        {/* Three-Party Result Consensus Section */}
+        <MatchResultSection match={match} onUpdated={() => void refetchMatch()} />
 
         {/* Read-Only Lineup & Tactical Section */}
         <div className="layer-1 rounded-2xl p-6 md:p-8 border border-white/5 flex flex-col gap-6">

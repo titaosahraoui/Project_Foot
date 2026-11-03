@@ -1,0 +1,235 @@
+import { Worker, type ConnectionOptions, type Job, type Queue } from "bullmq";
+import { logger } from "../lib/logger";
+import { metrics, recordWorkerHeartbeat } from "../lib/observability";
+import {
+  enqueueLifecycleJob,
+  tryEnqueueLifecycleJob,
+  LIFECYCLE_QUEUE_NAME,
+  parseRedisConnection,
+  type LifecycleJobData,
+  type LifecycleJobName,
+} from "../lib/queue";
+import * as bookingsService from "../modules/bookings/bookings.service";
+import * as matchesService from "../modules/matches/matches.service";
+import * as matchmakingService from "../modules/matchmaking/matchmaking.service";
+import * as notificationsService from "../modules/notifications/notifications.service";
+
+// ---------------------------------------------------------------------------
+// Lifecycle Job Processor Router (M13-T02)
+// 
+// Worker handlers re-read PostgreSQL and call public services;
+// they NEVER mutate repositories directly.
+// ---------------------------------------------------------------------------
+
+export async function handleLifecycleJob(
+  job: Job<LifecycleJobData>,
+): Promise<unknown> {
+  const { jobName, resourceId, deadlineIso, payload } = job.data;
+  const deadlineDate = new Date(deadlineIso);
+
+  switch (jobName) {
+    case "challenge-expiry": {
+      return matchmakingService.expireDueChallenges(deadlineDate);
+    }
+    case "availability-expiry": {
+      return matchmakingService.expireDueAvailability(deadlineDate);
+    }
+    case "booking-expiry": {
+      return bookingsService.expireDueBookings(deadlineDate);
+    }
+    case "outcome-finalization": {
+      return bookingsService.finalizeDueTeamOutcomes(deadlineDate);
+    }
+    case "result-deadline": {
+      return matchesService.processResultDeadlines(deadlineDate);
+    }
+    case "consensus-finalization": {
+      return matchesService.finalizeConsensusWindows(deadlineDate);
+    }
+    case "match-reminder": {
+      if (payload && typeof payload.recipientUserId === "string") {
+        return notificationsService.createNotification({
+          recipientUserId: payload.recipientUserId as string,
+          type: (payload.type as string) || "MATCH_REMINDER",
+          title: (payload.title as string) || "Upcoming Match Reminder",
+          body: (payload.body as string) || "You have an upcoming match scheduled soon.",
+          resourceType: "match",
+          resourceId,
+          eventKey: (payload.eventKey as string) || `match:${resourceId}:reminder:${deadlineIso}`,
+        });
+      }
+      return matchesService.sendMatchReminder(resourceId, deadlineDate);
+    }
+    case "notification-delivery": {
+      if (payload && typeof payload.recipientUserId === "string") {
+        return notificationsService.createNotification(payload as any);
+      }
+      return notificationsService.processOutbox();
+    }
+    default: {
+      const exhaustiveCheck: never = jobName;
+      throw new Error(`Unhandled lifecycle job name: ${exhaustiveCheck}`);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Worker Instance Factory
+// ---------------------------------------------------------------------------
+
+export function createLifecycleWorker(
+  handler: (job: Job<LifecycleJobData>) => Promise<unknown> = handleLifecycleJob,
+  connection: ConnectionOptions = parseRedisConnection(),
+): Worker<LifecycleJobData> {
+  const worker = new Worker<LifecycleJobData>(
+    LIFECYCLE_QUEUE_NAME,
+    async (job) => {
+      await recordWorkerHeartbeat("lifecycle-worker");
+      const stopTimer = metrics.startTimer("worker_job", { jobName: job.name });
+      logger.info(
+        { jobId: job.id, jobName: job.name, resourceId: job.data.resourceId },
+        `Processing lifecycle job: ${job.name}`,
+      );
+      try {
+        const result = await handler(job);
+        logger.info(
+          { jobId: job.id, jobName: job.name },
+          `Completed lifecycle job: ${job.name}`,
+        );
+        return result;
+      } finally {
+        stopTimer();
+      }
+    },
+    {
+      connection,
+      concurrency: 5,
+    },
+  );
+
+  worker.on("failed", (job, err) => {
+    metrics.incrementCounter("worker_failures", { jobName: job?.name ?? "unknown" });
+    logger.error(
+      { jobId: job?.id, jobName: job?.name, error: err.message, stack: err.stack },
+      `Lifecycle job failed: ${job?.name}`,
+    );
+  });
+
+  return worker;
+}
+
+// ---------------------------------------------------------------------------
+// Startup Reconciliation Function (M13-T03)
+//
+// Queries due/incomplete deadlines through each public service
+// and re-enqueues missing jobs; NEVER scans another module's tables directly.
+// ---------------------------------------------------------------------------
+
+export interface ReconciliationResult {
+  enqueuedCount: number;
+  deadlines: Array<{
+    jobName: LifecycleJobName;
+    resourceId: string;
+    deadlineIso: string;
+  }>;
+}
+
+export async function reconcileLifecycleDeadlines(
+  now: Date = new Date(),
+  queue?: Queue<LifecycleJobData>,
+): Promise<ReconciliationResult> {
+  const [
+    availabilities,
+    challenges,
+    bookings,
+    outcomes,
+    matchResults,
+    consensusWindows,
+  ] = await Promise.all([
+    matchmakingService.getActiveAvailabilityDeadlines(),
+    matchmakingService.getActiveChallengeDeadlines(),
+    bookingsService.getActiveBookingDeadlines(),
+    bookingsService.getActiveOutcomeDeadlines(),
+    matchesService.getActiveResultDeadlines(),
+    matchesService.getActiveConsensusWindowDeadlines(),
+  ]);
+
+  const allJobs: Array<{
+    jobName: LifecycleJobName;
+    resourceId: string;
+    deadline: Date;
+  }> = [
+    ...availabilities.map((a) => ({
+      jobName: "availability-expiry" as const,
+      resourceId: a.resourceId,
+      deadline: a.deadline,
+    })),
+    ...challenges.map((c) => ({
+      jobName: "challenge-expiry" as const,
+      resourceId: c.resourceId,
+      deadline: c.deadline,
+    })),
+    ...bookings.map((b) => ({
+      jobName: "booking-expiry" as const,
+      resourceId: b.resourceId,
+      deadline: b.deadline,
+    })),
+    ...outcomes.map((o) => ({
+      jobName: "outcome-finalization" as const,
+      resourceId: o.resourceId,
+      deadline: o.deadline,
+    })),
+    ...matchResults.map((m) => ({
+      jobName: "result-deadline" as const,
+      resourceId: m.resourceId,
+      deadline: m.deadline,
+    })),
+    ...consensusWindows.map((w) => ({
+      jobName: "consensus-finalization" as const,
+      resourceId: w.resourceId,
+      deadline: w.deadline,
+    })),
+  ];
+
+  let enqueuedCount = 0;
+  const deadlines: Array<{
+    jobName: LifecycleJobName;
+    resourceId: string;
+    deadlineIso: string;
+  }> = [];
+
+  for (const item of allJobs) {
+    const deadlineIso = item.deadline.toISOString();
+    if (queue) {
+      await enqueueLifecycleJob(item.jobName, item.resourceId, item.deadline, undefined, queue, now);
+      enqueuedCount++;
+    } else {
+      const res = await tryEnqueueLifecycleJob(item.jobName, item.resourceId, item.deadline, undefined, undefined, now);
+      if (res) enqueuedCount++;
+    }
+    deadlines.push({
+      jobName: item.jobName,
+      resourceId: item.resourceId,
+      deadlineIso,
+    });
+  }
+
+  logger.info(
+    { totalDeadlines: allJobs.length, enqueuedCount },
+    "Lifecycle deadline startup reconciliation completed.",
+  );
+
+  await recordWorkerHeartbeat("lifecycle-worker");
+
+  // Process any pending outbox rows on startup
+  try {
+    await notificationsService.processOutbox(100, now);
+  } catch (err) {
+    logger.error({ err }, "Error processing outbox during startup reconciliation");
+  }
+
+  return {
+    enqueuedCount,
+    deadlines,
+  };
+}

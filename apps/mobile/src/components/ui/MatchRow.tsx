@@ -8,7 +8,7 @@ export type MatchResult = "W" | "L" | "D";
 
 const TONE = { W: "win", L: "loss", D: "draw" } as const;
 
-/** A past/upcoming fixture row. Visual; wired to real matches in Phase 5–6. */
+/** A past/upcoming fixture row representing competitive match fixtures. */
 export function MatchRow({
   opponent,
   score,

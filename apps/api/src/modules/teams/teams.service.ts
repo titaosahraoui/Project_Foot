@@ -118,6 +118,15 @@ export async function isTeamCaptain(
   );
 }
 
+export async function isActiveTeamMember(
+  teamId: string,
+  userId: string,
+  tx?: RepositoryContext,
+): Promise<boolean> {
+  const membership = await repo.findMembership(teamId, userId, tx);
+  return membership?.status === "ACTIVE";
+}
+
 export async function getActiveCaptainId(
   teamId: string,
   tx?: RepositoryContext,

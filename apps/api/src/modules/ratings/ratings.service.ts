@@ -1,5 +1,23 @@
-import type { TeamCompetitiveSummary } from "@footconnect/shared";
-import type { RepositoryContext } from "../../lib/transaction";
+import { Prisma } from "@prisma/client";
+import {
+  applyVerifiedResultInputSchema,
+  leaderboardQuerySchema,
+  type ApplyVerifiedResultInput,
+  type LeaderboardEntry,
+  type LeaderboardQuery,
+  type PaginatedLeaderboard,
+  type PaginatedRatingHistory,
+  type TeamCompetitiveSummary,
+  type TeamRatingSummary,
+} from "@footconnect/shared";
+import { withTransaction, type RepositoryContext } from "../../lib/transaction";
+import { HttpError } from "../../middleware/error-handler";
+import { logger } from "../../lib/logger";
+import { metrics } from "../../lib/observability";
+import * as bookingsService from "../bookings/bookings.service";
+import * as notificationsService from "../notifications/notifications.service";
+import { tryEnqueueLifecycleJob } from "../../lib/queue";
+import { calculateEloDelta } from "./elo";
 import * as repo from "./ratings.repository";
 
 export async function getTeamRating(
@@ -22,6 +40,27 @@ export async function getTeamRating(
     wins: rating.wins,
     draws: rating.draws,
     losses: rating.losses,
+  };
+}
+
+export async function getTeamRatingSummary(
+  teamId: string,
+  tx?: RepositoryContext,
+): Promise<TeamRatingSummary> {
+  const team = await repo.findTeamForRating(teamId, tx);
+  if (!team) {
+    throw new HttpError(404, "Team not found", "NOT_FOUND");
+  }
+  const rating = await repo.findRatingByTeamId(teamId, tx);
+  return {
+    teamId: team.id,
+    rating: rating?.rating ?? 1000,
+    matchesPlayed: rating?.matchesPlayed ?? 0,
+    wins: rating?.wins ?? 0,
+    draws: rating?.draws ?? 0,
+    losses: rating?.losses ?? 0,
+    createdAt: rating?.createdAt ? (rating.createdAt instanceof Date ? rating.createdAt.toISOString() : String(rating.createdAt)) : undefined,
+    updatedAt: rating?.updatedAt ? (rating.updatedAt instanceof Date ? rating.updatedAt.toISOString() : String(rating.updatedAt)) : undefined,
   };
 }
 
@@ -68,5 +107,357 @@ export async function createInitialTeamRating(
     wins: rating.wins,
     draws: rating.draws,
     losses: rating.losses,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Rating History (M12-T02)
+// ---------------------------------------------------------------------------
+
+export function toRatingHistoryEntryDto(h: {
+  id: string;
+  teamId: string;
+  opponentTeamId: string;
+  matchId: string;
+  ratingBefore: number;
+  expectedScore: { toNumber?: () => number } | number | string;
+  actualScore: { toNumber?: () => number } | number | string;
+  ratingChange: number;
+  ratingAfter: number;
+  createdAt: Date | string;
+  opponentTeam?: { id: string; name: string; logoUrl?: string | null } | null;
+  match?: {
+    id: string;
+    result?: {
+      homeScore?: number;
+      awayScore?: number;
+      verificationMethod?: string;
+    } | null;
+  } | null;
+}) {
+  return {
+    id: h.id,
+    teamId: h.teamId,
+    opponentTeamId: h.opponentTeamId,
+    matchId: h.matchId,
+    ratingBefore: h.ratingBefore,
+    expectedScore:
+      typeof h.expectedScore === "number"
+        ? h.expectedScore
+        : typeof (h.expectedScore as any)?.toNumber === "function"
+          ? (h.expectedScore as any).toNumber()
+          : Number(h.expectedScore),
+    actualScore:
+      typeof h.actualScore === "number"
+        ? h.actualScore
+        : typeof (h.actualScore as any)?.toNumber === "function"
+          ? (h.actualScore as any).toNumber()
+          : Number(h.actualScore),
+    ratingChange: h.ratingChange,
+    ratingAfter: h.ratingAfter,
+    createdAt:
+      h.createdAt instanceof Date ? h.createdAt.toISOString() : String(h.createdAt),
+    opponent: h.opponentTeam
+      ? {
+          id: h.opponentTeam.id,
+          name: h.opponentTeam.name,
+          logoUrl: h.opponentTeam.logoUrl ?? null,
+        }
+      : undefined,
+    match: h.match?.result
+      ? {
+          id: h.match.id,
+          homeScore: h.match.result.homeScore,
+          awayScore: h.match.result.awayScore,
+          verificationMethod: h.match.result.verificationMethod,
+        }
+      : undefined,
+  };
+}
+
+export async function getTeamRatingHistory(
+  teamId: string,
+  options?: { page?: number; pageSize?: number },
+  tx?: RepositoryContext,
+): Promise<PaginatedRatingHistory> {
+  const team = await repo.findTeamForRating(teamId, tx);
+  if (!team) {
+    throw new HttpError(404, "Team not found", "NOT_FOUND");
+  }
+
+  const page = options?.page ?? 1;
+  const pageSize = options?.pageSize ?? 20;
+  const skip = (page - 1) * pageSize;
+  const take = pageSize;
+
+  const [items, total] = await Promise.all([
+    repo.findRatingHistoriesByTeamId(teamId, { skip, take }, tx),
+    repo.countRatingHistoriesByTeamId(teamId, tx),
+  ]);
+
+  return {
+    items: items.map(toRatingHistoryEntryDto),
+    total,
+    page,
+    pageSize,
+  };
+}
+
+export async function getLeaderboard(
+  query: LeaderboardQuery,
+  tx?: RepositoryContext,
+): Promise<PaginatedLeaderboard> {
+  const parsed = leaderboardQuerySchema.parse(query);
+  const page = parsed.page;
+  const pageSize = parsed.pageSize;
+  const skip = (page - 1) * pageSize;
+  const take = pageSize;
+
+  const [rows, total] = await Promise.all([
+    repo.findLeaderboardEntries({ area: parsed.area, skip, take }, tx),
+    repo.countLeaderboardEntries({ area: parsed.area }, tx),
+  ]);
+
+  const teamIds = rows.map((r) => r.teamId);
+  const reliabilities = await bookingsService.getTeamReliabilityBatch(teamIds, tx);
+
+  const items: LeaderboardEntry[] = rows.map((row, index) => {
+    const rank = skip + index + 1;
+    const reliability = reliabilities.get(row.teamId) ?? null;
+    return {
+      rank,
+      team: {
+        id: row.team.id,
+        name: row.team.name,
+        logoUrl: row.team.logoUrl ?? null,
+        memberCount: row.team._count?.members ?? 0,
+      },
+      rating: row.rating,
+      matchesPlayed: row.matchesPlayed,
+      wins: row.wins,
+      draws: row.draws,
+      losses: row.losses,
+      reliability,
+    };
+  });
+
+  return {
+    items,
+    total,
+    page,
+    pageSize,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Apply Verified Result (M12-T03)
+// ---------------------------------------------------------------------------
+
+export async function applyVerifiedResult(
+  input: ApplyVerifiedResultInput,
+  tx?: RepositoryContext,
+) {
+  const parsed = applyVerifiedResultInputSchema.parse(input);
+
+  if (parsed.homeTeamId === parsed.awayTeamId) {
+    throw new HttpError(400, "Home and away teams must be distinct", "VALIDATION_ERROR");
+  }
+
+  const execute = async (currentTx: RepositoryContext) => {
+    // 1. Fast-path idempotency check: if histories already exist for this match, return them unchanged.
+    const preCheck = await repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+    if (preCheck.length >= 2) {
+      return preCheck;
+    }
+
+    // 2. Lock both TeamRating rows in deterministic team-ID order to prevent deadlocks
+    const sortedTeamIds = [parsed.homeTeamId, parsed.awayTeamId].sort();
+    const lockedFirst = await repo.lockTeamRating(sortedTeamIds[0]!, currentTx);
+    const lockedSecond = await repo.lockTeamRating(sortedTeamIds[1]!, currentTx);
+
+    // 3. Double-check after acquiring locks in case a concurrent transaction finished
+    const doubleCheck = await repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+    if (doubleCheck.length >= 2) {
+      return doubleCheck;
+    }
+
+    // Map locked rows to home and away teams
+    const homeLocked = sortedTeamIds[0] === parsed.homeTeamId ? lockedFirst : lockedSecond;
+    const awayLocked = sortedTeamIds[1] === parsed.awayTeamId ? lockedSecond : lockedFirst;
+
+    // 4. Calculate from both pre-match ratings
+    const homeRatingBefore = homeLocked.rating;
+    const awayRatingBefore = awayLocked.rating;
+
+    const elo = calculateEloDelta(
+      homeRatingBefore,
+      awayRatingBefore,
+      parsed.homeScore,
+      parsed.awayScore,
+    );
+
+    // 5. Update rating and matchesPlayed/wins/draws/losses
+    let homeWins = homeLocked.wins;
+    let homeDraws = homeLocked.draws;
+    let homeLosses = homeLocked.losses;
+    let awayWins = awayLocked.wins;
+    let awayDraws = awayLocked.draws;
+    let awayLosses = awayLocked.losses;
+
+    if (parsed.homeScore > parsed.awayScore) {
+      homeWins += 1;
+      awayLosses += 1;
+    } else if (parsed.homeScore === parsed.awayScore) {
+      homeDraws += 1;
+      awayDraws += 1;
+    } else {
+      homeLosses += 1;
+      awayWins += 1;
+    }
+
+    await repo.updateTeamCompetitiveRecord(
+      parsed.homeTeamId,
+      {
+        rating: elo.home.after,
+        matchesPlayed: homeLocked.matchesPlayed + 1,
+        wins: homeWins,
+        draws: homeDraws,
+        losses: homeLosses,
+      },
+      currentTx,
+    );
+
+    await repo.updateTeamCompetitiveRecord(
+      parsed.awayTeamId,
+      {
+        rating: elo.away.after,
+        matchesPlayed: awayLocked.matchesPlayed + 1,
+        wins: awayWins,
+        draws: awayDraws,
+        losses: awayLosses,
+      },
+      currentTx,
+    );
+
+    // 6. Insert two RatingHistory rows
+    const now = new Date();
+    const homeHistoryData: repo.CreateRatingHistoryData = {
+      teamId: parsed.homeTeamId,
+      opponentTeamId: parsed.awayTeamId,
+      matchId: parsed.matchId,
+      ratingBefore: elo.home.before,
+      expectedScore: new Prisma.Decimal(elo.home.expected.toFixed(4)),
+      actualScore: new Prisma.Decimal(elo.home.actual.toFixed(4)),
+      ratingChange: elo.home.delta,
+      ratingAfter: elo.home.after,
+      createdAt: now,
+    };
+
+    const awayHistoryData: repo.CreateRatingHistoryData = {
+      teamId: parsed.awayTeamId,
+      opponentTeamId: parsed.homeTeamId,
+      matchId: parsed.matchId,
+      ratingBefore: elo.away.before,
+      expectedScore: new Prisma.Decimal(elo.away.expected.toFixed(4)),
+      actualScore: new Prisma.Decimal(elo.away.actual.toFixed(4)),
+      ratingChange: elo.away.delta,
+      ratingAfter: elo.away.after,
+      createdAt: now,
+    };
+
+    try {
+      await repo.createRatingHistories([homeHistoryData, awayHistoryData], currentTx);
+      await notificationsService.recordOutboxEvent(
+        `elo:applied:${parsed.matchId}`,
+        "elo.applied",
+        {
+          matchId: parsed.matchId,
+          homeTeamId: parsed.homeTeamId,
+          awayTeamId: parsed.awayTeamId,
+          homeRatingChange: elo.home.delta,
+          awayRatingChange: elo.away.delta,
+        },
+        currentTx,
+      );
+    } catch (err: any) {
+      if (err?.code === "P2002") {
+        return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+      }
+      throw err;
+    }
+
+    return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+  };
+
+  try {
+    const result = tx ? await execute(tx) : await withTransaction(execute);
+    await tryEnqueueLifecycleJob("notification-delivery", `elo:applied:${parsed.matchId}`, new Date().toISOString());
+    return result;
+  } catch (err) {
+    metrics.incrementCounter("rating_application_failures");
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Match Rating History Invariant Verification (M12-T06)
+// ---------------------------------------------------------------------------
+
+export interface MatchRatingHistoryInvariantResult {
+  valid: boolean;
+  totalVerifiedMatches: number;
+  repairablePreApplicationMatches: Array<{ matchId: string }>;
+  violations: Array<{ matchId: string; historyCount: number; teamIds: string[] }>;
+}
+
+/**
+ * Enforces and verifies the one-result-one-rating invariant for VERIFIED matches:
+ * Every VERIFIED match must have either:
+ *   - 0 histories: Documented as a repairable pre-application state (logged as info).
+ *   - 2 histories: Exactly one history per team (home and away) representing atomic Elo application.
+ * Any other count (e.g. 1 or > 2) is a fatal invariant violation (logged as error).
+ */
+export async function verifyMatchRatingHistoryInvariants(
+  matchId?: string,
+  tx?: RepositoryContext,
+): Promise<MatchRatingHistoryInvariantResult> {
+  const records = await repo.findVerifiedMatchesRatingHistoryCounts(matchId, tx);
+  const repairablePreApplicationMatches: Array<{ matchId: string }> = [];
+  const violations: Array<{ matchId: string; historyCount: number; teamIds: string[] }> = [];
+
+  for (const record of records) {
+    if (record.historyCount === 0) {
+      // Document zero as a repairable pre-application state and expose in logs
+      logger.info(
+        { matchId: record.matchId, state: "REPAIRABLE_PRE_APPLICATION" },
+        "Match is in repairable pre-application state (VERIFIED with 0 rating histories)",
+      );
+      repairablePreApplicationMatches.push({ matchId: record.matchId });
+    } else if (record.historyCount === 2) {
+      // Invariant satisfied: exactly 2 histories (one for home, one for away)
+    } else {
+      // Invariant violation: exactly 1 or more than 2 histories
+      logger.error(
+        {
+          matchId: record.matchId,
+          historyCount: record.historyCount,
+          teamIds: record.teamIds,
+          invariant: "EVERY_VERIFIED_MATCH_ZERO_OR_TWO_HISTORIES",
+        },
+        "INVARIANT VIOLATION: VERIFIED match has invalid rating history count (must be 0 or 2, never 1)",
+      );
+      violations.push({
+        matchId: record.matchId,
+        historyCount: record.historyCount,
+        teamIds: record.teamIds,
+      });
+    }
+  }
+
+  return {
+    valid: violations.length === 0,
+    totalVerifiedMatches: records.length,
+    repairablePreApplicationMatches,
+    violations,
   };
 }

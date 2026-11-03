@@ -48,6 +48,20 @@ describe("matches.service (unit)", () => {
     vi.restoreAllMocks();
   });
 
+  it("limits result viewing to assigned roles, admins and active team members", async () => {
+    vi.spyOn(repo, "findMatchWithConsensus").mockResolvedValue({
+      ...dummyMatch, resultSubmissions: [], result: null, resultDisputes: [], consensusWindow: null,
+    } as any);
+    const member = vi.spyOn(teamsService, "isActiveTeamMember").mockResolvedValue(false);
+    await expect(matchesService.getMatchResultViewerState("cap-home", "match-123")).resolves.toMatchObject({ viewerRole: "HOME_CAPTAIN" });
+    await expect(matchesService.getMatchResultViewerState("owner-1", "match-123")).resolves.toMatchObject({ viewerRole: "PITCH_OWNER" });
+    await expect(matchesService.getMatchResultViewerState("admin", "match-123", undefined, ["ADMIN"])).resolves.toMatchObject({ viewerRole: null });
+    member.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    await expect(matchesService.getMatchResultViewerState("player", "match-123")).resolves.toMatchObject({ viewerRole: null });
+    await expect(matchesService.getMatchResultViewerState("stranger", "match-123")).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
+    await expect(matchesService.getMatchResultViewerState(null, "match-123")).rejects.toMatchObject({ status: 403, code: "FORBIDDEN" });
+  });
+
   it("returns existing match on idempotent retry without calling createScheduledMatch", async () => {
     vi.spyOn(repo, "findMatchByBookingId").mockResolvedValueOnce(dummyMatch);
     const createSpy = vi.spyOn(repo, "createScheduledMatch");

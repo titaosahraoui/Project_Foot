@@ -24,6 +24,7 @@ import type {
 } from "@footconnect/shared";
 import { colors, radii, shadows, spacing } from "@footconnect/ui";
 import { Avatar, Badge, Button, Card, Icon, PlayerCard, Text } from "../components/ui";
+import { MatchResultSection } from "../components/match/MatchResultSection";
 import {
   FORMATION_CONFIGS,
   FormationBoard,
@@ -54,6 +55,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const [selectedPosition, setSelectedPosition] = useState<string | null>(null);
   const [draftSlots, setDraftSlots] = useState<Map<string, string>>(new Map());
   const [lineupError, setLineupError] = useState<string | null>(null);
+  const [isCancellingBooking, setIsCancellingBooking] = useState(false);
 
   // 1. Query match details by matchId
   const {
@@ -153,12 +155,60 @@ export function MatchDetailScreen({ route, navigation }: Props) {
         "Your squad formation and starting lineup have been registered for this fixture.",
       );
     },
-    onError: (err: any) => {
+    onError: async (err: any) => {
+      // Refresh match and lineup state on error to sync with server truth (stale state prevention)
+      await Promise.all([refetchMatch(), refetchLineups()]);
       setLineupError(
         err?.message || "Failed to submit lineup. Please check all position assignments.",
       );
     },
   });
+
+  const handleCancelBooking = async () => {
+    if (!match?.bookingId) return;
+
+    const executeCancel = async () => {
+      setIsCancellingBooking(true);
+      try {
+        await api.cancelBooking(match.bookingId);
+        await Promise.all([
+          refetchMatch(),
+          queryClient.invalidateQueries({ queryKey: ["my-matches"] }),
+        ]);
+        Alert.alert("Booking Cancelled", "This match fixture reservation has been cancelled.");
+      } catch (err: unknown) {
+        // Refresh match state on error to reflect server truth (stale state prevention)
+        await refetchMatch();
+        Alert.alert(
+          "Cancellation Failed",
+          err instanceof Error ? err.message : "Could not cancel match. Details refreshed.",
+        );
+      } finally {
+        setIsCancellingBooking(false);
+      }
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm("Are you sure you want to cancel this match booking?")) {
+        void executeCancel();
+      }
+    } else {
+      Alert.alert(
+        "Cancel Match Booking",
+        "Are you sure you want to cancel this scheduled fixture? This action cannot be undone.",
+        [
+          { text: "Keep Fixture", style: "cancel" },
+          {
+            text: "Cancel Booking",
+            style: "destructive",
+            onPress: () => {
+              void executeCancel();
+            },
+          },
+        ],
+      );
+    }
+  };
 
   // Open lineup modal and initialize draft
   const handleOpenLineupEditor = () => {
@@ -640,6 +690,34 @@ export function MatchDetailScreen({ route, navigation }: Props) {
             />
           </Card>
         )}
+
+        {/* Captain Cancellation Action Banner (M13-T07: viewerActions.canCancel) */}
+        {match.viewerActions.canCancel && (
+          <Card padded style={styles.cancelActionCard}>
+            <View style={styles.cancelHeaderRow}>
+              <Icon name="alert-triangle" size={18} color={colors.danger} />
+              <View style={{ flex: 1 }}>
+                <Text variant="labelSm" color={colors.danger} style={{ fontWeight: "700" }}>
+                  CANCEL FIXTURE RESERVATION
+                </Text>
+                <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
+                  As an organizing captain, you may cancel this booking before the late cancellation window.
+                </Text>
+              </View>
+            </View>
+            <Button
+              label={isCancellingBooking ? "Cancelling..." : "Cancel Match Booking"}
+              size="sm"
+              variant="secondary"
+              onPress={handleCancelBooking}
+              disabled={isCancellingBooking}
+              style={{ marginTop: spacing.sm, borderColor: colors.danger }}
+            />
+          </Card>
+        )}
+
+        {/* Three-Party Result Consensus & Score Verification */}
+        <MatchResultSection match={match} onUpdated={() => void refetchMatch()} />
 
         {/* FootConnect Cards & Formation (Lineups Section) */}
         <View style={styles.lineupSection}>
@@ -1252,5 +1330,15 @@ const styles = StyleSheet.create({
   playerPickerItemActive: {
     borderWidth: 1,
     borderColor: colors.primaryContainer,
+  },
+  cancelActionCard: {
+    backgroundColor: "rgba(255, 84, 73, 0.06)",
+    borderColor: "rgba(255, 84, 73, 0.25)",
+    borderWidth: 1,
+  },
+  cancelHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
   },
 });

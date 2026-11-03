@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   KeyboardAvoidingView,
   Platform,
   RefreshControl,
@@ -84,6 +85,9 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
         queryClient.invalidateQueries({ queryKey: ["viewer-action-queue"] }),
       ]);
     } catch (err: unknown) {
+      // Refresh outcome and reliability on error to handle stale state
+      void refetchOutcome();
+      void refetchReliability();
       setActionError(
         err instanceof Error ? err.message : "Failed to accept outcome. Please try again.",
       );
@@ -92,12 +96,7 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
     }
   };
 
-  const handleDispute = async () => {
-    if (!disputeReason.trim()) {
-      setActionError("Please state a clear dispute reason (1 to 500 characters).");
-      return;
-    }
-
+  const executeDispute = async () => {
     setIsProcessing(true);
     setActionError(null);
     setActionSuccess(null);
@@ -112,6 +111,9 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
         queryClient.invalidateQueries({ queryKey: ["viewer-action-queue"] }),
       ]);
     } catch (err: unknown) {
+      // Refresh outcome and reliability on error to handle stale state
+      void refetchOutcome();
+      void refetchReliability();
       // PRESERVE REASON INPUT ON ERROR: disputeReason remains intact in state
       setActionError(
         err instanceof Error ? err.message : "Failed to submit dispute. Reason input is preserved.",
@@ -121,12 +123,28 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
     }
   };
 
+  const handleDispute = () => {
+    if (!disputeReason.trim()) {
+      setActionError("Please state a clear dispute reason (1 to 500 characters).");
+      return;
+    }
+
+    Alert.alert(
+      "Confirm Dispute Submission",
+      "Disputing an outcome initiates an Admin investigation and puts the match on hold. Are you sure you want to dispute this report?",
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Submit Dispute", style: "destructive", onPress: () => void executeDispute() },
+      ],
+    );
+  };
+
   if (isLoadingOutcome) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator color={colors.primaryContainer} size="large" />
         <Text variant="labelSm" color={colors.onSurfaceVariant} style={styles.loadingText}>
-          Loading Match Outcome…
+          Loading Match Outcome.
         </Text>
       </View>
     );
@@ -434,7 +452,7 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
 
                 <View style={styles.flexButton}>
                   <Button
-                    label={isProcessing ? "Finalizing…" : "Accept Outcome"}
+                    label={isProcessing ? "Finalizing." : "Accept Outcome"}
                     variant="primary"
                     onPress={handleAccept}
                     disabled={isProcessing}
@@ -468,7 +486,7 @@ export function OutcomeReviewScreen({ route, navigation }: Props) {
                   </View>
                   <View style={styles.flexButton}>
                     <Button
-                      label={isProcessing ? "Submitting…" : "Confirm Dispute"}
+                      label={isProcessing ? "Submitting." : "Confirm Dispute"}
                       variant="danger"
                       onPress={handleDispute}
                       disabled={isProcessing || !disputeReason.trim()}

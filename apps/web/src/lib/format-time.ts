@@ -207,3 +207,50 @@ export function getWeekBoundaries(referenceDate?: Date, weekOffset = 0): WeekBou
     days,
   };
 }
+
+/**
+ * Format deadline with relative time remaining and urgent flag in Africa/Algiers timezone.
+ */
+export function formatAlgiersDeadline(
+  deadlineIso: string,
+  referenceDate: Date = new Date(),
+): {
+  formatted: string;
+  relative: string;
+  isUrgent: boolean;
+  isPast: boolean;
+} {
+  const d = new Date(deadlineIso);
+  const diffMs = d.getTime() - referenceDate.getTime();
+  const formatted = `${formatAlgiersDateTime(d)}`;
+
+  if (diffMs <= 0) {
+    return {
+      formatted,
+      relative: "Deadline passed",
+      isUrgent: true,
+      isPast: true,
+    };
+  }
+
+  const hours = Math.floor(diffMs / (3600 * 1000));
+  const minutes = Math.floor((diffMs % (3600 * 1000)) / (60 * 1000));
+
+  let relative = "";
+  if (hours > 24) {
+    const days = Math.floor(hours / 24);
+    const remHours = hours % 24;
+    relative = `${days}d ${remHours}h left`;
+  } else if (hours > 0) {
+    relative = `${hours}h ${minutes}m left`;
+  } else {
+    relative = `${minutes}m left`;
+  }
+
+  return {
+    formatted,
+    relative,
+    isUrgent: hours < 4,
+    isPast: false,
+  };
+}

@@ -79,6 +79,7 @@ export function AvailabilityRuleEditor({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const [confirmDeleteIndex, setConfirmDeleteIndex] = useState<number | null>(null);
 
   // Mutation to replace all availability rules
   const saveMutation = useMutation({
@@ -181,6 +182,7 @@ export function AvailabilityRuleEditor({
   const handleDeleteRule = (index: number) => {
     setRules((prev) => prev.filter((_, i) => i !== index));
     setValidationError(null);
+    setConfirmDeleteIndex(null);
   };
 
   const handleToggleActive = (index: number) => {
@@ -212,6 +214,7 @@ export function AvailabilityRuleEditor({
     setCustomRules(null);
     setValidationError(null);
     setMutationError(null);
+    setConfirmDeleteIndex(null);
   };
 
 
@@ -296,7 +299,7 @@ export function AvailabilityRuleEditor({
             type="button"
             onClick={handleReset}
             disabled={saveMutation.isPending}
-            className="rounded-xl border border-zinc-300 dark:border-zinc-700 px-3.5 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-xl border border-zinc-300 dark:border-zinc-700 px-4 py-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             Reset
           </button>
@@ -304,9 +307,9 @@ export function AvailabilityRuleEditor({
             type="button"
             onClick={handleSaveAll}
             disabled={saveMutation.isPending}
-            className="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50 transition-all focus:ring-2 focus:ring-emerald-500 focus:outline-none"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-xl bg-emerald-600 px-5 py-2 text-xs font-semibold text-white shadow hover:bg-emerald-500 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
-            {saveMutation.isPending ? "Saving Rules..." : "Save Operating Rules"}
+            {saveMutation.isPending ? "Saving Rules." : "Save Operating Rules"}
           </button>
         </div>
       </div>
@@ -389,24 +392,46 @@ export function AvailabilityRuleEditor({
                 </div>
 
                 <div className="flex items-center justify-between border-t border-zinc-200/60 dark:border-zinc-800/60 pt-2.5">
-                  <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer">
+                  <label className="flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 cursor-pointer min-h-[44px]">
                     <input
                       type="checkbox"
                       checked={rule.isActive}
                       onChange={() => handleToggleActive(originalIndex)}
-                      className="rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 focus:ring-emerald-500"
+                      className="rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 focus:ring-emerald-500 w-4 h-4"
                     />
                     <span>Active</span>
                   </label>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteRule(originalIndex)}
-                    aria-label={`Delete rule for ${DAYS_OF_WEEK[rule.dayOfWeek]} ${rule.startTime} to ${rule.endTime}`}
-                    className="text-xs font-semibold text-red-500 hover:text-red-400 transition-colors p-1"
-                  >
-                    Remove
-                  </button>
+                  {confirmDeleteIndex === originalIndex ? (
+                    <div className="flex items-center gap-1.5 bg-red-950/40 border border-red-500/30 p-1 rounded-lg">
+                      <span className="text-[10px] text-red-400 font-bold px-1">Remove rule?</span>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteRule(originalIndex)}
+                        className="min-h-[44px] px-2.5 py-1 bg-red-600 text-white rounded text-xs font-bold hover:bg-red-500 inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        aria-label="Confirm remove operating rule"
+                      >
+                        Yes
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteIndex(null)}
+                        className="min-h-[44px] px-2.5 py-1 bg-zinc-700 text-white rounded text-xs hover:bg-zinc-600 inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        aria-label="Cancel removing rule"
+                      >
+                        No
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteIndex(originalIndex)}
+                      aria-label={`Remove rule for ${DAYS_OF_WEEK[rule.dayOfWeek]} ${rule.startTime} to ${rule.endTime}`}
+                      className="min-h-[44px] px-3 py-1.5 text-xs font-semibold text-red-500 hover:text-red-400 transition-colors inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500 rounded"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
@@ -436,7 +461,7 @@ export function AvailabilityRuleEditor({
               id="rule-day"
               value={newDayOfWeek}
               onChange={(e) => setNewDayOfWeek(Number(e.target.value))}
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:border-emerald-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               {DAYS_OF_WEEK.map((day, idx) => (
                 <option key={day} value={idx}>
@@ -460,7 +485,7 @@ export function AvailabilityRuleEditor({
               value={newStartTime}
               onChange={(e) => setNewStartTime(e.target.value)}
               required
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:border-emerald-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             />
           </div>
 
@@ -478,19 +503,19 @@ export function AvailabilityRuleEditor({
               value={newEndTime}
               onChange={(e) => setNewEndTime(e.target.value)}
               required
-              className="w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus:border-emerald-500 focus:outline-none"
+              className="min-h-[44px] w-full rounded-lg border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-3 py-2 text-xs font-semibold text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             />
           </div>
 
           {/* Action button & active checkbox */}
           <div className="flex flex-col justify-end gap-2">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 min-h-[30px]">
               <input
                 id="rule-active"
                 type="checkbox"
                 checked={newIsActive}
                 onChange={(e) => setNewIsActive(e.target.checked)}
-                className="rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 focus:ring-emerald-500"
+                className="w-4 h-4 rounded border-zinc-300 dark:border-zinc-700 text-emerald-600 focus:ring-emerald-500"
               />
               <label
                 htmlFor="rule-active"
@@ -502,7 +527,7 @@ export function AvailabilityRuleEditor({
 
             <button
               type="submit"
-              className="w-full rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-emerald-600 dark:hover:bg-emerald-400 dark:hover:text-zinc-900 transition-colors"
+              className="min-h-[44px] w-full rounded-lg bg-zinc-900 dark:bg-zinc-100 px-4 py-2 text-xs font-semibold text-white dark:text-zinc-900 hover:bg-emerald-600 dark:hover:bg-emerald-400 dark:hover:text-zinc-900 transition-colors inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             >
               Add to Schedule
             </button>

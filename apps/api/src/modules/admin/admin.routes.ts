@@ -18,3 +18,13 @@ adminRouter.post(
   "/booking-outcome-disputes/:id/resolve",
   asyncHandler(c.resolveBookingOutcomeDisputeHandler),
 );
+
+adminRouter.get(
+  "/match-result-disputes",
+  asyncHandler(c.listMatchResultDisputesHandler),
+);
+
+adminRouter.post(
+  "/match-result-disputes/:id/resolve",
+  asyncHandler(c.resolveMatchResultDisputeHandler),
+);

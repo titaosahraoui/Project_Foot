@@ -1,0 +1,639 @@
+import {
+  createNotificationInputSchema,
+  listNotificationsQuerySchema,
+  type CreateNotificationInput,
+  type ListNotificationsQuery,
+  type MarkAllNotificationsReadResult,
+  type NotificationDto,
+  type PaginatedNotifications,
+} from "@footconnect/shared";
+import type { RepositoryContext } from "../../lib/transaction";
+import { HttpError } from "../../middleware/error-handler";
+import * as teamsService from "../teams/teams.service";
+import * as repo from "./notifications.repository";
+
+// ---------------------------------------------------------------------------
+// Notifications Service (M13-T01)
+// ---------------------------------------------------------------------------
+
+function toDto(record: {
+  id: string;
+  recipientUserId: string;
+  type: string;
+  title: string;
+  body: string;
+  resourceType: string | null;
+  resourceId: string | null;
+  eventKey: string;
+  readAt: Date | null;
+  createdAt: Date;
+}): NotificationDto {
+  return {
+    id: record.id,
+    recipientUserId: record.recipientUserId,
+    type: record.type,
+    title: record.title,
+    body: record.body,
+    resourceType: record.resourceType,
+    resourceId: record.resourceId,
+    eventKey: record.eventKey,
+    readAt: record.readAt,
+    createdAt: record.createdAt,
+  };
+}
+
+/**
+ * Creates a notification or returns the existing notification for the same eventKey.
+ * Idempotent: repeated calls for the same (recipientUserId, eventKey) return the existing notification.
+ */
+export async function createNotification(
+  input: CreateNotificationInput,
+  tx?: RepositoryContext,
+): Promise<NotificationDto> {
+  const validated = createNotificationInputSchema.parse(input);
+  const notification = await repo.createOrGetNotification(validated, tx);
+  return toDto(notification);
+}
+
+/**
+ * Returns paginated notifications for the authenticated user, optionally filtered by unread state.
+ * Only the recipient can view their own notifications.
+ */
+export async function getNotifications(
+  actorUserId: string,
+  query?: Partial<ListNotificationsQuery>,
+  tx?: RepositoryContext,
+): Promise<PaginatedNotifications> {
+  const parsed = listNotificationsQuerySchema.parse(query ?? {});
+  const { items, total, unreadCount } = await repo.findNotifications(
+    {
+      recipientUserId: actorUserId,
+      unread: parsed.unread,
+      page: parsed.page,
+      pageSize: parsed.pageSize,
+    },
+    tx,
+  );
+
+  return {
+    items: items.map(toDto),
+    page: parsed.page,
+    pageSize: parsed.pageSize,
+    total,
+    unreadCount,
+  };
+}
+
+export const listNotifications = getNotifications;
+
+/**
+ * Marks a single notification as read.
+ * Enforces ownership: only the recipient user can mark their notification as read.
+ */
+export async function markNotificationRead(
+  actorUserId: string,
+  notificationId: string,
+  tx?: RepositoryContext,
+): Promise<NotificationDto> {
+  const notification = await repo.findNotificationById(notificationId, tx);
+  if (!notification) {
+    throw new HttpError(404, "Notification not found");
+  }
+
+  if (notification.recipientUserId !== actorUserId) {
+    throw new HttpError(403, "Forbidden: you can only update your own notifications");
+  }
+
+  if (notification.readAt !== null) {
+    return toDto(notification);
+  }
+
+  const updated = await repo.markNotificationRead(notificationId, new Date(), tx);
+  return toDto(updated);
+}
+
+/**
+ * Marks all unread notifications as read for the authenticated recipient user.
+ */
+export async function markAllNotificationsRead(
+  actorUserId: string,
+  tx?: RepositoryContext,
+): Promise<MarkAllNotificationsReadResult> {
+  return repo.markAllNotificationsRead(actorUserId, new Date(), tx);
+}
+
+// ---------------------------------------------------------------------------
+// Transactional Outbox Service & Event Resolvers (M13-T04)
+// ---------------------------------------------------------------------------
+
+export function computeBackoffMs(attemptCount: number): number {
+  const baseSeconds = 5;
+  const factor = Math.pow(2, Math.max(0, attemptCount - 1));
+  const backoffSeconds = Math.min(3600, baseSeconds * factor);
+  return backoffSeconds * 1000;
+}
+
+async function resolveCaptainId(teamId?: string | null): Promise<string | null> {
+  if (!teamId) return null;
+  try {
+    const team = await teamsService.getTeam(teamId);
+    return (
+      team.members.find((m) => m.teamRole === "CAPTAIN" || m.role === "CAPTAIN")
+        ?.userId ?? null
+    );
+  } catch {
+    return null;
+  }
+}
+
+async function resolveMatchCaptains(payload: any): Promise<{
+  homeCaptainId: string | null;
+  awayCaptainId: string | null;
+}> {
+  let homeCaptainId = payload.homeCaptainId ?? null;
+  let awayCaptainId = payload.awayCaptainId ?? null;
+  if (!homeCaptainId && payload.homeTeamId) {
+    homeCaptainId = await resolveCaptainId(payload.homeTeamId);
+  }
+  if (!awayCaptainId && payload.awayTeamId) {
+    awayCaptainId = await resolveCaptainId(payload.awayTeamId);
+  }
+  return { homeCaptainId, awayCaptainId };
+}
+
+export async function resolveEventNotifications(
+  eventType: string,
+  payload: any,
+  eventKey: string,
+): Promise<CreateNotificationInput[]> {
+  switch (eventType) {
+    case "challenge.received": {
+      const recipientUserId =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      if (!recipientUserId) throw new Error("Missing opponentCaptainId in payload");
+      const teamName = payload.challengerTeamName ?? "An opponent team";
+      return [
+        {
+          recipientUserId,
+          type: "CHALLENGE_RECEIVED",
+          title: "New Match Challenge",
+          body: `Team ${teamName} challenged your team to a match.`,
+          resourceType: "challenge",
+          resourceId: payload.challengeId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "challenge.accepted": {
+      const recipientUserId =
+        payload.organizerUserId ?? (await resolveCaptainId(payload.challengerTeamId));
+      if (!recipientUserId) throw new Error("Missing organizerUserId in payload");
+      const opponentTeam = payload.opponentTeamName ?? "Opponent";
+      return [
+        {
+          recipientUserId,
+          type: "CHALLENGE_ACCEPTED",
+          title: "Challenge Accepted",
+          body: `Your match challenge against ${opponentTeam} was accepted!`,
+          resourceType: "challenge",
+          resourceId: payload.challengeId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "challenge.declined": {
+      const recipientUserId =
+        payload.organizerUserId ?? (await resolveCaptainId(payload.challengerTeamId));
+      if (!recipientUserId) throw new Error("Missing organizerUserId in payload");
+      const opponentTeam = payload.opponentTeamName ?? "Opponent";
+      return [
+        {
+          recipientUserId,
+          type: "CHALLENGE_DECLINED",
+          title: "Challenge Declined",
+          body: `Your match challenge was declined by ${opponentTeam}.`,
+          resourceType: "challenge",
+          resourceId: payload.challengeId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "challenge.cancelled": {
+      const recipientUserId =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      if (!recipientUserId) throw new Error("Missing opponentCaptainId in payload");
+      const teamName = payload.challengerTeamName ?? "The challenger";
+      return [
+        {
+          recipientUserId,
+          type: "CHALLENGE_CANCELLED",
+          title: "Challenge Cancelled",
+          body: `The match challenge from ${teamName} was cancelled.`,
+          resourceType: "challenge",
+          resourceId: payload.challengeId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "challenge.expired": {
+      const challengerCap =
+        payload.challengerCaptainId ??
+        payload.organizerUserId ??
+        (await resolveCaptainId(payload.challengerTeamId));
+      const opponentCap =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      const recipients = [challengerCap, opponentCap].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "CHALLENGE_EXPIRED",
+        title: "Challenge Expired",
+        body: "The match challenge expired without response or booking.",
+        resourceType: "challenge",
+        resourceId: payload.challengeId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "booking.requested": {
+      const recipientUserId = payload.pitchOwnerId;
+      if (!recipientUserId) throw new Error("Missing pitchOwnerId in payload");
+      const pitchName = payload.pitchName ?? "your pitch";
+      return [
+        {
+          recipientUserId,
+          type: "BOOKING_REQUESTED",
+          title: "New Booking Request",
+          body: `New pitch booking requested for ${pitchName}.`,
+          resourceType: "booking",
+          resourceId: payload.bookingId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "booking.confirmed": {
+      const pitchName = payload.pitchName ?? "the venue";
+      const challengerCap =
+        payload.challengerCaptainId ??
+        payload.organizerUserId ??
+        (await resolveCaptainId(payload.challengerTeamId));
+      const opponentCap =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      const recipients = [challengerCap, opponentCap].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "BOOKING_CONFIRMED",
+        title: "Booking Confirmed",
+        body: `Your booking at ${pitchName} is confirmed.`,
+        resourceType: "booking",
+        resourceId: payload.bookingId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "booking.declined": {
+      const pitchName = payload.pitchName ?? "the venue";
+      const challengerCap =
+        payload.challengerCaptainId ??
+        payload.organizerUserId ??
+        (await resolveCaptainId(payload.challengerTeamId));
+      const opponentCap =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      const recipients = [challengerCap, opponentCap].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "BOOKING_DECLINED",
+        title: "Booking Declined",
+        body: `The booking request at ${pitchName} was declined.`,
+        resourceType: "booking",
+        resourceId: payload.bookingId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "booking.cancelled": {
+      const pitchName = payload.pitchName ?? "the venue";
+      const recipients: string[] = [];
+      const challengerCap =
+        payload.challengerCaptainId ??
+        payload.organizerUserId ??
+        (await resolveCaptainId(payload.challengerTeamId));
+      const opponentCap =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+
+      if (payload.cancelledByRole === "OWNER") {
+        if (challengerCap) recipients.push(challengerCap);
+        if (opponentCap) recipients.push(opponentCap);
+      } else {
+        if (payload.pitchOwnerId) recipients.push(payload.pitchOwnerId);
+        if (opponentCap) recipients.push(opponentCap);
+      }
+      return Array.from(new Set(recipients)).map((recipientUserId) => ({
+        recipientUserId,
+        type: "BOOKING_CANCELLED",
+        title: "Booking Cancelled",
+        body: `The booking at ${pitchName} was cancelled.`,
+        resourceType: "booking",
+        resourceId: payload.bookingId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "booking.expired": {
+      const pitchName = payload.pitchName ?? "the venue";
+      const challengerCap =
+        payload.challengerCaptainId ??
+        payload.organizerUserId ??
+        (await resolveCaptainId(payload.challengerTeamId));
+      const opponentCap =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      const recipients = [challengerCap, opponentCap].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "BOOKING_EXPIRED",
+        title: "Booking Request Expired",
+        body: `The booking request at ${pitchName} expired.`,
+        resourceType: "booking",
+        resourceId: payload.bookingId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "match.reminder": {
+      const pitchName = payload.pitchName ?? "the venue";
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const recipients = [homeCaptainId, awayCaptainId].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "MATCH_REMINDER",
+        title: "Upcoming Match Reminder",
+        body: `You have an upcoming match scheduled at ${pitchName}.`,
+        resourceType: "match",
+        resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "outcome.reported": {
+      const challengerCap =
+        payload.challengerCaptainId ?? (await resolveCaptainId(payload.challengerTeamId));
+      const opponentCap =
+        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
+      const teamCap = payload.teamId ? await resolveCaptainId(payload.teamId) : null;
+      const recipients = Array.from(
+        new Set([challengerCap, opponentCap, teamCap].filter(Boolean) as string[]),
+      );
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "OUTCOME_REPORTED",
+        title: "Match Outcome Reported",
+        body: "The pitch owner reported the match outcome. Please review.",
+        resourceType: "outcome",
+        resourceId: payload.outcomeId ?? payload.bookingId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "outcome.accepted": {
+      const recipientUserId = payload.pitchOwnerId;
+      if (!recipientUserId) throw new Error("Missing pitchOwnerId in payload");
+      return [
+        {
+          recipientUserId,
+          type: "OUTCOME_ACCEPTED",
+          title: "Outcome Accepted",
+          body: "The reported match outcome was accepted and finalized.",
+          resourceType: "outcome",
+          resourceId: payload.outcomeId ?? payload.bookingId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "outcome.disputed": {
+      const recipientUserId = payload.pitchOwnerId;
+      if (!recipientUserId) throw new Error("Missing pitchOwnerId in payload");
+      return [
+        {
+          recipientUserId,
+          type: "OUTCOME_DISPUTED",
+          title: "Outcome Disputed",
+          body: "A team captain has disputed the reported match outcome.",
+          resourceType: "outcome",
+          resourceId: payload.outcomeId ?? payload.bookingId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "outcome.resolved": {
+      const captain = payload.captainId ?? (await resolveCaptainId(payload.teamId));
+      const recipients = [payload.pitchOwnerId, captain].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "OUTCOME_RESOLVED",
+        title: "Outcome Dispute Resolved",
+        body: "The match outcome dispute has been resolved by an administrator.",
+        resourceType: "outcome",
+        resourceId: payload.outcomeId ?? payload.disputeId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "score.requested": {
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const recipients = [homeCaptainId, awayCaptainId].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "SCORE_REQUESTED",
+        title: "Submit Match Score",
+        body: "Your match has ended. Please submit your final score.",
+        resourceType: "match",
+        resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "score.submitted": {
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const isHome = payload.submitterRole === "HOME" || payload.submitterRole === "HOME_CAPTAIN";
+      const isAway = payload.submitterRole === "AWAY" || payload.submitterRole === "AWAY_CAPTAIN";
+      const recipients = isHome
+        ? [awayCaptainId]
+        : isAway
+          ? [homeCaptainId]
+          : [homeCaptainId, awayCaptainId];
+      const validRecipients = recipients.filter(Boolean) as string[];
+      if (validRecipients.length === 0) throw new Error("Missing opposing captain ID in payload");
+      const scoreStr =
+        payload.homeScore !== undefined && payload.awayScore !== undefined
+          ? ` (${payload.homeScore} - ${payload.awayScore})`
+          : "";
+      return validRecipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "SCORE_SUBMITTED",
+        title: "Score Submitted",
+        body: `A score${scoreStr} was submitted by your opponent.`,
+        resourceType: "match",
+        resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "majority.pending": {
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const recipientUserId =
+        payload.recipientCaptainId ??
+        (payload.dissentingRole === "AWAY" || payload.dissentingRole === "AWAY_CAPTAIN"
+          ? awayCaptainId
+          : homeCaptainId);
+      if (!recipientUserId) throw new Error("Missing recipientCaptainId in payload");
+      return [
+        {
+          recipientUserId,
+          type: "MAJORITY_PENDING",
+          title: "Score Consensus Window Open",
+          body: "A 24-hour majority consensus window has opened for your match score.",
+          resourceType: "match",
+          resourceId: payload.matchId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
+    }
+    case "result.disputed": {
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const recipients = [homeCaptainId, awayCaptainId].filter(Boolean) as string[];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "RESULT_DISPUTED",
+        title: "Match Result Disputed",
+        body: "The match score result has been disputed and escalated to admin review.",
+        resourceType: "match",
+        resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "result.resolved": {
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const recipients = [homeCaptainId, awayCaptainId].filter(Boolean) as string[];
+      const scoreStr =
+        payload.homeScore !== undefined && payload.awayScore !== undefined
+          ? `: ${payload.homeScore} - ${payload.awayScore}`
+          : "";
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "RESULT_RESOLVED",
+        title: "Result Dispute Resolved",
+        body: `Admin has resolved the match result${scoreStr}.`,
+        resourceType: "match",
+        resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "elo.applied": {
+      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
+      const results: CreateNotificationInput[] = [];
+      if (homeCaptainId) {
+        const delta = payload.homeRatingChange ?? 0;
+        const sign = delta > 0 ? "+" : "";
+        results.push({
+          recipientUserId: homeCaptainId,
+          type: "ELO_APPLIED",
+          title: "Elo Rating Updated",
+          body: `Match verified! Rating change: ${sign}${delta} points.`,
+          resourceType: "match",
+          resourceId: payload.matchId,
+          eventKey: `${eventKey}:${homeCaptainId}`,
+        });
+      }
+      if (awayCaptainId) {
+        const delta = payload.awayRatingChange ?? 0;
+        const sign = delta > 0 ? "+" : "";
+        results.push({
+          recipientUserId: awayCaptainId,
+          type: "ELO_APPLIED",
+          title: "Elo Rating Updated",
+          body: `Match verified! Rating change: ${sign}${delta} points.`,
+          resourceType: "match",
+          resourceId: payload.matchId,
+          eventKey: `${eventKey}:${awayCaptainId}`,
+        });
+      }
+      return results;
+    }
+    default:
+      throw new Error(`Unhandled event type: ${eventType}`);
+  }
+}
+
+/**
+ * Inserts an outbox row into PostgreSQL within the given domain transaction.
+ * If the domain transaction rolls back, this record is discarded automatically.
+ */
+export async function recordOutboxEvent(
+  eventKeyOrInput:
+    | string
+    | {
+        eventKey: string;
+        eventType: string;
+        payload: unknown;
+        occurredAt?: Date;
+      },
+  eventTypeOrTx?: string | RepositoryContext,
+  payload?: unknown,
+  tx?: RepositoryContext,
+): Promise<void> {
+  if (typeof eventKeyOrInput === "object" && eventKeyOrInput !== null) {
+    const input = eventKeyOrInput;
+    const contextTx = eventTypeOrTx as RepositoryContext | undefined;
+    await repo.createOutboxRecord(
+      {
+        eventKey: input.eventKey,
+        eventType: input.eventType,
+        payload: input.payload as any,
+        occurredAt: input.occurredAt,
+      },
+      contextTx,
+    );
+  } else {
+    await repo.createOutboxRecord(
+      {
+        eventKey: eventKeyOrInput,
+        eventType: eventTypeOrTx as string,
+        payload: payload as any,
+      },
+      tx,
+    );
+  }
+}
+
+/**
+ * Processes unprocessed outbox rows and delivers notifications to recipients.
+ * Marks the row processed only after every recipient succeeds.
+ * Failed attempts increment count and set bounded exponential backoff.
+ */
+export async function processOutbox(
+  batchSize: number = 50,
+  now: Date = new Date(),
+): Promise<{ processedCount: number; failedCount: number }> {
+  const records = await repo.findUnprocessedOutboxRecords(now, batchSize);
+  let processedCount = 0;
+  let failedCount = 0;
+
+  for (const record of records) {
+    try {
+      const notifications = await resolveEventNotifications(
+        record.eventType,
+        record.payload,
+        record.eventKey,
+      );
+
+      // Deliver notification to each recipient
+      for (const notif of notifications) {
+        await createNotification(notif);
+      }
+
+      await repo.markOutboxRecordProcessed(record.eventKey, now);
+      processedCount++;
+    } catch (err: any) {
+      const attempt = record.attemptCount + 1;
+      const nextAttempt = new Date(now.getTime() + computeBackoffMs(attempt));
+      await repo.markOutboxRecordFailed(
+        record.eventKey,
+        attempt,
+        err?.message ?? String(err),
+        nextAttempt,
+      );
+      failedCount++;
+    }
+  }
+
+  return { processedCount, failedCount };
+}

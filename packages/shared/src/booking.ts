@@ -437,6 +437,120 @@ export type ViewerActionQueueResponse = z.infer<
 >;
 
 // ---------------------------------------------------------------------------
+// Owner Action Queues (Milestone 13 - T06)
+// ---------------------------------------------------------------------------
+
+export const ownerBookingActionItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    bookingId: z.string().uuid(),
+    pitchId: z.string().uuid(),
+    pitchName: z.string(),
+    challengerTeamId: z.string().uuid(),
+    challengerTeamName: z.string(),
+    opponentTeamId: z.string().uuid(),
+    opponentTeamName: z.string(),
+    startAt: utcDateTimeSchema,
+    endAt: utcDateTimeSchema,
+    priceAmountMinor: z.number().int().nonnegative(),
+    currency: z.string(),
+    status: z.string(),
+    deadline: utcDateTimeSchema,
+    createdAt: utcDateTimeSchema,
+  })
+  .strict();
+export type OwnerBookingActionItem = z.infer<
+  typeof ownerBookingActionItemSchema
+>;
+
+export const ownerOutcomeActionItemSchema = z
+  .object({
+    id: z.string(),
+    bookingId: z.string().uuid(),
+    pitchId: z.string().uuid(),
+    pitchName: z.string(),
+    challengerTeamId: z.string().uuid(),
+    challengerTeamName: z.string(),
+    opponentTeamId: z.string().uuid(),
+    opponentTeamName: z.string(),
+    startAt: utcDateTimeSchema,
+    endAt: utcDateTimeSchema,
+    status: z.string(),
+    deadline: utcDateTimeSchema,
+    createdAt: utcDateTimeSchema,
+  })
+  .strict();
+export type OwnerOutcomeActionItem = z.infer<
+  typeof ownerOutcomeActionItemSchema
+>;
+
+export const ownerScoreActionItemSchema = z
+  .object({
+    id: z.string(),
+    matchId: z.string().uuid(),
+    bookingId: z.string().uuid(),
+    pitchId: z.string().uuid(),
+    pitchName: z.string(),
+    homeTeamId: z.string().uuid(),
+    homeTeamName: z.string(),
+    awayTeamId: z.string().uuid(),
+    awayTeamName: z.string(),
+    startAt: utcDateTimeSchema,
+    endAt: utcDateTimeSchema,
+    status: z.string(),
+    deadline: utcDateTimeSchema,
+    submittedRoles: z.array(z.string()),
+    createdAt: utcDateTimeSchema,
+  })
+  .strict();
+export type OwnerScoreActionItem = z.infer<
+  typeof ownerScoreActionItemSchema
+>;
+
+export const ownerDisputeActionItemSchema = z
+  .object({
+    id: z.string().uuid(),
+    disputeType: z.enum(["BOOKING_OUTCOME", "MATCH_RESULT"]),
+    bookingId: z.string().uuid(),
+    matchId: z.string().uuid().nullable().optional(),
+    pitchId: z.string().uuid(),
+    pitchName: z.string(),
+    teamId: z.string().uuid().optional(),
+    teamName: z.string(),
+    reason: z.string(),
+    status: z.string(),
+    createdAt: utcDateTimeSchema,
+  })
+  .strict();
+export type OwnerDisputeActionItem = z.infer<
+  typeof ownerDisputeActionItemSchema
+>;
+
+export const ownerActionsCountsSchema = z
+  .object({
+    pendingBookings: z.number().int().nonnegative(),
+    outcomeReportsDue: z.number().int().nonnegative(),
+    scoreSubmissionsDue: z.number().int().nonnegative(),
+    activeDisputes: z.number().int().nonnegative(),
+    total: z.number().int().nonnegative(),
+  })
+  .strict();
+export type OwnerActionsCounts = z.infer<typeof ownerActionsCountsSchema>;
+
+export const ownerActionsResponseSchema = z
+  .object({
+    pendingBookings: z.array(ownerBookingActionItemSchema),
+    outcomeReportsDue: z.array(ownerOutcomeActionItemSchema),
+    scoreSubmissionsDue: z.array(ownerScoreActionItemSchema),
+    activeDisputes: z.array(ownerDisputeActionItemSchema),
+    counts: ownerActionsCountsSchema,
+  })
+  .strict();
+export type OwnerActionsResponse = z.infer<
+  typeof ownerActionsResponseSchema
+>;
+
+// ---------------------------------------------------------------------------
 // Detail Schema & Accepted Condition Comparison
 // ---------------------------------------------------------------------------
 
