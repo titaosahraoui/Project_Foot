@@ -13,6 +13,10 @@ _Avoid_: Account type, user type
 **Player**:
 An account that plays on teams, challenges opponents and books pitches through the mobile app.
 
+**Team**:
+A group of Players who play matches together under one Captain.
+_Avoid_: Squad, club
+
 **Captain**:
 A Player who leads a specific team. Captain is a position within a team, not a Role.
 
