@@ -7,15 +7,7 @@ import { z } from "zod";
 config({ path: resolve(process.cwd(), "../../.env") });
 config();
 
-const SUPABASE_DEFAULT_URL =
-  "postgresql://postgres.apiswjgjohijnbrqkows:YPsu-ej9a5Dd8AS@aws-1-eu-west-1.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true";
-const SUPABASE_DEFAULT_DIRECT_URL =
-  "postgresql://postgres.apiswjgjohijnbrqkows:YPsu-ej9a5Dd8AS@aws-1-eu-west-1.pooler.supabase.com:5432/postgres?sslmode=require";
-
-function normalizeDatabaseUrl(rawUrl?: string): string {
-  if (!rawUrl || rawUrl.includes("localhost") || rawUrl.includes("127.0.0.1")) {
-    return SUPABASE_DEFAULT_URL;
-  }
+function normalizeDatabaseUrl(rawUrl: string): string {
   // If the direct Supabase IPv6-only hostname is used, rewrite to the IPv4-compatible Supabase pooler
   if (rawUrl.includes("db.apiswjgjohijnbrqkows.supabase.co")) {
     try {
@@ -50,10 +42,7 @@ function normalizeDatabaseUrl(rawUrl?: string): string {
   return rawUrl;
 }
 
-function normalizeDirectUrl(rawUrl?: string): string {
-  if (!rawUrl || rawUrl.includes("localhost") || rawUrl.includes("127.0.0.1")) {
-    return SUPABASE_DEFAULT_DIRECT_URL;
-  }
+function normalizeDirectUrl(rawUrl: string): string {
   if (rawUrl.includes("db.apiswjgjohijnbrqkows.supabase.co")) {
     try {
       const parsed = new URL(rawUrl);
@@ -89,18 +78,8 @@ const envSchema = z.object({
     .enum(["development", "test", "production"])
     .default("development"),
   API_PORT: z.coerce.number().int().positive().default(4000),
-  DATABASE_URL: z
-    .string()
-    .default(
-      "postgresql://postgres:YPsu-ej9a5Dd8AS@db.apiswjgjohijnbrqkows.supabase.co:5432/postgres?schema=public",
-    )
-    .transform(normalizeDatabaseUrl),
-  DIRECT_URL: z
-    .string()
-    .default(
-      "postgresql://postgres:YPsu-ej9a5Dd8AS@db.apiswjgjohijnbrqkows.supabase.co:5432/postgres?schema=public",
-    )
-    .transform(normalizeDirectUrl),
+  DATABASE_URL: z.string().url().transform(normalizeDatabaseUrl),
+  DIRECT_URL: z.string().url().transform(normalizeDirectUrl),
   SUPABASE_URL: z
     .string()
     .default("https://apiswjgjohijnbrqkows.supabase.co"),
@@ -113,10 +92,8 @@ const envSchema = z.object({
   UPSTASH_REDIS_REST_URL: z
     .string()
     .default("https://loyal-herring-44337.upstash.io"),
-  UPSTASH_REDIS_REST_TOKEN: z
-    .string()
-    .default("Aa0xAAIgcDFjMzA5OTQ0NDc4ZDU0ZmY4YmE2MmFhYzc1ZDlmYzhkMg"),
-  REDIS_URL: z.string().optional(),
+  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
+  REDIS_URL: z.string().url(),
 
   // Auth. Defaults let dev/test run out of the box; OVERRIDE these in production.
   JWT_ACCESS_SECRET: z.string().default("dev-access-secret-change-me"),
@@ -141,5 +118,4 @@ process.env.DIRECT_URL = env.DIRECT_URL;
 process.env.SUPABASE_URL = env.SUPABASE_URL;
 process.env.SUPABASE_ANON_KEY = env.SUPABASE_ANON_KEY;
 process.env.SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
-process.env.NODE_ENV = env.NODE_ENV;
 export type Env = z.infer<typeof envSchema>;

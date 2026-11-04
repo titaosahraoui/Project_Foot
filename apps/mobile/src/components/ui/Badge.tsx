@@ -15,7 +15,11 @@ const TONE: Record<Tone, { bg: string; fg: string }> = {
 export function Badge({ label, tone = "neutral", style }: { label: string; tone?: Tone; style?: ViewStyle }) {
   const t = TONE[tone];
   return (
-    <View style={[styles.badge, { backgroundColor: t.bg }, style]}>
+    <View
+      style={[styles.badge, { backgroundColor: t.bg }, style]}
+      accessibilityRole="text"
+      accessibilityLabel={label}
+    >
       <Text variant="overline" color={t.fg}>
         {label}
       </Text>

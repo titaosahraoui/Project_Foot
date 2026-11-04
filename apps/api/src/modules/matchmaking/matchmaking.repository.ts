@@ -344,6 +344,38 @@ export function expireOtherPendingChallenges(
   });
 }
 
+export function findDueChallenges(
+  now: Date,
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; challengerTeamId: string; opponentTeamId: string; organizerUserId: string }>> {
+  return db.matchChallenge.findMany({
+    where: {
+      OR: [
+        {
+          status: "PENDING",
+          OR: [
+            { responseDeadline: { lte: now } },
+            { startAt: { lte: now } },
+          ],
+        },
+        {
+          status: "ACCEPTED",
+          OR: [
+            { bookingDeadline: { lte: now } },
+            { startAt: { lte: now } },
+          ],
+        },
+      ],
+    },
+    select: {
+      id: true,
+      challengerTeamId: true,
+      opponentTeamId: true,
+      organizerUserId: true,
+    },
+  });
+}
+
 export function expireDueChallenges(
   now: Date,
   db: RepositoryContext = prisma,
@@ -426,4 +458,48 @@ export async function findOutboxChallenges(
     }),
   ]);
   return { items, total };
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation Queries (M13-T03)
+// ---------------------------------------------------------------------------
+
+export function findActiveAvailabilitiesForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; expiresAt: Date; endAt: Date }>> {
+  return db.teamAvailability.findMany({
+    where: {
+      status: "OPEN",
+    },
+    select: {
+      id: true,
+      expiresAt: true,
+      endAt: true,
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+export function findActiveChallengesForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<
+  Array<{
+    id: string;
+    status: ChallengeStatus;
+    responseDeadline: Date;
+    bookingDeadline: Date | null;
+  }>
+> {
+  return db.matchChallenge.findMany({
+    where: {
+      status: { in: ["PENDING", "ACCEPTED"] },
+    },
+    select: {
+      id: true,
+      status: true,
+      responseDeadline: true,
+      bookingDeadline: true,
+    },
+    orderBy: { id: "asc" },
+  });
 }

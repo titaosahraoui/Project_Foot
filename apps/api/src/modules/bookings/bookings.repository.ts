@@ -374,6 +374,33 @@ export function updateBooking(
   });
 }
 
+export function findDueBookings(
+  now: Date,
+  db: RepositoryContext = prisma,
+): Promise<
+  Array<{
+    id: string;
+    pitchId: string;
+    organizerUserId: string;
+    challengerTeamId: string;
+    opponentTeamId: string;
+  }>
+> {
+  return db.booking.findMany({
+    where: {
+      status: "PENDING_OWNER_CONFIRMATION",
+      ownerResponseDeadline: { lte: now },
+    },
+    select: {
+      id: true,
+      pitchId: true,
+      organizerUserId: true,
+      challengerTeamId: true,
+      opponentTeamId: true,
+    },
+  });
+}
+
 export async function expireDueBookings(
   now: Date = new Date(),
   db: RepositoryContext = prisma,
@@ -704,5 +731,95 @@ export function findOpenDisputes(
     orderBy: {
       createdAt: "desc",
     },
+  });
+}
+
+export function findPendingOwnerBookings(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.booking.findMany({
+    where: {
+      pitch: { ownerId },
+      status: "PENDING_OWNER_CONFIRMATION",
+    },
+    include: {
+      pitch: true,
+      challengerTeam: true,
+      opponentTeam: true,
+      challenge: true,
+      organizerUser: true,
+    },
+    orderBy: {
+      ownerResponseDeadline: "asc",
+    },
+  });
+}
+
+export function findOpenDisputesForOwner(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.bookingOutcomeDispute.findMany({
+    where: {
+      status: "OPEN",
+      teamOutcome: {
+        booking: {
+          pitch: { ownerId },
+        },
+      },
+    },
+    include: {
+      captain: true,
+      teamOutcome: {
+        include: {
+          team: true,
+          booking: {
+            include: {
+              pitch: true,
+              challengerTeam: true,
+              opponentTeam: true,
+            },
+          },
+        },
+      },
+    },
+    orderBy: {
+      createdAt: "desc",
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Reconciliation Queries (M13-T03)
+// ---------------------------------------------------------------------------
+
+export function findActiveBookingsForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; ownerResponseDeadline: Date }>> {
+  return db.booking.findMany({
+    where: {
+      status: "PENDING_OWNER_CONFIRMATION",
+    },
+    select: {
+      id: true,
+      ownerResponseDeadline: true,
+    },
+    orderBy: { id: "asc" },
+  });
+}
+
+export function findActiveOutcomesForReconciliation(
+  db: RepositoryContext = prisma,
+): Promise<Array<{ id: string; responseDeadline: Date }>> {
+  return db.bookingTeamOutcome.findMany({
+    where: {
+      state: "PENDING_RESPONSE",
+    },
+    select: {
+      id: true,
+      responseDeadline: true,
+    },
+    orderBy: { id: "asc" },
   });
 }

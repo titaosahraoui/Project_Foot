@@ -27,10 +27,16 @@ import {
   PlayerCard,
   Text,
 } from "../components/ui";
+import {
+  formatRatingMovement,
+  formatVerificationMethod,
+  getReliabilityBadgeInfo,
+} from "../lib/competition-ui";
+import { fontFamily } from "../theme/fonts";
 import type { SquadStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<SquadStackParamList, "TeamDetail">;
-type TabKey = "roster" | "tactics" | "settings";
+type TabKey = "roster" | "history" | "tactics" | "settings";
 
 export function TeamDetailScreen({ route, navigation }: Props) {
   const { teamId } = route.params;
@@ -52,6 +58,16 @@ export function TeamDetailScreen({ route, navigation }: Props) {
   } = useQuery({
     queryKey: ["team", teamId],
     queryFn: () => api.getTeam(teamId),
+  });
+
+  const {
+    data: ratingHistoryData,
+    isLoading: isLoadingHistory,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useQuery({
+    queryKey: ["teamRatingHistory", teamId],
+    queryFn: () => api.getTeamRatingHistory(teamId, { page: 1, pageSize: 20 }),
   });
 
   // Invite player mutation
@@ -154,6 +170,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     draws: 0,
     losses: team.losses ?? 0,
   };
+  const relInfo = getReliabilityBadgeInfo(team.reliability);
 
   const handleConfirmLeave = () => {
     if (isCaptain && team.members.length > 1) {
@@ -255,17 +272,21 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             <Badge label={`${competitive.wins}W`} tone="win" />
             <Badge label={`${competitive.draws}D`} tone="draw" />
             <Badge label={`${competitive.losses}L`} tone="loss" />
-            {/* Reliability Badge */}
-            {team.reliability && team.reliability.percentage !== null && team.reliability.percentage !== undefined ? (
-              <Badge
-                label={`${team.reliability.percentage}% (${team.reliability.completed} completed, ${team.reliability.lateCancellations} late, ${team.reliability.noShows} no-show)`}
-                tone={team.reliability.percentage >= 80 ? "win" : "loss"}
-              />
-            ) : (
-              <Badge label="NEW" tone="neutral" />
-            )}
+            <Badge label={relInfo.badgeText} tone={relInfo.tone} />
           </View>
         </View>
+
+        {/* Algiers Standings Link */}
+        <TouchableOpacity
+          style={styles.leaderboardLinkRow}
+          onPress={() => navigation.navigate("Leaderboard")}
+          activeOpacity={0.7}
+        >
+          <Icon name="trophy" size={14} color={colors.primaryContainer} />
+          <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
+            VIEW ALGIERS LEADERBOARD →
+          </Text>
+        </TouchableOpacity>
       </Card>
 
       {/* Segmented Navigation Tabs */}
@@ -289,6 +310,28 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             ]}
           >
             Roster ({team.members.length})
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          activeOpacity={0.7}
+          onPress={() => setActiveTab("history")}
+          style={[styles.tabItem, activeTab === "history" && styles.tabItemActive]}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === "history" }}
+        >
+          <Icon
+            name="trophy"
+            size={16}
+            color={activeTab === "history" ? colors.brand : colors.textMuted}
+          />
+          <Text
+            style={[
+              styles.tabItemText,
+              activeTab === "history" ? styles.tabItemTextActive : styles.tabItemTextInactive,
+            ]}
+          >
+            History
           </Text>
         </TouchableOpacity>
 
@@ -450,7 +493,169 @@ export function TeamDetailScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      {/* TAB 2: Tactics & Lineups */}
+      {/* TAB 2: Rating History & Record */}
+      {activeTab === "history" && (
+        <View style={styles.sectionContainer}>
+          {/* Record Breakdown Card */}
+          <Card padded style={styles.recordSummaryCard}>
+            <View style={styles.recordCardHeader}>
+              <View>
+                <Text variant="overline" color={colors.textSecondary}>
+                  COMPETITIVE SUMMARY
+                </Text>
+                <Text variant="headlineLgMobile" color={colors.primary}>
+                  {competitive.rating} ELO
+                </Text>
+              </View>
+              <Badge label={relInfo.badgeText} tone={relInfo.tone} />
+            </View>
+
+            <View style={styles.recordGrid}>
+              <View style={styles.recordGridItem}>
+                <Text variant="caption" color={colors.textMuted}>
+                  MATCHES
+                </Text>
+                <Text style={styles.recordGridValue}>{competitive.matchesPlayed}</Text>
+              </View>
+              <View style={styles.recordGridItem}>
+                <Text variant="caption" color={colors.textMuted}>
+                  RECORD
+                </Text>
+                <Text style={styles.recordGridValue}>
+                  {competitive.wins}W - {competitive.draws}D - {competitive.losses}L
+                </Text>
+              </View>
+              <View style={styles.recordGridItem}>
+                <Text variant="caption" color={colors.textMuted}>
+                  WIN RATE
+                </Text>
+                <Text style={styles.recordGridValue}>
+                  {competitive.matchesPlayed > 0
+                    ? `${Math.round((competitive.wins / competitive.matchesPlayed) * 100)}%`
+                    : "0%"}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.reliabilityDetailBox}>
+              <Text variant="caption" color={colors.textSecondary}>
+                <Text style={{ fontWeight: "700", color: colors.onSurface }}>Reliability: </Text>
+                {relInfo.description}
+              </Text>
+            </View>
+          </Card>
+
+          {/* Rating Movement History List */}
+          <View style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+            <Text variant="overline">RATING MOVEMENT HISTORY</Text>
+
+            {isLoadingHistory ? (
+              <Card padded style={{ alignItems: "center", paddingVertical: spacing.lg }}>
+                <ActivityIndicator color={colors.primaryContainer} size="small" />
+                <Text variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
+                  Loading rating history.
+                </Text>
+              </Card>
+            ) : historyError ? (
+              <Card padded style={{ alignItems: "center", paddingVertical: spacing.md }}>
+                <Icon name="alert-triangle" size={24} color={colors.danger} />
+                <Text variant="caption" color={colors.danger} style={{ marginTop: 6 }}>
+                  Could not load rating history.
+                </Text>
+                <Button
+                  label="RETRY"
+                  size="sm"
+                  onPress={() => void refetchHistory()}
+                  style={{ marginTop: 8 }}
+                />
+              </Card>
+            ) : !ratingHistoryData?.items || ratingHistoryData.items.length === 0 ? (
+              <Card padded style={{ alignItems: "center", paddingVertical: spacing.lg }}>
+                <Icon name="trophy" size={28} color={colors.textMuted} />
+                <Text variant="titleS" color={colors.onSurface} style={{ marginTop: 8 }}>
+                  NO RATING HISTORY YET
+                </Text>
+                <Text
+                  variant="caption"
+                  color={colors.textSecondary}
+                  style={{ textAlign: "center", marginTop: 4, maxWidth: 260 }}
+                >
+                  Rating movement appears here after completing verified competitive matches with other squads.
+                </Text>
+              </Card>
+            ) : (
+              ratingHistoryData.items.map((entry) => {
+                const movement = formatRatingMovement(
+                  entry.ratingBefore,
+                  entry.ratingChange,
+                  entry.ratingAfter,
+                );
+                const verificationLabel = formatVerificationMethod(
+                  entry.match?.verificationMethod,
+                );
+                const opponentName = entry.opponent?.name ?? "Opponent Squad";
+
+                return (
+                  <Card key={entry.id} padded style={styles.historyEntryCard}>
+                    <View style={styles.historyEntryTop}>
+                      <View style={{ flex: 1, marginRight: spacing.xs }}>
+                        <Text variant="titleS" color={colors.primary} numberOfLines={1}>
+                          vs {opponentName}
+                        </Text>
+                        <Text variant="caption" color={colors.textSecondary} style={{ marginTop: 2 }}>
+                          {entry.match?.homeScore != null && entry.match?.awayScore != null
+                            ? `Score: ${entry.match.homeScore} - ${entry.match.awayScore}`
+                            : "Match Result"}
+                          {" · "}
+                          {new Date(entry.createdAt).toLocaleDateString()}
+                        </Text>
+                      </View>
+
+                      <Badge
+                        label={movement.formattedDelta}
+                        tone={movement.tone}
+                      />
+                    </View>
+
+                    {/* Rating Movement Display: 1292 → +24 → 1316 */}
+                    <View style={styles.movementRow}>
+                      <Text style={styles.movementText}>
+                        {movement.before}
+                        <Text style={{ color: colors.textMuted }}> → </Text>
+                        <Text
+                          style={{
+                            color:
+                              movement.tone === "win"
+                                ? colors.secondaryContainer
+                                : movement.tone === "loss"
+                                  ? colors.danger
+                                  : colors.draw,
+                            fontWeight: "700",
+                          }}
+                        >
+                          {movement.formattedDelta}
+                        </Text>
+                        <Text style={{ color: colors.textMuted }}> → </Text>
+                        {movement.after}
+                      </Text>
+                    </View>
+
+                    {/* Result Verification Method */}
+                    <View style={styles.verificationRow}>
+                      <Icon name="check" size={13} color={colors.secondaryContainer} />
+                      <Text variant="caption" color={colors.textSecondary} style={{ fontSize: 11 }}>
+                        {verificationLabel}
+                      </Text>
+                    </View>
+                  </Card>
+                );
+              })
+            )}
+          </View>
+        </View>
+      )}
+
+      {/* TAB 3: Tactics & Lineups */}
       {activeTab === "tactics" && (
         <View style={styles.sectionContainer}>
           <LineupEditor
@@ -687,5 +892,72 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle,
+  },
+  leaderboardLinkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingTop: 4,
+  },
+  recordSummaryCard: {
+    gap: spacing.sm,
+  },
+  recordCardHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  recordGrid: {
+    flexDirection: "row",
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radii.md,
+    padding: spacing.sm,
+    justifyContent: "space-around",
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  recordGridItem: {
+    alignItems: "center",
+    gap: 2,
+  },
+  recordGridValue: {
+    fontFamily: fontFamily.stats,
+    fontSize: 14,
+    color: colors.primary,
+    fontWeight: "700",
+  },
+  reliabilityDetailBox: {
+    paddingTop: 4,
+  },
+  historyEntryCard: {
+    gap: spacing.xs,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+  },
+  historyEntryTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  movementRow: {
+    backgroundColor: colors.surfaceContainerLowest,
+    borderRadius: radii.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: colors.borderSubtle,
+    alignSelf: "flex-start",
+  },
+  movementText: {
+    fontFamily: fontFamily.stats,
+    fontSize: 14,
+    color: colors.textPrimary,
+  },
+  verificationRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    marginTop: 2,
   },
 });

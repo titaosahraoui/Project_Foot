@@ -1,8 +1,16 @@
-import type { BookingOutcomeDisputeStatus } from "@prisma/client";
-import type { ResolveDisputeInput } from "@footconnect/shared";
+import type {
+  BookingOutcomeDisputeStatus,
+  MatchResultDisputeStatus,
+} from "@prisma/client";
+import type {
+  ResolveDisputeInput,
+  ResolveMatchResultDisputeInput,
+} from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import { withTransaction } from "../../lib/transaction";
 import * as bookingsService from "../bookings/bookings.service";
+import * as matchesService from "../matches/matches.service";
+import * as notificationsService from "../notifications/notifications.service";
 import * as repo from "./admin.repository";
 
 export function toDisputeDto(d: repo.BookingOutcomeDisputeWithRelations) {
@@ -146,6 +154,39 @@ export async function resolveBookingOutcomeDispute(
     // Atomically recompute only the affected team's reliability
     await bookingsService.recomputeTeamReliability(fresh.teamOutcome.teamId, tx);
 
+    await notificationsService.recordOutboxEvent(
+      `outcome:resolved:${fresh.teamOutcomeId}`,
+      "outcome.resolved",
+      {
+        outcomeId: fresh.teamOutcomeId,
+        disputeId,
+        pitchOwnerId: fresh.teamOutcome.report.ownerId,
+        captainId: fresh.captainId,
+        teamId: fresh.teamOutcome.teamId,
+      },
+      tx,
+    );
+
     return toDisputeDto(updated);
   });
+}
+
+export async function listMatchResultDisputes(filters?: {
+  status?: MatchResultDisputeStatus;
+}) {
+  return matchesService.listMatchResultDisputes(filters);
+}
+
+export async function resolveMatchResultDispute(
+  resolverId: string,
+  disputeId: string,
+  input: ResolveMatchResultDisputeInput,
+  now: Date = new Date(),
+) {
+  return matchesService.resolveMatchResultDispute(
+    resolverId,
+    disputeId,
+    input,
+    now,
+  );
 }

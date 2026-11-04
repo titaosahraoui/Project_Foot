@@ -19,20 +19,30 @@ import type {
   CreateTeamInput,
   DeclineBookingInput,
   DisputeBookingOutcomeInput,
+  DisputeMatchResultInput,
   FormatCode,
   HealthStatus,
   Invitation,
+  LeaderboardQuery,
   ListBookingsQuery,
   ListMatchesQuery,
+  ListNotificationsQuery,
   LoginInput,
   MatchChallengeDetail,
   MatchChallengesQuery,
   MatchDetail,
   MatchLineupSnapshot,
   MatchLineupsResponse,
+  MatchResultDispute,
+  MatchResultViewerState,
+  MarkAllNotificationsReadResult,
+  NotificationDto,
   PaginatedBookings,
+  PaginatedLeaderboard,
   PaginatedMatchChallenges,
   PaginatedMatches,
+  PaginatedNotifications,
+  PaginatedRatingHistory,
   PaginatedRecommendations,
   PaginationQuery,
   GameOption,
@@ -46,13 +56,16 @@ import type {
   ReplaceMatchLineupInput,
   ReportBookingOutcomeInput,
   ResolveDisputeInput,
+  ResolveMatchResultDisputeInput,
   ScheduledMatchSummary,
   SetPitchAvailabilityRulesInput,
   SetTeamLineupInput,
   SubmitMatchLineupInput,
+  SubmitMatchResultInput,
   TeamAvailability,
   TeamDetail,
   TeamLineup,
+  TeamRatingSummary,
   TeamReliabilitySummary,
   TransferCaptainInput,
   UpdateGameOptionInput,
@@ -61,6 +74,7 @@ import type {
   UpdateTeamAvailabilityInput,
   UpdateTeamInput,
   ViewerActionQueueResponse,
+  OwnerActionsResponse,
 } from "@footconnect/shared";
 
 export interface ApiClientOptions {
@@ -266,11 +280,42 @@ export interface ApiClient {
   getTeamOutcome(teamOutcomeId: string): Promise<BookingTeamOutcome>;
   getTeamReliability(teamId: string): Promise<TeamReliabilitySummary>;
   getViewerActionQueue(): Promise<ViewerActionQueueResponse>;
+  getOwnerActions(): Promise<OwnerActionsResponse>;
   getAdminBookingOutcomeDisputes(status?: string): Promise<any[]>;
   resolveAdminBookingOutcomeDispute(
     disputeId: string,
     input: ResolveDisputeInput,
   ): Promise<any>;
+
+  // Result Consensus & Verification (Milestone 11)
+  submitMatchResult(
+    matchId: string,
+    input: SubmitMatchResultInput,
+    idempotencyKey?: string,
+  ): Promise<MatchResultViewerState>;
+  getMatchResultStatus(matchId: string): Promise<MatchResultViewerState>;
+  disputeMatchResult(
+    matchId: string,
+    input: DisputeMatchResultInput,
+  ): Promise<MatchResultDispute>;
+  getAdminMatchResultDisputes(status?: string): Promise<any[]>;
+  resolveAdminMatchResultDispute(
+    disputeId: string,
+    input: ResolveMatchResultDisputeInput,
+  ): Promise<any>;
+
+  // Ratings & Leaderboard (Milestone 12)
+  getTeamRating(teamId: string): Promise<TeamRatingSummary>;
+  getTeamRatingHistory(
+    teamId: string,
+    query?: PaginationQuery,
+  ): Promise<PaginatedRatingHistory>;
+  getLeaderboard(query?: LeaderboardQuery): Promise<PaginatedLeaderboard>;
+
+  // Notifications (Milestone 13)
+  getNotifications(query?: ListNotificationsQuery): Promise<PaginatedNotifications>;
+  markNotificationRead(id: string): Promise<NotificationDto>;
+  markAllNotificationsRead(): Promise<MarkAllNotificationsReadResult>;
 }
 
 
@@ -674,6 +719,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ),
     getViewerActionQueue: () =>
       request<ViewerActionQueueResponse>(`/api/v1/bookings/action-queue`),
+    getOwnerActions: () =>
+      request<OwnerActionsResponse>(`/api/v1/bookings/owner/actions`),
     getAdminBookingOutcomeDisputes: (status) => {
       const qs = status ? `?status=${encodeURIComponent(status)}` : "";
       return request<any[]>(`/api/v1/admin/booking-outcome-disputes${qs}`);
@@ -686,5 +733,81 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           body: json(input),
         },
       ),
+
+    // Result Consensus & Verification (Milestone 11)
+    submitMatchResult: (matchId, input, idempotencyKey) => {
+      const headers: Record<string, string> = {};
+      if (idempotencyKey) {
+        headers["Idempotency-Key"] = idempotencyKey;
+        headers["X-Idempotency-Key"] = idempotencyKey;
+      }
+      return request<MatchResultViewerState>(`/api/v1/matches/${matchId}/results`, {
+        method: "POST",
+        headers,
+        body: json(input),
+      });
+    },
+    getMatchResultStatus: (matchId) =>
+      request<MatchResultViewerState>(`/api/v1/matches/${matchId}/results`),
+    disputeMatchResult: (matchId, input) =>
+      request<MatchResultDispute>(`/api/v1/matches/${matchId}/results/dispute`, {
+        method: "POST",
+        body: json(input),
+      }),
+    getAdminMatchResultDisputes: (status) => {
+      const qs = status ? `?status=${encodeURIComponent(status)}` : "";
+      return request<any[]>(`/api/v1/admin/match-result-disputes${qs}`);
+    },
+    resolveAdminMatchResultDispute: (disputeId, input) =>
+      request<any>(
+        `/api/v1/admin/match-result-disputes/${disputeId}/resolve`,
+        {
+          method: "POST",
+          body: json(input),
+        },
+      ),
+
+    // Ratings & Leaderboard (Milestone 12)
+    getTeamRating: (teamId: string) =>
+      request<TeamRatingSummary>(`/api/v1/ratings/teams/${teamId}`),
+    getTeamRatingHistory: (teamId: string, query?: PaginationQuery) => {
+      const params = new URLSearchParams();
+      if (query?.page !== undefined) params.set("page", String(query.page));
+      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+      const qs = params.toString();
+      return request<PaginatedRatingHistory>(
+        `/api/v1/ratings/teams/${teamId}/history${qs ? `?${qs}` : ""}`,
+      );
+    },
+    getLeaderboard: (query?: LeaderboardQuery) => {
+      const params = new URLSearchParams();
+      if (query?.area !== undefined) params.set("area", query.area);
+      if (query?.page !== undefined) params.set("page", String(query.page));
+      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+      const qs = params.toString();
+      return request<PaginatedLeaderboard>(
+        `/api/v1/ratings/leaderboard${qs ? `?${qs}` : ""}`,
+      );
+    },
+
+    // Notifications (Milestone 13)
+    getNotifications: (query?: ListNotificationsQuery) => {
+      const params = new URLSearchParams();
+      if (query?.unread !== undefined) params.set("unread", String(query.unread));
+      if (query?.page !== undefined) params.set("page", String(query.page));
+      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
+      const qs = params.toString();
+      return request<PaginatedNotifications>(
+        `/api/v1/notifications${qs ? `?${qs}` : ""}`,
+      );
+    },
+    markNotificationRead: (id: string) =>
+      request<NotificationDto>(`/api/v1/notifications/${id}/read`, {
+        method: "POST",
+      }),
+    markAllNotificationsRead: () =>
+      request<MarkAllNotificationsReadResult>(`/api/v1/notifications/read-all`, {
+        method: "POST",
+      }),
   };
 }

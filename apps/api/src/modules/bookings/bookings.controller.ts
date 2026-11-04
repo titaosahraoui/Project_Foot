@@ -56,6 +56,11 @@ export async function getOwnerBookingsHandler(req: Request, res: Response): Prom
   res.json(result);
 }
 
+export async function getOwnerActionsHandler(req: Request, res: Response): Promise<void> {
+  const result = await service.getOwnerActions(req.userId!, new Date());
+  res.json(result);
+}
+
 export async function confirmBookingHandler(req: Request, res: Response): Promise<void> {
   const idempotencyKey =
     req.header("idempotency-key") || req.header("Idempotency-Key");

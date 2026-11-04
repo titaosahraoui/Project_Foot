@@ -20,7 +20,7 @@ export default function LoginPage() {
 
     const parsed = loginSchema.safeParse({ email, password });
     if (!parsed.success) {
-      setError("Enter a valid email and password.");
+      setError("Enter a valid email address and password.");
       return;
     }
 
@@ -36,40 +36,79 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex flex-1 flex-col items-center justify-center p-8">
+    <main id="main-content" className="flex flex-1 flex-col items-center justify-center p-6 md:p-8 min-h-screen">
       <form
         onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-lg border border-gray-200 p-6 dark:border-gray-800"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#111412] p-6 shadow-xl"
+        noValidate
       >
-        <h1 className="text-2xl font-bold">Sign in</h1>
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-white">Sign In</h1>
+          <p className="text-xs text-[#c4c9ac] mt-1">
+            Access your arena management dashboard and reservation queues.
+          </p>
+        </div>
+
         {notice && !error && (
-          <p role="status" className="rounded border border-amber-400 px-3 py-2 text-sm text-amber-600">
+          <p role="status" className="rounded-lg border border-amber-400/40 bg-amber-950/30 p-3 text-xs font-medium text-amber-400">
             {notice}
           </p>
         )}
-        <input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          className="rounded border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-transparent"
-        />
-        <input
-          type="password"
-          placeholder="Password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          className="rounded border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-transparent"
-        />
-        {error && <p className="text-sm text-red-500">{error}</p>}
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-email" className="text-xs font-semibold text-[#c4c9ac]">
+            Email Address
+          </label>
+          <input
+            id="login-email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            spellCheck={false}
+            placeholder="owner@arena.dz."
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            className="w-full rounded-lg border border-zinc-700 bg-transparent px-3 py-2.5 text-sm text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="login-password" className="text-xs font-semibold text-[#c4c9ac]">
+            Password
+          </label>
+          <input
+            id="login-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            placeholder="••••••••."
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            className="w-full rounded-lg border border-zinc-700 bg-transparent px-3 py-2.5 text-sm text-white placeholder-zinc-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus:border-transparent transition-all"
+          />
+        </div>
+
+        {error && (
+          <div
+            role="alert"
+            aria-live="polite"
+            className="p-3 rounded-lg bg-red-950/40 border border-red-500/30 text-xs text-red-400 font-medium"
+          >
+            {error}
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={submitting}
-          className="rounded bg-green-600 px-4 py-2 font-medium text-white disabled:opacity-50"
+          className="min-h-[44px] w-full rounded-lg bg-emerald-600 px-4 py-2.5 font-headline text-sm font-bold uppercase tracking-wider text-white shadow hover:bg-emerald-500 disabled:opacity-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
         >
-          {submitting ? "Signing in…" : "Sign in"}
+          {submitting ? "Signing In." : "Sign In"}
         </button>
-        <p className="text-center text-sm text-gray-600 dark:text-gray-400">
+
+        <p className="text-center text-xs text-[#c4c9ac] mt-2">
           Pitch owner accounts are issued by FootConnect. Contact the FootConnect
           team to list your pitch. Players sign in on the FootConnect mobile app.
         </p>

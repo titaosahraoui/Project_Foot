@@ -68,7 +68,7 @@ export default function NewPitchPage() {
 
       window.location.href = `/pitches/${pitch.id}`;
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to create pitch");
+      setError(err instanceof Error ? err.message : "Failed to create pitch.");
     } finally {
       setLoading(false);
     }
@@ -76,34 +76,42 @@ export default function NewPitchPage() {
 
   if (!user) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center p-12 text-center">
-        <p className="text-gray-400 mb-4">You must be logged in to create a pitch.</p>
-        <Link href="/login" className="rounded-lg bg-emerald-600 px-4 py-2 font-medium text-white">
-          Sign in
+      <main id="main-content" className="flex flex-1 flex-col items-center justify-center p-12 text-center min-h-[60vh]">
+        <h1 className="text-xl font-bold text-white mb-2">Sign In Required</h1>
+        <p className="text-gray-400 mb-6 text-sm">You must be logged in as a pitch owner to create a pitch.</p>
+        <Link
+          href="/login"
+          className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-emerald-600 px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-white hover:bg-emerald-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+        >
+          Sign In
         </Link>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
+    <main id="main-content" className="mx-auto max-w-2xl px-4 py-10">
       <div className="mb-6 flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-zinc-900 dark:text-zinc-50">Create New Pitch</h1>
-          <p className="text-sm text-zinc-500 dark:text-zinc-400">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
             Add a new football pitch to list it for players and team challenges.
           </p>
         </div>
         <Link
           href="/pitches"
-          className="text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          className="min-h-[44px] inline-flex items-center text-sm font-semibold text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 p-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           Cancel
         </Link>
       </div>
 
       {error && (
-        <div className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400">
+        <div
+          role="alert"
+          aria-live="polite"
+          className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-600 dark:text-red-400 font-medium"
+        >
           {error}
         </div>
       )}
@@ -111,101 +119,115 @@ export default function NewPitchPage() {
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-900/50 p-6 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+            <label htmlFor="pitch-name-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
               Pitch Name *
             </label>
             <input
+              id="pitch-name-input"
+              name="name"
               type="text"
               required
-              placeholder="e.g. Arena Hub (Dely Ibrahim)"
+              placeholder="e.g. Arena Hub (Dely Ibrahim)."
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+            <label htmlFor="pitch-desc-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
               Description
             </label>
             <textarea
+              id="pitch-desc-input"
+              name="description"
               rows={3}
               placeholder="Tell players about the turf quality, floodlights, parking, etc."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+              className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-address-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Address *
               </label>
               <input
+                id="pitch-address-input"
+                name="address"
                 type="text"
                 required
-                placeholder="e.g. Route de Chéraga"
+                placeholder="e.g. Route de Chéraga."
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-city-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 City *
               </label>
               <input
+                id="pitch-city-input"
+                name="city"
                 type="text"
                 required
-                placeholder="e.g. Algiers"
+                placeholder="e.g. Algiers."
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-lat-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Latitude *
               </label>
               <input
+                id="pitch-lat-input"
+                name="lat"
                 type="number"
                 step="any"
                 required
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-lng-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Longitude *
               </label>
               <input
+                id="pitch-lng-input"
+                name="lng"
                 type="number"
                 step="any"
                 required
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-surface-select" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Surface *
               </label>
               <select
+                id="pitch-surface-select"
+                name="surface"
                 value={surface}
                 onChange={(e) => setSurface(e.target.value as PitchSurface)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <option value="ARTIFICIAL_TURF">Artificial Turf</option>
                 <option value="NATURAL_GRASS">Natural Grass</option>
@@ -215,13 +237,15 @@ export default function NewPitchPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-format-select" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Format *
               </label>
               <select
+                id="pitch-format-select"
+                name="format"
                 value={format}
                 onChange={(e) => setFormat(e.target.value as MatchFormat)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <option value="FIVE_A_SIDE">5-a-side</option>
                 <option value="SEVEN_A_SIDE">7-a-side</option>
@@ -230,41 +254,45 @@ export default function NewPitchPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+              <label htmlFor="pitch-rate-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Hourly Rate (DZD) *
               </label>
               <input
+                id="pitch-rate-input"
+                name="hourlyRateDzd"
                 type="number"
                 min="0"
                 step="100"
                 required
-                placeholder="4000"
+                placeholder="4000."
                 value={hourlyRateDzd}
                 onChange={(e) => setHourlyRateDzd(e.target.value)}
-                className="w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2">
-              Amenities
-            </label>
-            <div className="flex flex-wrap gap-2">
+            <span className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-2">
+              Available Amenities
+            </span>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Pitch amenities selection">
               {AMENITY_OPTIONS.map((amenity) => {
                 const isSelected = selectedAmenities.includes(amenity);
                 return (
                   <button
                     type="button"
                     key={amenity}
+                    role="checkbox"
+                    aria-checked={isSelected}
                     onClick={() => toggleAmenity(amenity)}
-                    className={`rounded-xl px-3 py-1.5 text-xs font-semibold border transition-all ${
+                    className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 flex items-center justify-center ${
                       isSelected
                         ? "bg-emerald-600 text-white border-emerald-600 shadow-sm"
-                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700"
+                        : "bg-zinc-100 dark:bg-zinc-800 text-zinc-700 dark:text-zinc-300 border-zinc-200 dark:border-zinc-700 hover:border-zinc-400"
                     }`}
                   >
-                    {isSelected ? "✓ " : "+ "}
+                    <span aria-hidden="true" className="mr-1">{isSelected ? "✓" : "+"}</span>
                     {amenity.replace("_", " ")}
                   </button>
                 );
@@ -276,11 +304,11 @@ export default function NewPitchPage() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-md hover:bg-emerald-500 transition-all disabled:opacity-50"
+          className="min-h-[44px] w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white shadow-md hover:bg-emerald-500 transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center uppercase tracking-wider"
         >
-          {loading ? "Creating pitch..." : "Create Pitch"}
+          {loading ? "Creating Pitch." : "Create Pitch"}
         </button>
       </form>
-    </div>
+    </main>
   );
 }

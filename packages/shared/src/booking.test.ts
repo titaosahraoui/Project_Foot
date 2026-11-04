@@ -25,6 +25,7 @@ import {
   resolveBookingOutcomeDisputeSchema,
   teamReliabilitySchema,
   teamReliabilitySummarySchema,
+  ownerActionsResponseSchema,
 } from "./booking";
 
 describe("booking shared contracts (Milestone 08)", () => {
@@ -474,6 +475,112 @@ describe("booking shared contracts (Milestone 08)", () => {
           updatedAt: startAt,
         });
         expect(newTeam.percentage).toBeNull();
+      });
+    });
+
+    describe("Owner action queues schemas (M13-T06)", () => {
+      it("validates empty owner actions envelope", () => {
+        const parsed = ownerActionsResponseSchema.parse({
+          pendingBookings: [],
+          outcomeReportsDue: [],
+          scoreSubmissionsDue: [],
+          activeDisputes: [],
+          counts: {
+            pendingBookings: 0,
+            outcomeReportsDue: 0,
+            scoreSubmissionsDue: 0,
+            activeDisputes: 0,
+            total: 0,
+          },
+        });
+        expect(parsed.counts.total).toBe(0);
+        expect(parsed.pendingBookings).toHaveLength(0);
+      });
+
+      it("validates populated owner actions envelope", () => {
+        const nowIso = new Date().toISOString();
+        const parsed = ownerActionsResponseSchema.parse({
+          pendingBookings: [
+            {
+              id: validUUIDs.bookingId,
+              bookingId: validUUIDs.bookingId,
+              pitchId: validUUIDs.pitchId,
+              pitchName: "Camp Nou Astroturf",
+              challengerTeamId: validUUIDs.challengerTeamId,
+              challengerTeamName: "FC Barsha",
+              opponentTeamId: validUUIDs.opponentTeamId,
+              opponentTeamName: "Madridistas",
+              startAt,
+              endAt,
+              priceAmountMinor: 500000,
+              currency: "DZD",
+              status: "PENDING_OWNER_CONFIRMATION",
+              deadline: endAt,
+              createdAt: startAt,
+            },
+          ],
+          outcomeReportsDue: [
+            {
+              id: `outcome_${validUUIDs.bookingId}`,
+              bookingId: validUUIDs.bookingId,
+              pitchId: validUUIDs.pitchId,
+              pitchName: "Camp Nou Astroturf",
+              challengerTeamId: validUUIDs.challengerTeamId,
+              challengerTeamName: "FC Barsha",
+              opponentTeamId: validUUIDs.opponentTeamId,
+              opponentTeamName: "Madridistas",
+              startAt,
+              endAt,
+              status: "CONFIRMED",
+              deadline: endAt,
+              createdAt: startAt,
+            },
+          ],
+          scoreSubmissionsDue: [
+            {
+              id: `score_${validUUIDs.bookingId}`,
+              matchId: validUUIDs.bookingId,
+              bookingId: validUUIDs.bookingId,
+              pitchId: validUUIDs.pitchId,
+              pitchName: "Camp Nou Astroturf",
+              homeTeamId: validUUIDs.challengerTeamId,
+              homeTeamName: "FC Barsha",
+              awayTeamId: validUUIDs.opponentTeamId,
+              awayTeamName: "Madridistas",
+              startAt,
+              endAt,
+              status: "AWAITING_RESULTS",
+              deadline: endAt,
+              submittedRoles: ["HOME_CAPTAIN"],
+              createdAt: startAt,
+            },
+          ],
+          activeDisputes: [
+            {
+              id: validUUIDs.bookingId,
+              disputeType: "BOOKING_OUTCOME",
+              bookingId: validUUIDs.bookingId,
+              pitchId: validUUIDs.pitchId,
+              pitchName: "Camp Nou Astroturf",
+              teamId: validUUIDs.challengerTeamId,
+              teamName: "FC Barsha",
+              reason: "We showed up on time",
+              status: "OPEN",
+              createdAt: nowIso,
+            },
+          ],
+          counts: {
+            pendingBookings: 1,
+            outcomeReportsDue: 1,
+            scoreSubmissionsDue: 1,
+            activeDisputes: 1,
+            total: 4,
+          },
+        });
+        expect(parsed.counts.total).toBe(4);
+        expect(parsed.pendingBookings[0]!.pitchName).toBe("Camp Nou Astroturf");
+        expect(parsed.scoreSubmissionsDue[0]!.submittedRoles).toContain("HOME_CAPTAIN");
+        expect(parsed.activeDisputes[0]!.disputeType).toBe("BOOKING_OUTCOME");
       });
     });
   });

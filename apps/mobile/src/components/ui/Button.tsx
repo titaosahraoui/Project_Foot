@@ -8,7 +8,7 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "elite";
 type Size = "sm" | "md" | "lg";
 
 const SIZE: Record<Size, { height: number; px: number; fontSize: number }> = {
-  sm: { height: 38, px: spacing.sm, fontSize: 13 },
+  sm: { height: 44, px: spacing.sm, fontSize: 13 },
   md: { height: 48, px: spacing.md, fontSize: 16 },
   lg: { height: 56, px: spacing.lg, fontSize: 18 },
 };
@@ -71,6 +71,8 @@ export function Button({
 
   const base: ViewStyle = {
     height: s.height,
+    minHeight: 44,
+    minWidth: 44,
     paddingHorizontal: s.px,
     borderRadius: radii.xl,
     alignItems: "center",
@@ -86,6 +88,9 @@ export function Button({
       <Pressable
         onPress={onPress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ disabled: isDisabled, busy: loading }}
         style={({ pressed }) => [
           { transform: [{ scale: pressed ? 0.97 : 1 }] },
           fullWidth && { alignSelf: "stretch" },
@@ -116,6 +121,9 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: isDisabled, busy: loading }}
       style={({ pressed }) => [base, variantStyle, { transform: [{ scale: pressed ? 0.97 : 1 }] }, style]}
     >
       {inner}

@@ -168,7 +168,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => void refetch()}
               tintColor={colors.primaryContainer}
             />
           }
@@ -245,7 +245,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
                   />
                 </TouchableOpacity>
               </View>
-            ) : null
+            ) : undefined
           }
         />
       )}

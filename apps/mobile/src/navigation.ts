@@ -6,12 +6,14 @@ export type AuthStackParamList = {
   Register: undefined;
 };
 
-export type SquadStackParamList = {
+export type TeamsStackParamList = {
   TeamsList: undefined;
   CreateTeam: undefined;
   TeamDetail: { teamId: string };
   Invitations: undefined;
+  Leaderboard: { area?: string } | undefined;
 };
+export type SquadStackParamList = TeamsStackParamList;
 
 export type PlayStackParamList = {
   PlayHome: undefined;
@@ -45,11 +47,14 @@ export type PlayStackParamList = {
   };
   TeamDetail: { teamId: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
+  Leaderboard: { area?: string } | undefined;
 };
 
 export type TabParamList = {
   Home: undefined;
-  Squad: NavigatorScreenParams<SquadStackParamList>;
+  Teams: NavigatorScreenParams<TeamsStackParamList>;
+  Squad?: NavigatorScreenParams<TeamsStackParamList>;
   Play: NavigatorScreenParams<PlayStackParamList> | undefined;
+  Notifications: undefined;
   Profile: undefined;
 };

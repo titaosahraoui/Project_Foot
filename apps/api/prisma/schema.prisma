@@ -69,6 +69,7 @@ model User {
   verifiedMatchResults        MatchResult[]            @relation("VerifiedMatchResults")
   openedMatchResultDisputes   MatchResultDispute[]     @relation("OpenedMatchResultDisputes")
   resolvedMatchResultDisputes MatchResultDispute[]     @relation("ResolvedMatchResultDisputes")
+  notifications               Notification[]
 
   @@map("users")
 }
@@ -238,6 +239,8 @@ model Team {
   lineupSnapshots      MatchLineupSnapshot[]
   reliability          TeamReliability?
   teamOutcomes         BookingTeamOutcome[]
+  ratingHistories      RatingHistory[]       @relation("teamRatingHistories")
+  opponentRatingHistories RatingHistory[]    @relation("opponentRatingHistories")
 
   @@map("teams")
 }
@@ -254,6 +257,28 @@ model TeamRating {
   updatedAt     DateTime @updatedAt
 
   @@map("team_ratings")
+}
+
+model RatingHistory {
+  id             String   @id @default(uuid())
+  teamId         String
+  opponentTeamId String
+  matchId        String
+  ratingBefore   Int
+  expectedScore  Decimal  @db.Decimal(6, 4)
+  actualScore    Decimal  @db.Decimal(6, 4)
+  ratingChange   Int
+  ratingAfter    Int
+  createdAt      DateTime @default(now())
+
+  team         Team  @relation("teamRatingHistories", fields: [teamId], references: [id], onDelete: Cascade)
+  opponentTeam Team  @relation("opponentRatingHistories", fields: [opponentTeamId], references: [id], onDelete: Cascade)
+  match        Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, teamId])
+  @@index([teamId, createdAt])
+  @@index([matchId])
+  @@map("rating_histories")
 }
 
 model TeamLineup {
@@ -636,6 +661,8 @@ model Match {
   result            MatchResult?
   resultSubmissions MatchResultSubmission[]
   resultDisputes    MatchResultDispute[]
+  consensusWindow   MatchConsensusWindow?
+  ratingHistories   RatingHistory[]
 
   @@index([homeTeamId, status])
   @@index([awayTeamId, status])
@@ -753,6 +780,7 @@ model MatchResult {
   verificationMethod ResultVerificationMethod
   verifiedAt         DateTime                 @default(now())
   verifiedById       String?
+  ratingAppliedAt    DateTime?
   createdAt          DateTime                 @default(now())
   updatedAt          DateTime                 @updatedAt
 
@@ -761,6 +789,7 @@ model MatchResult {
 
   @@index([verificationMethod])
   @@index([verifiedById])
+  @@index([ratingAppliedAt])
   @@map("match_results")
 }
 
@@ -787,4 +816,65 @@ model MatchResultDispute {
   @@index([openedById])
   @@index([resolvedById])
   @@map("match_result_disputes")
+}
+
+enum MatchConsensusWindowStatus {
+  OPEN
+  DISPUTED
+  VERIFIED
+}
+
+model MatchConsensusWindow {
+  id                String                     @id @default(uuid())
+  matchId           String                     @unique
+  proposedHomeScore Int
+  proposedAwayScore Int
+  dissentingRole    MatchResultSubmitterRole?
+  opensAt           DateTime
+  closesAt          DateTime
+  status            MatchConsensusWindowStatus @default(OPEN)
+  createdAt         DateTime                   @default(now())
+  updatedAt         DateTime                   @updatedAt
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@index([status])
+  @@index([closesAt])
+  @@map("match_consensus_windows")
+}
+
+model Notification {
+  id              String    @id @default(uuid())
+  recipientUserId String
+  type            String    @db.VarChar(100)
+  title           String    @db.VarChar(200)
+  body            String    @db.VarChar(1000)
+  resourceType    String?   @db.VarChar(100)
+  resourceId      String?   @db.VarChar(100)
+  eventKey        String    @db.VarChar(255)
+  readAt          DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  recipientUser   User      @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+
+  @@unique([recipientUserId, eventKey])
+  @@index([recipientUserId, readAt, createdAt])
+  @@index([recipientUserId, createdAt])
+  @@map("notifications")
+}
+
+model NotificationOutbox {
+  eventKey      String    @id @db.VarChar(255)
+  eventType     String    @db.VarChar(100)
+  payload       Json
+  occurredAt    DateTime  @default(now())
+  processedAt   DateTime?
+  attemptCount  Int       @default(0)
+  lastError     String?   @db.VarChar(1000)
+  nextAttemptAt DateTime  @default(now())
+
+  @@index([processedAt, nextAttemptAt])
+  @@index([occurredAt])
+  @@map("notification_outbox")
 }

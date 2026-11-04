@@ -8,6 +8,7 @@ export const bookingsRouter: Router = Router();
 bookingsRouter.post("/", requireAuth, asyncHandler(c.createBookingHandler));
 bookingsRouter.get("/mine", requireAuth, asyncHandler(c.getMyBookingsHandler));
 bookingsRouter.get("/owner", requireAuth, asyncHandler(c.getOwnerBookingsHandler));
+bookingsRouter.get("/owner/actions", requireAuth, asyncHandler(c.getOwnerActionsHandler));
 bookingsRouter.get("/action-queue", requireAuth, asyncHandler(c.getViewerActionQueueHandler));
 bookingsRouter.get("/action-queues", requireAuth, asyncHandler(c.getViewerActionQueueHandler));
 bookingsRouter.get("/teams/:teamId/reliability", requireAuth, asyncHandler(c.getTeamReliabilityHandler));
