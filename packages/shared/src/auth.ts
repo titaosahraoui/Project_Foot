@@ -20,9 +20,32 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/** Optional refresh token in the body (mobile clients). Web uses an httpOnly cookie. */
+/**
+ * Which FootConnect app is calling. Each app serves one audience:
+ * the web dashboard is for Pitch Owners and Admins, the mobile app is for Players.
+ */
+export const clientSurfaceSchema = z.enum(["web", "mobile"]);
+export type ClientSurface = z.infer<typeof clientSurfaceSchema>;
+
+/** Wire shape of a sign-in request: credentials plus the calling app. */
+export const loginRequestSchema = loginSchema.extend({
+  surface: clientSurfaceSchema,
+});
+export type LoginRequest = z.infer<typeof loginRequestSchema>;
+
+/** Wire shape of a registration request. Registration always creates a Player. */
+export const registerRequestSchema = registerSchema.extend({
+  surface: clientSurfaceSchema,
+});
+export type RegisterRequest = z.infer<typeof registerRequestSchema>;
+
+/**
+ * Refresh request: the calling app, plus the refresh token in the body for mobile
+ * clients. The web dashboard sends its refresh token as an httpOnly cookie instead.
+ */
 export const refreshSchema = z.object({
   refreshToken: z.string().optional(),
+  surface: clientSurfaceSchema,
 });
 export type RefreshInput = z.infer<typeof refreshSchema>;
 

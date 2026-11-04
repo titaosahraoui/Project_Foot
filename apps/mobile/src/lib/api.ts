@@ -64,5 +64,7 @@ export const apiBaseUrl = resolveApiBaseUrl();
 export const api = createApiClient({
   baseUrl: apiBaseUrl,
   getToken: () => accessToken,
+  // The mobile app is the Player app; the API refuses Pitch Owner and Admin accounts here.
+  surface: "mobile",
 });
 

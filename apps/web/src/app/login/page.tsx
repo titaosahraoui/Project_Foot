@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { getLoginErrorMessage, loginSchema } from "@footconnect/shared";
@@ -9,7 +8,7 @@ import { apiBaseUrl } from "@/lib/api";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -49,6 +48,12 @@ export default function LoginPage() {
             Access your arena management dashboard and reservation queues.
           </p>
         </div>
+
+        {notice && !error && (
+          <p role="status" className="rounded-lg border border-amber-400/40 bg-amber-950/30 p-3 text-xs font-medium text-amber-400">
+            {notice}
+          </p>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="login-email" className="text-xs font-semibold text-[#c4c9ac]">
@@ -104,13 +109,8 @@ export default function LoginPage() {
         </button>
 
         <p className="text-center text-xs text-[#c4c9ac] mt-2">
-          New to FootConnect?{" "}
-          <Link
-            href="/register"
-            className="font-semibold text-emerald-500 hover:text-emerald-400 underline underline-offset-2 p-1 inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded"
-          >
-            Create an Account
-          </Link>
+          Pitch owner accounts are issued by FootConnect. Contact the FootConnect
+          team to list your pitch. Players sign in on the FootConnect mobile app.
         </p>
       </form>
     </main>

@@ -27,7 +27,7 @@ describe("auth flow (integration)", () => {
   it("registers a new user", async () => {
     const res = await request(app)
       .post("/api/v1/auth/register")
-      .send({ email, password, displayName: "Test Player" });
+      .send({ email, password, displayName: "Test Player", surface: "mobile" });
     expect(res.status).toBe(201);
     expect(res.body.user.email).toBe(email);
     expect(res.body.accessToken).toBeTruthy();
@@ -47,7 +47,7 @@ describe("auth flow (integration)", () => {
   it("rejects duplicate registration", async () => {
     const res = await request(app)
       .post("/api/v1/auth/register")
-      .send({ email, password, displayName: "Test Player" });
+      .send({ email, password, displayName: "Test Player", surface: "mobile" });
     expect(res.status).toBe(409);
   });
 
@@ -61,6 +61,7 @@ describe("auth flow (integration)", () => {
             email: concurrentEmail,
             password,
             displayName,
+            surface: "mobile",
           }),
         ),
       );
@@ -104,6 +105,7 @@ describe("auth flow (integration)", () => {
         email: rollbackEmail,
         password,
         displayName: "Rollback Player",
+        surface: "mobile",
       });
 
       expect(response.status).toBe(500);
@@ -124,7 +126,7 @@ describe("auth flow (integration)", () => {
   it("logs in with correct credentials", async () => {
     const res = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email, password });
+      .send({ email, password, surface: "mobile" });
     expect(res.status).toBe(200);
     accessToken = res.body.accessToken;
     refreshToken = res.body.refreshToken;
@@ -133,7 +135,7 @@ describe("auth flow (integration)", () => {
   it("rejects a wrong password", async () => {
     const res = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email, password: "wrong-password" });
+      .send({ email, password: "wrong-password", surface: "mobile" });
     expect(res.status).toBe(401);
   });
 
@@ -154,7 +156,7 @@ describe("auth flow (integration)", () => {
     const oldPayload = verifyRefreshToken(refreshToken);
     const res = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken });
+      .send({ refreshToken, surface: "mobile" });
     expect(res.status).toBe(200);
     expect(res.body.refreshToken).toBeTruthy();
 
@@ -176,7 +178,7 @@ describe("auth flow (integration)", () => {
     // The old refresh token is now single-use / revoked.
     const reuse = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken });
+      .send({ refreshToken, surface: "mobile" });
     expect(reuse.status).toBe(401);
 
     refreshToken = res.body.refreshToken;
@@ -184,8 +186,8 @@ describe("auth flow (integration)", () => {
 
   it("allows exactly one concurrent refresh rotation", async () => {
     const responses = await Promise.all([
-      request(app).post("/api/v1/auth/refresh").send({ refreshToken }),
-      request(app).post("/api/v1/auth/refresh").send({ refreshToken }),
+      request(app).post("/api/v1/auth/refresh").send({ refreshToken, surface: "mobile" }),
+      request(app).post("/api/v1/auth/refresh").send({ refreshToken, surface: "mobile" }),
     ]);
     const statuses = responses.map((response) => response.status).sort();
 
@@ -199,7 +201,7 @@ describe("auth flow (integration)", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: token });
+      .send({ refreshToken: token, surface: "mobile" });
 
     expect(response.status).toBe(401);
   });
@@ -212,7 +214,7 @@ describe("auth flow (integration)", () => {
 
     const response = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: signRefreshToken(userId, jti) });
+      .send({ refreshToken: signRefreshToken(userId, jti), surface: "mobile" });
 
     expect(response.status).toBe(401);
   });
@@ -235,7 +237,7 @@ describe("auth flow (integration)", () => {
 
     const after = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken });
+      .send({ refreshToken, surface: "mobile" });
     expect(after.status).toBe(401);
   });
 
@@ -245,6 +247,7 @@ describe("auth flow (integration)", () => {
       email: cascadeEmail,
       password,
       displayName: "Cascade Player",
+      surface: "mobile",
     });
     expect(registered.status).toBe(201);
 

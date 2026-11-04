@@ -297,7 +297,7 @@ export function NotificationsScreen() {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => void refetch()}
               tintColor={colors.primaryContainer}
               colors={[colors.primaryContainer]}
             />

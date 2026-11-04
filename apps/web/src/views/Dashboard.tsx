@@ -97,12 +97,6 @@ export function Dashboard() {
           >
             Sign In to Hub
           </Link>
-          <Link
-            href="/register"
-            className="font-headline text-base font-bold uppercase tracking-wider bg-white/5 hover:bg-white/10 text-white border border-white/10 px-8 py-3 rounded-lg transition-all"
-          >
-            Register Arena Facility
-          </Link>
         </div>
 
         <div className="mt-12">

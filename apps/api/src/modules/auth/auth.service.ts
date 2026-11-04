@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type User } from "@prisma/client";
 import type {
   AuthResponse,
-  LoginInput,
-  RegisterInput,
+  ClientSurface,
+  LoginRequest,
+  RegisterRequest,
+  UserRole,
 } from "@footconnect/shared";
 import { env } from "../../config/env";
 import {
@@ -31,17 +33,22 @@ function createTokenPair(user: User, jti: string) {
 /** Mint a fresh access + refresh token pair with a durable refresh session. */
 async function issueTokens(
   user: User,
+  surface: ClientSurface,
 ): Promise<{ accessToken: string; refreshToken: string }> {
   const jti = randomUUID();
   await repo.createRefreshSession({
     jti,
     userId: user.id,
+    surface,
     expiresAt: refreshExpiresAt(),
   });
   return createTokenPair(user, jti);
 }
 
-export async function register(input: RegisterInput): Promise<AuthResponse> {
+export async function register(input: RegisterRequest): Promise<AuthResponse> {
+  // Every new account is a Player, so registration only happens where Players belong.
+  assertRolesAllowedOnSurface(["PLAYER"], input.surface);
+
   const existing = await repo.findByEmail(input.email);
   if (existing) throw new HttpError(409, "Email already registered");
 
@@ -55,7 +62,7 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
         passwordHash,
         displayName: input.displayName,
       },
-      session: { jti, expiresAt: refreshExpiresAt() },
+      session: { jti, surface: input.surface, expiresAt: refreshExpiresAt() },
     });
   } catch (error) {
     if (
@@ -71,18 +78,43 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
   return { user: toAuthUser(user), ...tokens };
 }
 
-export async function login(input: LoginInput): Promise<AuthResponse> {
+const ROLES_ALLOWED_ON_SURFACE: Readonly<Record<ClientSurface, readonly UserRole[]>> = {
+  web: ["PITCH_OWNER", "ADMIN"],
+  mobile: ["PLAYER"],
+};
+
+const WRONG_SURFACE_MESSAGE: Readonly<Record<ClientSurface, string>> = {
+  web: "This dashboard is for pitch owners. Players use the FootConnect mobile app.",
+  mobile: "Pitch owner and admin accounts use the FootConnect web dashboard.",
+};
+
+function assertRolesAllowedOnSurface(
+  roles: readonly UserRole[],
+  surface: ClientSurface,
+): void {
+  const allowed = ROLES_ALLOWED_ON_SURFACE[surface];
+  if (!roles.some((role) => allowed.includes(role))) {
+    throw new HttpError(403, WRONG_SURFACE_MESSAGE[surface], "WRONG_APP_SURFACE");
+  }
+}
+
+export async function login(input: LoginRequest): Promise<AuthResponse> {
   const user = await repo.findByEmail(input.email);
   if (!user) throw new HttpError(401, "Invalid credentials");
 
   const ok = await verifyPassword(user.passwordHash, input.password);
   if (!ok) throw new HttpError(401, "Invalid credentials");
 
-  const tokens = await issueTokens(user);
+  assertRolesAllowedOnSurface(user.roles, input.surface);
+
+  const tokens = await issueTokens(user, input.surface);
   return { user: toAuthUser(user), ...tokens };
 }
 
-export async function refresh(token: string): Promise<AuthResponse> {
+export async function refresh(
+  token: string,
+  surface: ClientSurface,
+): Promise<AuthResponse> {
   let payload: RefreshTokenPayload;
   try {
     payload = verifyRefreshToken(token);
@@ -93,11 +125,27 @@ export async function refresh(token: string): Promise<AuthResponse> {
   const user = await repo.findById(payload.userId);
   if (!user) throw new HttpError(401, "User no longer exists");
 
+  // A session belongs to the app that created it, and only to a Role allowed there.
+  // Sessions from before app-surface enforcement have no recorded app; the Role
+  // check alone decides for them, which signs Players out of the web dashboard.
+  const session = await repo.findActiveRefreshSession(payload.jti, payload.userId);
+  if (session) {
+    const switchedApp = session.surface !== null && session.surface !== surface;
+    const roleAllowed = user.roles.some((role) =>
+      ROLES_ALLOWED_ON_SURFACE[surface].includes(role),
+    );
+    if (switchedApp || !roleAllowed) {
+      await repo.revokeRefreshSession(payload.jti);
+      throw new HttpError(403, WRONG_SURFACE_MESSAGE[surface], "WRONG_APP_SURFACE");
+    }
+  }
+
   const replacementJti = randomUUID();
   const rotated = await repo.rotateRefreshSession({
     currentJti: payload.jti,
     userId: payload.userId,
     replacementJti,
+    replacementSurface: surface,
     replacementExpiresAt: refreshExpiresAt(),
   });
   if (!rotated)

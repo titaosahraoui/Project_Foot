@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import { loginSchema, refreshSchema, registerSchema } from "@footconnect/shared";
+import { loginRequestSchema, refreshSchema, registerRequestSchema } from "@footconnect/shared";
 import { env } from "../../config/env";
 import { HttpError } from "../../middleware/error-handler";
 import * as service from "./auth.service";
@@ -18,14 +18,14 @@ function setRefreshCookie(res: Response, token: string): void {
 }
 
 export async function registerHandler(req: Request, res: Response): Promise<void> {
-  const input = registerSchema.parse(req.body);
+  const input = registerRequestSchema.parse(req.body);
   const result = await service.register(input);
   setRefreshCookie(res, result.refreshToken!);
   res.status(201).json(result);
 }
 
 export async function loginHandler(req: Request, res: Response): Promise<void> {
-  const input = loginSchema.parse(req.body);
+  const input = loginRequestSchema.parse(req.body);
   const result = await service.login(input);
   setRefreshCookie(res, result.refreshToken!);
   res.json(result);
@@ -37,7 +37,7 @@ export async function refreshHandler(req: Request, res: Response): Promise<void>
   const token = (req.cookies?.[REFRESH_COOKIE] as string | undefined) ?? body.refreshToken;
   if (!token) throw new HttpError(401, "No refresh token provided");
 
-  const result = await service.refresh(token);
+  const result = await service.refresh(token, body.surface);
   setRefreshCookie(res, result.refreshToken!);
   res.json(result);
 }

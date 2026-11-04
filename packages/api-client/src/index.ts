@@ -8,9 +8,11 @@ import type {
   BookingOutcomeReport,
   BookingTeamOutcome,
   CancelBookingInput,
+  ClientSurface,
   ConfirmBookingInput,
   CreateBookingInput,
   CreateMatchChallengeInput,
+  CreateGameOptionInput,
   CreatePitchBlockInput,
   CreatePitchInput,
   CreateTeamAvailabilityInput,
@@ -43,6 +45,7 @@ import type {
   PaginatedRatingHistory,
   PaginatedRecommendations,
   PaginationQuery,
+  GameOption,
   Pitch,
   PitchAvailabilityRule,
   PitchBlock,
@@ -65,6 +68,7 @@ import type {
   TeamRatingSummary,
   TeamReliabilitySummary,
   TransferCaptainInput,
+  UpdateGameOptionInput,
   UpdatePitchInput,
   UpdateProfileInput,
   UpdateTeamAvailabilityInput,
@@ -80,6 +84,11 @@ export interface ApiClientOptions {
   getToken?: () => string | null | undefined | Promise<string | null | undefined>;
   /** Send cookies with requests (web uses this for the httpOnly refresh cookie). */
   withCredentials?: boolean;
+  /**
+   * Which FootConnect app this client belongs to. Sent on sign-in, registration and
+   * refresh; the API refuses accounts whose Role does not belong on this app.
+   */
+  surface: ClientSurface;
 }
 
 /** Error thrown for non-2xx API responses. */
@@ -150,6 +159,13 @@ export interface ApiClient {
   createPitchBlock(pitchId: string, input: CreatePitchBlockInput): Promise<PitchBlock>;
   cancelPitchBlock(pitchId: string, blockId: string): Promise<void>;
   getAvailableSlots(pitchId: string, query: AvailableSlotQuery): Promise<AvailableSlot[]>;
+  getPitchGameOptions(pitchId: string): Promise<GameOption[]>;
+  createPitchGameOption(pitchId: string, input: CreateGameOptionInput): Promise<GameOption>;
+  updatePitchGameOption(
+    pitchId: string,
+    optionId: string,
+    input: UpdateGameOptionInput,
+  ): Promise<GameOption>;
 
   // Matchmaking
   createAvailability(input: CreateTeamAvailabilityInput): Promise<TeamAvailability>;
@@ -347,10 +363,17 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<T>(path, { method: "PATCH", body: json(data) }),
     delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
     health: () => request<HealthStatus>("/health"),
-    register: (input) => post<AuthResponse>("/api/v1/auth/register", input),
-    login: (input) => post<AuthResponse>("/api/v1/auth/login", input),
+    register: (input) =>
+      post<AuthResponse>("/api/v1/auth/register", { ...input, surface: options.surface }),
+    login: (input) =>
+      post<AuthResponse>("/api/v1/auth/login", { ...input, surface: options.surface }),
     refresh: (refreshToken) =>
-      post<AuthResponse>("/api/v1/auth/refresh", refreshToken ? { refreshToken } : {}),
+      post<AuthResponse>(
+        "/api/v1/auth/refresh",
+        refreshToken
+          ? { refreshToken, surface: options.surface }
+          : { surface: options.surface },
+      ),
     logout: async (refreshToken) => {
       await post<void>("/api/v1/auth/logout", refreshToken ? { refreshToken } : {});
     },
@@ -410,6 +433,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     createPitch: (input) => post<PitchDetail>("/api/v1/pitches", input),
     updatePitch: (id, input) =>
       request<PitchDetail>(`/api/v1/pitches/${id}`, {
+        method: "PATCH",
+        body: json(input),
+      }),
+    getPitchGameOptions: (pitchId) =>
+      request<GameOption[]>(`/api/v1/pitches/${pitchId}/game-options`),
+    createPitchGameOption: (pitchId, input) =>
+      post<GameOption>(`/api/v1/pitches/${pitchId}/game-options`, input),
+    updatePitchGameOption: (pitchId, optionId, input) =>
+      request<GameOption>(`/api/v1/pitches/${pitchId}/game-options/${optionId}`, {
         method: "PATCH",
         body: json(input),
       }),

@@ -47,11 +47,26 @@ export function getRegistrationErrorMessage(
   return "Could not create your account. Please try again.";
 }
 
+/**
+ * The server message for an account that belongs on the other FootConnect app
+ * (Players on mobile, Pitch Owners and Admins on the web dashboard), if that is the error.
+ */
+export function getWrongAppMessage(error: unknown): string | null {
+  if (typeof error !== "object" || error === null || !("body" in error)) return null;
+  const body = (error as { body: unknown }).body;
+  if (typeof body !== "object" || body === null) return null;
+  const { code, message } = body as { code?: unknown; message?: unknown };
+  return code === "WRONG_APP_SURFACE" && typeof message === "string" ? message : null;
+}
+
 /** Converts login failures into accurate, user-facing guidance. */
 export function getLoginErrorMessage(
   error: unknown,
   baseUrl?: string,
 ): string {
+  const wrongApp = getWrongAppMessage(error);
+  if (wrongApp) return wrongApp;
+
   if (hasStatus(error)) {
     if (error.status === 401)
       return "Invalid email or password.";

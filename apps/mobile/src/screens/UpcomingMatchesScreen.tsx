@@ -266,7 +266,7 @@ export function UpcomingMatchesScreen({ navigation }: Props) {
           refreshControl={
             <RefreshControl
               refreshing={isRefetching}
-              onRefresh={refetch}
+              onRefresh={() => void refetch()}
               tintColor={colors.primaryContainer}
               colors={[colors.primaryContainer]}
             />
@@ -300,7 +300,7 @@ export function UpcomingMatchesScreen({ navigation }: Props) {
                   />
                 )}
               </Card>
-            ) : null
+            ) : undefined
           }
         />
       )}

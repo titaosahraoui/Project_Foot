@@ -181,3 +181,17 @@ API health: `GET http://localhost:4000/health` (reports DB + Redis connectivity)
 - Never use a different layout, even if it is shorter.
 - If a request does not fit these rules, ask before breaking them.
 - When finishing, list every file created or moved with its full path.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in GitHub Issues (titaosahraoui/Project_Foot) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
