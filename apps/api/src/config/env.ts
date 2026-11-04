@@ -112,7 +112,23 @@ const envSchema = z.object({
     .transform((v) => v === "true"),
 });
 
-export const env = envSchema.parse(process.env);
+// Unit tests import modules that transitively load this file but never touch
+// the database or Redis. Under NODE_ENV=test (set by vitest), fill in inert
+// placeholders for the connection settings that have no default so tests run
+// without a .env (e.g. in CI). Real values, when present, always win.
+const TEST_PLACEHOLDERS: Record<string, string> = {
+  DATABASE_URL: "postgresql://test:test@localhost:5432/footconnect_test",
+  DIRECT_URL: "postgresql://test:test@localhost:5432/footconnect_test",
+  UPSTASH_REDIS_REST_TOKEN: "test-token",
+  REDIS_URL: "redis://localhost:6379",
+};
+
+const rawEnv: NodeJS.ProcessEnv =
+  process.env.NODE_ENV === "test"
+    ? { ...TEST_PLACEHOLDERS, ...process.env }
+    : process.env;
+
+export const env = envSchema.parse(rawEnv);
 process.env.DATABASE_URL = env.DATABASE_URL;
 process.env.DIRECT_URL = env.DIRECT_URL;
 process.env.SUPABASE_URL = env.SUPABASE_URL;

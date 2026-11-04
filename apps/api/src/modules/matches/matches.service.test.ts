@@ -784,6 +784,9 @@ describe("findMatchesForViewer single query list projection (M09-T05 unit)", () 
     const findMatchesSpy = vi
       .spyOn(repo, "findMatchesForViewer")
       .mockResolvedValueOnce(mockMatchesWithDetail as any);
+    vi.spyOn(repo, "countMatchesForViewer").mockResolvedValueOnce(
+      mockMatchesWithDetail.length,
+    );
 
     const result = await matchesService.getMyMatches("cap-1", { state: "upcoming", page: 1, pageSize: 10 });
 
