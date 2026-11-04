@@ -62,3 +62,23 @@ pitchesRouter.post(
   requireRole("PITCH_OWNER", "ADMIN"),
   asyncHandler(c.createPitchSlotsHandler),
 );
+
+// Game Options: Pitch Owner only (admins are not owners), and only for their own Pitch (checked in the service).
+pitchesRouter.get(
+  "/:id/game-options",
+  requireAuth,
+  requireRole("PITCH_OWNER"),
+  asyncHandler(c.listGameOptionsHandler),
+);
+pitchesRouter.post(
+  "/:id/game-options",
+  requireAuth,
+  requireRole("PITCH_OWNER"),
+  asyncHandler(c.createGameOptionHandler),
+);
+pitchesRouter.patch(
+  "/:id/game-options/:optionId",
+  requireAuth,
+  requireRole("PITCH_OWNER"),
+  asyncHandler(c.updateGameOptionHandler),
+);

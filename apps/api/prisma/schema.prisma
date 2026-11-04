@@ -134,8 +134,30 @@ model Pitch {
   availabilityRules PitchAvailabilityRule[]
   blocks            PitchBlock[]
   bookings          Booking[]
+  gameOptions       GameOption[]
 
   @@map("pitches")
+}
+
+/// A bookable offer on a Pitch: a Format, a Duration and a fixed Price.
+/// Options are never hard-deleted; `isActive` switches them off.
+/// Database-level rules (see migration 20261104120000_add_game_options):
+/// - at most one active row per (pitchId, format, durationMinutes) — a partial unique index Prisma cannot express;
+/// - durationMinutes is a multiple of 30 between 30 and 180 (CHECK constraint).
+model GameOption {
+  id               String   @id @default(uuid())
+  pitchId          String
+  pitch            Pitch    @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  format           PitchSize
+  durationMinutes  Int
+  priceAmountMinor Int
+  currency         String   @default("DZD")
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([pitchId])
+  @@map("game_options")
 }
 
 model PitchAvailabilityRule {

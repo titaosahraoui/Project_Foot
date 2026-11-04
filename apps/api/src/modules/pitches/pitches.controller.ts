@@ -1,11 +1,13 @@
 import type { Request, Response } from "express";
 import {
   availableSlotQuerySchema,
+  createGameOptionSchema,
   createPitchBlockSchema,
   createPitchSchema,
   createPitchSlotSchema,
   pitchQuerySchema,
   setPitchAvailabilityRulesSchema,
+  updateGameOptionSchema,
   updatePitchSchema,
 } from "@footconnect/shared";
 import { z } from "zod";
@@ -80,4 +82,21 @@ export async function createPitchSlotsHandler(req: Request, res: Response): Prom
   const { slots } = slotsSchema.parse(req.body);
   const updatedSlots = await service.createPitchSlots(req.userId!, req.params.id!, slots);
   res.status(201).json(updatedSlots);
+}
+
+export async function listGameOptionsHandler(req: Request, res: Response): Promise<void> {
+  const options = await service.listGameOptions(req.userId!, req.params.id!);
+  res.json(options);
+}
+
+export async function createGameOptionHandler(req: Request, res: Response): Promise<void> {
+  const input = createGameOptionSchema.parse(req.body);
+  const option = await service.createGameOption(req.userId!, req.params.id!, input);
+  res.status(201).json(option);
+}
+
+export async function updateGameOptionHandler(req: Request, res: Response): Promise<void> {
+  const input = updateGameOptionSchema.parse(req.body);
+  const option = await service.updateGameOption(req.userId!, req.params.id!, req.params.optionId!, input);
+  res.json(option);
 }

@@ -12,6 +12,7 @@ import type {
   ConfirmBookingInput,
   CreateBookingInput,
   CreateMatchChallengeInput,
+  CreateGameOptionInput,
   CreatePitchBlockInput,
   CreatePitchInput,
   CreateTeamAvailabilityInput,
@@ -34,6 +35,7 @@ import type {
   PaginatedMatches,
   PaginatedRecommendations,
   PaginationQuery,
+  GameOption,
   Pitch,
   PitchAvailabilityRule,
   PitchBlock,
@@ -53,6 +55,7 @@ import type {
   TeamLineup,
   TeamReliabilitySummary,
   TransferCaptainInput,
+  UpdateGameOptionInput,
   UpdatePitchInput,
   UpdateProfileInput,
   UpdateTeamAvailabilityInput,
@@ -142,6 +145,13 @@ export interface ApiClient {
   createPitchBlock(pitchId: string, input: CreatePitchBlockInput): Promise<PitchBlock>;
   cancelPitchBlock(pitchId: string, blockId: string): Promise<void>;
   getAvailableSlots(pitchId: string, query: AvailableSlotQuery): Promise<AvailableSlot[]>;
+  getPitchGameOptions(pitchId: string): Promise<GameOption[]>;
+  createPitchGameOption(pitchId: string, input: CreateGameOptionInput): Promise<GameOption>;
+  updatePitchGameOption(
+    pitchId: string,
+    optionId: string,
+    input: UpdateGameOptionInput,
+  ): Promise<GameOption>;
 
   // Matchmaking
   createAvailability(input: CreateTeamAvailabilityInput): Promise<TeamAvailability>;
@@ -378,6 +388,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     createPitch: (input) => post<PitchDetail>("/api/v1/pitches", input),
     updatePitch: (id, input) =>
       request<PitchDetail>(`/api/v1/pitches/${id}`, {
+        method: "PATCH",
+        body: json(input),
+      }),
+    getPitchGameOptions: (pitchId) =>
+      request<GameOption[]>(`/api/v1/pitches/${pitchId}/game-options`),
+    createPitchGameOption: (pitchId, input) =>
+      post<GameOption>(`/api/v1/pitches/${pitchId}/game-options`, input),
+    updatePitchGameOption: (pitchId, optionId, input) =>
+      request<GameOption>(`/api/v1/pitches/${pitchId}/game-options/${optionId}`, {
         method: "PATCH",
         body: json(input),
       }),
