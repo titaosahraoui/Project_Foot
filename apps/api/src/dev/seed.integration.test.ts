@@ -67,6 +67,8 @@ describe("deterministic Algiers pilot seed (M14-T01 integration)", () => {
     );
     expect(() => assertSeedAllowed("development")).not.toThrow();
     expect(() => assertSeedAllowed("test")).not.toThrow();
+    expect(() => assertSeedAllowed(undefined)).toThrow();
+    expect(() => assertSeedAllowed("staging")).toThrow();
   });
 
   it(

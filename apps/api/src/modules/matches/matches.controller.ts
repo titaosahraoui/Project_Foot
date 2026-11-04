@@ -113,7 +113,7 @@ export async function getMatchResultStatusHandler(
   const matchId = req.params.id!;
   const actorId = req.userId ?? null;
 
-  const result = await service.getMatchResultViewerState(actorId, matchId);
+  const result = await service.getMatchResultViewerState(actorId, matchId, undefined, req.userRoles ?? []);
   res.json(result);
 }
 

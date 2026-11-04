@@ -29,7 +29,7 @@ export interface LifecycleJobData {
 
 // ---------------------------------------------------------------------------
 // Deterministic Job IDs
-// Format: <name>:<resourceId>:<deadlineIso>
+// Format: <name>.<base64url(resourceId)>.<base64url(deadlineIso)>
 // ---------------------------------------------------------------------------
 
 export function buildLifecycleJobId(
@@ -38,7 +38,7 @@ export function buildLifecycleJobId(
   deadline: string | Date,
 ): string {
   const deadlineIso = typeof deadline === "string" ? deadline : deadline.toISOString();
-  return `${jobName}:${resourceId}:${deadlineIso}`;
+  return `${jobName}.${Buffer.from(resourceId).toString("base64url")}.${Buffer.from(deadlineIso).toString("base64url")}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -94,7 +94,7 @@ let lifecycleQueue: Queue<LifecycleJobData> | null = null;
 export function getLifecycleQueue(): Queue<LifecycleJobData> {
   if (!lifecycleQueue) {
     lifecycleQueue = new Queue<LifecycleJobData>(LIFECYCLE_QUEUE_NAME, {
-      connection: parseRedisConnection(),
+      connection: { ...parseRedisConnection(), maxRetriesPerRequest: 1, enableOfflineQueue: false },
       defaultJobOptions: LIFECYCLE_JOB_DEFAULTS,
     });
   }
@@ -152,9 +152,15 @@ export async function tryEnqueueLifecycleJob(
   queue?: Queue<LifecycleJobData>,
   now?: Date,
 ): Promise<Job<LifecycleJobData> | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await enqueueLifecycleJob(jobName, resourceId, deadline, payload, queue, now);
+    return await Promise.race([
+      enqueueLifecycleJob(jobName, resourceId, deadline, payload, queue, now),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), 2000); }),
+    ]);
   } catch {
     return null;
+  } finally {
+    if (timer) clearTimeout(timer);
   }
 }
