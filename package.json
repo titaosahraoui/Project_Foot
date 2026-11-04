@@ -14,9 +14,7 @@
     "gate:client": "pnpm --filter @footconnect/web build && pnpm --filter @footconnect/mobile typecheck",
     "gate:m13": "pnpm --filter @footconnect/api test:integration && pnpm --filter @footconnect/web build && pnpm --filter @footconnect/mobile typecheck && pnpm typecheck && pnpm lint && pnpm test",
     "test": "turbo run test",
-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
-    "docker:up": "docker compose --env-file .env -f infra/docker-compose.yml up -d",
-    "docker:down": "docker compose --env-file .env -f infra/docker-compose.yml down"
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
   },
   "devDependencies": {
     "@eslint/js": "^9.17.0",

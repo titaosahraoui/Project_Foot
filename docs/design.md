@@ -1,0 +1,338 @@
+# FootConnect Product Design
+
+**Status:** Living design. The core loop is built; sections marked _(spec #n)_ are in progress.
+**Pilot market:** Algiers, Algeria
+**Vocabulary:** [`GLOSSARY.md`](../GLOSSARY.md) · **Decisions:** [`adr/`](adr/) · **System shape:** [`architecture.md`](architecture.md)
+
+## Purpose
+
+FootConnect is competitive amateur football infrastructure, not a general football social network. It helps local Teams repeatedly complete this loop:
+
+> Create a Team → publish availability → find a suitable opponent → agree to play → book a Pitch → play → verify the result → update Elo and reliability → play again.
+
+Pitch Owners take part in a connected business loop:
+
+> List a Pitch with Game Options → receive Booking requests → host the match → report outcomes and the score → build reliable demand → receive more Bookings.
+
+FootConnect succeeds when real Teams in Algiers can complete both loops without off-platform coordination for any step except payment.
+
+## Goals
+
+- Captains can create and manage a recognizable competitive Team.
+- Teams can publish when, where and in which Format they want to play.
+- FootConnect recommends eligible local opponents with simple, explainable ranking.
+- Captains agree to play before any pitch inventory is involved.
+- The Organizer books an exact Slot after acceptance, at a fixed price the Pitch Owner set.
+- Pitch inventory is protected against overlapping Bookings.
+- Pitch Owners get objective information about each Team's booking reliability.
+- Match scores are verified through both Captains and the Pitch Owner.
+- Team Elo and records update exactly once per verified match.
+- Each app serves one audience, with complete and recoverable lifecycle experiences.
+
+## Non-goals
+
+- Social feed, follows, posts, comments, reactions and general-purpose chat
+- Online payments, deposits, commissions or Stripe integration
+- Individual Elo or inferred player skill
+- Goals, assists, cards, Player of the Match or other player performance claims
+- Sportsmanship stars, written reviews or subjective reputation
+- Automatic opponent assignment
+- Tournaments, leagues, seasons or seasonal card tiers
+- Dynamic pitch pricing
+- Owner employees, staff permissions, invoices or advanced CRM
+- Self-service Pitch Owner sign-up or emailed invite links
+- Multi-city launch optimization
+- Full Arabic or French localization during the pilot
+
+## Pilot Constraints and Defaults
+
+- The pilot market is Algiers. Distance is shown in kilometres.
+- Prices use DZD. Money is stored as an integer minor-unit amount with an explicit currency code.
+- Timestamps are stored in UTC and shown in `Africa/Algiers`.
+- New Teams start at 1000 Elo. A Team with no verified match shows **Unranked**.
+- The default opponent search radius is 10 km. The default preferred Elo tolerance is ±150.
+- Formats are 5v5, 7v7 and 11v11.
+- Game Option Durations run from 30 to 180 minutes in 30-minute steps. _(spec #11)_
+- Operating Hours and Slots start on the half-hour. _(spec #11)_
+- A Pitch's Buffer defaults to 0 minutes and its Lead Time to 2 hours. _(spec #11)_
+- Availability must begin at least six hours in the future.
+- A challenge response is due at the earlier of 24 hours after creation or four hours before the proposed window starts.
+- The Organizer must request a Booking by the earlier of 24 hours after acceptance or two hours before the proposed window starts.
+- A Pitch Owner must respond to a Booking request by the earlier of 12 hours after creation or one hour before the requested start.
+- Score submissions are due 48 hours after the scheduled match ends.
+- A cancellation within six hours of the scheduled start is late.
+- Product thresholds are named domain configuration values, so operators can adjust them without changing lifecycle code.
+
+## Roles and Authority
+
+Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](adr/0002-single-role-accounts-admin-provisioned-owners.md)). Each app serves one audience. The API rejects a sign-in from the wrong app with a specific error code. _(spec #10)_
+
+### Player (mobile app)
+
+- Registers openly on mobile. Registration always creates a Player.
+- Manages their profile and player card, joins Teams and appears in lineups.
+- Can't challenge, book, submit Team scores or manage Team availability unless they're the Team's active Captain.
+
+### Captain (a position on a Team, not a Role)
+
+- Manages the roster, formation, starting lineup and Team availability.
+- Sends and responds to challenges. Sending a challenge makes them the **Organizer** for that match.
+- Submits the Team's independent score and responds to booking-outcome disputes.
+- A Team has one active Captain. The Captain must transfer captaincy before leaving.
+
+### Pitch Owner (web dashboard)
+
+- Created only by an Admin, with a one-time temporary password that must be changed at first sign-in.
+- Manages only their own Pitches: Game Options, Operating Hours, Closures, Buffer and Lead Time.
+- Confirms or declines Booking requests, and can cancel a confirmed Booking with a reason. An owner cancellation never counts against either Team.
+- Marks payment as _Paid at venue_ or _Waived_, and can undo the mark.
+- Reports each Team's booking outcome and submits an independent match score.
+- Can't alter Captain submissions or change Elo directly.
+
+### Admin (web dashboard)
+
+- Creates Pitch Owners and issues new temporary passwords. Issuing one signs the owner out everywhere.
+- Resolves disputed booking outcomes and match results, always with a resolution reason.
+- Can't silently rewrite original submissions or reports. Every admin action is audited.
+- Staff create the first Admin with a command-line bootstrap script that is safe to re-run.
+
+## Core Domain Model
+
+### Team and identity
+
+- `Team`: identity, logo, home location, preferred Formats and active Captain.
+- `TeamMembership`: active or historical membership and Team role.
+- `Invitation`: a pending invitation for a Player to join a Team.
+- `TeamLineup`: formation and ordered player positions for the Team.
+- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match.
+
+Player cards show profile information, verified appearances and the Team's competitive record. They never show unverified goals, assists, Player of the Match or individual Elo.
+
+### Matchmaking
+
+- `TeamAvailability`: Team, creator, time window, Format, origin, radius, preferred Elo tolerance, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
+- `MatchChallenge`: challenger, challenged Team, both availability records, Organizer, snapshotted agreed conditions, response deadline, booking deadline and status (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`).
+
+Acceptance means the Teams agreed to play within the stored conditions. It doesn't reserve a Pitch or create a match.
+
+### Pitch inventory ([ADR 0001](adr/0001-fixed-price-game-options.md))
+
+- `Pitch`: owner, location, surface, amenities, active state, Buffer and Lead Time.
+- `GameOption`: a Format, a Duration and a fixed Price, for example `5v5 · 60 min · 4 000 DZD`. Options are deactivated, never deleted. Two active options on one Pitch can't share the same Format and Duration. To change the Format or Duration, deactivate the option and create a new one.
+- **Supported Formats** are exactly the Formats of a Pitch's active Game Options. Players only see Pitches with at least one active Game Option.
+- **Operating Hours** (`PitchAvailabilityRule`): weekly recurring local-time windows.
+- **Closure** (`PitchBlock`): a specific window when the Pitch is out of service.
+- **Slot:** derived, never stored. A Slot is a window for one Game Option. It starts on the half-hour, sits inside Operating Hours and after the Lead Time, and overlaps no Closure and no Blocking Booking plus its Buffer.
+
+The hourly price per Pitch is being replaced by Game Options. Each existing hourly rate migrates into a 60-minute Game Option at the Pitch's current size. _(spec #11)_
+
+### Booking
+
+- `Booking`: exact UTC start/end, Pitch, chosen Game Option with a snapshot of its Format, Duration and Price, Organizer, Team, challenge, status and owner response deadline. Later edits to the Game Option never change an existing Booking.
+- Booking states: `PENDING_OWNER_CONFIRMATION`, `CONFIRMED`, `DECLINED`, `CANCELLED_BY_TEAM`, `CANCELLED_BY_OWNER`, `EXPIRED`. Pending and confirmed Bookings are **Blocking Bookings**.
+- Offline payment states: `UNPAID`, `PAID_AT_VENUE`, `WAIVED`. FootConnect never moves money.
+- `BookingOutcomeReport`, `BookingTeamOutcome` and `BookingOutcomeDispute`: the owner's report, one outcome per Team, the Captain's response and any admin resolution.
+- `TeamReliability`: a projection derived from Bookings, used for discovery and display.
+
+### Match and result
+
+- `Match`: Teams, confirmed Booking, scheduled window, designated Captain snapshots and state (`SCHEDULED`, `AWAITING_RESULTS`, `CONSENSUS_PENDING`, `VERIFIED`, `DISPUTED`, `CANCELLED`, `NO_SHOW`).
+- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner.
+- `MatchResult`: the verified or admin-resolved score and how it was verified.
+- `MatchResultDispute`: disputing party, reason, state and admin resolution.
+
+### Ratings
+
+- `TeamRating`: current Elo, matches played, wins, draws and losses.
+- `RatingHistory`: one row per participating Team per verified match, with the rating before, expected score, actual score, change and rating after. A unique match-and-Team constraint prevents applying a rating twice.
+
+## Opponent Recommendation
+
+Recommendation only assists. FootConnect never forces two Teams into a match.
+
+An opponent is eligible when:
+
+- It's a different Team.
+- Both Teams are active and have an active Captain.
+- Their open availability windows overlap.
+- Their Formats match.
+- The distance is within both Teams' accepted radius.
+- Neither Team is already committed through the same availability window.
+
+Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × elo + 0.35 × distance))`.
+
+- `elo = 1 − min(eloDiff / mutualTolerance, 1)`
+- `distance = 1 − min(km / mutualRadius, 1)`
+
+Format and availability are hard eligibility rules, not score padding. Each result explains the Elo difference, distance, Format, time overlap and the opponent's reliability label.
+
+## Matchmaking and Booking Lifecycle
+
+1. A Captain publishes Team availability.
+2. FootConnect returns eligible recommended opponents.
+3. The Captain sends a challenge that references the agreed play conditions.
+4. The other Captain accepts, declines or lets it expire.
+5. On acceptance, the challenging Captain becomes the Organizer.
+6. The Organizer books in three steps: _(spec #13)_
+   1. **Pitch:** Pitches within the agreed area that offer the challenge's Format, each showing its "from" price.
+   2. **Game Option:** that Pitch's options in the agreed Format. This step is skipped when only one option exists.
+   3. **Slot:** Slots for that option inside the challenge's agreed window, grouped by day.
+7. A confirmation screen shows the Pitch, Format, Duration, Slot and Price, all from the server. Sending is idempotent.
+8. Booking creation rechecks every constraint and conflict inside a transaction. A pending Booking is a real request that blocks its window, not a pre-checkout hold.
+9. The Pitch Owner confirms or declines before the response deadline.
+10. Confirmation atomically creates one scheduled match and its participant snapshots.
+11. After a decline, expiry or owner cancellation, the Organizer gets a one-tap **Book again** that keeps the challenge's Format and window, until the booking deadline passes.
+12. If the booking deadline passes first, no match is created and the challenge can no longer be booked.
+
+When a Slot is taken mid-flow, the app refreshes the Slots and keeps the chosen option. When the option is deactivated, it returns to the options list. When the Pitch no longer fits, it returns to the Pitch list. The opposing Captain sees the same Booking status, without the actions.
+
+PostgreSQL enforces non-overlapping Blocking Booking ranges (including Buffer) per Pitch. Application checks give friendly errors and alternatives, but the database constraint is the final concurrency guard.
+
+## Booking Outcome and Reliability
+
+Within 24 hours after the scheduled end, the Pitch Owner reports an outcome for each Team:
+
+- `COMPLETED`
+- `NO_SHOW`
+- `LATE_CANCELLATION`
+- `EXCLUDED_OWNER_CANCELLATION`
+
+If the owner cancelled, both Teams receive `EXCLUDED_OWNER_CANCELLATION`. Otherwise each Team is assessed on its own: a Team that turned up gets `COMPLETED` even when its opponent didn't.
+
+Each Team outcome stays pending for a 24-hour Captain response window. The Captain can accept the outcome or dispute it with a reason. An undisputed outcome finalizes when the window ends. A disputed outcome doesn't affect reliability until an Admin resolves it.
+
+Reliability counts only resolved, Team-caused outcomes:
+
+- A completed Booking earns 1 point.
+- A late cancellation earns 0.25 points.
+- A no-show earns 0 points.
+- Owner cancellations are excluded.
+- Reliability % = earned points ÷ resolved Team-responsible Bookings × 100.
+- With fewer than three such Bookings the Team shows `NEW`. The completed, late-cancellation and no-show counts always appear beside the label.
+
+Reliability and Elo answer different questions. Reliability says whether a Team honours Bookings; Elo says how it plays.
+
+## Three-party Result Consensus
+
+Both designated Captains and the Pitch Owner independently submit the final home and away score. A party can't see other submissions until they've submitted or the window has closed. Each party submits once; corrections go through an audited admin workflow.
+
+1. Three identical submissions verify immediately as `UNANIMOUS`.
+2. Two identical and one different submission create `MAJORITY_PENDING`, with a 24-hour dispute window for the dissenting party. Without a dispute, the result verifies as `MAJORITY`.
+3. Three different submissions are `DISPUTED` immediately.
+4. If the owner misses the deadline but both Captains agree, the result verifies as `CAPTAINS_AGREED`.
+5. If one party is missing and the two submitted scores agree, the system waits for the deadline and then opens the same 24-hour provisional-majority window.
+6. Fewer than two agreeing submissions at the deadline go to admin review.
+
+A result verifies only after both Team outcomes resolve as `COMPLETED`. Any other outcome turns score consensus into an admin dispute, so Elo never moves for a match the reliability workflow says wasn't played. Admin resolution records the chosen score, reason, resolver and time, and never deletes original submissions.
+
+## Elo
+
+- Initial rating 1000, K-factor 32.
+- Expected score: `1 / (1 + 10 ^ ((opponentRating − teamRating) / 400))`.
+- Actual score: 1 for a win, 0.5 for a draw, 0 for a loss.
+- Change: `round(K × (actual − expected))`.
+
+Both changes are calculated from the pre-match ratings and applied in one transaction. They sum to zero, with any rounding correction applied symmetrically. Reprocessing the same result returns the existing history unchanged. Only verified results move Elo, records, history and leaderboards.
+
+## Product Experiences
+
+### Player mobile app
+
+Tabs: **Home, Teams, Play, Notifications, Profile.**
+
+- **Home:** active Team, real Elo or Unranked, Algiers leaderboard position, reliability, next match, pending actions and recommended opponents. It never shows a rating gain that didn't happen.
+- **Teams:** Team list and Team detail, with the most important information first (name, rating, reliability, next match), Captain-first roster, grouped Captain-only actions, and lineup and formation editor. _(restyle: spec #14)_
+- **Play:** publish availability, review recommendations, manage challenges, book after acceptance, follow Booking status. Pitches show their Game Options and Supported Formats.
+- **Notifications:** challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.
+- **Profile:** identity, player card and a prompt for missing fields, explaining that location is needed for matchmaking. _(restyle: spec #14)_
+- **Leaderboard:** ranked Teams by Format, with the viewer's Team highlighted and Unranked Teams explained. _(design: spec #14)_
+
+The mobile app shares the dashboard's **Stadium-at-Night** visual language. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.
+
+### Pitch Owner web dashboard _(spec #12)_
+
+The dashboard is organised around the owner's day. There's no public sign-up, and the sign-in page explains how to get an account.
+
+1. **Today** (home): one timeline of today's Bookings across all the owner's Pitches. A "needs action" strip at the top lists pending requests with time left, outcomes to report and scores to submit.
+2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability.
+3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, and pending and confirmed Bookings.
+4. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
+5. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
+
+Every Booking opens into one shared detail view. That view holds every action: confirm or decline, payment marking, owner cancellation, outcome report and score submission.
+
+## Notifications and Deadlines
+
+Domain state stays in PostgreSQL. BullMQ delivers expiries, deadlines, reminders and notifications. Every job re-reads current state and is safe to retry. A lost or delayed notification never changes a lifecycle outcome.
+
+Events include:
+
+- Challenge received, accepted, declined, cancelled and expired
+- Booking deadline approaching
+- Booking requested, confirmed, declined, cancelled and expired
+- Match reminder
+- Outcome reported, accepted, disputed and resolved
+- Score requested and deadline approaching
+- Majority awaiting dispute
+- Result disputed and resolved
+- Elo updated
+
+## Error Handling and Recovery
+
+- Validation failures return field-level errors from the shared Zod contracts.
+- Authorization failures distinguish unauthenticated, wrong Role, wrong app and wrong resource owner.
+- Stale lifecycle commands return the current state instead of applying an invalid transition.
+- Slot conflicts return a conflict response with refreshed alternatives.
+- Idempotent retries return the earlier result.
+- Failed jobs retry with bounded backoff and keep a dead-letter record.
+- A failed cross-module transaction rolls back everything.
+- Every action screen offers a recoverable state with retry or refresh.
+
+## Security, Privacy and Audit
+
+- Captains act only for Teams they currently captain. Pitch Owners act only on their own Pitches, Bookings and matches.
+- Admin endpoints require the Admin Role and a human-readable reason.
+- Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
+- Score submissions stay hidden until the viewer submits or the window closes.
+- Discovery exposes an approximate area and the calculated distance, never another user's coordinates.
+- Rate limits protect authentication, challenges, Booking requests, score submissions and disputes.
+- The audit trail covers:
+  - Role changes and owner provisioning
+  - Captain transfers
+  - Booking outcomes
+  - Result submissions and resolutions
+  - Rating application
+  - Reliability changes
+
+## Testing Expectations
+
+- **Unit:** recommendation eligibility and score, transition tables, Slot derivation (half-hour grid, Buffer, Lead Time, Closures), late-cancellation classification, reliability and `NEW`, consensus cases, Elo (win, draw, upset, rounding, idempotency).
+- **Integration (real PostgreSQL):**
+  - Authorization and ownership on every mutation
+  - Wrong-app sign-in
+  - Concurrent overlapping Bookings
+  - Atomic Booking confirmation and match creation
+  - Atomic outcome and reliability update
+  - Atomic result and two-Team rating update
+  - Uniqueness of submissions and rating history
+  - Job retries against records that already transitioned
+- **End to end:**
+  - The full loop from Team creation to a verified result and an Elo update
+  - A Slot conflict followed by an alternative
+  - An owner decline followed by Book again
+  - A no-show dispute resolved by an Admin
+  - A majority score with a dispute
+  - A missing owner score with matching Captain scores
+
+## Pilot Acceptance
+
+FootConnect is ready for the Algiers pilot when automated evidence shows each of the following:
+
+- A Captain can create a Team with a valid roster and lineup.
+- Two eligible Teams can discover each other through overlapping availability and agree to play without reserving a Pitch early.
+- The Organizer can book a fixed-price Game Option Slot and get a conflict-free, owner-confirmed Booking.
+- An Admin can provision a Pitch Owner who can then list a bookable Pitch.
+- The owner can record outcomes and payment and submit the score. Both Captains can submit hidden scores.
+- Consensus or an audited admin decision produces one verified result, and one atomic, idempotent operation updates both Teams' Elo.
+- Reliability reflects only resolved Team-responsible outcomes.
+- The mobile, owner and admin surfaces expose every required action and recovery path.
