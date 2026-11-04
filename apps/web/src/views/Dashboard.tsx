@@ -226,6 +226,13 @@ export function Dashboard() {
                 <span>🏆</span>
                 <span>MATCH QUEUE</span>
               </Link>
+              <Link
+                href="/admin/pitch-owners/create"
+                className="min-h-[44px] flex items-center gap-3 px-3.5 py-2 rounded-lg text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e] font-headline text-xs font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              >
+                <span>👥</span>
+                <span>PITCH OWNERS</span>
+              </Link>
             </div>
           )}
 

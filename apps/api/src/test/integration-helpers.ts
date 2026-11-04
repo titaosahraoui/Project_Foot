@@ -95,3 +95,20 @@ export async function createTestUserWithRoles(
 export async function disconnectTestDependencies(): Promise<void> {
   await prisma.$disconnect();
 }
+
+/**
+ * The body the dashboard's "Create New Pitch" form sends (apps/web/src/app/pitches/new/page.tsx).
+ * Keeping it verbatim is what makes the create-pitch checks a test of the form and the shared schema agreeing.
+ */
+export const dashboardCreatePitchBody = {
+  name: "Arena Hub",
+  address: "Route de Chéraga",
+  city: "Algiers",
+  lat: 36.7538,
+  lng: 3.0588,
+  surface: "ARTIFICIAL_TURF",
+  format: "SEVEN_A_SIDE",
+  hourlyRate: { amountMinor: 400000, currency: "DZD" },
+  amenities: ["SHOWERS", "LIGHTING", "PARKING"],
+  photos: [],
+};

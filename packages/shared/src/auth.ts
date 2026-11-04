@@ -7,9 +7,14 @@ import {
   userRoleSchema,
 } from "./user";
 
+/** The password rules every account is held to, at registration and whenever it is changed. */
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 100;
+export const passwordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
+
 export const registerSchema = z.object({
   email: z.string().email(),
-  password: z.string().min(8).max(100),
+  password: passwordSchema,
   displayName: displayNameSchema,
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
@@ -56,6 +61,8 @@ export const authUserSchema = z
     email: z.string().email(),
     displayName: displayNameSchema,
     roles: z.array(userRoleSchema),
+    /** True while the account must replace its temporary password before anything else works. */
+    mustChangePassword: z.boolean(),
     skillLevel: skillLevelSchema.nullable(),
     position: playerPositionSchema.nullable(),
     lat: z.number().min(-90).max(90).nullable(),

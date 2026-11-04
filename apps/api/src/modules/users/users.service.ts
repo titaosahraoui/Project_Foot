@@ -1,7 +1,9 @@
 import type { User } from "@prisma/client";
 import {
   authUserSchema,
+  pitchOwnerAccountSchema,
   type AuthUser,
+  type PitchOwnerAccount,
   type UpdateProfileInput,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
@@ -14,6 +16,7 @@ export function toAuthUser(u: User): AuthUser {
     email: u.email,
     displayName: u.displayName,
     roles: u.roles,
+    mustChangePassword: u.mustChangePassword,
     skillLevel: u.skillLevel,
     position: u.position,
     lat: u.lat,
@@ -21,6 +24,17 @@ export function toAuthUser(u: User): AuthUser {
     bio: u.bio,
     avatarUrl: u.avatarUrl,
     createdAt: u.createdAt.toISOString(),
+  });
+}
+
+/** Admin view of a Pitch Owner account. Never carries the password or its hash. */
+export function toPitchOwnerAccount(u: User): PitchOwnerAccount {
+  return pitchOwnerAccountSchema.parse({
+    id: u.id,
+    email: u.email,
+    displayName: u.displayName,
+    createdAt: u.createdAt.toISOString(),
+    mustChangePassword: u.mustChangePassword,
   });
 }
 

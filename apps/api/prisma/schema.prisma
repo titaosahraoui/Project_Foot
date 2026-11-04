@@ -33,19 +33,21 @@ enum PlayerPosition {
 }
 
 model User {
-  id           String          @id @default(uuid())
-  email        String          @unique
-  passwordHash String
-  displayName  String
-  roles        UserRole[]      @default([PLAYER])
-  skillLevel   SkillLevel?
-  position     PlayerPosition?
-  lat          Float?
-  lng          Float?
-  bio          String?
-  avatarUrl    String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
+  id                 String          @id @default(uuid())
+  email              String          @unique
+  passwordHash       String
+  displayName        String
+  roles              UserRole[]      @default([PLAYER])
+  /// Set on temporary passwords. While true, the API refuses everything except changing the password, signing out and reading one's own account.
+  mustChangePassword Boolean         @default(false)
+  skillLevel         SkillLevel?
+  position           PlayerPosition?
+  lat                Float?
+  lng                Float?
+  bio                String?
+  avatarUrl          String?
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
 
   teamMemberships             TeamMembership[]
   invitationsReceived         Invitation[]             @relation("invitee")

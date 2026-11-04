@@ -11,3 +11,5 @@ export * from "./registration-error";
 export * from "./match";
 export * from "./rating";
 export * from "./notification";
+export * from "./dtos/auth/change-password.dto";
+export * from "./dtos/admin/pitch-owners/create-pitch-owner.dto";

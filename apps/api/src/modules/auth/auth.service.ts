@@ -2,7 +2,11 @@ import { randomUUID } from "node:crypto";
 import { Prisma, type User } from "@prisma/client";
 import type {
   AuthResponse,
+  AuthUser,
+  ChangePasswordDto,
   ClientSurface,
+  CreatePitchOwnerDto,
+  CreatePitchOwnerResponse,
   LoginRequest,
   RegisterRequest,
   UserRole,
@@ -14,9 +18,13 @@ import {
   verifyRefreshToken,
   type RefreshTokenPayload,
 } from "../../lib/jwt";
-import { hashPassword, verifyPassword } from "../../lib/password";
+import {
+  generateTemporaryPassword,
+  hashPassword,
+  verifyPassword,
+} from "../../lib/password";
 import { HttpError } from "../../middleware/error-handler";
-import { toAuthUser } from "../users/users.service";
+import { toAuthUser, toPitchOwnerAccount } from "../users/users.service";
 import * as repo from "./auth.repository";
 
 const refreshTtlSeconds = () => env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60;
@@ -25,7 +33,7 @@ const refreshExpiresAt = () =>
 
 function createTokenPair(user: User, jti: string) {
   return {
-    accessToken: signAccessToken({ userId: user.id, roles: user.roles }),
+    accessToken: signAccessToken({ userId: user.id, roles: user.roles, sessionId: jti }),
     refreshToken: signRefreshToken(user.id, jti),
   };
 }
@@ -43,6 +51,11 @@ async function issueTokens(
     expiresAt: refreshExpiresAt(),
   });
   return createTokenPair(user, jti);
+}
+
+/** Postgres refused the row because the email is already stored (the unique index on users.email). */
+function isEmailTakenError(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
 export async function register(input: RegisterRequest): Promise<AuthResponse> {
@@ -65,17 +78,39 @@ export async function register(input: RegisterRequest): Promise<AuthResponse> {
       session: { jti, surface: input.surface, expiresAt: refreshExpiresAt() },
     });
   } catch (error) {
-    if (
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2002"
-    ) {
-      throw new HttpError(409, "Email already registered");
-    }
+    if (isEmailTakenError(error)) throw new HttpError(409, "Email already registered");
     throw error;
   }
 
   const tokens = createTokenPair(user, jti);
   return { user: toAuthUser(user), ...tokens };
+}
+
+/**
+ * Create a Pitch Owner with a generated temporary password. Only its hash is stored, and
+ * the owner must replace the password before anything else works (see changePassword).
+ */
+export async function createPitchOwnerAccount(
+  input: CreatePitchOwnerDto,
+): Promise<CreatePitchOwnerResponse> {
+  const existing = await repo.findByEmailIgnoringCase(input.email);
+  if (existing) throw new HttpError(409, "Email already registered");
+
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);
+  try {
+    const user = await repo.createUser({
+      email: input.email,
+      passwordHash,
+      displayName: input.displayName,
+      roles: ["PITCH_OWNER"],
+      mustChangePassword: true,
+    });
+    return { pitchOwner: toPitchOwnerAccount(user), temporaryPassword };
+  } catch (error) {
+    if (isEmailTakenError(error)) throw new HttpError(409, "Email already registered");
+    throw error;
+  }
 }
 
 const ROLES_ALLOWED_ON_SURFACE: Readonly<Record<ClientSurface, readonly UserRole[]>> = {
@@ -153,6 +188,54 @@ export async function refresh(
 
   const tokens = createTokenPair(user, replacementJti);
   return { user: toAuthUser(user), ...tokens };
+}
+
+/**
+ * Replace the account's password. The current password must be given, and every other session of
+ * the account is signed out; the session the change is made from stays signed in. Tokens minted
+ * before sessions carried an id have none to keep, so all of the account's sessions end.
+ */
+export async function changePassword(
+  userId: string,
+  currentSessionId: string | undefined,
+  input: ChangePasswordDto,
+): Promise<AuthUser> {
+  const user = await repo.findById(userId);
+  if (!user) throw new HttpError(401, "User no longer exists");
+
+  const ok = await verifyPassword(user.passwordHash, input.currentPassword);
+  if (!ok) throw new HttpError(400, "Current password is incorrect", "VALIDATION_ERROR");
+
+  const passwordHash = await hashPassword(input.newPassword);
+  const updated = await repo.replacePasswordAndRevokeOtherSessions({
+    userId,
+    passwordHash,
+    keepSessionId: currentSessionId,
+  });
+  return toAuthUser(updated);
+}
+
+/**
+ * What an access token may still do. A session that ended other than by rotation (signed out, a
+ * password change, a reset) grants nothing, even while its access token has not expired. Rotation
+ * records the session it replaced (replacedByJti), so the tokens of a rotated session keep working
+ * until they expire, as they always have.
+ */
+export async function accountAccessState(
+  userId: string,
+  sessionId: string | undefined,
+): Promise<{ passwordChangeRequired: boolean; sessionEnded: boolean }> {
+  // One database round-trip per request. Tokens minted by this API always carry their session id,
+  // and that session row also answers the flag question through the account it belongs to.
+  if (sessionId === undefined) {
+    const user = await repo.findPasswordFlag(userId);
+    return { passwordChangeRequired: user?.mustChangePassword ?? false, sessionEnded: false };
+  }
+
+  const session = await repo.findSessionState(userId, sessionId);
+  if (!session) return { passwordChangeRequired: false, sessionEnded: true };
+  const sessionEnded = session.revokedAt !== null && session.replacedByJti === null;
+  return { passwordChangeRequired: session.mustChangePassword, sessionEnded };
 }
 
 export async function logout(token: string | undefined): Promise<void> {
