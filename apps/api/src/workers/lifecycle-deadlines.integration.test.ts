@@ -324,17 +324,17 @@ describe("Lifecycle Deadlines Automation & Fixed-Clock Simulation (integration -
       const availJob = enqueuedJobs.find((j) => j.data.resourceId === avail.id);
       expect(availJob).toBeDefined();
       expect(availJob?.jobName).toBe("availability-expiry");
-      expect(availJob?.opts.jobId).toBe(`availability-expiry:${avail.id}:${avail.expiresAt.toISOString()}`);
+      expect(availJob?.opts.jobId).toBe(buildLifecycleJobId("availability-expiry", avail.id, avail.expiresAt.toISOString()));
 
       const chalJob = enqueuedJobs.find((j) => j.data.resourceId === challenge.id);
       expect(chalJob).toBeDefined();
       expect(chalJob?.jobName).toBe("challenge-expiry");
-      expect(chalJob?.opts.jobId).toBe(`challenge-expiry:${challenge.id}:${challenge.responseDeadline.toISOString()}`);
+      expect(chalJob?.opts.jobId).toBe(buildLifecycleJobId("challenge-expiry", challenge.id, challenge.responseDeadline.toISOString()));
 
       const bookJob = enqueuedJobs.find((j) => j.data.resourceId === booking.id);
       expect(bookJob).toBeDefined();
       expect(bookJob?.jobName).toBe("booking-expiry");
-      expect(bookJob?.opts.jobId).toBe(`booking-expiry:${booking.id}:${booking.ownerResponseDeadline.toISOString()}`);
+      expect(bookJob?.opts.jobId).toBe(buildLifecycleJobId("booking-expiry", booking.id, booking.ownerResponseDeadline.toISOString()));
     });
   });
 

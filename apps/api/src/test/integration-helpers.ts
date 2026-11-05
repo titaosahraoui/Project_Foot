@@ -1,13 +1,16 @@
 import { randomUUID } from "node:crypto";
 import type { Express } from "express";
-import request from "supertest";
 import type {
   AuthResponse,
   ClientSurface,
   RegisterInput,
   UserRole,
 } from "@footconnect/shared";
+import { signAccessToken } from "../lib/jwt";
+import { hashPassword } from "../lib/password";
 import { prisma } from "../lib/prisma";
+import { processOutbox } from "../modules/notifications/notifications.service";
+import { toAuthUser } from "../modules/users/users.service";
 
 const defaultPassword = "password123";
 
@@ -24,72 +27,60 @@ export function authHeader(token: string): { Authorization: string } {
   return { Authorization: `Bearer ${token}` };
 }
 
-export async function registerTestUser(
-  app: Express,
-  overrides: Partial<RegisterInput> = {},
-): Promise<Pick<AuthResponse, "accessToken" | "user">> {
-  const input: RegisterInput = {
-    email: uniqueEmail("user"),
-    password: defaultPassword,
-    displayName: "Test User",
-    ...overrides,
-  };
-  const response = await request(app)
-    .post("/api/v1/auth/register")
-    .send({ ...input, surface: "mobile" });
-
-  if (response.status !== 201) {
-    throw new Error(
-      `Test user registration failed with status ${response.status}`,
-    );
-  }
-
-  return response.body as Pick<AuthResponse, "accessToken" | "user">;
-}
+let defaultPasswordHash: Promise<string> | undefined;
 
 /**
- * Test-only fixture helper to create a user with specific elevated roles.
- *
- * Public registration intentionally does not allow clients to assign their own
- * roles (defaults strictly to `[PLAYER]`). In integration tests, users requiring
- * elevated roles (such as `PITCH_OWNER` or `ADMIN`) must be registered first through
- * the standard registration endpoint and then have their roles mutated directly
- * in the database fixture before re-authenticating to receive an access token that
- * reflects the elevated roles.
+ * Create an account straight in the database (with a live refresh session) and sign its access
+ * token in memory: no HTTP round trips, and argon2 runs once per file instead of once per user.
+ * The account can still sign in through /auth/login with its password. Tests of registration
+ * and login themselves call those endpoints directly.
  */
+async function insertTestUser(
+  roles: UserRole[],
+  overrides: Partial<RegisterInput>,
+): Promise<Pick<AuthResponse, "accessToken" | "user">> {
+  const password = overrides.password ?? defaultPassword;
+  const passwordHash =
+    password === defaultPassword
+      ? await (defaultPasswordHash ??= hashPassword(defaultPassword))
+      : await hashPassword(password);
+  const sessionId = randomUUID();
+  const user = await prisma.user.create({
+    data: {
+      email: overrides.email ?? uniqueEmail("user"),
+      displayName: overrides.displayName ?? "Test User",
+      passwordHash,
+      roles,
+      refreshSessions: {
+        create: {
+          jti: sessionId,
+          surface: surfaceForRoles(roles),
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      },
+    },
+  });
+  return {
+    user: toAuthUser(user),
+    accessToken: signAccessToken({ userId: user.id, roles: user.roles, sessionId }),
+  };
+}
+
+/** A Player account, as public registration would create it. */
+export async function registerTestUser(
+  _app: Express,
+  overrides: Partial<RegisterInput> = {},
+): Promise<Pick<AuthResponse, "accessToken" | "user">> {
+  return insertTestUser(["PLAYER"], overrides);
+}
+
+/** An account holding the given roles (Pitch Owner and Admin accounts are never self-registered). */
 export async function createTestUserWithRoles(
-  app: Express,
+  _app: Express,
   roles: UserRole[],
   overrides: Partial<RegisterInput> = {},
 ): Promise<Pick<AuthResponse, "accessToken" | "user">> {
-  const input: RegisterInput = {
-    email: uniqueEmail("user"),
-    password: defaultPassword,
-    displayName: "Test User",
-    ...overrides,
-  };
-  const registered = await registerTestUser(app, input);
-
-  await prisma.user.update({
-    where: { id: registered.user.id },
-    data: { roles },
-  });
-
-  const loginResponse = await request(app)
-    .post("/api/v1/auth/login")
-    .send({
-      email: input.email,
-      password: input.password,
-      surface: surfaceForRoles(roles),
-    });
-
-  if (loginResponse.status !== 200) {
-    throw new Error(
-      `Test user login after role fixture mutation failed with status ${loginResponse.status}`,
-    );
-  }
-
-  return loginResponse.body as Pick<AuthResponse, "accessToken" | "user">;
+  return insertTestUser(roles, overrides);
 }
 
 export async function disconnectTestDependencies(): Promise<void> {
@@ -112,3 +103,15 @@ export const dashboardCreatePitchBody = {
   amenities: ["SHOWERS", "LIGHTING", "PARKING"],
   photos: [],
 };
+
+/**
+ * Process the whole notification outbox. A single processOutbox batch only takes the oldest
+ * events, and other test files sharing this worker's database leave theirs behind.
+ */
+export async function drainOutbox(now: Date = new Date()): Promise<void> {
+  const batchSize = 200;
+  for (;;) {
+    const { processedCount, failedCount } = await processOutbox(batchSize, now);
+    if (processedCount + failedCount < batchSize) return;
+  }
+}

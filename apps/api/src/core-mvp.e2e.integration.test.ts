@@ -38,6 +38,7 @@ import {
   authHeader,
   createTestUserWithRoles,
   disconnectTestDependencies,
+  drainOutbox,
   registerTestUser,
   uniqueEmail,
 } from "./test/integration-helpers";
@@ -878,7 +879,7 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
     expect(relAwayRes.body.lateCancellations).toBe(0);
 
     // Notifications (Process outbox and query via HTTP endpoint)
-    await notificationsService.processOutbox(100);
+    await drainOutbox();
 
     const notifsHomeRes = await request(app)
       .get("/api/v1/notifications")

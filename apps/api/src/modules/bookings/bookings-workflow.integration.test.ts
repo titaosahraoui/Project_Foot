@@ -12,6 +12,12 @@ import {
 
 const app = createApp();
 
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+// The slots below are on Thursday 2026-11-05. Moving them by whole weeks keeps the weekday the
+// pitch schedule expects while keeping them at least a week ahead, past the Lead Time.
+const weeksAhead = Math.max(0, Math.ceil((Date.now() + WEEK_MS - Date.parse("2026-11-05T00:00:00.000Z")) / WEEK_MS));
+const onThursday = (iso: string) => new Date(Date.parse(iso) + weeksAhead * WEEK_MS);
+
 describe("Bookings Workflow API (integration - M08-T07)", () => {
   const runId = randomUUID();
   const password = "password123";
@@ -32,10 +38,10 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
   let secondChallengeId: string;
   let thirdChallengeId: string;
 
-  const bookingStart = new Date("2026-11-05T18:00:00.000Z"); // Thursday 19:00 local (420 + 8*90 = 1140 min)
-  const bookingEnd = new Date("2026-11-05T19:30:00.000Z"); // 90 min later
-  const challengeWindowStart = new Date("2026-11-05T12:00:00.000Z");
-  const challengeWindowEnd = new Date("2026-11-05T23:00:00.000Z");
+  const bookingStart = onThursday("2026-11-05T18:00:00.000Z"); // Thursday 19:00 local (420 + 8*90 = 1140 min)
+  const bookingEnd = onThursday("2026-11-05T19:30:00.000Z"); // 90 min later
+  const challengeWindowStart = onThursday("2026-11-05T12:00:00.000Z");
+  const challengeWindowEnd = onThursday("2026-11-05T23:00:00.000Z");
 
   beforeAll(async () => {
     // 1. Create users
@@ -589,8 +595,8 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
     let testBookingId: string;
 
     beforeAll(async () => {
-      const slot2Start = new Date("2026-11-05T19:30:00.000Z");
-      const slot2End = new Date("2026-11-05T21:00:00.000Z");
+      const slot2Start = onThursday("2026-11-05T19:30:00.000Z");
+      const slot2End = onThursday("2026-11-05T21:00:00.000Z");
 
       const b = await prisma.booking.create({
         data: {

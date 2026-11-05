@@ -155,7 +155,8 @@ describe("deterministic Algiers pilot seed (M14-T01 integration)", () => {
     expect(pitchOwners).toHaveLength(5);
 
     const pitches = await prisma.pitch.findMany({
-      where: { city: "Algiers", currency: "DZD" },
+      // Only the seeded pitches: other test files sharing this database create their own.
+      where: { city: "Algiers", currency: "DZD", ownerId: { in: pitchOwners.map((o) => o.id) } },
       include: { availabilityRules: true },
     });
     expect(pitches.length).toBeGreaterThanOrEqual(8);

@@ -53,8 +53,9 @@ describe("result disputes and booking-outcome gate (integration - M11-T05)", { t
   ) {
     const outcomeType = options.outcomes ?? "COMPLETED";
     const day = testDayCounter++;
-    const start = new Date(Date.UTC(2026, 10, day, 18, 0, 0, 0));
-    const end = new Date(Date.UTC(2026, 10, day, 19, 30, 0, 0));
+    // Kicked off in the recent past, one non-overlapping 2h slot per match, so the 48h window is still open.
+    const start = new Date(Date.now() - day * 2 * 60 * 60 * 1000);
+    const end = new Date(start.getTime() + 90 * 60 * 1000);
     const deadline48h = new Date(end.getTime() + 48 * 60 * 60 * 1000);
 
     const hAvail = await prisma.teamAvailability.create({
