@@ -11,7 +11,7 @@ import {
 } from "./booking";
 
 // ---------------------------------------------------------------------------
-// Locked team-availability rules (see docs/superpowers/specs, "Locked defaults").
+// Locked team-availability rules (see docs/design.md, "Pilot Constraints and Defaults").
 // ---------------------------------------------------------------------------
 
 export const AVAILABILITY_MIN_DURATION_MINUTES = 60;

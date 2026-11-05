@@ -1,197 +1,137 @@
-# AGENTS.md — FootConnect
+# FootConnect — agent guide
 
-Orientation for agnet working in this repository.
+`CLAUDE.md` and `AGENTS.md` are identical copies. Edit both together.
 
 ## What this is
 
-FootConnect is a "FIFA in real life" platform for amateur football:
+FootConnect is infrastructure for competitive amateur football, piloting in **Algiers**. Teams repeat one loop:
 
-- **Players** (mobile app) register, build a profile, create/join **teams**, **challenge** other teams to matches, **reserve pitches**, and use a **social** layer (feed, follows, chat).
-- **Pitch owners** (web dashboard) list pitches, set availability/pricing, and manage reservations.
+> Create a Team → publish availability → get recommended opponents → Captain sends or accepts a challenge → Organizer books a Pitch → play → three parties submit the score → verified result updates Elo and reliability → play again.
 
-Full architecture & phased roadmap: [`docs/architecture.md`](docs/architecture.md).
+Each account holds exactly one **Role** (see ADR 0002):
+
+- **Player** uses the mobile app. A Player who leads a Team is its **Captain**, which is a position on the Team, not a Role.
+- **Pitch Owner** uses the web dashboard. An Admin creates Pitch Owner accounts; there is no public sign-up.
+- **Admin** uses the web dashboard to provision Pitch Owners and resolve disputes.
+
+Payment happens at the venue. Online payments, the social feed and chat are out of scope.
+
+## Where the project is
+
+The core competitive loop is built end to end: matchmaking, challenges, bookings, matches, three-party results, Elo, reliability, notifications, admin disputes and lifecycle workers. The current work is five specs tracked as GitHub issues:
+
+| Spec | Issue | Topic                                                                                |
+| ---- | ----- | ------------------------------------------------------------------------------------ |
+| 1/5  | #10   | Single-Role accounts, app-surface enforcement, Admin-provisioned owners              |
+| 2/5  | #11   | Fixed-price Game Options, Supported Formats, Slots with Buffer and Lead Time         |
+| 3/5  | #12   | Owner dashboard organised around the day (Today, Requests, Schedule, Pitches, Admin) |
+| 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                          |
+| 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design              |
+
+The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
+
+## Read before working
+
+- **`GLOSSARY.md`**: the domain vocabulary. Use its terms in code, UI copy, issues and tests: _Team_ (never Squad), _Booking_ (never Reservation), _Game Option_ (never hourly rate).
+- **`docs/adr/`**: decisions. If your change contradicts an ADR, say so explicitly before going ahead.
+- **`docs/design.md`**: product rules, such as lifecycle states, deadlines, consensus, Elo and reliability formulas.
+- **`docs/architecture.md`**: system shape, module ownership and runtime.
 
 ## Stack
 
-- Monorepo: **Turborepo + pnpm** (`pnpm-workspace.yaml`, `turbo.json`)
-- Backend `apps/api`: **structured Express + TypeScript** (modular monolith), **Prisma**, **PostgreSQL (Supabase)**, **Redis (Upstash)**
-- Web `apps/web`: **Next.js + TypeScript** (pitch-owner dashboard)
-- Mobile `apps/mobile`: **React Native + Expo** (player app)
-- Shared `packages/*`: `@footconnect/shared` (Zod + types), `@footconnect/api-client`, `@footconnect/ui`, `@footconnect/config`
+Turborepo + pnpm monorepo, TypeScript everywhere.
 
-## Layout
+- `apps/api`: Express modular monolith, Prisma, PostgreSQL (Supabase), Redis (Upstash), BullMQ lifecycle worker
+- `apps/web`: Next.js 16 App Router dashboard for Pitch Owners and Admins
+- `apps/mobile`: Expo 58 / React Native 0.88 app for Players
+- `packages/shared`: Zod contracts and inferred types, the single source of truth for API shapes
+- `packages/api-client`: typed REST client used by web and mobile
+- `packages/ui`: design tokens
+- `packages/config`: tsconfig / eslint / prettier presets
 
-```
-apps/api      Express modular monolith
-apps/web      Next.js dashboard
-apps/mobile   Expo RN app
-packages/shared      Zod DTO schemas + inferred types (single source of truth)
-packages/api-client  typed REST client (used by web + mobile)
-packages/ui          design tokens
-packages/config      tsconfig / eslint / prettier presets
-infra/docker-compose.yml   Optional reference (cloud services used)
-```
+Next.js 16 and Expo 58 are newer than most training data. Follow `apps/web/AGENTS.md` and `apps/mobile/AGENTS.md` before writing client code.
 
----
+Supabase and Upstash are **test** environments, not production.
 
-# Code Structure Rules
+## Backend structure (`apps/api`)
 
-These rules apply to every file you create or move in this repo. Follow them without being asked.
-
-## Backend (`apps/api`)
-
-### Rule 1: One module = one folder, same shape every time
-
-The backend is ONE deployable, split into modules under `apps/api/src/modules/<module>/`.
-Every file of a feature lives together, uses the same base name, and follows the same order.
+One deployable, split into bounded-context modules under `apps/api/src/modules/<module>/`:
 
 ```
-apps/api/src/
-├── app.ts                        mounts every module router
-├── middleware/                   GLOBAL middleware only (auth, validate, error handler, rate limit)
-└── modules/
-    └── teams/
-        ├── teams.routes.ts       1. route        (endpoints only)
-        ├── teams.middleware.ts   2. middleware   (ONLY if the module needs its own)
-        ├── teams.controller.ts   3. controller   (request/response)
-        ├── teams.service.ts      4. service      (business logic, the module's public surface)
-        ├── teams.repository.ts   5. repository   (Prisma access, private to the module)
-        └── invites/              sub-feature: same shape, same order
-            ├── invites.routes.ts
-            ├── invites.controller.ts
-            ├── invites.service.ts
-            └── invites.repository.ts
+modules/bookings/
+  bookings.routes.ts        endpoints + middleware wiring only
+  bookings.controller.ts    parse request with a shared Zod schema, call service, send response
+  bookings.service.ts       business logic; the module's public surface
+  bookings.repository.ts    all Prisma access; private to the module
+  bookings.schemas.ts       optional: API-local schemas, or re-exports from @footconnect/shared
+  reliability.ts            pure domain logic, unit-tested on its own
+  *.test.ts                 unit tests (Vitest)
+  *.integration.test.ts     tests against the real database
 ```
 
-Bounded contexts: `auth`, `users`, `teams`, `pitches`, `bookings`, `matches` (challenges + results), `social`, `notifications`.
+Request flow: `route → middleware → controller → service → repository`. Global middleware (auth, roles, validation, errors, request id) lives in `src/middleware/`. Shared infrastructure (Prisma, Redis, queue, transactions, idempotency, logging) lives in `src/lib/`.
 
-### Rule 2: Request flow order
+Modules: `auth`, `users`, `teams`, `pitches`, `matchmaking`, `bookings`, `matches`, `ratings`, `notifications`, `admin`, `health`. `social` is a deferred `501` stub.
 
-`route → middleware (only if needed) → controller → service → repository`
+### Rules
 
-- **Routes** only declare endpoints and attach middleware + controller handlers.
-- **Middleware** sits between route and controller (auth, validation, permissions).
-- **Controllers** parse the request with a DTO, call the service, send the response. No business logic, no Prisma.
-- **Services** hold business logic. They are the only layer other modules may import.
-- **Repositories** hold all Prisma/database access. No request/response logic.
+1. **Module boundary.** A module imports another module only through its `*.service.ts`, never its `*.repository.ts` or its Prisma tables. This keeps every module extractable later.
+2. **Atomic transitions.** Cross-module transitions run inside one `withTransaction` (`src/lib/transaction.ts`). Services pass the transaction context down to each owning module's repository instead of reaching into other tables.
+3. **PostgreSQL owns lifecycle state.** BullMQ jobs (`src/workers/`) only remind or expire. Every job re-reads current database state and is safe to retry.
+4. **Idempotent commands.** Lifecycle commands take or derive an idempotency key (`src/lib/idempotency.ts`). A retry must return the earlier result, never a second Booking, match, rating change or penalty.
+5. **Naming.** Module files are `<module>.<layer>.ts`. When adding a feature, add every layer it needs at once.
 
-### Rule 3: Module boundaries (the one discipline that matters)
+## Shared contracts (`packages/shared`)
 
-A module may import another module's `*.service.ts`, but **never** another module's `*.repository.ts` or Prisma models directly.
-This lets a module (e.g. `matches`) be extracted into its own service later without rework.
+One flat file per domain in `packages/shared/src/<domain>.ts` (`booking.ts`, `match.ts`, `pitch.ts`, …), each re-exported from `index.ts`. Each schema exports both the Zod schema and its inferred type. The API validates requests with these schemas and web/mobile use the same ones for forms and responses. Add new shapes here rather than redefining them in an app.
 
-### Rule 4: DTOs live in `packages/shared` and mirror the module path
+## Frontend structure
 
-Zod schemas in `@footconnect/shared` are the single source of truth. A DTO is a Zod schema plus its inferred type.
-It is imported by the API (request validation) and by web/mobile (forms/clients). Don't duplicate shapes in `apps/api`.
+Both apps call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state.
 
-DTO path mirrors the module path exactly:
+**Web (`apps/web/src`)**
 
-```
-packages/shared/src/dtos/
-└── teams/                              ↔ apps/api/src/modules/teams/
-    ├── create-team.dto.ts
-    ├── update-team.dto.ts
-    └── invites/                        ↔ apps/api/src/modules/teams/invites/
-        └── create-invite.dto.ts
-```
+- `app/`: App Router routes. `page.tsx` files stay thin. Never create `src/pages/`.
+- `views/`: page bodies too large for a route file (for example `Dashboard.tsx`).
+- `components/<feature>/`: components grouped by feature (`bookings/`, `pitches/`, `schedule/`, …).
+- `lib/`: API client, auth context, formatting helpers.
 
-Each DTO file exports the schema and the type:
-`export const createTeamSchema = z.object({...}); export type CreateTeamDto = z.infer<typeof createTeamSchema>;`
+**Mobile (`apps/mobile/src`)**
 
-### Rule 5: Naming
-
-- Module files: `<name>.<layer>.ts` → `teams.controller.ts`, `teams.service.ts`, `teams.repository.ts`, `teams.routes.ts`, `teams.middleware.ts`.
-- DTO files: `<action>-<feature>.dto.ts` → `create-team.dto.ts`.
-- When adding a feature, create ALL its layer files at once at matching paths (skip `middleware` unless needed).
-
-## Frontend (`apps/web` and `apps/mobile`)
-
-### Rule 6: Components organized by parent path
-
-- All components live in `src/components/`.
-- Group them by the parent path of the page they belong to.
-- Components used across many pages go in `src/components/common/`.
-
-```
-src/components/
-├── common/Button.tsx
-└── teams/
-    ├── TeamCard.tsx
-    └── invites/InviteForm.tsx
-```
-
-### Rule 7: Pages live in their own folder
-
-- **Web (Next.js App Router):** pages live in `src/views/`. `src/app/` is for routing only: each `page.tsx` is a thin file that renders the matching view. Do NOT create `src/pages/` (Next.js would treat it as the Pages Router).
-- **Mobile (Expo):** pages live in `src/screens/`. If Expo Router is used, `app/` stays thin, same idea as web.
-- Short pages: a single file.
-- Long pages with a multi-step flow: a folder for the page, with a `workflow/` subfolder for the steps.
-
-```
-src/views/                       (mobile: src/screens/)
-├── Dashboard.tsx
-└── teams/
-    ├── TeamList.tsx
-    └── invites/
-        ├── InvitePage.tsx
-        └── workflow/
-            ├── Step1Details.tsx
-            ├── Step2Review.tsx
-            └── Step3Confirm.tsx
-```
-
-### Rule 8: Mirror paths
-
-The path of a page matches the path of its components:
-`views/teams/invites/` uses `components/teams/invites/`.
-The frontend path also matches the backend module path (`modules/teams/invites`) and the DTO path (`dtos/teams/invites`) whenever the feature exists on both sides.
-
----
-
-## Validation
-
-Zod schemas in `@footconnect/shared` are the single source of truth (see Rule 4). Forms on web/mobile and request validation in the API use the same DTO.
+- `screens/<Name>Screen.tsx`: one file per screen, flat. Navigators are wired in `App.tsx` and param types live in `navigation.ts`.
+- `components/<feature>/`: feature components (`matchmaking/`, `pitch/`, `team/`, …) with an `index.ts` barrel.
+- `components/ui/`: shared primitives (Button, Card, Text, …). Use `theme/` tokens for styling, not ad-hoc values.
+- `lib/`: API client, auth, pure helpers with unit tests next to them.
 
 ## Running things
 
 ```bash
-pnpm install                                   # install all workspaces
-cp .env.example .env                            # configure env
-pnpm --filter @footconnect/api prisma:migrate   # run migrations (Supabase)
-pnpm --filter @footconnect/api prisma:seed      # seed initial accounts
-pnpm dev                                        # run all apps via turbo
-pnpm --filter @footconnect/api dev              # just the API
-pnpm --filter @footconnect/web dev              # just the dashboard
-pnpm --filter @footconnect/mobile start         # just the mobile app
-pnpm typecheck && pnpm lint                     # checks across the repo
+pnpm install
+cp .env.example .env                              # Supabase + Upstash credentials
+pnpm --filter @footconnect/api prisma:migrate     # apply migrations
+pnpm --filter @footconnect/api prisma:seed        # Algiers pilot data, NODE_ENV=development only
+pnpm dev                                          # all apps
+pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
 ```
 
-API health: `GET http://localhost:4000/health` (reports DB + Redis connectivity).
+Verification:
 
-## Conventions
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+pnpm --filter @footconnect/api test:integration   # needs .env and applied migrations
+pnpm gate:client                                  # web build + mobile typecheck
+```
 
-- Package scope is `@footconnect/*`; internal deps use `workspace:*`.
-- TypeScript everywhere; shared tsconfig in `@footconnect/config`.
-- Each phase of the roadmap gets its own spec before implementation. Don't build ahead of the current phase without a spec.
+API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.
 
-## Agent behavior
+## Working agreements
 
-- Before creating any file, decide its location from the rules above.
-- Never use a different layout, even if it is shorter.
-- If a request does not fit these rules, ask before breaking them.
-- When finishing, list every file created or moved with its full path.
+- New behaviour starts as a spec issue before code. Build only what the current spec or slice asks for.
+- Put each new file where the structure above says. If a request doesn't fit it, ask before breaking it.
+- When finishing, list every file created, moved or deleted with its full path.
 
 ## Agent skills
 
-### Issue tracker
-
-Issues are tracked in GitHub Issues (titaosahraoui/Project_Foot) via the `gh` CLI. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix). See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+- **Issue tracker:** GitHub Issues on `titaosahraoui/Project_Foot` via `gh`. See `docs/agents/issue-tracker.md`.
+- **Triage labels:** needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix. See `docs/agents/triage-labels.md`.
+- **Domain docs:** single-context, root `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
