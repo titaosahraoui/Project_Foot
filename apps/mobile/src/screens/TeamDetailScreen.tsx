@@ -13,7 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { PlayerCard as SharedPlayerCard } from "@footconnect/shared";
-import { colors, radii, shadows, spacing } from "@footconnect/ui";
+import { colors, radii, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { LineupEditor } from "../components/team/LineupEditor";
@@ -24,7 +24,6 @@ import {
   Card,
   Icon,
   Input,
-  PlayerCard,
   Text,
 } from "../components/ui";
 import {
@@ -32,6 +31,7 @@ import {
   formatVerificationMethod,
   getReliabilityBadgeInfo,
 } from "../lib/competition-ui";
+import { isCaptainMember, summarizeTeamDetail } from "../lib/team-summary";
 import { fontFamily } from "../theme/fonts";
 import type { TeamsStackParamList } from "../navigation";
 
@@ -53,6 +53,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
   const {
     data: team,
     isLoading,
+    error: teamError,
     refetch,
     isRefetching,
   } = useQuery({
@@ -151,17 +152,35 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     },
   });
 
-  if (isLoading || !team) {
+  if (teamError && !team) {
     return (
-      <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator color={colors.brand} size="large" />
+      <View style={[styles.screen, styles.center, { padding: spacing.gutter }]}>
+        <Icon name="alert-triangle" size={28} color={colors.danger} />
+        <Text variant="titleS" color={colors.danger} style={{ marginTop: 8 }}>
+          Could not load this team
+        </Text>
+        <Text variant="caption" color={colors.textSecondary} style={{ textAlign: "center", marginTop: 4 }}>
+          {teamError instanceof Error ? teamError.message : "Network error"}
+        </Text>
+        <Button label="Try again" size="sm" onPress={() => void refetch()} style={{ marginTop: spacing.sm }} />
       </View>
     );
   }
 
-  const myMembership = team.members.find((m) => m.userId === user?.id);
-  const isCaptain = (myMembership?.teamRole ?? myMembership?.role) === "CAPTAIN";
-  const isArchived = team.status === "ARCHIVED";
+  if (isLoading || !team) {
+    return (
+      <View style={[styles.screen, styles.center]}>
+        <ActivityIndicator color={colors.brand} size="large" />
+        <Text variant="caption" color={colors.textSecondary} style={{ marginTop: 8 }}>
+          Loading team.
+        </Text>
+      </View>
+    );
+  }
+
+  const summary = summarizeTeamDetail(team, user?.id);
+  const isCaptain = summary.canManage;
+  const isArchived = summary.isArchived;
 
   const competitive = team.competitive ?? {
     rating: team.skillRating ?? 1000,
@@ -255,24 +274,27 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text variant="titleL">{team.name}</Text>
             <Text variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-              {team.memberCount} {team.memberCount === 1 ? "player" : "players"} · Established{" "}
+              {summary.playersLabel} · Established{" "}
               {new Date(team.createdAt).getFullYear()}
             </Text>
           </View>
-          {isCaptain && <Badge label="Captain" tone="brand" />}
+          <Badge label={summary.positionLabel} tone={isCaptain ? "brand" : "neutral"} />
         </View>
 
-        {/* Competitive Elo & Badges Row */}
+        {/* Standing: rating, reliability, record */}
         <View style={styles.statsBanner}>
           <View style={styles.eloBadge}>
-            <Text style={styles.eloLabel}>COMPETITIVE ELO</Text>
-            <Text style={styles.eloNumber}>{competitive.rating}</Text>
+            <Text style={styles.eloLabel}>{summary.rating.isRated ? "RATING" : "STANDING"}</Text>
+            <Text style={styles.eloNumber}>{summary.rating.label}</Text>
           </View>
-          <View style={styles.recordBadges}>
-            <Badge label={`${competitive.wins}W`} tone="win" />
-            <Badge label={`${competitive.draws}D`} tone="draw" />
-            <Badge label={`${competitive.losses}L`} tone="loss" />
-            <Badge label={relInfo.badgeText} tone={relInfo.tone} />
+          <View style={styles.standingText}>
+            <Text variant="bodySmall">Reliability: {relInfo.label}</Text>
+            <Text variant="caption" color={colors.textSecondary}>
+              {relInfo.isNew ? "No resolved Bookings yet" : relInfo.description}
+            </Text>
+            <Text variant="caption" color={colors.textSecondary}>
+              Record {summary.record}
+            </Text>
           </View>
         </View>
 
@@ -301,7 +323,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <Icon
             name="users"
             size={16}
-            color={activeTab === "roster" ? colors.brand : colors.textMuted}
+            color={activeTab === "roster" ? colors.brand : colors.textSecondary}
           />
           <Text
             style={[
@@ -323,7 +345,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <Icon
             name="trophy"
             size={16}
-            color={activeTab === "history" ? colors.brand : colors.textMuted}
+            color={activeTab === "history" ? colors.brand : colors.textSecondary}
           />
           <Text
             style={[
@@ -345,7 +367,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <Icon
             name="shield"
             size={16}
-            color={activeTab === "tactics" ? colors.brand : colors.textMuted}
+            color={activeTab === "tactics" ? colors.brand : colors.textSecondary}
           />
           <Text
             style={[
@@ -353,7 +375,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
               activeTab === "tactics" ? styles.tabItemTextActive : styles.tabItemTextInactive,
             ]}
           >
-            Tactics & Lineup
+            Lineup
           </Text>
         </TouchableOpacity>
 
@@ -367,7 +389,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <Icon
             name="settings"
             size={16}
-            color={activeTab === "settings" ? colors.brand : colors.textMuted}
+            color={activeTab === "settings" ? colors.brand : colors.textSecondary}
           />
           <Text
             style={[
@@ -383,32 +405,14 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       {/* TAB 1: Team Roster */}
       {activeTab === "roster" && (
         <View style={styles.sectionContainer}>
-          {/* Visual Player Cards Carousel / Scroll */}
-          <View style={styles.cardsSection}>
-            <Text variant="overline" style={{ marginBottom: spacing.xs }}>
-              Featured Player Cards
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.cardsScroll}
-            >
-              {team.members.map((member) => (
-                <View key={member.userId} style={styles.playerCardWrapper}>
-                  <PlayerCard player={member} width={164} />
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-
-          {/* Roster Management List */}
-          <Text variant="overline" style={{ marginTop: spacing.sm }}>
-            Team Members Management ({team.members.length})
+          {/* Roster: Captain first, then members */}
+          <Text variant="overline" color={colors.textSecondary}>
+            Players ({summary.members.length})
           </Text>
           <Card padded={false} style={styles.rosterCard}>
-            {team.members.map((m) => {
+            {summary.members.map((m) => {
               const isSelf = m.userId === user?.id;
-              const isMemberCaptain = (m.teamRole ?? m.role) === "CAPTAIN";
+              const isMemberCaptain = isCaptainMember(m);
 
               return (
                 <View key={m.userId} style={styles.memberRow}>
@@ -424,7 +428,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                         <Text variant="caption">Member</Text>
                       )}
                     </View>
-                    <Text variant="caption" color={colors.textMuted}>
+                    <Text variant="caption" color={colors.textSecondary}>
                       Position: {m.primaryPosition ?? "FLEX"} · {m.verifiedAppearances} apps
                     </Text>
                   </View>
@@ -458,7 +462,10 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           {/* Invite Section (Captain only) */}
           {isCaptain ? (
             <Card style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-              <Text variant="overline">Invite player by email</Text>
+              <Text variant="overline">Captain actions</Text>
+              <Text variant="caption" color={colors.textSecondary}>
+                Invite a player by email. Use the shield and remove buttons on a player to transfer captaincy or remove them.
+              </Text>
               <Input
                 placeholder="player@example.com"
                 autoCapitalize="none"
@@ -482,13 +489,17 @@ export function TeamDetailScreen({ route, navigation }: Props) {
               />
             </Card>
           ) : (
-            <Button
-              label="Leave Team"
-              variant="danger"
-              loading={leave.isPending}
-              onPress={handleConfirmLeave}
-              style={{ marginTop: spacing.xs }}
-            />
+            <Card style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+              <Text variant="caption" color={colors.textSecondary}>
+                Only the Captain can invite or remove players and change the lineup.
+              </Text>
+              <Button
+                label="Leave Team"
+                variant="danger"
+                loading={leave.isPending}
+                onPress={handleConfirmLeave}
+              />
+            </Card>
           )}
         </View>
       )}
@@ -504,7 +515,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                   COMPETITIVE SUMMARY
                 </Text>
                 <Text variant="headlineLgMobile" color={colors.primary}>
-                  {competitive.rating} ELO
+                  {summary.rating.isRated ? `${summary.rating.label} ELO` : "Unranked"}
                 </Text>
               </View>
               <Badge label={relInfo.badgeText} tone={relInfo.tone} />
@@ -512,13 +523,13 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
             <View style={styles.recordGrid}>
               <View style={styles.recordGridItem}>
-                <Text variant="caption" color={colors.textMuted}>
+                <Text variant="caption" color={colors.textSecondary}>
                   MATCHES
                 </Text>
                 <Text style={styles.recordGridValue}>{competitive.matchesPlayed}</Text>
               </View>
               <View style={styles.recordGridItem}>
-                <Text variant="caption" color={colors.textMuted}>
+                <Text variant="caption" color={colors.textSecondary}>
                   RECORD
                 </Text>
                 <Text style={styles.recordGridValue}>
@@ -526,7 +537,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                 </Text>
               </View>
               <View style={styles.recordGridItem}>
-                <Text variant="caption" color={colors.textMuted}>
+                <Text variant="caption" color={colors.textSecondary}>
                   WIN RATE
                 </Text>
                 <Text style={styles.recordGridValue}>
@@ -658,10 +669,15 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       {/* TAB 3: Tactics & Lineups */}
       {activeTab === "tactics" && (
         <View style={styles.sectionContainer}>
+          {!isCaptain ? (
+            <Text variant="caption" color={colors.textSecondary}>
+              Only the Captain can change the lineup. You can view it here.
+            </Text>
+          ) : null}
           <LineupEditor
             teamId={teamId}
             members={team.members}
-            isCaptain={isCaptain && !isArchived}
+            isCaptain={summary.canEditLineup}
           />
         </View>
       )}
@@ -723,7 +739,11 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                 />
               )}
             </Card>
-          ) : null}
+          ) : (
+            <Text variant="caption" color={colors.textSecondary}>
+              Archiving or reactivating the team is available to the Captain only.
+            </Text>
+          )}
 
           {/* Member Leave button in Settings as well */}
           <Button
@@ -790,7 +810,7 @@ const styles = StyleSheet.create({
   },
   eloLabel: {
     fontFamily: "ArchivoNarrow_700Bold",
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.8,
     color: colors.brand,
   },
@@ -801,12 +821,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontVariant: ["tabular-nums"],
   },
-  recordBadges: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    flexWrap: "wrap",
-  },
+  standingText: { flex: 1, gap: 2, minWidth: 140 },
   tabBar: {
     flexDirection: "row",
     backgroundColor: colors.surface1,
@@ -834,7 +849,7 @@ const styles = StyleSheet.create({
   },
   tabItemText: {
     fontFamily: "Archivo_600SemiBold",
-    fontSize: 12,
+    fontSize: 13,
   },
   tabItemTextActive: {
     color: colors.brand,
@@ -844,16 +859,6 @@ const styles = StyleSheet.create({
   },
   sectionContainer: {
     gap: spacing.sm,
-  },
-  cardsSection: {
-    gap: spacing.xs,
-  },
-  cardsScroll: {
-    gap: spacing.sm,
-    paddingVertical: 4,
-  },
-  playerCardWrapper: {
-    ...shadows.card,
   },
   rosterCard: {
     paddingHorizontal: spacing.md,

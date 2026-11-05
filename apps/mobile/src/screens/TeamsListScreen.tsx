@@ -1,19 +1,26 @@
-import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View } from "react-native";
-import { ScrollView } from "react-native";
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { colors, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
-import { Badge, Button, Card, Icon, Text } from "../components/ui";
+import { useAuth } from "../lib/auth-context";
+import { countPendingInvitations, summarizeTeamForList } from "../lib/team-summary";
+import { Avatar, Badge, Button, Card, Icon, Text } from "../components/ui";
 import type { TeamsStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<TeamsStackParamList, "TeamsList">;
 
 export function TeamsListScreen({ navigation }: Props) {
+  const { user } = useAuth();
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
     queryKey: ["myTeams"],
     queryFn: () => api.getMyTeams(),
   });
+  const { data: invitations } = useQuery({
+    queryKey: ["invitations"],
+    queryFn: () => api.getInvitations(),
+  });
+  const pendingCount = countPendingInvitations(invitations);
 
   return (
     <View style={styles.screen}>
@@ -32,92 +39,105 @@ export function TeamsListScreen({ navigation }: Props) {
         <Pressable
           onPress={() => navigation.navigate("Invitations")}
           accessibilityRole="button"
-          accessibilityLabel="Team Invitations"
+          accessibilityLabel={
+            pendingCount > 0
+              ? `${pendingCount} pending team ${pendingCount === 1 ? "invitation" : "invitations"}. Open invitations`
+              : "Team invitations. None pending"
+          }
         >
-          <Card style={styles.row}>
-            <Icon name="bell" color={colors.brand} />
-            <Text variant="titleS" style={{ flex: 1 }}>
-              Invitations
+          <Card glow={pendingCount > 0} style={styles.row}>
+            <Icon name="bell" color={pendingCount > 0 ? colors.brand : colors.textSecondary} />
+            <Text variant="titleS" style={styles.flex}>
+              {pendingCount > 0
+                ? `${pendingCount} pending ${pendingCount === 1 ? "invitation" : "invitations"}`
+                : "Invitations"}
             </Text>
-            <Icon name="chevron-right" color={colors.textMuted} />
+            <Icon name="chevron-right" color={colors.textSecondary} />
           </Card>
         </Pressable>
 
-        <Pressable
-          onPress={() => navigation.navigate("Leaderboard")}
-          accessibilityRole="button"
-          accessibilityLabel="Algiers Leaderboard Standings"
-        >
-          <Card style={styles.row}>
-            <Icon name="trophy" color={colors.primaryContainer} />
-            <Text variant="titleS" style={{ flex: 1 }}>
-              Algiers Leaderboard
-            </Text>
-            <Badge label="Standings" tone="brand" />
-            <Icon name="chevron-right" color={colors.textMuted} />
-          </Card>
-        </Pressable>
-
-        <Text variant="overline" style={{ marginTop: spacing.sm }}>
+        <Text variant="overline" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>
           Your teams
         </Text>
 
         {isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator color={colors.brand} style={{ marginTop: spacing.lg }} />
-            <Text variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
-              Loading teams.
+            <Text variant="caption" color={colors.textSecondary} style={{ marginTop: 8 }}>
+              Loading your teams.
             </Text>
           </View>
         ) : error ? (
           <Card style={styles.centerBox}>
             <Icon name="alert-triangle" size={24} color={colors.danger} />
             <Text variant="titleS" color={colors.danger} style={{ marginTop: 6 }}>
-              Failed to load teams
+              Could not load your teams
             </Text>
-            <Text variant="caption" color={colors.textMuted} style={{ textAlign: "center", marginTop: 4 }}>
+            <Text variant="caption" color={colors.textSecondary} style={styles.centerText}>
               {error instanceof Error ? error.message : "Network error"}
             </Text>
-            <Button
-              label="RETRY"
-              size="sm"
-              onPress={() => void refetch()}
-              style={{ marginTop: spacing.sm }}
-            />
+            <Button label="Try again" size="sm" onPress={() => void refetch()} style={{ marginTop: spacing.sm }} />
           </Card>
         ) : data && data.length > 0 ? (
-          data.map((t) => (
-            <Pressable
-              key={t.id}
-              onPress={() => navigation.navigate("TeamDetail", { teamId: t.id })}
-              accessibilityRole="button"
-              accessibilityLabel={`${t.name}, ${t.memberCount} players, ${t.competitive?.rating ?? t.skillRating ?? 1000} Elo`}
-            >
-              <Card style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <Text variant="titleS">{t.name}</Text>
-                  <Text variant="caption">
-                    {t.memberCount} {t.memberCount === 1 ? "player" : "players"} · {t.competitive?.rating ?? t.skillRating ?? 1000} ELO
-                  </Text>
-                </View>
-                <Badge
-                  label={
-                    t.competitive
-                      ? `${t.competitive.wins}W ${t.competitive.draws}D ${t.competitive.losses}L`
-                      : `${t.wins ?? 0}W ${t.losses ?? 0}L`
-                  }
-                />
-                <Icon name="chevron-right" color={colors.textMuted} />
-              </Card>
-            </Pressable>
-          ))
+          data.map((t) => {
+            const s = summarizeTeamForList(t, user?.id);
+            return (
+              <Pressable
+                key={t.id}
+                onPress={() => navigation.navigate("TeamDetail", { teamId: t.id })}
+                accessibilityRole="button"
+                accessibilityLabel={`${t.name}. You are ${s.viewerIsCaptain ? "the Captain" : "a member"}. ${s.playersLabel}. ${
+                  s.rating.isRated ? `Rating ${s.rating.label}` : "Unranked"
+                }.`}
+              >
+                <Card style={styles.row}>
+                  <Avatar name={t.name} uri={t.logoUrl} size={48} ring={s.viewerIsCaptain} />
+                  <View style={styles.flex}>
+                    <Text variant="titleS" numberOfLines={2}>
+                      {t.name}
+                    </Text>
+                    <Text variant="caption" color={colors.textSecondary}>
+                      {s.playersLabel} · {s.record}
+                    </Text>
+                    <View style={styles.chips}>
+                      <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
+                      {s.rating.isRated ? (
+                        <Badge label={`${s.rating.label} Elo`} tone="win" />
+                      ) : (
+                        <Badge label="Unranked" tone="draw" />
+                      )}
+                    </View>
+                  </View>
+                  <Icon name="chevron-right" color={colors.textSecondary} />
+                </Card>
+              </Pressable>
+            );
+          })
         ) : (
-          <Card>
-            <Text variant="body" color={colors.textSecondary}>
-              No teams yet — create your first below.
+          <Card style={styles.centerBox}>
+            <Icon name="users" size={28} color={colors.textSecondary} />
+            <Text variant="titleS" style={{ marginTop: 8 }}>
+              You are not in a team yet
+            </Text>
+            <Text variant="body" color={colors.textSecondary} style={styles.centerText}>
+              Create a team to start challenging others, or ask a Captain to invite you by email.
             </Text>
           </Card>
         )}
+
+        <Pressable
+          onPress={() => navigation.navigate("Leaderboard")}
+          accessibilityRole="button"
+          accessibilityLabel="Algiers Leaderboard"
+        >
+          <Card style={styles.row}>
+            <Icon name="trophy" color={colors.primaryContainer} />
+            <Text variant="titleS" style={styles.flex}>
+              Algiers Leaderboard
+            </Text>
+            <Icon name="chevron-right" color={colors.textSecondary} />
+          </Card>
+        </Pressable>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -130,7 +150,10 @@ export function TeamsListScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bgBase },
   content: { padding: spacing.gutter, gap: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 48 },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
+  flex: { flex: 1, gap: 4 },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: 6, marginTop: 2 },
   centerBox: { alignItems: "center", paddingVertical: spacing.md },
+  centerText: { textAlign: "center", marginTop: 4 },
   footer: { padding: spacing.gutter, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
 });
