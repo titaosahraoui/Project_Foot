@@ -42,6 +42,16 @@ Thumbs.db
 
 # Coverage
 coverage/
+
+# AI agent tooling (local skills, agent configs) - kept out of the repo
 .aider*
+.agents/
 .antigravity/
 .claude/
+.codex/
+.cursor/
+.gemini/
+.opencode/
+.windsurf/
+opencode.json
+skills-lock.json
