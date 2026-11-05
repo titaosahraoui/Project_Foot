@@ -7,6 +7,7 @@ import { prisma } from "../../lib/prisma";
 import {
   authHeader,
   disconnectTestDependencies,
+  drainOutbox,
   uniqueEmail,
 } from "../../test/integration-helpers";
 import * as notificationsService from "./notifications.service";
@@ -308,7 +309,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         opponentCaptainId: captainBId,
       },
     );
-    await notificationsService.processOutbox(50, new Date());
+    await drainOutbox();
 
     // 1. Recipient (Captain Beta) fetches notifications
     const res = await request(app)
@@ -351,7 +352,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         challengerCaptainId: captainAId,
       },
     );
-    await notificationsService.processOutbox(50, new Date());
+    await drainOutbox();
 
     // 1. Pitch Owner fetches notifications
     const notifsRes = await request(app)
@@ -401,7 +402,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         awayCaptainId: captainBId,
       },
     );
-    await notificationsService.processOutbox(50, new Date());
+    await drainOutbox();
 
     // 1. Captain Alpha fetches notifications
     const notifsRes = await request(app)
@@ -444,7 +445,7 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
         opponentCaptainId: captainBId,
       },
     );
-    await notificationsService.processOutbox(50, new Date());
+    await drainOutbox();
 
     // 1. Captain Beta fetches notifications
     const notifsRes = await request(app)

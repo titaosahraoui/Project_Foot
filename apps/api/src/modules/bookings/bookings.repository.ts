@@ -117,6 +117,8 @@ export function isBookingCollisionError(err: unknown): boolean {
     msg.includes("exclusion constraint") ||
     msg.includes("violates exclusion constraint") ||
     msg.includes("23P01") ||
+    // Two inserts racing for the same slot can deadlock on the exclusion check; Postgres aborts one.
+    msg.includes('"40P01"') ||
     (code === "P2010" && msg.includes("exclusion"))
   );
 }

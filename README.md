@@ -53,6 +53,7 @@ On a physical phone, set `EXPO_PUBLIC_API_URL` in `.env` to your computer's LAN 
 pnpm typecheck
 pnpm lint
 pnpm test
-pnpm --filter @footconnect/api test:integration   # needs .env and applied migrations
+pnpm --filter @footconnect/api test:integration   # needs Docker; starts local RAM-backed Postgres + Redis, parallel
+pnpm --filter @footconnect/api test:integration:changed   # only files affected by uncommitted changes
 pnpm gate:client                                  # web build + mobile typecheck
 ```
