@@ -144,8 +144,8 @@ const ROLES_ALLOWED_ON_SURFACE: Readonly<Record<ClientSurface, readonly UserRole
 };
 
 const WRONG_SURFACE_MESSAGE: Readonly<Record<ClientSurface, string>> = {
-  web: "This dashboard is for pitch owners. Players use the FootConnect mobile app.",
-  mobile: "Pitch owner and admin accounts use the FootConnect web dashboard.",
+  web: "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
+  mobile: "Pitch Owner and Admin accounts use the FootConnect web dashboard.",
 };
 
 function assertRolesAllowedOnSurface(

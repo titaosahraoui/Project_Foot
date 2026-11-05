@@ -185,24 +185,24 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
           refetch(),
           queryClient.invalidateQueries({ queryKey: ["my-bookings"] }),
         ]);
-        Alert.alert("Reservation Cancelled", "Your pitch reservation request has been cancelled.");
+        Alert.alert("Booking Cancelled", "Your Booking request has been cancelled.");
       } catch (err: unknown) {
         Alert.alert("Cancellation Failed", err instanceof Error ? err.message : String(err));
       }
     };
 
     if (Platform.OS === "web") {
-      if (window.confirm("Are you sure you want to cancel this pitch reservation?")) {
+      if (window.confirm("Are you sure you want to cancel this Booking?")) {
         void doCancel();
       }
     } else {
       Alert.alert(
-        "Cancel Pitch Reservation",
-        "Are you sure you want to cancel this pending reservation?",
+        "Cancel Booking",
+        "Are you sure you want to cancel this pending Booking?",
         [
           { text: "Keep", style: "cancel" },
           {
-            text: "Cancel Reservation",
+            text: "Cancel Booking",
             style: "destructive",
             onPress: () => void doCancel(),
           },
@@ -352,7 +352,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
           </Text>
         ) : isAccepted ? (
           <Text variant="bodySm" color={colors.secondary}>
-            Match confirmed by captains! Pitch reservation is due before{" "}
+            Match confirmed by captains! The Booking is due before{" "}
             {bookingDeadlineInfo?.formattedDeadline ?? "the deadline"}.
           </Text>
         ) : status === "DECLINED" ? (
@@ -509,16 +509,16 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
         </Card>
       ) : null}
 
-      {/* Pitch Reservation Tracking Section */}
+      {/* Booking tracking section */}
       {activeBooking ? (
         <Card style={styles.bookingStatusCard}>
           <View style={styles.bookingStatusHeader}>
             <View style={{ flex: 1 }}>
               <Text variant="overline" color={colors.primaryContainer}>
-                PITCH RESERVATION STATUS
+                BOOKING STATUS
               </Text>
               <Text variant="titleS" color={colors.primary} style={{ marginTop: 2 }}>
-                {activeBooking.pitch?.name ?? "Pitch Reservation"}
+                {activeBooking.pitch?.name ?? "Pitch Booking"}
               </Text>
             </View>
             <Badge
@@ -579,14 +579,14 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
             <View style={styles.declinedNoteBox}>
               <Icon name="alert-triangle" size={16} color={colors.loss} />
               <Text variant="caption" color={colors.loss} style={{ flex: 1 }}>
-                Previous reservation was {activeBooking.status.toLowerCase().replace(/_/g, " ")}. You can select another pitch slot before the booking deadline.
+                Previous Booking was {activeBooking.status.toLowerCase().replace(/_/g, " ")}. You can select another pitch slot before the booking deadline.
               </Text>
             </View>
           )}
 
           {isOrganizer && activeBooking.status === "PENDING_OWNER_CONFIRMATION" ? (
             <Button
-              label="Cancel Reservation"
+              label="Cancel Booking"
               size="sm"
               variant="danger"
               onPress={() => handleCancelBooking(activeBooking.id)}
@@ -625,7 +625,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
         </Card>
       ) : null}
 
-      {/* "Choose a pitch" button — active for organizer after acceptance when no blocking reservation */}
+      {/* "Choose a pitch" button — active for organizer after acceptance when no blocking Booking */}
       {isAccepted &&
       isOrganizer &&
       (!activeBooking ||

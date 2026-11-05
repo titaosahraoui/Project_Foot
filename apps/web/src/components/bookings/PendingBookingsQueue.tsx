@@ -114,7 +114,7 @@ export function PendingBookingsQueue() {
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-[#c3f400] uppercase tracking-wider">
-              RESERVATION QUEUE
+              BOOKING QUEUE
             </span>
             {pendingCount > 0 && (
               <span className="bg-[#c3f400] text-[#161e00] font-mono text-[11px] font-bold px-2 py-0.5 rounded-full">
@@ -195,15 +195,15 @@ export function PendingBookingsQueue() {
           <span className="text-3xl mb-2">🏟️</span>
           <h4 className="font-headline text-lg font-bold text-white">
             {activeTab === "PENDING"
-              ? "No Pending Reservations"
+              ? "No Pending Bookings"
               : activeTab === "CONFIRMED"
                 ? "No Confirmed Bookings Yet"
                 : "No Booking History"}
           </h4>
           <p className="text-xs text-[#c4c9ac] max-w-sm mt-1">
             {activeTab === "PENDING"
-              ? "Incoming match challenge reservations from captains will appear here with confirmation deadlines."
-              : "Confirmed bookings and past reservations will appear in this log."}
+              ? "Incoming Booking requests from Captains will appear here with confirmation deadlines."
+              : "Confirmed bookings and past Bookings will appear in this log."}
           </p>
         </div>
       ) : (
@@ -224,7 +224,7 @@ export function PendingBookingsQueue() {
                 <div className="flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-headline text-base font-bold text-white">
-                      Pitch Reservation #{booking.id.slice(0, 8)}
+                      Booking #{booking.id.slice(0, 8)}
                     </span>
                     <span
                       className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-full ${
