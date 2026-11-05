@@ -22,16 +22,20 @@ let ownerToken = "";
 let otherOwnerToken = "";
 let playerToken = "";
 let adminToken = "";
+let ownerId = "";
+let otherOwnerId = "";
 
 const fiveAsideHour = { format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } };
 
 beforeAll(async () => {
-  ownerToken = (
-    await createTestUserWithRoles(app, ["PITCH_OWNER"], { email: ownerEmail, password, displayName: "Owner" })
-  ).accessToken;
-  otherOwnerToken = (
-    await createTestUserWithRoles(app, ["PITCH_OWNER"], { email: otherOwnerEmail, password, displayName: "Other" })
-  ).accessToken;
+  const ownerRes = await createTestUserWithRoles(app, ["PITCH_OWNER"], { email: ownerEmail, password, displayName: "Owner" });
+  ownerToken = ownerRes.accessToken;
+  ownerId = ownerRes.user.id;
+
+  const otherOwnerRes = await createTestUserWithRoles(app, ["PITCH_OWNER"], { email: otherOwnerEmail, password, displayName: "Other" });
+  otherOwnerToken = otherOwnerRes.accessToken;
+  otherOwnerId = otherOwnerRes.user.id;
+
   playerToken = (
     await registerTestUser(app, { email: playerEmail, password, displayName: "Player" })
   ).accessToken;
@@ -41,13 +45,21 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await prisma.gameOption.deleteMany({});
-  await prisma.pitch.deleteMany({});
+  await prisma.gameOption.deleteMany({
+    where: { pitch: { ownerId: { in: [ownerId, otherOwnerId] } } },
+  });
+  await prisma.pitch.deleteMany({
+    where: { ownerId: { in: [ownerId, otherOwnerId] } },
+  });
 });
 
 afterAll(async () => {
-  await prisma.gameOption.deleteMany({});
-  await prisma.pitch.deleteMany({});
+  await prisma.gameOption.deleteMany({
+    where: { pitch: { ownerId: { in: [ownerId, otherOwnerId] } } },
+  });
+  await prisma.pitch.deleteMany({
+    where: { ownerId: { in: [ownerId, otherOwnerId] } },
+  });
   await prisma.user.deleteMany({
     where: { email: { in: [ownerEmail, otherOwnerEmail, playerEmail, adminEmail] } },
   });

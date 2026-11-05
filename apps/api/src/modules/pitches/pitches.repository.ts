@@ -1,4 +1,4 @@
-import { type PitchSize, Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import type {
   CreatePitchInput,
   PitchQuery,
@@ -257,37 +257,4 @@ export function findActivePitchBlocks(
   });
 }
 
-export function findGameOptionsByPitch(pitchId: string) {
-  return prisma.gameOption.findMany({
-    where: { pitchId },
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-  });
-}
-
-export function findGameOptionById(id: string) {
-  return prisma.gameOption.findUnique({ where: { id } });
-}
-
-export function findActiveGameOptionForFormatAndDuration(
-  pitchId: string,
-  format: PitchSize,
-  durationMinutes: number,
-) {
-  return prisma.gameOption.findFirst({
-    where: { pitchId, format, durationMinutes, isActive: true },
-  });
-}
-
-export function createGameOption(
-  pitchId: string,
-  data: { format: PitchSize; durationMinutes: number; priceAmountMinor: number; currency: string },
-) {
-  return prisma.gameOption.create({ data: { pitchId, ...data } });
-}
-
-export function updateGameOption(
-  id: string,
-  data: { priceAmountMinor?: number; isActive?: boolean },
-) {
-  return prisma.gameOption.update({ where: { id }, data });
-}
+export * from "./game-options/game-options.repository";

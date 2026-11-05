@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
 import { requireRole } from "../../middleware/require-role";
+import { gameOptionsRouter } from "./game-options/game-options.routes";
 import * as c from "./pitches.controller";
 
 export const pitchesRouter: Router = Router();
@@ -64,21 +65,4 @@ pitchesRouter.post(
 );
 
 // Game Options: Pitch Owner only (admins are not owners), and only for their own Pitch (checked in the service).
-pitchesRouter.get(
-  "/:id/game-options",
-  requireAuth,
-  requireRole("PITCH_OWNER"),
-  asyncHandler(c.listGameOptionsHandler),
-);
-pitchesRouter.post(
-  "/:id/game-options",
-  requireAuth,
-  requireRole("PITCH_OWNER"),
-  asyncHandler(c.createGameOptionHandler),
-);
-pitchesRouter.patch(
-  "/:id/game-options/:optionId",
-  requireAuth,
-  requireRole("PITCH_OWNER"),
-  asyncHandler(c.updateGameOptionHandler),
-);
+pitchesRouter.use("/:id/game-options", gameOptionsRouter);
