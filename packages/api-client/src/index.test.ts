@@ -731,3 +731,93 @@ describe("ApiClient - Matches methods", () => {
     });
   });
 });
+
+describe("ApiClient - password and Pitch Owner accounts", () => {
+  it("changePassword posts the current and new passwords to the change-password endpoint", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            id: "a3e71937-c162-4b16-a6c1-46272efd45f4",
+            email: "owner@arena.dz",
+            displayName: "Nadia Owner",
+            roles: ["PITCH_OWNER"],
+            mustChangePassword: false,
+            skillLevel: null,
+            position: null,
+            lat: null,
+            lng: null,
+            bio: null,
+            avatarUrl: null,
+            createdAt: "2026-11-04T10:00:00.000Z",
+          }),
+      } as Response;
+    });
+
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      surface: "web",
+      getToken: () => "test-token",
+    });
+    const user = await client.changePassword({
+      currentPassword: "TempPass2026",
+      newPassword: "my-own-secret",
+    });
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/auth/change-password");
+    expect(capturedInit?.method).toBe("POST");
+    expect(JSON.parse(String(capturedInit?.body))).toEqual({
+      currentPassword: "TempPass2026",
+      newPassword: "my-own-secret",
+    });
+    expect(user.mustChangePassword).toBe(false);
+  });
+
+  it("createPitchOwner posts the email and display name to the Admin endpoint", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            pitchOwner: {
+              id: "a3e71937-c162-4b16-a6c1-46272efd45f4",
+              email: "owner@arena.dz",
+              displayName: "Nadia Owner",
+              createdAt: "2026-11-04T10:00:00.000Z",
+              mustChangePassword: true,
+            },
+            temporaryPassword: "Tk7mQ2vRbNcX",
+          }),
+      } as Response;
+    });
+
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      surface: "web",
+      getToken: () => "admin-token",
+    });
+    const created = await client.createPitchOwner({
+      email: "owner@arena.dz",
+      displayName: "Nadia Owner",
+    });
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/admin/pitch-owners");
+    expect(capturedInit?.method).toBe("POST");
+    expect(JSON.parse(String(capturedInit?.body))).toEqual({
+      email: "owner@arena.dz",
+      displayName: "Nadia Owner",
+    });
+    expect(created.temporaryPassword).toBe("Tk7mQ2vRbNcX");
+  });
+});

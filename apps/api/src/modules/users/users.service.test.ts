@@ -8,6 +8,7 @@ const user: User = {
   passwordHash: "not-public",
   displayName: "Player One",
   roles: ["PLAYER"],
+  mustChangePassword: false,
   skillLevel: "INTERMEDIATE",
   position: "MID",
   lat: 36.7538,

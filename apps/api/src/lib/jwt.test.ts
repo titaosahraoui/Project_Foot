@@ -18,6 +18,11 @@ describe("access tokens", () => {
     const token = signAccessToken({ userId: "u1", roles: ["PLAYER"] });
     expect(() => verifyAccessToken(token + "tampered")).toThrow();
   });
+
+  it("carries the refresh session it was issued under", () => {
+    const token = signAccessToken({ userId: "u1", roles: ["PITCH_OWNER"], sessionId: "jti-9" });
+    expect(verifyAccessToken(token).sessionId).toBe("jti-9");
+  });
 });
 
 describe("refresh tokens", () => {

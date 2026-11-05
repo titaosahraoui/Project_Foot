@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { hashPassword, verifyPassword } from "./password";
+import { generateTemporaryPassword, hashPassword, verifyPassword } from "./password";
+
+describe("temporary passwords", () => {
+  it("are at least 12 characters and avoid look-alike characters", () => {
+    const password = generateTemporaryPassword();
+
+    expect(password.length).toBeGreaterThanOrEqual(12);
+    // No 0/O, 1/I/l or i/o: the password is read out over the phone.
+    expect(password).toMatch(/^[ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789]+$/);
+  });
+
+  it("are different from one another", () => {
+    const passwords = new Set(Array.from({ length: 50 }, () => generateTemporaryPassword()));
+
+    expect(passwords.size).toBe(50);
+  });
+});
 
 describe("password hashing", () => {
   it("produces a hash that differs from the plaintext", async () => {

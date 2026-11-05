@@ -1,4 +1,4 @@
-import type { ClientSurface } from "@prisma/client";
+import type { ClientSurface, Prisma, User } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 
 export function findByEmail(email: string) {
@@ -7,6 +7,68 @@ export function findByEmail(email: string) {
 
 export function findById(id: string) {
   return prisma.user.findUnique({ where: { id } });
+}
+
+export function createUser(data: Prisma.UserCreateInput) {
+  return prisma.user.create({ data });
+}
+
+/** The account's password flag. */
+export function findPasswordFlag(userId: string) {
+  return prisma.user.findUnique({
+    where: { id: userId },
+    select: { mustChangePassword: true },
+  });
+}
+
+/**
+ * One of the account's refresh sessions, by its id, with the account's password flag. One joined
+ * query, so checking a request costs one database round-trip. Null if the account has no such session.
+ */
+export async function findSessionState(userId: string, sessionId: string) {
+  const rows = await prisma.$queryRaw<
+    { revokedAt: Date | null; replacedByJti: string | null; mustChangePassword: boolean }[]
+  >`
+    SELECT s."revokedAt", s."replacedByJti", u."mustChangePassword"
+    FROM "refresh_sessions" s
+    JOIN "users" u ON u."id" = s."userId"
+    WHERE s."jti" = ${sessionId} AND s."userId" = ${userId}
+  `;
+  return rows[0] ?? null;
+}
+
+/** Case-insensitive lookup for refusing a duplicate before an account is created. Sign-in still matches exactly. */
+export function findByEmailIgnoringCase(email: string) {
+  return prisma.user.findFirst({
+    where: { email: { equals: email, mode: "insensitive" } },
+  });
+}
+
+/**
+ * Store the new password, clear any required change, and sign out every session of the account
+ * except `keepSessionId`, all in one transaction.
+ */
+export function replacePasswordAndRevokeOtherSessions(input: {
+  userId: string;
+  passwordHash: string;
+  keepSessionId?: string;
+}): Promise<User> {
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const user = await tx.user.update({
+      where: { id: input.userId },
+      data: { passwordHash: input.passwordHash, mustChangePassword: false },
+    });
+    await tx.refreshSession.updateMany({
+      where: {
+        userId: input.userId,
+        revokedAt: null,
+        ...(input.keepSessionId ? { jti: { not: input.keepSessionId } } : {}),
+      },
+      data: { revokedAt: now, lastUsedAt: now },
+    });
+    return user;
+  });
 }
 
 export function createUserWithRefreshSession(input: {

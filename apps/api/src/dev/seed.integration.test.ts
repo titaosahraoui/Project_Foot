@@ -58,6 +58,22 @@ describe("development user seed (integration)", () => {
       ),
     ).resolves.toEqual([true, true, true]);
   });
+
+  it("clears a pending password change on the dev accounts when re-seeded", async () => {
+    const passwordHash = await hashPassword("password123");
+    await seedDevelopmentUsers(prisma, passwordHash);
+    await prisma.user.update({
+      where: { email: "owner@footconnect.local" },
+      data: { mustChangePassword: true },
+    });
+
+    await seedDevelopmentUsers(prisma, passwordHash);
+
+    const owner = await prisma.user.findUniqueOrThrow({
+      where: { email: "owner@footconnect.local" },
+    });
+    expect(owner.mustChangePassword).toBe(false);
+  });
 });
 
 describe("deterministic Algiers pilot seed (M14-T01 integration)", () => {

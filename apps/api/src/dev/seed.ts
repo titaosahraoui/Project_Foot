@@ -2,11 +2,13 @@ import type { PrismaClient, UserRole } from "@prisma/client";
 
 const ALGIERS = { lat: 36.7538, lng: 3.0588 } as const;
 
+// Dev accounts explicitly skip the forced password change, so local testing has no friction.
 export const DEV_SEED_USERS = [
   {
     email: "player@footconnect.local",
     displayName: "Dev Player",
     roles: ["PLAYER"] satisfies UserRole[],
+    mustChangePassword: false,
     skillLevel: "INTERMEDIATE" as const,
     position: "MID" as const,
     ...ALGIERS,
@@ -15,6 +17,7 @@ export const DEV_SEED_USERS = [
     email: "owner@footconnect.local",
     displayName: "Dev Pitch Owner",
     roles: ["PITCH_OWNER"] satisfies UserRole[],
+    mustChangePassword: false,
     skillLevel: null,
     position: null,
     ...ALGIERS,
@@ -23,6 +26,7 @@ export const DEV_SEED_USERS = [
     email: "admin@footconnect.local",
     displayName: "Dev Admin",
     roles: ["ADMIN"] satisfies UserRole[],
+    mustChangePassword: false,
     skillLevel: null,
     position: null,
     ...ALGIERS,

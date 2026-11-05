@@ -1,5 +1,10 @@
 import type { Request, Response } from "express";
-import { loginRequestSchema, refreshSchema, registerRequestSchema } from "@footconnect/shared";
+import {
+  changePasswordSchema,
+  loginRequestSchema,
+  refreshSchema,
+  registerRequestSchema,
+} from "@footconnect/shared";
 import { env } from "../../config/env";
 import { HttpError } from "../../middleware/error-handler";
 import * as service from "./auth.service";
@@ -49,4 +54,10 @@ export async function logoutHandler(req: Request, res: Response): Promise<void> 
   await service.logout(token);
   res.clearCookie(REFRESH_COOKIE, { path: COOKIE_PATH });
   res.status(204).send();
+}
+
+export async function changePasswordHandler(req: Request, res: Response): Promise<void> {
+  const input = changePasswordSchema.parse(req.body);
+  const user = await service.changePassword(req.userId!, req.sessionId, input);
+  res.json(user);
 }

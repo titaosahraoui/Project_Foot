@@ -39,6 +39,7 @@ export const apiErrorCodeSchema = z.enum([
   "RATE_LIMITED",
   "INTERNAL_ERROR",
   "WRONG_APP_SURFACE",
+  "PASSWORD_CHANGE_REQUIRED",
 ]);
 export type ApiErrorCode = z.infer<typeof apiErrorCodeSchema>;
 

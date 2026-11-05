@@ -1,6 +1,9 @@
 import type {
   AuthResponse,
   AuthUser,
+  ChangePasswordDto,
+  CreatePitchOwnerDto,
+  CreatePitchOwnerResponse,
   AvailableSlot,
   AvailableSlotQuery,
   BookingDetailDto,
@@ -119,6 +122,8 @@ export interface ApiClient {
   login(input: LoginInput): Promise<AuthResponse>;
   refresh(refreshToken?: string): Promise<AuthResponse>;
   logout(refreshToken?: string): Promise<void>;
+  /** Replace the password. Signs out the account's other sessions; the calling session stays signed in. */
+  changePassword(input: ChangePasswordDto): Promise<AuthUser>;
 
   // Users
   getMyProfile(): Promise<AuthUser>;
@@ -281,6 +286,7 @@ export interface ApiClient {
   getTeamReliability(teamId: string): Promise<TeamReliabilitySummary>;
   getViewerActionQueue(): Promise<ViewerActionQueueResponse>;
   getOwnerActions(): Promise<OwnerActionsResponse>;
+  createPitchOwner(input: CreatePitchOwnerDto): Promise<CreatePitchOwnerResponse>;
   getAdminBookingOutcomeDisputes(status?: string): Promise<any[]>;
   resolveAdminBookingOutcomeDispute(
     disputeId: string,
@@ -377,6 +383,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     logout: async (refreshToken) => {
       await post<void>("/api/v1/auth/logout", refreshToken ? { refreshToken } : {});
     },
+    changePassword: (input) =>
+      post<AuthUser>("/api/v1/auth/change-password", input),
     getMyProfile: () => request<AuthUser>("/api/v1/users/me"),
     updateMyProfile: (input) =>
       request<AuthUser>("/api/v1/users/me", {
@@ -721,6 +729,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<ViewerActionQueueResponse>(`/api/v1/bookings/action-queue`),
     getOwnerActions: () =>
       request<OwnerActionsResponse>(`/api/v1/bookings/owner/actions`),
+    createPitchOwner: (input) =>
+      post<CreatePitchOwnerResponse>("/api/v1/admin/pitch-owners", input),
     getAdminBookingOutcomeDisputes: (status) => {
       const qs = status ? `?status=${encodeURIComponent(status)}` : "";
       return request<any[]>(`/api/v1/admin/booking-outcome-disputes${qs}`);
