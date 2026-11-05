@@ -4,6 +4,8 @@ import type {
   ChangePasswordDto,
   CreatePitchOwnerDto,
   CreatePitchOwnerResponse,
+  PitchOwnerListResponse,
+  ResetPitchOwnerPasswordResponse,
   AvailableSlot,
   AvailableSlotQuery,
   BookingDetailDto,
@@ -287,6 +289,9 @@ export interface ApiClient {
   getViewerActionQueue(): Promise<ViewerActionQueueResponse>;
   getOwnerActions(): Promise<OwnerActionsResponse>;
   createPitchOwner(input: CreatePitchOwnerDto): Promise<CreatePitchOwnerResponse>;
+  listPitchOwners(): Promise<PitchOwnerListResponse>;
+  /** Issue a new temporary password, shown once. Signs the owner out everywhere. */
+  resetPitchOwnerPassword(pitchOwnerId: string): Promise<ResetPitchOwnerPasswordResponse>;
   getAdminBookingOutcomeDisputes(status?: string): Promise<any[]>;
   resolveAdminBookingOutcomeDispute(
     disputeId: string,
@@ -731,6 +736,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<OwnerActionsResponse>(`/api/v1/bookings/owner/actions`),
     createPitchOwner: (input) =>
       post<CreatePitchOwnerResponse>("/api/v1/admin/pitch-owners", input),
+    listPitchOwners: () =>
+      request<PitchOwnerListResponse>("/api/v1/admin/pitch-owners"),
+    resetPitchOwnerPassword: (pitchOwnerId) =>
+      post<ResetPitchOwnerPasswordResponse>(
+        `/api/v1/admin/pitch-owners/${encodeURIComponent(pitchOwnerId)}/reset-password`,
+        {},
+      ),
     getAdminBookingOutcomeDisputes: (status) => {
       const qs = status ? `?status=${encodeURIComponent(status)}` : "";
       return request<any[]>(`/api/v1/admin/booking-outcome-disputes${qs}`);

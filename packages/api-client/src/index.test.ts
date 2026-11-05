@@ -820,4 +820,61 @@ describe("ApiClient - password and Pitch Owner accounts", () => {
     });
     expect(created.temporaryPassword).toBe("Tk7mQ2vRbNcX");
   });
+  it("listPitchOwners reads the Admin endpoint", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ pitchOwners: [] }),
+      } as Response;
+    });
+
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      surface: "web",
+      getToken: () => "admin-token",
+    });
+    const list = await client.listPitchOwners();
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/admin/pitch-owners");
+    expect(capturedInit?.method ?? "GET").toBe("GET");
+    expect(list.pitchOwners).toEqual([]);
+  });
+
+  it("resetPitchOwnerPassword posts to the owner's reset endpoint", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () =>
+          JSON.stringify({
+            pitchOwner: {
+              id: "owner-1",
+              email: "owner@arena.dz",
+              displayName: "Nadia Owner",
+              createdAt: "2026-11-04T10:00:00.000Z",
+              mustChangePassword: true,
+            },
+            temporaryPassword: "Zr8nPq4wTbYc",
+          }),
+      } as Response;
+    });
+
+    const client = createApiClient({
+      baseUrl: "https://api.test",
+      surface: "web",
+      getToken: () => "admin-token",
+    });
+    const reset = await client.resetPitchOwnerPassword("owner-1");
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/admin/pitch-owners/owner-1/reset-password");
+    expect(capturedInit?.method).toBe("POST");
+    expect(reset.temporaryPassword).toBe("Zr8nPq4wTbYc");
+  });
 });

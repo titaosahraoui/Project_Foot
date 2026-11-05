@@ -71,6 +71,47 @@ export function replacePasswordAndRevokeOtherSessions(input: {
   });
 }
 
+/** Accounts with the Pitch Owner role, newest first. */
+export function listPitchOwners() {
+  return prisma.user.findMany({
+    where: { roles: { has: "PITCH_OWNER" } },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
+/**
+ * Give a Pitch Owner a new password that must be changed, and sign out every one of their sessions,
+ * in one transaction. Null if the id is not a Pitch Owner.
+ */
+export function replacePitchOwnerPasswordAndRevokeAllSessions(input: {
+  userId: string;
+  passwordHash: string;
+}): Promise<User | null> {
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const target = await tx.user.findFirst({
+      where: { id: input.userId, roles: { has: "PITCH_OWNER" } },
+      select: { id: true },
+    });
+    if (!target) return null;
+    const user = await tx.user.update({
+      where: { id: input.userId },
+      data: { passwordHash: input.passwordHash, mustChangePassword: true },
+    });
+    await tx.refreshSession.updateMany({
+      where: { userId: input.userId, revokedAt: null },
+      data: { revokedAt: now, lastUsedAt: now },
+    });
+    // A session replaced by rotation still lets its access tokens work until they expire (see
+    // accountAccessState). Forget the replacement so those tokens end with the rest.
+    await tx.refreshSession.updateMany({
+      where: { userId: input.userId, replacedByJti: { not: null } },
+      data: { replacedByJti: null },
+    });
+    return user;
+  });
+}
+
 export function createUserWithRefreshSession(input: {
   user: { email: string; passwordHash: string; displayName: string };
   session: { jti: string; surface: ClientSurface; expiresAt: Date };
