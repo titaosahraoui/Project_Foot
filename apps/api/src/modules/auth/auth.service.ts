@@ -8,7 +8,9 @@ import type {
   CreatePitchOwnerDto,
   CreatePitchOwnerResponse,
   LoginRequest,
+  PitchOwnerListResponse,
   RegisterRequest,
+  ResetPitchOwnerPasswordResponse,
   UserRole,
 } from "@footconnect/shared";
 import { env } from "../../config/env";
@@ -111,6 +113,29 @@ export async function createPitchOwnerAccount(
     if (isEmailTakenError(error)) throw new HttpError(409, "Email already registered");
     throw error;
   }
+}
+
+/** Every Pitch Owner account, newest first. */
+export async function listPitchOwnerAccounts(): Promise<PitchOwnerListResponse> {
+  const owners = await repo.listPitchOwners();
+  return { pitchOwners: owners.map(toPitchOwnerAccount) };
+}
+
+/**
+ * Issue a Pitch Owner a new temporary password after they lost theirs. It is returned here only.
+ * The owner is signed out everywhere and must choose a new password at next sign-in.
+ */
+export async function resetPitchOwnerPassword(
+  pitchOwnerId: string,
+): Promise<ResetPitchOwnerPasswordResponse> {
+  const temporaryPassword = generateTemporaryPassword();
+  const passwordHash = await hashPassword(temporaryPassword);
+  const user = await repo.replacePitchOwnerPasswordAndRevokeAllSessions({
+    userId: pitchOwnerId,
+    passwordHash,
+  });
+  if (!user) throw new HttpError(404, "Pitch Owner not found");
+  return { pitchOwner: toPitchOwnerAccount(user), temporaryPassword };
 }
 
 const ROLES_ALLOWED_ON_SURFACE: Readonly<Record<ClientSurface, readonly UserRole[]>> = {

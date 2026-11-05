@@ -8,6 +8,12 @@ interface TemporaryPasswordRevealProps {
   temporaryPassword: string;
   /** Clears the password from the screen. It is never shown again after this. */
   onDone: () => void;
+  /** Heading above the password. Defaults to the account-created wording. */
+  heading?: string;
+  /** Label of the button that clears the password. */
+  doneLabel?: string;
+  /** What the Admin should tell the owner. */
+  note?: string;
 }
 
 /**
@@ -18,6 +24,9 @@ export function TemporaryPasswordReveal({
   account,
   temporaryPassword,
   onDone,
+  heading,
+  doneLabel = "Create another Pitch Owner",
+  note = "Shown once. Copy it now and pass it to the owner by phone or WhatsApp. The owner must choose a new password at first sign-in.",
 }: TemporaryPasswordRevealProps) {
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
@@ -39,7 +48,7 @@ export function TemporaryPasswordReveal({
     >
       <div>
         <h2 id="temporary-password-heading" className="text-lg font-bold text-white">
-          {account.displayName} has an account
+          {heading ?? `${account.displayName} has an account`}
         </h2>
         <p className="text-sm text-[#c4c9ac] mt-1">{account.email}</p>
       </div>
@@ -55,8 +64,7 @@ export function TemporaryPasswordReveal({
       </div>
 
       <p role="status" className="text-sm text-amber-400">
-        Shown once. Copy it now and pass it to the owner by phone or WhatsApp. The owner must choose a
-        new password at first sign-in.
+        {note}
       </p>
 
       {copyFailed && (
@@ -78,7 +86,7 @@ export function TemporaryPasswordReveal({
           onClick={onDone}
           className="min-h-[44px] flex-1 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-[#c4c9ac] hover:border-zinc-500 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
-          Create another Pitch Owner
+          {doneLabel}
         </button>
       </div>
     </section>
