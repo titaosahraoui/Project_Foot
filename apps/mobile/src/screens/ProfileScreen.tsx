@@ -24,7 +24,7 @@ import { ProfileLocationFields } from "../components/profile/ProfileLocationFiel
 import { Avatar, Badge, Button, Card, Input, Text } from "../components/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { formatApproximateArea } from "../lib/approximate-area";
+import { describeLocation } from "../lib/profile-location";
 import type { TabParamList } from "../navigation";
 import { getProfileCompleteness } from "../lib/profile-completeness";
 import { summarizeTeamForList } from "../lib/team-summary";
@@ -266,11 +266,7 @@ function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boo
         <Fact label="Position" value={profile.position ? POSITION_LABEL[profile.position] : null} />
         <Fact
           label="Location"
-          value={
-            profile.lat != null && profile.lng != null
-              ? formatApproximateArea({ lat: profile.lat, lng: profile.lng })
-              : null
-          }
+          value={describeLocation(profile.lat, profile.lng)}
         />
         <Fact label="Bio" value={profile.bio?.trim() || null} />
         <Button label="Edit profile" variant="secondary" onPress={onEdit} />
@@ -302,13 +298,19 @@ function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boo
                 navigation.navigate("Teams", { screen: "TeamDetail", params: { teamId: t.id } })
               }
               accessibilityRole="button"
-              accessibilityLabel={`${t.name}, ${s.positionLabel}. Open team.`}
+              accessibilityLabel={`${t.name}, ${s.positionLabel}, ${s.rating.isRated ? `rating ${s.rating.label}` : "Unranked"}. Open team.`}
             >
               <Avatar name={t.name} uri={t.logoUrl} size={40} />
               <Text variant="titleS" numberOfLines={2} style={styles.flex}>
                 {t.name}
               </Text>
-              <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} style={styles.teamBadge} />
+              <View style={styles.teamBadges}>
+                <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
+                <Badge
+                  label={s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"}
+                  tone={s.rating.isRated ? "win" : "draw"}
+                />
+              </View>
             </Pressable>
           );
         })
@@ -439,7 +441,7 @@ const styles = StyleSheet.create({
   teamRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
   barFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
-  teamBadge: { alignSelf: "center" },
+  teamBadges: { alignItems: "flex-end", gap: spacing.xs },
   signOut: { marginTop: spacing.lg, gap: spacing.sm },
   bio: { height: 96, paddingTop: spacing.sm, textAlignVertical: "top" },
   centerText: { textAlign: "center" },
