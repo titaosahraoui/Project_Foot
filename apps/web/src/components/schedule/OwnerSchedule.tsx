@@ -173,7 +173,7 @@ export function OwnerSchedule() {
           </h4>
           <p className="text-xs text-[#c4c9ac] max-w-sm mt-1">
             {filterState === "upcoming"
-              ? "There are currently no confirmed matches on your calendar. When reservations are confirmed, they appear here."
+              ? "There are currently no confirmed matches on your calendar. When Bookings are confirmed, they appear here."
               : "No matches found for this filter criteria."}
           </p>
         </div>

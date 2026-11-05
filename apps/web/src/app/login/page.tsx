@@ -45,7 +45,7 @@ export default function LoginPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white">Sign In</h1>
           <p className="text-xs text-[#c4c9ac] mt-1">
-            Access your arena management dashboard and reservation queues.
+            Access your Pitch dashboard and Booking requests.
           </p>
         </div>
 
@@ -109,7 +109,7 @@ export default function LoginPage() {
         </button>
 
         <p className="text-center text-xs text-[#c4c9ac] mt-2">
-          Pitch owner accounts are issued by FootConnect. Contact the FootConnect
+          Pitch Owner accounts are issued by FootConnect. Contact the FootConnect
           team to list your pitch. Players sign in on the FootConnect mobile app.
         </p>
       </form>

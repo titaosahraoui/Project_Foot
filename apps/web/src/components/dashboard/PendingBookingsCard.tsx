@@ -210,7 +210,7 @@ export function PendingBookingsCard({
             No Pending Booking Requests
           </h3>
           <p className="text-xs text-[#c4c9ac] max-w-sm mt-1">
-            All reservation requests for your pitches have been addressed. New player challenges will appear here with automated countdown deadlines.
+            All Booking requests for your pitches have been addressed. New player challenges will appear here with automated countdown deadlines.
           </p>
         </div>
       )}

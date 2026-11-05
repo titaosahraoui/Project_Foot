@@ -75,7 +75,7 @@ export function BookingDetailModal({
               Booking Details & Verification
             </span>
             <h2 id="booking-modal-title" className="font-headline text-2xl font-bold text-white mt-0.5">
-              {booking.pitch?.name ?? "Pitch Reservation"}
+              {booking.pitch?.name ?? "Pitch Booking"}
             </h2>
           </div>
           <button

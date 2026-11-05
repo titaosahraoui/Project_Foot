@@ -329,7 +329,7 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
     it("verifies 'Choose a pitch' button is disabled with Milestone 08 copy", () => {
       const pitchButtonDisabled = true;
       const milestone08Copy =
-        "Pitch reservation will be unlocked in Milestone 08";
+        "Pitch Booking will be unlocked in Milestone 08";
 
       expect(pitchButtonDisabled).toBe(true);
       expect(milestone08Copy).toContain("Milestone 08");

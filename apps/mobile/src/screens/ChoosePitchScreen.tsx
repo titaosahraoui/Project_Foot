@@ -164,7 +164,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       ]);
 
       Alert.alert(
-        "Reservation Requested! ⚽",
+        "Booking Requested! ⚽",
         `Your pitch booking request at ${selectedPitch.name} has been sent to the facility owner. You will be notified once they respond.`,
         [
           {
