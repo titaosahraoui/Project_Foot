@@ -19,12 +19,12 @@ export interface ProfileCompleteness {
 
 const TRACKED_FIELDS = 4;
 
-export function getProfileCompleteness(p: ProfileCompletenessInput & { displayName?: string }): ProfileCompleteness {
+export function getProfileCompleteness(p: ProfileCompletenessInput): ProfileCompleteness {
   const missing: string[] = [];
   if (!p.position) missing.push("position");
   if (!p.skillLevel) missing.push("skill level");
   if (!p.bio?.trim()) missing.push("bio");
-  const matchmakingBlocked = p.lat === null || p.lng === null;
+  const matchmakingBlocked = p.lat == null || p.lng == null;
   if (matchmakingBlocked) missing.push("location");
 
   const percent = Math.round(((TRACKED_FIELDS - missing.length) / TRACKED_FIELDS) * 100);

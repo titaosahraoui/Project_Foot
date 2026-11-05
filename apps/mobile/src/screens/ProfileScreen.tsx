@@ -190,7 +190,7 @@ function ProfileForm({ profile, onDone }: { profile: AuthUser; onDone: () => voi
       ) : null}
 
       <View style={styles.formActions}>
-        <Button label="Cancel" variant="secondary" onPress={onDone} style={styles.flex} />
+        <Button label="Cancel" variant="secondary" disabled={mutation.isPending} onPress={onDone} style={styles.flex} />
         <Button label="Save" loading={mutation.isPending} onPress={saveProfile} style={styles.flex} />
       </View>
     </>
@@ -234,6 +234,9 @@ function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => voi
       {completeness.message ? (
         <Card accent accessibilityRole="alert">
           <Text variant="titleS">Profile {completeness.percent}% complete</Text>
+          <View style={styles.barTrack}>
+            <View style={[styles.barFill, { width: `${completeness.percent}%` }]} />
+          </View>
           <Text variant="bodyMd" color={colors.textSecondary}>
             {completeness.message}
           </Text>
@@ -398,6 +401,8 @@ const styles = StyleSheet.create({
   inlineButton: { marginTop: spacing.sm, alignSelf: "flex-start" },
   formActions: { flexDirection: "row", gap: spacing.sm },
   teamRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
+  barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
   signOut: { marginTop: spacing.lg, gap: spacing.sm },
   bio: { height: 96, paddingTop: spacing.sm, textAlignVertical: "top" },
   centerText: { textAlign: "center" },
