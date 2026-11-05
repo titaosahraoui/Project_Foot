@@ -5,9 +5,9 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { colors, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { Badge, Button, Card, Icon, Text } from "../components/ui";
-import type { SquadStackParamList } from "../navigation";
+import type { TeamsStackParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<SquadStackParamList, "TeamsList">;
+type Props = NativeStackScreenProps<TeamsStackParamList, "TeamsList">;
 
 export function TeamsListScreen({ navigation }: Props) {
   const { data, isLoading, isRefetching, error, refetch } = useQuery({
@@ -59,21 +59,21 @@ export function TeamsListScreen({ navigation }: Props) {
         </Pressable>
 
         <Text variant="overline" style={{ marginTop: spacing.sm }}>
-          Your squads
+          Your teams
         </Text>
 
         {isLoading ? (
           <View style={styles.centerBox}>
             <ActivityIndicator color={colors.brand} style={{ marginTop: spacing.lg }} />
             <Text variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
-              Loading squads.
+              Loading teams.
             </Text>
           </View>
         ) : error ? (
           <Card style={styles.centerBox}>
             <Icon name="alert-triangle" size={24} color={colors.danger} />
             <Text variant="titleS" color={colors.danger} style={{ marginTop: 6 }}>
-              Failed to load squads
+              Failed to load teams
             </Text>
             <Text variant="caption" color={colors.textMuted} style={{ textAlign: "center", marginTop: 4 }}>
               {error instanceof Error ? error.message : "Network error"}
@@ -114,14 +114,14 @@ export function TeamsListScreen({ navigation }: Props) {
         ) : (
           <Card>
             <Text variant="body" color={colors.textSecondary}>
-              No squads yet — create your first below.
+              No teams yet — create your first below.
             </Text>
           </Card>
         )}
       </ScrollView>
 
       <View style={styles.footer}>
-        <Button label="Create squad" onPress={() => navigation.navigate("CreateTeam")} />
+        <Button label="Create team" onPress={() => navigation.navigate("CreateTeam")} />
       </View>
     </View>
   );

@@ -214,7 +214,7 @@ export function UpcomingMatchesScreen({ navigation }: Props) {
             color={colors.onSurfaceVariant}
             style={{ textAlign: "center", marginTop: 4 }}
           >
-            You do not have permission to view match fixtures. Only registered squad members,
+            You do not have permission to view match fixtures. Only registered team members,
             designated captains, pitch owners, and admins have access.
           </Text>
           <Button
@@ -286,7 +286,7 @@ export function UpcomingMatchesScreen({ navigation }: Props) {
                   style={styles.emptySubtitle}
                 >
                   {filterState === "upcoming"
-                    ? "Your squad has no scheduled fixtures yet. Challenge a rival squad or browse available pitch slots to get started!"
+                    ? "Your team has no scheduled fixtures yet. Challenge a rival team or browse available pitch slots to get started!"
                     : "No match results recorded yet. Completed fixtures will appear here."}
                 </Text>
                 {filterState === "upcoming" && (

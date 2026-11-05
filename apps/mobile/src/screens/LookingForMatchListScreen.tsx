@@ -163,8 +163,8 @@ export function LookingForMatchListScreen({ navigation }: Props) {
                 style={{ textAlign: "center", marginTop: 4 }}
               >
                 {hasCaptaincy
-                  ? "Publish a match window so other teams in Algiers can match with your squad."
-                  : "Your squad captain has not scheduled any open match windows yet."}
+                  ? "Publish a match window so other teams in Algiers can match with your team."
+                  : "Your team captain has not scheduled any open match windows yet."}
               </Text>
               {hasCaptaincy ? (
                 <Button

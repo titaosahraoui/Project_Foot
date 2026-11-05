@@ -19,7 +19,7 @@ export function CaptainOnlyNotice({ style, teamName }: CaptainOnlyNoticeProps) {
             CAPTAIN-ONLY CONTROL
           </Text>
           <Text variant="caption" color={colors.onSurfaceVariant}>
-            {teamName ? `For squad ${teamName}: ` : ""}You are viewing availability in read-only mode. Only the team captain can create or cancel match windows.
+            {teamName ? `For team ${teamName}: ` : ""}You are viewing availability in read-only mode. Only the team captain can create or cancel match windows.
           </Text>
         </View>
       </View>

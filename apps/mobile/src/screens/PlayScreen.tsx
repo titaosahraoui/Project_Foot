@@ -58,7 +58,7 @@ export function PlayScreen() {
     queryFn: () => api.getPitches(),
   });
 
-  // Query user's teams to determine active squad
+  // Query user's teams to determine active team
   const { data: teams } = useQuery({
     queryKey: ["myTeams"],
     queryFn: () => api.getMyTeams(),
@@ -90,7 +90,7 @@ export function PlayScreen() {
     enabled: !!activeAvailability?.id,
   });
 
-  // Query real Algiers leaderboard squads for discovery
+  // Query real Algiers leaderboard teams for discovery
   const {
     data: leaderboardData,
     isLoading: isLoadingLeaderboard,
@@ -160,7 +160,7 @@ export function PlayScreen() {
                 UPCOMING FIXTURES
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                View confirmed fixtures, pitch logistics, and squad lineups.
+                View confirmed fixtures, pitch logistics, and team lineups.
               </Text>
             </View>
           </View>
@@ -183,12 +183,12 @@ export function PlayScreen() {
                 LOOKING FOR MATCH
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                Set squad availability and find matching opponents in Algiers.
+                Set team availability and find matching opponents in Algiers.
               </Text>
             </View>
           </View>
           <Button
-            label="Squad Availability & Windows"
+            label="Team Availability & Windows"
             size="sm"
             variant="secondary"
             onPress={() => navigation.navigate("LookingForMatchList")}
@@ -202,7 +202,7 @@ export function PlayScreen() {
               MATCH CHALLENGES
             </Text>
             <Text variant="caption" color={colors.onSurfaceVariant}>
-              Review received challenges and track the ones your squad sent.
+              Review received challenges and track the ones your team sent.
             </Text>
           </View>
           <View style={styles.challengeInboxActions}>
@@ -467,10 +467,10 @@ export function PlayScreen() {
                   NO OPPONENTS FOUND
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
-                  Set squad pitch availability or invite opponent captains to enter the Algiers matchmaking pool.
+                  Set team pitch availability or invite opponent captains to enter the Algiers matchmaking pool.
                 </Text>
                 <Button
-                  label="Set Squad Availability"
+                  label="Set Team Availability"
                   size="sm"
                   onPress={() => navigation.navigate("LookingForMatchEditor")}
                   style={{ marginTop: 12 }}

@@ -138,7 +138,7 @@ export function ChallengeInboxScreen({ route, navigation }: Props) {
                   color={colors.textSecondary}
                   style={{ textAlign: "center", lineHeight: 20 }}
                 >
-                  When other squad captains challenge your team to a match,
+                  When other team captains challenge your team to a match,
                   their invitations and agreed conditions will appear here.
                 </Text>
                 <Button

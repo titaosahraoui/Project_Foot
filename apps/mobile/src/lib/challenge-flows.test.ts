@@ -195,7 +195,7 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
 
       // Verify organizer responsibility notice
       const organizerResponsibilityNotice =
-        "As the challenging squad, your captain becomes the designated Match Organizer. Once the opponent captain accepts, you are responsible for selecting and booking the pitch before the booking deadline.";
+        "As the challenging team, your captain becomes the designated Match Organizer. Once the opponent captain accepts, you are responsible for selecting and booking the pitch before the booking deadline.";
       expect(organizerResponsibilityNotice).toContain("Match Organizer");
       expect(organizerResponsibilityNotice).toContain("booking deadline");
     });
@@ -319,7 +319,7 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
       // Opponent captain viewing accepted challenge
       expect(shouldShowPitchButton("ACCEPTED", viewerOpponentId)).toBe(false);
 
-      // Squad member viewing accepted challenge
+      // Team member viewing accepted challenge
       expect(shouldShowPitchButton("ACCEPTED", viewerMemberId)).toBe(false);
 
       // Organizer viewing pending challenge

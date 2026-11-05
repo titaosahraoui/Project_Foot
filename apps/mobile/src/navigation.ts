@@ -13,7 +13,6 @@ export type TeamsStackParamList = {
   Invitations: undefined;
   Leaderboard: { area?: string } | undefined;
 };
-export type SquadStackParamList = TeamsStackParamList;
 
 export type PlayStackParamList = {
   PlayHome: undefined;
@@ -53,7 +52,6 @@ export type PlayStackParamList = {
 export type TabParamList = {
   Home: undefined;
   Teams: NavigatorScreenParams<TeamsStackParamList>;
-  Squad?: NavigatorScreenParams<TeamsStackParamList>;
   Play: NavigatorScreenParams<PlayStackParamList> | undefined;
   Notifications: undefined;
   Profile: undefined;

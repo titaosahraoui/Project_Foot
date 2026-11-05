@@ -138,7 +138,7 @@ export function ChallengeOutboxScreen({ route, navigation }: Props) {
                   color={colors.textSecondary}
                   style={{ textAlign: "center", lineHeight: 20 }}
                 >
-                  Set your squad match availability and discover compatible
+                  Set your team match availability and discover compatible
                   opponents across Algiers to send challenges.
                 </Text>
                 <Button

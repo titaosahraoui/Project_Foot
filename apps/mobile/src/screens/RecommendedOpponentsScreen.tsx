@@ -82,7 +82,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
               color={colors.textSecondary}
               style={{ textAlign: "center", lineHeight: 20 }}
             >
-              This availability window has ended. Create a fresh match window with your squad to discover active opponents across Algiers.
+              This availability window has ended. Create a fresh match window with your team to discover active opponents across Algiers.
             </Text>
             <Button
               label="Create New Window"
@@ -107,7 +107,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
           </Text>
           <Text variant="caption" color={colors.onSurfaceVariant}>
             {total > 0
-              ? `${total} compatible ${total === 1 ? "squad" : "squads"} found`
+              ? `${total} compatible ${total === 1 ? "team" : "teams"} found`
               : "Discovering opponents in Algiers"}
           </Text>
         </View>

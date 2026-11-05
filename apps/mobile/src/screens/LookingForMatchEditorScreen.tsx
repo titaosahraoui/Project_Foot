@@ -309,7 +309,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
     setFieldErrors((prev) => ({ ...prev, startAt: "" }));
   };
 
-  // If user is not captain of any squad, display read-only Captain notice
+  // If user is not captain of any team, display read-only Captain notice
   if (!teamsLoading && !isCaptain) {
     return (
       <View style={styles.screen}>
@@ -317,13 +317,13 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
           <CaptainOnlyNotice style={{ marginBottom: spacing.md }} />
           <Card style={styles.card}>
             <Text variant="titleS" color={colors.primary}>
-              Squad Member Access
+              Team Member Access
             </Text>
             <Text variant="body" color={colors.textSecondary} style={{ marginTop: 4 }}>
-              Only squad captains can schedule or publish looking-for-match availability. You can view all squad match windows from the match list.
+              Only team captains can schedule or publish looking-for-match availability. You can view all team match windows from the match list.
             </Text>
             <Button
-              label="View Squad Availabilities"
+              label="View Team Availabilities"
               onPress={() => navigation.navigate("LookingForMatchList")}
               style={{ marginTop: spacing.md }}
             />
@@ -444,7 +444,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
         {/* 1. Team Selector */}
         <Card style={styles.card}>
           <Text variant="labelSm" color={colors.onSurfaceVariant}>
-            {isEditMode ? "SQUAD" : "SELECT SQUAD (CAPTAIN ONLY)"}
+            {isEditMode ? "TEAM" : "SELECT TEAM (CAPTAIN ONLY)"}
           </Text>
           {isEditMode ? (
             <View style={{ paddingVertical: 4 }}>

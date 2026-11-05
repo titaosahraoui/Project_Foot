@@ -102,7 +102,7 @@ export function AvailabilityCard({
       <View style={styles.headerRow}>
         <View style={{ flex: 1 }}>
           <Text variant="titleS" color={colors.primary}>
-            {teamName ?? "Squad Availability"}
+            {teamName ?? "Team Availability"}
           </Text>
           <Text variant="caption" color={colors.onSurfaceVariant}>
             {formatAlgiersTimeRange(startAt, endAt)}

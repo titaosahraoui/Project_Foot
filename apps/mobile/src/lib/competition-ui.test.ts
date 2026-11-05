@@ -18,21 +18,21 @@ describe("Competition UI Utilities (M12-T05)", () => {
       expect(rank.subtext).toBe("Play 1 match to enter Algiers standings");
     });
 
-    it("handles null reliability when no squad exists", () => {
+    it("handles null reliability when no team exists", () => {
       const rel = getReliabilityBadgeInfo(null);
       expect(rel.isNew).toBe(true);
       expect(rel.label).toBe("NEW");
       expect(rel.badgeText).toBe("NEW RELIABILITY");
       expect(rel.tone).toBe("neutral");
-      expect(rel.description).toBe("100% baseline trust (New squad)");
+      expect(rel.description).toBe("100% baseline trust (New team)");
     });
   });
 
   // Scenario 2: New Team Check
   describe("Manual Check Scenario: New Team", () => {
     const mockLeaderboard = [
-      { rank: 1, team: { id: "veteran-squad-1" } },
-      { rank: 2, team: { id: "veteran-squad-2" } },
+      { rank: 1, team: { id: "veteran-team-1" } },
+      { rank: 2, team: { id: "veteran-team-2" } },
     ];
 
     it("excludes new team with 0 matches from leaderboard and shows UNRANKED", () => {
@@ -42,7 +42,7 @@ describe("Competition UI Utilities (M12-T05)", () => {
       expect(rank.subtext).toBe("Play 1 match to enter Algiers standings");
     });
 
-    it("displays NEW reliability for new squad with 0 matches", () => {
+    it("displays NEW reliability for new team with 0 matches", () => {
       const rel = getReliabilityBadgeInfo({
         label: "NEW",
         percentage: null,
@@ -73,7 +73,7 @@ describe("Competition UI Utilities (M12-T05)", () => {
       expect(rank.subtext).toBe("Ranked #2 in Algiers");
     });
 
-    it("displays established reliability for active squad", () => {
+    it("displays established reliability for active team", () => {
       const rel = getReliabilityBadgeInfo({
         percentage: 95,
         completed: 12,

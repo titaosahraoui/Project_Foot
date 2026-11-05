@@ -14,7 +14,7 @@ import { fontMap, fontFamily } from "./src/theme/fonts";
 import { Icon, type IconName } from "./src/components/ui";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
-import type { AuthStackParamList, PlayStackParamList, SquadStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
+import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -42,7 +42,7 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const queryClient = new QueryClient();
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
-const SquadStack = createNativeStackNavigator<SquadStackParamList>();
+const TeamStack = createNativeStackNavigator<TeamsStackParamList>();
 const PlayStack = createNativeStackNavigator<PlayStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
@@ -75,15 +75,15 @@ const stackScreenOptions = {
   headerShadowVisible: false,
 };
 
-function SquadNavigator() {
+function TeamNavigator() {
   return (
-    <SquadStack.Navigator screenOptions={stackScreenOptions}>
-      <SquadStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Squads" }} />
-      <SquadStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Squad" }} />
-      <SquadStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Squad Tactical" }} />
-      <SquadStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
-      <SquadStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Algiers Leaderboard" }} />
-    </SquadStack.Navigator>
+    <TeamStack.Navigator screenOptions={stackScreenOptions}>
+      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Teams" }} />
+      <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
+      <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team Tactical" }} />
+      <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
+      <TeamStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Algiers Leaderboard" }} />
+    </TeamStack.Navigator>
   );
 }
 
@@ -148,7 +148,7 @@ function PlayNavigator() {
       <PlayStack.Screen
         name="TeamDetail"
         component={TeamDetailScreen as any}
-        options={{ title: "Squad Tactical" }}
+        options={{ title: "Team Tactical" }}
       />
       <PlayStack.Screen
         name="OutcomeReview"
@@ -167,7 +167,6 @@ function PlayNavigator() {
 const tabIcon: Record<keyof TabParamList, IconName> = {
   Home: "zap",
   Teams: "users",
-  Squad: "users",
   Play: "trophy",
   Notifications: "bell",
   Profile: "user",
@@ -217,7 +216,7 @@ function MainTabs() {
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen
         name="Teams"
-        component={SquadNavigator}
+        component={TeamNavigator}
         options={{
           tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
           tabBarBadgeStyle: {
@@ -248,11 +247,6 @@ function MainTabs() {
         }}
       />
       <Tab.Screen name="Profile" component={ProfileScreen} />
-      <Tab.Screen
-        name="Squad"
-        component={SquadNavigator}
-        options={{ tabBarItemStyle: { display: "none" } }}
-      />
     </Tab.Navigator>
   );
 }

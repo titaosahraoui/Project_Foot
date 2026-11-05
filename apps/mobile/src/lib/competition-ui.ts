@@ -78,7 +78,7 @@ export interface ReliabilityBadgeInfo {
 }
 
 /**
- * Evaluates whether a squad has established reliability or is in the NEW state.
+ * Evaluates whether a team has established reliability or is in the NEW state.
  * Teams with null percentage, label === "NEW", or 0 resolved matches display NEW.
  */
 export function getReliabilityBadgeInfo(
@@ -103,7 +103,7 @@ export function getReliabilityBadgeInfo(
       isNew: true,
       label: "NEW",
       badgeText: "NEW RELIABILITY",
-      description: "100% baseline trust (New squad)",
+      description: "100% baseline trust (New team)",
       tone: "neutral",
     };
   }

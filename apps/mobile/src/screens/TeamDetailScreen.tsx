@@ -33,9 +33,9 @@ import {
   getReliabilityBadgeInfo,
 } from "../lib/competition-ui";
 import { fontFamily } from "../theme/fonts";
-import type { SquadStackParamList } from "../navigation";
+import type { TeamsStackParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<SquadStackParamList, "TeamDetail">;
+type Props = NativeStackScreenProps<TeamsStackParamList, "TeamDetail">;
 type TabKey = "roster" | "history" | "tactics" | "settings";
 
 export function TeamDetailScreen({ route, navigation }: Props) {
@@ -113,7 +113,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     },
   });
 
-  // Leave squad mutation
+  // Leave team mutation
   const leave = useMutation({
     mutationFn: () => api.leaveTeam(teamId, user!.id),
     onSuccess: () => {
@@ -121,33 +121,33 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       navigation.navigate("TeamsList");
     },
     onError: (err: any) => {
-      Alert.alert("Failed to Leave", err?.message ?? "Could not leave squad.");
+      Alert.alert("Failed to Leave", err?.message ?? "Could not leave team.");
     },
   });
 
-  // Archive squad mutation
-  const archiveSquad = useMutation({
+  // Archive team mutation
+  const archiveTeam = useMutation({
     mutationFn: () => api.archiveTeam(teamId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["team", teamId] });
       void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
-      Alert.alert("Squad Archived", "Your squad has been archived.");
+      Alert.alert("Team Archived", "Your team has been archived.");
     },
     onError: (err: any) => {
-      Alert.alert("Archive Failed", err?.message ?? "Could not archive squad.");
+      Alert.alert("Archive Failed", err?.message ?? "Could not archive team.");
     },
   });
 
-  // Reactivate squad mutation
-  const reactivateSquad = useMutation({
+  // Reactivate team mutation
+  const reactivateTeam = useMutation({
     mutationFn: () => api.reactivateTeam(teamId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["team", teamId] });
       void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
-      Alert.alert("Squad Reactivated", "Your squad is now active.");
+      Alert.alert("Team Reactivated", "Your team is now active.");
     },
     onError: (err: any) => {
-      Alert.alert("Reactivation Failed", err?.message ?? "Could not reactivate squad.");
+      Alert.alert("Reactivation Failed", err?.message ?? "Could not reactivate team.");
     },
   });
 
@@ -176,20 +176,20 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     if (isCaptain && team.members.length > 1) {
       Alert.alert(
         "Captain Cannot Leave Directly",
-        "As squad captain, please transfer captaincy to another member before leaving, or archive the squad.",
+        "As team captain, please transfer captaincy to another member before leaving, or archive the team.",
         [{ text: "OK" }],
       );
       return;
     }
 
-    Alert.alert("Leave Squad", `Are you sure you want to leave ${team.name}?`, [
+    Alert.alert("Leave Team", `Are you sure you want to leave ${team.name}?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Leave", style: "destructive", onPress: () => leave.mutate() },
     ]);
   };
 
   const handleConfirmRemove = (targetUserId: string, targetName: string) => {
-    Alert.alert("Remove Member", `Remove ${targetName} from the squad?`, [
+    Alert.alert("Remove Member", `Remove ${targetName} from the team?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => removeMember.mutate(targetUserId) },
     ]);
@@ -212,11 +212,11 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
   const handleConfirmArchive = () => {
     Alert.alert(
-      "Archive Squad",
-      "Archived squads cannot receive match challenges or publish pitch availability. You can reactivate anytime.",
+      "Archive Team",
+      "Archived teams cannot receive match challenges or publish pitch availability. You can reactivate anytime.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Archive Squad", style: "destructive", onPress: () => archiveSquad.mutate() },
+        { text: "Archive Team", style: "destructive", onPress: () => archiveTeam.mutate() },
       ],
     );
   };
@@ -240,10 +240,10 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <Icon name="archive" size={18} color={colors.warning} />
           <View style={{ flex: 1 }}>
             <Text variant="titleS" color={colors.warning}>
-              Squad Archived
+              Team Archived
             </Text>
             <Text variant="caption" color={colors.textSecondary}>
-              This squad is currently archived and inactive for matchmaking.
+              This team is currently archived and inactive for matchmaking.
             </Text>
           </View>
         </View>
@@ -380,7 +380,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
         </TouchableOpacity>
       </View>
 
-      {/* TAB 1: Squad Roster */}
+      {/* TAB 1: Team Roster */}
       {activeTab === "roster" && (
         <View style={styles.sectionContainer}>
           {/* Visual Player Cards Carousel / Scroll */}
@@ -403,7 +403,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
           {/* Roster Management List */}
           <Text variant="overline" style={{ marginTop: spacing.sm }}>
-            Squad Members Management ({team.members.length})
+            Team Members Management ({team.members.length})
           </Text>
           <Card padded={false} style={styles.rosterCard}>
             {team.members.map((m) => {
@@ -444,7 +444,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                         onPress={() => handleConfirmRemove(m.userId, m.displayName)}
                         style={styles.actionIconButton}
                         accessibilityRole="button"
-                        accessibilityLabel={`Remove ${m.displayName} from squad`}
+                        accessibilityLabel={`Remove ${m.displayName} from team`}
                       >
                         <Icon name="user-minus" color={colors.loss} size={18} />
                       </TouchableOpacity>
@@ -483,7 +483,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             </Card>
           ) : (
             <Button
-              label="Leave Squad"
+              label="Leave Team"
               variant="danger"
               loading={leave.isPending}
               onPress={handleConfirmLeave}
@@ -580,7 +580,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                   color={colors.textSecondary}
                   style={{ textAlign: "center", marginTop: 4, maxWidth: 260 }}
                 >
-                  Rating movement appears here after completing verified competitive matches with other squads.
+                  Rating movement appears here after completing verified competitive matches with other teams.
                 </Text>
               </Card>
             ) : (
@@ -593,7 +593,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                 const verificationLabel = formatVerificationMethod(
                   entry.match?.verificationMethod,
                 );
-                const opponentName = entry.opponent?.name ?? "Opponent Squad";
+                const opponentName = entry.opponent?.name ?? "Opponent Team";
 
                 return (
                   <Card key={entry.id} padded style={styles.historyEntryCard}>
@@ -670,7 +670,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       {activeTab === "settings" && (
         <View style={styles.sectionContainer}>
           <Card style={{ gap: spacing.md }}>
-            <Text variant="titleS">Squad Metadata</Text>
+            <Text variant="titleS">Team Metadata</Text>
             <View style={styles.metaRow}>
               <Text variant="caption" color={colors.textSecondary}>
                 Status
@@ -700,25 +700,25 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
           {isCaptain ? (
             <Card style={{ gap: spacing.sm }}>
-              <Text variant="titleS">Squad Lifecycle Controls</Text>
+              <Text variant="titleS">Team Lifecycle Controls</Text>
               <Text variant="caption" color={colors.textSecondary}>
                 {isArchived
-                  ? "Reactivate this squad to resume matchmaking and pitch bookings."
-                  : "Archiving your squad makes it inactive for new challenges and matchmaking while keeping match history intact."}
+                  ? "Reactivate this team to resume matchmaking and pitch bookings."
+                  : "Archiving your team makes it inactive for new challenges and matchmaking while keeping match history intact."}
               </Text>
 
               {isArchived ? (
                 <Button
-                  label="Reactivate Squad"
+                  label="Reactivate Team"
                   variant="primary"
-                  loading={reactivateSquad.isPending}
-                  onPress={() => reactivateSquad.mutate()}
+                  loading={reactivateTeam.isPending}
+                  onPress={() => reactivateTeam.mutate()}
                 />
               ) : (
                 <Button
-                  label="Archive Squad"
+                  label="Archive Team"
                   variant="secondary"
-                  loading={archiveSquad.isPending}
+                  loading={archiveTeam.isPending}
                   onPress={handleConfirmArchive}
                 />
               )}
@@ -727,7 +727,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
           {/* Member Leave button in Settings as well */}
           <Button
-            label="Leave Squad"
+            label="Leave Team"
             variant="danger"
             loading={leave.isPending}
             onPress={handleConfirmLeave}
