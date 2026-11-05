@@ -175,7 +175,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           refetchMatch(),
           queryClient.invalidateQueries({ queryKey: ["my-matches"] }),
         ]);
-        Alert.alert("Booking Cancelled", "This match fixture reservation has been cancelled.");
+        Alert.alert("Booking Cancelled", "This match's Booking has been cancelled.");
       } catch (err: unknown) {
         // Refresh match state on error to reflect server truth (stale state prevention)
         await refetchMatch();
@@ -698,7 +698,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
               <Icon name="alert-triangle" size={18} color={colors.danger} />
               <View style={{ flex: 1 }}>
                 <Text variant="labelSm" color={colors.danger} style={{ fontWeight: "700" }}>
-                  CANCEL FIXTURE RESERVATION
+                  CANCEL BOOKING
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
                   As an organizing captain, you may cancel this booking before the late cancellation window.

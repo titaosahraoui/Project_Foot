@@ -23,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: "FootConnect — Pitch Owner Hub",
-  description: "Stadium-at-Night infrastructure and reservation management for amateur football arena owners.",
+  description: "Stadium-at-Night infrastructure and Booking management for amateur football arena owners.",
 };
 
 export default function RootLayout({

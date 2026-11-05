@@ -41,11 +41,11 @@ describe("getLoginErrorMessage", () => {
       status: 403,
       body: {
         code: "WRONG_APP_SURFACE",
-        message: "This dashboard is for pitch owners. Players use the FootConnect mobile app.",
+        message: "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
       },
     };
     expect(getLoginErrorMessage(error)).toBe(
-      "This dashboard is for pitch owners. Players use the FootConnect mobile app.",
+      "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
     );
   });
   it("identifies invalid credentials on 401", () => {

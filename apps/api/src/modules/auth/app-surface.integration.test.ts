@@ -36,6 +36,9 @@ describe("app surface enforcement (integration)", () => {
 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("WRONG_APP_SURFACE");
+    expect(res.body.message).toBe(
+      "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
+    );
   });
 
   it("refuses a sign-in that does not say which app is calling", async () => {
@@ -134,6 +137,28 @@ describe("app surface enforcement (integration)", () => {
     expect(retry.status).toBe(401);
   });
 
+  it("ends a same-app session whose account Role is no longer allowed there", async () => {
+    const email = await registerPlayer();
+    const signedIn = await request(app)
+      .post("/api/v1/auth/login")
+      .send({ email, password, surface: "mobile" });
+    expect(signedIn.status).toBe(200);
+    // The account becomes a Pitch Owner while its mobile session is still open.
+    await prisma.user.update({ where: { email }, data: { roles: ["PITCH_OWNER"] } });
+    const { refreshToken } = signedIn.body;
+
+    const res = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken, surface: "mobile" });
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe("WRONG_APP_SURFACE");
+
+    const retry = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken, surface: "mobile" });
+    expect(retry.status).toBe(401);
+  });
+
   it("keeps a pre-enforcement mobile session working for a Player", async () => {
     const email = uniqueEmail("surface-legacy-mobile");
     createdEmails.push(email);
@@ -190,7 +215,9 @@ describe("app surface enforcement (integration)", () => {
       } else {
         expect(res.status).toBe(403);
         expect(res.body.code).toBe("WRONG_APP_SURFACE");
-        expect(res.body.message).toMatch(/web dashboard/);
+        expect(res.body.message).toBe(
+          "Pitch Owner and Admin accounts use the FootConnect web dashboard.",
+        );
       }
     },
   );
