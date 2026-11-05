@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -8,6 +7,7 @@ import {
   View,
 } from "react-native";
 import { useNavigation } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -19,10 +19,13 @@ import {
 } from "@footconnect/shared";
 import { colors, spacing } from "@footconnect/ui";
 import { ProfileChoiceField } from "../components/profile/ProfileChoiceField";
+import { ProfileSkeleton } from "../components/profile/ProfileSkeleton";
 import { ProfileLocationFields } from "../components/profile/ProfileLocationFields";
 import { Avatar, Badge, Button, Card, Input, Text } from "../components/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
+import { formatApproximateArea } from "../lib/approximate-area";
+import type { TabParamList } from "../navigation";
 import { getProfileCompleteness } from "../lib/profile-completeness";
 import { summarizeTeamForList } from "../lib/team-summary";
 
@@ -48,6 +51,14 @@ const SKILL_LABEL: Record<SkillLevel, string> = {
   INTERMEDIATE: "Intermediate",
   ADVANCED: "Advanced",
   PRO: "Pro",
+};
+
+const POSITION_LABEL: Record<PlayerPosition, string> = {
+  GK: "Goalkeeper",
+  DEF: "Defender",
+  MID: "Midfielder",
+  FWD: "Forward",
+  FLEX: "Flexible",
 };
 
 type ProfileField = keyof UpdateProfileInput;
@@ -96,7 +107,7 @@ function validateProfile(input: {
   return { errors };
 }
 
-function ProfileForm({ profile, onDone }: { profile: AuthUser; onDone: () => void }) {
+function ProfileForm({ profile, onDone, onSaved }: { profile: AuthUser; onDone: () => void; onSaved: () => void }) {
   const { setUser } = useAuth();
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState(profile.displayName);
@@ -113,7 +124,7 @@ function ProfileForm({ profile, onDone }: { profile: AuthUser; onDone: () => voi
     onSuccess: (updated) => {
       queryClient.setQueryData(["me", updated.id], updated);
       setUser(updated);
-      onDone();
+      onSaved();
     },
   });
 
@@ -210,9 +221,9 @@ function Fact({ label, value }: { label: string; value: string | null }) {
   );
 }
 
-function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => void }) {
+function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boolean; onEdit: () => void }) {
   const { user, logout } = useAuth();
-  const navigation = useNavigation<any>();
+  const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
   const [confirmingSignOut, setConfirmingSignOut] = useState(false);
   const completeness = getProfileCompleteness(profile);
   const teams = useQuery({ queryKey: ["myTeams"], queryFn: () => api.getMyTeams() });
@@ -231,6 +242,12 @@ function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => voi
         </View>
       </View>
 
+      {saved ? (
+        <Text color={colors.success} accessibilityRole="alert">
+          Profile updated.
+        </Text>
+      ) : null}
+
       {completeness.message ? (
         <Card accent accessibilityRole="alert">
           <Text variant="titleS">Profile {completeness.percent}% complete</Text>
@@ -246,12 +263,12 @@ function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => voi
 
       <Card>
         <Fact label="Skill level" value={profile.skillLevel ? SKILL_LABEL[profile.skillLevel] : null} />
-        <Fact label="Position" value={profile.position} />
+        <Fact label="Position" value={profile.position ? POSITION_LABEL[profile.position] : null} />
         <Fact
           label="Location"
           value={
-            profile.lat !== null && profile.lng !== null
-              ? `${profile.lat.toFixed(2)}, ${profile.lng.toFixed(2)}`
+            profile.lat != null && profile.lng != null
+              ? formatApproximateArea({ lat: profile.lat, lng: profile.lng })
               : null
           }
         />
@@ -263,7 +280,7 @@ function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => voi
         My teams
       </Text>
       {teams.isLoading ? (
-        <ActivityIndicator color={colors.brand} />
+        <ProfileSkeleton message="Loading your teams…" />
       ) : teams.isError ? (
         <Card>
           <Text color={colors.danger}>Could not load your teams.</Text>
@@ -291,7 +308,7 @@ function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => voi
               <Text variant="titleS" numberOfLines={2} style={styles.flex}>
                 {t.name}
               </Text>
-              <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
+              <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} style={styles.teamBadge} />
             </Pressable>
           );
         })
@@ -309,7 +326,7 @@ function ProfileView({ profile, onEdit }: { profile: AuthUser; onEdit: () => voi
             </Text>
             <View style={styles.formActions}>
               <Button
-                label="Stay signed in"
+                label="Cancel"
                 variant="secondary"
                 onPress={() => setConfirmingSignOut(false)}
                 style={styles.flex}
@@ -335,6 +352,7 @@ function ProfileBody({
   onRefresh: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
   return (
     <ScrollView
       contentContainerStyle={styles.content}
@@ -345,9 +363,23 @@ function ProfileBody({
       }
     >
       {editing ? (
-        <ProfileForm profile={profile} onDone={() => setEditing(false)} />
+        <ProfileForm
+          profile={profile}
+          onDone={() => setEditing(false)}
+          onSaved={() => {
+            setSaved(true);
+            setEditing(false);
+          }}
+        />
       ) : (
-        <ProfileView profile={profile} onEdit={() => setEditing(true)} />
+        <ProfileView
+          profile={profile}
+          saved={saved}
+          onEdit={() => {
+            setSaved(false);
+            setEditing(true);
+          }}
+        />
       )}
     </ScrollView>
   );
@@ -355,6 +387,7 @@ function ProfileBody({
 
 export function ProfileScreen() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const { data, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ["me", user?.id],
     queryFn: () => api.getMyProfile(),
@@ -373,8 +406,8 @@ export function ProfileScreen() {
 
   if (isLoading || !data) {
     return (
-      <SafeAreaView style={[styles.safe, styles.center]} edges={["top"]}>
-        <ActivityIndicator color={colors.brand} size="large" />
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ProfileSkeleton />
       </SafeAreaView>
     );
   }
@@ -385,7 +418,10 @@ export function ProfileScreen() {
         key={data.id}
         profile={data}
         refreshing={isRefetching}
-        onRefresh={() => void refetch()}
+        onRefresh={() => {
+          void refetch();
+          void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
+        }}
       />
     </SafeAreaView>
   );
@@ -394,7 +430,7 @@ export function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bgBase },
   center: { justifyContent: "center", alignItems: "center" },
-  content: { padding: spacing.gutter, gap: spacing.sm },
+  content: { padding: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.sm },
   flex: { flex: 1 },
   header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   fact: { marginBottom: spacing.sm },
@@ -403,6 +439,7 @@ const styles = StyleSheet.create({
   teamRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
   barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
   barFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
+  teamBadge: { alignSelf: "center" },
   signOut: { marginTop: spacing.lg, gap: spacing.sm },
   bio: { height: 96, paddingTop: spacing.sm, textAlignVertical: "top" },
   centerText: { textAlign: "center" },
