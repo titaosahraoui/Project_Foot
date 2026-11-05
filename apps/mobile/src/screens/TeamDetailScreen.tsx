@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -60,6 +60,11 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     queryKey: ["team", teamId],
     queryFn: () => api.getTeam(teamId),
   });
+
+  const teamName = team?.name;
+  useLayoutEffect(() => {
+    if (teamName) navigation.setOptions({ title: teamName });
+  }, [navigation, teamName]);
 
   const {
     data: ratingHistoryData,
@@ -320,18 +325,15 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "roster" }}
         >
-          <Icon
-            name="users"
-            size={16}
-            color={activeTab === "roster" ? colors.brand : colors.textSecondary}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "roster" ? styles.tabItemTextActive : styles.tabItemTextInactive,
             ]}
           >
-            Roster ({team.members.length})
+            Roster
           </Text>
         </TouchableOpacity>
 
@@ -342,12 +344,9 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "history" }}
         >
-          <Icon
-            name="trophy"
-            size={16}
-            color={activeTab === "history" ? colors.brand : colors.textSecondary}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "history" ? styles.tabItemTextActive : styles.tabItemTextInactive,
@@ -364,12 +363,9 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "tactics" }}
         >
-          <Icon
-            name="shield"
-            size={16}
-            color={activeTab === "tactics" ? colors.brand : colors.textSecondary}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "tactics" ? styles.tabItemTextActive : styles.tabItemTextInactive,
@@ -386,12 +382,9 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "settings" }}
         >
-          <Icon
-            name="settings"
-            size={16}
-            color={activeTab === "settings" ? colors.brand : colors.textSecondary}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "settings" ? styles.tabItemTextActive : styles.tabItemTextInactive,
@@ -418,16 +411,13 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                 <View key={m.userId} style={styles.memberRow}>
                   <Avatar name={m.displayName} uri={m.avatarUrl} size={40} ring={isMemberCaptain} />
                   <View style={{ flex: 1 }}>
-                    <View style={styles.memberInfoTitleRow}>
-                      <Text variant="titleS" numberOfLines={1}>
-                        {m.displayName} {isSelf ? "(You)" : ""}
-                      </Text>
-                      {isMemberCaptain ? (
-                        <Badge label="Captain" tone="brand" />
-                      ) : (
-                        <Text variant="caption">Member</Text>
-                      )}
-                    </View>
+                    <Text variant="titleS" numberOfLines={2}>
+                      {m.displayName}
+                      {isSelf ? " (You)" : ""}
+                    </Text>
+                    <Text variant="caption" color={isMemberCaptain ? colors.brand : colors.textSecondary}>
+                      {isMemberCaptain ? "Captain" : "Member"}
+                    </Text>
                     <Text variant="caption" color={colors.textSecondary}>
                       Position: {m.primaryPosition ?? "FLEX"} · {m.verifiedAppearances} apps
                     </Text>
