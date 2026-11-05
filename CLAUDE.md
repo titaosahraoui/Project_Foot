@@ -110,6 +110,7 @@ pnpm install
 cp .env.example .env                              # Supabase + Upstash credentials
 pnpm --filter @footconnect/api prisma:migrate     # apply migrations
 pnpm --filter @footconnect/api prisma:seed        # Algiers pilot data, NODE_ENV=development only
+pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>   # first Admin on a fresh environment; idempotent
 pnpm dev                                          # all apps
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
 ```

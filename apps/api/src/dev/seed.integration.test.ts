@@ -52,6 +52,7 @@ describe("development user seed (integration)", () => {
     expect(
       users.find((user) => user.email === "admin@footconnect.local")?.roles,
     ).toEqual(["ADMIN"]);
+    expect(users.every((user) => !user.mustChangePassword)).toBe(true);
     await expect(
       Promise.all(
         users.map((user) => verifyPassword(user.passwordHash, "password123")),

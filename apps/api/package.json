@@ -20,7 +20,8 @@
     "prisma:migrate": "tsx scripts/migrate.ts",
     "prisma:deploy": "tsx scripts/migrate.ts",
     "prisma:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
-    "prisma:studio": "tsx scripts/studio.ts"
+    "prisma:studio": "tsx scripts/studio.ts",
+    "create-admin": "tsx scripts/create-admin.ts"
   },
   "dependencies": {
     "@footconnect/shared": "workspace:*",
