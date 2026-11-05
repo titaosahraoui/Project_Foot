@@ -732,7 +732,7 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
       });
 
     expect(initialRes.status).toBe(200);
-    expect(initialRes.body).toHaveLength(3);
+    expect(initialRes.body).toHaveLength(5);
     expect(initialRes.body[0].startAt).toBe("2026-08-21T08:00:00.000Z");
     expect(initialRes.body[0].price).toEqual({
       amountMinor: 400000,
@@ -781,7 +781,7 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
       });
 
     expect(restoredRes.status).toBe(200);
-    expect(restoredRes.body).toHaveLength(3);
+    expect(restoredRes.body).toHaveLength(5);
   });
 
   it("validates available-slots query parameters (rejects to <= from, > 31 days, invalid duration)", async () => {
@@ -1279,7 +1279,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           ],
         });
 
-      // Query before closure: Friday 2026-08-21 (both slots available)
+      // Query before closure: Friday 2026-08-21 (3 slots available on 30-min grid)
       const initialRes = await request(app)
         .get(`/api/v1/pitches/${pitch.id}/available-slots`)
         .query({
@@ -1289,7 +1289,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         });
 
       expect(initialRes.status).toBe(200);
-      expect(initialRes.body).toHaveLength(2);
+      expect(initialRes.body).toHaveLength(3);
 
       // Create active block suppressing the first slot (17:00-18:00 UTC)
       const blockRes = await request(app)
@@ -1334,9 +1334,10 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         });
 
       expect(unblockedRes.status).toBe(200);
-      expect(unblockedRes.body).toHaveLength(2);
+      expect(unblockedRes.body).toHaveLength(3);
       expect(unblockedRes.body[0].startAt).toBe("2026-08-21T17:00:00.000Z");
-      expect(unblockedRes.body[1].startAt).toBe("2026-08-21T18:00:00.000Z");
+      expect(unblockedRes.body[1].startAt).toBe("2026-08-21T17:30:00.000Z");
+      expect(unblockedRes.body[2].startAt).toBe("2026-08-21T18:00:00.000Z");
     });
 
     it("verifies Africa/Algiers fixed UTC+1 offset without DST shifts in HTTP response", async () => {
@@ -1517,6 +1518,297 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
       expect(res25km.status).toBe(200);
       expect(res25km.body.find((p: { id: string }) => p.id === pitchA.id)).toBeDefined();
       expect(res25km.body.find((p: { id: string }) => p.id === pitchB.id)).toBeDefined();
+    });
+  });
+
+  describe("Slots per Game Option with Buffer and Lead Time (2.2 - Seam A)", () => {
+    let testPitchId = "";
+
+    beforeEach(async () => {
+      const res = await request(app)
+        .post("/api/v1/pitches")
+        .set(authHeader(ownerToken))
+        .send({
+          name: "Seam A Test Pitch",
+          address: "Test Address",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          format: "FIVE_A_SIDE",
+          hourlyRate: { amountMinor: 400000, currency: "DZD" },
+          bufferMinutes: 0,
+          leadTimeHours: 2,
+        });
+      testPitchId = res.body.id;
+
+      await prisma.pitchAvailabilityRule.create({
+        data: {
+          pitchId: testPitchId,
+          dayOfWeek: 5, // Friday
+          startMinute: 540, // 09:00 Algiers
+          endMinute: 720, // 12:00 Algiers
+          timezone: "Africa/Algiers",
+          isActive: true,
+        },
+      });
+    });
+
+    it("defaults bufferMinutes to 0 and leadTimeHours to 2 on pitch creation", async () => {
+      const res = await request(app)
+        .post("/api/v1/pitches")
+        .set(authHeader(ownerToken))
+        .send({
+          name: "Default Buffer Pitch",
+          address: "Default Address",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          format: "FIVE_A_SIDE",
+          hourlyRate: { amountMinor: 400000, currency: "DZD" },
+        });
+
+      expect(res.status).toBe(201);
+      expect(res.body.bufferMinutes).toBe(0);
+      expect(res.body.leadTimeHours).toBe(2);
+    });
+
+    it("updates bufferMinutes and leadTimeHours on existing pitch, rejecting invalid steps or out-of-range values", async () => {
+      // 1. Valid updates
+      const validUpdate = await request(app)
+        .patch(`/api/v1/pitches/${testPitchId}`)
+        .set(authHeader(ownerToken))
+        .send({
+          bufferMinutes: 20,
+          leadTimeHours: 4,
+        });
+
+      expect(validUpdate.status).toBe(200);
+      expect(validUpdate.body.bufferMinutes).toBe(20);
+      expect(validUpdate.body.leadTimeHours).toBe(4);
+
+      // Verify persistence via GET /:id
+      const getRes = await request(app).get(`/api/v1/pitches/${testPitchId}`);
+      expect(getRes.status).toBe(200);
+      expect(getRes.body.bufferMinutes).toBe(20);
+      expect(getRes.body.leadTimeHours).toBe(4);
+
+      // 2. Reject buffer not on 5-min step
+      const invalidStep = await request(app)
+        .patch(`/api/v1/pitches/${testPitchId}`)
+        .set(authHeader(ownerToken))
+        .send({ bufferMinutes: 17 });
+      expect(invalidStep.status).toBe(400);
+
+      // 3. Reject buffer > 60
+      const bufferTooBig = await request(app)
+        .patch(`/api/v1/pitches/${testPitchId}`)
+        .set(authHeader(ownerToken))
+        .send({ bufferMinutes: 65 });
+      expect(bufferTooBig.status).toBe(400);
+
+      // 4. Reject leadTimeHours > 48
+      const leadTimeTooBig = await request(app)
+        .patch(`/api/v1/pitches/${testPitchId}`)
+        .set(authHeader(ownerToken))
+        .send({ leadTimeHours: 50 });
+      expect(leadTimeTooBig.status).toBe(400);
+
+      // 5. Reject negative leadTimeHours
+      const leadTimeNegative = await request(app)
+        .patch(`/api/v1/pitches/${testPitchId}`)
+        .set(authHeader(ownerToken))
+        .send({ leadTimeHours: -1 });
+      expect(leadTimeNegative.status).toBe(400);
+    });
+
+    it("returns available slots for a specific Game Option carrying its fixed price with no proration", async () => {
+      // Create a 90-min Game Option with fixed price 7000 DZD
+      const optionRes = await request(app)
+        .post(`/api/v1/pitches/${testPitchId}/game-options`)
+        .set(authHeader(ownerToken))
+        .send({
+          format: "FIVE_A_SIDE",
+          durationMinutes: 90,
+          price: { amountMinor: 700000, currency: "DZD" },
+        });
+      expect(optionRes.status).toBe(201);
+      const gameOptionId = optionRes.body.id;
+
+      // Query slots specifying gameOptionId
+      const slotsRes = await request(app)
+        .get(`/api/v1/pitches/${testPitchId}/available-slots`)
+        .query({
+          from: "2026-08-21T00:00:00.000Z",
+          to: "2026-08-21T23:59:59.999Z",
+          gameOptionId,
+        });
+
+      expect(slotsRes.status).toBe(200);
+      expect(slotsRes.body.length).toBeGreaterThan(0);
+      for (const slot of slotsRes.body) {
+        expect(slot.price).toEqual({
+          amountMinor: 700000,
+          currency: "DZD",
+        });
+        const duration = (new Date(slot.endAt).getTime() - new Date(slot.startAt).getTime()) / (60 * 1000);
+        expect(duration).toBe(90);
+      }
+
+      // Inactive or foreign Game Option returns 404
+      const foreignRes = await request(app)
+        .get(`/api/v1/pitches/${testPitchId}/available-slots`)
+        .query({
+          from: "2026-08-21T00:00:00.000Z",
+          to: "2026-08-21T23:59:59.999Z",
+          gameOptionId: "00000000-0000-0000-0000-000000000000",
+        });
+      expect(foreignRes.status).toBe(404);
+    });
+
+    it("with a 15-min Buffer, the Slot right after a confirmed Booking is gone and the next half-hour Slot is there", async () => {
+      // 1. Create a dedicated pitch with 15-min buffer
+      const newPitch = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Buffer Test Pitch",
+          address: "Rue Didouche",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          size: "SEVEN_A_SIDE",
+          priceAmountMinor: 400000,
+          currency: "DZD",
+          bufferMinutes: 15,
+          leadTimeHours: 2,
+          isActive: true,
+        },
+      });
+
+      // Operating hours: Friday 09:00 to 13:00 Algiers (08:00 to 12:00 UTC)
+      await prisma.pitchAvailabilityRule.create({
+        data: {
+          pitchId: newPitch.id,
+          dayOfWeek: 5, // Friday
+          startMinute: 540, // 09:00 Algiers
+          endMinute: 780, // 13:00 Algiers
+          timezone: "Africa/Algiers",
+          isActive: true,
+        },
+      });
+
+      // 60-min Game Option
+      const option = await prisma.gameOption.create({
+        data: {
+          pitchId: newPitch.id,
+          format: "SEVEN_A_SIDE",
+          durationMinutes: 60,
+          priceAmountMinor: 500000,
+          currency: "DZD",
+          isActive: true,
+        },
+      });
+
+      const uniqueSuffix = Date.now().toString().slice(-6);
+      const [teamA, teamB] = await Promise.all([
+        prisma.team.create({
+          data: {
+            name: `Team A Buffer ${uniqueSuffix}`,
+          },
+        }),
+        prisma.team.create({
+          data: {
+            name: `Team B Buffer ${uniqueSuffix}`,
+          },
+        }),
+      ]);
+
+      const [availA, availB] = await Promise.all([
+        prisma.teamAvailability.create({
+          data: {
+            teamId: teamA.id,
+            createdById: ownerId,
+            startAt: new Date("2026-08-21T08:00:00.000Z"),
+            endAt: new Date("2026-08-21T14:00:00.000Z"),
+            format: "SEVEN_A_SIDE",
+            originLat: 36.75,
+            originLng: 3.05,
+            radiusKm: 15,
+            expiresAt: new Date("2026-08-21T07:00:00.000Z"),
+          },
+        }),
+        prisma.teamAvailability.create({
+          data: {
+            teamId: teamB.id,
+            createdById: ownerId,
+            startAt: new Date("2026-08-21T08:00:00.000Z"),
+            endAt: new Date("2026-08-21T14:00:00.000Z"),
+            format: "SEVEN_A_SIDE",
+            originLat: 36.75,
+            originLng: 3.05,
+            radiusKm: 15,
+            expiresAt: new Date("2026-08-21T07:00:00.000Z"),
+          },
+        }),
+      ]);
+
+      const challenge = await prisma.matchChallenge.create({
+        data: {
+          challengerTeamId: teamA.id,
+          opponentTeamId: teamB.id,
+          challengerAvailabilityId: availA.id,
+          opponentAvailabilityId: availB.id,
+          organizerUserId: ownerId,
+          startAt: new Date("2026-08-21T08:00:00.000Z"),
+          endAt: new Date("2026-08-21T14:00:00.000Z"),
+          format: "SEVEN_A_SIDE",
+          originLat: 36.75,
+          originLng: 3.05,
+          radiusKm: 15,
+          status: "ACCEPTED",
+          responseDeadline: new Date(),
+          bookingDeadline: new Date(),
+        },
+      });
+
+      await prisma.booking.create({
+        data: {
+          pitchId: newPitch.id,
+          challengeId: challenge.id,
+          organizerUserId: ownerId,
+          challengerTeamId: teamA.id,
+          opponentTeamId: teamB.id,
+          startAt: new Date("2026-08-21T09:00:00.000Z"),
+          endAt: new Date("2026-08-21T10:00:00.000Z"),
+          priceAmountMinor: 500000,
+          currency: "DZD",
+          status: "CONFIRMED",
+          ownerResponseDeadline: new Date(),
+        },
+      });
+
+      // Query available slots
+      const res = await request(app)
+        .get(`/api/v1/pitches/${newPitch.id}/available-slots`)
+        .query({
+          from: "2026-08-21T00:00:00.000Z",
+          to: "2026-08-21T23:59:59.999Z",
+          gameOptionId: option.id,
+        });
+
+      expect(res.status).toBe(200);
+      const startTimes = res.body.map((s: { startAt: string }) => s.startAt);
+
+      // Slot 08:00-09:00 UTC (before booking) is present
+      expect(startTimes).toContain("2026-08-21T08:00:00.000Z");
+
+      // Slot 10:00-11:00 UTC (right after confirmed booking, within 15-min buffer ending 10:15) is GONE
+      expect(startTimes).not.toContain("2026-08-21T10:00:00.000Z");
+
+      // Next half-hour slot 10:30-11:30 UTC is THERE
+      expect(startTimes).toContain("2026-08-21T10:30:00.000Z");
     });
   });
 });

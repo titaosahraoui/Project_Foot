@@ -11,13 +11,18 @@ const ALGIERS_OFFSET_MS = 60 * 60 * 1000; // UTC+1 (60 minutes)
 const MAX_QUERY_RANGE_MS = 31 * 24 * 60 * 60 * 1000;
 
 export interface ComputeAvailableSlotsParams {
-  hourlyRate: Money;
+  hourlyRate?: Money;
+  fixedPrice?: Money;
   rules: PitchAvailabilityRule[];
   blocks: PitchBlock[];
   from: Date;
   to: Date;
   durationMinutes: number;
   extraBlocks?: BlockingRange[];
+  blockingBookings?: BlockingRange[];
+  bufferMinutes?: number;
+  leadTimeHours?: number;
+  now?: Date;
 }
 
 /**
@@ -49,17 +54,26 @@ export function getAlgiersMidnightUTC(year: number, month: number, date: number)
 
 /**
  * Computes exact UTC available slots for a pitch within [from, to] for durationMinutes.
- * Translates active recurring rules in Africa/Algiers to UTC, and subtracts active blocks
- * and any extra blocking ranges (e.g. bookings).
+ * Slots start on the half-hour (:00 or :30) in Algiers local time, fit inside Operating Hours,
+ * start no sooner than the pitch's Lead Time from the injected `now`, and overlap no Closure
+ * and no Blocking Booking plus its Buffer.
+ *
+ * Buffer applies only AFTER Blocking Bookings, never before, and never to Closures.
  */
 export function computeAvailableSlots({
   hourlyRate,
+  fixedPrice,
   rules,
   blocks,
   from,
   to,
   durationMinutes,
   extraBlocks = [],
+  blockingBookings = [],
+  bufferMinutes = 0,
+  leadTimeHours = 2,
+  leadTimeMinutes,
+  now,
 }: ComputeAvailableSlotsParams): AvailableSlot[] {
   if (isNaN(from.getTime()) || isNaN(to.getTime())) {
     throw new HttpError(400, "Invalid from or to timestamp");
@@ -79,15 +93,45 @@ export function computeAvailableSlots({
     return [];
   }
 
-  // Active blocks: cancelledAt must be null/undefined
-  const activeBlocks: BlockingRange[] = blocks
-    .filter((b) => !b.cancelledAt)
-    .map((b) => ({
+  // Active Closures (PitchBlock): cancelledAt must be null/undefined.
+  // Closures and extraBlocks have NO buffer; touching ends are allowed.
+  const activeClosures: BlockingRange[] = [
+    ...blocks
+      .filter((b) => !b.cancelledAt)
+      .map((b) => ({
+        startAt: new Date(b.startAt),
+        endAt: new Date(b.endAt),
+      })),
+    ...extraBlocks.map((b) => ({
       startAt: new Date(b.startAt),
       endAt: new Date(b.endAt),
-    }));
+    })),
+  ];
 
-  const allBlockers: BlockingRange[] = [...activeBlocks, ...extraBlocks];
+  // Blocking Bookings: Buffer applies ONLY after Blocking Bookings.
+  const bufferMs = Math.max(0, bufferMinutes) * 60 * 1000;
+  const bookingsWithBuffer = blockingBookings.map((b) => ({
+    startAt: new Date(b.startAt),
+    endAtWithBuffer: new Date(new Date(b.endAt).getTime() + bufferMs),
+  }));
+
+  // Determine slot price: fixed Game Option price (no proration) or legacy hourlyRate proration
+  let slotPrice: Money;
+  if (fixedPrice) {
+    slotPrice = fixedPrice;
+  } else if (hourlyRate) {
+    const priceAmountMinor = Math.round((hourlyRate.amountMinor * durationMinutes) / 60);
+    slotPrice = {
+      amountMinor: priceAmountMinor,
+      currency: hourlyRate.currency ?? "DZD",
+    };
+  } else {
+    slotPrice = { amountMinor: 0, currency: "DZD" };
+  }
+
+  // Lead Time cutoff: slots cannot start earlier than now + Lead Time
+  const leadTimeMs = leadTimeHours * 60 * 60 * 1000;
+  const leadTimeCutoffMs = now !== undefined ? now.getTime() + leadTimeMs : undefined;
 
   const slots: AvailableSlot[] = [];
 
@@ -112,9 +156,14 @@ export function computeAvailableSlots({
     const dayRules = activeRules.filter((r) => r.dayOfWeek === dayOfWeek);
 
     for (const rule of dayRules) {
-      let slotStartMinute = rule.startMinute;
+      // Slots always start on the half-hour grid in Algiers time (:00 or :30)
+      const firstSlotMinute = Math.ceil(rule.startMinute / 30) * 30;
 
-      while (slotStartMinute + durationMinutes <= rule.endMinute) {
+      for (
+        let slotStartMinute = firstSlotMinute;
+        slotStartMinute + durationMinutes <= rule.endMinute;
+        slotStartMinute += 30
+      ) {
         const slotStartMs = currentMidnightUTC + slotStartMinute * 60 * 1000;
         const slotEndMs = slotStartMs + durationMinutes * 60 * 1000;
 
@@ -122,31 +171,41 @@ export function computeAvailableSlots({
         const slotEnd = new Date(slotEndMs);
 
         // Check if slot falls within [from, to]
-        if (slotStart.getTime() >= from.getTime() && slotEnd.getTime() <= to.getTime()) {
-          // Check for overlap with any blocker
-          const isBlocked = allBlockers.some(
-            (blocker) =>
-              blocker.startAt.getTime() < slotEnd.getTime() &&
-              blocker.endAt.getTime() > slotStart.getTime(),
-          );
-
-          if (!isBlocked) {
-            const priceAmountMinor = Math.round(
-              (hourlyRate.amountMinor * durationMinutes) / 60,
-            );
-
-            slots.push({
-              startAt: slotStart.toISOString(),
-              endAt: slotEnd.toISOString(),
-              price: {
-                amountMinor: priceAmountMinor,
-                currency: "DZD",
-              },
-            });
-          }
+        if (slotStart.getTime() < from.getTime() || slotEnd.getTime() > to.getTime()) {
+          continue;
         }
 
-        slotStartMinute += durationMinutes;
+        // Check Lead Time boundary (if now is provided)
+        if (leadTimeCutoffMs !== undefined && slotStart.getTime() < leadTimeCutoffMs) {
+          continue;
+        }
+
+        // Check for overlap with any Closure (touching ends are allowed: start < end && end > start)
+        const isBlockedByClosure = activeClosures.some(
+          (closure) =>
+            closure.startAt.getTime() < slotEnd.getTime() &&
+            closure.endAt.getTime() > slotStart.getTime(),
+        );
+        if (isBlockedByClosure) {
+          continue;
+        }
+
+        // Check for overlap with any Blocking Booking + Buffer
+        // Buffer applied after but not before: [startAt, endAtWithBuffer)
+        const isBlockedByBooking = bookingsWithBuffer.some(
+          (booking) =>
+            booking.startAt.getTime() < slotEnd.getTime() &&
+            booking.endAtWithBuffer.getTime() > slotStart.getTime(),
+        );
+        if (isBlockedByBooking) {
+          continue;
+        }
+
+        slots.push({
+          startAt: slotStart.toISOString(),
+          endAt: slotEnd.toISOString(),
+          price: slotPrice,
+        });
       }
     }
 

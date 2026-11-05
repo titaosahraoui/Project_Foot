@@ -37,6 +37,8 @@ export function createPitch(ownerId: string, data: CreatePitchInput): Promise<Pi
       currency: data.hourlyRate.currency,
       amenities: data.amenities ?? [],
       photos: data.photos ?? [],
+      bufferMinutes: data.bufferMinutes ?? 0,
+      leadTimeHours: data.leadTimeHours ?? 2,
     },
     include: pitchInclude,
   });
@@ -170,6 +172,8 @@ export function updatePitch(id: string, data: UpdatePitchInput): Promise<PitchWi
       }),
       ...(data.amenities !== undefined && { amenities: data.amenities }),
       ...(data.photos !== undefined && { photos: data.photos }),
+      ...(data.bufferMinutes !== undefined && { bufferMinutes: data.bufferMinutes }),
+      ...(data.leadTimeHours !== undefined && { leadTimeHours: data.leadTimeHours }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
     },
     include: pitchInclude,

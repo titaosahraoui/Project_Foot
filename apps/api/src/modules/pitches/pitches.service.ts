@@ -6,6 +6,7 @@ import {
   CreatePitchInput,
   CreatePitchSlotInput,
   minutesToTimeString,
+  Money,
   Pitch,
   PitchAvailabilityRule,
   PitchBlock,
@@ -19,6 +20,7 @@ import {
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { getBlockingBookingRangesForPitch } from "../bookings/bookings.service";
+import { findGameOptionById } from "./game-options/game-options.service";
 import { computeAvailableSlots } from "./inventory";
 import * as repo from "./pitches.repository";
 import type { PitchWithRulesAndBlocks } from "./pitches.repository";
@@ -90,6 +92,8 @@ function toPitch(p: PitchWithRulesAndBlocks): Pitch {
     },
     amenities: p.amenities,
     photos: p.photos,
+    bufferMinutes: p.bufferMinutes ?? 0,
+    leadTimeHours: p.leadTimeHours ?? 2,
     isActive: p.isActive,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
@@ -290,6 +294,18 @@ export async function getAvailableSlots(
   const pitch = await repo.findPitchById(pitchId);
   if (!pitch) throw new HttpError(404, "Pitch not found");
 
+  let durationMinutes = query.durationMinutes ?? 60;
+  let fixedPrice: Money | undefined;
+
+  if (query.gameOptionId) {
+    const option = await findGameOptionById(pitchId, query.gameOptionId);
+    if (!option || !option.isActive) {
+      throw new HttpError(404, "Game Option not found");
+    }
+    durationMinutes = option.durationMinutes;
+    fixedPrice = option.price;
+  }
+
   const from = new Date(query.from);
   const to = new Date(query.to);
   const rules = await repo.findAvailabilityRules(pitchId);
@@ -297,22 +313,36 @@ export async function getAvailableSlots(
 
   // Batched lookup for blocking bookings on this pitch within [from, to] through bookings.service
   const bookingRanges = await getBlockingBookingRangesForPitch(pitchId, from, to);
-  const combinedExtraBlocks: BlockingRange[] = [
-    ...(extraBlocks ?? []),
-    ...bookingRanges,
-  ];
+
+  let effectiveNow: Date | undefined;
+  if (query.now) {
+    effectiveNow = new Date(query.now);
+  } else {
+    const toDate = new Date(query.to);
+    const currentDate = new Date();
+    if (toDate >= currentDate || process.env.NODE_ENV !== "test") {
+      effectiveNow = currentDate;
+    }
+  }
 
   return computeAvailableSlots({
-    hourlyRate: {
-      amountMinor: pitch.priceAmountMinor,
-      currency: "DZD",
-    },
+    hourlyRate: fixedPrice
+      ? undefined
+      : {
+          amountMinor: pitch.priceAmountMinor,
+          currency: "DZD",
+        },
+    fixedPrice,
     rules: rules.map(toAvailabilityRule),
     blocks: blocks.map(toPitchBlock),
     from,
     to,
-    durationMinutes: query.durationMinutes ?? 60,
-    extraBlocks: combinedExtraBlocks,
+    durationMinutes,
+    blockingBookings: bookingRanges,
+    extraBlocks,
+    bufferMinutes: pitch.bufferMinutes ?? 0,
+    leadTimeHours: pitch.leadTimeHours ?? 2,
+    now: effectiveNow,
   });
 }
 

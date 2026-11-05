@@ -61,23 +61,25 @@ describe("inventory engine (M05-T03)", () => {
       durationMinutes: 60,
     });
 
-    // 09:00-12:00 in Algiers = 08:00-11:00 in UTC (3 slots of 60 min)
-    expect(slots).toHaveLength(3);
+    // 09:00-12:00 in Algiers = 08:00-11:00 in UTC (5 slots of 60 min on 30-min grid)
+    expect(slots).toHaveLength(5);
     expect(slots[0]).toEqual({
       startAt: "2026-08-21T08:00:00.000Z",
       endAt: "2026-08-21T09:00:00.000Z",
       price: { amountMinor: 400000, currency: "DZD" },
     });
     expect(slots[1]).toEqual({
+      startAt: "2026-08-21T08:30:00.000Z",
+      endAt: "2026-08-21T09:30:00.000Z",
+      price: { amountMinor: 400000, currency: "DZD" },
+    });
+    expect(slots[2]).toEqual({
       startAt: "2026-08-21T09:00:00.000Z",
       endAt: "2026-08-21T10:00:00.000Z",
       price: { amountMinor: 400000, currency: "DZD" },
     });
-    expect(slots[2]).toEqual({
-      startAt: "2026-08-21T10:00:00.000Z",
-      endAt: "2026-08-21T11:00:00.000Z",
-      price: { amountMinor: 400000, currency: "DZD" },
-    });
+    expect(slots[3]?.startAt).toBe("2026-08-21T09:30:00.000Z");
+    expect(slots[4]?.startAt).toBe("2026-08-21T10:00:00.000Z");
   });
 
   it("handles week boundary transition from Saturday to Sunday", () => {
@@ -94,22 +96,22 @@ describe("inventory engine (M05-T03)", () => {
       durationMinutes: 60,
     });
 
-    // Saturday: 18:00-21:00 Algiers = 17:00-20:00 UTC (3 slots)
-    // Sunday: 10:00-13:00 Algiers = 09:00-12:00 UTC (3 slots)
-    expect(slots).toHaveLength(6);
+    // Saturday: 18:00-21:00 Algiers = 17:00-20:00 UTC (5 slots on 30-min grid)
+    // Sunday: 10:00-13:00 Algiers = 09:00-12:00 UTC (5 slots on 30-min grid)
+    expect(slots).toHaveLength(10);
 
     // Verify chronological order
     expect(slots[0]?.startAt).toBe("2026-08-22T17:00:00.000Z");
-    expect(slots[2]?.endAt).toBe("2026-08-22T20:00:00.000Z");
-    expect(slots[3]?.startAt).toBe("2026-08-23T09:00:00.000Z");
-    expect(slots[5]?.endAt).toBe("2026-08-23T12:00:00.000Z");
+    expect(slots[4]?.endAt).toBe("2026-08-22T20:00:00.000Z");
+    expect(slots[5]?.startAt).toBe("2026-08-23T09:00:00.000Z");
+    expect(slots[9]?.endAt).toBe("2026-08-23T12:00:00.000Z");
   });
 
   it("calculates proportional price for 90-minute and 30-minute durations", () => {
     const from = new Date("2026-08-21T00:00:00.000Z");
     const to = new Date("2026-08-21T23:59:59.999Z");
 
-    // 90 minutes in a 3-hour (180 min) window yields 2 slots
+    // 90 minutes in a 3-hour (180 min) window yields 4 slots on 30-min grid
     const slots90 = computeAvailableSlots({
       hourlyRate,
       rules: sampleRules,
@@ -119,13 +121,14 @@ describe("inventory engine (M05-T03)", () => {
       durationMinutes: 90,
     });
 
-    expect(slots90).toHaveLength(2);
+    expect(slots90).toHaveLength(4);
     // 400000 * 90 / 60 = 600000 (6,000 DZD)
     expect(slots90[0]?.price).toEqual({ amountMinor: 600000, currency: "DZD" });
     expect(slots90[0]?.startAt).toBe("2026-08-21T08:00:00.000Z");
     expect(slots90[0]?.endAt).toBe("2026-08-21T09:30:00.000Z");
-    expect(slots90[1]?.startAt).toBe("2026-08-21T09:30:00.000Z");
-    expect(slots90[1]?.endAt).toBe("2026-08-21T11:00:00.000Z");
+    expect(slots90[1]?.startAt).toBe("2026-08-21T08:30:00.000Z");
+    expect(slots90[3]?.startAt).toBe("2026-08-21T09:30:00.000Z");
+    expect(slots90[3]?.endAt).toBe("2026-08-21T11:00:00.000Z");
 
     // 30 minutes in a 3-hour window yields 6 slots
     const slots30 = computeAvailableSlots({
@@ -202,8 +205,8 @@ describe("inventory engine (M05-T03)", () => {
       durationMinutes: 60,
     });
 
-    // All 3 slots remain available
-    expect(slots).toHaveLength(3);
+    // All 5 slots remain available on 30-min grid
+    expect(slots).toHaveLength(5);
   });
 
   it("subtracts extra blocking ranges for future booking integration", () => {
@@ -227,7 +230,7 @@ describe("inventory engine (M05-T03)", () => {
       extraBlocks,
     });
 
-    expect(slots).toHaveLength(2);
+    expect(slots).toHaveLength(3);
     expect(slots[0]?.startAt).toBe("2026-08-21T09:00:00.000Z");
   });
 
@@ -301,12 +304,13 @@ describe("inventory engine (M05-T03)", () => {
         durationMinutes: 60,
       });
 
-      expect(winterSlots).toHaveLength(2);
+      expect(winterSlots).toHaveLength(3);
       // 18:00 Algiers = 17:00 UTC in January
       expect(winterSlots[0]?.startAt).toBe("2026-01-16T17:00:00.000Z");
       expect(winterSlots[0]?.endAt).toBe("2026-01-16T18:00:00.000Z");
-      expect(winterSlots[1]?.startAt).toBe("2026-01-16T18:00:00.000Z");
-      expect(winterSlots[1]?.endAt).toBe("2026-01-16T19:00:00.000Z");
+      expect(winterSlots[1]?.startAt).toBe("2026-01-16T17:30:00.000Z");
+      expect(winterSlots[2]?.startAt).toBe("2026-01-16T18:00:00.000Z");
+      expect(winterSlots[2]?.endAt).toBe("2026-01-16T19:00:00.000Z");
 
       // Summer: Friday 2026-07-17. Rule: 18:00 to 20:00 local Algiers.
       // Unlike Europe (which shifts to UTC+2 for CEST), Algeria does NOT observe DST and stays UTC+1.
@@ -327,12 +331,13 @@ describe("inventory engine (M05-T03)", () => {
         durationMinutes: 60,
       });
 
-      expect(summerSlots).toHaveLength(2);
+      expect(summerSlots).toHaveLength(3);
       // 18:00 Algiers STILL = 17:00 UTC in July (proving fixed UTC+1)
       expect(summerSlots[0]?.startAt).toBe("2026-07-17T17:00:00.000Z");
       expect(summerSlots[0]?.endAt).toBe("2026-07-17T18:00:00.000Z");
-      expect(summerSlots[1]?.startAt).toBe("2026-07-17T18:00:00.000Z");
-      expect(summerSlots[1]?.endAt).toBe("2026-07-17T19:00:00.000Z");
+      expect(summerSlots[1]?.startAt).toBe("2026-07-17T17:30:00.000Z");
+      expect(summerSlots[2]?.startAt).toBe("2026-07-17T18:00:00.000Z");
+      expect(summerSlots[2]?.endAt).toBe("2026-07-17T19:00:00.000Z");
     });
 
     it("verifies exact boundary of 31-day query cap", () => {
@@ -410,13 +415,16 @@ describe("inventory engine (M05-T03)", () => {
         durationMinutes: 60,
       });
 
-      // Instead of 6 slots with duplicate 10:00 and 11:00 slots, there should be exactly 4 unique slots
-      expect(slots).toHaveLength(4);
+      // On 30-min grid across overlapping 09:00-12:00 and 10:00-13:00 local, exactly 7 unique slots
+      expect(slots).toHaveLength(7);
       expect(slots.map((s) => s.startAt)).toEqual([
-        "2026-08-21T08:00:00.000Z", // 09:00 local
-        "2026-08-21T09:00:00.000Z", // 10:00 local
-        "2026-08-21T10:00:00.000Z", // 11:00 local
-        "2026-08-21T11:00:00.000Z", // 12:00 local
+        "2026-08-21T08:00:00.000Z",
+        "2026-08-21T08:30:00.000Z",
+        "2026-08-21T09:00:00.000Z",
+        "2026-08-21T09:30:00.000Z",
+        "2026-08-21T10:00:00.000Z",
+        "2026-08-21T10:30:00.000Z",
+        "2026-08-21T11:00:00.000Z",
       ]);
     });
 
@@ -464,12 +472,12 @@ describe("inventory engine (M05-T03)", () => {
         durationMinutes: 60,
       });
 
-      // 6 continuous slots across 09:00 to 15:00 local (08:00 to 14:00 UTC)
-      expect(slots).toHaveLength(6);
+      // 10 continuous slots across 09:00 to 15:00 local (08:00 to 14:00 UTC) on 30-min grid
+      expect(slots).toHaveLength(10);
       expect(slots[0]?.startAt).toBe("2026-08-21T08:00:00.000Z");
-      expect(slots[2]?.endAt).toBe("2026-08-21T11:00:00.000Z"); // 12:00 local
-      expect(slots[3]?.startAt).toBe("2026-08-21T11:00:00.000Z"); // 12:00 local
-      expect(slots[5]?.endAt).toBe("2026-08-21T14:00:00.000Z"); // 15:00 local
+      expect(slots[4]?.endAt).toBe("2026-08-21T11:00:00.000Z");
+      expect(slots[5]?.startAt).toBe("2026-08-21T11:00:00.000Z");
+      expect(slots[9]?.endAt).toBe("2026-08-21T14:00:00.000Z");
     });
 
     it("verifies partial and inactive closures", () => {
@@ -548,6 +556,363 @@ describe("inventory engine (M05-T03)", () => {
         amountMinor: 1200000,
         currency: "DZD",
       });
+    });
+  });
+
+  describe("Slot engine calculation with half-hour grid, Buffer, Lead Time, and injected now (2.2 - Seam B)", () => {
+    it("aligns slots on the half-hour grid, including operating hours that do not fit a whole number of games", () => {
+      // Operating hours: 09:15 to 12:00 Algiers (startMinute 555, endMinute 720)
+      // Since slots must start on :00 or :30, first slot starts at 09:30 (startMinute 570, 08:30 UTC)
+      const ruleOddStart: PitchAvailabilityRule = {
+        id: "rule-odd-start",
+        pitchId: "pitch-1",
+        dayOfWeek: 5, // Friday
+        startMinute: 555, // 09:15 Algiers
+        endMinute: 720, // 12:00 Algiers
+        startTime: "09:15",
+        endTime: "12:00",
+        timezone: "Africa/Algiers",
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: [ruleOddStart],
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+      });
+
+      // Valid 60-min starts on half-hour grid >= 09:15 and ending <= 12:00:
+      // 09:30 (ends 10:30), 10:00 (ends 11:00), 10:30 (ends 11:30), 11:00 (ends 12:00)
+      // In UTC (Algiers - 1 hr): 08:30, 09:00, 09:30, 10:00
+      expect(slots).toHaveLength(4);
+      expect(slots[0]?.startAt).toBe("2026-08-21T08:30:00.000Z");
+      expect(slots[1]?.startAt).toBe("2026-08-21T09:00:00.000Z");
+      expect(slots[2]?.startAt).toBe("2026-08-21T09:30:00.000Z");
+      expect(slots[3]?.startAt).toBe("2026-08-21T10:00:00.000Z");
+      expect(slots[3]?.endAt).toBe("2026-08-21T11:00:00.000Z");
+    });
+
+    it("generates 90-minute options on a grid of 30-minute starts with fixed Game Option price", () => {
+      // Friday 09:00-12:00 Algiers (08:00-11:00 UTC) = 180 min
+      // 90-min game on 30-min grid yields starts at:
+      // 08:00 (ends 09:30), 08:30 (ends 10:00), 09:00 (ends 10:30), 09:30 (ends 11:00) -> 4 slots
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 700000, currency: "DZD" },
+        rules: sampleRules,
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 90,
+      });
+
+      expect(slots).toHaveLength(4);
+      expect(slots[0]).toEqual({
+        startAt: "2026-08-21T08:00:00.000Z",
+        endAt: "2026-08-21T09:30:00.000Z",
+        price: { amountMinor: 700000, currency: "DZD" },
+      });
+      expect(slots[1]?.startAt).toBe("2026-08-21T08:30:00.000Z");
+      expect(slots[2]?.startAt).toBe("2026-08-21T09:00:00.000Z");
+      expect(slots[3]?.startAt).toBe("2026-08-21T09:30:00.000Z");
+      expect(slots[3]?.endAt).toBe("2026-08-21T11:00:00.000Z");
+    });
+
+    it("enforces Lead Time boundary (exactly at now + Lead Time is allowed, earlier is not)", () => {
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      // Injected now: 06:30 UTC. Lead Time: 2 hours.
+      // Earliest allowed slot start: 08:30 UTC (06:30 + 2h).
+      // Slots starting at 08:00 UTC must be excluded; 08:30 UTC must be included.
+      const now = new Date("2026-08-21T06:30:00.000Z");
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: sampleRules,
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+        leadTimeHours: 2,
+        now,
+      });
+
+      // Friday 08:00-11:00 UTC normally has starts: 08:00, 08:30, 09:00, 09:30, 10:00
+      // 08:00 is before 08:30 -> excluded.
+      // 08:30 is exactly now + leadTime -> included.
+      expect(slots.map((s) => s.startAt)).toEqual([
+        "2026-08-21T08:30:00.000Z",
+        "2026-08-21T09:00:00.000Z",
+        "2026-08-21T09:30:00.000Z",
+        "2026-08-21T10:00:00.000Z",
+      ]);
+
+      // If now is 06:31 UTC (cutoff 08:31 UTC), the 08:30 slot (1 minute before) is excluded:
+      const nowOneMinuteLater = new Date("2026-08-21T06:31:00.000Z");
+      const slotsLater = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: sampleRules,
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+        leadTimeHours: 2,
+        now: nowOneMinuteLater,
+      });
+      expect(slotsLater.map((s) => s.startAt)).toEqual([
+        "2026-08-21T09:00:00.000Z",
+        "2026-08-21T09:30:00.000Z",
+        "2026-08-21T10:00:00.000Z",
+      ]);
+    });
+
+    it("applies Buffer after but not before a Blocking Booking", () => {
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      // Booking from 09:00 to 10:00 UTC (10:00 to 11:00 Algiers).
+      // Pitch has a 15-minute Buffer.
+      // - Slot 08:00 to 09:00 UTC ends at 09:00 -> NOT blocked (Buffer does not apply before booking).
+      // - Slot 08:30 to 09:30 UTC overlaps booking -> BLOCKED.
+      // - Slot 09:00 to 10:00 UTC overlaps booking -> BLOCKED.
+      // - Slot 09:30 to 10:30 UTC overlaps booking -> BLOCKED.
+      // - Slot 10:00 to 11:00 UTC starts at 10:00, which overlaps the 15-min buffer (10:00-10:15) -> BLOCKED (gone).
+      // - Slot 10:30 to 11:30 UTC starts at 10:30 >= 10:15 -> NOT blocked (next half-hour slot is there).
+      const blockingBookings = [
+        {
+          startAt: new Date("2026-08-21T09:00:00.000Z"),
+          endAt: new Date("2026-08-21T10:00:00.000Z"),
+        },
+      ];
+
+      // Operating hours: 09:00 to 12:30 Algiers (08:00 to 11:30 UTC) so 10:30-11:30 UTC fits.
+      const rule: PitchAvailabilityRule = {
+        id: "rule-buffer-test",
+        pitchId: "pitch-1",
+        dayOfWeek: 5,
+        startMinute: 540, // 09:00 Algiers
+        endMinute: 750, // 12:30 Algiers
+        startTime: "09:00",
+        endTime: "12:30",
+        timezone: "Africa/Algiers",
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: [rule],
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+        blockingBookings,
+        bufferMinutes: 15,
+      });
+
+      const startTimes = slots.map((s) => s.startAt);
+      expect(startTimes).toContain("2026-08-21T08:00:00.000Z"); // Before booking: present
+      expect(startTimes).not.toContain("2026-08-21T08:30:00.000Z"); // Overlaps booking: gone
+      expect(startTimes).not.toContain("2026-08-21T09:00:00.000Z"); // Booking itself: gone
+      expect(startTimes).not.toContain("2026-08-21T09:30:00.000Z"); // Overlaps booking: gone
+      expect(startTimes).not.toContain("2026-08-21T10:00:00.000Z"); // Right after booking (buffer conflict): gone
+      expect(startTimes).toContain("2026-08-21T10:30:00.000Z"); // Next half-hour slot: present
+    });
+
+    it("allows touching edges on Closures (no buffer on closures)", () => {
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      // Closure: 09:00 to 10:00 UTC
+      const blocks: PitchBlock[] = [
+        {
+          id: "closure-1",
+          pitchId: "pitch-1",
+          startAt: "2026-08-21T09:00:00.000Z",
+          endAt: "2026-08-21T10:00:00.000Z",
+          reason: "Grass aeration",
+          createdById: "owner-1",
+          createdAt: new Date().toISOString(),
+          cancelledAt: null,
+        },
+      ];
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: sampleRules,
+        blocks,
+        from,
+        to,
+        durationMinutes: 60,
+        bufferMinutes: 15, // Buffer applies ONLY to bookings, NEVER to closures!
+      });
+
+      const startTimes = slots.map((s) => s.startAt);
+      // Touching start edge (08:00-09:00) is allowed:
+      expect(startTimes).toContain("2026-08-21T08:00:00.000Z");
+      // Touching end edge (10:00-11:00) is allowed because closures have NO buffer:
+      expect(startTimes).toContain("2026-08-21T10:00:00.000Z");
+      // Overlapping slots are excluded:
+      expect(startTimes).not.toContain("2026-08-21T08:30:00.000Z");
+      expect(startTimes).not.toContain("2026-08-21T09:00:00.000Z");
+      expect(startTimes).not.toContain("2026-08-21T09:30:00.000Z");
+    });
+
+    it("correctly handles Algiers midnight boundaries across UTC day boundaries", () => {
+      // Sunday 00:00 to 02:00 Algiers (startMinute 0, endMinute 120)
+      // In UTC, Sunday 00:00 Algiers is Saturday 23:00 UTC.
+      const midnightRule: PitchAvailabilityRule = {
+        id: "rule-midnight",
+        pitchId: "pitch-1",
+        dayOfWeek: 0, // Sunday
+        startMinute: 0, // 00:00 Algiers
+        endMinute: 120, // 02:00 Algiers
+        startTime: "00:00",
+        endTime: "02:00",
+        timezone: "Africa/Algiers",
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      // Query Sunday 2026-08-23 in Algiers (from Saturday 23:00 UTC to Sunday 22:59 UTC)
+      const from = new Date("2026-08-22T23:00:00.000Z");
+      const to = new Date("2026-08-23T22:59:59.999Z");
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: [midnightRule],
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+      });
+
+      // 60-min slots starting at 00:00, 00:30, 01:00 Algiers:
+      // In UTC: Saturday 23:00, Saturday 23:30, Sunday 00:00
+      expect(slots).toHaveLength(3);
+      expect(slots[0]?.startAt).toBe("2026-08-22T23:00:00.000Z");
+      expect(slots[0]?.endAt).toBe("2026-08-23T00:00:00.000Z");
+      expect(slots[1]?.startAt).toBe("2026-08-22T23:30:00.000Z");
+      expect(slots[1]?.endAt).toBe("2026-08-23T00:30:00.000Z");
+      expect(slots[2]?.startAt).toBe("2026-08-23T00:00:00.000Z");
+      expect(slots[2]?.endAt).toBe("2026-08-23T01:00:00.000Z");
+    });
+
+    it("generates slots across multiple operating hour windows on the same day with no gap slots", () => {
+      // Friday Window 1: 09:00-11:00 (08:00-10:00 UTC) -> starts: 08:00, 08:30, 09:00 (for 60m)
+      // Friday Window 2: 15:00-17:00 (14:00-16:00 UTC) -> starts: 14:00, 14:30, 15:00 (for 60m)
+      const window1: PitchAvailabilityRule = {
+        id: "w1",
+        pitchId: "pitch-1",
+        dayOfWeek: 5,
+        startMinute: 540,
+        endMinute: 660,
+        startTime: "09:00",
+        endTime: "11:00",
+        timezone: "Africa/Algiers",
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+      const window2: PitchAvailabilityRule = {
+        id: "w2",
+        pitchId: "pitch-1",
+        dayOfWeek: 5,
+        startMinute: 900,
+        endMinute: 1020,
+        startTime: "15:00",
+        endTime: "17:00",
+        timezone: "Africa/Algiers",
+        isActive: true,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      };
+
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      const slots = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: [window1, window2],
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+      });
+
+      expect(slots).toHaveLength(6);
+      expect(slots.map((s) => s.startAt)).toEqual([
+        "2026-08-21T08:00:00.000Z",
+        "2026-08-21T08:30:00.000Z",
+        "2026-08-21T09:00:00.000Z",
+        "2026-08-21T14:00:00.000Z",
+        "2026-08-21T14:30:00.000Z",
+        "2026-08-21T15:00:00.000Z",
+      ]);
+    });
+
+    it("returns empty results when rules are missing, fully blocked, or before lead time", () => {
+      const from = new Date("2026-08-21T00:00:00.000Z");
+      const to = new Date("2026-08-21T23:59:59.999Z");
+
+      // 1. No rules
+      const emptyNoRules = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: [],
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+      });
+      expect(emptyNoRules).toEqual([]);
+
+      // 2. All slots before lead time cutoff
+      const nowWayAhead = new Date("2026-08-21T15:00:00.000Z");
+      const emptyLeadTime = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: sampleRules,
+        blocks: [],
+        from,
+        to,
+        durationMinutes: 60,
+        now: nowWayAhead,
+        leadTimeHours: 2,
+      });
+      expect(emptyLeadTime).toEqual([]);
+
+      // 3. Whole window covered by a closure
+      const totalBlock: PitchBlock = {
+        id: "total-block",
+        pitchId: "pitch-1",
+        startAt: "2026-08-21T00:00:00.000Z",
+        endAt: "2026-08-21T23:59:59.999Z",
+        reason: "Facility closed",
+        createdById: "owner-1",
+        createdAt: new Date().toISOString(),
+        cancelledAt: null,
+      };
+      const emptyBlocked = computeAvailableSlots({
+        fixedPrice: { amountMinor: 400000, currency: "DZD" },
+        rules: sampleRules,
+        blocks: [totalBlock],
+        from,
+        to,
+        durationMinutes: 60,
+      });
+      expect(emptyBlocked).toEqual([]);
     });
   });
 });

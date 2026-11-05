@@ -141,11 +141,26 @@ export const createPitchBlockSchema = z
   );
 export type CreatePitchBlockInput = z.infer<typeof createPitchBlockSchema>;
 
+export const bufferMinutesSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(60)
+  .refine((m) => m % 5 === 0, {
+    message: "Buffer must be between 0 and 60 minutes in 5-minute steps",
+  });
+export type BufferMinutes = z.infer<typeof bufferMinutesSchema>;
+
+export const leadTimeHoursSchema = z.number().int().min(0).max(48);
+export type LeadTimeHours = z.infer<typeof leadTimeHoursSchema>;
+
 export const availableSlotQuerySchema = z
   .object({
     from: z.string().datetime({ offset: true }).or(z.string()),
     to: z.string().datetime({ offset: true }).or(z.string()),
+    gameOptionId: z.string().uuid().optional(),
     durationMinutes: z.coerce.number().int().min(30).max(180).default(60),
+    now: z.string().datetime({ offset: true }).or(z.string()).optional(),
   })
   .refine(
     (data) => {
@@ -214,12 +229,15 @@ export const createPitchSchema = z
     hourlyRate: moneySchema,
     amenities: z.array(z.string()).optional().default([]),
     photos: z.array(z.string().url()).optional().default([]),
+    bufferMinutes: bufferMinutesSchema.optional().default(0),
+    leadTimeHours: leadTimeHoursSchema.optional().default(2),
   })
   .refine((data) => data.format !== undefined || data.size !== undefined, {
     message: "Either format or size must be provided",
     path: ["format"],
   });
-export type CreatePitchInput = z.infer<typeof createPitchSchema>;
+export type CreatePitchInput = z.input<typeof createPitchSchema>;
+export type CreatePitchPayload = z.output<typeof createPitchSchema>;
 
 export const updatePitchSchema = z.object({
   name: z.string().min(2).max(100).optional(),
@@ -234,6 +252,8 @@ export const updatePitchSchema = z.object({
   hourlyRate: moneySchema.optional(),
   amenities: z.array(z.string()).optional(),
   photos: z.array(z.string().url()).optional(),
+  bufferMinutes: bufferMinutesSchema.optional(),
+  leadTimeHours: leadTimeHoursSchema.optional(),
   isActive: z.boolean().optional(),
 });
 export type UpdatePitchInput = z.infer<typeof updatePitchSchema>;
@@ -255,6 +275,8 @@ export const pitchSchema = z.object({
   hourlyRate: moneySchema,
   amenities: z.array(z.string()),
   photos: z.array(z.string()),
+  bufferMinutes: bufferMinutesSchema.default(0),
+  leadTimeHours: leadTimeHoursSchema.default(2),
   isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
