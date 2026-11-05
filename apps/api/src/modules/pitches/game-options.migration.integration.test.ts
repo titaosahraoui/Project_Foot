@@ -30,13 +30,13 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await prisma.gameOption.deleteMany({});
-  await prisma.pitch.deleteMany({});
+  await prisma.gameOption.deleteMany({ where: { pitch: { ownerId } } });
+  await prisma.pitch.deleteMany({ where: { ownerId } });
 });
 
 afterAll(async () => {
-  await prisma.gameOption.deleteMany({});
-  await prisma.pitch.deleteMany({});
+  await prisma.gameOption.deleteMany({ where: { pitch: { ownerId } } });
+  await prisma.pitch.deleteMany({ where: { ownerId } });
   await prisma.user.deleteMany({ where: { email: ownerEmail } });
   await disconnectTestDependencies();
 });
