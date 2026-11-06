@@ -72,7 +72,6 @@ export function computeAvailableSlots({
   blockingBookings = [],
   bufferMinutes = 0,
   leadTimeHours = 2,
-  leadTimeMinutes,
   now,
 }: ComputeAvailableSlotsParams): AvailableSlot[] {
   if (isNaN(from.getTime()) || isNaN(to.getTime())) {
