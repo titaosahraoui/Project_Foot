@@ -140,7 +140,7 @@ export default function PitchAvailabilityPage({
           </div>
 
           <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-            📍 {pitch.address}, {pitch.city} · Hourly Rate: {formatMoney(pitch.hourlyRate)} · Timezone: Africa/Algiers (UTC+1)
+            📍 {pitch.address}, {pitch.city} · {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)} · Timezone: Africa/Algiers (UTC+1)
           </p>
         </div>
 
@@ -192,6 +192,7 @@ export default function PitchAvailabilityPage({
           pitchName={pitch.name}
           isOwner={isOwner}
           hourlyRate={pitch.hourlyRate}
+          fromPrice={pitch.fromPrice}
           blocks={pitch.blocks}
         />
       ) : (

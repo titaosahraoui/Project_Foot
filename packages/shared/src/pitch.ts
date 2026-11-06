@@ -258,6 +258,7 @@ export const updatePitchSchema = z.object({
 });
 export type UpdatePitchInput = z.infer<typeof updatePitchSchema>;
 
+import { gameOptionSchema } from "./dtos/pitches/game-option.dto";
 export * from "./dtos/pitches/game-option.dto";
 
 export const pitchSchema = z.object({
@@ -280,6 +281,9 @@ export const pitchSchema = z.object({
   isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
+  supportedFormats: z.array(matchFormatSchema).default([]),
+  fromPrice: moneySchema.optional(),
+  from: moneySchema.optional(),
 });
 export type Pitch = z.infer<typeof pitchSchema>;
 
@@ -287,6 +291,7 @@ export const pitchDetailSchema = pitchSchema.extend({
   availabilityRules: z.array(pitchAvailabilityRuleSchema),
   slots: z.array(pitchSlotSchema).default([]), // deprecated alias
   blocks: z.array(pitchBlockSchema).optional(),
+  gameOptions: z.array(gameOptionSchema).default([]),
 });
 export type PitchDetail = z.infer<typeof pitchDetailSchema>;
 
@@ -301,7 +306,8 @@ export const pitchQuerySchema = z.object({
   lng: z.coerce.number().optional(),
   radiusKm: z.coerce.number().optional().default(10),
 });
-export type PitchQuery = z.infer<typeof pitchQuerySchema>;
+export type PitchQueryInput = z.input<typeof pitchQuerySchema>;
+export type PitchQuery = z.input<typeof pitchQuerySchema>;
 
 /**
  * Format a DZD Money instance as human-readable standard copy.

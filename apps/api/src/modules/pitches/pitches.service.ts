@@ -5,6 +5,7 @@ import {
   CreatePitchBlockInput,
   CreatePitchInput,
   CreatePitchSlotInput,
+  GameOption,
   minutesToTimeString,
   Money,
   Pitch,
@@ -73,7 +74,43 @@ function toPitchBlock(b: {
   };
 }
 
+function toGameOption(o: {
+  id: string;
+  pitchId: string;
+  format: any;
+  durationMinutes: number;
+  priceAmountMinor: number;
+  currency: string;
+  isActive: boolean;
+  createdAt: Date;
+  updatedAt: Date;
+}): GameOption {
+  return {
+    id: o.id,
+    pitchId: o.pitchId,
+    format: o.format,
+    durationMinutes: o.durationMinutes,
+    price: { amountMinor: o.priceAmountMinor, currency: (o.currency as "DZD") ?? "DZD" },
+    isActive: o.isActive,
+    createdAt: o.createdAt.toISOString(),
+    updatedAt: o.updatedAt.toISOString(),
+  };
+}
+
 function toPitch(p: PitchWithRulesAndBlocks): Pitch {
+  const activeOptions = (p.gameOptions ?? []).filter((o) => o.isActive);
+  const supportedFormats = Array.from(new Set(activeOptions.map((o) => o.format as any)));
+  let fromPrice: Money | undefined;
+  if (activeOptions.length > 0) {
+    const lowest = activeOptions.reduce((min, o) =>
+      o.priceAmountMinor < min.priceAmountMinor ? o : min,
+    );
+    fromPrice = {
+      amountMinor: lowest.priceAmountMinor,
+      currency: (lowest.currency as "DZD") ?? "DZD",
+    };
+  }
+
   return {
     id: p.id,
     ownerId: p.ownerId,
@@ -97,12 +134,16 @@ function toPitch(p: PitchWithRulesAndBlocks): Pitch {
     isActive: p.isActive,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
+    supportedFormats,
+    fromPrice,
+    from: fromPrice,
   };
 }
 
 function toPitchDetail(p: PitchWithRulesAndBlocks): PitchDetail {
   const rules = p.availabilityRules.map(toAvailabilityRule);
   const blocks = p.blocks.map(toPitchBlock);
+  const activeOptions = (p.gameOptions ?? []).filter((o) => o.isActive);
   return {
     ...toPitch(p),
     availabilityRules: rules,
@@ -115,6 +156,7 @@ function toPitchDetail(p: PitchWithRulesAndBlocks): PitchDetail {
       endTime: r.endTime,
       isBookable: r.isActive,
     })),
+    gameOptions: activeOptions.map(toGameOption),
   };
 }
 

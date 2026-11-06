@@ -48,14 +48,20 @@ export function PlayScreen() {
   const [activeTab, setActiveTab] = useState<"matches" | "pitches">("matches");
   const [selectedPitch, setSelectedPitch] = useState<Pitch | null>(null);
 
+  const formatMap: Record<string, "FIVE_A_SIDE" | "SEVEN_A_SIDE" | "ELEVEN_A_SIDE"> = {
+    "5v5": "FIVE_A_SIDE",
+    "7v7": "SEVEN_A_SIDE",
+    "11v11": "ELEVEN_A_SIDE",
+  };
+
   const {
     data: pitches,
     isLoading: isPitchesLoading,
     refetch: refetchPitches,
     isRefetching: isPitchesRefetching,
   } = useQuery<Pitch[]>({
-    queryKey: ["pitches-discovery"],
-    queryFn: () => api.getPitches(),
+    queryKey: ["pitches-discovery", selectedFormat],
+    queryFn: () => api.getPitches({ format: formatMap[selectedFormat] }),
   });
 
   // Query user's teams to determine active team

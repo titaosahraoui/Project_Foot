@@ -122,9 +122,17 @@ export default function PitchesPage() {
                 </p>
 
                 <div className="flex flex-wrap gap-2 mb-4">
-                  <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                    {pitch.size.replace(/_/g, " ")}
-                  </span>
+                  {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
+                    pitch.supportedFormats.map((fmt) => (
+                      <span key={fmt} className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                        {fmt.replace(/_/g, " ")}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                      {pitch.size.replace(/_/g, " ")}
+                    </span>
+                  )}
                   <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
                     {pitch.surface.replace(/_/g, " ")}
                   </span>
@@ -140,9 +148,8 @@ export default function PitchesPage() {
               <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
                 <div>
                   <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                    {formatPitchPrice(pitch.hourlyRate)}
+                    {pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : formatPitchPrice(pitch.hourlyRate)}
                   </span>
-                  <span className="text-xs text-zinc-500 dark:text-zinc-400"> / hr</span>
                 </div>
 
                 <Link

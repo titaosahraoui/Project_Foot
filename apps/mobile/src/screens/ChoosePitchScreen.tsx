@@ -495,12 +495,11 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
                         TOTAL DZD PRICE
                       </Text>
                       <Text variant="titleS" color={colors.primaryContainer}>
-                        {formatPitchPrice({
-                          amountMinor: Math.round(
-                            (selectedPitch.hourlyRate.amountMinor * selectedDuration) / 60,
-                          ),
-                          currency: "DZD",
-                        })}
+                        {formatPitchPrice(
+                          selectedSlot.price ??
+                            selectedPitch.fromPrice ??
+                            selectedPitch.hourlyRate,
+                        )}
                       </Text>
                     </View>
                   </View>
@@ -593,13 +592,9 @@ function PitchSlotItem({
         )
       : null;
 
-  const slotPriceMinor = Math.round(
-    (pitch.hourlyRate.amountMinor * durationMinutes) / 60,
-  );
-  const formattedSlotPrice = formatPitchPrice({
-    amountMinor: slotPriceMinor,
-    currency: "DZD",
-  });
+  const pitchPrice = pitch.fromPrice ?? pitch.hourlyRate;
+  const formattedPitchPrice = formatPitchPrice(pitchPrice);
+  const fromPriceText = pitch.fromPrice ? `from ${formattedPitchPrice}` : formattedPitchPrice;
 
   return (
     <Card style={styles.pitchCard}>
@@ -613,7 +608,13 @@ function PitchSlotItem({
             {pitch.address ?? pitch.city}
           </Text>
         </View>
-        <Badge label={formatPitchFormat(pitch.format ?? pitch.size ?? "FIVE_A_SIDE")} tone="brand" />
+        {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
+          pitch.supportedFormats.map((fmt) => (
+            <Badge key={fmt} label={formatPitchFormat(fmt)} tone="brand" />
+          ))
+        ) : (
+          <Badge label={formatPitchFormat(pitch.format ?? pitch.size ?? "FIVE_A_SIDE")} tone="brand" />
+        )}
       </View>
 
       {/* Meta tags */}
@@ -627,7 +628,7 @@ function PitchSlotItem({
           🌿 {formatPitchSurface(pitch.surface)}
         </Text>
         <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-          💵 {formattedSlotPrice} / {durationMinutes}m
+          💵 {fromPriceText}
         </Text>
       </View>
 
@@ -661,7 +662,7 @@ function PitchSlotItem({
                   {formatAlgiersTime(slot.startAt)} – {formatAlgiersTime(slot.endAt)}
                 </Text>
                 <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-                  {formattedSlotPrice}
+                  {formatPitchPrice(slot.price)}
                 </Text>
               </TouchableOpacity>
             ))}

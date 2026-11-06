@@ -86,8 +86,8 @@ export default function PitchDetailPage({
           </div>
 
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            📍 {pitch.address}, {pitch.city} · {formatMoney(pitch.hourlyRate)}/hr ·{" "}
-            {pitch.format.replace("_", " ")} ({pitch.surface.replace("_", " ")})
+            📍 {pitch.address}, {pitch.city} · {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)} ·{" "}
+            {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? pitch.supportedFormats.map(f => f.replace("_", " ")).join(", ") : pitch.format.replace("_", " ")} ({pitch.surface.replace("_", " ")})
           </p>
         </div>
 
@@ -138,9 +138,9 @@ export default function PitchDetailPage({
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
               <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 p-3.5">
-                <span className="text-[11px] text-zinc-500 block font-medium">Hourly Price</span>
+                <span className="text-[11px] text-zinc-500 block font-medium">Price</span>
                 <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 block mt-0.5">
-                  {formatMoney(pitch.hourlyRate)}
+                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)}
                 </span>
                 <span className="text-[10px] text-zinc-400">Fixed in DZD</span>
               </div>
@@ -235,16 +235,18 @@ export default function PitchDetailPage({
               </div>
 
               <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-zinc-500">Format</span>
+                <span className="text-zinc-500">Supported Formats</span>
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {pitch.format.replace("_", " ")}
+                  {pitch.supportedFormats && pitch.supportedFormats.length > 0
+                    ? pitch.supportedFormats.map((f) => f.replace("_", " ")).join(", ")
+                    : pitch.format.replace("_", " ")}
                 </span>
               </div>
 
               <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-zinc-500">Hourly Rate</span>
+                <span className="text-zinc-500">Price</span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {formatMoney(pitch.hourlyRate)} / hr
+                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)}
                 </span>
               </div>
 
@@ -255,6 +257,29 @@ export default function PitchDetailPage({
                 </span>
               </div>
             </div>
+
+            {pitch.gameOptions && pitch.gameOptions.length > 0 && (
+              <div>
+                <h4 className="text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-2">
+                  Active Game Options
+                </h4>
+                <div className="space-y-1.5">
+                  {pitch.gameOptions.map((opt) => (
+                    <div
+                      key={opt.id}
+                      className="flex items-center justify-between text-xs p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50"
+                    >
+                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
+                        {opt.format.replace("_", " ")} · {opt.durationMinutes} min
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {formatMoney(opt.price)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {pitch.amenities.length > 0 && (
               <div>

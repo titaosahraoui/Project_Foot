@@ -210,6 +210,17 @@ describe("pitches flow (integration - M05-T01)", () => {
         priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
+        gameOptions: {
+          create: [
+            {
+              format: "FIVE_A_SIDE",
+              durationMinutes: 60,
+              priceAmountMinor: 400000,
+              currency: "DZD",
+              isActive: true,
+            },
+          ],
+        },
       },
     });
 
@@ -226,6 +237,17 @@ describe("pitches flow (integration - M05-T01)", () => {
         priceAmountMinor: 800000,
         currency: "DZD",
         isActive: true,
+        gameOptions: {
+          create: [
+            {
+              format: "ELEVEN_A_SIDE",
+              durationMinutes: 60,
+              priceAmountMinor: 800000,
+              currency: "DZD",
+              isActive: true,
+            },
+          ],
+        },
       },
     });
 
@@ -264,6 +286,17 @@ describe("pitches flow (integration - M05-T01)", () => {
         priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
+        gameOptions: {
+          create: [
+            {
+              format: "SEVEN_A_SIDE",
+              durationMinutes: 60,
+              priceAmountMinor: 400000,
+              currency: "DZD",
+              isActive: true,
+            },
+          ],
+        },
       },
     });
 
@@ -327,6 +360,17 @@ describe("pitches flow (integration - M05-T01)", () => {
         priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
+        gameOptions: {
+          create: [
+            {
+              format: "SEVEN_A_SIDE",
+              durationMinutes: 60,
+              priceAmountMinor: 400000,
+              currency: "DZD",
+              isActive: true,
+            },
+          ],
+        },
       },
     });
 
@@ -630,6 +674,17 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
         priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
+        gameOptions: {
+          create: [
+            {
+              format: "SEVEN_A_SIDE",
+              durationMinutes: 60,
+              priceAmountMinor: 400000,
+              currency: "DZD",
+              isActive: true,
+            },
+          ],
+        },
       },
     });
     pitchId = pitch.id;
@@ -842,6 +897,17 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
+        gameOptions: {
+          create: [
+            {
+              format: "SEVEN_A_SIDE",
+              durationMinutes: 60,
+              priceAmountMinor: 400000,
+              currency: "DZD",
+              isActive: true,
+            },
+          ],
+        },
       },
     });
     targetPitchId = pitch.id;
@@ -1154,6 +1220,17 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: true,
+              },
+            ],
+          },
         },
       });
 
@@ -1483,6 +1560,17 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: true,
+              },
+            ],
+          },
         },
       });
 
@@ -1500,6 +1588,17 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: true,
+              },
+            ],
+          },
         },
       });
 
@@ -1809,6 +1908,288 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
 
       // Next half-hour slot 10:30-11:30 UTC is THERE
       expect(startTimes).toContain("2026-08-21T10:30:00.000Z");
+    });
+  });
+
+  describe("Pitch search and detail by Game Options (2.4 - Seam A)", () => {
+    let ownerId: string;
+    let ownerToken: string;
+
+    beforeEach(async () => {
+      const email = uniqueEmail("spec24_owner");
+      const owner = await createTestUserWithRoles(app, ["PITCH_OWNER"], { email });
+      ownerId = owner.user.id;
+      ownerToken = owner.accessToken;
+    });
+
+    it("hides pitches without any active game option in search", async () => {
+      // 1. Pitch with no game options at all
+      const pitchNoOptions = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Pitch With No Options",
+          address: "10 Rue Didouche",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          size: "FIVE_A_SIDE",
+          priceAmountMinor: 400000,
+          currency: "DZD",
+          isActive: true,
+        },
+      });
+
+      // 2. Pitch with only an inactive game option
+      const pitchInactiveOption = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Pitch With Inactive Option",
+          address: "12 Rue Didouche",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          size: "FIVE_A_SIDE",
+          priceAmountMinor: 400000,
+          currency: "DZD",
+          isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: false,
+              },
+            ],
+          },
+        },
+      });
+
+      // 3. Pitch with an active game option
+      const pitchActiveOption = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Pitch With Active Option",
+          address: "14 Rue Didouche",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          size: "FIVE_A_SIDE",
+          priceAmountMinor: 400000,
+          currency: "DZD",
+          isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: true,
+              },
+            ],
+          },
+        },
+      });
+
+      const res = await request(app).get("/api/v1/pitches");
+      expect(res.status).toBe(200);
+
+      const returnedIds = res.body.map((p: { id: string }) => p.id);
+      expect(returnedIds).not.toContain(pitchNoOptions.id);
+      expect(returnedIds).not.toContain(pitchInactiveOption.id);
+      expect(returnedIds).toContain(pitchActiveOption.id);
+    });
+
+    it("includes Supported Formats and 'from' price as lowest active price in search results", async () => {
+      const multiOptionPitch = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Multi Option Stadium",
+          address: "Boulevard Hydra",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          size: "SEVEN_A_SIDE",
+          priceAmountMinor: 500000,
+          currency: "DZD",
+          isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000, // 4,000 DZD
+                currency: "DZD",
+                isActive: true,
+              },
+              {
+                format: "SEVEN_A_SIDE",
+                durationMinutes: 90,
+                priceAmountMinor: 350000, // 3,500 DZD - lowest!
+                currency: "DZD",
+                isActive: true,
+              },
+              {
+                format: "ELEVEN_A_SIDE",
+                durationMinutes: 90,
+                priceAmountMinor: 200000, // 2,000 DZD but INACTIVE
+                currency: "DZD",
+                isActive: false,
+              },
+            ],
+          },
+        },
+      });
+
+      const res = await request(app).get("/api/v1/pitches");
+      expect(res.status).toBe(200);
+
+      const found = res.body.find((p: { id: string }) => p.id === multiOptionPitch.id);
+      expect(found).toBeDefined();
+
+      // Supported Formats: only active options (FIVE_A_SIDE and SEVEN_A_SIDE, not ELEVEN_A_SIDE)
+      expect(found.supportedFormats).toContain("FIVE_A_SIDE");
+      expect(found.supportedFormats).toContain("SEVEN_A_SIDE");
+      expect(found.supportedFormats).not.toContain("ELEVEN_A_SIDE");
+
+      // fromPrice: lowest among ACTIVE options (350000 DZD, ignoring inactive 200000)
+      expect(found.fromPrice).toEqual({
+        amountMinor: 350000,
+        currency: "DZD",
+      });
+      // "from" alias also equals fromPrice
+      expect(found.from).toEqual({
+        amountMinor: 350000,
+        currency: "DZD",
+      });
+    });
+
+    it("filters search by Format matching multi-format pitches based on active Game Options", async () => {
+      // 7v7 pitch that also offers 5v5
+      const hybridPitch = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Hybrid 7v7 and 5v5 Arena",
+          address: "Cheraga",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          size: "SEVEN_A_SIDE",
+          priceAmountMinor: 600000,
+          currency: "DZD",
+          isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "SEVEN_A_SIDE",
+                durationMinutes: 90,
+                priceAmountMinor: 600000,
+                currency: "DZD",
+                isActive: true,
+              },
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: true,
+              },
+            ],
+          },
+        },
+      });
+
+      // Filter by 5v5: 7v7 hybrid pitch must show up!
+      const res5v5 = await request(app)
+        .get("/api/v1/pitches")
+        .query({ format: "FIVE_A_SIDE" });
+      expect(res5v5.status).toBe(200);
+      expect(res5v5.body.some((p: { id: string }) => p.id === hybridPitch.id)).toBe(true);
+
+      // Filter by 7v7: 7v7 hybrid pitch must show up!
+      const res7v7 = await request(app)
+        .get("/api/v1/pitches")
+        .query({ format: "SEVEN_A_SIDE" });
+      expect(res7v7.status).toBe(200);
+      expect(res7v7.body.some((p: { id: string }) => p.id === hybridPitch.id)).toBe(true);
+
+      // Filter by 11v11: 7v7 hybrid pitch must NOT show up!
+      const res11v11 = await request(app)
+        .get("/api/v1/pitches")
+        .query({ format: "ELEVEN_A_SIDE" });
+      expect(res11v11.status).toBe(200);
+      expect(res11v11.body.some((p: { id: string }) => p.id === hybridPitch.id)).toBe(false);
+    });
+
+    it("includes active gameOptions in pitch detail GET /api/v1/pitches/:id", async () => {
+      const pitch = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Detail Pitch Test",
+          address: "Kouba Center",
+          city: "Algiers",
+          lat: 36.72,
+          lng: 3.08,
+          surface: "ARTIFICIAL_TURF",
+          size: "FIVE_A_SIDE",
+          priceAmountMinor: 400000,
+          currency: "DZD",
+          isActive: true,
+          gameOptions: {
+            create: [
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 400000,
+                currency: "DZD",
+                isActive: true,
+              },
+              {
+                format: "FIVE_A_SIDE",
+                durationMinutes: 90,
+                priceAmountMinor: 550000,
+                currency: "DZD",
+                isActive: true,
+              },
+              {
+                format: "SEVEN_A_SIDE",
+                durationMinutes: 60,
+                priceAmountMinor: 600000,
+                currency: "DZD",
+                isActive: false, // inactive option
+              },
+            ],
+          },
+        },
+      });
+
+      const res = await request(app).get(`/api/v1/pitches/${pitch.id}`);
+      expect(res.status).toBe(200);
+      expect(res.body.id).toBe(pitch.id);
+
+      // Supported Formats
+      expect(res.body.supportedFormats).toEqual(["FIVE_A_SIDE"]);
+
+      // fromPrice
+      expect(res.body.fromPrice).toEqual({
+        amountMinor: 400000,
+        currency: "DZD",
+      });
+
+      // gameOptions: only the 2 ACTIVE options
+      expect(res.body.gameOptions).toHaveLength(2);
+      const durations = res.body.gameOptions.map((o: { durationMinutes: number }) => o.durationMinutes);
+      expect(durations).toContain(60);
+      expect(durations).toContain(90);
+      const formats = res.body.gameOptions.map((o: { format: string }) => o.format);
+      expect(formats).not.toContain("SEVEN_A_SIDE");
     });
   });
 });

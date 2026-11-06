@@ -42,13 +42,6 @@ export function PitchSlotCard({ slot }: PitchSlotCardProps) {
         >
           {priceText}
         </Text>
-        <Text
-          variant="labelXs"
-          color={colors.onSurfaceVariant}
-          allowFontScaling={true}
-        >
-          PER SLOT
-        </Text>
       </View>
     </View>
   );

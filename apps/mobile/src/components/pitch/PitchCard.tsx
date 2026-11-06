@@ -26,14 +26,16 @@ export function PitchCard({ pitch, userLat, userLng, onPress }: PitchCardProps) 
 
   const formatLabel = formatPitchFormat(pitch.format);
   const surfaceLabel = formatPitchSurface(pitch.surface);
-  const priceDisplay = `${formatPitchPrice(pitch.hourlyRate)}/h`;
+  const priceDisplay = pitch.fromPrice
+    ? `from ${formatPitchPrice(pitch.fromPrice)}`
+    : formatPitchPrice(pitch.hourlyRate);
 
   return (
     <TouchableOpacity
       activeOpacity={0.8}
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`View schedule for ${pitch.name}, format ${formatLabel}, ${surfaceLabel}, rate ${priceDisplay}${
+      accessibilityLabel={`View schedule for ${pitch.name}, format ${formatLabel}, ${surfaceLabel}, price ${priceDisplay}${
         distanceKm != null ? `, distance ${formatDistance(distanceKm)}` : ""
       }`}
     >
@@ -75,7 +77,13 @@ export function PitchCard({ pitch, userLat, userLng, onPress }: PitchCardProps) 
         </View>
 
         <View style={styles.badgeRow}>
-          <Badge label={formatLabel} tone="brand" />
+          {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
+            pitch.supportedFormats.map((fmt) => (
+              <Badge key={fmt} label={formatPitchFormat(fmt)} tone="brand" />
+            ))
+          ) : (
+            <Badge label={formatLabel} tone="brand" />
+          )}
           <Badge label={surfaceLabel} tone="neutral" />
           {distanceKm != null && (
             <View style={styles.distanceBadge}>
