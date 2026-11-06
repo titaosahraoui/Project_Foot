@@ -155,7 +155,7 @@ export function OpponentCard({
               Proximity (35% weight):
             </Text>
             <Text variant="caption" color={colors.primary}>
-              {explanation.distanceKm} km from squad location
+              {explanation.distanceKm} km from team location
             </Text>
           </View>
           <View style={styles.explanationRow}>

@@ -1,0 +1,88 @@
+/**
+ * Pure summaries behind the Team list and Team detail screens.
+ * No React, no API calls: screens pass in API data and render the result.
+ */
+
+import { getReliabilityBadgeInfo, type ReliabilityBadgeInfo } from "./competition-ui";
+import { getRatingDisplay, type RatingDisplay } from "./rating-display";
+
+interface RosterMember {
+  userId: string;
+  teamRole?: "CAPTAIN" | "MEMBER";
+  role?: "CAPTAIN" | "MEMBER";
+  joinedAt: string;
+}
+
+export function isCaptainMember(m: RosterMember): boolean {
+  return (m.teamRole ?? m.role) === "CAPTAIN";
+}
+
+/** Captain first, then the remaining members by join date (oldest first). */
+export function orderTeamMembers<T extends RosterMember>(members: readonly T[]): T[] {
+  return [...members].sort((a, b) => {
+    const ca = isCaptainMember(a);
+    const cb = isCaptainMember(b);
+    if (ca !== cb) return ca ? -1 : 1;
+    return a.joinedAt.localeCompare(b.joinedAt);
+  });
+}
+
+interface SummarizableTeam {
+  memberCount: number;
+  competitive: { rating: number; matchesPlayed: number; wins: number; draws: number; losses: number };
+  members: readonly RosterMember[];
+}
+
+export interface TeamListSummary {
+  viewerIsCaptain: boolean;
+  positionLabel: "Captain" | "Member";
+  rating: RatingDisplay;
+  record: string;
+  playersLabel: string;
+}
+
+export function summarizeTeamForList(team: SummarizableTeam, viewerId: string | undefined): TeamListSummary {
+  const viewerIsCaptain = team.members.some((m) => m.userId === viewerId && isCaptainMember(m));
+  const c = team.competitive;
+  return {
+    viewerIsCaptain,
+    positionLabel: viewerIsCaptain ? "Captain" : "Member",
+    rating: getRatingDisplay(c),
+    record: `${c.wins}W ${c.draws}D ${c.losses}L`,
+    playersLabel: `${team.memberCount} ${team.memberCount === 1 ? "player" : "players"}`,
+  };
+}
+
+export function countPendingInvitations(invitations: readonly { status: string }[] | undefined): number {
+  return invitations?.filter((i) => i.status === "PENDING").length ?? 0;
+}
+
+interface DetailTeam extends SummarizableTeam {
+  status: "ACTIVE" | "ARCHIVED";
+  reliability?: Parameters<typeof getReliabilityBadgeInfo>[0];
+}
+
+export interface TeamDetailSummary<M extends RosterMember> extends TeamListSummary {
+  reliability: ReliabilityBadgeInfo;
+  members: M[];
+  /** Captain-only controls (invite, transfer, remove, archive) are shown. */
+  canManage: boolean;
+  canEditLineup: boolean;
+  isArchived: boolean;
+}
+
+export function summarizeTeamDetail<M extends RosterMember>(
+  team: DetailTeam & { members: readonly M[] },
+  viewerId: string | undefined,
+): TeamDetailSummary<M> {
+  const base = summarizeTeamForList(team, viewerId);
+  const isArchived = team.status === "ARCHIVED";
+  return {
+    ...base,
+    reliability: getReliabilityBadgeInfo(team.reliability),
+    members: orderTeamMembers(team.members),
+    canManage: base.viewerIsCaptain,
+    canEditLineup: base.viewerIsCaptain && !isArchived,
+    isArchived,
+  };
+}

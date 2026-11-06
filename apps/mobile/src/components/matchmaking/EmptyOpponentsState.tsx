@@ -40,7 +40,7 @@ export function EmptyOpponentsState({
           </Text>
         </View>
         <Text variant="caption" color={colors.onSurfaceVariant} style={{ lineHeight: 16 }}>
-          New squads are joining FootConnect weekly across Algiers. You can expand your search radius up to 50 km or widen your Elo tolerance to increase your match chances.
+          New teams are joining FootConnect weekly across Algiers. You can expand your search radius up to 50 km or widen your Elo tolerance to increase your match chances.
         </Text>
       </View>
 

@@ -278,9 +278,9 @@ export function LineupEditor({ teamId, members, isCaptain }: LineupEditorProps) 
             </Text>
             <Text variant="caption" color={colors.textSecondary}>
               {isCaptain
-                ? "Tap any pitch position node to assign a squad player."
+                ? "Tap any pitch position node to assign a team player."
                 : currentSavedLineup
-                ? `Saved ${config.formationCode} formation by squad captain.`
+                ? `Saved ${config.formationCode} formation by team captain.`
                 : "No saved lineup yet for this match format."}
             </Text>
           </View>
@@ -420,7 +420,7 @@ export function LineupEditor({ teamId, members, isCaptain }: LineupEditorProps) 
             )}
 
             <Text variant="overline" style={styles.rosterHeading}>
-              Active Squad Members ({members.length})
+              Active Team Members ({members.length})
             </Text>
 
             {/* Member List */}

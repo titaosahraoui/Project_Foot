@@ -169,7 +169,7 @@ export function LeaderboardScreen({ navigation }: Props) {
         <View style={styles.centerContainer}>
           <Icon name="trophy" size={36} color={colors.textMuted} />
           <Text variant="titleS" color={colors.onSurface} style={{ marginTop: 12 }}>
-            NO RANKED SQUADS YET
+            NO RANKED TEAMS YET
           </Text>
           <Text
             variant="caption"

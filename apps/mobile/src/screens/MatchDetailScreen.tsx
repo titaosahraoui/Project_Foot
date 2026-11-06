@@ -152,7 +152,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
       setLineupError(null);
       Alert.alert(
         "Lineup Saved!",
-        "Your squad formation and starting lineup have been registered for this fixture.",
+        "Your team formation and starting lineup have been registered for this fixture.",
       );
     },
     onError: async (err: any) => {
@@ -303,7 +303,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
             color={colors.onSurfaceVariant}
             style={{ textAlign: "center", marginTop: 8, lineHeight: 20 }}
           >
-            You are not an active member or designated captain of either participating squad, the
+            You are not an active member or designated captain of either participating team, the
             pitch facility owner, or an administrator.
           </Text>
           <View style={{ flexDirection: "row", gap: 10, marginTop: 20 }}>
@@ -434,7 +434,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
                 NO-SHOW RECORDED
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                One or more squads failed to arrive at the venue.
+                One or more teams failed to arrive at the venue.
               </Text>
             </View>
           </View>
@@ -670,18 +670,18 @@ export function MatchDetailScreen({ route, navigation }: Props) {
               </View>
               <View style={{ flex: 1 }}>
                 <Text variant="labelSm" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-                  SQUAD CAPTAIN ACTION
+                  TEAM CAPTAIN ACTION
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant}>
                   {currentCaptainSnapshot
                     ? `Lineup v${currentCaptainSnapshot.version} submitted. You may update assignments until match kickoff.`
-                    : "No lineup submitted yet for your squad. Assign starting positions before kickoff!"}
+                    : "No lineup submitted yet for your team. Assign starting positions before kickoff!"}
                 </Text>
               </View>
             </View>
 
             <Button
-              label={currentCaptainSnapshot ? "EDIT SQUAD LINEUP" : "SET SQUAD LINEUP"}
+              label={currentCaptainSnapshot ? "EDIT TEAM LINEUP" : "SET TEAM LINEUP"}
               size="md"
               glow
               icon={<Icon name="users" size={16} color={colors.onPrimary} />}
@@ -723,7 +723,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
         <View style={styles.lineupSection}>
           <View style={styles.lineupHeader}>
             <Text variant="headlineMd" color={colors.primary}>
-              TACTICAL FORMATION & SQUAD
+              TACTICAL FORMATION & TEAM
             </Text>
             {activeSnapshot && (
               <Badge label={`v${activeSnapshot.version}`} tone="neutral" />

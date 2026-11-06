@@ -130,6 +130,8 @@ model Pitch {
   currency         String       @default("DZD")
   amenities        String[]     @default([])
   photos           String[]     @default([])
+  bufferMinutes    Int          @default(0)
+  leadTimeHours    Int          @default(2)
   isActive         Boolean      @default(true)
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt

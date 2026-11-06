@@ -100,3 +100,12 @@ export async function updateGameOption(
     throw error;
   }
 }
+
+export async function findGameOptionById(
+  pitchId: string,
+  optionId: string,
+): Promise<GameOption | null> {
+  const option = await repo.findGameOptionById(optionId);
+  if (!option || option.pitchId !== pitchId) return null;
+  return toGameOption(option);
+}

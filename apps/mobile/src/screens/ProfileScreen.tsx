@@ -1,11 +1,13 @@
 import { useState } from "react";
 import {
-  ActivityIndicator,
+  Pressable,
   RefreshControl,
   ScrollView,
   StyleSheet,
   View,
 } from "react-native";
+import { useNavigation } from "@react-navigation/native";
+import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -17,10 +19,15 @@ import {
 } from "@footconnect/shared";
 import { colors, spacing } from "@footconnect/ui";
 import { ProfileChoiceField } from "../components/profile/ProfileChoiceField";
+import { ProfileSkeleton } from "../components/profile/ProfileSkeleton";
 import { ProfileLocationFields } from "../components/profile/ProfileLocationFields";
-import { Badge, Button, Card, EloStat, Input, PlayerCard, Text } from "../components/ui";
+import { Avatar, Badge, Button, Card, Input, Text } from "../components/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
+import { describeLocation } from "../lib/profile-location";
+import type { TabParamList } from "../navigation";
+import { getProfileCompleteness } from "../lib/profile-completeness";
+import { summarizeTeamForList } from "../lib/team-summary";
 
 const POSITION_CHOICES = [
   { label: "Not set", value: null },
@@ -38,6 +45,21 @@ const SKILL_CHOICES = [
   { label: "Advanced", value: "ADVANCED" },
   { label: "Pro", value: "PRO" },
 ] as const satisfies ReadonlyArray<{ label: string; value: SkillLevel | null }>;
+
+const SKILL_LABEL: Record<SkillLevel, string> = {
+  BEGINNER: "Beginner",
+  INTERMEDIATE: "Intermediate",
+  ADVANCED: "Advanced",
+  PRO: "Pro",
+};
+
+const POSITION_LABEL: Record<PlayerPosition, string> = {
+  GK: "Goalkeeper",
+  DEF: "Defender",
+  MID: "Midfielder",
+  FWD: "Forward",
+  FLEX: "Flexible",
+};
 
 type ProfileField = keyof UpdateProfileInput;
 type FieldErrors = Partial<Record<ProfileField, string>>;
@@ -85,16 +107,8 @@ function validateProfile(input: {
   return { errors };
 }
 
-function ProfileEditor({
-  profile,
-  refreshing,
-  onRefresh,
-}: {
-  profile: AuthUser;
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  const { logout, setUser } = useAuth();
+function ProfileForm({ profile, onDone, onSaved }: { profile: AuthUser; onDone: () => void; onSaved: () => void }) {
+  const { setUser } = useAuth();
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [position, setPosition] = useState<PlayerPosition | null>(profile.position);
@@ -110,13 +124,7 @@ function ProfileEditor({
     onSuccess: (updated) => {
       queryClient.setQueryData(["me", updated.id], updated);
       setUser(updated);
-      setDisplayName(updated.displayName);
-      setPosition(updated.position);
-      setSkillLevel(updated.skillLevel);
-      setBio(updated.bio ?? "");
-      setAvatarUrl(updated.avatarUrl ?? "");
-      setLatitude(updated.lat?.toString() ?? "");
-      setLongitude(updated.lng?.toString() ?? "");
+      onSaved();
     },
   });
 
@@ -135,45 +143,9 @@ function ProfileEditor({
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={onRefresh}
-          tintColor={colors.brand}
-        />
-      }
-    >
-      <View style={styles.cardWrap}>
-        <PlayerCard
-          name={displayName || profile.displayName}
-          ovr={78}
-          position={position ?? "FLEX"}
-          tier="gold"
-          avatarUri={avatarUrl || null}
-          width={180}
-        />
-      </View>
-
-      <Card style={styles.statRow}>
-        <EloStat elo={1000} delta={0} />
-        <View style={styles.divider} />
-        <View>
-          <Text variant="overline">Tier</Text>
-          <Text variant="stat">Gold Division</Text>
-        </View>
-        <View style={styles.divider} />
-        <Badge label="Active" tone="brand" />
-      </Card>
-      <Text variant="caption" style={styles.centerText} color={colors.textMuted}>
-        Elo and divisions update after match-result verification.
-      </Text>
-
+    <>
       <Text variant="overline" style={styles.sectionHeading}>
-        Player profile
+        Edit profile
       </Text>
       <Input
         label="Display name"
@@ -227,43 +199,231 @@ function ProfileEditor({
           Could not save your profile. Your changes are still here; retry when ready.
         </Text>
       ) : null}
-      {mutation.isSuccess ? (
-        <Text color={colors.success}>Profile updated successfully.</Text>
+
+      <View style={styles.formActions}>
+        <Button label="Cancel" variant="secondary" disabled={mutation.isPending} onPress={onDone} style={styles.flex} />
+        <Button label="Save" loading={mutation.isPending} onPress={saveProfile} style={styles.flex} />
+      </View>
+    </>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string | null }) {
+  return (
+    <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value ?? "Not set"}`}>
+      <Text variant="overline" color={colors.textSecondary}>
+        {label}
+      </Text>
+      <Text variant="bodyMd" color={value ? colors.textPrimary : colors.textSecondary}>
+        {value ?? "Not set"}
+      </Text>
+    </View>
+  );
+}
+
+function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boolean; onEdit: () => void }) {
+  const { user, logout } = useAuth();
+  const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
+  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
+  const completeness = getProfileCompleteness(profile);
+  const teams = useQuery({ queryKey: ["myTeams"], queryFn: () => api.getMyTeams() });
+
+  return (
+    <>
+      <View style={styles.header}>
+        <Avatar name={profile.displayName} uri={profile.avatarUrl} size={72} ring />
+        <View style={styles.flex}>
+          <Text variant="titleM" numberOfLines={2}>
+            {profile.displayName}
+          </Text>
+          <Text variant="caption" color={colors.textSecondary}>
+            {profile.email}
+          </Text>
+        </View>
+      </View>
+
+      {saved ? (
+        <Text color={colors.success} accessibilityRole="alert">
+          Profile updated.
+        </Text>
       ) : null}
 
-      <Button label="Save profile" loading={mutation.isPending} onPress={saveProfile} />
-      <Button label="Sign out" variant="ghost" onPress={() => void logout()} />
-      <Text variant="caption" style={styles.centerText} color={colors.textMuted}>
-        {profile.email}
+      {completeness.message ? (
+        <Card accent accessibilityRole="alert">
+          <Text variant="titleS">Profile {completeness.percent}% complete</Text>
+          <View style={styles.barTrack}>
+            <View style={[styles.barFill, { width: `${completeness.percent}%` }]} />
+          </View>
+          <Text variant="bodyMd" color={colors.textSecondary}>
+            {completeness.message}
+          </Text>
+          <Button label="Complete profile" size="sm" onPress={onEdit} style={styles.inlineButton} />
+        </Card>
+      ) : null}
+
+      <Card>
+        <Fact label="Skill level" value={profile.skillLevel ? SKILL_LABEL[profile.skillLevel] : null} />
+        <Fact label="Position" value={profile.position ? POSITION_LABEL[profile.position] : null} />
+        <Fact
+          label="Location"
+          value={describeLocation(profile.lat, profile.lng)}
+        />
+        <Fact label="Bio" value={profile.bio?.trim() || null} />
+        <Button label="Edit profile" variant="secondary" onPress={onEdit} />
+      </Card>
+
+      <Text variant="overline" style={styles.sectionHeading}>
+        My teams
       </Text>
+      {teams.isLoading ? (
+        <ProfileSkeleton message="Loading your teams…" />
+      ) : teams.isError ? (
+        <Card>
+          <Text color={colors.danger}>Could not load your teams.</Text>
+          <Button
+            label="Try again"
+            size="sm"
+            onPress={() => void teams.refetch()}
+            style={styles.inlineButton}
+          />
+        </Card>
+      ) : teams.data && teams.data.length > 0 ? (
+        teams.data.map((t) => {
+          const s = summarizeTeamForList(t, user?.id);
+          return (
+            <Pressable
+              key={t.id}
+              style={styles.teamRow}
+              onPress={() =>
+                navigation.navigate("Teams", { screen: "TeamDetail", params: { teamId: t.id } })
+              }
+              accessibilityRole="button"
+              accessibilityLabel={`${t.name}, ${s.positionLabel}, ${s.rating.isRated ? `rating ${s.rating.label}` : "Unranked"}. Open team.`}
+            >
+              <Avatar name={t.name} uri={t.logoUrl} size={40} />
+              <Text variant="titleS" numberOfLines={2} style={styles.flex}>
+                {t.name}
+              </Text>
+              <View style={styles.teamBadges}>
+                <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
+                <Badge
+                  label={s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"}
+                  tone={s.rating.isRated ? "win" : "draw"}
+                />
+              </View>
+            </Pressable>
+          );
+        })
+      ) : (
+        <Text variant="bodyMd" color={colors.textSecondary}>
+          You are not in a team yet. Create one or accept an invitation from the Teams tab.
+        </Text>
+      )}
+
+      <View style={styles.signOut}>
+        {confirmingSignOut ? (
+          <>
+            <Text variant="bodyMd" style={styles.centerText}>
+              Sign out of FootConnect?
+            </Text>
+            <View style={styles.formActions}>
+              <Button
+                label="Cancel"
+                variant="secondary"
+                onPress={() => setConfirmingSignOut(false)}
+                style={styles.flex}
+              />
+              <Button label="Sign out" variant="danger" onPress={() => void logout()} style={styles.flex} />
+            </View>
+          </>
+        ) : (
+          <Button label="Sign out" variant="ghost" onPress={() => setConfirmingSignOut(true)} />
+        )}
+      </View>
+    </>
+  );
+}
+
+function ProfileBody({
+  profile,
+  refreshing,
+  onRefresh,
+}: {
+  profile: AuthUser;
+  refreshing: boolean;
+  onRefresh: () => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [saved, setSaved] = useState(false);
+  return (
+    <ScrollView
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
+      }
+    >
+      {editing ? (
+        <ProfileForm
+          profile={profile}
+          onDone={() => setEditing(false)}
+          onSaved={() => {
+            setSaved(true);
+            setEditing(false);
+          }}
+        />
+      ) : (
+        <ProfileView
+          profile={profile}
+          saved={saved}
+          onEdit={() => {
+            setSaved(false);
+            setEditing(true);
+          }}
+        />
+      )}
     </ScrollView>
   );
 }
 
 export function ProfileScreen() {
   const { user } = useAuth();
-  const { data, isLoading, refetch, isRefetching } = useQuery({
+  const queryClient = useQueryClient();
+  const { data, isLoading, isError, refetch, isRefetching } = useQuery({
     queryKey: ["me", user?.id],
     queryFn: () => api.getMyProfile(),
     initialData: user ?? undefined,
     enabled: Boolean(user),
   });
 
-  if (isLoading || !data) {
+  if (isError && !data) {
     return (
       <SafeAreaView style={[styles.safe, styles.center]} edges={["top"]}>
-        <ActivityIndicator color={colors.brand} size="large" />
+        <Text color={colors.danger}>Could not load your profile.</Text>
+        <Button label="Try again" size="sm" onPress={() => void refetch()} style={styles.inlineButton} />
+      </SafeAreaView>
+    );
+  }
+
+  if (isLoading || !data) {
+    return (
+      <SafeAreaView style={styles.safe} edges={["top"]}>
+        <ProfileSkeleton />
       </SafeAreaView>
     );
   }
 
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ProfileEditor
+      <ProfileBody
         key={data.id}
         profile={data}
         refreshing={isRefetching}
-        onRefresh={() => void refetch()}
+        onRefresh={() => {
+          void refetch();
+          void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
+        }}
       />
     </SafeAreaView>
   );
@@ -272,10 +432,17 @@ export function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bgBase },
   center: { justifyContent: "center", alignItems: "center" },
-  content: { padding: spacing.gutter, gap: spacing.sm },
-  cardWrap: { alignItems: "center", marginBottom: spacing.xs },
-  statRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  divider: { width: 1, alignSelf: "stretch", backgroundColor: colors.borderSubtle },
+  content: { padding: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.sm },
+  flex: { flex: 1 },
+  header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+  fact: { marginBottom: spacing.sm },
+  inlineButton: { marginTop: spacing.sm, alignSelf: "flex-start" },
+  formActions: { flexDirection: "row", gap: spacing.sm },
+  teamRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
+  barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
+  barFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
+  teamBadges: { alignItems: "flex-end", gap: spacing.xs },
+  signOut: { marginTop: spacing.lg, gap: spacing.sm },
   bio: { height: 96, paddingTop: spacing.sm, textAlignVertical: "top" },
   centerText: { textAlign: "center" },
   sectionHeading: { marginTop: spacing.sm },

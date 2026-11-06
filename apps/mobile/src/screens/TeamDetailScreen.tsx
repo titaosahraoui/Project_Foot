@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,7 +13,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { PlayerCard as SharedPlayerCard } from "@footconnect/shared";
-import { colors, radii, shadows, spacing } from "@footconnect/ui";
+import { colors, radii, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { LineupEditor } from "../components/team/LineupEditor";
@@ -24,7 +24,6 @@ import {
   Card,
   Icon,
   Input,
-  PlayerCard,
   Text,
 } from "../components/ui";
 import {
@@ -32,10 +31,11 @@ import {
   formatVerificationMethod,
   getReliabilityBadgeInfo,
 } from "../lib/competition-ui";
+import { isCaptainMember, summarizeTeamDetail } from "../lib/team-summary";
 import { fontFamily } from "../theme/fonts";
-import type { SquadStackParamList } from "../navigation";
+import type { TeamsStackParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<SquadStackParamList, "TeamDetail">;
+type Props = NativeStackScreenProps<TeamsStackParamList, "TeamDetail">;
 type TabKey = "roster" | "history" | "tactics" | "settings";
 
 export function TeamDetailScreen({ route, navigation }: Props) {
@@ -53,12 +53,18 @@ export function TeamDetailScreen({ route, navigation }: Props) {
   const {
     data: team,
     isLoading,
+    error: teamError,
     refetch,
     isRefetching,
   } = useQuery({
     queryKey: ["team", teamId],
     queryFn: () => api.getTeam(teamId),
   });
+
+  const teamName = team?.name;
+  useLayoutEffect(() => {
+    if (teamName) navigation.setOptions({ title: teamName });
+  }, [navigation, teamName]);
 
   const {
     data: ratingHistoryData,
@@ -113,7 +119,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     },
   });
 
-  // Leave squad mutation
+  // Leave team mutation
   const leave = useMutation({
     mutationFn: () => api.leaveTeam(teamId, user!.id),
     onSuccess: () => {
@@ -121,47 +127,65 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       navigation.navigate("TeamsList");
     },
     onError: (err: any) => {
-      Alert.alert("Failed to Leave", err?.message ?? "Could not leave squad.");
+      Alert.alert("Failed to Leave", err?.message ?? "Could not leave team.");
     },
   });
 
-  // Archive squad mutation
-  const archiveSquad = useMutation({
+  // Archive team mutation
+  const archiveTeam = useMutation({
     mutationFn: () => api.archiveTeam(teamId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["team", teamId] });
       void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
-      Alert.alert("Squad Archived", "Your squad has been archived.");
+      Alert.alert("Team Archived", "Your team has been archived.");
     },
     onError: (err: any) => {
-      Alert.alert("Archive Failed", err?.message ?? "Could not archive squad.");
+      Alert.alert("Archive Failed", err?.message ?? "Could not archive team.");
     },
   });
 
-  // Reactivate squad mutation
-  const reactivateSquad = useMutation({
+  // Reactivate team mutation
+  const reactivateTeam = useMutation({
     mutationFn: () => api.reactivateTeam(teamId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ["team", teamId] });
       void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
-      Alert.alert("Squad Reactivated", "Your squad is now active.");
+      Alert.alert("Team Reactivated", "Your team is now active.");
     },
     onError: (err: any) => {
-      Alert.alert("Reactivation Failed", err?.message ?? "Could not reactivate squad.");
+      Alert.alert("Reactivation Failed", err?.message ?? "Could not reactivate team.");
     },
   });
+
+  if (teamError && !team) {
+    return (
+      <View style={[styles.screen, styles.center, { padding: spacing.gutter }]}>
+        <Icon name="alert-triangle" size={28} color={colors.danger} />
+        <Text variant="titleS" color={colors.danger} style={{ marginTop: 8 }}>
+          Could not load this team
+        </Text>
+        <Text variant="caption" color={colors.textSecondary} style={{ textAlign: "center", marginTop: 4 }}>
+          {teamError instanceof Error ? teamError.message : "Network error"}
+        </Text>
+        <Button label="Try again" size="sm" onPress={() => void refetch()} style={{ marginTop: spacing.sm }} />
+      </View>
+    );
+  }
 
   if (isLoading || !team) {
     return (
       <View style={[styles.screen, styles.center]}>
         <ActivityIndicator color={colors.brand} size="large" />
+        <Text variant="caption" color={colors.textSecondary} style={{ marginTop: 8 }}>
+          Loading team.
+        </Text>
       </View>
     );
   }
 
-  const myMembership = team.members.find((m) => m.userId === user?.id);
-  const isCaptain = (myMembership?.teamRole ?? myMembership?.role) === "CAPTAIN";
-  const isArchived = team.status === "ARCHIVED";
+  const summary = summarizeTeamDetail(team, user?.id);
+  const isCaptain = summary.canManage;
+  const isArchived = summary.isArchived;
 
   const competitive = team.competitive ?? {
     rating: team.skillRating ?? 1000,
@@ -176,20 +200,20 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     if (isCaptain && team.members.length > 1) {
       Alert.alert(
         "Captain Cannot Leave Directly",
-        "As squad captain, please transfer captaincy to another member before leaving, or archive the squad.",
+        "As team captain, please transfer captaincy to another member before leaving, or archive the team.",
         [{ text: "OK" }],
       );
       return;
     }
 
-    Alert.alert("Leave Squad", `Are you sure you want to leave ${team.name}?`, [
+    Alert.alert("Leave Team", `Are you sure you want to leave ${team.name}?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Leave", style: "destructive", onPress: () => leave.mutate() },
     ]);
   };
 
   const handleConfirmRemove = (targetUserId: string, targetName: string) => {
-    Alert.alert("Remove Member", `Remove ${targetName} from the squad?`, [
+    Alert.alert("Remove Member", `Remove ${targetName} from the team?`, [
       { text: "Cancel", style: "cancel" },
       { text: "Remove", style: "destructive", onPress: () => removeMember.mutate(targetUserId) },
     ]);
@@ -212,11 +236,11 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
   const handleConfirmArchive = () => {
     Alert.alert(
-      "Archive Squad",
-      "Archived squads cannot receive match challenges or publish pitch availability. You can reactivate anytime.",
+      "Archive Team",
+      "Archived teams cannot receive match challenges or publish pitch availability. You can reactivate anytime.",
       [
         { text: "Cancel", style: "cancel" },
-        { text: "Archive Squad", style: "destructive", onPress: () => archiveSquad.mutate() },
+        { text: "Archive Team", style: "destructive", onPress: () => archiveTeam.mutate() },
       ],
     );
   };
@@ -240,10 +264,10 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <Icon name="archive" size={18} color={colors.warning} />
           <View style={{ flex: 1 }}>
             <Text variant="titleS" color={colors.warning}>
-              Squad Archived
+              Team Archived
             </Text>
             <Text variant="caption" color={colors.textSecondary}>
-              This squad is currently archived and inactive for matchmaking.
+              This team is currently archived and inactive for matchmaking.
             </Text>
           </View>
         </View>
@@ -255,24 +279,27 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           <View style={{ flex: 1 }}>
             <Text variant="titleL">{team.name}</Text>
             <Text variant="bodySmall" color={colors.textSecondary} style={{ marginTop: 2 }}>
-              {team.memberCount} {team.memberCount === 1 ? "player" : "players"} · Established{" "}
+              {summary.playersLabel} · Established{" "}
               {new Date(team.createdAt).getFullYear()}
             </Text>
           </View>
-          {isCaptain && <Badge label="Captain" tone="brand" />}
+          <Badge label={summary.positionLabel} tone={isCaptain ? "brand" : "neutral"} />
         </View>
 
-        {/* Competitive Elo & Badges Row */}
+        {/* Standing: rating, reliability, record */}
         <View style={styles.statsBanner}>
           <View style={styles.eloBadge}>
-            <Text style={styles.eloLabel}>COMPETITIVE ELO</Text>
-            <Text style={styles.eloNumber}>{competitive.rating}</Text>
+            <Text style={styles.eloLabel}>{summary.rating.isRated ? "RATING" : "STANDING"}</Text>
+            <Text style={styles.eloNumber}>{summary.rating.label}</Text>
           </View>
-          <View style={styles.recordBadges}>
-            <Badge label={`${competitive.wins}W`} tone="win" />
-            <Badge label={`${competitive.draws}D`} tone="draw" />
-            <Badge label={`${competitive.losses}L`} tone="loss" />
-            <Badge label={relInfo.badgeText} tone={relInfo.tone} />
+          <View style={styles.standingText}>
+            <Text variant="bodySmall">Reliability: {relInfo.label}</Text>
+            <Text variant="caption" color={colors.textSecondary}>
+              {relInfo.isNew ? "No resolved Bookings yet" : relInfo.description}
+            </Text>
+            <Text variant="caption" color={colors.textSecondary}>
+              Record {summary.record}
+            </Text>
           </View>
         </View>
 
@@ -298,18 +325,15 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "roster" }}
         >
-          <Icon
-            name="users"
-            size={16}
-            color={activeTab === "roster" ? colors.brand : colors.textMuted}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "roster" ? styles.tabItemTextActive : styles.tabItemTextInactive,
             ]}
           >
-            Roster ({team.members.length})
+            Roster
           </Text>
         </TouchableOpacity>
 
@@ -320,12 +344,9 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "history" }}
         >
-          <Icon
-            name="trophy"
-            size={16}
-            color={activeTab === "history" ? colors.brand : colors.textMuted}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "history" ? styles.tabItemTextActive : styles.tabItemTextInactive,
@@ -342,18 +363,15 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "tactics" }}
         >
-          <Icon
-            name="shield"
-            size={16}
-            color={activeTab === "tactics" ? colors.brand : colors.textMuted}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "tactics" ? styles.tabItemTextActive : styles.tabItemTextInactive,
             ]}
           >
-            Tactics & Lineup
+            Lineup
           </Text>
         </TouchableOpacity>
 
@@ -364,12 +382,9 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === "settings" }}
         >
-          <Icon
-            name="settings"
-            size={16}
-            color={activeTab === "settings" ? colors.brand : colors.textMuted}
-          />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={[
               styles.tabItemText,
               activeTab === "settings" ? styles.tabItemTextActive : styles.tabItemTextInactive,
@@ -380,51 +395,30 @@ export function TeamDetailScreen({ route, navigation }: Props) {
         </TouchableOpacity>
       </View>
 
-      {/* TAB 1: Squad Roster */}
+      {/* TAB 1: Team Roster */}
       {activeTab === "roster" && (
         <View style={styles.sectionContainer}>
-          {/* Visual Player Cards Carousel / Scroll */}
-          <View style={styles.cardsSection}>
-            <Text variant="overline" style={{ marginBottom: spacing.xs }}>
-              Featured Player Cards
-            </Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.cardsScroll}
-            >
-              {team.members.map((member) => (
-                <View key={member.userId} style={styles.playerCardWrapper}>
-                  <PlayerCard player={member} width={164} />
-                </View>
-              ))}
-            </ScrollView>
-          </View>
-
-          {/* Roster Management List */}
-          <Text variant="overline" style={{ marginTop: spacing.sm }}>
-            Squad Members Management ({team.members.length})
+          {/* Roster: Captain first, then members */}
+          <Text variant="overline" color={colors.textSecondary}>
+            Players ({summary.members.length})
           </Text>
           <Card padded={false} style={styles.rosterCard}>
-            {team.members.map((m) => {
+            {summary.members.map((m) => {
               const isSelf = m.userId === user?.id;
-              const isMemberCaptain = (m.teamRole ?? m.role) === "CAPTAIN";
+              const isMemberCaptain = isCaptainMember(m);
 
               return (
                 <View key={m.userId} style={styles.memberRow}>
                   <Avatar name={m.displayName} uri={m.avatarUrl} size={40} ring={isMemberCaptain} />
                   <View style={{ flex: 1 }}>
-                    <View style={styles.memberInfoTitleRow}>
-                      <Text variant="titleS" numberOfLines={1}>
-                        {m.displayName} {isSelf ? "(You)" : ""}
-                      </Text>
-                      {isMemberCaptain ? (
-                        <Badge label="Captain" tone="brand" />
-                      ) : (
-                        <Text variant="caption">Member</Text>
-                      )}
-                    </View>
-                    <Text variant="caption" color={colors.textMuted}>
+                    <Text variant="titleS" numberOfLines={2}>
+                      {m.displayName}
+                      {isSelf ? " (You)" : ""}
+                    </Text>
+                    <Text variant="caption" color={isMemberCaptain ? colors.brand : colors.textSecondary}>
+                      {isMemberCaptain ? "Captain" : "Member"}
+                    </Text>
+                    <Text variant="caption" color={colors.textSecondary}>
                       Position: {m.primaryPosition ?? "FLEX"} · {m.verifiedAppearances} apps
                     </Text>
                   </View>
@@ -444,7 +438,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                         onPress={() => handleConfirmRemove(m.userId, m.displayName)}
                         style={styles.actionIconButton}
                         accessibilityRole="button"
-                        accessibilityLabel={`Remove ${m.displayName} from squad`}
+                        accessibilityLabel={`Remove ${m.displayName} from team`}
                       >
                         <Icon name="user-minus" color={colors.loss} size={18} />
                       </TouchableOpacity>
@@ -458,7 +452,10 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           {/* Invite Section (Captain only) */}
           {isCaptain ? (
             <Card style={{ gap: spacing.sm, marginTop: spacing.xs }}>
-              <Text variant="overline">Invite player by email</Text>
+              <Text variant="overline">Captain actions</Text>
+              <Text variant="caption" color={colors.textSecondary}>
+                Invite a player by email. Use the shield and remove buttons on a player to transfer captaincy or remove them.
+              </Text>
               <Input
                 placeholder="player@example.com"
                 autoCapitalize="none"
@@ -482,13 +479,17 @@ export function TeamDetailScreen({ route, navigation }: Props) {
               />
             </Card>
           ) : (
-            <Button
-              label="Leave Squad"
-              variant="danger"
-              loading={leave.isPending}
-              onPress={handleConfirmLeave}
-              style={{ marginTop: spacing.xs }}
-            />
+            <Card style={{ gap: spacing.xs, marginTop: spacing.xs }}>
+              <Text variant="caption" color={colors.textSecondary}>
+                Only the Captain can invite or remove players and change the lineup.
+              </Text>
+              <Button
+                label="Leave Team"
+                variant="danger"
+                loading={leave.isPending}
+                onPress={handleConfirmLeave}
+              />
+            </Card>
           )}
         </View>
       )}
@@ -504,7 +505,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                   COMPETITIVE SUMMARY
                 </Text>
                 <Text variant="headlineLgMobile" color={colors.primary}>
-                  {competitive.rating} ELO
+                  {summary.rating.isRated ? `${summary.rating.label} ELO` : "Unranked"}
                 </Text>
               </View>
               <Badge label={relInfo.badgeText} tone={relInfo.tone} />
@@ -512,13 +513,13 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
             <View style={styles.recordGrid}>
               <View style={styles.recordGridItem}>
-                <Text variant="caption" color={colors.textMuted}>
+                <Text variant="caption" color={colors.textSecondary}>
                   MATCHES
                 </Text>
                 <Text style={styles.recordGridValue}>{competitive.matchesPlayed}</Text>
               </View>
               <View style={styles.recordGridItem}>
-                <Text variant="caption" color={colors.textMuted}>
+                <Text variant="caption" color={colors.textSecondary}>
                   RECORD
                 </Text>
                 <Text style={styles.recordGridValue}>
@@ -526,7 +527,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                 </Text>
               </View>
               <View style={styles.recordGridItem}>
-                <Text variant="caption" color={colors.textMuted}>
+                <Text variant="caption" color={colors.textSecondary}>
                   WIN RATE
                 </Text>
                 <Text style={styles.recordGridValue}>
@@ -580,7 +581,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                   color={colors.textSecondary}
                   style={{ textAlign: "center", marginTop: 4, maxWidth: 260 }}
                 >
-                  Rating movement appears here after completing verified competitive matches with other squads.
+                  Rating movement appears here after completing verified competitive matches with other teams.
                 </Text>
               </Card>
             ) : (
@@ -593,7 +594,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                 const verificationLabel = formatVerificationMethod(
                   entry.match?.verificationMethod,
                 );
-                const opponentName = entry.opponent?.name ?? "Opponent Squad";
+                const opponentName = entry.opponent?.name ?? "Opponent Team";
 
                 return (
                   <Card key={entry.id} padded style={styles.historyEntryCard}>
@@ -658,10 +659,15 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       {/* TAB 3: Tactics & Lineups */}
       {activeTab === "tactics" && (
         <View style={styles.sectionContainer}>
+          {!isCaptain ? (
+            <Text variant="caption" color={colors.textSecondary}>
+              Only the Captain can change the lineup. You can view it here.
+            </Text>
+          ) : null}
           <LineupEditor
             teamId={teamId}
             members={team.members}
-            isCaptain={isCaptain && !isArchived}
+            isCaptain={summary.canEditLineup}
           />
         </View>
       )}
@@ -670,7 +676,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       {activeTab === "settings" && (
         <View style={styles.sectionContainer}>
           <Card style={{ gap: spacing.md }}>
-            <Text variant="titleS">Squad Metadata</Text>
+            <Text variant="titleS">Team Metadata</Text>
             <View style={styles.metaRow}>
               <Text variant="caption" color={colors.textSecondary}>
                 Status
@@ -700,34 +706,38 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
           {isCaptain ? (
             <Card style={{ gap: spacing.sm }}>
-              <Text variant="titleS">Squad Lifecycle Controls</Text>
+              <Text variant="titleS">Team Lifecycle Controls</Text>
               <Text variant="caption" color={colors.textSecondary}>
                 {isArchived
-                  ? "Reactivate this squad to resume matchmaking and pitch bookings."
-                  : "Archiving your squad makes it inactive for new challenges and matchmaking while keeping match history intact."}
+                  ? "Reactivate this team to resume matchmaking and pitch bookings."
+                  : "Archiving your team makes it inactive for new challenges and matchmaking while keeping match history intact."}
               </Text>
 
               {isArchived ? (
                 <Button
-                  label="Reactivate Squad"
+                  label="Reactivate Team"
                   variant="primary"
-                  loading={reactivateSquad.isPending}
-                  onPress={() => reactivateSquad.mutate()}
+                  loading={reactivateTeam.isPending}
+                  onPress={() => reactivateTeam.mutate()}
                 />
               ) : (
                 <Button
-                  label="Archive Squad"
+                  label="Archive Team"
                   variant="secondary"
-                  loading={archiveSquad.isPending}
+                  loading={archiveTeam.isPending}
                   onPress={handleConfirmArchive}
                 />
               )}
             </Card>
-          ) : null}
+          ) : (
+            <Text variant="caption" color={colors.textSecondary}>
+              Archiving or reactivating the team is available to the Captain only.
+            </Text>
+          )}
 
           {/* Member Leave button in Settings as well */}
           <Button
-            label="Leave Squad"
+            label="Leave Team"
             variant="danger"
             loading={leave.isPending}
             onPress={handleConfirmLeave}
@@ -790,7 +800,7 @@ const styles = StyleSheet.create({
   },
   eloLabel: {
     fontFamily: "ArchivoNarrow_700Bold",
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 0.8,
     color: colors.brand,
   },
@@ -801,12 +811,7 @@ const styles = StyleSheet.create({
     color: colors.textPrimary,
     fontVariant: ["tabular-nums"],
   },
-  recordBadges: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    flexWrap: "wrap",
-  },
+  standingText: { flex: 1, gap: 2, minWidth: 140 },
   tabBar: {
     flexDirection: "row",
     backgroundColor: colors.surface1,
@@ -834,7 +839,7 @@ const styles = StyleSheet.create({
   },
   tabItemText: {
     fontFamily: "Archivo_600SemiBold",
-    fontSize: 12,
+    fontSize: 13,
   },
   tabItemTextActive: {
     color: colors.brand,
@@ -844,16 +849,6 @@ const styles = StyleSheet.create({
   },
   sectionContainer: {
     gap: spacing.sm,
-  },
-  cardsSection: {
-    gap: spacing.xs,
-  },
-  cardsScroll: {
-    gap: spacing.sm,
-    paddingVertical: 4,
-  },
-  playerCardWrapper: {
-    ...shadows.card,
   },
   rosterCard: {
     paddingHorizontal: spacing.md,

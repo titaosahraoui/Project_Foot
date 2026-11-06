@@ -32,6 +32,7 @@ import {
   getAlgiersRankDisplay,
   getReliabilityBadgeInfo,
 } from "../lib/competition-ui";
+import { getRatingDisplay } from "../lib/rating-display";
 
 export function HomeScreen() {
   const { user } = useAuth();
@@ -137,12 +138,13 @@ export function HomeScreen() {
   const reliabilityInfo = getReliabilityBadgeInfo(reliabilityData ?? activeTeam?.reliability);
 
   const competitive = activeTeam?.competitive ?? {
-    rating: activeTeam?.skillRating ?? 1000,
+    rating: activeTeam?.skillRating ?? 0,
     matchesPlayed: (activeTeam?.wins ?? 0) + (activeTeam?.losses ?? 0),
     wins: activeTeam?.wins ?? 0,
     draws: 0,
     losses: activeTeam?.losses ?? 0,
   };
+  const ratingDisplay = getRatingDisplay(competitive);
 
   const latestHistory = historyData?.items && historyData.items.length > 0 ? historyData.items[0] : null;
 
@@ -221,12 +223,12 @@ export function HomeScreen() {
           </TouchableOpacity>
         )}
 
-        {/* SQUAD COMPETITIVE HERO CARD */}
+        {/* TEAM COMPETITIVE HERO CARD */}
         {isLoadingTeams ? (
           <Card padded style={styles.teamCard}>
             <ActivityIndicator size="small" color={colors.primaryContainer} />
             <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 6 }}>
-              Loading squad profile.
+              Loading team profile.
             </Text>
           </Card>
         ) : !activeTeam ? (
@@ -236,17 +238,17 @@ export function HomeScreen() {
               <Icon name="users" color={colors.primaryContainer} size={28} />
               <View style={{ flex: 1 }}>
                 <Text variant="titleS" color={colors.primary}>
-                  NO ACTIVE SQUAD
+                  NO ACTIVE TEAM
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
-                  Create or join a squad to earn an Elo rating and compete on the Algiers leaderboard.
+                  Create or join a team to earn an Elo rating and compete on the Algiers leaderboard.
                 </Text>
               </View>
             </View>
 
             <View style={styles.noTeamActions}>
               <Button
-                label="CREATE SQUAD"
+                label="CREATE TEAM"
                 size="sm"
                 onPress={() => nav.navigate("Teams", { screen: "CreateTeam" })}
               />
@@ -259,7 +261,7 @@ export function HomeScreen() {
             </View>
           </Card>
         ) : (
-          /* ACTIVE SQUAD PRESENT */
+          /* ACTIVE TEAM PRESENT */
           <Card elite glow padded style={styles.teamCard}>
             <View style={styles.teamCardTop}>
               <View style={{ flex: 1, marginRight: spacing.xs }}>
@@ -299,8 +301,8 @@ export function HomeScreen() {
                   COMPETITIVE ELO RATING
                 </Text>
 
-                {latestHistory ? (
-                  /* Shows rating movement: 1292 → +24 → 1316 */
+                {latestHistory && ratingDisplay.isRated ? (
+                  /* Real rating movement from verified history */
                   (() => {
                     const movement = formatRatingMovement(
                       latestHistory.ratingBefore,
@@ -341,11 +343,15 @@ export function HomeScreen() {
                     );
                   })()
                 ) : (
-                  /* New Team State: 1000 base Elo, no match history yet */
+                  /* No real rating yet: Unranked, no gain shown */
                   <View style={styles.movementBox}>
-                    <Text style={styles.baseEloText}>{competitive.rating} ELO</Text>
+                    <Text style={styles.baseEloText}>
+                      {ratingDisplay.isRated ? `${ratingDisplay.label} ELO` : ratingDisplay.label}
+                    </Text>
                     <Text variant="caption" color={colors.onSurfaceVariant}>
-                      NEW SQUAD · Base rating (0 verified matches)
+                      {ratingDisplay.isRated
+                        ? "Rated from verified matches"
+                        : "Play a verified match to earn a rating"}
                     </Text>
                   </View>
                 )}
@@ -473,7 +479,7 @@ export function HomeScreen() {
               </Text>
             </View>
             <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
-              Your squad has no scheduled matches yet. Challenge an opponent or set pitch availability!
+              Your team has no scheduled matches yet. Challenge an opponent or set pitch availability!
             </Text>
             <View style={{ flexDirection: "row", gap: 10, marginTop: 12 }}>
               <TouchableOpacity
@@ -520,7 +526,7 @@ export function HomeScreen() {
                   ALGIERS COMPETITIVE STANDINGS
                 </Text>
                 <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
-                  Browse active squads, Elo ratings, and climb the Algiers leaderboards.
+                  Browse active teams, Elo ratings, and climb the Algiers leaderboards.
                 </Text>
               </View>
               <Icon name="chevron-right" size={18} color={colors.primaryContainer} />
@@ -620,7 +626,7 @@ export function HomeScreen() {
                     <Badge label={`${opp.rating} ELO`} tone="neutral" />
                     <Badge label={oppRelInfo.badgeText} tone={oppRelInfo.tone} />
                     <Text variant="caption" color={colors.onSurfaceVariant} style={styles.oppSlots}>
-                      CHALLENGE SQUAD →
+                      CHALLENGE TEAM →
                     </Text>
                   </View>
                 </Card>
@@ -634,7 +640,7 @@ export function HomeScreen() {
               NO OPPONENTS FOUND
             </Text>
             <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
-              Set squad pitch availability or invite opponent captains to enter the Algiers matchmaking pool.
+              Set team pitch availability or invite opponent captains to enter the Algiers matchmaking pool.
             </Text>
           </Card>
         )}

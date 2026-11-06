@@ -723,7 +723,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
         <View style={styles.readOnlyNoteWrap}>
           <Icon name="info" size={14} color={colors.onSurfaceVariant} />
           <Text variant="caption" color={colors.onSurfaceVariant}>
-            Read-only squad view. Only team captains can manage challenge responses.
+            Read-only team view. Only team captains can manage challenge responses.
           </Text>
         </View>
       ) : null}

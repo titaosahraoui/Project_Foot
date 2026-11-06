@@ -133,10 +133,10 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
           </Text>
 
           <View style={styles.teamsRow}>
-            {/* Challenger Squad */}
+            {/* Challenger Team */}
             <View style={styles.teamCol}>
               <Avatar
-                name={challengerTeam?.name ?? "Your Squad"}
+                name={challengerTeam?.name ?? "Your Team"}
                 size={52}
               />
               <Text
@@ -145,7 +145,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
                 style={styles.teamName}
                 numberOfLines={2}
               >
-                {challengerTeam?.name ?? "Your Squad"}
+                {challengerTeam?.name ?? "Your Team"}
               </Text>
               <Badge label="ORGANIZER" tone="brand" />
             </View>
@@ -156,7 +156,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
               <Badge label={formatLabel} tone="neutral" />
             </View>
 
-            {/* Opponent Squad */}
+            {/* Opponent Team */}
             <View style={styles.teamCol}>
               <Avatar name={opponentTeam.name} size={52} />
               <Text
@@ -209,7 +209,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
                 {approxArea} · {challengerAvailability.radiusKm} km radius
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                {distanceKm} km proximity between squads
+                {distanceKm} km proximity between teams
               </Text>
             </View>
           </View>
@@ -246,7 +246,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
             color={colors.textSecondary}
             style={styles.organizerNoticeBody}
           >
-            As the challenging squad, your captain becomes the designated Match
+            As the challenging team, your captain becomes the designated Match
             Organizer. Once the opponent captain accepts, you are responsible for
             selecting and booking the pitch before the booking deadline.
           </Text>
@@ -263,7 +263,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
             </Text>
           </View>
           <TextInput
-            placeholder="Add an optional message, squad pitch preference, or tactical note..."
+            placeholder="Add an optional message, team pitch preference, or tactical note..."
             placeholderTextColor={colors.textMuted}
             value={message}
             onChangeText={setMessage}

@@ -16,6 +16,9 @@ const pitchInclude = {
     where: { cancelledAt: null },
     orderBy: { startAt: "asc" as const },
   },
+  gameOptions: {
+    orderBy: [{ format: "asc" as const }, { durationMinutes: "asc" as const }],
+  },
 } satisfies Prisma.PitchInclude;
 
 export type PitchWithRulesAndBlocks = Prisma.PitchGetPayload<{ include: typeof pitchInclude }>;
@@ -37,6 +40,19 @@ export function createPitch(ownerId: string, data: CreatePitchInput): Promise<Pi
       currency: data.hourlyRate.currency,
       amenities: data.amenities ?? [],
       photos: data.photos ?? [],
+      bufferMinutes: data.bufferMinutes ?? 0,
+      leadTimeHours: data.leadTimeHours ?? 2,
+      gameOptions: {
+        create: [
+          {
+            format,
+            durationMinutes: 60,
+            priceAmountMinor: data.hourlyRate.amountMinor,
+            currency: data.hourlyRate.currency,
+            isActive: true,
+          },
+        ],
+      },
     },
     include: pitchInclude,
   });
@@ -100,13 +116,20 @@ export async function findPitches(query: PitchQuery): Promise<PitchWithRulesAndB
     where.surface = query.surface;
   }
   const format = query.format ?? query.size;
-  if (format) {
-    where.size = format;
-  }
   const maxPriceMinor = query.maxPriceMinor ?? query.maxPrice;
-  if (maxPriceMinor !== undefined) {
-    where.priceAmountMinor = { lte: maxPriceMinor };
+
+  const gameOptionWhere: Prisma.GameOptionWhereInput = {
+    isActive: true,
+  };
+  if (format) {
+    gameOptionWhere.format = format;
   }
+  if (maxPriceMinor !== undefined) {
+    gameOptionWhere.priceAmountMinor = { lte: maxPriceMinor };
+  }
+  where.gameOptions = {
+    some: gameOptionWhere,
+  };
 
   // If lat/lng provided, apply bounding box in database query to avoid reading all rows
   if (query.lat !== undefined && query.lng !== undefined && query.radiusKm) {
@@ -170,6 +193,8 @@ export function updatePitch(id: string, data: UpdatePitchInput): Promise<PitchWi
       }),
       ...(data.amenities !== undefined && { amenities: data.amenities }),
       ...(data.photos !== undefined && { photos: data.photos }),
+      ...(data.bufferMinutes !== undefined && { bufferMinutes: data.bufferMinutes }),
+      ...(data.leadTimeHours !== undefined && { leadTimeHours: data.leadTimeHours }),
       ...(data.isActive !== undefined && { isActive: data.isActive }),
     },
     include: pitchInclude,

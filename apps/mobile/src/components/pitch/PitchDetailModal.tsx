@@ -79,6 +79,12 @@ export function PitchDetailModal({
     enabled: !!pitch && visible,
   });
 
+  const { data: pitchDetail } = useQuery({
+    queryKey: ["pitch-detail", pitch?.id],
+    queryFn: () => (pitch ? api.getPitch(pitch.id) : null),
+    enabled: !!pitch && visible,
+  });
+
   if (!pitch) return null;
 
   const hasCoordinates =
@@ -93,7 +99,9 @@ export function PitchDetailModal({
 
   const formatLabel = formatPitchFormat(pitch.format);
   const surfaceLabel = formatPitchSurface(pitch.surface);
-  const priceDisplay = `${formatPitchPrice(pitch.hourlyRate)}/h`;
+  const priceDisplay = pitch.fromPrice
+    ? `from ${formatPitchPrice(pitch.fromPrice)}`
+    : formatPitchPrice(pitch.hourlyRate);
 
   return (
     <Modal
@@ -136,7 +144,13 @@ export function PitchDetailModal({
 
           {/* Quick Badges */}
           <View style={styles.badgesContainer}>
-            <Badge label={formatLabel} tone="brand" />
+            {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
+              pitch.supportedFormats.map((fmt) => (
+                <Badge key={fmt} label={formatPitchFormat(fmt)} tone="brand" />
+              ))
+            ) : (
+              <Badge label={formatLabel} tone="brand" />
+            )}
             <Badge label={surfaceLabel} tone="neutral" />
             <Badge label={priceDisplay} tone="win" />
             {distanceKm != null && (
@@ -239,6 +253,27 @@ export function PitchDetailModal({
                 })}
               </View>
             </View>
+
+            {/* Game Options Section */}
+            {pitchDetail?.gameOptions && pitchDetail.gameOptions.length > 0 && (
+              <View style={styles.gameOptionsSection}>
+                <Text variant="labelSm" color={colors.onSurfaceVariant} style={{ marginBottom: 6 }}>
+                  GAME OPTIONS:
+                </Text>
+                <View style={styles.gameOptionsRow}>
+                  {pitchDetail.gameOptions.map((opt) => (
+                    <View key={opt.id} style={styles.gameOptionChip}>
+                      <Text variant="labelSm" color={colors.primary}>
+                        {formatPitchFormat(opt.format)} · {opt.durationMinutes}m
+                      </Text>
+                      <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
+                        {formatPitchPrice(opt.price)}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </View>
+            )}
 
             {/* Slots / Inventory Section */}
             <View style={styles.inventorySection}>
@@ -448,6 +483,25 @@ const styles = StyleSheet.create({
   durationChipActive: {
     borderColor: colors.primaryContainer,
     backgroundColor: "rgba(195, 244, 0, 0.12)",
+  },
+  gameOptionsSection: {
+    marginVertical: spacing.xs,
+  },
+  gameOptionsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  gameOptionChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surfaceContainer,
+    borderWidth: 1,
+    borderColor: colors.outlineVariant,
   },
   inventorySection: {
     gap: spacing.sm,

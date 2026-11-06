@@ -255,7 +255,7 @@ export default function NewPitchPage() {
 
             <div>
               <label htmlFor="pitch-rate-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Hourly Rate (DZD) *
+                Game Option Price (60 min, DZD) *
               </label>
               <input
                 id="pitch-rate-input"

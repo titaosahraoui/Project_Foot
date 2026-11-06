@@ -87,7 +87,7 @@ export function ChallengeCard({
                 {counterpartTeam.name}
               </Text>
               <Text variant="caption" color={colors.onSurfaceVariant}>
-                {perspective === "inbox" ? "Challenged Your Squad" : "Challenged by You"} · {counterpartTeam.elo} ELO
+                {perspective === "inbox" ? "Challenged Your Team" : "Challenged by You"} · {counterpartTeam.elo} ELO
               </Text>
             </View>
           </View>
