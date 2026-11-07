@@ -9,13 +9,20 @@ const member = (userId: string, displayName: string, teamRole: "CAPTAIN" | "MEMB
 });
 
 describe("orderTeamMembers", () => {
-  it("lists the Captain first, then members by join date", () => {
+  it("lists the Captain first, then members by position, then name", () => {
+    const at = (m: ReturnType<typeof member>, primaryPosition: "GK" | "DEF" | "FWD" | null) => ({
+      ...m,
+      primaryPosition,
+    });
     const ordered = orderTeamMembers([
-      member("b", "Bilal", "MEMBER", "2026-02-01"),
-      member("a", "Amine", "MEMBER", "2026-01-15"),
-      member("c", "Cherif", "CAPTAIN", "2026-03-01"),
+      at(member("n", "Nadir", "MEMBER", "2026-01-01"), null),
+      at(member("f", "Farid", "MEMBER", "2026-01-02"), "FWD"),
+      at(member("z", "Zinedine", "MEMBER", "2026-01-03"), "DEF"),
+      at(member("b", "Bilal", "MEMBER", "2026-01-04"), "DEF"),
+      at(member("g", "Ghani", "MEMBER", "2026-01-05"), "GK"),
+      at(member("c", "Cherif", "CAPTAIN", "2026-03-01"), "FWD"),
     ]);
-    expect(ordered.map((m) => m.userId)).toEqual(["c", "a", "b"]);
+    expect(ordered.map((m) => m.userId)).toEqual(["c", "g", "b", "z", "f", "n"]);
   });
 
   it("falls back to the legacy role field and does not mutate its input", () => {
@@ -61,6 +68,22 @@ describe("summarizeTeamForList", () => {
     expect(s.positionLabel).toBe("Member");
     expect(s.rating.label).toBe("Unranked");
     expect(s.playersLabel).toBe("1 player");
+  });
+});
+
+describe("viewer-is-Captain for a non-member", () => {
+  const team = {
+    memberCount: 2,
+    competitive: { rating: 1000, matchesPlayed: 0, wins: 0, draws: 0, losses: 0 },
+    members: [member("a", "Amine", "MEMBER", "2026-01-15"), member("c", "Cherif", "CAPTAIN", "2026-03-01")],
+  };
+
+  it("is false for a viewer outside the roster and for a signed-out viewer", () => {
+    expect(summarizeTeamForList(team, "stranger").viewerIsCaptain).toBe(false);
+    expect(summarizeTeamForList(team, undefined).viewerIsCaptain).toBe(false);
+    expect(summarizeTeamDetail({ ...team, status: "ACTIVE", reliability: null }, "stranger").canManage).toBe(
+      false,
+    );
   });
 });
 

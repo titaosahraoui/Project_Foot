@@ -5,6 +5,7 @@ export { Card } from "./Card";
 export { Avatar } from "./Avatar";
 export { Input } from "./Input";
 export { Badge } from "./Badge";
+export { SkeletonBar } from "./SkeletonBar";
 export { Icon } from "./Icon";
 export type { IconName } from "./Icon";
 export { Logo } from "./Logo";

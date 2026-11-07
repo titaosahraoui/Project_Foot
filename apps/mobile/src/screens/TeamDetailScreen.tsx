@@ -13,10 +13,10 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { PlayerCard as SharedPlayerCard } from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
+import { colors, radii, spacing, typography } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { LineupEditor } from "../components/team/LineupEditor";
+import { LineupEditor, TeamDetailSkeleton } from "../components/team";
 import {
   Avatar,
   Badge,
@@ -161,10 +161,10 @@ export function TeamDetailScreen({ route, navigation }: Props) {
     return (
       <View style={[styles.screen, styles.center, { padding: spacing.gutter }]}>
         <Icon name="alert-triangle" size={28} color={colors.danger} />
-        <Text variant="titleS" color={colors.danger} style={{ marginTop: 8 }}>
+        <Text variant="titleS" color={colors.danger} style={{ marginTop: spacing.xs }}>
           Could not load this team
         </Text>
-        <Text variant="caption" color={colors.textSecondary} style={{ textAlign: "center", marginTop: 4 }}>
+        <Text variant="caption" color={colors.textSecondary} style={{ textAlign: "center", marginTop: spacing.base }}>
           {teamError instanceof Error ? teamError.message : "Network error"}
         </Text>
         <Button label="Try again" size="sm" onPress={() => void refetch()} style={{ marginTop: spacing.sm }} />
@@ -174,11 +174,8 @@ export function TeamDetailScreen({ route, navigation }: Props) {
 
   if (isLoading || !team) {
     return (
-      <View style={[styles.screen, styles.center]}>
-        <ActivityIndicator color={colors.brand} size="large" />
-        <Text variant="caption" color={colors.textSecondary} style={{ marginTop: 8 }}>
-          Loading team.
-        </Text>
+      <View style={styles.screen}>
+        <TeamDetailSkeleton />
       </View>
     );
   }
@@ -187,13 +184,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
   const isCaptain = summary.canManage;
   const isArchived = summary.isArchived;
 
-  const competitive = team.competitive ?? {
-    rating: team.skillRating ?? 1000,
-    matchesPlayed: (team.wins ?? 0) + (team.losses ?? 0),
-    wins: team.wins ?? 0,
-    draws: 0,
-    losses: team.losses ?? 0,
-  };
+  const competitive = team.competitive;
   const relInfo = getReliabilityBadgeInfo(team.reliability);
 
   const handleConfirmLeave = () => {
@@ -302,18 +293,6 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             </Text>
           </View>
         </View>
-
-        {/* Algiers Standings Link */}
-        <TouchableOpacity
-          style={styles.leaderboardLinkRow}
-          onPress={() => navigation.navigate("Leaderboard")}
-          activeOpacity={0.7}
-        >
-          <Icon name="trophy" size={14} color={colors.primaryContainer} />
-          <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-            VIEW ALGIERS LEADERBOARD →
-          </Text>
-        </TouchableOpacity>
       </Card>
 
       {/* Segmented Navigation Tabs */}
@@ -375,24 +354,27 @@ export function TeamDetailScreen({ route, navigation }: Props) {
           </Text>
         </TouchableOpacity>
 
-        <TouchableOpacity
-          activeOpacity={0.7}
-          onPress={() => setActiveTab("settings")}
-          style={[styles.tabItem, activeTab === "settings" && styles.tabItemActive]}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: activeTab === "settings" }}
-        >
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            style={[
-              styles.tabItemText,
-              activeTab === "settings" ? styles.tabItemTextActive : styles.tabItemTextInactive,
-            ]}
+        {/* Settings is Captain-only (brief decision 2) */}
+        {isCaptain && (
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => setActiveTab("settings")}
+            style={[styles.tabItem, activeTab === "settings" && styles.tabItemActive]}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: activeTab === "settings" }}
           >
-            Settings
-          </Text>
-        </TouchableOpacity>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              style={[
+                styles.tabItemText,
+                activeTab === "settings" ? styles.tabItemTextActive : styles.tabItemTextInactive,
+              ]}
+            >
+              Settings
+            </Text>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* TAB 1: Team Roster */}
@@ -419,7 +401,8 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                       {isMemberCaptain ? "Captain" : "Member"}
                     </Text>
                     <Text variant="caption" color={colors.textSecondary}>
-                      Position: {m.primaryPosition ?? "FLEX"} · {m.verifiedAppearances} apps
+                      {m.primaryPosition ? `Position: ${m.primaryPosition} · ` : ""}
+                      {m.verifiedAppearances} apps
                     </Text>
                   </View>
 
@@ -553,7 +536,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             {isLoadingHistory ? (
               <Card padded style={{ alignItems: "center", paddingVertical: spacing.lg }}>
                 <ActivityIndicator color={colors.primaryContainer} size="small" />
-                <Text variant="caption" color={colors.textMuted} style={{ marginTop: 8 }}>
+                <Text variant="caption" color={colors.textMuted} style={{ marginTop: spacing.xs }}>
                   Loading rating history.
                 </Text>
               </Card>
@@ -567,13 +550,13 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                   label="RETRY"
                   size="sm"
                   onPress={() => void refetchHistory()}
-                  style={{ marginTop: 8 }}
+                  style={{ marginTop: spacing.xs }}
                 />
               </Card>
             ) : !ratingHistoryData?.items || ratingHistoryData.items.length === 0 ? (
               <Card padded style={{ alignItems: "center", paddingVertical: spacing.lg }}>
                 <Icon name="trophy" size={28} color={colors.textMuted} />
-                <Text variant="titleS" color={colors.onSurface} style={{ marginTop: 8 }}>
+                <Text variant="titleS" color={colors.onSurface} style={{ marginTop: spacing.xs }}>
                   NO RATING HISTORY YET
                 </Text>
                 <Text
@@ -644,7 +627,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
                     {/* Result Verification Method */}
                     <View style={styles.verificationRow}>
                       <Icon name="check" size={13} color={colors.secondaryContainer} />
-                      <Text variant="caption" color={colors.textSecondary} style={{ fontSize: 11 }}>
+                      <Text variant="caption" color={colors.textSecondary}>
                         {verificationLabel}
                       </Text>
                     </View>
@@ -673,7 +656,7 @@ export function TeamDetailScreen({ route, navigation }: Props) {
       )}
 
       {/* TAB 3: Settings & Lifecycle */}
-      {activeTab === "settings" && (
+      {activeTab === "settings" && isCaptain && (
         <View style={styles.sectionContainer}>
           <Card style={{ gap: spacing.md }}>
             <Text variant="titleS">Team Metadata</Text>
@@ -704,38 +687,32 @@ export function TeamDetailScreen({ route, navigation }: Props) {
             </View>
           </Card>
 
-          {isCaptain ? (
-            <Card style={{ gap: spacing.sm }}>
-              <Text variant="titleS">Team Lifecycle Controls</Text>
-              <Text variant="caption" color={colors.textSecondary}>
-                {isArchived
-                  ? "Reactivate this team to resume matchmaking and pitch bookings."
-                  : "Archiving your team makes it inactive for new challenges and matchmaking while keeping match history intact."}
-              </Text>
-
-              {isArchived ? (
-                <Button
-                  label="Reactivate Team"
-                  variant="primary"
-                  loading={reactivateTeam.isPending}
-                  onPress={() => reactivateTeam.mutate()}
-                />
-              ) : (
-                <Button
-                  label="Archive Team"
-                  variant="secondary"
-                  loading={archiveTeam.isPending}
-                  onPress={handleConfirmArchive}
-                />
-              )}
-            </Card>
-          ) : (
+          <Card style={{ gap: spacing.sm }}>
+            <Text variant="titleS">Team Lifecycle Controls</Text>
             <Text variant="caption" color={colors.textSecondary}>
-              Archiving or reactivating the team is available to the Captain only.
+              {isArchived
+                ? "Reactivate this team to resume matchmaking and pitch bookings."
+                : "Archiving your team makes it inactive for new challenges and matchmaking while keeping match history intact."}
             </Text>
-          )}
 
-          {/* Member Leave button in Settings as well */}
+            {isArchived ? (
+              <Button
+                label="Reactivate Team"
+                variant="primary"
+                loading={reactivateTeam.isPending}
+                onPress={() => reactivateTeam.mutate()}
+              />
+            ) : (
+              <Button
+                label="Archive Team"
+                variant="secondary"
+                loading={archiveTeam.isPending}
+                onPress={handleConfirmArchive}
+              />
+            )}
+          </Card>
+
+          {/* Leave button in Settings as well */}
           <Button
             label="Leave Team"
             variant="danger"
@@ -770,7 +747,7 @@ const styles = StyleSheet.create({
     padding: spacing.sm + 2,
     borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: "rgba(255, 178, 0, 0.4)",
+    borderColor: colors.draw,
   },
   headerCard: {
     gap: spacing.sm,
@@ -800,7 +777,7 @@ const styles = StyleSheet.create({
   },
   eloLabel: {
     fontFamily: "ArchivoNarrow_700Bold",
-    fontSize: 11,
+    fontSize: typography.size.caption,
     letterSpacing: 0.8,
     color: colors.brand,
   },
@@ -839,7 +816,7 @@ const styles = StyleSheet.create({
   },
   tabItemText: {
     fontFamily: "Archivo_600SemiBold",
-    fontSize: 13,
+    fontSize: typography.size.bodyS,
   },
   tabItemTextActive: {
     color: colors.brand,
@@ -887,12 +864,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderBottomColor: colors.borderSubtle,
-  },
-  leaderboardLinkRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingTop: 4,
   },
   recordSummaryCard: {
     gap: spacing.sm,

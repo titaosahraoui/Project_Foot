@@ -3,6 +3,7 @@
  * No React, no API calls: screens pass in API data and render the result.
  */
 
+import { playerPositionSchema, type PlayerPosition } from "@footconnect/shared";
 import { getReliabilityBadgeInfo, type ReliabilityBadgeInfo } from "./competition-ui";
 import { getRatingDisplay, type RatingDisplay } from "./rating-display";
 
@@ -10,20 +11,31 @@ interface RosterMember {
   userId: string;
   teamRole?: "CAPTAIN" | "MEMBER";
   role?: "CAPTAIN" | "MEMBER";
-  joinedAt: string;
+  displayName: string;
+  primaryPosition?: PlayerPosition | null;
+}
+
+const POSITION_ORDER = playerPositionSchema.options;
+
+/** Pitch order GK → FLEX; members with no position set come last. */
+function positionRank(p: PlayerPosition | null | undefined): number {
+  return p ? POSITION_ORDER.indexOf(p) : POSITION_ORDER.length;
 }
 
 export function isCaptainMember(m: RosterMember): boolean {
   return (m.teamRole ?? m.role) === "CAPTAIN";
 }
 
-/** Captain first, then the remaining members by join date (oldest first). */
+/** Captain first, then the remaining members by position, then name. */
 export function orderTeamMembers<T extends RosterMember>(members: readonly T[]): T[] {
   return [...members].sort((a, b) => {
     const ca = isCaptainMember(a);
     const cb = isCaptainMember(b);
     if (ca !== cb) return ca ? -1 : 1;
-    return a.joinedAt.localeCompare(b.joinedAt);
+    return (
+      positionRank(a.primaryPosition) - positionRank(b.primaryPosition) ||
+      a.displayName.localeCompare(b.displayName)
+    );
   });
 }
 

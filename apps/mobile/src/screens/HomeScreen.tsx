@@ -33,6 +33,7 @@ import {
   getReliabilityBadgeInfo,
 } from "../lib/competition-ui";
 import { getRatingDisplay } from "../lib/rating-display";
+import { summarizeTeamForList } from "../lib/team-summary";
 
 export function HomeScreen() {
   const { user } = useAuth();
@@ -137,13 +138,8 @@ export function HomeScreen() {
   const rankDisplay = getAlgiersRankDisplay(activeTeam?.id, leaderboardData?.items);
   const reliabilityInfo = getReliabilityBadgeInfo(reliabilityData ?? activeTeam?.reliability);
 
-  const competitive = activeTeam?.competitive ?? {
-    rating: activeTeam?.skillRating ?? 0,
-    matchesPlayed: (activeTeam?.wins ?? 0) + (activeTeam?.losses ?? 0),
-    wins: activeTeam?.wins ?? 0,
-    draws: 0,
-    losses: activeTeam?.losses ?? 0,
-  };
+  const competitive = activeTeam?.competitive;
+  const viewerRole = activeTeam ? summarizeTeamForList(activeTeam, user?.id) : null;
   const ratingDisplay = getRatingDisplay(competitive);
 
   const latestHistory = historyData?.items && historyData.items.length > 0 ? historyData.items[0] : null;
@@ -252,12 +248,6 @@ export function HomeScreen() {
                 size="sm"
                 onPress={() => nav.navigate("Teams", { screen: "CreateTeam" })}
               />
-              <Button
-                label="VIEW STANDINGS"
-                variant="secondary"
-                size="sm"
-                onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
-              />
             </View>
           </Card>
         ) : (
@@ -271,23 +261,21 @@ export function HomeScreen() {
                 </Text>
 
                 {/* Algiers Rank Display & Navigation */}
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
-                  style={styles.rankPill}
-                >
+                <View style={styles.rankPill}>
                   <Icon name="trophy" size={12} color={colors.primaryContainer} />
                   <Text variant="labelSm" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
                     {rankDisplay.displayText}
                   </Text>
-                  <Icon name="chevron-right" size={12} color={colors.primaryContainer} />
-                </TouchableOpacity>
+                </View>
               </View>
 
               <View style={styles.headerBadgesCol}>
-                <View style={styles.roleBadge}>
-                  <Text style={styles.roleBadgeText}>CAPTAIN</Text>
-                </View>
+                {viewerRole && (
+                  <Badge
+                    label={viewerRole.positionLabel}
+                    tone={viewerRole.viewerIsCaptain ? "brand" : "neutral"}
+                  />
+                )}
 
                 {/* Reliability Badge (NEW or Established) */}
                 <Badge label={reliabilityInfo.badgeText} tone={reliabilityInfo.tone} />
@@ -363,7 +351,7 @@ export function HomeScreen() {
                   RECORD
                 </Text>
                 <Text style={styles.recordNumbers}>
-                  {competitive.wins}W - {competitive.draws}D - {competitive.losses}L
+                  {competitive?.wins ?? 0}W - {competitive?.draws ?? 0}D - {competitive?.losses ?? 0}L
                 </Text>
                 <Text variant="caption" color={colors.textMuted}>
                   {reliabilityInfo.description}
@@ -371,18 +359,6 @@ export function HomeScreen() {
               </View>
             </View>
 
-            {/* Standings Link Footer */}
-            <TouchableOpacity
-              style={styles.teamCardFooterLink}
-              onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
-              activeOpacity={0.7}
-            >
-              <Text style={styles.teamCardFooterText}>
-                {rankDisplay.isRanked
-                  ? `Ranked #${rankDisplay.rank} in Algiers · View Standings →`
-                  : `Play matches to enter Algiers Leaderboard →`}
-              </Text>
-            </TouchableOpacity>
           </Card>
         )}
 
@@ -511,28 +487,6 @@ export function HomeScreen() {
           icon={<Icon name="zap" color={colors.onPrimary} size={20} />}
         />
 
-        {/* STANDINGS BANNER CARD */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => nav.navigate("Teams", { screen: "Leaderboard" })}
-        >
-          <Card style={styles.standingsBannerCard}>
-            <View style={styles.standingsBannerRow}>
-              <View style={styles.trophyIconBox}>
-                <Icon name="trophy" size={20} color={colors.primaryContainer} />
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text variant="titleS" color={colors.primary}>
-                  ALGIERS COMPETITIVE STANDINGS
-                </Text>
-                <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
-                  Browse active teams, Elo ratings, and climb the Algiers leaderboards.
-                </Text>
-              </View>
-              <Icon name="chevron-right" size={18} color={colors.primaryContainer} />
-            </View>
-          </Card>
-        </TouchableOpacity>
 
         {/* RECOMMENDED OPPONENTS SECTION */}
         <View style={styles.sectionHeaderRow}>
@@ -761,20 +715,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(195, 244, 0, 0.3)",
   },
-  roleBadge: {
-    backgroundColor: "rgba(195, 244, 0, 0.15)",
-    borderWidth: 1,
-    borderColor: colors.primaryContainer,
-    borderRadius: radii.sm,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  roleBadgeText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 10,
-    color: colors.primaryContainer,
-    letterSpacing: 1,
-  },
   teamCardBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -821,18 +761,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.primary,
     fontWeight: "700",
-  },
-  teamCardFooterLink: {
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSubtle,
-    paddingTop: 6,
-    alignItems: "center",
-  },
-  teamCardFooterText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 11,
-    color: colors.primaryContainer,
-    letterSpacing: 0.5,
   },
   matchCard: {
     gap: spacing.sm,
@@ -952,26 +880,6 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.onSurface,
     letterSpacing: 0.5,
-  },
-  standingsBannerCard: {
-    padding: spacing.md,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceContainerHigh,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-  },
-  standingsBannerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  trophyIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.sm,
-    backgroundColor: "rgba(195, 244, 0, 0.15)",
-    alignItems: "center",
-    justifyContent: "center",
   },
   sectionHeaderRow: {
     flexDirection: "row",

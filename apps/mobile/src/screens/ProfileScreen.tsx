@@ -17,7 +17,7 @@ import {
   type SkillLevel,
   type UpdateProfileInput,
 } from "@footconnect/shared";
-import { colors, spacing } from "@footconnect/ui";
+import { colors, radii, spacing } from "@footconnect/ui";
 import { ProfileChoiceField } from "../components/profile/ProfileChoiceField";
 import { ProfileSkeleton } from "../components/profile/ProfileSkeleton";
 import { ProfileLocationFields } from "../components/profile/ProfileLocationFields";
@@ -307,8 +307,8 @@ function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boo
               <View style={styles.teamBadges}>
                 <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
                 <Badge
-                  label={s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"}
-                  tone={s.rating.isRated ? "win" : "draw"}
+                  label={s.rating.isRated ? `${s.rating.label} Elo` : s.rating.label}
+                  tone={s.rating.isRated ? "win" : "unranked"}
                 />
               </View>
             </Pressable>
@@ -439,8 +439,8 @@ const styles = StyleSheet.create({
   inlineButton: { marginTop: spacing.sm, alignSelf: "flex-start" },
   formActions: { flexDirection: "row", gap: spacing.sm },
   teamRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
-  barTrack: { height: 6, borderRadius: 3, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
-  barFill: { height: 6, borderRadius: 3, backgroundColor: colors.brand },
+  barTrack: { height: 6, borderRadius: radii.pill, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
+  barFill: { height: 6, borderRadius: radii.pill, backgroundColor: colors.brand },
   teamBadges: { alignItems: "flex-end", gap: spacing.xs },
   signOut: { marginTop: spacing.lg, gap: spacing.sm },
   bio: { height: 96, paddingTop: spacing.sm, textAlignVertical: "top" },
