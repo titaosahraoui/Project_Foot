@@ -17,7 +17,6 @@ interface PitchCalendarProps {
   pitchId: string;
   pitchName: string;
   isOwner: boolean;
-  hourlyRate: Money;
   fromPrice?: Money;
   blocks?: PitchBlock[];
   onClosureChanged?: () => void;
@@ -34,7 +33,6 @@ export function PitchCalendar({
   pitchId,
   pitchName,
   isOwner,
-  hourlyRate,
   fromPrice,
   blocks = [],
   onClosureChanged,
@@ -183,7 +181,7 @@ export function PitchCalendar({
               {pitchName} — Weekly Slot Inventory
             </h2>
             <span className="rounded-full bg-zinc-100 dark:bg-zinc-800 px-2.5 py-0.5 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
-              {fromPrice ? `from ${formatMoney(fromPrice)}` : formatMoney(hourlyRate)}
+              {fromPrice ? `from ${formatMoney(fromPrice)}` : "No Game Options"}
             </span>
             <span className="rounded-full bg-emerald-500/10 text-emerald-500 text-xs px-2.5 py-0.5 border border-emerald-500/20 font-medium">
               Africa/Algiers (UTC+1)

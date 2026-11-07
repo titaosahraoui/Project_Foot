@@ -21,6 +21,7 @@ describe("createBooking (integration - M08-T04)", () => {
   let opponentTeamId = "";
 
   let pitchId = "";
+  let gameOptionId = "";
   let challengerAvailId = "";
   let opponentAvailId = "";
   let challengeId = "";
@@ -94,6 +95,12 @@ describe("createBooking (integration - M08-T04)", () => {
       },
     });
     pitchId = pitch.id;
+
+    // A 90-minute 5-a-side Game Option at a fixed 6,000 DZD
+    const option = await prisma.gameOption.create({
+      data: { pitchId, format: "FIVE_A_SIDE", durationMinutes: 90, priceAmountMinor: 600000 },
+    });
+    gameOptionId = option.id;
 
     // Add availability rules for Thursday (day 4) 07:00 - 24:00 local time
     await prisma.pitchAvailabilityRule.create({
@@ -258,8 +265,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
     const key = `key-organizer-happy-${runId}`;
 
@@ -275,9 +282,13 @@ describe("createBooking (integration - M08-T04)", () => {
     expect(booking.status).toBe("PENDING_OWNER_CONFIRMATION");
     expect(booking.paymentStatus).toBe("UNPAID");
 
-    // 90 minutes at 4,000 DZD/h = 600,000 minor DZD
+    // Snapshot of the Game Option: fixed 6,000 DZD, 90 minutes, 5-a-side; end derived from duration
     expect(booking.priceAmountMinor).toBe(600000);
     expect(booking.currency).toBe("DZD");
+    expect(booking.gameOptionId).toBe(gameOptionId);
+    expect(booking.format).toBe("FIVE_A_SIDE");
+    expect(booking.durationMinutes).toBe(90);
+    expect(booking.endAt).toBe(slotEnd.toISOString());
 
     // Owner response deadline: earlier of baseNow + 24h or slotStart - 2h
     const expectedOwnerDeadline = calculateOwnerResponseDeadline(baseNow, slotStart);
@@ -298,8 +309,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
     const key = `key-organizer-happy-${runId}`;
 
@@ -322,8 +333,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const changedInput: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: new Date("2026-10-22T19:30:00.000Z").toISOString(),
-      endAt: new Date("2026-10-22T20:30:00.000Z").toISOString(),
     };
 
     await expect(
@@ -341,8 +352,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
     const key = `key-member-${runId}`;
 
@@ -361,8 +372,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
     const key = `key-opp-captain-${runId}`;
 
@@ -381,8 +392,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
     const key = `key-past-deadline-${runId}`;
     const pastDeadline = new Date(challengeBookingDeadline.getTime() + 1000);
@@ -403,30 +414,27 @@ describe("createBooking (integration - M08-T04)", () => {
     });
   });
 
-  it("verifies price snapshot: changing pitch hourlyRate does not mutate existing booking price", async () => {
-    // 1. Fetch existing booking created earlier
+  it("verifies snapshot: editing or deactivating the Game Option leaves the booking unchanged", async () => {
     const existing = await prisma.booking.findFirst({
       where: { challengeId, status: "PENDING_OWNER_CONFIRMATION" },
     });
     expect(existing).not.toBeNull();
     expect(existing!.priceAmountMinor).toBe(600000);
 
-    // 2. Owner updates pitch hourlyRate to 8,000 DZD (800,000 minor DZD)
-    await prisma.pitch.update({
-      where: { id: pitchId },
-      data: { priceAmountMinor: 800000 },
+    await prisma.gameOption.update({
+      where: { id: gameOptionId },
+      data: { priceAmountMinor: 800000, isActive: false },
     });
 
-    // 3. Confirm existing booking retains snapshotted 600,000 minor DZD
-    const refreshed = await prisma.booking.findUnique({
-      where: { id: existing!.id },
-    });
+    const refreshed = await prisma.booking.findUnique({ where: { id: existing!.id } });
     expect(refreshed!.priceAmountMinor).toBe(600000);
+    expect(refreshed!.durationMinutes).toBe(90);
+    expect(refreshed!.format).toBe("FIVE_A_SIDE");
+    expect(refreshed!.gameOptionId).toBe(gameOptionId);
 
-    // Reset pitch price back
-    await prisma.pitch.update({
-      where: { id: pitchId },
-      data: { priceAmountMinor: 400000 },
+    await prisma.gameOption.update({
+      where: { id: gameOptionId },
+      data: { priceAmountMinor: 600000, isActive: true },
     });
   });
 
@@ -455,8 +463,8 @@ describe("createBooking (integration - M08-T04)", () => {
       {
         challengeId,
         pitchId,
+        gameOptionId,
         startAt: newSlotStart.toISOString(),
-        endAt: newSlotEnd.toISOString(),
       },
       newKey,
       baseNow,
@@ -485,8 +493,8 @@ describe("createBooking (integration - M08-T04)", () => {
         {
           challengeId,
           pitchId,
+          gameOptionId,
           startAt: new Date("2026-10-22T18:00:00.000Z").toISOString(),
-          endAt: new Date("2026-10-22T19:00:00.000Z").toISOString(),
         },
         thirdKey,
         baseNow,
@@ -509,8 +517,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
 
     const [res1, res2] = await Promise.all([
@@ -622,8 +630,8 @@ describe("createBooking (integration - M08-T04)", () => {
     const input: CreateBookingInput = {
       challengeId,
       pitchId,
+      gameOptionId,
       startAt: slotStart.toISOString(),
-      endAt: slotEnd.toISOString(),
     };
 
     await expect(
@@ -661,6 +669,76 @@ describe("createBooking (integration - M08-T04)", () => {
     await prisma.matchChallenge.update({
       where: { id: challengeId },
       data: { status: "ACCEPTED" },
+    });
+  });
+
+  describe("Game Option and Slot checks", () => {
+    const rejects = (input: Partial<CreateBookingInput>, status: number, code: string, now = baseNow) =>
+      expect(
+        service.createBooking(
+          organizerId,
+          { challengeId, pitchId, gameOptionId, startAt: slotStart.toISOString(), ...input },
+          `key-${randomUUID()}`,
+          now,
+        ),
+      ).rejects.toThrow(expect.objectContaining({ status, code }));
+
+    beforeAll(async () => {
+      await prisma.booking.updateMany({
+        where: { challengeId, status: "PENDING_OWNER_CONFIRMATION" },
+        data: { status: "DECLINED", declinedAt: new Date() },
+      });
+    });
+
+    it("refuses an inactive Game Option", async () => {
+      const inactive = await prisma.gameOption.create({
+        data: { pitchId, format: "FIVE_A_SIDE", durationMinutes: 120, priceAmountMinor: 1, isActive: false },
+      });
+      await rejects({ gameOptionId: inactive.id }, 422, "CONDITIONS_VIOLATION");
+    });
+
+    it("refuses a Game Option that belongs to another Pitch", async () => {
+      const otherPitch = await prisma.pitch.create({
+        data: {
+          ownerId: pitchOwnerId, name: `Other ${runId}`, address: "x", city: "Algiers",
+          lat: 36.7538, lng: 3.0588, surface: "ARTIFICIAL_TURF", size: "FIVE_A_SIDE",
+          priceAmountMinor: 1, currency: "DZD", amenities: [],
+        },
+      });
+      const foreign = await prisma.gameOption.create({
+        data: { pitchId: otherPitch.id, format: "FIVE_A_SIDE", durationMinutes: 60, priceAmountMinor: 1 },
+      });
+      await rejects({ gameOptionId: foreign.id }, 404, "NOT_FOUND");
+    });
+
+    it("refuses a Game Option whose Format differs from the challenge's Format", async () => {
+      const seven = await prisma.gameOption.create({
+        data: { pitchId, format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 1 },
+      });
+      await rejects({ gameOptionId: seven.id }, 422, "CONDITIONS_VIOLATION");
+    });
+
+    it("refuses an off-grid start", async () => {
+      await rejects({ startAt: "2026-10-22T18:15:00.000Z" }, 409, "INVENTORY_CONFLICT");
+    });
+
+    it("refuses a start inside the Lead Time", async () => {
+      // Pitch Lead Time is 2h; 17:00 is 1.5h after this clock.
+      await rejects({ startAt: "2026-10-22T17:00:00.000Z" }, 409, "INVENTORY_CONFLICT", new Date("2026-10-22T15:30:00.000Z"));
+    });
+
+    it("refuses a start inside the Buffer after a Blocking Booking", async () => {
+      await prisma.pitch.update({ where: { id: pitchId }, data: { bufferMinutes: 30 } });
+      const first = await service.createBooking(
+        organizerId,
+        { challengeId, pitchId, gameOptionId, startAt: slotStart.toISOString() },
+        `key-${randomUUID()}`,
+        baseNow,
+      );
+      // First ends 19:30; its Buffer runs to 20:00, so 19:30 is refused.
+      await rejects({ startAt: "2026-10-22T19:30:00.000Z" }, 409, "INVENTORY_CONFLICT");
+      await prisma.booking.update({ where: { id: first.id }, data: { status: "DECLINED", declinedAt: new Date() } });
+      await prisma.pitch.update({ where: { id: pitchId }, data: { bufferMinutes: 0 } });
     });
   });
 });

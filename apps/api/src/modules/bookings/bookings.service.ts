@@ -63,6 +63,9 @@ export function toBookingDto(booking: repo.BookingWithRelations | any): BookingD
     endAt: booking.endAt instanceof Date ? booking.endAt.toISOString() : booking.endAt,
     priceAmountMinor: booking.priceAmountMinor,
     currency: booking.currency as "DZD",
+    gameOptionId: booking.gameOptionId ?? null,
+    format: booking.format ?? null,
+    durationMinutes: booking.durationMinutes ?? null,
     status: booking.status,
     paymentStatus: booking.paymentStatus,
     ownerResponseDeadline:
@@ -158,8 +161,8 @@ export function toBookingDetailDto(
 
     comparison = {
       agreedFormat: challenge.format,
-      pitchFormat: booking.pitch.size,
-      formatMatches: challenge.format === booking.pitch.size,
+      pitchFormat: booking.format ?? booking.pitch.size,
+      formatMatches: challenge.format === (booking.format ?? booking.pitch.size),
       agreedWindowStartAt: cStart,
       agreedWindowEndAt: cEnd,
       bookingStartAt: bStart,
@@ -326,16 +329,19 @@ export async function createBooking(
       );
 
       const reqStart = new Date(input.startAt);
-      const reqEnd = new Date(input.endAt);
-
-      if (Number.isNaN(reqStart.getTime()) || Number.isNaN(reqEnd.getTime())) {
-        throw new HttpError(400, "Invalid startAt or endAt date format", "VALIDATION_ERROR");
+      if (Number.isNaN(reqStart.getTime())) {
+        throw new HttpError(400, "Invalid startAt date format", "VALIDATION_ERROR");
       }
 
-      // Load pitch with rules and blocks via pitches.service
       const pitch = await pitchesService.getPitch(input.pitchId, client);
+      const gameOption = await pitchesService.getBookableGameOption(
+        pitch.id,
+        input.gameOptionId,
+        client,
+      );
+      const reqEnd = new Date(reqStart.getTime() + gameOption.durationMinutes * 60 * 1000);
+      const slot = await pitchesService.findBookableSlot(pitch, gameOption, reqStart, now, client);
 
-      // Apply compatibility assertions first (actor is organizer/captain, window, format, distance, rules)
       const compatibility = assertBookingCompatible({
         challenge: {
           status: challenge.status,
@@ -353,17 +359,9 @@ export async function createBooking(
         isChallengerCaptain,
         requestedStartAt: reqStart,
         requestedEndAt: reqEnd,
-        pitch: {
-          id: pitch.id,
-          isActive: pitch.isActive,
-          size: pitch.size,
-          lat: pitch.lat,
-          lng: pitch.lng,
-          priceAmountMinor: pitch.hourlyRate.amountMinor,
-          currency: pitch.hourlyRate.currency,
-          availabilityRules: pitch.availabilityRules,
-          blocks: pitch.blocks,
-        },
+        pitch: { id: pitch.id, isActive: pitch.isActive, lat: pitch.lat, lng: pitch.lng },
+        gameOption,
+        availableSlots: slot ? [slot] : [],
         now,
       });
 
@@ -421,6 +419,9 @@ export async function createBooking(
           endAt: reqEnd,
           priceAmountMinor: compatibility.priceAmountMinor,
           currency: compatibility.currency as "DZD",
+          gameOptionId: gameOption.id,
+          format: gameOption.format,
+          durationMinutes: gameOption.durationMinutes,
           status: "PENDING_OWNER_CONFIRMATION",
           paymentStatus: "UNPAID",
           ownerResponseDeadline,
@@ -570,8 +571,9 @@ export async function getBlockingBookingRangesForPitch(
   pitchId: string,
   from: Date,
   to: Date,
+  tx?: RepositoryContext,
 ): Promise<BlockingRange[]> {
-  const items = await repo.findBlockingBookingRanges({ pitchId, from, to });
+  const items = await repo.findBlockingBookingRanges({ pitchId, from, to }, tx);
   return items.map((b) => ({
     startAt: b.startAt,
     endAt: b.endAt,

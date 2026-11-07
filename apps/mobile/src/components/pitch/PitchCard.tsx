@@ -28,7 +28,7 @@ export function PitchCard({ pitch, userLat, userLng, onPress }: PitchCardProps) 
   const surfaceLabel = formatPitchSurface(pitch.surface);
   const priceDisplay = pitch.fromPrice
     ? `from ${formatPitchPrice(pitch.fromPrice)}`
-    : formatPitchPrice(pitch.hourlyRate);
+    : "No Game Options";
 
   return (
     <TouchableOpacity

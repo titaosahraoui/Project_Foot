@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./common";
-import { currencyCodeSchema, utcDateTimeSchema } from "./domain";
+import { currencyCodeSchema, matchFormatSchema, utcDateTimeSchema } from "./domain";
 
 // ---------------------------------------------------------------------------
 // Booking Domain & Lifecycle Constants (Milestone 08)
@@ -104,32 +104,10 @@ export const createBookingSchema = z
   .object({
     challengeId: z.string().uuid(),
     pitchId: z.string().uuid(),
+    gameOptionId: z.string().uuid(),
     startAt: utcDateTimeSchema,
-    endAt: utcDateTimeSchema,
   })
-  .strict()
-  .refine(
-    (data) => new Date(data.endAt).getTime() > new Date(data.startAt).getTime(),
-    {
-      message: "endAt must be strictly after startAt",
-      path: ["endAt"],
-    },
-  )
-  .refine(
-    (data) => {
-      const durationMinutes =
-        (new Date(data.endAt).getTime() - new Date(data.startAt).getTime()) /
-        MINUTE_MS;
-      return (
-        durationMinutes >= BOOKING_MIN_DURATION_MINUTES &&
-        durationMinutes <= BOOKING_MAX_DURATION_MINUTES
-      );
-    },
-    {
-      message: `Booking duration must be between ${BOOKING_MIN_DURATION_MINUTES} and ${BOOKING_MAX_DURATION_MINUTES} minutes`,
-      path: ["endAt"],
-    },
-  );
+  .strict();
 
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 
@@ -218,6 +196,9 @@ export const bookingSchema = z
     endAt: utcDateTimeSchema,
     priceAmountMinor: z.number().int().nonnegative().safe(),
     currency: currencyCodeSchema,
+    gameOptionId: z.string().uuid().nullable().optional(),
+    format: matchFormatSchema.nullable().optional(),
+    durationMinutes: z.number().int().positive().nullable().optional(),
     status: bookingStatusSchema,
     paymentStatus: offlinePaymentStatusSchema,
     ownerResponseDeadline: utcDateTimeSchema,

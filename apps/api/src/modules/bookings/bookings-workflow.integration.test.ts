@@ -32,6 +32,7 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
   let outsiderToken: string;
 
   let pitchId: string;
+  let gameOptionId: string;
   let challengerTeamId: string;
   let opponentTeamId: string;
   let challengeId: string;
@@ -107,6 +108,11 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
       },
     });
     pitchId = pitch.id;
+    gameOptionId = (
+      await prisma.gameOption.create({
+        data: { pitchId, format: "FIVE_A_SIDE", durationMinutes: 90, priceAmountMinor: 450000 },
+      })
+    ).id;
 
     // Pitch availability rules (all days 0-24h)
     for (let day = 0; day <= 6; day++) {
@@ -406,8 +412,8 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         .send({
           challengeId,
           pitchId,
+          gameOptionId,
           startAt: bookingStart.toISOString(),
-          endAt: bookingEnd.toISOString(),
         });
 
       expect(res.status).toBe(400);
@@ -422,8 +428,8 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         .send({
           challengeId,
           pitchId,
+          gameOptionId,
           startAt: bookingStart.toISOString(),
-          endAt: bookingEnd.toISOString(),
         });
 
       expect(res.status).toBe(400);
@@ -465,8 +471,8 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         .send({
           challengeId,
           pitchId,
+          gameOptionId,
           startAt: bookingStart.toISOString(),
-          endAt: bookingEnd.toISOString(),
         });
 
       expect(res.status).toBe(201);
@@ -493,8 +499,8 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         .send({
           challengeId,
           pitchId,
+          gameOptionId,
           startAt: bookingStart.toISOString(),
-          endAt: bookingEnd.toISOString(),
         });
 
       expect(res.status).toBe(201);

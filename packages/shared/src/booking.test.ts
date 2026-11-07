@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  BOOKING_MAX_DURATION_MINUTES,
-  BOOKING_MIN_DURATION_MINUTES,
   OUTCOME_QUARTER_POINTS,
   bookingDecisionSchema,
   bookingDetailSchema,
@@ -81,51 +79,22 @@ describe("booking shared contracts (Milestone 08)", () => {
   });
 
   describe("createBookingSchema", () => {
-    it("validates valid input within 30-180 minute duration", () => {
-      const input = {
+    const gameOptionId = "5b3b3b3b-3b3b-4b3b-8b3b-3b3b3b3b3b3b";
+
+    it("takes challenge, pitch, Game Option and start", () => {
+      const parsed = createBookingSchema.parse({
         challengeId: validUUIDs.challengeId,
         pitchId: validUUIDs.pitchId,
+        gameOptionId,
         startAt,
-        endAt,
-      };
-      const parsed = createBookingSchema.parse(input);
-      expect(parsed.challengeId).toBe(validUUIDs.challengeId);
-      expect(parsed.pitchId).toBe(validUUIDs.pitchId);
+      });
+      expect(parsed.gameOptionId).toBe(gameOptionId);
     });
 
-    it("rejects when endAt is equal to or before startAt", () => {
-      expect(() =>
-        createBookingSchema.parse({
-          challengeId: validUUIDs.challengeId,
-          pitchId: validUUIDs.pitchId,
-          startAt,
-          endAt: startAt,
-        }),
-      ).toThrow(/endAt must be strictly after startAt/);
-    });
-
-    it("rejects duration less than 30 minutes", () => {
-      const shortEnd = new Date(new Date(startAt).getTime() + 20 * 60 * 1000).toISOString();
-      expect(() =>
-        createBookingSchema.parse({
-          challengeId: validUUIDs.challengeId,
-          pitchId: validUUIDs.pitchId,
-          startAt,
-          endAt: shortEnd,
-        }),
-      ).toThrow(new RegExp(`between ${BOOKING_MIN_DURATION_MINUTES} and ${BOOKING_MAX_DURATION_MINUTES}`));
-    });
-
-    it("rejects duration greater than 180 minutes", () => {
-      const longEnd = new Date(new Date(startAt).getTime() + 190 * 60 * 1000).toISOString();
-      expect(() =>
-        createBookingSchema.parse({
-          challengeId: validUUIDs.challengeId,
-          pitchId: validUUIDs.pitchId,
-          startAt,
-          endAt: longEnd,
-        }),
-      ).toThrow(new RegExp(`between ${BOOKING_MIN_DURATION_MINUTES} and ${BOOKING_MAX_DURATION_MINUTES}`));
+    it("rejects a client-sent endAt and a missing Game Option", () => {
+      const base = { challengeId: validUUIDs.challengeId, pitchId: validUUIDs.pitchId, startAt };
+      expect(() => createBookingSchema.parse({ ...base, gameOptionId, endAt })).toThrow();
+      expect(() => createBookingSchema.parse(base)).toThrow();
     });
   });
 
