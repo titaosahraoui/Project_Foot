@@ -86,7 +86,7 @@ export default function PitchDetailPage({
           </div>
 
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            📍 {pitch.address}, {pitch.city} · {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)} ·{" "}
+            📍 {pitch.address}, {pitch.city} · {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"} ·{" "}
             {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? pitch.supportedFormats.map(f => f.replace("_", " ")).join(", ") : pitch.format.replace("_", " ")} ({pitch.surface.replace("_", " ")})
           </p>
         </div>
@@ -140,7 +140,7 @@ export default function PitchDetailPage({
               <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 p-3.5">
                 <span className="text-[11px] text-zinc-500 block font-medium">Price</span>
                 <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 block mt-0.5">
-                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)}
+                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"}
                 </span>
                 <span className="text-[10px] text-zinc-400">Fixed in DZD</span>
               </div>
@@ -246,7 +246,7 @@ export default function PitchDetailPage({
               <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
                 <span className="text-zinc-500">Price</span>
                 <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : formatMoney(pitch.hourlyRate)}
+                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"}
                 </span>
               </div>
 

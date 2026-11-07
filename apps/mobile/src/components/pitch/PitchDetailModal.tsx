@@ -101,7 +101,7 @@ export function PitchDetailModal({
   const surfaceLabel = formatPitchSurface(pitch.surface);
   const priceDisplay = pitch.fromPrice
     ? `from ${formatPitchPrice(pitch.fromPrice)}`
-    : formatPitchPrice(pitch.hourlyRate);
+    : "No Game Options";
 
   return (
     <Modal

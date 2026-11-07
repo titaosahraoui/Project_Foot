@@ -495,11 +495,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
                         TOTAL DZD PRICE
                       </Text>
                       <Text variant="titleS" color={colors.primaryContainer}>
-                        {formatPitchPrice(
-                          selectedSlot.price ??
-                            selectedPitch.fromPrice ??
-                            selectedPitch.hourlyRate,
-                        )}
+                        {(selectedSlot.price ?? selectedPitch.fromPrice) ? formatPitchPrice((selectedSlot.price ?? selectedPitch.fromPrice)!) : "—"}
                       </Text>
                     </View>
                   </View>
@@ -592,9 +588,7 @@ function PitchSlotItem({
         )
       : null;
 
-  const pitchPrice = pitch.fromPrice ?? pitch.hourlyRate;
-  const formattedPitchPrice = formatPitchPrice(pitchPrice);
-  const fromPriceText = pitch.fromPrice ? `from ${formattedPitchPrice}` : formattedPitchPrice;
+  const fromPriceText = pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : "No Game Options";
 
   return (
     <Card style={styles.pitchCard}>

@@ -148,7 +148,7 @@ export default function PitchesPage() {
               <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between">
                 <div>
                   <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">
-                    {pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : formatPitchPrice(pitch.hourlyRate)}
+                    {pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : "No Game Options"}
                   </span>
                 </div>
 
