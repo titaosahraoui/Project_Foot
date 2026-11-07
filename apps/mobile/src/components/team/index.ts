@@ -5,4 +5,5 @@ export type {
   TacticalPosition,
 } from "./FormationBoard";
 export { LineupEditor } from "./LineupEditor";
+export { TeamDetailSkeleton, TeamListSkeleton } from "./TeamSkeletons";
 export type { LineupEditorProps } from "./LineupEditor";

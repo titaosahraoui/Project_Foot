@@ -1,10 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Card, Text } from "../ui";
-
-function Bar({ width, height = 14 }: { width: `${number}%`; height?: number }) {
-  return <View style={[styles.bar, { width, height }]} />;
-}
+import { Card, SkeletonBar as Bar, Text } from "../ui";
 
 /** Placeholder cards with a line of copy, shown while the Profile loads. */
 export function ProfileSkeleton({ message = "Loading your profile…" }: { message?: string }) {
@@ -34,6 +30,5 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
   flex: { flex: 1, gap: spacing.xs },
   avatar: { width: 72, height: 72, borderRadius: radii.pill, backgroundColor: colors.surface3 },
-  bar: { borderRadius: radii.sm, backgroundColor: colors.surface3, marginVertical: 4 },
   copy: { textAlign: "center" },
 });

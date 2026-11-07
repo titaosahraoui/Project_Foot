@@ -87,6 +87,9 @@ export const colors = {
   lossBg: "rgba(255, 59, 59, 0.12)",
   draw: "#ffb200",
   drawBg: "rgba(255, 178, 0, 0.12)",
+  // Unranked chip: amber-grey, so "no rating yet" never reads as a draw (brief decision 1)
+  statusUnranked: "#c9b38a",
+  statusUnrankedBg: "rgba(201, 179, 138, 0.14)",
   success: "#00fd93",
   warning: "#ffb200",
   danger: "#ff3b3b",
