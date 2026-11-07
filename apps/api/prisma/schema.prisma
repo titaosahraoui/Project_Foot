@@ -153,6 +153,7 @@ model GameOption {
   id               String      @id @default(uuid())
   pitchId          String
   pitch            Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  bookings         Booking[]
   format           MatchFormat
   durationMinutes  Int
   priceAmountMinor Int
@@ -470,6 +471,10 @@ model Booking {
   endAt                 DateTime             @db.Timestamptz(3)
   priceAmountMinor      Int
   currency              String               @default("DZD")
+  /// Snapshot of the Game Option booked. Null only on Bookings made before Game Options.
+  gameOptionId          String?
+  format                MatchFormat?
+  durationMinutes       Int?
   status                BookingStatus        @default(PENDING_OWNER_CONFIRMATION)
   paymentStatus         OfflinePaymentStatus @default(UNPAID)
   ownerResponseDeadline DateTime
@@ -485,6 +490,7 @@ model Booking {
   updatedAt             DateTime             @updatedAt
 
   pitch           Pitch          @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  gameOption      GameOption?    @relation(fields: [gameOptionId], references: [id], onDelete: SetNull)
   challenge       MatchChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
   organizerUser   User           @relation("organizedBookings", fields: [organizerUserId], references: [id], onDelete: Cascade)
   challengerTeam  Team           @relation("challengerBookings", fields: [challengerTeamId], references: [id], onDelete: Cascade)

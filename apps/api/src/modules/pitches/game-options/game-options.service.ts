@@ -5,6 +5,7 @@ import type {
 } from "@footconnect/shared";
 import type { GameOption as GameOptionRecord } from "@prisma/client";
 import { isUniqueViolation } from "../../../lib/prisma";
+import type { RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as pitchRepo from "../pitches.repository";
 import * as repo from "./game-options.repository";
@@ -104,8 +105,9 @@ export async function updateGameOption(
 export async function findGameOptionById(
   pitchId: string,
   optionId: string,
+  tx?: RepositoryContext,
 ): Promise<GameOption | null> {
-  const option = await repo.findGameOptionById(optionId);
+  const option = await repo.findGameOptionById(optionId, tx);
   if (!option || option.pitchId !== pitchId) return null;
   return toGameOption(option);
 }

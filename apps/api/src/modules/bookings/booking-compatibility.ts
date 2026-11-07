@@ -1,15 +1,10 @@
 import type {
   AvailableSlot,
-  BlockingRange,
   ChallengeStatus,
   Coordinates,
   MatchFormat,
-  PitchAvailabilityRule,
-  PitchBlock,
-  PitchSize,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
-import { computeAvailableSlots } from "../pitches/inventory";
 import { haversineKm } from "../matchmaking/recommendation-score";
 
 // ---------------------------------------------------------------------------
@@ -32,13 +27,12 @@ export interface AcceptedChallengeContext {
 export interface PitchContext {
   id: string;
   isActive: boolean;
-  size: PitchSize | string;
   lat: number;
   lng: number;
-  priceAmountMinor: number;
-  currency: string;
-  availabilityRules?: PitchAvailabilityRule[];
-  blocks?: PitchBlock[];
+}
+
+export interface GameOptionContext {
+  format: MatchFormat | string;
 }
 
 export interface ChallengerMembershipContext {
@@ -58,8 +52,8 @@ export interface AssertBookingCompatibleInput {
   startAt?: Date | string;
   endAt?: Date | string;
   pitch: PitchContext;
-  availableSlots?: AvailableSlot[];
-  extraBlocks?: BlockingRange[];
+  gameOption: GameOptionContext;
+  availableSlots: AvailableSlot[];
   now?: Date;
 }
 
@@ -205,19 +199,11 @@ export function assertBookingCompatible(
     );
   }
 
-  // 4. Duration is 30–180 minutes
   const durationMinutes = Math.round(
     (reqEnd.getTime() - reqStart.getTime()) / MINUTE_MS,
   );
-  if (durationMinutes < 30 || durationMinutes > 180) {
-    throw new HttpError(
-      422,
-      `Booking duration must be between 30 and 180 minutes (got ${durationMinutes} minutes)`,
-      "CONDITIONS_VIOLATION",
-    );
-  }
 
-  // 5. Pitch is active and format exactly matches
+  // 4. Pitch is active and the Game Option's Format equals the agreed Format
   if (!pitch.isActive) {
     throw new HttpError(
       422,
@@ -226,10 +212,10 @@ export function assertBookingCompatible(
     );
   }
 
-  if (pitch.size !== challenge.format) {
+  if (input.gameOption.format !== challenge.format) {
     throw new HttpError(
       422,
-      `Pitch format (${pitch.size}) does not match agreed challenge format (${challenge.format})`,
+      `Game Option format (${input.gameOption.format}) does not match agreed challenge format (${challenge.format})`,
       "CONDITIONS_VIOLATION",
     );
   }
@@ -253,35 +239,12 @@ export function assertBookingCompatible(
     );
   }
 
-  // 7. Requested time is produced by pitch inventory and not blocked
-  let matchingSlot: AvailableSlot | undefined;
-
-  if (input.availableSlots !== undefined) {
-    matchingSlot = input.availableSlots.find(
-      (s) =>
-        new Date(s.startAt).getTime() === reqStart.getTime() &&
-        new Date(s.endAt).getTime() === reqEnd.getTime(),
-    );
-  } else if (pitch.availabilityRules && pitch.availabilityRules.length > 0) {
-    const slots = computeAvailableSlots({
-      hourlyRate: {
-        amountMinor: pitch.priceAmountMinor,
-        currency: (pitch.currency ?? "DZD") as "DZD",
-      },
-      rules: pitch.availabilityRules,
-      blocks: pitch.blocks ?? [],
-      from: reqStart,
-      to: reqEnd,
-      durationMinutes,
-      extraBlocks: input.extraBlocks ?? [],
-    });
-
-    matchingSlot = slots.find(
-      (s) =>
-        new Date(s.startAt).getTime() === reqStart.getTime() &&
-        new Date(s.endAt).getTime() === reqEnd.getTime(),
-    );
-  }
+  // 5. Requested start is a real Slot right now (grid, Lead Time, Closures, Buffer)
+  const matchingSlot = input.availableSlots.find(
+    (s) =>
+      new Date(s.startAt).getTime() === reqStart.getTime() &&
+      new Date(s.endAt).getTime() === reqEnd.getTime(),
+  );
 
   if (!matchingSlot) {
     throw new HttpError(

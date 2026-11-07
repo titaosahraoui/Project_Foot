@@ -70,6 +70,7 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
   let homeTeamId: string;
   let awayTeamId: string;
   let pitchId: string;
+  let gameOptionId: string;
   let homeAvailId: string;
   let awayAvailId: string;
   let challengeId: string;
@@ -444,6 +445,17 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
     cleanupPitchIds.push(pitchId);
     assertNoSensitiveLeaks(pitchRes.body);
 
+    const optionRes = await request(app)
+      .post(`/api/v1/pitches/${pitchId}/game-options`)
+      .set(authHeader(ownerToken))
+      .send({
+        format: "FIVE_A_SIDE",
+        durationMinutes: 90,
+        price: { amountMinor: 600000, currency: "DZD" },
+      });
+    expect(optionRes.status).toBe(201);
+    gameOptionId = optionRes.body.id;
+
     // Set recurring 24h availability rules for every day of the week
     const rulesRes = await request(app)
       .put(`/api/v1/pitches/${pitchId}/availability-rules`)
@@ -594,8 +606,8 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
       .send({
         challengeId,
         pitchId,
+        gameOptionId,
         startAt: startAtStr,
-        endAt: endAtStr,
       });
     expect(createBookingRes.status).toBe(201);
     bookingId = createBookingRes.body.id;

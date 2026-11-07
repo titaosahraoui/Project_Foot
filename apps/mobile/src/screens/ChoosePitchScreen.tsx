@@ -14,6 +14,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type {
   AvailableSlot,
+  GameOption,
   MatchChallengeDetail,
   Pitch,
 } from "@footconnect/shared";
@@ -36,6 +37,7 @@ import {
   formatPitchFormat,
   formatPitchSurface,
 } from "../lib/format-pitch";
+import { pickDefaultGameOption } from "../lib/default-game-option";
 import { useIdempotencyKey } from "../lib/idempotency";
 import {
   Avatar,
@@ -64,26 +66,6 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
     queryKey: ["challenge-detail", challengeId],
     queryFn: () => api.getChallenge(challengeId),
     initialData: initialChallenge,
-  });
-
-  // Calculate available durations within accepted window
-  const windowDurationMin = useMemo(() => {
-    if (!challenge) return 90;
-    const start = new Date(challenge.startAt).getTime();
-    const end = new Date(challenge.endAt).getTime();
-    return Math.max(30, Math.round((end - start) / (60 * 1000)));
-  }, [challenge]);
-
-  const durationOptions = useMemo(() => {
-    const standard = [60, 90, 120];
-    const filtered = standard.filter((d) => d <= windowDurationMin);
-    return filtered.length > 0 ? filtered : [windowDurationMin];
-  }, [windowDurationMin]);
-
-  const [selectedDuration, setSelectedDuration] = useState<number>(() => {
-    if (windowDurationMin >= 90) return 90;
-    if (windowDurationMin >= 60) return 60;
-    return windowDurationMin;
   });
 
   // Fetch pitches matching agreed format and within search radius
@@ -115,13 +97,15 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
   // Selection & Confirmation State
   const [selectedPitch, setSelectedPitch] = useState<Pitch | null>(null);
   const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
+  const [selectedOption, setSelectedOption] = useState<GameOption | null>(null);
   const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [conflictError, setConflictError] = useState<string | null>(null);
 
-  const handleOpenConfirm = (pitch: Pitch, slot: AvailableSlot) => {
+  const handleOpenConfirm = (pitch: Pitch, slot: AvailableSlot, option: GameOption) => {
     setSelectedPitch(pitch);
     setSelectedSlot(slot);
+    setSelectedOption(option);
     setConflictError(null);
     setIsConfirmModalOpen(true);
   };
@@ -131,12 +115,13 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
     setIsConfirmModalOpen(false);
     setSelectedPitch(null);
     setSelectedSlot(null);
+    setSelectedOption(null);
     setConflictError(null);
   };
 
   // Submit booking creation with stable idempotency key
   const handleConfirmBooking = async () => {
-    if (!challenge || !selectedPitch || !selectedSlot || isSubmitting) return;
+    if (!challenge || !selectedPitch || !selectedSlot || !selectedOption || isSubmitting) return;
 
     setIsSubmitting(true);
     setConflictError(null);
@@ -146,8 +131,8 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
         {
           pitchId: selectedPitch.id,
           challengeId: challenge.id,
+          gameOptionId: selectedOption.id,
           startAt: selectedSlot.startAt,
-          endAt: selectedSlot.endAt,
         },
         idempotencyKey,
       );
@@ -311,37 +296,6 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
               </View>
             </View>
           ) : null}
-
-          {/* Duration Selector */}
-          {durationOptions.length > 1 ? (
-            <View style={styles.durationSelectorContainer}>
-              <Text variant="labelSm" color={colors.onSurfaceVariant} style={{ marginBottom: 6 }}>
-                MATCH DURATION
-              </Text>
-              <View style={styles.durationButtonsRow}>
-                {durationOptions.map((dur) => {
-                  const isActive = dur === selectedDuration;
-                  return (
-                    <TouchableOpacity
-                      key={dur}
-                      style={[
-                        styles.durationButton,
-                        isActive && styles.durationButtonActive,
-                      ]}
-                      onPress={() => setSelectedDuration(dur)}
-                    >
-                      <Text
-                        variant="labelSm"
-                        color={isActive ? colors.onPrimaryContainer : colors.onSurface}
-                      >
-                        {dur} min
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-          ) : null}
         </Card>
 
         {/* Conflict Error Callout */}
@@ -393,8 +347,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
               key={pitch.id}
               pitch={pitch}
               challenge={challenge}
-              durationMinutes={selectedDuration}
-              onSelectSlot={(slot) => handleOpenConfirm(pitch, slot)}
+              onSelectSlot={(slot, option) => handleOpenConfirm(pitch, slot, option)}
             />
           ))
         )}
@@ -548,35 +501,41 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
 interface PitchSlotItemProps {
   pitch: Pitch;
   challenge: MatchChallengeDetail;
-  durationMinutes: number;
-  onSelectSlot: (slot: AvailableSlot) => void;
+  onSelectSlot: (slot: AvailableSlot, option: GameOption) => void;
 }
 
 function PitchSlotItem({
   pitch,
   challenge,
-  durationMinutes,
   onSelectSlot,
 }: PitchSlotItemProps) {
+  const { data: detail, isLoading: detailLoading } = useQuery({
+    queryKey: ["pitch-detail", pitch.id],
+    queryFn: () => api.getPitch(pitch.id),
+  });
+  const option = detail ? pickDefaultGameOption(detail.gameOptions, challenge.format) : undefined;
+
   // Query exact available slots in the agreed window for this pitch
   const {
     data: slots,
-    isLoading,
+    isLoading: slotsLoading,
   } = useQuery<AvailableSlot[]>({
     queryKey: [
       "pitch-slots-for-challenge",
       pitch.id,
       challenge.startAt,
       challenge.endAt,
-      durationMinutes,
+      option?.id,
     ],
     queryFn: () =>
       api.getAvailableSlots(pitch.id, {
         from: challenge.startAt,
         to: challenge.endAt,
-        durationMinutes,
+        gameOptionId: option!.id,
       }),
+    enabled: !!option,
   });
+  const isLoading = detailLoading || (!!option && slotsLoading);
 
   const distanceKm =
     pitch.lat != null && pitch.lng != null
@@ -639,9 +598,13 @@ function PitchSlotItem({
               Checking slot availability...
             </Text>
           </View>
+        ) : !option ? (
+          <Text variant="caption" color={colors.loss} style={{ fontStyle: "italic" }}>
+            No Game Option for {formatPitchFormat(challenge.format)} at this venue.
+          </Text>
         ) : !slots || slots.length === 0 ? (
           <Text variant="caption" color={colors.loss} style={{ fontStyle: "italic" }}>
-            No slots open in the agreed window. Try another duration or venue.
+            No slots open in the agreed window. Try another venue.
           </Text>
         ) : (
           <View style={styles.slotsGrid}>
@@ -649,7 +612,7 @@ function PitchSlotItem({
               <TouchableOpacity
                 key={`${slot.startAt}-${idx}`}
                 style={styles.slotChip}
-                onPress={() => onSelectSlot(slot)}
+                onPress={() => onSelectSlot(slot, option)}
               >
                 <Icon name="clock" size={14} color={colors.primaryContainer} />
                 <Text variant="labelSm" color={colors.primary}>
@@ -711,28 +674,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
-  },
-  durationSelectorContainer: {
-    marginTop: 4,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.08)",
-  },
-  durationButtonsRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  durationButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 14,
-    borderRadius: 8,
-    backgroundColor: colors.surfaceContainerHigh,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.1)",
-  },
-  durationButtonActive: {
-    backgroundColor: colors.primaryContainer,
-    borderColor: colors.primaryContainer,
   },
   conflictCard: {
     flexDirection: "row",

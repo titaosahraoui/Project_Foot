@@ -30,6 +30,7 @@ describe("Observability & Worker Health (Integration - M14-T04)", () => {
   let challengerTeamId: string;
   let opponentTeamId: string;
   let pitchId: string;
+  let gameOptionId: string;
 
   const cleanupUserIds: string[] = [];
   const cleanupTeamIds: string[] = [];
@@ -108,6 +109,11 @@ describe("Observability & Worker Health (Integration - M14-T04)", () => {
       },
     });
     pitchId = pitch.id;
+    gameOptionId = (
+      await prisma.gameOption.create({
+        data: { pitchId, format: "FIVE_A_SIDE", durationMinutes: 90, priceAmountMinor: 600000 },
+      })
+    ).id;
     cleanupPitchIds.push(pitchId);
 
     // Pitch availability rules (all days 00:00 - 24:00)
@@ -328,8 +334,8 @@ describe("Observability & Worker Health (Integration - M14-T04)", () => {
         .send({
           challengeId: c2.id,
           pitchId,
+          gameOptionId,
           startAt: start.toISOString(),
-          endAt: end.toISOString(),
         });
 
       expect(res.status).toBe(409);

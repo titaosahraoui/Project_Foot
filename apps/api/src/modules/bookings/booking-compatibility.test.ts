@@ -1,10 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type {
-  AvailableSlot,
-  BlockingRange,
-  PitchAvailabilityRule,
-  PitchBlock,
-} from "@footconnect/shared";
+import type { AvailableSlot } from "@footconnect/shared";
 import {
   assertBookingCompatible,
   type AssertBookingCompatibleInput,
@@ -26,36 +21,20 @@ describe("assertBookingCompatible (unit)", () => {
   const originLng = 3.0588;
   const radiusKm = 10;
 
-  // Monday = dayOfWeek 1. 19:00 local = 1140 min.
-  // startMinute: 420 (07:00 local). (1140 - 420) = 720 minutes.
-  // 720 is divisible by 30, 60, 90, 120, 180, so all standard durations cleanly produce 18:00 UTC.
-  const defaultAvailabilityRules: PitchAvailabilityRule[] = [
-    {
-      id: "rule-monday",
-      pitchId: "pitch-1",
-      dayOfWeek: 1, // Monday
-      startMinute: 420, // 07:00
-      endMinute: 1440, // 24:00
-      startTime: "07:00",
-      endTime: "24:00",
-      timezone: "Africa/Algiers",
-      isActive: true,
-      createdAt: "2026-10-01T00:00:00.000Z",
-      updatedAt: "2026-10-01T00:00:00.000Z",
-    },
-  ];
+  const defaultSlot: AvailableSlot = {
+    startAt: "2026-10-12T18:00:00.000Z",
+    endAt: "2026-10-12T19:30:00.000Z",
+    price: { amountMinor: 600000, currency: "DZD" },
+  };
 
   const defaultPitch = {
     id: "pitch-1",
     isActive: true,
-    size: "FIVE_A_SIDE" as const,
     lat: 36.7538, // 0 km distance
     lng: 3.0588,
-    priceAmountMinor: 400000, // 4,000.00 DZD / hour
-    currency: "DZD",
-    availabilityRules: defaultAvailabilityRules,
-    blocks: [] as PitchBlock[],
   };
+
+  const defaultGameOption = { format: "FIVE_A_SIDE" as const };
 
   const defaultChallenge = {
     status: "ACCEPTED" as const,
@@ -80,52 +59,38 @@ describe("assertBookingCompatible (unit)", () => {
       requestedStartAt: new Date("2026-10-12T18:00:00.000Z"),
       requestedEndAt: new Date("2026-10-12T19:30:00.000Z"), // 90 min
       pitch: { ...defaultPitch },
+      gameOption: { ...defaultGameOption },
+      availableSlots: [defaultSlot],
       now: fixedNow,
       ...overrides,
     };
   }
 
   describe("happy path", () => {
-    it("accepts a matching booking request computed from pitch rules", () => {
-      const input = createValidInput();
-      const result = assertBookingCompatible(input);
+    it("accepts a matching booking and returns the Slot's fixed price", () => {
+      const result = assertBookingCompatible(createValidInput());
 
       expect(result.compatible).toBe(true);
       expect(result.durationMinutes).toBe(90);
       expect(result.distanceKm).toBeCloseTo(0, 3);
-      // 90 minutes at 4,000 DZD/hour = 6,000.00 DZD = 600,000 minor
       expect(result.priceAmountMinor).toBe(600000);
       expect(result.currency).toBe("DZD");
-      expect(result.slot.startAt).toBe("2026-10-12T18:00:00.000Z");
-      expect(result.slot.endAt).toBe("2026-10-12T19:30:00.000Z");
+      expect(result.slot).toEqual(defaultSlot);
     });
 
-    it("accepts when precomputed availableSlots array is supplied", () => {
+    it("no longer enforces a 30-180 minute duration on the booked window", () => {
       const slot: AvailableSlot = {
         startAt: "2026-10-12T18:00:00.000Z",
-        endAt: "2026-10-12T19:30:00.000Z",
-        price: { amountMinor: 600000, currency: "DZD" },
+        endAt: "2026-10-12T18:20:00.000Z",
+        price: { amountMinor: 1, currency: "DZD" },
       };
-      const input = createValidInput({
-        pitch: { ...defaultPitch, availabilityRules: [] },
-        availableSlots: [slot],
-      });
-
-      const result = assertBookingCompatible(input);
-      expect(result.compatible).toBe(true);
-      expect(result.priceAmountMinor).toBe(600000);
-      expect(result.slot).toEqual(slot);
-    });
-
-    it("accepts exact full challenge window when duration is within 180 min (e.g. 120 min)", () => {
-      const input = createValidInput({
-        requestedStartAt: new Date("2026-10-12T18:00:00.000Z"),
-        requestedEndAt: new Date("2026-10-12T20:00:00.000Z"), // 120 min
-      });
-      const result = assertBookingCompatible(input);
-      expect(result.compatible).toBe(true);
-      expect(result.durationMinutes).toBe(120);
-      expect(result.priceAmountMinor).toBe(800000); // 120 min at 4,000 DZD/hour
+      const result = assertBookingCompatible(
+        createValidInput({
+          requestedEndAt: new Date(slot.endAt),
+          availableSlots: [slot],
+        }),
+      );
+      expect(result.durationMinutes).toBe(20);
     });
   });
 
@@ -303,10 +268,16 @@ describe("assertBookingCompatible (unit)", () => {
   });
 
   describe("window containment boundaries (agreement mismatch -> 422 CONDITIONS_VIOLATION)", () => {
-    it("accepts when requested window matches challenge start and end exactly (within 180 min)", () => {
+    it("accepts when requested window matches challenge start and end exactly", () => {
+      const slot: AvailableSlot = {
+        startAt: challengeStart.toISOString(),
+        endAt: challengeEnd.toISOString(),
+        price: { amountMinor: 900000, currency: "DZD" },
+      };
       const input = createValidInput({
         requestedStartAt: challengeStart,
-        requestedEndAt: new Date(challengeStart.getTime() + 120 * 60000), // 120 min
+        requestedEndAt: challengeEnd,
+        availableSlots: [slot],
       });
       const result = assertBookingCompatible(input);
       expect(result.compatible).toBe(true);
@@ -366,66 +337,6 @@ describe("assertBookingCompatible (unit)", () => {
     });
   });
 
-  describe("duration boundaries (30–180 minutes)", () => {
-    it("rejects with 422 CONDITIONS_VIOLATION when duration is 29 minutes (under lower boundary)", () => {
-      const input = createValidInput({
-        requestedStartAt: new Date("2026-10-12T18:00:00.000Z"),
-        requestedEndAt: new Date("2026-10-12T18:29:00.000Z"), // 29 min
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 422,
-          code: "CONDITIONS_VIOLATION",
-          message: expect.stringContaining("between 30 and 180 minutes"),
-        }),
-      );
-    });
-
-    it("accepts when duration is exactly 30 minutes (minimum boundary)", () => {
-      const input = createValidInput({
-        requestedStartAt: new Date("2026-10-12T18:00:00.000Z"),
-        requestedEndAt: new Date("2026-10-12T18:30:00.000Z"), // 30 min
-      });
-
-      const result = assertBookingCompatible(input);
-      expect(result.compatible).toBe(true);
-      expect(result.durationMinutes).toBe(30);
-      expect(result.priceAmountMinor).toBe(200000); // 30m at 4,000 DZD/h = 2,000 DZD
-    });
-
-    it("accepts when duration is exactly 180 minutes (maximum boundary)", () => {
-      const extendedChallengeEnd = new Date("2026-10-12T21:00:00.000Z");
-      const input = createValidInput({
-        challenge: { ...defaultChallenge, endAt: extendedChallengeEnd },
-        requestedStartAt: new Date("2026-10-12T18:00:00.000Z"),
-        requestedEndAt: new Date("2026-10-12T21:00:00.000Z"), // 180 min
-      });
-
-      const result = assertBookingCompatible(input);
-      expect(result.compatible).toBe(true);
-      expect(result.durationMinutes).toBe(180);
-      expect(result.priceAmountMinor).toBe(1200000); // 180m at 4,000 DZD/h = 12,000 DZD
-    });
-
-    it("rejects with 422 CONDITIONS_VIOLATION when duration is 181 minutes (over upper boundary)", () => {
-      const extendedChallengeEnd = new Date("2026-10-12T21:10:00.000Z");
-      const input = createValidInput({
-        challenge: { ...defaultChallenge, endAt: extendedChallengeEnd },
-        requestedStartAt: new Date("2026-10-12T18:00:00.000Z"),
-        requestedEndAt: new Date("2026-10-12T21:01:00.000Z"), // 181 min
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 422,
-          code: "CONDITIONS_VIOLATION",
-          message: expect.stringContaining("between 30 and 180 minutes"),
-        }),
-      );
-    });
-  });
-
   describe("pitch active state and format match (agreement mismatch -> 422 CONDITIONS_VIOLATION)", () => {
     it("rejects with 422 CONDITIONS_VIOLATION when pitch is not active", () => {
       const input = createValidInput({
@@ -441,9 +352,9 @@ describe("assertBookingCompatible (unit)", () => {
       );
     });
 
-    it("rejects with 422 CONDITIONS_VIOLATION when pitch format does not match challenge format", () => {
+    it("rejects with 422 CONDITIONS_VIOLATION when the Game Option format does not match challenge format", () => {
       const input = createValidInput({
-        pitch: { ...defaultPitch, size: "SEVEN_A_SIDE" },
+        gameOption: { format: "SEVEN_A_SIDE" },
         challenge: { ...defaultChallenge, format: "FIVE_A_SIDE" },
       });
 
@@ -451,14 +362,14 @@ describe("assertBookingCompatible (unit)", () => {
         expect.objectContaining({
           status: 422,
           code: "CONDITIONS_VIOLATION",
-          message: expect.stringContaining("format (SEVEN_A_SIDE) does not match"),
+          message: expect.stringContaining("Game Option format (SEVEN_A_SIDE) does not match"),
         }),
       );
     });
 
     it("accepts when pitch is active and format matches exactly", () => {
       const input = createValidInput({
-        pitch: { ...defaultPitch, isActive: true, size: "SEVEN_A_SIDE" },
+        gameOption: { format: "SEVEN_A_SIDE" },
         challenge: { ...defaultChallenge, format: "SEVEN_A_SIDE" },
       });
 
@@ -538,134 +449,18 @@ describe("assertBookingCompatible (unit)", () => {
     });
   });
 
-  describe("pitch inventory and blocking (unavailable inventory -> 409 INVENTORY_CONFLICT)", () => {
-    it("rejects with 409 INVENTORY_CONFLICT when requested time is outside pitch operating hours", () => {
-      // Rule ends at 17:00 local (16:00 UTC), requested at 18:00 UTC
-      const restrictedRules: PitchAvailabilityRule[] = [
-        {
-          ...defaultAvailabilityRules[0]!,
-          endMinute: 1020, // 17:00 local
-          endTime: "17:00",
-        },
-      ];
-      const input = createValidInput({
-        pitch: { ...defaultPitch, availabilityRules: restrictedRules },
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 409,
-          code: "INVENTORY_CONFLICT",
-        }),
-      );
-    });
-
-    it("rejects with 409 INVENTORY_CONFLICT when pitch has an active block overlapping requested slot", () => {
-      const activeBlock: PitchBlock = {
-        id: "block-maintenance",
-        pitchId: "pitch-1",
-        startAt: new Date("2026-10-12T18:30:00.000Z").toISOString(),
-        endAt: new Date("2026-10-12T19:30:00.000Z").toISOString(),
-        reason: "Floodlight maintenance",
-        createdById: "owner-1",
-        createdAt: "2026-10-01T00:00:00.000Z",
-        cancelledAt: null,
-      };
-
-      const input = createValidInput({
-        pitch: { ...defaultPitch, blocks: [activeBlock] },
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 409,
-          code: "INVENTORY_CONFLICT",
-        }),
-      );
-    });
-
-    it("ignores cancelled pitch blocks and produces the slot", () => {
-      const cancelledBlock: PitchBlock = {
-        id: "block-maintenance",
-        pitchId: "pitch-1",
-        startAt: new Date("2026-10-12T18:30:00.000Z").toISOString(),
-        endAt: new Date("2026-10-12T19:30:00.000Z").toISOString(),
-        reason: "Cancelled maintenance",
-        createdById: "owner-1",
-        createdAt: "2026-10-01T00:00:00.000Z",
-        cancelledAt: "2026-10-05T00:00:00.000Z",
-      };
-
-      const input = createValidInput({
-        pitch: { ...defaultPitch, blocks: [cancelledBlock] },
-      });
-
-      const result = assertBookingCompatible(input);
-      expect(result.compatible).toBe(true);
-    });
-
-    it("rejects with 409 INVENTORY_CONFLICT when extraBlocks (another booking) overlaps requested slot", () => {
-      const overlappingBookingBlock: BlockingRange = {
-        startAt: new Date("2026-10-12T19:00:00.000Z"),
-        endAt: new Date("2026-10-12T20:00:00.000Z"),
-      };
-
-      const input = createValidInput({
-        extraBlocks: [overlappingBookingBlock],
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 409,
-          code: "INVENTORY_CONFLICT",
-        }),
-      );
-    });
-
-    it("accepts when adjacent extraBlock touches boundary without positive overlap", () => {
-      const adjacentBookingBlock: BlockingRange = {
-        startAt: new Date("2026-10-12T19:30:00.000Z"), // touches end of requested 18:00–19:30
-        endAt: new Date("2026-10-12T21:00:00.000Z"),
-      };
-
-      const input = createValidInput({
-        extraBlocks: [adjacentBookingBlock],
-      });
-
-      const result = assertBookingCompatible(input);
-      expect(result.compatible).toBe(true);
-    });
-
-    it("rejects with 409 INVENTORY_CONFLICT when precomputed availableSlots array does not include requested slot", () => {
-      const differentSlot: AvailableSlot = {
+  describe("Slot inventory (unavailable -> 409 INVENTORY_CONFLICT)", () => {
+    it("rejects when the start is not among the available Slots", () => {
+      const otherSlot: AvailableSlot = {
         startAt: "2026-10-12T16:00:00.000Z",
         endAt: "2026-10-12T17:30:00.000Z",
         price: { amountMinor: 600000, currency: "DZD" },
       };
-
-      const input = createValidInput({
-        pitch: { ...defaultPitch, availabilityRules: [] },
-        availableSlots: [differentSlot],
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 409,
-          code: "INVENTORY_CONFLICT",
-        }),
-      );
-    });
-    it("rejects with 409 INVENTORY_CONFLICT when availableSlots is explicitly an empty array even if pitch rules exist", () => {
-      const input = createValidInput({
-        availableSlots: [],
-      });
-
-      expect(() => assertBookingCompatible(input)).toThrow(
-        expect.objectContaining({
-          status: 409,
-          code: "INVENTORY_CONFLICT",
-        }),
-      );
+      for (const availableSlots of [[otherSlot], []]) {
+        expect(() => assertBookingCompatible(createValidInput({ availableSlots }))).toThrow(
+          expect.objectContaining({ status: 409, code: "INVENTORY_CONFLICT" }),
+        );
+      }
     });
   });
 });

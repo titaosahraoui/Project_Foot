@@ -2,6 +2,7 @@ import type {
   Booking,
   BookingStatus,
   BookingTeamOutcomeType,
+  MatchFormat,
   OfflinePaymentStatus,
   Prisma,
 } from "@prisma/client";
@@ -19,6 +20,9 @@ export interface CreateBookingData {
   endAt: Date;
   priceAmountMinor: number;
   currency?: string;
+  gameOptionId?: string | null;
+  format?: MatchFormat | null;
+  durationMinutes?: number | null;
   status?: BookingStatus;
   paymentStatus?: OfflinePaymentStatus;
   ownerResponseDeadline: Date;
@@ -152,6 +156,9 @@ export async function createBooking(
         endAt: data.endAt,
         priceAmountMinor: data.priceAmountMinor,
         currency: data.currency ?? "DZD",
+        gameOptionId: data.gameOptionId ?? null,
+        format: data.format ?? null,
+        durationMinutes: data.durationMinutes ?? null,
         status: data.status ?? "PENDING_OWNER_CONFIRMATION",
         paymentStatus: data.paymentStatus ?? "UNPAID",
         ownerResponseDeadline: data.ownerResponseDeadline,

@@ -1,5 +1,6 @@
 import type { MatchFormat } from "@prisma/client";
 import { prisma } from "../../../lib/prisma";
+import type { RepositoryContext } from "../../../lib/transaction";
 
 export function findGameOptionsByPitch(pitchId: string) {
   return prisma.gameOption.findMany({
@@ -8,8 +9,8 @@ export function findGameOptionsByPitch(pitchId: string) {
   });
 }
 
-export function findGameOptionById(id: string) {
-  return prisma.gameOption.findUnique({ where: { id } });
+export function findGameOptionById(id: string, db: RepositoryContext = prisma) {
+  return db.gameOption.findUnique({ where: { id } });
 }
 
 export function findActiveGameOptionForFormatAndDuration(

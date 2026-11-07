@@ -83,6 +83,8 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
   let thirdTeamId: string;
 
   let pitchId: string;
+  let gameOptionId: string;
+  let sevenGameOptionId: string;
   let unrelatedPitchId: string;
   let sevenPitchId: string;
 
@@ -454,6 +456,18 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
     unrelatedPitchId = p2.id;
     sevenPitchId = p3.id;
     cleanupPitchIds.push(pitchId, unrelatedPitchId, sevenPitchId);
+    [gameOptionId, sevenGameOptionId] = (
+      await Promise.all(
+        [
+          [pitchId, "FIVE_A_SIDE"],
+          [sevenPitchId, "SEVEN_A_SIDE"],
+        ].map(([id, format]) =>
+          prisma.gameOption.create({
+            data: { pitchId: id!, format: format as "FIVE_A_SIDE", durationMinutes: 90, priceAmountMinor: 600000 },
+          }),
+        ),
+      )
+    ).map((o) => o.id) as [string, string];
   });
 
   afterAll(async () => {
@@ -1090,7 +1104,7 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
         expect(res.body.code).toBe("CONDITIONS_VIOLATION");
       });
 
-      it("rejects pitch format mismatch in booking request with 422 CONDITIONS_VIOLATION", async () => {
+      it("rejects Game Option format mismatch in booking request with 422 CONDITIONS_VIOLATION", async () => {
         const day = futureDayCounter++;
         const windowStart = new Date(Date.UTC(2027, 4, day, 17, 0, 0));
         const windowEnd = new Date(Date.UTC(2027, 4, day, 20, 0, 0));
@@ -1157,9 +1171,9 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
           .set("Idempotency-Key", randomUUID())
           .send({
             challengeId: challenge.id,
-            pitchId: sevenPitchId, // 7v7 pitch vs 5v5 challenge!
+            pitchId: sevenPitchId, // 7v7 Game Option vs 5v5 challenge!
+            gameOptionId: sevenGameOptionId,
             startAt: slotStart.toISOString(),
-            endAt: slotEnd.toISOString(),
           });
         expect(res.status).toBe(422);
         expect(res.body.code).toBe("CONDITIONS_VIOLATION");
@@ -1491,8 +1505,8 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
             .send({
               challengeId: c1.id,
               pitchId,
+              gameOptionId,
               startAt: slotStart.toISOString(),
-              endAt: slotEnd.toISOString(),
             }),
           request(app)
             .post("/api/v1/bookings")
@@ -1501,8 +1515,8 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
             .send({
               challengeId: c2.id,
               pitchId,
+              gameOptionId,
               startAt: slotStart.toISOString(),
-              endAt: slotEnd.toISOString(),
             }),
         ]);
 

@@ -388,6 +388,47 @@ export async function getAvailableSlots(
   });
 }
 
+/** Loads the Game Option a Booking is made against. Foreign options are 404, inactive ones 422. */
+export async function getBookableGameOption(
+  pitchId: string,
+  gameOptionId: string,
+  tx?: RepositoryContext,
+): Promise<GameOption> {
+  const option = await findGameOptionById(pitchId, gameOptionId, tx);
+  if (!option) throw new HttpError(404, "Game Option not found for this Pitch", "NOT_FOUND");
+  if (!option.isActive) {
+    throw new HttpError(422, "Game Option is no longer active", "CONDITIONS_VIOLATION");
+  }
+  return option;
+}
+
+/** The Slot for `option` starting exactly at `startAt` right now, or none when it is off-grid, too soon, closed or taken. */
+export async function findBookableSlot(
+  pitch: PitchDetail,
+  option: GameOption,
+  startAt: Date,
+  now: Date,
+  tx?: RepositoryContext,
+): Promise<AvailableSlot | undefined> {
+  const endAt = new Date(startAt.getTime() + option.durationMinutes * 60 * 1000);
+  // A Booking ending just before `startAt` still blocks it through its Buffer.
+  const lookbackFrom = new Date(startAt.getTime() - pitch.bufferMinutes * 60 * 1000);
+  const blockingBookings = await getBlockingBookingRangesForPitch(pitch.id, lookbackFrom, endAt, tx);
+  const slots = computeAvailableSlots({
+    fixedPrice: option.price,
+    rules: pitch.availabilityRules,
+    blocks: pitch.blocks ?? [],
+    from: startAt,
+    to: endAt,
+    durationMinutes: option.durationMinutes,
+    blockingBookings,
+    bufferMinutes: pitch.bufferMinutes,
+    leadTimeHours: pitch.leadTimeHours,
+    now,
+  });
+  return slots.find((s) => new Date(s.startAt).getTime() === startAt.getTime());
+}
+
 // Deprecated compatibility methods for older clients
 export async function getPitchSlots(pitchId: string): Promise<PitchSlot[]> {
   const rules = await getAvailabilityRules(pitchId);
