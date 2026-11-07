@@ -89,8 +89,6 @@ describe("admin booking outcome disputes (integration - M10-T05)", { timeout: 60
         address: "789 Dispute Blvd",
         city: "Oran",
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 300000,
         currency: "DZD",
         ownerId: ownerUser.id,
         lat: 35.69,

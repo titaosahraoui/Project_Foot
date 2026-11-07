@@ -99,8 +99,6 @@ describe("matches.service (integration - M08-T05)", () => {
         name: `Stadium ${runId}`,
         ownerId: pitchOwnerId,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         address: "123 Algiers Road",
         city: "Algiers",

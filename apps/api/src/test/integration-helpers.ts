@@ -98,8 +98,7 @@ export const dashboardCreatePitchBody = {
   lat: 36.7538,
   lng: 3.0588,
   surface: "ARTIFICIAL_TURF",
-  format: "SEVEN_A_SIDE",
-  hourlyRate: { amountMinor: 400000, currency: "DZD" },
+  gameOptions: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
   amenities: ["SHOWERS", "LIGHTING", "PARKING"],
   photos: [],
 };

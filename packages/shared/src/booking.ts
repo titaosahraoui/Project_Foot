@@ -565,8 +565,6 @@ export const bookingDetailSchema = bookingSchema
         address: z.string(),
         city: z.string(),
         surface: z.string(),
-        size: z.string(),
-        priceAmountMinor: z.number().int(),
         currency: z.string(),
         photos: z.array(z.string()).default([]),
       })

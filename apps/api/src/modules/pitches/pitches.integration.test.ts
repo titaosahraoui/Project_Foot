@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
@@ -73,8 +74,11 @@ afterAll(async () => {
   await disconnectTestDependencies();
 });
 
+const optionIdFor = async (pitchId: string, durationMinutes: number): Promise<string> =>
+  (await prisma.gameOption.findFirstOrThrow({ where: { pitchId, durationMinutes, isActive: true } })).id;
+
 describe("pitches flow (integration - M05-T01)", () => {
-  it("creates a pitch with explicit DZD Money hourlyRate and canonical format", async () => {
+  it("creates a pitch with its first Game Option", async () => {
     const res = await request(app)
       .post("/api/v1/pitches")
       .set(authHeader(ownerToken))
@@ -86,11 +90,7 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.7538,
         lng: 3.0588,
         surface: "ARTIFICIAL_TURF",
-        format: "SEVEN_A_SIDE",
-        hourlyRate: {
-          amountMinor: 400000,
-          currency: "DZD",
-        },
+        gameOptions: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
         amenities: ["SHOWERS", "PARKING", "LIGHTS"],
         photos: ["https://example.com/pitch.jpg"],
       });
@@ -98,46 +98,34 @@ describe("pitches flow (integration - M05-T01)", () => {
     expect(res.status).toBe(201);
     expect(res.body.name).toBe("Stade 5 Juillet Amateur");
     expect(res.body.surface).toBe("ARTIFICIAL_TURF");
-    expect(res.body.format).toBe("SEVEN_A_SIDE");
-    expect(res.body.size).toBe("SEVEN_A_SIDE");
-    expect(res.body.hourlyRate).toEqual({
-      amountMinor: 400000,
-      currency: "DZD",
-    });
+    expect(res.body.supportedFormats).toEqual(["SEVEN_A_SIDE"]);
+    expect(res.body.fromPrice).toEqual({ amountMinor: 400000, currency: "DZD" });
+    expect(res.body).not.toHaveProperty("size");
+    expect(res.body).not.toHaveProperty("hourlyRate");
 
     const dbPitch = await prisma.pitch.findUnique({
       where: { id: res.body.id },
     });
     expect(dbPitch).not.toBeNull();
-    expect(dbPitch?.priceAmountMinor).toBe(400000);
+    const options = await prisma.gameOption.findMany({ where: { pitchId: res.body.id } });
+    expect(options).toHaveLength(1);
+    expect(options[0]).toMatchObject({ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000 });
     expect(dbPitch?.currency).toBe("DZD");
   });
 
-  it("supports deprecated size field as alias of format during creation", async () => {
-    const res = await request(app)
-      .post("/api/v1/pitches")
-      .set(authHeader(ownerToken))
-      .send({
-        name: "Kouba Futsal Arena",
-        address: "Route de Kouba",
-        city: "Algiers",
-        lat: 36.72,
-        lng: 3.08,
-        surface: "INDOOR_PARQUET",
-        size: "FIVE_A_SIDE",
-        hourlyRate: {
-          amountMinor: 350000,
-          currency: "DZD",
-        },
-      });
-
-    expect(res.status).toBe(201);
-    expect(res.body.format).toBe("FIVE_A_SIDE");
-    expect(res.body.size).toBe("FIVE_A_SIDE");
-    expect(res.body.hourlyRate).toEqual({
-      amountMinor: 350000,
-      currency: "DZD",
-    });
+  it("refuses to create a pitch without Game Options", async () => {
+    const body = {
+      name: "No Options",
+      address: "123 Street",
+      city: "Algiers",
+      lat: 36.7,
+      lng: 3.0,
+      surface: "CONCRETE",
+    };
+    for (const extra of [{}, { gameOptions: [] }]) {
+      const res = await request(app).post("/api/v1/pitches").set(authHeader(ownerToken)).send({ ...body, ...extra });
+      expect(res.status).toBe(400);
+    }
   });
 
   it("rejects invalid money configurations (non-DZD, negative, fractional, unsafe)", async () => {
@@ -151,11 +139,7 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.7,
         lng: 3.0,
         surface: "CONCRETE",
-        format: "FIVE_A_SIDE",
-        hourlyRate: {
-          amountMinor: 4000,
-          currency: "USD",
-        },
+        gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 4000, currency: "USD" } }],
       });
     expect(nonDzdRes.status).toBe(400);
 
@@ -169,11 +153,7 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.7,
         lng: 3.0,
         surface: "CONCRETE",
-        format: "FIVE_A_SIDE",
-        hourlyRate: {
-          amountMinor: -4000,
-          currency: "DZD",
-        },
+        gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: -4000, currency: "DZD" } }],
       });
     expect(negRes.status).toBe(400);
 
@@ -187,11 +167,7 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.7,
         lng: 3.0,
         surface: "CONCRETE",
-        format: "FIVE_A_SIDE",
-        hourlyRate: {
-          amountMinor: 4000.5,
-          currency: "DZD",
-        },
+        gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 4000.5, currency: "DZD" } }],
       });
     expect(fracRes.status).toBe(400);
   });
@@ -206,8 +182,6 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
         gameOptions: {
@@ -233,8 +207,6 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.74,
         lng: 3.03,
         surface: "NATURAL_GRASS",
-        size: "ELEVEN_A_SIDE",
-        priceAmountMinor: 800000,
         currency: "DZD",
         isActive: true,
         gameOptions: {
@@ -282,8 +254,6 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.7538,
         lng: 3.0588,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
         gameOptions: {
@@ -328,9 +298,10 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.75,
         lng: 3.04,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 500000,
         currency: "DZD",
+        gameOptions: {
+          create: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" }],
+        },
         isActive: true,
       },
     });
@@ -338,15 +309,11 @@ describe("pitches flow (integration - M05-T01)", () => {
     const res = await request(app).get(`/api/v1/pitches/${pitch.id}`);
     expect(res.status).toBe(200);
     expect(res.body.id).toBe(pitch.id);
-    expect(res.body.hourlyRate).toEqual({
-      amountMinor: 500000,
-      currency: "DZD",
-    });
     expect(res.body.availabilityRules).toEqual([]);
-    expect(res.body.slots).toEqual([]);
+    expect(res.body).not.toHaveProperty("slots");
   });
 
-  it("allows owner to update pitch details including hourlyRate", async () => {
+  it("allows owner to update pitch details", async () => {
     const pitch = await prisma.pitch.create({
       data: {
         ownerId,
@@ -356,8 +323,6 @@ describe("pitches flow (integration - M05-T01)", () => {
         lat: 36.75,
         lng: 3.04,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
         gameOptions: {
@@ -378,17 +343,13 @@ describe("pitches flow (integration - M05-T01)", () => {
       .patch(`/api/v1/pitches/${pitch.id}`)
       .set(authHeader(ownerToken))
       .send({
-        hourlyRate: {
-          amountMinor: 450000,
-          currency: "DZD",
-        },
+        name: "Renamed Pitch",
+        bufferMinutes: 15,
       });
 
     expect(res.status).toBe(200);
-    expect(res.body.hourlyRate).toEqual({
-      amountMinor: 450000,
-      currency: "DZD",
-    });
+    expect(res.body.name).toBe("Renamed Pitch");
+    expect(res.body.bufferMinutes).toBe(15);
   });
 });
 
@@ -405,9 +366,10 @@ describe("pitches availability rules (integration - M05-T02)", () => {
         lat: 36.76,
         lng: 3.02,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 500000,
         currency: "DZD",
+        gameOptions: {
+          create: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" }],
+        },
         isActive: true,
       },
     });
@@ -500,7 +462,7 @@ describe("pitches availability rules (integration - M05-T02)", () => {
       .put(`/api/v1/pitches/${testPitchId}/availability-rules`)
       .set(authHeader(ownerToken))
       .send({
-        rules: [{ dayOfWeek: 3, startMinute: 1000, endMinute: 1100 }],
+        rules: [{ dayOfWeek: 3, startMinute: 1020, endMinute: 1110 }],
       });
 
     expect(put2.status).toBe(200);
@@ -623,37 +585,22 @@ describe("pitches availability rules (integration - M05-T02)", () => {
     expect(checkRes.body[0].dayOfWeek).toBe(1);
   });
 
-  it("supports deprecated slot routes for intermediate client backwards compatibility", async () => {
+  it("no longer serves the old pitch slots routes", async () => {
+    const getRes = await request(app).get(`/api/v1/pitches/${testPitchId}/slots`);
+    expect(getRes.status).toBe(404);
     const postRes = await request(app)
       .post(`/api/v1/pitches/${testPitchId}/slots`)
       .set(authHeader(ownerToken))
-      .send({
-        slots: [
-          {
-            dayOfWeek: 2,
-            startTime: "18:00",
-            endTime: "19:00",
-            isBookable: true,
-          },
-          {
-            dayOfWeek: 2,
-            startTime: "19:00",
-            endTime: "20:00",
-            isBookable: true,
-          },
-        ],
-      });
+      .send({ slots: [] });
+    expect(postRes.status).toBe(404);
+  });
 
-    expect(postRes.status).toBe(201);
-    expect(postRes.body).toHaveLength(2);
-    expect(postRes.body[0].startTime).toBe("18:00");
-    expect(postRes.body[0].endTime).toBe("19:00");
-
-    const getSlotsRes = await request(app).get(
-      `/api/v1/pitches/${testPitchId}/slots`,
-    );
-    expect(getSlotsRes.status).toBe(200);
-    expect(getSlotsRes.body).toHaveLength(2);
+  it("refuses Operating Hours that are not on the half-hour", async () => {
+    const res = await request(app)
+      .put(`/api/v1/pitches/${testPitchId}/availability-rules`)
+      .set(authHeader(ownerToken))
+      .send({ rules: [{ dayOfWeek: 2, startMinute: 605, endMinute: 720, isActive: true }] });
+    expect(res.status).toBe(400);
   });
 });
 
@@ -670,8 +617,6 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
         lat: 36.75,
         lng: 3.03,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
         gameOptions: {
@@ -783,7 +728,7 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
       .query({
         from: "2026-08-21T00:00:00.000Z",
         to: "2026-08-21T23:59:59.999Z",
-        durationMinutes: 60,
+        gameOptionId: await optionIdFor(pitchId, 60),
       });
 
     expect(initialRes.status).toBe(200);
@@ -812,7 +757,7 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
       .query({
         from: "2026-08-21T00:00:00.000Z",
         to: "2026-08-21T23:59:59.999Z",
-        durationMinutes: 60,
+        gameOptionId: await optionIdFor(pitchId, 60),
       });
 
     expect(blockedRes.status).toBe(200);
@@ -832,52 +777,26 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
       .query({
         from: "2026-08-21T00:00:00.000Z",
         to: "2026-08-21T23:59:59.999Z",
-        durationMinutes: 60,
+        gameOptionId: await optionIdFor(pitchId, 60),
       });
 
     expect(restoredRes.status).toBe(200);
     expect(restoredRes.body).toHaveLength(5);
   });
 
-  it("validates available-slots query parameters (rejects to <= from, > 31 days, invalid duration)", async () => {
-    // to <= from
-    const badRange = await request(app)
-      .get(`/api/v1/pitches/${pitchId}/available-slots`)
-      .query({
-        from: "2026-08-21T10:00:00.000Z",
-        to: "2026-08-21T08:00:00.000Z",
-      });
-    expect(badRange.status).toBe(400);
+  it("validates available-slots query parameters (rejects to <= from, > 31 days, missing or unknown Game Option)", async () => {
+    const gameOptionId = await optionIdFor(pitchId, 60);
+    const get = (query: Record<string, string>) =>
+      request(app).get(`/api/v1/pitches/${pitchId}/available-slots`).query(query);
 
-    // Range > 31 days
-    const rangeTooLong = await request(app)
-      .get(`/api/v1/pitches/${pitchId}/available-slots`)
-      .query({
-        from: "2026-08-01T00:00:00.000Z",
-        to: "2026-09-15T00:00:00.000Z",
-      });
-    expect(rangeTooLong.status).toBe(400);
+    expect((await get({ from: "2026-08-21T10:00:00.000Z", to: "2026-08-21T08:00:00.000Z", gameOptionId })).status).toBe(400);
+    expect((await get({ from: "2026-08-01T00:00:00.000Z", to: "2026-09-15T00:00:00.000Z", gameOptionId })).status).toBe(400);
 
-    // Duration < 30
-    const durationShort = await request(app)
-      .get(`/api/v1/pitches/${pitchId}/available-slots`)
-      .query({
-        from: "2026-08-21T00:00:00.000Z",
-        to: "2026-08-21T23:59:59.999Z",
-        durationMinutes: 15,
-      });
-    expect(durationShort.status).toBe(400);
-
-    // Duration > 180
-    const durationLong = await request(app)
-      .get(`/api/v1/pitches/${pitchId}/available-slots`)
-      .query({
-        from: "2026-08-21T00:00:00.000Z",
-        to: "2026-08-21T23:59:59.999Z",
-        durationMinutes: 240,
-      });
-    expect(durationLong.status).toBe(400);
+    const day = { from: "2026-08-21T00:00:00.000Z", to: "2026-08-21T23:59:59.999Z" };
+    expect((await get(day)).status).toBe(400);
+    expect((await get({ ...day, gameOptionId: randomUUID() })).status).toBe(404);
   });
+
 });
 
 describe("pitch-owner role and ownership enforcement (integration - M05-T04)", () => {
@@ -893,8 +812,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         lat: 36.77,
         lng: 3.03,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
         gameOptions: {
@@ -1050,8 +967,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
               lat: 36.75,
               lng: 3.05,
               surface: "ARTIFICIAL_TURF",
-              format: "SEVEN_A_SIDE",
-              hourlyRate: { amountMinor: 400000, currency: "DZD" },
+              gameOptions: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
             });
           break;
 
@@ -1144,7 +1060,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
       .query({
         from: "2026-08-24T00:00:00.000Z", // Monday in August 2026
         to: "2026-08-24T23:59:59.999Z",
-        durationMinutes: 60,
+        gameOptionId: await optionIdFor(targetPitchId, 60),
       });
     expect(inventoryRes.status).toBe(200);
     expect(Array.isArray(inventoryRes.body)).toBe(true);
@@ -1216,8 +1132,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.7538,
           lng: 3.0588,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -1244,9 +1158,10 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 35.6971,
           lng: -0.6308,
           surface: "NATURAL_GRASS",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 350000,
           currency: "DZD",
+        gameOptions: {
+          create: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" }],
+        },
           isActive: true,
         },
       });
@@ -1292,9 +1207,10 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
+        gameOptions: {
+          create: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" }],
+        },
           isActive: true,
         },
       });
@@ -1305,7 +1221,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-08-01T00:00:00.000Z",
           to: "2026-09-02T00:00:00.000Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(invalidRes.status).toBe(400);
@@ -1317,7 +1233,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-08-01T00:00:00.000Z",
           to: "2026-09-01T00:00:00.000Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(validRes.status).toBe(200);
@@ -1334,9 +1250,10 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
+        gameOptions: {
+          create: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" }],
+        },
           isActive: true,
         },
       });
@@ -1362,7 +1279,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-08-21T00:00:00.000Z",
           to: "2026-08-21T23:59:59.999Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(initialRes.status).toBe(200);
@@ -1387,7 +1304,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-08-21T00:00:00.000Z",
           to: "2026-08-21T23:59:59.999Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(blockedRes.status).toBe(200);
@@ -1407,7 +1324,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-08-21T00:00:00.000Z",
           to: "2026-08-21T23:59:59.999Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(unblockedRes.status).toBe(200);
@@ -1427,9 +1344,10 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
+        gameOptions: {
+          create: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" }],
+        },
           isActive: true,
         },
       });
@@ -1455,7 +1373,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-01-16T00:00:00.000Z",
           to: "2026-01-16T23:59:59.999Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(winterRes.status).toBe(200);
@@ -1467,7 +1385,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .query({
           from: "2026-07-17T00:00:00.000Z",
           to: "2026-07-17T23:59:59.999Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
 
       expect(summerRes.status).toBe(200);
@@ -1475,7 +1393,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
       expect(summerRes.body[0]?.startAt).toBe("2026-07-17T17:00:00.000Z");
     });
 
-    it("verifies DZD price serialization and proportional duration pricing", async () => {
+    it("verifies DZD price serialization and fixed Game Option pricing (no proration)", async () => {
       const pitch = await prisma.pitch.create({
         data: {
           ownerId,
@@ -1485,17 +1403,21 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
+        gameOptions: {
+          create: [
+            { format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000, currency: "DZD" },
+            { format: "SEVEN_A_SIDE", durationMinutes: 90, priceAmountMinor: 550000, currency: "DZD" },
+          ],
+        },
           isActive: true,
         },
       });
 
-      // Verify single pitch detail endpoint returns DZD Money shape
+      // Verify single pitch detail endpoint returns DZD Money shape for its cheapest option
       const detailRes = await request(app).get(`/api/v1/pitches/${pitch.id}`);
       expect(detailRes.status).toBe(200);
-      expect(detailRes.body.hourlyRate).toEqual({
+      expect(detailRes.body.fromPrice).toEqual({
         amountMinor: 400000,
         currency: "DZD",
       });
@@ -1515,13 +1437,13 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           ],
         });
 
-      // 60-min slots: 400000 * 60 / 60 = 400,000 minor units (4,000 DZD)
+      // 60-min option: its fixed price
       const slots60Res = await request(app)
         .get(`/api/v1/pitches/${pitch.id}/available-slots`)
         .query({
           from: "2026-08-21T00:00:00.000Z",
           to: "2026-08-21T23:59:59.999Z",
-          durationMinutes: 60,
+          gameOptionId: await optionIdFor(pitch.id, 60),
         });
       expect(slots60Res.status).toBe(200);
       expect(slots60Res.body[0]?.price).toEqual({
@@ -1529,17 +1451,17 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         currency: "DZD",
       });
 
-      // 90-min slots: 400000 * 90 / 60 = 600,000 minor units (6,000 DZD)
+      // 90-min option: its own fixed price, not prorated from the 60-min one
       const slots90Res = await request(app)
         .get(`/api/v1/pitches/${pitch.id}/available-slots`)
         .query({
           from: "2026-08-21T00:00:00.000Z",
           to: "2026-08-21T23:59:59.999Z",
-          durationMinutes: 90,
+          gameOptionId: await optionIdFor(pitch.id, 90),
         });
       expect(slots90Res.status).toBe(200);
       expect(slots90Res.body[0]?.price).toEqual({
-        amountMinor: 600000,
+        amountMinor: 550000,
         currency: "DZD",
       });
     });
@@ -1556,8 +1478,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.765,
           lng: 3.03,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -1584,8 +1504,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.738,
           lng: 3.295,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -1634,8 +1552,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          format: "FIVE_A_SIDE",
-          hourlyRate: { amountMinor: 400000, currency: "DZD" },
+          gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
           bufferMinutes: 0,
           leadTimeHours: 2,
         });
@@ -1664,8 +1581,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          format: "FIVE_A_SIDE",
-          hourlyRate: { amountMinor: 400000, currency: "DZD" },
+          gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
         });
 
       expect(res.status).toBe(201);
@@ -1777,8 +1693,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           bufferMinutes: 15,
           leadTimeHours: 2,
@@ -1933,8 +1847,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
         },
@@ -1950,8 +1862,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -1978,8 +1888,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -2015,8 +1923,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 500000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -2081,8 +1987,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.75,
           lng: 3.05,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 600000,
           currency: "DZD",
           isActive: true,
           gameOptions: {
@@ -2138,8 +2042,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           lat: 36.72,
           lng: 3.08,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           gameOptions: {

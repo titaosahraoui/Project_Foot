@@ -22,13 +22,6 @@ interface PitchCalendarProps {
   onClosureChanged?: () => void;
 }
 
-const DURATION_OPTIONS = [
-  { label: "30 min", value: 30 },
-  { label: "60 min", value: 60 },
-  { label: "90 min", value: 90 },
-  { label: "120 min", value: 120 },
-];
-
 export function PitchCalendar({
   pitchId,
   pitchName,
@@ -41,7 +34,14 @@ export function PitchCalendar({
 
   // Week offset state (0 = current week, -1 = previous, +1 = next)
   const [weekOffset, setWeekOffset] = useState<number>(0);
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
+
+  const { data: pitchDetail } = useQuery({
+    queryKey: ["pitch", pitchId],
+    queryFn: () => api.getPitch(pitchId),
+  });
+  const gameOptions = pitchDetail?.gameOptions ?? [];
+  const gameOptionId = selectedOptionId ?? gameOptions[0]?.id;
 
   // Add closure modal / form state
   const [isAddClosureOpen, setIsAddClosureOpen] = useState(false);
@@ -67,8 +67,9 @@ export function PitchCalendar({
     error: slotsError,
     refetch: refetchSlots,
   } = useQuery<AvailableSlot[]>({
-    queryKey: ["available-slots", pitchId, from, to, durationMinutes],
-    queryFn: () => api.getAvailableSlots(pitchId, { from, to, durationMinutes }),
+    queryKey: ["available-slots", pitchId, from, to, gameOptionId],
+    queryFn: () => api.getAvailableSlots(pitchId, { from, to, gameOptionId: gameOptionId! }),
+    enabled: !!gameOptionId,
   });
 
   // Mutation to create a pitch block / closure
@@ -245,22 +246,22 @@ export function PitchCalendar({
           </span>
         </div>
 
-        {/* Duration selector */}
+        {/* Game Option selector */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-zinc-500 font-medium">Duration:</span>
+          <span className="text-xs text-zinc-500 font-medium">Game Option:</span>
           <div className="flex rounded-lg bg-zinc-200/70 dark:bg-zinc-800 p-0.5 text-xs">
-            {DURATION_OPTIONS.map((opt) => (
+            {gameOptions.map((opt) => (
               <button
-                key={opt.value}
+                key={opt.id}
                 type="button"
-                onClick={() => setDurationMinutes(opt.value)}
+                onClick={() => setSelectedOptionId(opt.id)}
                 className={`rounded-md px-2.5 py-1 font-semibold transition-all ${
-                  durationMinutes === opt.value
+                  gameOptionId === opt.id
                     ? "bg-white dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 shadow-sm"
                     : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
                 }`}
               >
-                {opt.label}
+                {opt.format.replace(/_/g, " ")} · {opt.durationMinutes} min · {formatMoney(opt.price)}
               </button>
             ))}
           </div>

@@ -171,8 +171,6 @@ describe("match result consensus migration and schema (integration - M11-T01)", 
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 300000,
       },
     });
 

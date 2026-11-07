@@ -102,8 +102,6 @@ describe("Observability & Worker Health (Integration - M14-T04)", () => {
         lat: 36.7525,
         lng: 3.042,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 350000,
         currency: "DZD",
         isActive: true,
       },

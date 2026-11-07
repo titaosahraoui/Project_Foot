@@ -436,8 +436,7 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
         lat: 36.7538,
         lng: 3.0588,
         surface: "ARTIFICIAL_TURF",
-        format: "FIVE_A_SIDE",
-        hourlyRate: { amountMinor: 400000, currency: "DZD" },
+        gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 90, price: { amountMinor: 600000, currency: "DZD" } }],
         amenities: ["LIGHTING", "CHANGING_ROOMS", "PARKING"],
       });
     expect(pitchRes.status).toBe(201);
@@ -445,16 +444,7 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
     cleanupPitchIds.push(pitchId);
     assertNoSensitiveLeaks(pitchRes.body);
 
-    const optionRes = await request(app)
-      .post(`/api/v1/pitches/${pitchId}/game-options`)
-      .set(authHeader(ownerToken))
-      .send({
-        format: "FIVE_A_SIDE",
-        durationMinutes: 90,
-        price: { amountMinor: 600000, currency: "DZD" },
-      });
-    expect(optionRes.status).toBe(201);
-    gameOptionId = optionRes.body.id;
+    gameOptionId = pitchRes.body.gameOptions[0].id;
 
     // Set recurring 24h availability rules for every day of the week
     const rulesRes = await request(app)
@@ -585,7 +575,7 @@ describe("Core MVP Complete Competitive Loop (E2E Integration - M14-T02)", { tim
       .get(
         `/api/v1/pitches/${pitchId}/available-slots?from=${encodeURIComponent(
           queryFrom,
-        )}&to=${encodeURIComponent(queryTo)}&durationMinutes=90`,
+        )}&to=${encodeURIComponent(queryTo)}&gameOptionId=${gameOptionId}`,
       );
     expect(slotsRes.status).toBe(200);
     expect(slotsRes.body).toBeInstanceOf(Array);

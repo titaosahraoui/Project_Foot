@@ -6,6 +6,7 @@ import {
   leadTimeHoursSchema,
   pitchDetailSchema,
   pitchSchema,
+  setPitchAvailabilityRuleItemSchema,
   updatePitchSchema,
 } from "./pitch";
 
@@ -53,14 +54,21 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
       lat: 36.75,
       lng: 3.05,
       surface: "ARTIFICIAL_TURF" as const,
-      format: "FIVE_A_SIDE" as const,
-      hourlyRate: { amountMinor: 400000, currency: "DZD" as const },
+      gameOptions: [
+        { format: "FIVE_A_SIDE" as const, durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" as const } },
+      ],
     };
 
     it("defaults bufferMinutes to 0 and leadTimeHours to 2", () => {
       const parsed = createPitchSchema.parse(validBase);
       expect(parsed.bufferMinutes).toBe(0);
       expect(parsed.leadTimeHours).toBe(2);
+    });
+
+    it("requires at least one Game Option", () => {
+      const { gameOptions: _omit, ...withoutOptions } = validBase;
+      expect(() => createPitchSchema.parse(withoutOptions)).toThrow();
+      expect(() => createPitchSchema.parse({ ...validBase, gameOptions: [] })).toThrow();
     });
 
     it("accepts explicit bufferMinutes and leadTimeHours", () => {
@@ -113,9 +121,6 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
       lat: 36.75,
       lng: 3.05,
       surface: "ARTIFICIAL_TURF",
-      format: "FIVE_A_SIDE",
-      size: "FIVE_A_SIDE",
-      hourlyRate: { amountMinor: 400000, currency: "DZD" },
       amenities: ["SHOWERS"],
       photos: [],
       bufferMinutes: 0,
@@ -158,5 +163,16 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
       expect(parsed.gameOptions).toHaveLength(1);
       expect(parsed.gameOptions[0]?.format).toBe("FIVE_A_SIDE");
     });
+  });
+});
+
+describe("Operating Hours on the half-hour (2.5)", () => {
+  it("accepts half-hour boundaries and refuses others", () => {
+    expect(setPitchAvailabilityRuleItemSchema.parse({ dayOfWeek: 1, startMinute: 420, endMinute: 1380 })).toMatchObject({
+      startMinute: 420,
+      endMinute: 1380,
+    });
+    expect(() => setPitchAvailabilityRuleItemSchema.parse({ dayOfWeek: 1, startMinute: 425, endMinute: 1380 })).toThrow();
+    expect(() => setPitchAvailabilityRuleItemSchema.parse({ dayOfWeek: 1, startTime: "07:00", endTime: "22:45" })).toThrow();
   });
 });

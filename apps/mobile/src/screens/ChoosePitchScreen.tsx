@@ -412,7 +412,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
                         PITCH FORMAT
                       </Text>
                       <Text variant="bodySm" color={colors.primary}>
-                        {formatPitchFormat(selectedPitch.format ?? selectedPitch.size ?? "FIVE_A_SIDE")} ✓
+                        {formatPitchFormat(selectedOption?.format ?? challenge.format)} ✓
                       </Text>
                     </View>
 
@@ -566,7 +566,7 @@ function PitchSlotItem({
             <Badge key={fmt} label={formatPitchFormat(fmt)} tone="brand" />
           ))
         ) : (
-          <Badge label={formatPitchFormat(pitch.format ?? pitch.size ?? "FIVE_A_SIDE")} tone="brand" />
+          <Badge label="No Game Options" tone="brand" />
         )}
       </View>
 

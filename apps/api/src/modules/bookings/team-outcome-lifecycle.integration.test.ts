@@ -110,8 +110,6 @@ describe("team outcome lifecycle (integration - M10-T04)", { timeout: 60000 }, (
         lat: 35.69,
         lng: -0.63,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 300000,
         currency: "DZD",
         isActive: true,
       },

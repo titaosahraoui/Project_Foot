@@ -130,7 +130,7 @@ export default function PitchesPage() {
                     ))
                   ) : (
                     <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-                      {pitch.size.replace(/_/g, " ")}
+                      No Game Options
                     </span>
                   )}
                   <span className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">

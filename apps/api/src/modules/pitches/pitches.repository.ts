@@ -24,7 +24,6 @@ const pitchInclude = {
 export type PitchWithRulesAndBlocks = Prisma.PitchGetPayload<{ include: typeof pitchInclude }>;
 
 export function createPitch(ownerId: string, data: CreatePitchInput): Promise<PitchWithRulesAndBlocks> {
-  const format = (data.format ?? data.size)!;
   return prisma.pitch.create({
     data: {
       ownerId,
@@ -35,23 +34,17 @@ export function createPitch(ownerId: string, data: CreatePitchInput): Promise<Pi
       lat: data.lat,
       lng: data.lng,
       surface: data.surface,
-      size: format,
-      priceAmountMinor: data.hourlyRate.amountMinor,
-      currency: data.hourlyRate.currency,
       amenities: data.amenities ?? [],
       photos: data.photos ?? [],
       bufferMinutes: data.bufferMinutes ?? 0,
       leadTimeHours: data.leadTimeHours ?? 2,
       gameOptions: {
-        create: [
-          {
-            format,
-            durationMinutes: 60,
-            priceAmountMinor: data.hourlyRate.amountMinor,
-            currency: data.hourlyRate.currency,
-            isActive: true,
-          },
-        ],
+        create: data.gameOptions.map((o) => ({
+          format: o.format,
+          durationMinutes: o.durationMinutes,
+          priceAmountMinor: o.price.amountMinor,
+          currency: o.price.currency,
+        })),
       },
     },
     include: pitchInclude,
@@ -115,7 +108,7 @@ export async function findPitches(query: PitchQuery): Promise<PitchWithRulesAndB
   if (query.surface) {
     where.surface = query.surface;
   }
-  const format = query.format ?? query.size;
+  const format = query.format;
   const maxPriceMinor = query.maxPriceMinor ?? query.maxPrice;
 
   const gameOptionWhere: Prisma.GameOptionWhereInput = {
@@ -175,7 +168,6 @@ export async function findPitches(query: PitchQuery): Promise<PitchWithRulesAndB
 }
 
 export function updatePitch(id: string, data: UpdatePitchInput): Promise<PitchWithRulesAndBlocks> {
-  const format = data.format ?? data.size;
   return prisma.pitch.update({
     where: { id },
     data: {
@@ -186,11 +178,6 @@ export function updatePitch(id: string, data: UpdatePitchInput): Promise<PitchWi
       ...(data.lat !== undefined && { lat: data.lat }),
       ...(data.lng !== undefined && { lng: data.lng }),
       ...(data.surface !== undefined && { surface: data.surface }),
-      ...(format !== undefined && { size: format }),
-      ...(data.hourlyRate !== undefined && {
-        priceAmountMinor: data.hourlyRate.amountMinor,
-        currency: data.hourlyRate.currency,
-      }),
       ...(data.amenities !== undefined && { amenities: data.amenities }),
       ...(data.photos !== undefined && { photos: data.photos }),
       ...(data.bufferMinutes !== undefined && { bufferMinutes: data.bufferMinutes }),

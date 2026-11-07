@@ -11,8 +11,7 @@ const ALGIERS_OFFSET_MS = 60 * 60 * 1000; // UTC+1 (60 minutes)
 const MAX_QUERY_RANGE_MS = 31 * 24 * 60 * 60 * 1000;
 
 export interface ComputeAvailableSlotsParams {
-  hourlyRate?: Money;
-  fixedPrice?: Money;
+  fixedPrice: Money;
   rules: PitchAvailabilityRule[];
   blocks: PitchBlock[];
   from: Date;
@@ -61,7 +60,6 @@ export function getAlgiersMidnightUTC(year: number, month: number, date: number)
  * Buffer applies only AFTER Blocking Bookings, never before, and never to Closures.
  */
 export function computeAvailableSlots({
-  hourlyRate,
   fixedPrice,
   rules,
   blocks,
@@ -114,19 +112,7 @@ export function computeAvailableSlots({
     endAtWithBuffer: new Date(new Date(b.endAt).getTime() + bufferMs),
   }));
 
-  // Determine slot price: fixed Game Option price (no proration) or legacy hourlyRate proration
-  let slotPrice: Money;
-  if (fixedPrice) {
-    slotPrice = fixedPrice;
-  } else if (hourlyRate) {
-    const priceAmountMinor = Math.round((hourlyRate.amountMinor * durationMinutes) / 60);
-    slotPrice = {
-      amountMinor: priceAmountMinor,
-      currency: hourlyRate.currency ?? "DZD",
-    };
-  } else {
-    slotPrice = { amountMinor: 0, currency: "DZD" };
-  }
+  const slotPrice = fixedPrice;
 
   // Lead Time cutoff: slots cannot start earlier than now + Lead Time
   const leadTimeMs = leadTimeHours * 60 * 60 * 1000;

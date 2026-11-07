@@ -24,7 +24,7 @@ export function PitchCard({ pitch, userLat, userLng, onPress }: PitchCardProps) 
     ? calculateDistanceKm(userLat, userLng, pitch.lat, pitch.lng)
     : null;
 
-  const formatLabel = formatPitchFormat(pitch.format);
+  const formatLabel = pitch.supportedFormats.map(formatPitchFormat).join(", ") || "No Game Options";
   const surfaceLabel = formatPitchSurface(pitch.surface);
   const priceDisplay = pitch.fromPrice
     ? `from ${formatPitchPrice(pitch.fromPrice)}`

@@ -3,7 +3,6 @@ import {
   availableSlotQuerySchema,
   createPitchBlockSchema,
   createPitchSchema,
-  createPitchSlotSchema,
   pitchQuerySchema,
   setPitchAvailabilityRulesSchema,
   updatePitchSchema,
@@ -65,21 +64,6 @@ export async function getAvailableSlotsHandler(req: Request, res: Response): Pro
   const query = availableSlotQuerySchema.parse(req.query);
   const slots = await service.getAvailableSlots(req.params.id!, query);
   res.json(slots);
-}
-
-// Deprecated handlers for backwards compatibility
-export async function getPitchSlotsHandler(req: Request, res: Response): Promise<void> {
-  const slots = await service.getPitchSlots(req.params.id!);
-  res.json(slots);
-}
-
-export async function createPitchSlotsHandler(req: Request, res: Response): Promise<void> {
-  const slotsSchema = z.object({
-    slots: z.array(createPitchSlotSchema),
-  });
-  const { slots } = slotsSchema.parse(req.body);
-  const updatedSlots = await service.createPitchSlots(req.userId!, req.params.id!, slots);
-  res.status(201).json(updatedSlots);
 }
 
 export {

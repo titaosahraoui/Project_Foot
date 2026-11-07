@@ -142,8 +142,6 @@ describe("Lifecycle Deadlines Automation & Fixed-Clock Simulation (integration -
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
       },
     });

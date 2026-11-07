@@ -75,8 +75,6 @@ describe("bookings schema, migration, and partial unique index (integration)", (
         lat: 36.7538,
         lng: 3.0588,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000, // 4,000.00 DZD
         currency: "DZD",
         amenities: ["LIGHTING", "CHANGING_ROOMS"],
       },

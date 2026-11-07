@@ -4,7 +4,6 @@ import {
   BlockingRange,
   CreatePitchBlockInput,
   CreatePitchInput,
-  CreatePitchSlotInput,
   GameOption,
   minutesToTimeString,
   Money,
@@ -13,7 +12,6 @@ import {
   PitchBlock,
   PitchDetail,
   PitchQuery,
-  PitchSlot,
   SetPitchAvailabilityRuleItem,
   timeStringToMinutes,
   UpdatePitchInput,
@@ -121,12 +119,6 @@ function toPitch(p: PitchWithRulesAndBlocks): Pitch {
     lat: p.lat,
     lng: p.lng,
     surface: p.surface,
-    format: p.size,
-    size: p.size,
-    hourlyRate: {
-      amountMinor: p.priceAmountMinor,
-      currency: "DZD",
-    },
     amenities: p.amenities,
     photos: p.photos,
     bufferMinutes: p.bufferMinutes ?? 0,
@@ -148,14 +140,6 @@ function toPitchDetail(p: PitchWithRulesAndBlocks): PitchDetail {
     ...toPitch(p),
     availabilityRules: rules,
     blocks,
-    slots: rules.map((r) => ({
-      id: r.id,
-      pitchId: r.pitchId,
-      dayOfWeek: r.dayOfWeek,
-      startTime: r.startTime,
-      endTime: r.endTime,
-      isBookable: r.isActive,
-    })),
     gameOptions: activeOptions.map(toGameOption),
   };
 }
@@ -170,6 +154,9 @@ export function validateAvailabilityRules(rules: SetPitchAvailabilityRuleItem[])
     }
     if (rule.endMinute < 0 || rule.endMinute > 1440) {
       throw new HttpError(400, "endMinute must be between 0 and 1440");
+    }
+    if (rule.startMinute % 30 !== 0 || rule.endMinute % 30 !== 0) {
+      throw new HttpError(400, "Operating Hours must start and end on the half-hour");
     }
     if (rule.endMinute <= rule.startMinute) {
       throw new HttpError(400, "endMinute must be greater than startMinute");
@@ -336,16 +323,9 @@ export async function getAvailableSlots(
   const pitch = await repo.findPitchById(pitchId);
   if (!pitch) throw new HttpError(404, "Pitch not found");
 
-  let durationMinutes = query.durationMinutes ?? 60;
-  let fixedPrice: Money | undefined;
-
-  if (query.gameOptionId) {
-    const option = await findGameOptionById(pitchId, query.gameOptionId);
-    if (!option || !option.isActive) {
-      throw new HttpError(404, "Game Option not found");
-    }
-    durationMinutes = option.durationMinutes;
-    fixedPrice = option.price;
+  const option = await findGameOptionById(pitchId, query.gameOptionId);
+  if (!option || !option.isActive) {
+    throw new HttpError(404, "Game Option not found");
   }
 
   const from = new Date(query.from);
@@ -368,18 +348,12 @@ export async function getAvailableSlots(
   }
 
   return computeAvailableSlots({
-    hourlyRate: fixedPrice
-      ? undefined
-      : {
-          amountMinor: pitch.priceAmountMinor,
-          currency: "DZD",
-        },
-    fixedPrice,
+    fixedPrice: option.price,
     rules: rules.map(toAvailabilityRule),
     blocks: blocks.map(toPitchBlock),
     from,
     to,
-    durationMinutes,
+    durationMinutes: option.durationMinutes,
     blockingBookings: bookingRanges,
     extraBlocks,
     bufferMinutes: pitch.bufferMinutes ?? 0,
@@ -427,34 +401,6 @@ export async function findBookableSlot(
     now,
   });
   return slots.find((s) => new Date(s.startAt).getTime() === startAt.getTime());
-}
-
-// Deprecated compatibility methods for older clients
-export async function getPitchSlots(pitchId: string): Promise<PitchSlot[]> {
-  const rules = await getAvailabilityRules(pitchId);
-  return rules.map((r) => ({
-    id: r.id,
-    pitchId: r.pitchId,
-    dayOfWeek: r.dayOfWeek,
-    startTime: r.startTime,
-    endTime: r.endTime,
-    isBookable: r.isActive,
-  }));
-}
-
-export async function createPitchSlots(
-  userId: string,
-  pitchId: string,
-  slotsInput: CreatePitchSlotInput[],
-): Promise<PitchSlot[]> {
-  const rulesInput: SetPitchAvailabilityRuleItem[] = slotsInput.map((s) => ({
-    dayOfWeek: s.dayOfWeek,
-    startMinute: timeStringToMinutes(s.startTime),
-    endMinute: timeStringToMinutes(s.endTime),
-    isActive: s.isBookable ?? true,
-  }));
-  await setAvailabilityRules(userId, pitchId, rulesInput);
-  return getPitchSlots(pitchId);
 }
 
 export * from "./game-options/game-options.service";

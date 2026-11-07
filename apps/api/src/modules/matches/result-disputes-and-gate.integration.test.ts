@@ -255,8 +255,6 @@ describe("result disputes and booking-outcome gate (integration - M11-T05)", { t
         ownerId: pitchOwnerId,
         name: `M11-T05 Pitch ${runId}`,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         city: "Algiers",
         address: "Hydra, Algiers",

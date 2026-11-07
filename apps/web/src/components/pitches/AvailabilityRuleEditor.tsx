@@ -150,6 +150,11 @@ export function AvailabilityRuleEditor({
       return;
     }
 
+    if (startMinute % 30 !== 0 || endMinute % 30 !== 0) {
+      setValidationError("Operating Hours must start and end on the half-hour (:00 or :30).");
+      return;
+    }
+
     if (endMinute <= startMinute) {
       setValidationError("End time must be after start time.");
       return;

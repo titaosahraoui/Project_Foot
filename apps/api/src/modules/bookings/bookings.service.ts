@@ -161,8 +161,8 @@ export function toBookingDetailDto(
 
     comparison = {
       agreedFormat: challenge.format,
-      pitchFormat: booking.format ?? booking.pitch.size,
-      formatMatches: challenge.format === (booking.format ?? booking.pitch.size),
+      pitchFormat: booking.format ?? challenge.format,
+      formatMatches: booking.format == null || challenge.format === booking.format,
       agreedWindowStartAt: cStart,
       agreedWindowEndAt: cEnd,
       bookingStartAt: bStart,
@@ -189,8 +189,6 @@ export function toBookingDetailDto(
       address: booking.pitch.address,
       city: booking.pitch.city,
       surface: booking.pitch.surface,
-      size: booking.pitch.size,
-      priceAmountMinor: booking.pitch.priceAmountMinor,
       currency: booking.pitch.currency,
       photos: booking.pitch.photos ?? [],
     },

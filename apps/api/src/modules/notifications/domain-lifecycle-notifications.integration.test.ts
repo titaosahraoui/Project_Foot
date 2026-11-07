@@ -103,8 +103,6 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 450000,
         currency: "DZD",
       },
     });

@@ -3,7 +3,6 @@ import {
   SkillLevel,
   PlayerPosition,
   PitchSurface,
-  PitchSize,
   MatchFormat,
   AvailabilityStatus,
   ChallengeStatus,
@@ -469,8 +468,6 @@ export async function runPilotSeed(db = prisma) {
           lat: cfg.lat,
           lng: cfg.lng,
           surface: PitchSurface.ARTIFICIAL_TURF,
-          size: PitchSize.SEVEN_A_SIDE,
-          priceAmountMinor: cfg.priceMinor,
           currency: "DZD",
           amenities: cfg.amenities,
           isActive: true,
@@ -483,14 +480,26 @@ export async function runPilotSeed(db = prisma) {
           lat: cfg.lat,
           lng: cfg.lng,
           surface: PitchSurface.ARTIFICIAL_TURF,
-          size: PitchSize.SEVEN_A_SIDE,
-          priceAmountMinor: cfg.priceMinor,
           currency: "DZD",
           amenities: cfg.amenities,
           isActive: true,
         },
       });
     }),
+  );
+
+  // Two 7-a-side Game Options per Pitch: 60 minutes at the base price, 90 minutes at 1.5x.
+  await Promise.all(
+    pitches.flatMap((pitch, idx) =>
+      [
+        { durationMinutes: 60, priceAmountMinor: pitchConfigs[idx]!.priceMinor },
+        { durationMinutes: 90, priceAmountMinor: pitchConfigs[idx]!.priceMinor * 1.5 },
+      ].map((o) => {
+        const id = makeDeterministicUuid("gopt001", idx * 2 + (o.durationMinutes === 60 ? 1 : 2));
+        const data = { pitchId: pitch.id, format: MatchFormat.SEVEN_A_SIDE, ...o, isActive: true };
+        return db.gameOption.upsert({ where: { id }, create: { id, ...data }, update: data });
+      }),
+    ),
   );
 
   // 4. Seed Recurring Evening and Weekend Availability Rules for each Pitch
@@ -1037,7 +1046,7 @@ export async function runPilotSeed(db = prisma) {
       opponentTeamId: team4.id,
       startAt: addDays(2, 18, 0),
       endAt: addDays(2, 19, 30),
-      priceAmountMinor: pitch2.priceAmountMinor,
+      priceAmountMinor: pitchConfigs[1]!.priceMinor * 1.5,
       currency: "DZD",
       status: BookingStatus.PENDING_OWNER_CONFIRMATION,
       paymentStatus: OfflinePaymentStatus.UNPAID,
@@ -1141,7 +1150,7 @@ export async function runPilotSeed(db = prisma) {
       opponentTeamId: team6.id,
       startAt: addDays(1, 18, 0),
       endAt: addDays(1, 19, 30),
-      priceAmountMinor: pitch3.priceAmountMinor,
+      priceAmountMinor: pitchConfigs[2]!.priceMinor * 1.5,
       currency: "DZD",
       status: BookingStatus.CONFIRMED,
       paymentStatus: OfflinePaymentStatus.PAID_AT_VENUE,
@@ -1358,7 +1367,7 @@ export async function runPilotSeed(db = prisma) {
       opponentTeamId: team2.id,
       startAt: subDays(5, 18, 0),
       endAt: subDays(5, 19, 30),
-      priceAmountMinor: pitch1.priceAmountMinor,
+      priceAmountMinor: pitchConfigs[0]!.priceMinor * 1.5,
       currency: "DZD",
       status: BookingStatus.CONFIRMED,
       paymentStatus: OfflinePaymentStatus.PAID_AT_VENUE,
@@ -1644,7 +1653,7 @@ export async function runPilotSeed(db = prisma) {
       opponentTeamId: team9.id,
       startAt: subDays(8, 18, 0),
       endAt: subDays(8, 19, 30),
-      priceAmountMinor: pitch4.priceAmountMinor,
+      priceAmountMinor: pitchConfigs[3]!.priceMinor * 1.5,
       currency: "DZD",
       status: BookingStatus.CONFIRMED,
       paymentStatus: OfflinePaymentStatus.UNPAID,

@@ -23,6 +23,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
   let team4Id = "";
 
   let pitchId = "";
+  let gameOptionId = "";
   let challenge1Id = "";
   let challenge2Id = "";
 
@@ -148,8 +149,6 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "SEVEN_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
         availabilityRules: {
@@ -166,6 +165,11 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
       },
     });
     pitchId = pitch.id;
+    gameOptionId = (
+      await prisma.gameOption.create({
+        data: { pitchId, format: "FIVE_A_SIDE", durationMinutes: 90, priceAmountMinor: 600000 },
+      })
+    ).id;
 
     // 5. Create team availabilities and match challenges
     const [avail1, avail2, avail3, avail4] = await Promise.all([
@@ -459,7 +463,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
     const slots = await pitchesService.getAvailableSlots(pitchId, {
       from: "2026-10-15T17:00:00.000Z",
       to: "2026-10-15T22:00:00.000Z",
-      durationMinutes: 90,
+      gameOptionId,
     });
 
     // Exactly one batch query was performed to fetch blocking ranges for the [from, to] inventory request
@@ -510,7 +514,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
     const slots = await pitchesService.getAvailableSlots(pitchId, {
       from: "2026-10-15T17:00:00.000Z",
       to: "2026-10-15T22:00:00.000Z",
-      durationMinutes: 90,
+      gameOptionId,
     });
 
     const slotTimes = slots.map((s) => s.startAt);

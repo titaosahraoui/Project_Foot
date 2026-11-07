@@ -77,8 +77,8 @@ async function createPitch(token: string): Promise<string> {
       lat: 36.75,
       lng: 3.05,
       surface: "ARTIFICIAL_TURF",
-      format: "SEVEN_A_SIDE",
-      hourlyRate: { amountMinor: 400000, currency: "DZD" },
+      // The required first option is one no test below reuses.
+      gameOptions: [{ format: "ELEVEN_A_SIDE", durationMinutes: 180, price: { amountMinor: 900000, currency: "DZD" } }],
     });
   expect(res.status).toBe(201);
   return res.body.id as string;
@@ -107,7 +107,9 @@ describe("Game Options lifecycle (integration - 2.1)", () => {
 
     const listed = await request(app).get(optionsUrl(pitchId)).set(authHeader(ownerToken));
     expect(listed.status).toBe(200);
-    expect(listed.body.map((o: { id: string }) => o.id)).toEqual([created.body.id]);
+    const ids = listed.body.map((o: { id: string }) => o.id);
+    expect(ids).toHaveLength(2); // the first option given at creation, then this one
+    expect(ids).toContain(created.body.id);
   });
 
   it("allows the same Format at another Duration, and another Format at the same Duration", async () => {
@@ -194,7 +196,7 @@ describe("Game Options lifecycle (integration - 2.1)", () => {
     expect(reactivated.body.isActive).toBe(true);
 
     // History is kept: both rows still exist.
-    expect(await prisma.gameOption.count({ where: { pitchId } })).toBe(2);
+    expect(await prisma.gameOption.count({ where: { pitchId } })).toBe(3); // first at creation, plus these two
   });
 
   it("never hard-deletes an option", async () => {

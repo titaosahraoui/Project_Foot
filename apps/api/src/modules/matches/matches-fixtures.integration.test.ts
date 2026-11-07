@@ -146,8 +146,6 @@ describe("matches fixtures API (integration - M09-T01)", () => {
         name: `Stade Baraki Arena ${runId}`,
         ownerId: pitchOwnerId,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 450000,
         currency: "DZD",
         address: "Baraki District, Algiers",
         city: "Algiers",

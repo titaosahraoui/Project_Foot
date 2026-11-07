@@ -136,8 +136,6 @@ describe("rating history persistence and constraints (integration - M12-T02)", {
         city: "Algiers",
         address: "Hydra, Algiers",
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         lat: 36.75,
         lng: 3.05,

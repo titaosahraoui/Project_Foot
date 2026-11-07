@@ -96,8 +96,6 @@ describe("bookings confirmation & lifecycle (integration - M08-T06)", () => {
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         isActive: true,
       },
