@@ -49,9 +49,8 @@ export function OwnerNavigation() {
         className="hidden md:flex flex-col w-64 border-r border-white/10 bg-surface-container-lowest py-6 px-4 fixed h-full z-30"
       >
         <div className="flex items-center gap-3 px-3 mb-8">
-          <div className="w-10 h-10 rounded-full bg-surface-container border border-outline/40 flex items-center justify-center font-headline text-lg font-bold text-brand shadow-[0_0_12px_rgba(195,244,0,0.25)]">
-            FC
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing for next/image to optimise */}
+          <img src="/logo-mark.svg" alt="FootConnect" width={40} height={40} className="w-10 h-10" />
           <div>
             <h1 className="font-headline text-xl font-bold tracking-tight text-brand leading-none m-0">
               PITCH OWNER HUB
