@@ -24,6 +24,9 @@ import {
   teamReliabilitySchema,
   teamReliabilitySummarySchema,
   ownerActionsResponseSchema,
+  viewerActionQueueResponseSchema,
+  type ViewerActionQueueItem,
+  type ViewerActionQueueResponse,
 } from "./booking";
 
 describe("booking shared contracts (Milestone 08)", () => {
@@ -144,6 +147,67 @@ describe("booking shared contracts (Milestone 08)", () => {
       expect(query.status).toBe("PENDING_OWNER_CONFIRMATION");
       expect(query.page).toBe(2);
       expect(query.limit).toBe(10);
+    });
+
+    it("parses valid date range within 31 days", () => {
+      const from = "2026-11-01T00:00:00.000Z";
+      const to = "2026-11-15T00:00:00.000Z";
+      const query = listBookingsQuerySchema.parse({
+        role: "owner",
+        from,
+        to,
+      });
+      expect(query.from).toBe(from);
+      expect(query.to).toBe(to);
+    });
+
+    it("allows exact 31-day query range", () => {
+      const from = "2026-08-01T00:00:00.000Z";
+      const to = new Date(new Date(from).getTime() + 31 * 24 * 60 * 60 * 1000).toISOString();
+      const query = listBookingsQuerySchema.parse({
+        role: "owner",
+        from,
+        to,
+      });
+      expect(query.from).toBe(from);
+      expect(query.to).toBe(to);
+    });
+
+    it("rejects date range exceeding 31 days", () => {
+      const from = "2026-08-01T00:00:00.000Z";
+      const to = new Date(new Date(from).getTime() + 31 * 24 * 60 * 60 * 1000 + 1000).toISOString();
+      expect(() =>
+        listBookingsQuerySchema.parse({
+          role: "owner",
+          from,
+          to,
+        }),
+      ).toThrow("Query range cannot exceed 31 days");
+    });
+
+    it("rejects when to is before from", () => {
+      expect(() =>
+        listBookingsQuerySchema.parse({
+          from: "2026-11-15T00:00:00.000Z",
+          to: "2026-11-01T00:00:00.000Z",
+        }),
+      ).toThrow("End time must be after or equal to start time");
+    });
+
+    it("rejects when only from is provided", () => {
+      expect(() =>
+        listBookingsQuerySchema.parse({
+          from: "2026-11-01T00:00:00.000Z",
+        }),
+      ).toThrow("Both from and to must be provided for date range filter");
+    });
+
+    it("rejects when only to is provided", () => {
+      expect(() =>
+        listBookingsQuerySchema.parse({
+          to: "2026-11-01T00:00:00.000Z",
+        }),
+      ).toThrow("Both from and to must be provided for date range filter");
     });
   });
 
@@ -550,6 +614,55 @@ describe("booking shared contracts (Milestone 08)", () => {
         expect(parsed.pendingBookings[0]!.pitchName).toBe("Camp Nou Astroturf");
         expect(parsed.scoreSubmissionsDue[0]!.submittedRoles).toContain("HOME_CAPTAIN");
         expect(parsed.activeDisputes[0]!.disputeType).toBe("BOOKING_OUTCOME");
+      });
+    });
+
+    describe("Viewer action queue schemas (M10-T06 & Spec 3.1)", () => {
+      it("validates viewer action queue with owner confirmation and score items", () => {
+        const item1: ViewerActionQueueItem = {
+          id: `owner_confirmation_${validUUIDs.bookingId}`,
+          bookingId: validUUIDs.bookingId,
+          type: "OWNER_CONFIRMATION",
+          title: "Booking Request: Pitch 1",
+          description: "Team A vs Team B",
+          pitchId: validUUIDs.pitchId,
+          pitchName: "Pitch 1",
+          challengerTeamId: validUUIDs.challengerTeamId,
+          challengerTeamName: "Team A",
+          opponentTeamId: validUUIDs.opponentTeamId,
+          opponentTeamName: "Team B",
+          deadline: endAt,
+          canAct: true,
+          createdAt: startAt,
+        };
+
+        const item2: ViewerActionQueueItem = {
+          id: `owner_score_${validUUIDs.bookingId}`,
+          bookingId: validUUIDs.bookingId,
+          matchId: validUUIDs.challengeId,
+          type: "OWNER_SCORE",
+          title: "Submit Match Score: Pitch 1",
+          description: "Team A vs Team B",
+          pitchId: validUUIDs.pitchId,
+          pitchName: "Pitch 1",
+          deadline: endAt,
+          canAct: true,
+          createdAt: startAt,
+        };
+
+        const queue: ViewerActionQueueResponse = viewerActionQueueResponseSchema.parse({
+          items: [item1, item2],
+          ownerConfirmationsPending: [item1],
+          ownerReportsPending: [],
+          ownerScoresPending: [item2],
+          captainReviewsPending: [],
+        });
+
+        expect(queue.items).toHaveLength(2);
+        expect(queue.ownerConfirmationsPending).toHaveLength(1);
+        expect(queue.ownerConfirmationsPending![0]!.type).toBe("OWNER_CONFIRMATION");
+        expect(queue.ownerScoresPending).toHaveLength(1);
+        expect(queue.ownerScoresPending![0]!.type).toBe("OWNER_SCORE");
       });
     });
   });
