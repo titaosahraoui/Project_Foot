@@ -14,7 +14,7 @@ export function PitchOwnersPage() {
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Pitch Owners</h1>
-          <p className="text-sm text-[#c4c9ac] mt-1">
+          <p className="text-sm text-on-surface-variant mt-1">
             Everyone who runs pitches on FootConnect. If an owner loses their password, issue a new
             temporary one.
           </p>

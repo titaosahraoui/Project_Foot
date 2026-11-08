@@ -19,7 +19,7 @@ describe("Owner Dashboard & Today API (integration - Spec 3.1 / Issue #26)", { t
   let owner1Id: string;
   let owner1Token: string;
   let owner2Id: string;
-  let _owner2Token: string;
+  let owner2Token: string;
   let captainId: string;
   let captainToken: string;
   let opponentCaptainId: string;
@@ -92,7 +92,7 @@ describe("Owner Dashboard & Today API (integration - Spec 3.1 / Issue #26)", { t
     owner1Id = uOwner1.id;
     owner1Token = signAccessToken({ userId: owner1Id, roles: ["PITCH_OWNER"] });
     owner2Id = uOwner2.id;
-    _owner2Token = signAccessToken({ userId: owner2Id, roles: ["PITCH_OWNER"] });
+    owner2Token = signAccessToken({ userId: owner2Id, roles: ["PITCH_OWNER"] });
     captainId = uCap.id;
     captainToken = signAccessToken({ userId: captainId, roles: ["PLAYER"] });
     opponentCaptainId = uOppCap.id;
@@ -588,6 +588,63 @@ describe("Owner Dashboard & Today API (integration - Spec 3.1 / Issue #26)", { t
       expect(queueRes.status).toBe(200);
       const item = queueRes.body.items.find((i: any) => i.bookingId === expiredBookingId);
       expect(item).toBeUndefined();
+
+      const detail = await request(app)
+        .get(`/api/v1/bookings/${expiredBookingId}`)
+        .set(authHeader(owner1Token));
+      expect(detail.body.viewerPermissions).toMatchObject({ canConfirm: false, canDecline: false });
+    });
+
+    it("pending outcome reports and owner score submissions still appear for the owner", async () => {
+      // Ended one hour ago: inside both the outcome reporting and score submission windows
+      const endAt = new Date(Date.now() - 3600 * 1000);
+      const startAt = new Date(endAt.getTime() - 3600 * 1000);
+      const playedBookingId = await makeBooking(owner1Pitch2Id, startAt, endAt, "CONFIRMED");
+      const match = await prisma.match.create({
+        data: {
+          bookingId: playedBookingId,
+          homeTeamId: challengerTeamId,
+          awayTeamId: opponentTeamId,
+          homeCaptainId: captainId,
+          awayCaptainId: opponentCaptainId,
+          pitchOwnerId: owner1Id,
+          startAt,
+          endAt,
+          format: "FIVE_A_SIDE",
+          status: "AWAITING_RESULTS",
+        },
+      });
+
+      const res = await request(app)
+        .get("/api/v1/bookings/action-queue")
+        .set(authHeader(owner1Token));
+
+      expect(res.status).toBe(200);
+      const report = res.body.ownerReportsPending.find(
+        (i: any) => i.bookingId === playedBookingId,
+      );
+      expect(report).toMatchObject({ type: "OWNER_REPORT", canAct: true });
+      expect(report.deadline).toBe(new Date(endAt.getTime() + 24 * 3600 * 1000).toISOString());
+
+      const score = res.body.ownerScoresPending.find((i: any) => i.matchId === match.id);
+      expect(score).toMatchObject({ type: "OWNER_SCORE", bookingId: playedBookingId });
+      expect(score.deadline).toBe(new Date(endAt.getTime() + 48 * 3600 * 1000).toISOString());
+
+      // The detail view's flags agree: the game ended, so score yes, cancel no
+      const detail = await request(app)
+        .get(`/api/v1/bookings/${playedBookingId}`)
+        .set(authHeader(owner1Token));
+      expect(detail.body.viewerPermissions).toMatchObject({
+        canCancel: false,
+        canSubmitScore: true,
+        canMarkPayment: true,
+      });
+
+      // Another owner sees neither
+      const otherRes = await request(app)
+        .get("/api/v1/bookings/action-queue")
+        .set(authHeader(owner2Token));
+      expect(otherRes.body.items.some((i: any) => i.bookingId === playedBookingId)).toBe(false);
     });
 
     it("Captains calling action-queue do NOT see owner confirmation items", async () => {

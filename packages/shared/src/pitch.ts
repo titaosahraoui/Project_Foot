@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { bookingSchema, type BookingDto } from "./booking";
+import { bookingSchema, QUERY_RANGE_MAX_DAYS, type BookingDto } from "./booking";
 import { createGameOptionSchema, gameOptionSchema } from "./game-option";
 import {
   matchFormatSchema,
@@ -179,11 +179,10 @@ export const availableSlotQuerySchema = z
     (data) => {
       const fromDate = new Date(data.from).getTime();
       const toDate = new Date(data.to).getTime();
-      const maxRangeMs = 31 * 24 * 60 * 60 * 1000;
-      return toDate - fromDate <= maxRangeMs;
+      return toDate - fromDate <= QUERY_RANGE_MAX_DAYS * 24 * 60 * 60 * 1000;
     },
     {
-      message: "Query range cannot exceed 31 days",
+      message: `Query range cannot exceed ${QUERY_RANGE_MAX_DAYS} days`,
       path: ["to"],
     },
   );

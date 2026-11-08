@@ -128,7 +128,7 @@ export function NewPitchForm() {
 
   if (authLoading) {
     return (
-      <div className="flex items-center justify-center p-12 text-[#c4c9ac]" aria-busy="true">
+      <div className="flex items-center justify-center p-12 text-on-surface-variant" aria-busy="true">
         <span>Loading session...</span>
       </div>
     );
@@ -140,12 +140,12 @@ export function NewPitchForm() {
         <h1 className="text-xl font-headline font-bold uppercase tracking-wider text-white mb-2">
           Sign In Required
         </h1>
-        <p className="text-xs text-[#c4c9ac] mb-6">
+        <p className="text-xs text-on-surface-variant mb-6">
           You must be logged in as a Pitch Owner to create a Pitch.
         </p>
         <Link
           href="/login"
-          className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#c3f400] px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-[#161e00] hover:bg-[#abd600] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-brand px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-on-brand hover:bg-brand-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           Sign In
         </Link>
@@ -159,7 +159,7 @@ export function NewPitchForm() {
         <h1 className="text-2xl font-headline font-bold uppercase tracking-wider text-white">
           Add New Pitch
         </h1>
-        <p className="text-xs text-[#c4c9ac] mt-1">
+        <p className="text-xs text-on-surface-variant mt-1">
           Create a Pitch profile, configure booking rules (Buffer and Lead Time), and set your initial Game Options.
         </p>
       </div>
@@ -176,13 +176,13 @@ export function NewPitchForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         {/* Section 1: Pitch Details */}
-        <div className="rounded-xl border border-white/10 bg-[#111412] p-5 space-y-4">
+        <div className="rounded-xl border border-white/10 bg-surface p-5 space-y-4">
           <h2 className="text-sm font-headline font-bold uppercase tracking-wider text-white border-b border-white/10 pb-2">
             1. Pitch Details
           </h2>
 
           <div>
-            <label htmlFor="pitch-name-input" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+            <label htmlFor="pitch-name-input" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
               Pitch Name *
             </label>
             <input
@@ -192,12 +192,12 @@ export function NewPitchForm() {
               placeholder="e.g. Stade El Biar (Algiers)"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           </div>
 
           <div>
-            <label htmlFor="pitch-desc-input" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+            <label htmlFor="pitch-desc-input" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
               Description
             </label>
             <textarea
@@ -206,13 +206,13 @@ export function NewPitchForm() {
               placeholder="Turf quality, floodlights, changeover notes..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="pitch-address-input" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-address-input" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Address *
               </label>
               <input
@@ -222,12 +222,12 @@ export function NewPitchForm() {
                 placeholder="e.g. Route de Chéraga"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
 
             <div>
-              <label htmlFor="pitch-city-input" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-city-input" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 City *
               </label>
               <input
@@ -237,14 +237,14 @@ export function NewPitchForm() {
                 placeholder="e.g. Algiers"
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="pitch-lat-input" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-lat-input" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Latitude *
               </label>
               <input
@@ -254,12 +254,12 @@ export function NewPitchForm() {
                 required
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
 
             <div>
-              <label htmlFor="pitch-lng-input" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-lng-input" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Longitude *
               </label>
               <input
@@ -269,19 +269,19 @@ export function NewPitchForm() {
                 required
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
 
             <div>
-              <label htmlFor="pitch-surface-select" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-surface-select" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Surface *
               </label>
               <select
                 id="pitch-surface-select"
                 value={surface}
                 onChange={(e) => setSurface(e.target.value as PitchSurface)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <option value="ARTIFICIAL_TURF">Artificial Turf</option>
                 <option value="NATURAL_GRASS">Natural Grass</option>
@@ -292,7 +292,7 @@ export function NewPitchForm() {
           </div>
 
           <div>
-            <span className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-2">
+            <span className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-2">
               Amenities
             </span>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Pitch amenities selection">
@@ -305,10 +305,10 @@ export function NewPitchForm() {
                     role="checkbox"
                     aria-checked={isSelected}
                     onClick={() => toggleAmenity(amenity)}
-                    className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-headline font-semibold uppercase tracking-wider border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] flex items-center justify-center ${
+                    className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-headline font-semibold uppercase tracking-wider border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand flex items-center justify-center ${
                       isSelected
-                        ? "bg-[#c3f400] text-[#161e00] border-[#c3f400]"
-                        : "bg-white/5 text-[#c4c9ac] border-white/10 hover:border-white/20"
+                        ? "bg-brand text-on-brand border-brand"
+                        : "bg-white/5 text-on-surface-variant border-white/10 hover:border-white/20"
                     }`}
                   >
                     <span aria-hidden="true" className="mr-1.5">{isSelected ? "✓" : "+"}</span>
@@ -321,7 +321,7 @@ export function NewPitchForm() {
         </div>
 
         {/* Section 2: Booking Settings (Buffer & Lead Time) */}
-        <div className="rounded-xl border border-white/10 bg-[#111412] p-5 space-y-4">
+        <div className="rounded-xl border border-white/10 bg-surface p-5 space-y-4">
           <h2 className="text-sm font-headline font-bold uppercase tracking-wider text-white border-b border-white/10 pb-2">
             2. Booking Settings (Buffer & Lead Time)
           </h2>
@@ -329,16 +329,16 @@ export function NewPitchForm() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="new-pitch-buffer" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac]">
+                <label htmlFor="new-pitch-buffer" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                   Changeover Buffer *
                 </label>
-                <span className="text-[10px] font-mono text-[#8e9379]">Default: 0 min</span>
+                <span className="text-[10px] font-mono text-outline">Default: 0 min</span>
               </div>
               <select
                 id="new-pitch-buffer"
                 value={bufferMinutes}
                 onChange={(e) => setBufferMinutes(Number(e.target.value))}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-4 py-2.5 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-4 py-2.5 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {BUFFER_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -346,23 +346,23 @@ export function NewPitchForm() {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-[#8e9379] mt-1">
+              <p className="text-[11px] text-outline mt-1">
                 Turnaround gap reserved after each Booking before next kickoff.
               </p>
             </div>
 
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor="new-pitch-lead-time" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac]">
+                <label htmlFor="new-pitch-lead-time" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                   Booking Lead Time *
                 </label>
-                <span className="text-[10px] font-mono text-[#8e9379]">Default: 120 min</span>
+                <span className="text-[10px] font-mono text-outline">Default: 120 min</span>
               </div>
               <select
                 id="new-pitch-lead-time"
                 value={leadTimeMinutes}
                 onChange={(e) => setLeadTimeMinutes(Number(e.target.value))}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-4 py-2.5 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-4 py-2.5 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {LEAD_TIME_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
@@ -370,7 +370,7 @@ export function NewPitchForm() {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-[#8e9379] mt-1">
+              <p className="text-[11px] text-outline mt-1">
                 Advance notice before kickoff to confirm requests.
               </p>
             </div>
@@ -378,13 +378,13 @@ export function NewPitchForm() {
         </div>
 
         {/* Section 3: Initial Game Options */}
-        <div className="rounded-xl border border-white/10 bg-[#111412] p-5 space-y-4">
+        <div className="rounded-xl border border-white/10 bg-surface p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-white/10 pb-2">
             <div>
               <h2 className="text-sm font-headline font-bold uppercase tracking-wider text-white">
                 3. Game Options
               </h2>
-              <p className="text-xs text-[#c4c9ac] mt-0.5">
+              <p className="text-xs text-on-surface-variant mt-0.5">
                 Each Pitch needs at least one Game Option to be visible to Players. You can add multiple options now or later.
               </p>
             </div>
@@ -392,7 +392,7 @@ export function NewPitchForm() {
             <button
               type="button"
               onClick={handleAddOption}
-              className="min-h-[44px] rounded-lg border border-[#c3f400]/30 bg-[#c3f400]/10 px-3 py-1.5 text-xs font-headline font-bold uppercase tracking-wider text-[#c3f400] hover:bg-[#c3f400]/20 transition-colors"
+              className="min-h-[44px] rounded-lg border border-brand/30 bg-brand/10 px-3 py-1.5 text-xs font-headline font-bold uppercase tracking-wider text-brand hover:bg-brand/20 transition-colors"
             >
               + Add Option
             </button>
@@ -421,14 +421,14 @@ export function NewPitchForm() {
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                   <div>
-                    <label htmlFor={`opt-fmt-${opt.id}`} className="block text-[11px] font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+                    <label htmlFor={`opt-fmt-${opt.id}`} className="block text-[11px] font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                       Format *
                     </label>
                     <select
                       id={`opt-fmt-${opt.id}`}
                       value={opt.format}
                       onChange={(e) => handleOptionChange(opt.id, "format", e.target.value as MatchFormat)}
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       <option value="FIVE_A_SIDE">5-a-side (5v5)</option>
                       <option value="SEVEN_A_SIDE">7-a-side (7v7)</option>
@@ -437,14 +437,14 @@ export function NewPitchForm() {
                   </div>
 
                   <div>
-                    <label htmlFor={`opt-dur-${opt.id}`} className="block text-[11px] font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+                    <label htmlFor={`opt-dur-${opt.id}`} className="block text-[11px] font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                       Duration *
                     </label>
                     <select
                       id={`opt-dur-${opt.id}`}
                       value={opt.durationMinutes}
                       onChange={(e) => handleOptionChange(opt.id, "durationMinutes", Number(e.target.value))}
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     >
                       {[30, 60, 90, 120, 150, 180].map((m) => (
                         <option key={m} value={m}>
@@ -455,7 +455,7 @@ export function NewPitchForm() {
                   </div>
 
                   <div>
-                    <label htmlFor={`opt-price-${opt.id}`} className="block text-[11px] font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+                    <label htmlFor={`opt-price-${opt.id}`} className="block text-[11px] font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                       Price (DZD) *
                     </label>
                     <input
@@ -467,7 +467,7 @@ export function NewPitchForm() {
                       placeholder="4000"
                       value={opt.priceDzd}
                       onChange={(e) => handleOptionChange(opt.id, "priceDzd", e.target.value)}
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     />
                   </div>
                 </div>
@@ -479,7 +479,7 @@ export function NewPitchForm() {
         <button
           type="submit"
           disabled={loading}
-          className="min-h-[44px] w-full rounded-lg bg-[#c3f400] py-3 text-xs font-headline font-bold uppercase tracking-wider text-[#161e00] shadow hover:bg-[#abd600] transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
+          className="min-h-[44px] w-full rounded-lg bg-brand py-3 text-xs font-headline font-bold uppercase tracking-wider text-on-brand shadow hover:bg-brand-press transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white flex items-center justify-center"
         >
           {loading ? "Creating Pitch..." : "Create Pitch"}
         </button>

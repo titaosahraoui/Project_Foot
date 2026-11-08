@@ -56,6 +56,8 @@ export interface ListBookingsFilter {
   challengeId?: string;
   teamId?: string;
   userId?: string;
+  /** Pitches the viewer owns, from the pitches service. */
+  ownedPitchIds?: string[];
   from?: Date;
   to?: Date;
   skip?: number;
@@ -93,9 +95,10 @@ export type BookingWithRelations = Prisma.BookingGetPayload<{
 export function isUserRelatedToBooking(
   booking: BookingWithRelations,
   userId: string,
+  viewerOwnsPitch: boolean,
 ): boolean {
   if (booking.organizerUserId === userId) return true;
-  if (booking.pitch?.ownerId === userId) return true;
+  if (viewerOwnsPitch) return true;
   if (
     booking.challengerTeam?.members?.some(
       (m) => m.userId === userId && m.status === "ACTIVE",
@@ -294,7 +297,7 @@ export async function findBookings(
   if (filter.role === "organizer") {
     conditions.push({ organizerUserId: filter.userId });
   } else if (filter.role === "owner") {
-    conditions.push({ pitch: { ownerId: filter.userId } });
+    conditions.push({ pitchId: { in: filter.ownedPitchIds ?? [] } });
   } else if (filter.role === "captain") {
     conditions.push({
       OR: [
@@ -326,7 +329,7 @@ export async function findBookings(
     // Default: any booking where viewer is owner, organizer, or active team member
     conditions.push({
       OR: [
-        { pitch: { ownerId: filter.userId } },
+        { pitchId: { in: filter.ownedPitchIds ?? [] } },
         { organizerUserId: filter.userId },
         {
           challengerTeam: {
@@ -712,12 +715,12 @@ export function findTeamReliabilitiesByTeamIds(
 }
 
 export function findPendingOwnerReportBookings(
-  ownerId: string,
+  pitchIds: string[],
   db: RepositoryContext = prisma,
 ) {
   return db.booking.findMany({
     where: {
-      pitch: { ownerId },
+      pitchId: { in: pitchIds },
       status: { in: ["CONFIRMED", "CANCELLED_BY_OWNER", "CANCELLED_BY_TEAM"] },
       outcomeReport: null,
     },
@@ -774,12 +777,12 @@ export function findOpenDisputes(
 }
 
 export function findPendingOwnerBookings(
-  ownerId: string,
+  pitchIds: string[],
   db: RepositoryContext = prisma,
 ) {
   return db.booking.findMany({
     where: {
-      pitch: { ownerId },
+      pitchId: { in: pitchIds },
       status: "PENDING_OWNER_CONFIRMATION",
     },
     include: {
@@ -796,7 +799,7 @@ export function findPendingOwnerBookings(
 }
 
 export function findOpenDisputesForOwner(
-  ownerId: string,
+  pitchIds: string[],
   db: RepositoryContext = prisma,
 ) {
   return db.bookingOutcomeDispute.findMany({
@@ -804,7 +807,7 @@ export function findOpenDisputesForOwner(
       status: "OPEN",
       teamOutcome: {
         booking: {
-          pitch: { ownerId },
+          pitchId: { in: pitchIds },
         },
       },
     },

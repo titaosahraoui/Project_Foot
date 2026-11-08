@@ -85,7 +85,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
         <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white">
           Pitch Information & Location
         </h2>
-        <p className="text-xs text-[#c4c9ac] mt-1">
+        <p className="text-xs text-on-surface-variant mt-1">
           Update the public description, surface, coordinates, and details of this Pitch.
         </p>
       </div>
@@ -94,7 +94,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-[#00fd93]/30 bg-[#00fd93]/10 p-4 text-xs font-semibold text-[#00fd93]"
+          className="rounded-xl border border-success/30 bg-success/10 p-4 text-xs font-semibold text-success"
         >
           ✓ {successMessage}
         </div>
@@ -111,14 +111,14 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
       )}
 
       <form onSubmit={handleSubmit} className="space-y-5">
-        <div className="rounded-xl border border-white/10 bg-[#111412] p-5 space-y-4">
+        <div className="rounded-xl border border-white/10 bg-surface p-5 space-y-4">
           {/* Active status toggle */}
           <div className="flex items-center justify-between pb-4 border-b border-white/10">
             <div>
               <span className="text-sm font-headline font-bold uppercase tracking-wide text-white block">
                 Pitch Status
               </span>
-              <p className="text-xs text-[#c4c9ac] mt-0.5">
+              <p className="text-xs text-on-surface-variant mt-0.5">
                 When inactive, this pitch is closed and hidden from all players regardless of Game Options.
               </p>
             </div>
@@ -129,7 +129,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
                 onChange={(e) => setIsActive(e.target.checked)}
                 className="sr-only peer"
               />
-              <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#c3f400]"></div>
+              <div className="w-11 h-6 bg-white/10 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-brand"></div>
               <span className="ml-3 text-xs font-mono font-bold text-white">
                 {isActive ? "ACTIVE" : "INACTIVE"}
               </span>
@@ -137,7 +137,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
           </div>
 
           <div>
-            <label htmlFor="pitch-edit-name" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+            <label htmlFor="pitch-edit-name" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
               Pitch Name *
             </label>
             <input
@@ -146,12 +146,12 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           </div>
 
           <div>
-            <label htmlFor="pitch-edit-description" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+            <label htmlFor="pitch-edit-description" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
               Description
             </label>
             <textarea
@@ -160,13 +160,13 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Turf details, lighting, facilities..."
-              className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             />
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="pitch-edit-address" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-edit-address" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Address *
               </label>
               <input
@@ -175,12 +175,12 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
                 required
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
 
             <div>
-              <label htmlFor="pitch-edit-city" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-edit-city" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 City *
               </label>
               <input
@@ -189,14 +189,14 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
                 required
                 value={city}
                 onChange={(e) => setCity(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="pitch-edit-lat" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-edit-lat" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Latitude *
               </label>
               <input
@@ -206,12 +206,12 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
                 required
                 value={lat}
                 onChange={(e) => setLat(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
 
             <div>
-              <label htmlFor="pitch-edit-lng" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-edit-lng" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Longitude *
               </label>
               <input
@@ -221,19 +221,19 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
                 required
                 value={lng}
                 onChange={(e) => setLng(e.target.value)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
 
             <div>
-              <label htmlFor="pitch-edit-surface" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="pitch-edit-surface" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Surface *
               </label>
               <select
                 id="pitch-edit-surface"
                 value={surface}
                 onChange={(e) => setSurface(e.target.value as PitchSurface)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-4 py-2.5 text-sm text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <option value="ARTIFICIAL_TURF">Artificial Turf</option>
                 <option value="NATURAL_GRASS">Natural Grass</option>
@@ -244,7 +244,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
           </div>
 
           <div>
-            <span className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-2">
+            <span className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-2">
               Amenities
             </span>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Pitch amenities selection">
@@ -257,10 +257,10 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
                     role="checkbox"
                     aria-checked={isSelected}
                     onClick={() => toggleAmenity(amenity)}
-                    className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-headline font-semibold uppercase tracking-wider border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] flex items-center justify-center ${
+                    className={`min-h-[44px] rounded-lg px-3.5 py-2 text-xs font-headline font-semibold uppercase tracking-wider border transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand flex items-center justify-center ${
                       isSelected
-                        ? "bg-[#c3f400] text-[#161e00] border-[#c3f400]"
-                        : "bg-white/5 text-[#c4c9ac] border-white/10 hover:border-white/20"
+                        ? "bg-brand text-on-brand border-brand"
+                        : "bg-white/5 text-on-surface-variant border-white/10 hover:border-white/20"
                     }`}
                   >
                     <span aria-hidden="true" className="mr-1.5">{isSelected ? "✓" : "+"}</span>
@@ -276,7 +276,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
           <button
             type="submit"
             disabled={updateMutation.isPending}
-            className="min-h-[44px] rounded-lg bg-[#c3f400] px-6 py-2.5 text-xs font-headline font-bold uppercase tracking-wider text-[#161e00] shadow hover:bg-[#abd600] transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] rounded-lg bg-brand px-6 py-2.5 text-xs font-headline font-bold uppercase tracking-wider text-on-brand shadow hover:bg-brand-press transition-all disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             {updateMutation.isPending ? "Saving Changes..." : "Save Pitch Details"}
           </button>

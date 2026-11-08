@@ -69,9 +69,9 @@ export function ChangePasswordForm() {
   const mustChange = user?.mustChangePassword === true;
 
   return (
-    <div className="w-full max-w-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#111412] p-6 shadow-xl">
+    <div className="w-full max-w-sm rounded-xl border border-zinc-200 dark:border-zinc-800 bg-surface p-6 shadow-xl">
       <h1 className="text-2xl font-bold tracking-tight text-white">Choose a new password</h1>
-      <p className="mt-2 text-xs text-[#c4c9ac]">
+      <p className="mt-2 text-xs text-on-surface-variant">
         {mustChange
           ? "Your account was opened with a temporary password. Choose your own password to continue."
           : "Change the password for your account."}
@@ -79,7 +79,7 @@ export function ChangePasswordForm() {
 
       <form onSubmit={onSubmit} className="mt-6 flex flex-col gap-4" noValidate>
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="current-password" className="text-xs font-semibold text-[#c4c9ac]">
+          <label htmlFor="current-password" className="text-xs font-semibold text-on-surface-variant">
             Current password
           </label>
           <input
@@ -95,7 +95,7 @@ export function ChangePasswordForm() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="new-password" className="text-xs font-semibold text-[#c4c9ac]">
+          <label htmlFor="new-password" className="text-xs font-semibold text-on-surface-variant">
             New password
           </label>
           <input
@@ -108,11 +108,11 @@ export function ChangePasswordForm() {
             required
             className={inputClassName}
           />
-          <span className="text-[11px] text-[#c4c9ac]">At least {PASSWORD_MIN_LENGTH} characters.</span>
+          <span className="text-[11px] text-on-surface-variant">At least {PASSWORD_MIN_LENGTH} characters.</span>
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="confirm-password" className="text-xs font-semibold text-[#c4c9ac]">
+          <label htmlFor="confirm-password" className="text-xs font-semibold text-on-surface-variant">
             Confirm new password
           </label>
           <input
@@ -149,7 +149,7 @@ export function ChangePasswordForm() {
       <button
         type="button"
         onClick={signOut}
-        className="mt-4 min-h-[44px] w-full rounded-lg px-4 py-2 text-xs font-semibold text-[#c4c9ac] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+        className="mt-4 min-h-[44px] w-full rounded-lg px-4 py-2 text-xs font-semibold text-on-surface-variant hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
       >
         Sign out
       </button>

@@ -51,7 +51,6 @@ export default function AdminDisputesPage() {
   } = useQuery<AdminDisputeItem[]>({
     queryKey: ["admin-disputes", statusFilter],
     queryFn: () => api.getAdminBookingOutcomeDisputes(statusFilter),
-    refetchInterval: 15000,
   });
 
   const selectedDispute = disputes?.find((d) => d.id === selectedDisputeId) ?? disputes?.[0];
@@ -110,19 +109,19 @@ export default function AdminDisputesPage() {
             <div className="flex items-center gap-2 mb-1">
               <Link
                 href="/"
-                className="font-mono text-xs text-[#8e9379] hover:text-[#c3f400] transition-colors"
+                className="font-mono text-xs text-outline hover:text-brand transition-colors"
               >
                 ← Back to Today
               </Link>
-              <span className="text-[#8e9379]">/</span>
-              <span className="font-mono text-xs text-[#c3f400] uppercase tracking-wider">
+              <span className="text-outline">/</span>
+              <span className="font-mono text-xs text-brand uppercase tracking-wider">
                 Admin Center
               </span>
             </div>
             <h1 className="font-headline text-3xl font-black text-white tracking-tight">
               BOOKING OUTCOME DISPUTE QUEUE
             </h1>
-            <p className="text-xs text-[#c4c9ac] font-mono mt-1">
+            <p className="text-xs text-on-surface-variant font-mono mt-1">
               Objective outcome review & reliability adjudication panel
             </p>
           </div>
@@ -130,35 +129,35 @@ export default function AdminDisputesPage() {
           {/* Navigation & Filter */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <div className="flex items-center gap-2">
-              <span className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
+              <span className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-brand text-black text-xs font-mono font-bold shadow-md shadow-brand/20">
                 Booking Outcome Disputes
               </span>
               <Link
                 href="/admin/match-disputes"
-                className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-white/10 text-xs font-mono text-on-surface-variant hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 Match Result Disputes
               </Link>
             </div>
 
             {/* Filter Toggle */}
-            <div className="flex items-center bg-[#151916] border border-white/10 rounded-lg p-1">
+            <div className="flex items-center bg-surface-panel border border-white/10 rounded-lg p-1">
             <button
               onClick={() => setStatusFilter("OPEN")}
-              className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 statusFilter === "OPEN"
-                  ? "bg-[#c3f400] text-black"
-                  : "text-[#c4c9ac] hover:text-white"
+                  ? "bg-brand text-black"
+                  : "text-on-surface-variant hover:text-white"
               }`}
             >
               OPEN ONLY
             </button>
             <button
               onClick={() => setStatusFilter(undefined)}
-              className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                 statusFilter === undefined
-                  ? "bg-[#c3f400] text-black"
-                  : "text-[#c4c9ac] hover:text-white"
+                  ? "bg-brand text-black"
+                  : "text-on-surface-variant hover:text-white"
               }`}
             >
               ALL DISPUTES
@@ -168,36 +167,36 @@ export default function AdminDisputesPage() {
       </div>
 
         {/* Global Explanatory Banner: Explicit Effect on Reliability */}
-        <div className="bg-[#151916] border border-white/10 rounded-xl p-5 space-y-3">
+        <div className="bg-surface-panel border border-white/10 rounded-xl p-5 space-y-3">
           <div className="flex items-center justify-between">
-            <span className="font-mono text-xs font-bold text-[#c3f400] uppercase tracking-wider">
+            <span className="font-mono text-xs font-bold text-brand uppercase tracking-wider">
               ⚖️ Adjudication Standard: Explicit Effect on Reliability
             </span>
-            <span className="font-mono text-[11px] text-[#8e9379]">
+            <span className="font-mono text-[11px] text-outline">
               Recomputes affected team reliability projection atomically
             </span>
           </div>
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3 font-mono text-xs">
-            <div className="p-3 rounded-lg bg-black/40 border border-[#00fd93]/20">
-              <span className="text-[#00fd93] font-bold block mb-1">COMPLETED</span>
-              <span className="text-[#c4c9ac] block">+4 quarter-points</span>
-              <span className="text-[10px] text-[#8e9379]">100% full match credit</span>
+            <div className="p-3 rounded-lg bg-black/40 border border-success/20">
+              <span className="text-success font-bold block mb-1">COMPLETED</span>
+              <span className="text-on-surface-variant block">+4 quarter-points</span>
+              <span className="text-[10px] text-outline">100% full match credit</span>
             </div>
-            <div className="p-3 rounded-lg bg-black/40 border border-[#ffb200]/20">
-              <span className="text-[#ffb200] font-bold block mb-1">LATE CANCELLATION</span>
-              <span className="text-[#c4c9ac] block">+1 quarter-point</span>
-              <span className="text-[10px] text-[#8e9379]">25% partial match credit</span>
+            <div className="p-3 rounded-lg bg-black/40 border border-warning/20">
+              <span className="text-warning font-bold block mb-1">LATE CANCELLATION</span>
+              <span className="text-on-surface-variant block">+1 quarter-point</span>
+              <span className="text-[10px] text-outline">25% partial match credit</span>
             </div>
-            <div className="p-3 rounded-lg bg-black/40 border border-[#ff5449]/20">
-              <span className="text-[#ff5449] font-bold block mb-1">NO SHOW</span>
-              <span className="text-[#c4c9ac] block">0 quarter-points</span>
-              <span className="text-[10px] text-[#8e9379]">0% match credit (severe drop)</span>
+            <div className="p-3 rounded-lg bg-black/40 border border-alert/20">
+              <span className="text-alert font-bold block mb-1">NO SHOW</span>
+              <span className="text-on-surface-variant block">0 quarter-points</span>
+              <span className="text-[10px] text-outline">0% match credit (severe drop)</span>
             </div>
             <div className="p-3 rounded-lg bg-black/40 border border-white/10">
               <span className="text-white font-bold block mb-1">OWNER CANCELLATION</span>
-              <span className="text-[#c4c9ac] block">Excluded Neutral</span>
-              <span className="text-[10px] text-[#8e9379]">Not counted in reliability</span>
+              <span className="text-on-surface-variant block">Excluded Neutral</span>
+              <span className="text-[10px] text-outline">Not counted in reliability</span>
             </div>
           </div>
         </div>
@@ -207,23 +206,23 @@ export default function AdminDisputesPage() {
           {/* Dispute List (5 cols) */}
           <div className="lg:col-span-5 space-y-3">
             <div className="flex items-center justify-between pb-1">
-              <span className="font-mono text-xs text-[#8e9379] uppercase">
+              <span className="font-mono text-xs text-outline uppercase">
                 Active Cases ({disputes?.length ?? 0})
               </span>
               {isRefetching && (
-                <span className="font-mono text-[10px] text-[#c3f400]">Updating…</span>
+                <span className="font-mono text-[10px] text-brand">Updating…</span>
               )}
             </div>
 
             {isLoading ? (
-              <div className="p-8 text-center bg-[#111412] rounded-xl border border-white/5 font-mono text-xs text-[#8e9379]">
+              <div className="p-8 text-center bg-surface rounded-xl border border-white/5 font-mono text-xs text-outline">
                 Loading disputes…
               </div>
             ) : !disputes || disputes.length === 0 ? (
-              <div className="p-8 text-center bg-[#111412] rounded-xl border border-white/5 space-y-2">
+              <div className="p-8 text-center bg-surface rounded-xl border border-white/5 space-y-2">
                 <span className="text-2xl">🎉</span>
                 <p className="font-headline font-bold text-white text-sm">Dispute Queue Clear</p>
-                <p className="text-xs text-[#8e9379] font-mono">
+                <p className="text-xs text-outline font-mono">
                   There are no {statusFilter === "OPEN" ? "open" : ""} booking outcome disputes.
                 </p>
               </div>
@@ -243,19 +242,19 @@ export default function AdminDisputesPage() {
                       }}
                       className={`p-4 rounded-xl border cursor-pointer transition-all ${
                         isSelected
-                          ? "bg-[#1d201e] border-[#c3f400] shadow-[0_0_15px_rgba(195,244,0,0.15)]"
-                          : "bg-[#111412] border-white/5 hover:border-white/20"
+                          ? "bg-surface-container border-brand shadow-[0_0_15px_rgba(195,244,0,0.15)]"
+                          : "bg-surface border-white/5 hover:border-white/20"
                       }`}
                     >
                       <div className="flex items-center justify-between mb-2">
-                        <span className="font-mono text-[11px] text-[#8e9379]">
+                        <span className="font-mono text-[11px] text-outline">
                           Case #{dispute.id.slice(0, 8)}
                         </span>
                         <span
                           className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded uppercase ${
                             isDisputeOpen
-                              ? "bg-[#ff5449]/10 text-[#ffb4ab] border border-[#ff5449]/30"
-                              : "bg-[#00fd93]/10 text-[#00fd93] border border-[#00fd93]/30"
+                              ? "bg-alert/10 text-error border border-alert/30"
+                              : "bg-success/10 text-success border border-success/30"
                           }`}
                         >
                           {dispute.status}
@@ -267,14 +266,14 @@ export default function AdminDisputesPage() {
                           <span className="font-headline font-bold text-white text-sm">
                             {dispute.teamOutcome?.team?.name ?? "Team Outcome"}
                           </span>
-                          <span className="font-mono text-xs text-[#c3f400]">
+                          <span className="font-mono text-xs text-brand">
                             {dispute.teamOutcome?.type}
                           </span>
                         </div>
-                        <p className="text-xs text-[#c4c9ac] line-clamp-2 italic">
+                        <p className="text-xs text-on-surface-variant line-clamp-2 italic">
                           &quot;{dispute.reason}&quot;
                         </p>
-                        <span className="font-mono text-[10px] text-[#8e9379] block pt-1">
+                        <span className="font-mono text-[10px] text-outline block pt-1">
                           Disputed: {formatAlgiersDateTime(dispute.createdAt)}
                         </span>
                       </div>
@@ -288,11 +287,11 @@ export default function AdminDisputesPage() {
           {/* Adjudication Detail Panel (7 cols) */}
           <div className="lg:col-span-7">
             {selectedDispute ? (
-              <div className="bg-[#111412] border border-white/10 rounded-2xl p-6 space-y-6">
+              <div className="bg-surface border border-white/10 rounded-2xl p-6 space-y-6">
                 {/* Panel Header */}
                 <div className="flex items-start justify-between border-b border-white/10 pb-4">
                   <div>
-                    <span className="font-mono text-xs text-[#8e9379] uppercase block mb-0.5">
+                    <span className="font-mono text-xs text-outline uppercase block mb-0.5">
                       Case Inspection
                     </span>
                     <h2 className="font-headline text-2xl font-bold text-white">
@@ -302,8 +301,8 @@ export default function AdminDisputesPage() {
                   <span
                     className={`font-mono text-xs font-bold px-2.5 py-1 rounded uppercase ${
                       selectedDispute.status === "OPEN"
-                        ? "bg-[#ff5449]/10 text-[#ffb4ab] border border-[#ff5449]/30"
-                        : "bg-[#00fd93]/10 text-[#00fd93] border border-[#00fd93]/30"
+                        ? "bg-alert/10 text-error border border-alert/30"
+                        : "bg-success/10 text-success border border-success/30"
                     }`}
                   >
                     STATUS: {selectedDispute.status}
@@ -311,31 +310,31 @@ export default function AdminDisputesPage() {
                 </div>
 
                 {/* Original Report Box */}
-                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-2">
+                <div className="p-4 rounded-xl bg-surface-panel border border-white/10 space-y-2">
                   <div className="flex items-center justify-between text-xs border-b border-white/5 pb-1.5">
-                    <span className="font-mono font-bold text-[#c3f400] uppercase">
+                    <span className="font-mono font-bold text-brand uppercase">
                       1. ORIGINAL OWNER REPORT
                     </span>
-                    <span className="font-mono text-[#8e9379]">
+                    <span className="font-mono text-outline">
                       Reported: {formatAlgiersDateTime(selectedDispute.teamOutcome?.outcomeReport?.reportedAt ?? new Date())}
                     </span>
                   </div>
                   <div className="space-y-1 text-xs">
                     <div className="flex items-center justify-between">
-                      <span className="text-[#c4c9ac]">Owner Reported Outcome:</span>
+                      <span className="text-on-surface-variant">Owner Reported Outcome:</span>
                       <span className="font-mono text-white font-bold">
                         {selectedDispute.teamOutcome?.type}
                       </span>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-[#c4c9ac]">Response Deadline:</span>
-                      <span className="font-mono text-[#c4c9ac]">
+                      <span className="text-on-surface-variant">Response Deadline:</span>
+                      <span className="font-mono text-on-surface-variant">
                         {formatAlgiersDateTime(selectedDispute.teamOutcome?.responseDeadline ?? new Date())}
                       </span>
                     </div>
                     {selectedDispute.teamOutcome?.outcomeReport?.notes && (
                       <div className="bg-black/30 p-2 rounded mt-1">
-                        <span className="text-[10px] font-mono text-[#8e9379] block">Owner Notes:</span>
+                        <span className="text-[10px] font-mono text-outline block">Owner Notes:</span>
                         <p className="text-white italic">
                           &quot;{selectedDispute.teamOutcome.outcomeReport.notes}&quot;
                         </p>
@@ -345,38 +344,38 @@ export default function AdminDisputesPage() {
                 </div>
 
                 {/* Captain Dispute Box */}
-                <div className="p-4 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/30 space-y-2">
-                  <div className="flex items-center justify-between text-xs border-b border-[#ff5449]/20 pb-1.5">
-                    <span className="font-mono font-bold text-[#ffb4ab] uppercase">
+                <div className="p-4 rounded-xl bg-alert/10 border border-alert/30 space-y-2">
+                  <div className="flex items-center justify-between text-xs border-b border-alert/20 pb-1.5">
+                    <span className="font-mono font-bold text-error uppercase">
                       2. CAPTAIN DISPUTE EVIDENCE
                     </span>
-                    <span className="font-mono text-[#ffb4ab]">
+                    <span className="font-mono text-error">
                       Submitted: {formatAlgiersDateTime(selectedDispute.createdAt)}
                     </span>
                   </div>
                   <div>
-                    <span className="text-[10px] font-mono text-[#ffb4ab] block uppercase">
+                    <span className="text-[10px] font-mono text-error block uppercase">
                       Captain Reason:
                     </span>
-                    <p className="text-xs text-white bg-black/40 p-2.5 rounded border border-[#ff5449]/20 mt-1 leading-relaxed">
+                    <p className="text-xs text-white bg-black/40 p-2.5 rounded border border-alert/20 mt-1 leading-relaxed">
                       &quot;{selectedDispute.reason}&quot;
                     </p>
                   </div>
                 </div>
 
                 {/* Affected Team Reliability Counts */}
-                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-3">
+                <div className="p-4 rounded-xl bg-surface-panel border border-white/10 space-y-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-mono font-bold text-[#c4c9ac] uppercase">
+                    <span className="font-mono font-bold text-on-surface-variant uppercase">
                       3. TEAM RELIABILITY STATS & COUNTS
                     </span>
                     <span
                       className={`font-mono text-xs font-bold px-2 py-0.5 rounded border ${
                         teamReliability?.label === "RELIABLE"
-                          ? "bg-[#00fd93]/10 border-[#00fd93]/30 text-[#00fd93]"
+                          ? "bg-success/10 border-success/30 text-success"
                           : teamReliability?.label === "AT_RISK"
-                            ? "bg-[#ff5449]/10 border-[#ff5449]/30 text-[#ff5449]"
-                            : "bg-[#c3f400]/10 border-[#c3f400]/30 text-[#c3f400]"
+                            ? "bg-alert/10 border-alert/30 text-alert"
+                            : "bg-brand/10 border-brand/30 text-brand"
                       }`}
                     >
                       {teamReliability?.label ?? "NEW"}{" "}
@@ -386,32 +385,32 @@ export default function AdminDisputesPage() {
 
                   <div className="grid grid-cols-5 gap-2 text-center font-mono text-xs">
                     <div className="p-2 rounded bg-black/40 border border-white/5">
-                      <span className="text-[10px] text-[#8e9379] block">COMPLETED</span>
+                      <span className="text-[10px] text-outline block">COMPLETED</span>
                       <span className="text-white font-bold text-sm">
                         {teamReliability?.completed ?? 0}
                       </span>
                     </div>
                     <div className="p-2 rounded bg-black/40 border border-white/5">
-                      <span className="text-[10px] text-[#8e9379] block">LATE CANCEL</span>
-                      <span className="text-[#ffb200] font-bold text-sm">
+                      <span className="text-[10px] text-outline block">LATE CANCEL</span>
+                      <span className="text-warning font-bold text-sm">
                         {teamReliability?.lateCancellations ?? 0}
                       </span>
                     </div>
                     <div className="p-2 rounded bg-black/40 border border-white/5">
-                      <span className="text-[10px] text-[#8e9379] block">NO SHOW</span>
-                      <span className="text-[#ff5449] font-bold text-sm">
+                      <span className="text-[10px] text-outline block">NO SHOW</span>
+                      <span className="text-alert font-bold text-sm">
                         {teamReliability?.noShows ?? 0}
                       </span>
                     </div>
                     <div className="p-2 rounded bg-black/40 border border-white/5">
-                      <span className="text-[10px] text-[#8e9379] block">RESOLVED</span>
+                      <span className="text-[10px] text-outline block">RESOLVED</span>
                       <span className="text-white font-bold text-sm">
                         {teamReliability?.resolvedCount ?? 0}
                       </span>
                     </div>
                     <div className="p-2 rounded bg-black/40 border border-white/5">
-                      <span className="text-[10px] text-[#8e9379] block">QPTS</span>
-                      <span className="text-[#c3f400] font-bold text-sm">
+                      <span className="text-[10px] text-outline block">QPTS</span>
+                      <span className="text-brand font-bold text-sm">
                         {teamReliability?.earnedQuarterPoints ?? 0}
                       </span>
                     </div>
@@ -420,12 +419,12 @@ export default function AdminDisputesPage() {
 
                 {/* Resolution Audit or Resolution Form */}
                 {selectedDispute.status === "RESOLVED" ? (
-                  <div className="p-5 rounded-xl bg-[#00fd93]/10 border border-[#00fd93]/30 space-y-2">
+                  <div className="p-5 rounded-xl bg-success/10 border border-success/30 space-y-2">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="font-mono text-[#00fd93] font-bold uppercase">
+                      <span className="font-mono text-success font-bold uppercase">
                         ADJUDICATION RESOLVED
                       </span>
-                      <span className="font-mono text-[11px] text-[#c4c9ac]">
+                      <span className="font-mono text-[11px] text-on-surface-variant">
                         {selectedDispute.resolvedAt ? formatAlgiersDateTime(selectedDispute.resolvedAt) : ""}
                       </span>
                     </div>
@@ -433,8 +432,8 @@ export default function AdminDisputesPage() {
                       Outcome Decided: {selectedDispute.resolutionOutcome ?? "RESOLVED"}
                     </p>
                     <div className="bg-black/40 p-2.5 rounded border border-white/10 text-xs">
-                      <span className="text-[10px] font-mono text-[#8e9379] block">Resolution Reason:</span>
-                      <p className="text-[#c4c9ac] italic">&quot;{selectedDispute.resolutionNotes}&quot;</p>
+                      <span className="text-[10px] font-mono text-outline block">Resolution Reason:</span>
+                      <p className="text-on-surface-variant italic">&quot;{selectedDispute.resolutionNotes}&quot;</p>
                     </div>
                   </div>
                 ) : (
@@ -444,33 +443,33 @@ export default function AdminDisputesPage() {
                       <span className="font-headline font-bold text-white text-base block">
                         Admin Resolution Decision
                       </span>
-                      <p className="text-xs text-[#8e9379] mt-0.5">
+                      <p className="text-xs text-outline mt-0.5">
                         Select final outcome and document factual justification. Recomputes team reliability atomically.
                       </p>
                     </div>
 
                     {resolveError && (
-                      <div className="p-3 rounded-lg bg-[#ff5449]/10 border border-[#ff5449]/40 text-[#ffb4ab] text-xs">
+                      <div className="p-3 rounded-lg bg-alert/10 border border-alert/40 text-error text-xs">
                         <span className="font-bold block mb-0.5">Adjudication Error</span>
                         {resolveError}
                       </div>
                     )}
 
                     {resolveSuccess && (
-                      <div className="p-3 rounded-lg bg-[#00fd93]/10 border border-[#00fd93]/40 text-[#00fd93] text-xs">
+                      <div className="p-3 rounded-lg bg-success/10 border border-success/40 text-success text-xs">
                         {resolveSuccess}
                       </div>
                     )}
 
                     {/* Outcome Choice */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-mono text-[#c4c9ac] uppercase">
+                      <label className="block text-xs font-mono text-on-surface-variant uppercase">
                         Final Adjudicated Outcome:
                       </label>
                       <select
                         value={selectedOutcome}
                         onChange={(e) => setSelectedOutcome(e.target.value as BookingTeamOutcomeType)}
-                        className="min-h-[44px] w-full bg-[#151916] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#c3f400]"
+                        className="min-h-[44px] w-full bg-surface-panel border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-brand"
                       >
                         <option value="COMPLETED">COMPLETED (+4 quarter-points, 100%)</option>
                         <option value="LATE_CANCELLATION">LATE_CANCELLATION (+1 quarter-point, 25%)</option>
@@ -483,7 +482,7 @@ export default function AdminDisputesPage() {
 
                     {/* Resolution Reason (Preserved on Error) */}
                     <div className="space-y-1.5">
-                      <label className="block text-xs font-mono text-[#c4c9ac] uppercase">
+                      <label className="block text-xs font-mono text-on-surface-variant uppercase">
                         Resolution Reason (1-500 characters, required):
                       </label>
                       <textarea
@@ -492,7 +491,7 @@ export default function AdminDisputesPage() {
                         maxLength={500}
                         rows={3}
                         placeholder="State clear rationale for outcome resolution, evidence reviewed, referee statements..."
-                        className="w-full bg-[#151916] border border-white/10 rounded-lg p-3 text-xs text-white placeholder-[#8e9379] focus:outline-none focus:border-[#c3f400]"
+                        className="w-full bg-surface-panel border border-white/10 rounded-lg p-3 text-xs text-white placeholder-outline focus:outline-none focus:border-brand"
                       />
                     </div>
 
@@ -500,7 +499,7 @@ export default function AdminDisputesPage() {
                       <button
                         type="submit"
                         disabled={isSubmitting || !resolutionReason.trim()}
-                        className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[#c3f400] hover:bg-[#b0dc00] text-black font-headline font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 shadow-[0_0_15px_rgba(195,244,0,0.2)] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        className="min-h-[44px] px-6 py-2.5 rounded-lg bg-brand hover:bg-brand-press text-black font-headline font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 shadow-[0_0_15px_rgba(195,244,0,0.2)] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         {isSubmitting ? "Resolving..." : "Adjudicate & Finalize Outcome"}
                       </button>
@@ -509,7 +508,7 @@ export default function AdminDisputesPage() {
                 )}
               </div>
             ) : (
-              <div className="p-12 text-center bg-[#111412] rounded-2xl border border-white/5 font-mono text-xs text-[#8e9379]">
+              <div className="p-12 text-center bg-surface rounded-2xl border border-white/5 font-mono text-xs text-outline">
                 Select a dispute case from the left queue to review and adjudicate.
               </div>
             )}

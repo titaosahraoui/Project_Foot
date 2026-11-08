@@ -29,7 +29,7 @@ export function TeamReliabilityBadge({
 
   if (isLoading && !summary) {
     return (
-      <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-[#8e9379] ${className}`}>
+      <span className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-mono bg-white/5 text-outline ${className}`}>
         ...
       </span>
     );
@@ -38,11 +38,11 @@ export function TeamReliabilityBadge({
   const label = summary?.label ?? "NEW";
   const percentage = summary?.percentage;
 
-  let colorClasses = "bg-[#c3f400]/10 border-[#c3f400]/30 text-[#c3f400]";
+  let colorClasses = "bg-brand/10 border-brand/30 text-brand";
   if (label === "RELIABLE") {
-    colorClasses = "bg-[#00fd93]/10 border-[#00fd93]/30 text-[#00fd93]";
+    colorClasses = "bg-success/10 border-success/30 text-success";
   } else if (label === "AT_RISK") {
-    colorClasses = "bg-[#ff5449]/10 border-[#ff5449]/30 text-[#ff5449]";
+    colorClasses = "bg-alert/10 border-alert/30 text-alert";
   }
 
   const tooltip = summary

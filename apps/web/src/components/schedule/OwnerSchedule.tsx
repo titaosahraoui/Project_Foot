@@ -39,7 +39,6 @@ export function OwnerSchedule() {
   } = useQuery<Pitch[]>({
     queryKey: ["owner-pitches"],
     queryFn: () => api.getMyPitches(),
-    refetchInterval: 30000,
   });
 
   // Effective pitch ID
@@ -66,7 +65,6 @@ export function OwnerSchedule() {
     queryKey: ["pitch", selectedPitchId],
     queryFn: () => api.getPitch(selectedPitchId!),
     enabled: !!selectedPitchId,
-    refetchInterval: 30000,
   });
 
   // 3. Compute week boundaries in Africa/Algiers timezone
@@ -94,7 +92,6 @@ export function OwnerSchedule() {
         pageSize: 100,
       }),
     enabled: !!selectedPitchId,
-    refetchInterval: 20000,
   });
 
   // 5. Build week schedule structure
@@ -111,8 +108,8 @@ export function OwnerSchedule() {
   if (pitchesLoading) {
     return (
       <div className="py-24 flex flex-col items-center justify-center text-center">
-        <div className="w-8 h-8 border-2 border-[#c3f400] border-t-transparent rounded-full animate-spin mb-4" />
-        <span className="text-xs text-[#8e9379] font-mono">
+        <div className="w-8 h-8 border-2 border-brand border-t-transparent rounded-full animate-spin mb-4" />
+        <span className="text-xs text-outline font-mono">
           Loading pitches and schedule in Algiers time.
         </span>
       </div>
@@ -122,18 +119,18 @@ export function OwnerSchedule() {
   // 7. Error state loading pitches
   if (pitchesError) {
     return (
-      <div className="py-12 border border-[#ff5449]/20 rounded-xl bg-[#ff5449]/5 flex flex-col items-center justify-center text-center p-6">
+      <div className="py-12 border border-alert/20 rounded-xl bg-alert/5 flex flex-col items-center justify-center text-center p-6">
         <span className="text-3xl mb-2">⚠️</span>
-        <h4 className="font-headline text-lg font-bold text-[#ffb4ab]">
+        <h4 className="font-headline text-lg font-bold text-error">
           FAILED TO LOAD PITCHES
         </h4>
-        <p className="text-xs text-[#c4c9ac] max-w-md mt-1 mb-4">
+        <p className="text-xs text-on-surface-variant max-w-md mt-1 mb-4">
           {pitchesError instanceof Error ? pitchesError.message : "Unable to load pitches."}
         </p>
         <button
           type="button"
           onClick={() => void refetchPitches()}
-          className="px-4 py-2 bg-[#272b29] hover:bg-[#343a37] text-white rounded-lg text-xs font-headline font-bold uppercase transition-all"
+          className="px-4 py-2 bg-surface-container-high hover:bg-surface-hover text-white rounded-lg text-xs font-headline font-bold uppercase transition-all"
         >
           Retry
         </button>
@@ -144,15 +141,15 @@ export function OwnerSchedule() {
   // 8. Empty state: Owner has no pitches
   if (!pitches || pitches.length === 0) {
     return (
-      <div className="py-16 border border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center text-center p-8 bg-[#111412]/50">
+      <div className="py-16 border border-dashed border-white/10 rounded-2xl flex flex-col items-center justify-center text-center p-8 bg-surface/50">
         <span className="text-4xl mb-3">🏟️</span>
         <h3 className="font-headline text-2xl font-bold text-white">NO PITCHES FOUND</h3>
-        <p className="text-sm text-[#c4c9ac] max-w-md mt-2 mb-6">
+        <p className="text-sm text-on-surface-variant max-w-md mt-2 mb-6">
           You need at least one Pitch with Operating Hours to view and manage its weekly schedule.
         </p>
         <Link
           href="/pitches/new"
-          className="min-h-[44px] inline-flex items-center gap-2 font-headline text-xs font-bold uppercase tracking-wider bg-[#c3f400] text-[#161e00] px-6 py-2.5 rounded-lg shadow-[0_0_15px_rgba(195,244,0,0.3)] hover:bg-[#abd600] transition-all"
+          className="min-h-[44px] inline-flex items-center gap-2 font-headline text-xs font-bold uppercase tracking-wider bg-brand text-on-brand px-6 py-2.5 rounded-lg shadow-[0_0_15px_rgba(195,244,0,0.3)] hover:bg-brand-press transition-all"
         >
           <span>＋</span>
           <span>Create First Pitch</span>
@@ -167,16 +164,16 @@ export function OwnerSchedule() {
       <div className="flex flex-col gap-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-xs font-mono font-bold text-[#c3f400] uppercase tracking-wider">
+            <span className="text-xs font-mono font-bold text-brand uppercase tracking-wider">
               PITCHES
             </span>
-            <span className="text-xs text-[#8e9379]">Select a Pitch to view week schedule</span>
+            <span className="text-xs text-outline">Select a Pitch to view week schedule</span>
           </div>
 
           {selectedPitchId && (
             <Link
               href={`/pitches/${selectedPitchId}`}
-              className="text-xs text-[#c4c9ac] hover:text-white flex items-center gap-1 font-mono transition-colors"
+              className="text-xs text-on-surface-variant hover:text-white flex items-center gap-1 font-mono transition-colors"
             >
               <span>Pitch Settings</span>
               <span className="text-xs">↗</span>
@@ -194,15 +191,15 @@ export function OwnerSchedule() {
                 onClick={() => handleSelectPitch(pitch.id)}
                 className={`flex items-center gap-2.5 px-4 py-2.5 rounded-xl border text-xs font-headline font-bold transition-all shrink-0 ${
                   isSelected
-                    ? "bg-[#c3f400] text-[#161e00] border-[#c3f400] shadow-[0_0_15px_rgba(195,244,0,0.25)]"
-                    : "bg-[#141815] text-[#c4c9ac] border-white/5 hover:border-white/20 hover:text-white"
+                    ? "bg-brand text-on-brand border-brand shadow-[0_0_15px_rgba(195,244,0,0.25)]"
+                    : "bg-surface-tile text-on-surface-variant border-white/5 hover:border-white/20 hover:text-white"
                 }`}
               >
                 <span>🏟️</span>
                 <span className="tracking-wide">{pitch.name}</span>
                 <span
                   className={`text-[10px] font-mono px-2 py-0.5 rounded-md ${
-                    isSelected ? "bg-[#161e00]/15 text-[#161e00]" : "bg-white/5 text-[#8e9379]"
+                    isSelected ? "bg-on-brand/15 text-on-brand" : "bg-white/5 text-outline"
                   }`}
                 >
                   {getSurfaceLabel(pitch.surface)}
@@ -214,15 +211,15 @@ export function OwnerSchedule() {
       </div>
 
       {/* Week Navigator & Metrics Control Bar */}
-      <div className="rounded-2xl border border-white/5 bg-[#141815] p-4 md:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className="rounded-2xl border border-white/5 bg-surface-tile p-4 md:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         {/* Left: Week Controls */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 bg-[#1d201e] p-1 rounded-xl border border-white/5">
+          <div className="flex items-center gap-1 bg-surface-container p-1 rounded-xl border border-white/5">
             <button
               type="button"
               onClick={() => setWeekOffset((prev) => prev - 1)}
               aria-label="Previous week"
-              className="px-3 py-1.5 rounded-lg text-xs font-headline font-bold text-[#c4c9ac] hover:text-white hover:bg-white/5 transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-headline font-bold text-on-surface-variant hover:text-white hover:bg-white/5 transition-all"
             >
               ← Prev
             </button>
@@ -230,7 +227,7 @@ export function OwnerSchedule() {
               type="button"
               onClick={() => setWeekOffset(0)}
               disabled={weekOffset === 0}
-              className="px-3 py-1.5 rounded-lg text-xs font-headline font-bold text-[#c4c9ac] hover:text-white hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-headline font-bold text-on-surface-variant hover:text-white hover:bg-white/5 disabled:opacity-40 disabled:hover:bg-transparent transition-all"
             >
               This Week
             </button>
@@ -238,7 +235,7 @@ export function OwnerSchedule() {
               type="button"
               onClick={() => setWeekOffset((prev) => prev + 1)}
               aria-label="Next week"
-              className="px-3 py-1.5 rounded-lg text-xs font-headline font-bold text-[#c4c9ac] hover:text-white hover:bg-white/5 transition-all"
+              className="px-3 py-1.5 rounded-lg text-xs font-headline font-bold text-on-surface-variant hover:text-white hover:bg-white/5 transition-all"
             >
               Next →
             </button>
@@ -248,7 +245,7 @@ export function OwnerSchedule() {
             <span className="font-headline text-base font-bold text-white tracking-wide">
               {weekLabel}
             </span>
-            <span className="font-mono text-[10px] text-[#8e9379] px-2 py-0.5 rounded bg-white/5">
+            <span className="font-mono text-[10px] text-outline px-2 py-0.5 rounded bg-white/5">
               Africa/Algiers (UTC+1)
             </span>
           </div>
@@ -257,28 +254,28 @@ export function OwnerSchedule() {
         {/* Right: Week Totals & Legend */}
         <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
           <div className="flex items-center gap-1.5 bg-white/5 px-3 py-1.5 rounded-lg border border-white/5">
-            <span className="text-[#c4c9ac]">Total:</span>
+            <span className="text-on-surface-variant">Total:</span>
             <span className="font-bold text-white">{schedule.totals.totalBookings}</span>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-[#00fd93]/10 px-3 py-1.5 rounded-lg border border-[#00fd93]/20">
-            <span className="w-2 h-2 rounded-full bg-[#00fd93]" />
-            <span className="font-bold text-[#00fd93]">
+          <div className="flex items-center gap-1.5 bg-success/10 px-3 py-1.5 rounded-lg border border-success/20">
+            <span className="w-2 h-2 rounded-full bg-success" />
+            <span className="font-bold text-success">
               {schedule.totals.confirmedBookings} Confirmed
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-[#ffb200]/10 px-3 py-1.5 rounded-lg border border-[#ffb200]/20">
-            <span className="w-2 h-2 rounded-full bg-[#ffb200] animate-pulse" />
-            <span className="font-bold text-[#ffb200]">
+          <div className="flex items-center gap-1.5 bg-warning/10 px-3 py-1.5 rounded-lg border border-warning/20">
+            <span className="w-2 h-2 rounded-full bg-warning animate-pulse" />
+            <span className="font-bold text-warning">
               {schedule.totals.pendingBookings} Pending
             </span>
           </div>
 
           {schedule.totals.totalClosures > 0 && (
-            <div className="flex items-center gap-1.5 bg-[#ff5449]/10 px-3 py-1.5 rounded-lg border border-[#ff5449]/20">
-              <span className="text-[#ff5449]">🚫</span>
-              <span className="font-bold text-[#ffb4ab]">
+            <div className="flex items-center gap-1.5 bg-alert/10 px-3 py-1.5 rounded-lg border border-alert/20">
+              <span className="text-alert">🚫</span>
+              <span className="font-bold text-error">
                 {schedule.totals.totalClosures} Closures
               </span>
             </div>
@@ -288,7 +285,7 @@ export function OwnerSchedule() {
 
       {/* Detail or Booking Errors */}
       {bookingsError && (
-        <div className="rounded-xl border border-[#ff5449]/20 bg-[#ff5449]/5 p-4 text-xs text-[#ffb4ab] flex items-center justify-between">
+        <div className="rounded-xl border border-alert/20 bg-alert/5 p-4 text-xs text-error flex items-center justify-between">
           <span>
             Failed to load bookings:{" "}
             {bookingsError instanceof Error ? bookingsError.message : "Network error."}
@@ -296,7 +293,7 @@ export function OwnerSchedule() {
           <button
             type="button"
             onClick={() => void refetchBookings()}
-            className="px-3 py-1 bg-[#272b29] hover:bg-[#343a37] text-white rounded text-xs font-bold"
+            className="px-3 py-1 bg-surface-container-high hover:bg-surface-hover text-white rounded text-xs font-bold"
           >
             Retry
           </button>
@@ -343,8 +340,8 @@ function DayColumn({ day, isLoading, onSelectBooking }: DayColumnProps) {
     <div
       className={`rounded-2xl border flex flex-col min-h-[380px] p-3 transition-all ${
         day.isToday
-          ? "bg-[#141815] border-[#c3f400]/40 shadow-[0_0_20px_rgba(195,244,0,0.08)]"
-          : "bg-[#111412] border-white/5 hover:border-white/10"
+          ? "bg-surface-tile border-brand/40 shadow-[0_0_20px_rgba(195,244,0,0.08)]"
+          : "bg-surface border-white/5 hover:border-white/10"
       }`}
     >
       {/* Day Header */}
@@ -352,14 +349,14 @@ function DayColumn({ day, isLoading, onSelectBooking }: DayColumnProps) {
         <div className="flex items-center justify-between">
           <span
             className={`font-headline text-xs font-black uppercase tracking-wider ${
-              day.isToday ? "text-[#c3f400]" : "text-white"
+              day.isToday ? "text-brand" : "text-white"
             }`}
           >
             {day.dayLabel}
           </span>
 
           {day.isToday && (
-            <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#c3f400] text-[#161e00]">
+            <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-brand text-on-brand">
               TODAY
             </span>
           )}
@@ -369,15 +366,15 @@ function DayColumn({ day, isLoading, onSelectBooking }: DayColumnProps) {
           <span className="font-headline text-sm font-bold text-white tracking-tight">
             {day.dateLabel}
           </span>
-          <span className="font-mono text-[10px] text-[#8e9379]">
+          <span className="font-mono text-[10px] text-outline">
             {day.bookings.length} {day.bookings.length === 1 ? "booking" : "bookings"}
           </span>
         </div>
 
         {/* Operating Hours indicator */}
-        <div className="mt-1 flex items-center gap-1.5 text-[10px] font-mono text-[#8e9379]">
+        <div className="mt-1 flex items-center gap-1.5 text-[10px] font-mono text-outline">
           <span>⏰</span>
-          <span className={day.isOpen ? "text-[#c4c9ac]" : "text-[#8e9379]/70 italic"}>
+          <span className={day.isOpen ? "text-on-surface-variant" : "text-outline/70 italic"}>
             {day.operatingHoursLabel}
           </span>
         </div>
@@ -389,9 +386,9 @@ function DayColumn({ day, isLoading, onSelectBooking }: DayColumnProps) {
           {day.closures.map((closure) => (
             <div
               key={closure.id}
-              className="rounded-lg border border-[#ff5449]/30 bg-[#ff5449]/10 p-2 text-left"
+              className="rounded-lg border border-alert/30 bg-alert/10 p-2 text-left"
             >
-              <div className="flex items-center gap-1.5 font-headline text-[10px] font-bold text-[#ffb4ab]">
+              <div className="flex items-center gap-1.5 font-headline text-[10px] font-bold text-error">
                 <span>🚫</span>
                 <span>PITCH CLOSED</span>
               </div>
@@ -399,7 +396,7 @@ function DayColumn({ day, isLoading, onSelectBooking }: DayColumnProps) {
                 {closure.timeLabel}
               </div>
               {closure.reason && (
-                <p className="text-[10px] text-[#c4c9ac] mt-0.5 italic line-clamp-2">
+                <p className="text-[10px] text-on-surface-variant mt-0.5 italic line-clamp-2">
                   “{closure.reason}”
                 </p>
               )}
@@ -418,7 +415,7 @@ function DayColumn({ day, isLoading, onSelectBooking }: DayColumnProps) {
         ) : day.bookings.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center py-8 text-center">
             <span className="text-xl opacity-40">⚽</span>
-            <span className="text-[11px] font-mono text-[#8e9379]/60 mt-1 italic">
+            <span className="text-[11px] font-mono text-outline/60 mt-1 italic">
               No bookings
             </span>
           </div>
@@ -446,24 +443,24 @@ function BookingCard({ booking, onSelect }: BookingCardProps) {
   const isPending = booking.isPending;
 
   const borderClass = isPending
-    ? "border-[#ffb200]/40 hover:border-[#ffb200] bg-[#ffb200]/5 hover:bg-[#ffb200]/10 shadow-[0_0_10px_rgba(255,178,0,0.1)]"
-    : "border-[#00fd93]/30 hover:border-[#00fd93] bg-[#141815] hover:bg-[#1a201b]";
+    ? "border-warning/40 hover:border-warning bg-warning/5 hover:bg-warning/10 shadow-[0_0_10px_rgba(255,178,0,0.1)]"
+    : "border-success/30 hover:border-success bg-surface-tile hover:bg-surface-container";
 
   return (
     <button
       type="button"
       onClick={() => onSelect(booking)}
-      className={`w-full text-left rounded-xl border p-2.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${borderClass}`}
+      className={`w-full text-left rounded-xl border p-2.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${borderClass}`}
     >
       {/* Top: Status Badges */}
       <div className="flex items-center justify-between gap-1 mb-1.5 flex-wrap">
         {isPending ? (
-          <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#ffb200]/20 text-[#ffb200] border border-[#ffb200]/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#ffb200] animate-pulse" />
+          <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-warning/20 text-warning border border-warning/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-warning animate-pulse" />
             PENDING
           </span>
         ) : (
-          <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#00fd93]/20 text-[#00fd93] border border-[#00fd93]/30">
+          <span className="inline-flex items-center gap-1 font-mono text-[9px] font-bold px-1.5 py-0.5 rounded bg-success/20 text-success border border-success/30">
             CONFIRMED
           </span>
         )}
@@ -473,8 +470,8 @@ function BookingCard({ booking, onSelect }: BookingCardProps) {
           <span
             className={`font-mono text-[9px] px-1.5 py-0.2 rounded border ${
               paymentBadge.isPaid
-                ? "bg-[#00fd93]/10 text-[#00fd93] border-[#00fd93]/30 font-semibold"
-                : "bg-[#ffb200]/10 text-[#ffb200] border-[#ffb200]/30 font-semibold"
+                ? "bg-success/10 text-success border-success/30 font-semibold"
+                : "bg-warning/10 text-warning border-warning/30 font-semibold"
             }`}
           >
             {paymentBadge.label}
@@ -488,7 +485,7 @@ function BookingCard({ booking, onSelect }: BookingCardProps) {
           {booking.timeRangeLabel}
         </span>
         {booking.format && (
-          <span className="font-mono text-[10px] text-[#c3f400] font-semibold">
+          <span className="font-mono text-[10px] text-brand font-semibold">
             {getFormatBadge(booking.format)}
           </span>
         )}
@@ -499,14 +496,14 @@ function BookingCard({ booking, onSelect }: BookingCardProps) {
         <div className="font-headline text-xs font-bold text-white truncate">
           {booking.challengerTeamName}
         </div>
-        <div className="font-mono text-[10px] text-[#8e9379] truncate">
+        <div className="font-mono text-[10px] text-outline truncate">
           vs {booking.opponentTeamName}
         </div>
       </div>
 
       {/* Bottom: Price */}
       <div className="mt-2 pt-1.5 border-t border-white/5 flex items-center justify-between text-[10px] font-mono">
-        <span className="text-[#8e9379]">Fee</span>
+        <span className="text-outline">Fee</span>
         <span className="font-bold text-white">{formatDzd(booking.priceAmountMinor)}</span>
       </div>
     </button>

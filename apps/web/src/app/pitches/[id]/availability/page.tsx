@@ -16,7 +16,7 @@ export default function PitchAvailabilityRedirectPage({
   }, [id, router]);
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0A0F0A] text-[#c4c9ac] text-xs font-mono">
+    <div className="flex min-h-screen items-center justify-center bg-layer-0 text-on-surface-variant text-xs font-mono">
       <span>Redirecting to Operating Hours & Closures...</span>
     </div>
   );

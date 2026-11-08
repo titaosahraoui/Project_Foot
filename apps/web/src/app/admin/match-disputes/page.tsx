@@ -85,7 +85,6 @@ export default function AdminMatchDisputesPage() {
   } = useQuery<AdminMatchDisputeDetail[]>({
     queryKey: ["admin-match-disputes", statusFilter],
     queryFn: () => api.getAdminMatchResultDisputes(statusFilter),
-    refetchInterval: 15000,
   });
 
   const selectedDispute =
@@ -168,19 +167,19 @@ export default function AdminMatchDisputesPage() {
             <div className="flex items-center gap-2 mb-1">
               <Link
                 href="/"
-                className="font-mono text-xs text-[#8e9379] hover:text-[#c3f400] transition-colors"
+                className="font-mono text-xs text-outline hover:text-brand transition-colors"
               >
                 ← Back to Today
               </Link>
-              <span className="text-[#8e9379]">/</span>
-              <span className="font-mono text-xs text-[#c3f400] uppercase tracking-wider">
+              <span className="text-outline">/</span>
+              <span className="font-mono text-xs text-brand uppercase tracking-wider">
                 Admin Center
               </span>
             </div>
             <h1 className="font-headline text-3xl font-black text-white tracking-tight">
               MATCH RESULT DISPUTE QUEUE
             </h1>
-            <p className="text-xs text-[#c4c9ac] font-mono mt-1">
+            <p className="text-xs text-on-surface-variant font-mono mt-1">
               Three-party score consensus adjudication & administrative resolution panel
             </p>
           </div>
@@ -189,37 +188,37 @@ export default function AdminMatchDisputesPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/admin/disputes"
-              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-white/10 text-xs font-mono text-on-surface-variant hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               Booking Outcome Disputes
             </Link>
-            <span className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
+            <span className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-brand text-black text-xs font-mono font-bold shadow-md shadow-brand/20">
               Match Result Disputes
             </span>
           </div>
         </div>
 
         {/* Filter Toggle and Overview Strip */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-[#151916] border border-white/10 rounded-xl p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-surface-panel border border-white/10 rounded-xl p-4">
           <div className="flex items-center gap-3">
-            <span className="font-mono text-xs text-[#8e9379] uppercase">FILTER STATUS:</span>
+            <span className="font-mono text-xs text-outline uppercase">FILTER STATUS:</span>
             <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-1">
               <button
                 onClick={() => setStatusFilter("OPEN")}
-                className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   statusFilter === "OPEN"
-                    ? "bg-[#c3f400] text-black"
-                    : "text-[#c4c9ac] hover:text-white"
+                    ? "bg-brand text-black"
+                    : "text-on-surface-variant hover:text-white"
                 }`}
               >
                 OPEN ONLY
               </button>
               <button
                 onClick={() => setStatusFilter(undefined)}
-                className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
                   statusFilter === undefined
-                    ? "bg-[#c3f400] text-black"
-                    : "text-[#c4c9ac] hover:text-white"
+                    ? "bg-brand text-black"
+                    : "text-on-surface-variant hover:text-white"
                 }`}
               >
                 ALL DISPUTES
@@ -227,8 +226,8 @@ export default function AdminMatchDisputesPage() {
             </div>
           </div>
 
-          <div className="font-mono text-xs text-[#8e9379]">
-            {isRefetching && <span className="text-[#c3f400] mr-2">● Updating…</span>}
+          <div className="font-mono text-xs text-outline">
+            {isRefetching && <span className="text-brand mr-2">● Updating…</span>}
             Total Fixtures in Queue: <strong className="text-white">{disputes?.length ?? 0}</strong>
           </div>
         </div>
@@ -239,25 +238,25 @@ export default function AdminMatchDisputesPage() {
           <div className="lg:col-span-5 space-y-4">
             <h2 className="font-headline text-lg font-bold text-white flex items-center justify-between">
               <span>DISPUTED FIXTURES</span>
-              <span className="text-xs font-mono text-[#8e9379]">
+              <span className="text-xs font-mono text-outline">
                 {disputes?.filter((d) => d.status === "OPEN").length ?? 0} Pending
               </span>
             </h2>
 
             {isLoading && (
-              <div className="p-8 rounded-xl bg-[#151916] border border-white/10 text-center font-mono text-xs text-[#8e9379]">
-                <div className="w-6 h-6 border-2 border-[#c3f400] border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+              <div className="p-8 rounded-xl bg-surface-panel border border-white/10 text-center font-mono text-xs text-outline">
+                <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-2" />
                 Loading dispute records…
               </div>
             )}
 
             {!isLoading && (!disputes || disputes.length === 0) && (
-              <div className="p-8 rounded-xl bg-[#151916] border border-dashed border-white/10 text-center space-y-2">
+              <div className="p-8 rounded-xl bg-surface-panel border border-dashed border-white/10 text-center space-y-2">
                 <span className="text-3xl">✓</span>
                 <div className="font-headline text-base font-bold text-white">
                   NO MATCH DISPUTES IN QUEUE
                 </div>
-                <p className="text-xs text-[#8e9379] font-mono">
+                <p className="text-xs text-outline font-mono">
                   All match score consensus branches are verified or resolved.
                 </p>
               </div>
@@ -279,8 +278,8 @@ export default function AdminMatchDisputesPage() {
                     }}
                     className={`p-5 rounded-xl border cursor-pointer transition-all ${
                       isSelected
-                        ? "bg-[#1d221e] border-[#c3f400] shadow-lg shadow-[#c3f400]/5"
-                        : "bg-[#151916] border-white/10 hover:border-white/20"
+                        ? "bg-surface-container border-brand shadow-lg shadow-brand/5"
+                        : "bg-surface-panel border-white/10 hover:border-white/20"
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2 mb-2">
@@ -291,15 +290,15 @@ export default function AdminMatchDisputesPage() {
                       <span
                         className={`px-2 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
                           isOpen
-                            ? "bg-[#ff5449]/20 text-[#ff5449] border border-[#ff5449]/30"
-                            : "bg-[#00fd93]/20 text-[#00fd93] border border-[#00fd93]/30"
+                            ? "bg-alert/20 text-alert border border-alert/30"
+                            : "bg-success/20 text-success border border-success/30"
                         }`}
                       >
                         {dispute.status}
                       </span>
                     </div>
 
-                    <div className="font-mono text-xs text-[#8e9379] space-y-1 mb-3">
+                    <div className="font-mono text-xs text-outline space-y-1 mb-3">
                       <div>
                         🏟 {dispute.match?.booking?.pitch?.name ?? "Facility"} (
                         {dispute.match?.booking?.pitch?.city ?? "Algiers"})
@@ -307,18 +306,18 @@ export default function AdminMatchDisputesPage() {
                       <div>📅 {formatAlgiersDateTime(dispute.createdAt)}</div>
                       <div>
                         ⚖️ Disputed by:{" "}
-                        <strong className="text-[#c4c9ac]">
+                        <strong className="text-on-surface-variant">
                           {dispute.openedBy?.displayName ?? "Participant"}
                         </strong>
                       </div>
                     </div>
 
-                    <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-[#ffb4ab] truncate">
+                    <div className="p-2.5 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-error truncate">
                       &quot;{dispute.reason}&quot;
                     </div>
 
                     {dispute.status === "RESOLVED" && dispute.resolvedHomeScore !== null && (
-                      <div className="mt-2 text-right font-mono text-xs text-[#00fd93]">
+                      <div className="mt-2 text-right font-mono text-xs text-success">
                         Resolved: {dispute.resolvedHomeScore} - {dispute.resolvedAwayScore}{" "}
                         (ADMIN_RESOLVED)
                       </div>
@@ -331,16 +330,16 @@ export default function AdminMatchDisputesPage() {
           {/* Right Column: Adjudication Panel */}
           <div className="lg:col-span-7 space-y-6">
             {!selectedDispute ? (
-              <div className="p-12 rounded-xl bg-[#151916] border border-dashed border-white/10 text-center text-[#8e9379] font-mono text-xs">
+              <div className="p-12 rounded-xl bg-surface-panel border border-dashed border-white/10 text-center text-outline font-mono text-xs">
                 Select a disputed fixture from the list to review submissions and adjudicate.
               </div>
             ) : (
               <div className="space-y-6">
                 {/* Fixture Summary Card */}
-                <div className="bg-[#151916] border border-white/10 rounded-2xl p-6 space-y-4">
+                <div className="bg-surface-panel border border-white/10 rounded-2xl p-6 space-y-4">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-4">
                     <div>
-                      <span className="font-mono text-xs text-[#c3f400] uppercase tracking-wider block">
+                      <span className="font-mono text-xs text-brand uppercase tracking-wider block">
                         Dispute Ref #{selectedDispute.id.slice(0, 8)}
                       </span>
                       <h3 className="font-headline text-2xl font-black text-white mt-0.5">
@@ -353,8 +352,8 @@ export default function AdminMatchDisputesPage() {
                       <span
                         className={`px-3 py-1 rounded-full text-xs font-mono font-bold ${
                           selectedDispute.status === "OPEN"
-                            ? "bg-[#ff5449]/20 text-[#ff5449] border border-[#ff5449]/30"
-                            : "bg-[#00fd93]/20 text-[#00fd93] border border-[#00fd93]/30"
+                            ? "bg-alert/20 text-alert border border-alert/30"
+                            : "bg-success/20 text-success border border-success/30"
                         }`}
                       >
                         {selectedDispute.status}
@@ -365,31 +364,31 @@ export default function AdminMatchDisputesPage() {
                   {/* Match Details Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
                     <div className="p-3 rounded-lg bg-black/40 border border-white/5">
-                      <span className="text-[#8e9379] block mb-1">HOME TEAM</span>
+                      <span className="text-outline block mb-1">HOME TEAM</span>
                       <strong className="text-white block">
                         {selectedDispute.match?.homeTeam?.name}
                       </strong>
-                      <span className="text-[11px] text-[#8e9379]">
+                      <span className="text-[11px] text-outline">
                         Cap: {selectedDispute.match?.homeCaptain?.displayName}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-lg bg-black/40 border border-white/5">
-                      <span className="text-[#8e9379] block mb-1">AWAY TEAM</span>
+                      <span className="text-outline block mb-1">AWAY TEAM</span>
                       <strong className="text-white block">
                         {selectedDispute.match?.awayTeam?.name}
                       </strong>
-                      <span className="text-[11px] text-[#8e9379]">
+                      <span className="text-[11px] text-outline">
                         Cap: {selectedDispute.match?.awayCaptain?.displayName}
                       </span>
                     </div>
 
                     <div className="p-3 rounded-lg bg-black/40 border border-white/5">
-                      <span className="text-[#8e9379] block mb-1">PITCH</span>
+                      <span className="text-outline block mb-1">PITCH</span>
                       <strong className="text-white block truncate">
                         {selectedDispute.match?.booking?.pitch?.name ?? "Pitch"}
                       </strong>
-                      <span className="text-[11px] text-[#8e9379]">
+                      <span className="text-[11px] text-outline">
                         Owner: {selectedDispute.match?.pitchOwner?.displayName}
                       </span>
                     </div>
@@ -397,7 +396,7 @@ export default function AdminMatchDisputesPage() {
 
                   {/* Submissions Comparison Grid */}
                   <div className="space-y-2 pt-2">
-                    <span className="font-mono text-xs font-bold text-[#c3f400] uppercase tracking-wider block">
+                    <span className="font-mono text-xs font-bold text-brand uppercase tracking-wider block">
                       Recorded Score Submissions
                     </span>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -408,13 +407,13 @@ export default function AdminMatchDisputesPage() {
                             key={sub.id}
                             className="p-3 rounded-xl bg-black/40 border border-white/10 space-y-1"
                           >
-                            <span className="font-headline text-xs font-bold text-[#c4c9ac] block truncate">
+                            <span className="font-headline text-xs font-bold text-on-surface-variant block truncate">
                               {getRoleLabel(sub.role, selectedDispute.match)}
                             </span>
                             <div className="font-headline text-2xl font-black text-white">
                               {sub.homeScore} - {sub.awayScore}
                             </div>
-                            <span className="font-mono text-[10px] text-[#8e9379] block">
+                            <span className="font-mono text-[10px] text-outline block">
                               {formatAlgiersDateTime(sub.submittedAt)}
                             </span>
                             {/* Fast fill helper button */}
@@ -425,7 +424,7 @@ export default function AdminMatchDisputesPage() {
                                   setHomeScore(sub.homeScore);
                                   setAwayScore(sub.awayScore);
                                 }}
-                                className="mt-1 text-[10px] font-mono text-[#c3f400] hover:underline"
+                                className="mt-1 text-[10px] font-mono text-brand hover:underline"
                               >
                                 Use This Score
                               </button>
@@ -433,7 +432,7 @@ export default function AdminMatchDisputesPage() {
                           </div>
                         ))
                       ) : (
-                        <div className="col-span-3 text-xs font-mono text-[#8e9379] p-3 bg-black/30 rounded-lg">
+                        <div className="col-span-3 text-xs font-mono text-outline p-3 bg-black/30 rounded-lg">
                           No submissions recorded prior to dispute.
                         </div>
                       )}
@@ -441,12 +440,12 @@ export default function AdminMatchDisputesPage() {
                   </div>
 
                   {/* Dispute Reason Box */}
-                  <div className="p-4 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/20 space-y-1">
+                  <div className="p-4 rounded-xl bg-alert/10 border border-alert/20 space-y-1">
                     <div className="flex items-center justify-between text-xs font-mono">
-                      <span className="text-[#ffb4ab] font-bold">
+                      <span className="text-error font-bold">
                         ⚠️ Formal Dispute Lodged By: {selectedDispute.openedBy?.displayName ?? "Party"}
                       </span>
-                      <span className="text-[#8e9379]">
+                      <span className="text-outline">
                         {formatAlgiersDateTime(selectedDispute.createdAt)}
                       </span>
                     </div>
@@ -458,15 +457,15 @@ export default function AdminMatchDisputesPage() {
 
                 {/* Already Resolved Banner */}
                 {selectedDispute.status === "RESOLVED" && (
-                  <div className="p-6 rounded-2xl bg-[#00fd93]/10 border border-[#00fd93]/30 space-y-3">
+                  <div className="p-6 rounded-2xl bg-success/10 border border-success/30 space-y-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="text-xl">✓</span>
-                        <span className="font-headline text-base font-bold text-[#00fd93] uppercase">
+                        <span className="font-headline text-base font-bold text-success uppercase">
                           DISPUTE OFFICIALLY RESOLVED (ADMIN_RESOLVED)
                         </span>
                       </div>
-                      <span className="font-mono text-xs text-[#8e9379]">
+                      <span className="font-mono text-xs text-outline">
                         {selectedDispute.resolvedAt
                           ? formatAlgiersDateTime(selectedDispute.resolvedAt)
                           : ""}
@@ -477,7 +476,7 @@ export default function AdminMatchDisputesPage() {
                       <span className="font-headline text-lg font-bold text-white">
                         {selectedDispute.match?.homeTeam?.name}
                       </span>
-                      <span className="font-headline text-4xl font-black text-[#00fd93] px-6 py-1 rounded-xl bg-black/40 border border-[#00fd93]/40">
+                      <span className="font-headline text-4xl font-black text-success px-6 py-1 rounded-xl bg-black/40 border border-success/40">
                         {selectedDispute.resolvedHomeScore} - {selectedDispute.resolvedAwayScore}
                       </span>
                       <span className="font-headline text-lg font-bold text-white">
@@ -486,7 +485,7 @@ export default function AdminMatchDisputesPage() {
                     </div>
 
                     {selectedDispute.resolutionNotes && (
-                      <div className="p-3 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-[#c4c9ac]">
+                      <div className="p-3 rounded-lg bg-black/40 border border-white/5 font-mono text-xs text-on-surface-variant">
                         <strong className="text-white block mb-0.5">Admin Resolution Notes:</strong>
                         &quot;{selectedDispute.resolutionNotes}&quot;
                       </div>
@@ -496,28 +495,28 @@ export default function AdminMatchDisputesPage() {
 
                 {/* Adjudication Form (When OPEN) */}
                 {selectedDispute.status === "OPEN" && (
-                  <div className="bg-[#151916] border border-white/10 rounded-2xl p-6 space-y-6">
+                  <div className="bg-surface-panel border border-white/10 rounded-2xl p-6 space-y-6">
                     <div className="border-b border-white/10 pb-4">
-                      <span className="font-mono text-xs font-bold text-[#c3f400] uppercase tracking-wider block">
+                      <span className="font-mono text-xs font-bold text-brand uppercase tracking-wider block">
                         Admin Action Required
                       </span>
                       <h4 className="font-headline text-xl font-bold text-white mt-0.5">
                         RESOLVE MATCH RESULT & VERIFY FIXTURE
                       </h4>
-                      <p className="text-xs text-[#c4c9ac] font-mono mt-1">
+                      <p className="text-xs text-on-surface-variant font-mono mt-1">
                         Determines the final official score, records MatchResult as ADMIN_RESOLVED,
                         and verifies the match subject to booking outcome clearance.
                       </p>
                     </div>
 
                     {resolveError && (
-                      <div className="p-4 rounded-xl bg-[#ff5449]/15 border border-[#ff5449]/30 text-[#ffb4ab] text-xs font-mono">
+                      <div className="p-4 rounded-xl bg-alert/15 border border-alert/30 text-error text-xs font-mono">
                         ⚠️ {resolveError}
                       </div>
                     )}
 
                     {resolveSuccess && (
-                      <div className="p-4 rounded-xl bg-[#00fd93]/15 border border-[#00fd93]/30 text-[#00fd93] text-xs font-mono">
+                      <div className="p-4 rounded-xl bg-success/15 border border-success/30 text-success text-xs font-mono">
                         ✓ {resolveSuccess}
                       </div>
                     )}
@@ -534,7 +533,7 @@ export default function AdminMatchDisputesPage() {
                               type="button"
                               onClick={() => setHomeScore((prev) => Math.max(0, prev - 1))}
                               disabled={isSubmitting || homeScore <= 0}
-                              className="w-10 h-10 rounded-lg bg-[#272b29] hover:bg-[#343a37] text-white font-bold"
+                              className="w-10 h-10 rounded-lg bg-surface-container-high hover:bg-surface-hover text-white font-bold"
                             >
                               -
                             </button>
@@ -548,13 +547,13 @@ export default function AdminMatchDisputesPage() {
                                 setHomeScore(isNaN(val) ? 0 : Math.max(0, Math.min(99, val)));
                               }}
                               disabled={isSubmitting}
-                              className="flex-1 text-center font-headline text-2xl font-bold bg-[#151916] text-[#c3f400] border border-white/15 rounded-lg py-2 focus:outline-none focus:border-[#c3f400]"
+                              className="flex-1 text-center font-headline text-2xl font-bold bg-surface-panel text-brand border border-white/15 rounded-lg py-2 focus:outline-none focus:border-brand"
                             />
                             <button
                               type="button"
                               onClick={() => setHomeScore((prev) => Math.min(99, prev + 1))}
                               disabled={isSubmitting || homeScore >= 99}
-                              className="w-10 h-10 rounded-lg bg-[#272b29] hover:bg-[#343a37] text-white font-bold"
+                              className="w-10 h-10 rounded-lg bg-surface-container-high hover:bg-surface-hover text-white font-bold"
                             >
                               +
                             </button>
@@ -570,7 +569,7 @@ export default function AdminMatchDisputesPage() {
                               type="button"
                               onClick={() => setAwayScore((prev) => Math.max(0, prev - 1))}
                               disabled={isSubmitting || awayScore <= 0}
-                              className="w-10 h-10 rounded-lg bg-[#272b29] hover:bg-[#343a37] text-white font-bold"
+                              className="w-10 h-10 rounded-lg bg-surface-container-high hover:bg-surface-hover text-white font-bold"
                             >
                               -
                             </button>
@@ -584,13 +583,13 @@ export default function AdminMatchDisputesPage() {
                                 setAwayScore(isNaN(val) ? 0 : Math.max(0, Math.min(99, val)));
                               }}
                               disabled={isSubmitting}
-                              className="flex-1 text-center font-headline text-2xl font-bold bg-[#151916] text-[#c3f400] border border-white/15 rounded-lg py-2 focus:outline-none focus:border-[#c3f400]"
+                              className="flex-1 text-center font-headline text-2xl font-bold bg-surface-panel text-brand border border-white/15 rounded-lg py-2 focus:outline-none focus:border-brand"
                             />
                             <button
                               type="button"
                               onClick={() => setAwayScore((prev) => Math.min(99, prev + 1))}
                               disabled={isSubmitting || awayScore >= 99}
-                              className="w-10 h-10 rounded-lg bg-[#272b29] hover:bg-[#343a37] text-white font-bold"
+                              className="w-10 h-10 rounded-lg bg-surface-container-high hover:bg-surface-hover text-white font-bold"
                             >
                               +
                             </button>
@@ -610,9 +609,9 @@ export default function AdminMatchDisputesPage() {
                           placeholder="Document your review findings (e.g., verified with pitch security footage, both captains confirmed verbally, etc.)…"
                           disabled={isSubmitting}
                           maxLength={500}
-                          className="w-full bg-black/40 text-white border border-white/15 rounded-xl p-3.5 text-xs font-mono focus:outline-none focus:border-[#c3f400] placeholder:text-[#8e9379]"
+                          className="w-full bg-black/40 text-white border border-white/15 rounded-xl p-3.5 text-xs font-mono focus:outline-none focus:border-brand placeholder:text-outline"
                         />
-                        <div className="text-right font-mono text-[11px] text-[#8e9379]">
+                        <div className="text-right font-mono text-[11px] text-outline">
                           {resolutionReason.length} / 500
                         </div>
                       </div>
@@ -622,7 +621,7 @@ export default function AdminMatchDisputesPage() {
                         <button
                           type="submit"
                           disabled={isSubmitting || !resolutionReason.trim()}
-                          className="min-h-[44px] px-6 py-3 rounded-xl bg-[#c3f400] text-black font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-lg shadow-[#c3f400]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                          className="min-h-[44px] px-6 py-3 rounded-xl bg-brand text-black font-headline text-xs font-bold uppercase tracking-wider hover:bg-brand-press active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-lg shadow-brand/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           {isSubmitting ? (
                             <>

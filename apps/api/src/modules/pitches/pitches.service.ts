@@ -188,6 +188,19 @@ export async function getPitch(id: string, tx?: RepositoryContext): Promise<Pitc
   return toPitchDetail(pitch);
 }
 
+/** Ownership lookups for other modules (spec #12: bookings reads Pitch ownership only through here). */
+export async function isPitchOwner(
+  pitchId: string,
+  userId: string,
+  tx?: RepositoryContext,
+): Promise<boolean> {
+  return (await repo.findPitchOwnerId(pitchId, tx)) === userId;
+}
+
+export function getOwnedPitchIds(ownerId: string, tx?: RepositoryContext): Promise<string[]> {
+  return repo.findPitchIdsByOwner(ownerId, tx);
+}
+
 export async function hasConflictingPitchBlock(
   pitchId: string,
   startAt: Date,

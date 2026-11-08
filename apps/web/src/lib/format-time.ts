@@ -137,6 +137,16 @@ export interface WeekBoundaries {
   days: WeekDayInfo[];
 }
 
+/** The calendar date in Algiers as YYYY-MM-DD (the en-CA format). */
+function algiersDateString(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: ALGIERS_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
 /**
  * Calculate the week boundaries in Africa/Algiers timezone for a given week offset.
  * Week runs Sunday (0) to Saturday (6).
@@ -144,17 +154,7 @@ export interface WeekBoundaries {
 export function getWeekBoundaries(referenceDate?: Date, weekOffset = 0): WeekBoundaries {
   const now = referenceDate ?? new Date();
 
-  // Get current year, month, day in Algiers
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: ALGIERS_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-
-  const year = Number(parts.find((p) => p.type === "year")?.value ?? "2026");
-  const month = Number(parts.find((p) => p.type === "month")?.value ?? "1");
-  const day = Number(parts.find((p) => p.type === "day")?.value ?? "1");
+  const [year, month, day] = algiersDateString(now).split("-").map(Number);
 
   const currentDayOfWeek = getAlgiersDayOfWeek(now);
 
@@ -218,17 +218,7 @@ export function getTodayBoundaries(referenceDate?: Date): {
   label: string;
 } {
   const now = referenceDate ?? new Date();
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: ALGIERS_TIMEZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(now);
-
-  const year = parts.find((p) => p.type === "year")?.value ?? "2026";
-  const month = parts.find((p) => p.type === "month")?.value ?? "01";
-  const day = parts.find((p) => p.type === "day")?.value ?? "01";
-  const dateStr = `${year}-${month}-${day}`;
+  const dateStr = algiersDateString(now);
 
   const from = new Date(`${dateStr}T00:00:00+01:00`).toISOString();
   const to = new Date(`${dateStr}T23:59:59.999+01:00`).toISOString();
