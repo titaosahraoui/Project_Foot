@@ -752,6 +752,123 @@ describe("pitch blocks and available slots (integration - M05-T03)", () => {
     expect(dbBlock?.cancelledAt).not.toBeNull();
   });
 
+  it("closure over a confirmed booking succeeds, lists it in overlappingBookings, and leaves it confirmed", async () => {
+    const uniqueSuffix = Date.now().toString().slice(-6);
+    const [teamA, teamB] = await Promise.all([
+      prisma.team.create({
+        data: {
+          name: `Team Closure A ${uniqueSuffix}`,
+        },
+      }),
+      prisma.team.create({
+        data: {
+          name: `Team Closure B ${uniqueSuffix}`,
+        },
+      }),
+    ]);
+
+    const [availA, availB] = await Promise.all([
+      prisma.teamAvailability.create({
+        data: {
+          teamId: teamA.id,
+          createdById: ownerId,
+          startAt: new Date("2026-08-21T08:00:00.000Z"),
+          endAt: new Date("2026-08-21T14:00:00.000Z"),
+          format: "SEVEN_A_SIDE",
+          originLat: 36.75,
+          originLng: 3.05,
+          radiusKm: 15,
+          expiresAt: new Date("2026-08-21T07:00:00.000Z"),
+        },
+      }),
+      prisma.teamAvailability.create({
+        data: {
+          teamId: teamB.id,
+          createdById: ownerId,
+          startAt: new Date("2026-08-21T08:00:00.000Z"),
+          endAt: new Date("2026-08-21T14:00:00.000Z"),
+          format: "SEVEN_A_SIDE",
+          originLat: 36.75,
+          originLng: 3.05,
+          radiusKm: 15,
+          expiresAt: new Date("2026-08-21T07:00:00.000Z"),
+        },
+      }),
+    ]);
+
+    const challenge = await prisma.matchChallenge.create({
+      data: {
+        challengerTeamId: teamA.id,
+        opponentTeamId: teamB.id,
+        challengerAvailabilityId: availA.id,
+        opponentAvailabilityId: availB.id,
+        organizerUserId: ownerId,
+        startAt: new Date("2026-08-21T08:00:00.000Z"),
+        endAt: new Date("2026-08-21T14:00:00.000Z"),
+        format: "SEVEN_A_SIDE",
+        originLat: 36.75,
+        originLng: 3.05,
+        radiusKm: 15,
+        status: "ACCEPTED",
+        responseDeadline: new Date(),
+        bookingDeadline: new Date(),
+      },
+    });
+
+    const confirmedBooking = await prisma.booking.create({
+      data: {
+        pitchId,
+        challengeId: challenge.id,
+        organizerUserId: ownerId,
+        challengerTeamId: teamA.id,
+        opponentTeamId: teamB.id,
+        startAt: new Date("2026-08-21T09:00:00.000Z"),
+        endAt: new Date("2026-08-21T10:00:00.000Z"),
+        priceAmountMinor: 400000,
+        currency: "DZD",
+        status: "CONFIRMED",
+        ownerResponseDeadline: new Date(),
+      },
+    });
+
+    // Create a closure that overlaps the confirmed booking
+    const closureRes = await request(app)
+      .post(`/api/v1/pitches/${pitchId}/blocks`)
+      .set(authHeader(ownerToken))
+      .send({
+        startAt: "2026-08-21T08:30:00.000Z",
+        endAt: "2026-08-21T10:30:00.000Z",
+        reason: "Emergency turf maintenance",
+      });
+
+    expect(closureRes.status).toBe(201);
+    expect(closureRes.body.pitchId).toBe(pitchId);
+    expect(closureRes.body.reason).toBe("Emergency turf maintenance");
+    expect(closureRes.body.overlappingBookings).toBeDefined();
+    expect(closureRes.body.overlappingBookings).toHaveLength(1);
+    expect(closureRes.body.overlappingBookings[0].id).toBe(confirmedBooking.id);
+    expect(closureRes.body.overlappingBookings[0].status).toBe("CONFIRMED");
+
+    // The booking in the database stays confirmed
+    const dbBooking = await prisma.booking.findUniqueOrThrow({
+      where: { id: confirmedBooking.id },
+    });
+    expect(dbBooking.status).toBe("CONFIRMED");
+
+    // A closure without overlapping bookings returns an empty array
+    const cleanClosureRes = await request(app)
+      .post(`/api/v1/pitches/${pitchId}/blocks`)
+      .set(authHeader(ownerToken))
+      .send({
+        startAt: "2026-08-21T11:00:00.000Z",
+        endAt: "2026-08-21T12:00:00.000Z",
+        reason: "Evening rest",
+      });
+
+    expect(cleanClosureRes.status).toBe(201);
+    expect(cleanClosureRes.body.overlappingBookings).toEqual([]);
+  });
+
   it("generates available slots in UTC, subtracts active blocks, and restores slots when block is cancelled", async () => {
     // 1. Initial slot query (no blocks): 3 slots of 60m (08:00-09:00, 09:00-10:00, 10:00-11:00 UTC)
     const initialRes = await request(app)

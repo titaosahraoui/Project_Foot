@@ -577,6 +577,16 @@ export async function getBlockingBookingRangesForPitch(
   }));
 }
 
+export async function getBlockingBookingsForPitch(
+  pitchId: string,
+  from: Date,
+  to: Date,
+  tx?: RepositoryContext,
+): Promise<BookingDto[]> {
+  const items = await repo.findBlockingBookings({ pitchId, from, to }, tx);
+  return items.map(toBookingDto);
+}
+
 export async function getBlockingBookingRangesForPitches(
   pitchIds: string[],
   from: Date,
