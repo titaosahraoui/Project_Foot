@@ -7,6 +7,7 @@ import {
   disputeBookingOutcomeSchema,
   listBookingsQuerySchema,
   reportBookingOutcomeSchema,
+  updateBookingPaymentStatusSchema,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import * as service from "./bookings.service";
@@ -102,6 +103,19 @@ export async function cancelBookingHandler(req: Request, res: Response): Promise
     req.params.id!,
     input,
     new Date(),
+  );
+  res.json(result);
+}
+
+export async function updateBookingPaymentStatusHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const input = updateBookingPaymentStatusSchema.parse(req.body);
+  const result = await service.updateBookingPaymentStatus(
+    req.userId!,
+    req.params.id!,
+    input,
   );
   res.json(result);
 }

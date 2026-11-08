@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
+import { requireRole } from "../../middleware/require-role";
 import * as c from "./bookings.controller";
 
 export const bookingsRouter: Router = Router();
@@ -31,3 +32,9 @@ bookingsRouter.get("/", requireAuth, asyncHandler(c.listBookingsHandler));
 bookingsRouter.post("/:id/confirm", requireAuth, asyncHandler(c.confirmBookingHandler));
 bookingsRouter.post("/:id/decline", requireAuth, asyncHandler(c.declineBookingHandler));
 bookingsRouter.post("/:id/cancel", requireAuth, asyncHandler(c.cancelBookingHandler));
+bookingsRouter.patch(
+  "/:id/payment",
+  requireAuth,
+  requireRole("PITCH_OWNER"),
+  asyncHandler(c.updateBookingPaymentStatusHandler),
+);

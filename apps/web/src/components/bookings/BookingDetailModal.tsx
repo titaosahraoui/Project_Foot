@@ -7,6 +7,7 @@ import type {
   BookingDto,
   BookingTeamOutcomeType,
   MatchResultViewerState,
+  OfflinePaymentStatus,
   TeamReliabilitySummary,
 } from "@footconnect/shared";
 import { api } from "@/lib/api";
@@ -62,10 +63,11 @@ export function BookingDetailModal({
 
   // Action status state
   const [isInternalProcessing, setIsInternalProcessing] = useState(false);
+  const [isUpdatingPayment, setIsUpdatingPayment] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
-  const isProcessing = externalProcessing || isInternalProcessing || isSubmittingOutcome;
+  const isProcessing = externalProcessing || isInternalProcessing || isSubmittingOutcome || isUpdatingPayment;
 
   // 1. Query full booking detail
   const { data: detailData, refetch: refetchBooking } = useQuery<BookingDetailDto>({
@@ -121,6 +123,9 @@ export function BookingDetailModal({
 
   // Outcome reporting strictly permitted when API says it is allowed
   const canReportOutcome = Boolean(booking.viewerPermissions?.canReportOutcome);
+
+  // Payment marking permitted for pitch owner on confirmed bookings (works before and after match)
+  const canMarkPayment = Boolean(isConfirmed && booking.viewerPermissions?.canMarkPayment);
 
   // Score submission allowed only after match end and if viewer is PITCH_OWNER
   const canSubmitScore = Boolean(
@@ -293,6 +298,58 @@ export function BookingDetailModal({
     }
   };
 
+  const handleUpdatePaymentStatus = async (newStatus: OfflinePaymentStatus) => {
+    setIsUpdatingPayment(true);
+    setActionError(null);
+    setActionSuccess(null);
+
+    try {
+      await api.updateBookingPaymentStatus(booking.id, {
+        paymentStatus: newStatus,
+      });
+      const statusLabel =
+        newStatus === "PAID_AT_VENUE"
+          ? "Paid at venue"
+          : newStatus === "WAIVED"
+            ? "Waived"
+            : "Unpaid";
+      setActionSuccess(`Payment status updated to [${statusLabel}].`);
+      await invalidateOwnerBookingQueries(queryClient, { bookingId: booking.id });
+      await refetchBooking();
+    } catch (err: unknown) {
+      setActionError(
+        err instanceof Error ? err.message : "Failed to update payment status.",
+      );
+    } finally {
+      setIsUpdatingPayment(false);
+    }
+  };
+
+  const getPaymentStatusBadge = (status?: OfflinePaymentStatus) => {
+    switch (status) {
+      case "PAID_AT_VENUE":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#00fd93]" />
+            PAID AT VENUE
+          </span>
+        );
+      case "WAIVED":
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#d0bcff]/15 text-[#d0bcff] border border-[#d0bcff]/30">
+            WAIVED
+          </span>
+        );
+      default:
+        return (
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#ffb200]/15 text-[#ffb200] border border-[#ffb200]/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ffb200]" />
+            UNPAID
+          </span>
+        );
+    }
+  };
+
   const conditionComparison = booking.comparison ?? booking.acceptedConditions;
   const formatLabel = getFormatBadge(booking.format);
   const durationLabel = booking.durationMinutes ? `${booking.durationMinutes} min` : "90 min";
@@ -444,11 +501,17 @@ export function BookingDetailModal({
             </div>
           )}
 
-          {/* Pitch, Slot & Match Specs */}
-          <div className="bg-[#141815] p-4 rounded-xl border border-white/5 space-y-3">
-            <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block">
-              Pitch & Price
-            </span>
+          {/* Pitch, Slot, Price & Payment */}
+          <div className="bg-[#141815] p-4 rounded-xl border border-white/5 space-y-4">
+            <div className="flex items-center justify-between border-b border-white/5 pb-2">
+              <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block">
+                Pitch, Price & Payment
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-mono text-[#8e9379] uppercase">Payment:</span>
+                {getPaymentStatusBadge(booking.paymentStatus)}
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
@@ -488,6 +551,52 @@ export function BookingDetailModal({
                 </span>
               </div>
             </div>
+
+            {/* Payment Marking Controls (Pitch Owner on Confirmed Bookings) */}
+            {canMarkPayment && (
+              <div className="pt-3 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#111412] p-3 rounded-lg border border-white/5">
+                <div>
+                  <span className="font-mono text-xs font-bold text-white block">
+                    Record Offline Payment
+                  </span>
+                  <span className="text-[11px] text-[#8e9379] block">
+                    Settled at venue. Never affects team reliability or match results.
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  {booking.paymentStatus !== "PAID_AT_VENUE" && (
+                    <button
+                      type="button"
+                      onClick={() => handleUpdatePaymentStatus("PAID_AT_VENUE")}
+                      disabled={isProcessing || isUpdatingPayment}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#00fd93]/15 hover:bg-[#00fd93]/25 border border-[#00fd93]/40 text-[#00fd93] text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
+                    >
+                      {isUpdatingPayment ? "Saving…" : "Mark Paid at Venue"}
+                    </button>
+                  )}
+                  {booking.paymentStatus !== "WAIVED" && (
+                    <button
+                      type="button"
+                      onClick={() => handleUpdatePaymentStatus("WAIVED")}
+                      disabled={isProcessing || isUpdatingPayment}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#d0bcff]/15 hover:bg-[#d0bcff]/25 border border-[#d0bcff]/40 text-[#d0bcff] text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
+                    >
+                      {isUpdatingPayment ? "Saving…" : "Mark Waived"}
+                    </button>
+                  )}
+                  {booking.paymentStatus !== "UNPAID" && (
+                    <button
+                      type="button"
+                      onClick={() => handleUpdatePaymentStatus("UNPAID")}
+                      disabled={isProcessing || isUpdatingPayment}
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[#c4c9ac] hover:text-white text-xs font-headline font-semibold uppercase tracking-wider transition-all disabled:opacity-50"
+                    >
+                      {isUpdatingPayment ? "Saving…" : "Undo to Unpaid"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Teams & Reliability */}

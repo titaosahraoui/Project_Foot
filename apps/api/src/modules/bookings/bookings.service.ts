@@ -18,6 +18,7 @@ import {
   type ListBookingsQuery,
   type PaginatedBookings,
   type TeamReliabilitySummary,
+  type UpdateBookingPaymentStatusInput,
   type ViewerActionQueueItem,
   type ViewerActionQueueResponse,
   type OwnerActionsResponse,
@@ -223,6 +224,7 @@ export function toBookingDetailDto(
       ),
       canAcceptOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
       canDisputeOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
+      canMarkPayment: Boolean(isOwner && booking.status === "CONFIRMED"),
     },
     acceptedConditions: comparison,
     comparison,
@@ -882,6 +884,54 @@ export async function declineBooking(
     new Date().toISOString(),
   );
   return result;
+}
+
+/**
+ * Sets payment status on a confirmed booking (Milestone 3.3 / Issue #31).
+ * Only the owning PITCH_OWNER can mark payment.
+ * Refused on pending, declined, expired, and cancelled bookings (409 STATE_CONFLICT).
+ * Setting the same value again is idempotent and returns the booking.
+ * Works before and after the match.
+ * Payment status never affects reliability, outcomes, or results.
+ */
+export async function updateBookingPaymentStatus(
+  ownerId: string,
+  bookingId: string,
+  input: UpdateBookingPaymentStatusInput,
+): Promise<BookingDto> {
+  const existing = await repo.findBookingById(bookingId);
+  if (!existing) {
+    throw new HttpError(404, "Booking not found", "NOT_FOUND");
+  }
+
+  // Only the owning PITCH_OWNER can mark payment
+  if (existing.pitch.ownerId !== ownerId) {
+    throw new HttpError(
+      403,
+      "Only the pitch owner can mark payment for this booking",
+      "FORBIDDEN",
+    );
+  }
+
+  // Refused on non-confirmed bookings
+  if (existing.status !== "CONFIRMED") {
+    throw new HttpError(
+      409,
+      `Cannot set payment status on booking with status ${existing.status}`,
+      "STATE_CONFLICT",
+    );
+  }
+
+  // Setting the same value again does nothing (idempotent)
+  if (existing.paymentStatus === input.paymentStatus) {
+    return toBookingDto(existing);
+  }
+
+  const updated = await repo.updateBooking(bookingId, {
+    paymentStatus: input.paymentStatus,
+  });
+
+  return toBookingDto({ ...existing, ...updated });
 }
 
 /**
