@@ -65,7 +65,7 @@ export default function LoginPage() {
             type="email"
             autoComplete="email"
             spellCheck={false}
-            placeholder="owner@arena.dz."
+            placeholder="owner@pitches.dz"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required

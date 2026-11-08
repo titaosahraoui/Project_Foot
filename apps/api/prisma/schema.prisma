@@ -448,7 +448,7 @@ enum OfflinePaymentStatus {
   WAIVED
 }
 
-/// A requested or confirmed pitch reservation for an agreed challenge.
+/// A requested or confirmed pitch booking for an agreed challenge.
 /// Snapshots agreed price and exact scheduled window.
 /// Sequential attempts for one challenge are permitted, but at most one
 /// blocking attempt (PENDING_OWNER_CONFIRMATION or CONFIRMED) exists at a time.

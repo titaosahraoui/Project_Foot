@@ -57,7 +57,7 @@ export default function MatchDetailPage({ params }: PageProps) {
       `🏆 ${match.homeTeam.name} vs ${match.awayTeam.name}`,
       `📅 Date: ${match.algiersDateLabel}`,
       `⏰ Kickoff: ${match.algiersTimeRangeLabel} (Africa/Algiers, UTC+1)`,
-      `🏟 Venue: ${match.pitch.name} (${match.pitch.city})`,
+      `🏟 Pitch: ${match.pitch.name} (${match.pitch.city})`,
       `📍 Address: ${match.pitch.address || match.pitch.city}`,
       `📐 Format: ${match.format.replace(/_/g, " ")}`,
       `💰 Pitch Fee: ${formatDzd(match.priceAmountMinor)} (${match.paymentStatus})`,
@@ -131,7 +131,7 @@ export default function MatchDetailPage({ params }: PageProps) {
             ACCESS RESTRICTED (403)
           </h2>
           <p className="text-sm text-[#c4c9ac] mt-2 mb-6">
-            You do not have permission to view this fixture. Match fixtures are accessible only to participating squad captains, players, the pitch facility owner, or administrators.
+            You do not have permission to view this fixture. Match fixtures are accessible only to participating Team Captains, players, the Pitch Owner, or administrators.
           </p>
           <div className="flex items-center justify-center gap-3">
             <button
@@ -320,7 +320,7 @@ export default function MatchDetailPage({ params }: PageProps) {
           {/* Quick Logistics Strip */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-6 border-t border-white/5 text-xs font-mono">
             <div>
-              <div className="text-[#8e9379] uppercase">Venue Pitch</div>
+              <div className="text-[#8e9379] uppercase">Pitch</div>
               <div className="font-semibold text-white mt-1">{match.pitch.name}</div>
               <div className="text-[11px] text-[#8e9379]">{match.pitch.city}</div>
             </div>
@@ -357,7 +357,7 @@ export default function MatchDetailPage({ params }: PageProps) {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-mono text-xs font-semibold text-[#c3f400] uppercase tracking-wider">
-                  TACTICAL SQUAD LINEUPS
+                  TACTICAL TEAM LINEUPS
                 </span>
                 {activeSnapshot && (
                   <span className="font-mono text-[10px] text-[#00fd93] bg-[#00fd93]/10 px-2 py-0.5 rounded border border-[#00fd93]/20">
@@ -450,7 +450,7 @@ export default function MatchDetailPage({ params }: PageProps) {
               {/* Roster Cards Grid */}
               <div>
                 <h4 className="font-headline text-sm font-bold text-[#c4c9ac] uppercase tracking-wider mb-3">
-                  PUBLISHED STARTING SQUAD
+                  PUBLISHED STARTING LINEUP
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
                   {activeSnapshot.players.map((p) => (
@@ -481,7 +481,7 @@ export default function MatchDetailPage({ params }: PageProps) {
                 NO LINEUP SUBMITTED YET
               </h4>
               <p className="text-xs text-[#c4c9ac] max-w-sm mt-1">
-                The squad captain has not yet published their tactical lineup snapshot for this fixture. Starting rosters can be updated until match kickoff.
+                The Team Captain has not yet published their tactical lineup snapshot for this fixture. Starting rosters can be updated until match kickoff.
               </p>
             </div>
           )}

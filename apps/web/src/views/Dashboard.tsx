@@ -115,7 +115,7 @@ export function Dashboard() {
           FC
         </div>
         <h1 className="font-headline text-4xl sm:text-5xl font-extrabold text-white tracking-tight">
-          ARENA OWNER OPERATIONS HUB
+          PITCH OWNER OPERATIONS HUB
         </h1>
         <p className="text-sm md:text-base text-[#c4c9ac] max-w-xl mt-3">
           Manage astroturf and turf pitches, accept real-time team match challenges, record attendance outcome reports, and oversee verified score consensus.

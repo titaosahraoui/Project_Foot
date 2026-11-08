@@ -4,7 +4,7 @@ import { Providers } from "./providers";
 
 export const metadata: Metadata = {
   title: "FootConnect — Pitch Owner Hub",
-  description: "Stadium-at-Night infrastructure and Booking management for amateur football arena owners.",
+  description: "Stadium-at-Night infrastructure and Booking management for amateur football Pitch Owners.",
 };
 
 export default function RootLayout({

@@ -217,7 +217,7 @@ export function PitchOperatingHoursAndClosures({
                 This Closure overlaps <strong>{overlappingBookingsWarning.length}</strong> confirmed/blocking
                 booking(s). Per FootConnect product rules, <strong>these bookings remain confirmed</strong> and
                 are not automatically cancelled. Please coordinate with the organizers or cancel with a reason
-                if the venue cannot host them:
+                if the Pitch cannot host them:
               </p>
 
               <div className="space-y-2 pt-1">

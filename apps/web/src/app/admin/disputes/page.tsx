@@ -102,7 +102,7 @@ export default function AdminDisputesPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0F0A] text-white p-6 md:p-10">
+    <div className="w-full text-white p-4 md:p-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Top Breadcrumb & Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
@@ -112,7 +112,7 @@ export default function AdminDisputesPage() {
                 href="/"
                 className="font-mono text-xs text-[#8e9379] hover:text-[#c3f400] transition-colors"
               >
-                ← Back to Dashboard
+                ← Back to Today
               </Link>
               <span className="text-[#8e9379]">/</span>
               <span className="font-mono text-xs text-[#c3f400] uppercase tracking-wider">
@@ -130,12 +130,12 @@ export default function AdminDisputesPage() {
           {/* Navigation & Filter */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
             <div className="flex items-center gap-2">
-              <span className="px-3 py-1.5 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
+              <span className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
                 Booking Outcome Disputes
               </span>
               <Link
                 href="/admin/match-disputes"
-                className="px-3 py-1.5 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all"
+                className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
               >
                 Match Result Disputes
               </Link>
@@ -145,7 +145,7 @@ export default function AdminDisputesPage() {
             <div className="flex items-center bg-[#151916] border border-white/10 rounded-lg p-1">
             <button
               onClick={() => setStatusFilter("OPEN")}
-              className={`px-3 py-1.5 rounded-md font-mono text-xs font-bold transition-all ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
                 statusFilter === "OPEN"
                   ? "bg-[#c3f400] text-black"
                   : "text-[#c4c9ac] hover:text-white"
@@ -155,7 +155,7 @@ export default function AdminDisputesPage() {
             </button>
             <button
               onClick={() => setStatusFilter(undefined)}
-              className={`px-3 py-1.5 rounded-md font-mono text-xs font-bold transition-all ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
                 statusFilter === undefined
                   ? "bg-[#c3f400] text-black"
                   : "text-[#c4c9ac] hover:text-white"
@@ -470,7 +470,7 @@ export default function AdminDisputesPage() {
                       <select
                         value={selectedOutcome}
                         onChange={(e) => setSelectedOutcome(e.target.value as BookingTeamOutcomeType)}
-                        className="w-full bg-[#151916] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#c3f400]"
+                        className="min-h-[44px] w-full bg-[#151916] border border-white/10 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-[#c3f400]"
                       >
                         <option value="COMPLETED">COMPLETED (+4 quarter-points, 100%)</option>
                         <option value="LATE_CANCELLATION">LATE_CANCELLATION (+1 quarter-point, 25%)</option>
@@ -500,7 +500,7 @@ export default function AdminDisputesPage() {
                       <button
                         type="submit"
                         disabled={isSubmitting || !resolutionReason.trim()}
-                        className="px-6 py-2.5 rounded-lg bg-[#c3f400] hover:bg-[#b0dc00] text-black font-headline font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 shadow-[0_0_15px_rgba(195,244,0,0.2)]"
+                        className="min-h-[44px] px-6 py-2.5 rounded-lg bg-[#c3f400] hover:bg-[#b0dc00] text-black font-headline font-bold text-xs uppercase tracking-wider transition-all disabled:opacity-50 shadow-[0_0_15px_rgba(195,244,0,0.2)] inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                       >
                         {isSubmitting ? "Resolving..." : "Adjudicate & Finalize Outcome"}
                       </button>

@@ -124,7 +124,7 @@ export function OutcomeReportsDueCard({
             Outcome Reports Due
           </h2>
           <p className="text-xs text-[#c4c9ac] mt-0.5">
-            Finished fixtures requiring arena operator confirmation of team attendance within 24h.
+            Finished fixtures requiring Pitch Owner confirmation of team attendance within 24h.
           </p>
         </div>
       </div>
