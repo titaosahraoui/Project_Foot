@@ -27,3 +27,22 @@ describe("token secrets", () => {
     expect(envSchema.safeParse({ ...base, NODE_ENV }).success).toBe(true);
   });
 });
+
+describe("Supabase settings removed", () => {
+  it("does not define SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_PUBLISHABLE_KEY in envSchema", () => {
+    const parsed = envSchema.parse(base) as Record<string, unknown>;
+    expect(parsed.SUPABASE_URL).toBeUndefined();
+    expect(parsed.SUPABASE_ANON_KEY).toBeUndefined();
+    expect(parsed.SUPABASE_PUBLISHABLE_KEY).toBeUndefined();
+  });
+
+  it("keeps database URL rewriting for the Supabase direct hostname", () => {
+    const parsed = envSchema.parse({
+      ...base,
+      DATABASE_URL: "postgresql://postgres:pass@db.apiswjgjohijnbrqkows.supabase.co:5432/postgres",
+      DIRECT_URL: "postgresql://postgres:pass@db.apiswjgjohijnbrqkows.supabase.co:5432/postgres",
+    });
+    expect(parsed.DATABASE_URL).toContain("aws-1-eu-west-1.pooler.supabase.com:6543");
+    expect(parsed.DIRECT_URL).toContain("aws-1-eu-west-1.pooler.supabase.com:5432");
+  });
+});

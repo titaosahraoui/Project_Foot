@@ -83,15 +83,6 @@ export const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url().transform(normalizeDatabaseUrl),
   DIRECT_URL: z.string().url().transform(normalizeDirectUrl),
-  SUPABASE_URL: z
-    .string()
-    .default("https://apiswjgjohijnbrqkows.supabase.co"),
-  SUPABASE_ANON_KEY: z
-    .string()
-    .default("sb_publishable_7feHVYSEMewvkRaYTCwsLw_MbOk0PV4"),
-  SUPABASE_PUBLISHABLE_KEY: z
-    .string()
-    .default("sb_publishable_7feHVYSEMewvkRaYTCwsLw_MbOk0PV4"),
   UPSTASH_REDIS_REST_URL: z
     .string()
     .default("https://loyal-herring-44337.upstash.io"),
@@ -149,7 +140,4 @@ const rawEnv: NodeJS.ProcessEnv =
 export const env = envSchema.parse(rawEnv);
 process.env.DATABASE_URL = env.DATABASE_URL;
 process.env.DIRECT_URL = env.DIRECT_URL;
-process.env.SUPABASE_URL = env.SUPABASE_URL;
-process.env.SUPABASE_ANON_KEY = env.SUPABASE_ANON_KEY;
-process.env.SUPABASE_PUBLISHABLE_KEY = env.SUPABASE_PUBLISHABLE_KEY;
 export type Env = z.infer<typeof envSchema>;
