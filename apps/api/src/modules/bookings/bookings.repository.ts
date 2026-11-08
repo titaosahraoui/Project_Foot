@@ -482,9 +482,10 @@ export const outcomeReportInclude = {
   },
 } satisfies Prisma.BookingOutcomeReportInclude;
 
-export type BookingOutcomeReportWithRelations = Prisma.BookingOutcomeReportGetPayload<{
-  include: typeof outcomeReportInclude;
-}>;
+export type BookingOutcomeReportWithRelations =
+  Prisma.BookingOutcomeReportGetPayload<{
+    include: typeof outcomeReportInclude;
+  }>;
 
 export function findOutcomeReportByBookingId(
   bookingId: string,
@@ -564,9 +565,10 @@ export const teamOutcomeWithRelationsInclude = {
   },
 } satisfies Prisma.BookingTeamOutcomeInclude;
 
-export type BookingTeamOutcomeWithRelations = Prisma.BookingTeamOutcomeGetPayload<{
-  include: typeof teamOutcomeWithRelationsInclude;
-}>;
+export type BookingTeamOutcomeWithRelations =
+  Prisma.BookingTeamOutcomeGetPayload<{
+    include: typeof teamOutcomeWithRelationsInclude;
+  }>;
 
 export function findTeamOutcomeById(
   id: string,
@@ -749,13 +751,41 @@ export function findPendingOwnerReportBookings(
   });
 }
 
-export function findPendingCaptainOutcomes(
+/**
+ * Outcomes still awaiting a response, before their deadline, for which `captainId`
+ * is the designated Captain. Mirrors the rule in `getDesignatedMatchCaptainId`:
+ * the Match snapshot decides; a Booking with no Match falls back to the organizer
+ * (challenger side) or the opponent Availability creator (opponent side).
+ * Raw SQL because Prisma cannot compare an outcome's teamId to a participant's teamId.
+ */
+export async function findPendingCaptainOutcomes(
+  captainId: string,
+  now: Date,
   db: RepositoryContext = prisma,
 ) {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT o."id"
+    FROM "booking_team_outcomes" o
+    JOIN "bookings" b ON b."id" = o."bookingId"
+    LEFT JOIN "matches" m ON m."bookingId" = b."id"
+    LEFT JOIN "match_challenges" c ON c."id" = b."challengeId"
+    LEFT JOIN "team_availabilities" oa ON oa."id" = c."opponentAvailabilityId"
+    WHERE o."state" = 'PENDING_RESPONSE'
+      AND o."responseDeadline" >= ${now}
+      AND COALESCE(
+        (SELECT p."captainId" FROM "match_participants" p
+          WHERE p."matchId" = m."id" AND p."teamId" = o."teamId"),
+        CASE
+          WHEN m."homeTeamId" = o."teamId" THEN m."homeCaptainId"
+          WHEN m."awayTeamId" = o."teamId" THEN m."awayCaptainId"
+        END,
+        CASE
+          WHEN b."challengerTeamId" = o."teamId" THEN b."organizerUserId"
+          WHEN b."opponentTeamId" = o."teamId" THEN oa."createdById"
+        END
+      ) = ${captainId}`;
   return db.bookingTeamOutcome.findMany({
-    where: {
-      state: "PENDING_RESPONSE",
-    },
+    where: { id: { in: rows.map((r) => r.id) } },
     include: teamOutcomeWithRelationsInclude,
     orderBy: {
       responseDeadline: "asc",
@@ -763,9 +793,7 @@ export function findPendingCaptainOutcomes(
   });
 }
 
-export function findOpenDisputes(
-  db: RepositoryContext = prisma,
-) {
+export function findOpenDisputes(db: RepositoryContext = prisma) {
   return db.bookingOutcomeDispute.findMany({
     where: {
       status: "OPEN",

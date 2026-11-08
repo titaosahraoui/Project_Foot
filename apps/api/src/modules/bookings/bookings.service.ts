@@ -2147,34 +2147,30 @@ export async function getViewerActionQueue(
   }
 
   // 4. Captain pending outcome reviews
-  const pendingOutcomes = await repo.findPendingCaptainOutcomes();
+  const pendingOutcomes = await repo.findPendingCaptainOutcomes(userId, now);
   for (const outcome of pendingOutcomes) {
-    if (now.getTime() > outcome.responseDeadline.getTime()) continue;
-    const designatedCaptainId = getDesignatedMatchCaptainId(outcome);
-    if (designatedCaptainId === userId) {
-      const teamName =
-        outcome.booking.challengerTeamId === outcome.teamId
-          ? outcome.booking.challengerTeam.name
-          : outcome.booking.opponentTeam.name;
+    const teamName =
+      outcome.booking.challengerTeamId === outcome.teamId
+        ? outcome.booking.challengerTeam.name
+        : outcome.booking.opponentTeam.name;
 
-      captainReviewsPending.push({
-        id: `captain_review_${outcome.id}`,
-        bookingId: outcome.bookingId,
-        type: "CAPTAIN_REVIEW",
-        title: `Review Outcome for ${teamName}`,
-        description: `Owner reported ${outcome.type}. Review and accept or dispute before deadline.`,
-        pitchName: outcome.booking.pitch.name,
-        pitchId: outcome.booking.pitchId,
-        teamId: outcome.teamId,
-        teamName,
-        outcomeId: outcome.id,
-        outcomeType: outcome.type,
-        state: outcome.state,
-        deadline: outcome.responseDeadline.toISOString(),
-        canAct: true,
-        createdAt: outcome.createdAt.toISOString(),
-      });
-    }
+    captainReviewsPending.push({
+      id: `captain_review_${outcome.id}`,
+      bookingId: outcome.bookingId,
+      type: "CAPTAIN_REVIEW",
+      title: `Review Outcome for ${teamName}`,
+      description: `Owner reported ${outcome.type}. Review and accept or dispute before deadline.`,
+      pitchName: outcome.booking.pitch.name,
+      pitchId: outcome.booking.pitchId,
+      teamId: outcome.teamId,
+      teamName,
+      outcomeId: outcome.id,
+      outcomeType: outcome.type,
+      state: outcome.state,
+      deadline: outcome.responseDeadline.toISOString(),
+      canAct: true,
+      createdAt: outcome.createdAt.toISOString(),
+    });
   }
 
   // 5. Admin open disputes
