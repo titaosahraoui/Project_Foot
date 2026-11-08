@@ -37,7 +37,12 @@ import {
   formatPitchFormat,
   formatPitchSurface,
 } from "../lib/format-pitch";
-import { pickDefaultGameOption } from "../lib/default-game-option";
+import { executeGuardedAction } from "../lib/action-guard";
+import {
+  groupSlotsByAlgiersDay,
+  recoverFromBookingError,
+  selectableGameOptions,
+} from "../lib/booking-flow";
 import { useIdempotencyKey } from "../lib/idempotency";
 import {
   Avatar,
@@ -94,93 +99,97 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
     enabled: !!challenge,
   });
 
-  // Selection & Confirmation State
+  // Flow state: pitch -> Game Option -> Slot -> confirm (modal open while a Slot is chosen)
   const [selectedPitch, setSelectedPitch] = useState<Pitch | null>(null);
-  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
   const [selectedOption, setSelectedOption] = useState<GameOption | null>(null);
-  const [isConfirmModalOpen, setIsConfirmModalOpen] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState<AvailableSlot | null>(null);
+  const [actionInProgress, setActionInProgress] = useState<"book" | null>(null);
+  const [, setLastAction] = useState<"book" | null>(null);
+  const [, setActionError] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
-
-  const handleOpenConfirm = (pitch: Pitch, slot: AvailableSlot, option: GameOption) => {
-    setSelectedPitch(pitch);
-    setSelectedSlot(slot);
-    setSelectedOption(option);
-    setConflictError(null);
-    setIsConfirmModalOpen(true);
-  };
+  const isSubmitting = actionInProgress !== null;
+  const isConfirmModalOpen = !!selectedSlot;
 
   const handleCloseConfirm = () => {
     if (isSubmitting) return;
-    setIsConfirmModalOpen(false);
-    setSelectedPitch(null);
     setSelectedSlot(null);
-    setSelectedOption(null);
     setConflictError(null);
   };
 
-  // Submit booking creation with stable idempotency key
   const handleConfirmBooking = async () => {
-    if (!challenge || !selectedPitch || !selectedSlot || !selectedOption || isSubmitting) return;
-
-    setIsSubmitting(true);
+    if (!challenge || !selectedPitch || !selectedSlot || !selectedOption) return;
+    const pitch = selectedPitch;
     setConflictError(null);
 
-    try {
-      await api.createBooking(
-        {
-          pitchId: selectedPitch.id,
-          challengeId: challenge.id,
-          gameOptionId: selectedOption.id,
-          startAt: selectedSlot.startAt,
-        },
-        idempotencyKey,
-      );
+    let cause: unknown;
+    const outcome = await executeGuardedAction(
+      "book" as const,
+      { actionInProgress, setActionInProgress, setLastAction, setActionError },
+      () =>
+        api.createBooking(
+          {
+            pitchId: pitch.id,
+            challengeId: challenge.id,
+            gameOptionId: selectedOption.id,
+            startAt: selectedSlot.startAt,
+          },
+          idempotencyKey,
+        ),
+      (e) => {
+        cause = e;
+      },
+    );
+    if (outcome.status === "BLOCKED") return;
 
-      // Successfully created booking!
+    if (outcome.status === "COMPLETED") {
       resetKey();
-      setIsConfirmModalOpen(false);
-
-      // Invalidate relevant query caches
+      setSelectedSlot(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["challenge-bookings", challenge.id] }),
         queryClient.invalidateQueries({ queryKey: ["challenge-detail", challenge.id] }),
         queryClient.invalidateQueries({ queryKey: ["my-bookings"] }),
       ]);
-
       Alert.alert(
-        "Booking Requested! ⚽",
-        `Your pitch booking request at ${selectedPitch.name} has been sent to the facility owner. You will be notified once they respond.`,
+        "Booking requested",
+        `Your Booking request at ${pitch.name} has been sent to the pitch owner. You will be notified once they respond.`,
         [
           {
-            text: "View Status",
+            text: "View status",
             onPress: () => navigation.navigate("ChallengeDetail", { challengeId: challenge.id }),
           },
         ],
       );
-    } catch (err: unknown) {
-      const errorMsg = err instanceof Error ? err.message : String(err);
+      return;
+    }
 
-      // Detect inventory collision / conflict
-      if (
-        errorMsg.includes("INVENTORY_CONFLICT") ||
-        errorMsg.includes("409") ||
-        errorMsg.includes("conflict") ||
-        errorMsg.includes("no longer available")
-      ) {
-        setConflictError(
-          "This pitch slot was just booked or is no longer available. Pitch inventory has been refreshed. Please pick another available slot.",
-        );
-        resetKey();
-        // Invalidate slots for this pitch
-        void queryClient.invalidateQueries({
-          queryKey: ["pitch-slots-for-challenge", selectedPitch.id],
-        });
-      } else {
-        Alert.alert("Booking Failed", errorMsg);
-      }
-    } finally {
-      setIsSubmitting(false);
+    const { recovery, message } = recoverFromBookingError(cause);
+    if (recovery === "retry") {
+      // Same intent: keep the idempotency key so a retry cannot double-book.
+      Alert.alert("Booking failed", message);
+      return;
+    }
+    resetKey();
+    setSelectedSlot(null);
+    if (recovery === "refresh-slots") {
+      setConflictError(message);
+      void queryClient.invalidateQueries({ queryKey: ["pitch-slots-for-challenge", pitch.id] });
+    } else if (recovery === "reload-pitch") {
+      setSelectedOption(null);
+      setConflictError(message);
+      void queryClient.invalidateQueries({ queryKey: ["pitch-detail", pitch.id] });
+    } else if (recovery === "back-to-pitches") {
+      setSelectedOption(null);
+      setSelectedPitch(null);
+      setConflictError(message);
+      void refetchPitches();
+    } else {
+      void queryClient.invalidateQueries({ queryKey: ["challenge-detail", challenge.id] });
+      Alert.alert("Booking stopped", message, [
+        {
+          text: "OK",
+          onPress: () => navigation.navigate("ChallengeDetail", { challengeId: challenge.id }),
+        },
+      ]);
     }
   };
 
@@ -313,6 +322,20 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
           </Card>
         ) : null}
 
+        {selectedPitch ? (
+          <PitchSteps
+            pitch={selectedPitch}
+            challenge={challenge}
+            option={selectedOption}
+            onSelectOption={setSelectedOption}
+            onSelectSlot={setSelectedSlot}
+            onBack={() => {
+              if (selectedOption) setSelectedOption(null);
+              else setSelectedPitch(null);
+            }}
+          />
+        ) : (
+        <>
         {/* Section Title */}
         <View style={styles.sectionHeader}>
           <Text variant="titleS" color={colors.primary}>
@@ -343,13 +366,19 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
           </Card>
         ) : (
           pitches.map((pitch) => (
-            <PitchSlotItem
+            <PitchSummaryCard
               key={pitch.id}
               pitch={pitch}
               challenge={challenge}
-              onSelectSlot={(slot, option) => handleOpenConfirm(pitch, slot, option)}
+              onPress={() => {
+                setSelectedPitch(pitch);
+                setSelectedOption(null);
+                setConflictError(null);
+              }}
             />
           ))
+        )}
+        </>
         )}
       </ScrollView>
 
@@ -498,45 +527,15 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
   );
 }
 
-interface PitchSlotItemProps {
-  pitch: Pitch;
-  challenge: MatchChallengeDetail;
-  onSelectSlot: (slot: AvailableSlot, option: GameOption) => void;
-}
-
-function PitchSlotItem({
+function PitchSummaryCard({
   pitch,
   challenge,
-  onSelectSlot,
-}: PitchSlotItemProps) {
-  const { data: detail, isLoading: detailLoading } = useQuery({
-    queryKey: ["pitch-detail", pitch.id],
-    queryFn: () => api.getPitch(pitch.id),
-  });
-  const option = detail ? pickDefaultGameOption(detail.gameOptions, challenge.format) : undefined;
-
-  // Query exact available slots in the agreed window for this pitch
-  const {
-    data: slots,
-    isLoading: slotsLoading,
-  } = useQuery<AvailableSlot[]>({
-    queryKey: [
-      "pitch-slots-for-challenge",
-      pitch.id,
-      challenge.startAt,
-      challenge.endAt,
-      option?.id,
-    ],
-    queryFn: () =>
-      api.getAvailableSlots(pitch.id, {
-        from: challenge.startAt,
-        to: challenge.endAt,
-        gameOptionId: option!.id,
-      }),
-    enabled: !!option,
-  });
-  const isLoading = detailLoading || (!!option && slotsLoading);
-
+  onPress,
+}: {
+  pitch: Pitch;
+  challenge: MatchChallengeDetail;
+  onPress: () => void;
+}) {
   const distanceKm =
     pitch.lat != null && pitch.lng != null
       ? calculateDistanceKm(
@@ -547,11 +546,88 @@ function PitchSlotItem({
         )
       : null;
 
-  const fromPriceText = pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : "No Game Options";
+  return (
+    <TouchableOpacity onPress={onPress}>
+      <Card style={styles.pitchCard}>
+        <View style={styles.pitchHeaderRow}>
+          <View style={{ flex: 1 }}>
+            <Text variant="titleS" color={colors.primary}>
+              {pitch.name}
+            </Text>
+            <Text variant="caption" color={colors.onSurfaceVariant} numberOfLines={1}>
+              {pitch.address ?? pitch.city}
+            </Text>
+          </View>
+          {pitch.fromPrice ? (
+            <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
+              from {formatPitchPrice(pitch.fromPrice)}
+            </Text>
+          ) : null}
+        </View>
+        <View style={styles.pitchMetaRow}>
+          {distanceKm != null ? (
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              {formatDistance(distanceKm)} away (limit {challenge.radiusKm} km)
+            </Text>
+          ) : null}
+          <Text variant="caption" color={colors.onSurfaceVariant}>
+            {formatPitchSurface(pitch.surface)}
+          </Text>
+        </View>
+      </Card>
+    </TouchableOpacity>
+  );
+}
+
+interface PitchStepsProps {
+  pitch: Pitch;
+  challenge: MatchChallengeDetail;
+  option: GameOption | null;
+  onSelectOption: (option: GameOption) => void;
+  onSelectSlot: (slot: AvailableSlot) => void;
+  onBack: () => void;
+}
+
+/** Steps 2 and 3: the pitch's Game Options in the challenge Format, then Slots for the chosen option. */
+function PitchSteps({
+  pitch,
+  challenge,
+  option,
+  onSelectOption,
+  onSelectSlot,
+  onBack,
+}: PitchStepsProps) {
+  const { data: detail, isLoading: detailLoading } = useQuery({
+    queryKey: ["pitch-detail", pitch.id],
+    queryFn: () => api.getPitch(pitch.id),
+  });
+  const selectable = detail
+    ? selectableGameOptions(detail.gameOptions, challenge.format)
+    : null;
+  // A single option skips step 2.
+  const onlyOption = selectable?.skipStep ? selectable.options[0] : undefined;
+  const active = option ?? onlyOption ?? null;
+
+  const { data: slots, isLoading: slotsLoading } = useQuery<AvailableSlot[]>({
+    queryKey: [
+      "pitch-slots-for-challenge",
+      pitch.id,
+      challenge.startAt,
+      challenge.endAt,
+      active?.id,
+    ],
+    queryFn: () =>
+      api.getAvailableSlots(pitch.id, {
+        from: challenge.startAt,
+        to: challenge.endAt,
+        gameOptionId: active!.id,
+      }),
+    enabled: !!active,
+  });
+  const days = slots ? groupSlotsByAlgiersDay(slots, challenge) : [];
 
   return (
     <Card style={styles.pitchCard}>
-      {/* Pitch Header */}
       <View style={styles.pitchHeaderRow}>
         <View style={{ flex: 1 }}>
           <Text variant="titleS" color={colors.primary}>
@@ -561,71 +637,70 @@ function PitchSlotItem({
             {pitch.address ?? pitch.city}
           </Text>
         </View>
-        {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
-          pitch.supportedFormats.map((fmt) => (
-            <Badge key={fmt} label={formatPitchFormat(fmt)} tone="brand" />
-          ))
-        ) : (
-          <Badge label="No Game Options" tone="brand" />
-        )}
+        <Button
+          label="Back"
+          size="sm"
+          variant="secondary"
+          onPress={onBack}
+        />
       </View>
 
-      {/* Meta tags */}
-      <View style={styles.pitchMetaRow}>
-        {distanceKm != null ? (
-          <Text variant="caption" color={colors.onSurfaceVariant}>
-            📍 {formatDistance(distanceKm)} away (limit {challenge.radiusKm} km)
+      {detailLoading ? (
+        <ActivityIndicator size="small" color={colors.primaryContainer} />
+      ) : !selectable || selectable.options.length === 0 ? (
+        <Text variant="caption" color={colors.loss} style={{ fontStyle: "italic" }}>
+          No Game Option for {formatPitchFormat(challenge.format)} at this pitch. Try another pitch.
+        </Text>
+      ) : !active ? (
+        <View style={styles.slotsSection}>
+          <Text variant="labelSm" color={colors.onSurfaceVariant}>
+            CHOOSE A GAME OPTION
           </Text>
-        ) : null}
-        <Text variant="caption" color={colors.onSurfaceVariant}>
-          🌿 {formatPitchSurface(pitch.surface)}
-        </Text>
-        <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-          💵 {fromPriceText}
-        </Text>
-      </View>
-
-      {/* Available Slots */}
-      <View style={styles.slotsSection}>
-        <Text variant="labelSm" color={colors.onSurfaceVariant} style={{ marginBottom: 6 }}>
-          AVAILABLE SLOTS IN WINDOW:
-        </Text>
-
-        {isLoading ? (
-          <View style={styles.slotsLoading}>
+          {selectable.options.map((o) => (
+            <TouchableOpacity key={o.id} style={styles.slotChip} onPress={() => onSelectOption(o)}>
+              <Icon name="clock" size={14} color={colors.primaryContainer} />
+              <Text variant="labelSm" color={colors.primary}>
+                {formatPitchFormat(o.format)} · {o.durationMinutes} min · {formatPitchPrice(o.price)}
+              </Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : (
+        <View style={styles.slotsSection}>
+          <Text variant="labelSm" color={colors.onSurfaceVariant}>
+            {formatPitchFormat(active.format)} · {active.durationMinutes} min ·{" "}
+            {formatPitchPrice(active.price)}
+          </Text>
+          {slotsLoading ? (
             <ActivityIndicator size="small" color={colors.primaryContainer} />
-            <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginLeft: 6 }}>
-              Checking slot availability...
+          ) : days.length === 0 ? (
+            <Text variant="caption" color={colors.loss} style={{ fontStyle: "italic" }}>
+              No Slots open in the agreed window for this option. Try another option or pitch.
             </Text>
-          </View>
-        ) : !option ? (
-          <Text variant="caption" color={colors.loss} style={{ fontStyle: "italic" }}>
-            No Game Option for {formatPitchFormat(challenge.format)} at this venue.
-          </Text>
-        ) : !slots || slots.length === 0 ? (
-          <Text variant="caption" color={colors.loss} style={{ fontStyle: "italic" }}>
-            No slots open in the agreed window. Try another venue.
-          </Text>
-        ) : (
-          <View style={styles.slotsGrid}>
-            {slots.map((slot, idx) => (
-              <TouchableOpacity
-                key={`${slot.startAt}-${idx}`}
-                style={styles.slotChip}
-                onPress={() => onSelectSlot(slot, option)}
-              >
-                <Icon name="clock" size={14} color={colors.primaryContainer} />
+          ) : (
+            days.map((day) => (
+              <View key={day.dateStr} style={styles.slotsSection}>
                 <Text variant="labelSm" color={colors.primary}>
-                  {formatAlgiersTime(slot.startAt)} – {formatAlgiersTime(slot.endAt)}
+                  {day.label}
                 </Text>
-                <Text variant="caption" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-                  {formatPitchPrice(slot.price)}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      </View>
+                <View style={styles.slotsGrid}>
+                  {day.slots.map((slot) => (
+                    <TouchableOpacity
+                      key={slot.startAt}
+                      style={styles.slotChip}
+                      onPress={() => onSelectSlot(slot)}
+                    >
+                      <Text variant="labelSm" color={colors.primary}>
+                        {formatAlgiersTime(slot.startAt)} – {formatAlgiersTime(slot.endAt)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            ))
+          )}
+        </View>
+      )}
     </Card>
   );
 }
