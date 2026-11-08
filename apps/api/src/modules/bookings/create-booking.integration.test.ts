@@ -528,6 +528,13 @@ describe("createBooking (integration - M08-T04)", () => {
     expect(res2.id).toBeDefined();
     expect(res1.id).toBe(res2.id);
     expect(res1.status).toBe("PENDING_OWNER_CONFIRMATION");
+
+    // Integration test: two simultaneous create requests with the same key return the same Booking, and only one Booking row exists
+    const rows = await prisma.booking.findMany({
+      where: { challengeId, status: "PENDING_OWNER_CONFIRMATION" },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.id).toBe(res1.id);
   });
 
   it("enforces viewer permissions: unrelated user cannot view booking details (Issue 1)", async () => {

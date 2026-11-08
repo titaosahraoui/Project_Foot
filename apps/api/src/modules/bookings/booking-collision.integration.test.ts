@@ -332,8 +332,8 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
 
     // Fire concurrently
     const [res1, res2] = await Promise.allSettled([
-      bookingsService.createBooking(req1),
-      bookingsService.createBooking(req2),
+      bookingsRepo.createBooking(req1),
+      bookingsRepo.createBooking(req2),
     ]);
 
     const fulfilled = [res1, res2].filter((r) => r.status === "fulfilled");
@@ -393,7 +393,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
       status: "PENDING_OWNER_CONFIRMATION",
     };
 
-    await expect(bookingsService.createBooking(req)).rejects.toSatisfy((err: unknown) => {
+    await expect(bookingsRepo.createBooking(req)).rejects.toSatisfy((err: unknown) => {
       return (
         err instanceof HttpError &&
         err.status === 409 &&
@@ -437,7 +437,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
     };
 
     // Must succeed without exclusion constraint collision!
-    const adjacentBooking = await bookingsService.createBooking(req);
+    const adjacentBooking = await bookingsRepo.createBooking(req);
     expect(adjacentBooking.id).toBeDefined();
     expect(adjacentBooking.status).toBe("PENDING_OWNER_CONFIRMATION");
 
@@ -532,7 +532,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
     expect(slotTimes).toContain(slotEnd.toISOString());
 
     // 5. Verify database allows a new booking for the exact same previously-blocked slot (18:00 - 19:30)
-    const newBooking = await bookingsService.createBooking({
+    const newBooking = await bookingsRepo.createBooking({
       pitchId,
       challengeId: challenge1Id,
       organizerUserId: organizer1Id,
@@ -548,6 +548,6 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
 
     expect(newBooking.id).toBeDefined();
     expect(newBooking.status).toBe("PENDING_OWNER_CONFIRMATION");
-    expect(newBooking.startAt).toBe(slotStart.toISOString());
+    expect(newBooking.startAt.toISOString()).toBe(slotStart.toISOString());
   });
 });
