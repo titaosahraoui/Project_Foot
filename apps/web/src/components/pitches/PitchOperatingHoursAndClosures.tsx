@@ -6,6 +6,7 @@ import type { BookingDto, CreatePitchBlockResponse, PitchDetail } from "@footcon
 import { api } from "@/lib/api";
 import { formatAlgiersDateTime } from "@/lib/format-time";
 import { AvailabilityRuleEditor } from "./AvailabilityRuleEditor";
+import { getAlgiersTodayYmd } from "./pitch-constants";
 
 interface PitchOperatingHoursAndClosuresProps {
   pitch: PitchDetail;
@@ -20,16 +21,10 @@ export function PitchOperatingHoursAndClosures({
 
   const [activeSection, setActiveSection] = useState<"hours" | "closures">("hours");
 
-  // Closure Form State
-  const [startDate, setStartDate] = useState<string>(() => {
-    const d = new Date();
-    return d.toISOString().split("T")[0]!;
-  });
+  // Closure Form State - initialized in Africa/Algiers timezone
+  const [startDate, setStartDate] = useState<string>(() => getAlgiersTodayYmd());
   const [startTime, setStartTime] = useState<string>("08:00");
-  const [endDate, setEndDate] = useState<string>(() => {
-    const d = new Date();
-    return d.toISOString().split("T")[0]!;
-  });
+  const [endDate, setEndDate] = useState<string>(() => getAlgiersTodayYmd());
   const [endTime, setEndTime] = useState<string>("12:00");
   const [reason, setReason] = useState<string>("");
 
@@ -169,10 +164,10 @@ export function PitchOperatingHoursAndClosures({
         <div className="space-y-6">
           <div>
             <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white">
-              Pitch Closures & Temporary Blocks
+              Pitch Closures
             </h2>
             <p className="text-xs text-[#c4c9ac] mt-1">
-              Take the Pitch out of service for turf maintenance, facility repair, or private events.
+              Take the Pitch out of service for maintenance, facility repair, or private events.
               Slots during this time window will not be offered to players.
             </p>
           </div>

@@ -118,7 +118,6 @@ export const pitchBlockSchema = z.object({
   createdById: z.string().uuid(),
   createdAt: z.string(),
   cancelledAt: z.string().nullable().optional(),
-  overlappingBookings: z.array(bookingSchema).optional(),
 });
 export type PitchBlock = z.infer<typeof pitchBlockSchema>;
 

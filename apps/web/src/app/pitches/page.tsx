@@ -7,6 +7,7 @@ import { formatPitchPrice } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { OwnerNavigation } from "@/components/navigation/OwnerNavigation";
+import { PitchVisibilityBadge } from "@/components/pitches/PitchVisibilityBadge";
 
 export default function PitchesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -29,7 +30,7 @@ export default function PitchesPage() {
     return (
       <main id="main-content" className="flex flex-1 flex-col items-center justify-center gap-4 p-12 text-center min-h-[60vh]">
         <h1 className="text-2xl font-bold text-white">Pitch Owner Dashboard</h1>
-        <p className="text-gray-400 text-sm">Please sign in to manage your stadium pitches and availability.</p>
+        <p className="text-gray-400 text-sm">Please sign in to manage your Pitches and Game Options.</p>
         <Link
           href="/login"
           className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-emerald-600 px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-white shadow-md hover:bg-emerald-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -48,7 +49,7 @@ export default function PitchesPage() {
         <header className="h-16 border-b border-white/5 bg-[#111412]/80 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <span className="font-headline text-lg font-bold text-white tracking-wide uppercase">
-              Pitches & Facilities
+              Pitches
             </span>
             <span className="text-xs font-mono text-[#8e9379] bg-white/5 px-2 py-0.5 rounded">
               Africa/Algiers (UTC+1)
@@ -69,7 +70,7 @@ export default function PitchesPage() {
               My Pitches
             </h1>
             <p className="text-sm text-[#c4c9ac] mt-1">
-              Manage your sports facilities, configure availability slots, and set pricing.
+              Manage your Pitches, Game Options, Operating Hours and Booking settings.
             </p>
           </div>
 
@@ -100,7 +101,7 @@ export default function PitchesPage() {
                 No Pitches Registered Yet
               </h2>
               <p className="text-sm text-[#c4c9ac] mt-1 max-w-sm mb-6">
-                Get started by adding your first football pitch facility to host teams and matches.
+                Get started by adding your first Pitch to host teams and matches.
               </p>
               <Link
                 href="/pitches/new"
@@ -111,53 +112,32 @@ export default function PitchesPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {pitches.map((pitch) => {
-                const hasActiveGameOptions = (pitch.supportedFormats?.length ?? 0) > 0;
-                const isVisibleToPlayers = pitch.isActive && hasActiveGameOptions;
+              {pitches.map((pitch) => (
+                <div
+                  key={pitch.id}
+                  className="group flex flex-col justify-between rounded-xl border border-white/10 bg-[#141C14] p-6 shadow-sm hover:border-[#c3f400]/40 transition-all duration-200"
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2 mb-3">
+                      <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#c3f400] transition-colors">
+                        {pitch.name}
+                      </h2>
 
-                return (
-                  <div
-                    key={pitch.id}
-                    className="group flex flex-col justify-between rounded-xl border border-white/10 bg-[#141C14] p-6 shadow-sm hover:border-[#c3f400]/40 transition-all duration-200"
-                  >
-                    <div>
-                      <div className="flex items-start justify-between gap-2 mb-3">
-                        <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#c3f400] transition-colors">
-                          {pitch.name}
-                        </h2>
+                      <PitchVisibilityBadge
+                        isActive={pitch.isActive}
+                        supportedFormats={pitch.supportedFormats}
+                      />
+                    </div>
 
-                        {isVisibleToPlayers ? (
-                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#00fd93]" />
-                            Visible
-                          </span>
-                        ) : !pitch.isActive ? (
-                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-white/5 text-[#8e9379] border border-white/10">
-                            <span className="w-1.5 h-1.5 rounded-full bg-[#8e9379]" />
-                            Inactive
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                            No Options
-                          </span>
-                        )}
-                      </div>
+                    <PitchVisibilityBadge
+                      isActive={pitch.isActive}
+                      supportedFormats={pitch.supportedFormats}
+                      showExplanation
+                    />
 
-                      {/* Explicit visibility explanation line */}
-                      <div className="text-[11px] font-mono mb-3">
-                        {isVisibleToPlayers ? (
-                          <span className="text-[#00fd93]">✓ Players can see & book this pitch</span>
-                        ) : !pitch.isActive ? (
-                          <span className="text-[#8e9379]">✕ Hidden: Pitch is deactivated</span>
-                        ) : (
-                          <span className="text-amber-400">✕ Hidden: Needs at least 1 active Game Option</span>
-                        )}
-                      </div>
-
-                      <p className="text-xs text-[#c4c9ac] mb-4 flex items-center gap-1">
-                        <span aria-hidden="true">📍</span> {pitch.address}, {pitch.city}
-                      </p>
+                    <p className="text-xs text-[#c4c9ac] my-4 flex items-center gap-1">
+                      <span aria-hidden="true">📍</span> {pitch.address}, {pitch.city}
+                    </p>
 
                       <div className="flex flex-wrap gap-2 mb-4">
                         {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
@@ -198,8 +178,8 @@ export default function PitchesPage() {
                       </Link>
                     </div>
                   </div>
-                );
-              })}
+                ))
+              }
             </div>
           )}
         </div>

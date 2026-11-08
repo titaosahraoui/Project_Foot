@@ -4,31 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PitchDetail } from "@footconnect/shared";
 import { api } from "@/lib/api";
-
-const BUFFER_OPTIONS = [
-  { value: 0, label: "0 minutes (No changeover buffer — Default)" },
-  { value: 5, label: "5 minutes" },
-  { value: 10, label: "10 minutes" },
-  { value: 15, label: "15 minutes" },
-  { value: 20, label: "20 minutes" },
-  { value: 25, label: "25 minutes" },
-  { value: 30, label: "30 minutes" },
-  { value: 45, label: "45 minutes" },
-  { value: 60, label: "60 minutes (1 hour)" },
-];
-
-const LEAD_TIME_OPTIONS = [
-  { value: 0, label: "0 minutes (Instant booking permitted)" },
-  { value: 30, label: "30 minutes" },
-  { value: 60, label: "60 minutes (1 hour)" },
-  { value: 120, label: "120 minutes (2 hours — Default)" },
-  { value: 180, label: "180 minutes (3 hours)" },
-  { value: 240, label: "240 minutes (4 hours)" },
-  { value: 360, label: "360 minutes (6 hours)" },
-  { value: 720, label: "720 minutes (12 hours)" },
-  { value: 1440, label: "1,440 minutes (24 hours / 1 day)" },
-  { value: 2880, label: "2,880 minutes (48 hours / 2 days)" },
-];
+import { BUFFER_OPTIONS, LEAD_TIME_OPTIONS } from "./pitch-constants";
 
 interface PitchBookingSettingsEditorProps {
   pitch: PitchDetail;

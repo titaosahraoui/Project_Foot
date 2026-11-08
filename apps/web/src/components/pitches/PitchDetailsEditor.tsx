@@ -4,16 +4,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { PitchDetail, PitchSurface, UpdatePitchInput } from "@footconnect/shared";
 import { api } from "@/lib/api";
-
-const AMENITY_OPTIONS = [
-  "SHOWERS",
-  "LIGHTING",
-  "PARKING",
-  "LOCKERS",
-  "CHANGING_ROOMS",
-  "WIFI",
-  "CAFE",
-];
+import { AMENITY_OPTIONS } from "./pitch-constants";
 
 interface PitchDetailsEditorProps {
   pitch: PitchDetail;
@@ -95,7 +86,7 @@ export function PitchDetailsEditor({ pitch, onUpdated }: PitchDetailsEditorProps
           Pitch Information & Location
         </h2>
         <p className="text-xs text-[#c4c9ac] mt-1">
-          Update the public description, surface, coordinates, and general availability of this facility.
+          Update the public description, surface, coordinates, and details of this Pitch.
         </p>
       </div>
 

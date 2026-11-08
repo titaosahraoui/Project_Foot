@@ -13,6 +13,7 @@ import { PitchBookingSettingsEditor } from "@/components/pitches/PitchBookingSet
 import { PitchDetailsEditor } from "@/components/pitches/PitchDetailsEditor";
 import { PitchGameOptionsEditor } from "@/components/pitches/PitchGameOptionsEditor";
 import { PitchOperatingHoursAndClosures } from "@/components/pitches/PitchOperatingHoursAndClosures";
+import { PitchVisibilityBadge } from "@/components/pitches/PitchVisibilityBadge";
 
 type PitchTab = "details" | "game-options" | "operating-hours-closures" | "booking-settings";
 
@@ -107,8 +108,6 @@ export default function PitchDetailPage({
   }
 
   const isOwner = user.id === pitch.ownerId || user.roles?.includes("ADMIN");
-  const hasActiveGameOptions = (pitch.supportedFormats?.length ?? 0) > 0;
-  const isVisibleToPlayers = pitch.isActive && hasActiveGameOptions;
 
   const tabs: { id: PitchTab; label: string; icon: string }[] = [
     { id: "details", label: "Details", icon: "📋" },
@@ -151,23 +150,10 @@ export default function PitchDetailPage({
                     {pitch.name}
                   </h1>
 
-                  {/* Visibility Status Badge */}
-                  {isVisibleToPlayers ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-bold uppercase tracking-wider bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#00fd93]" />
-                      Visible to Players
-                    </span>
-                  ) : !pitch.isActive ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-bold uppercase tracking-wider bg-white/5 text-[#8e9379] border border-white/10">
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#8e9379]" />
-                      Hidden (Pitch Inactive)
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-mono font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
-                      Hidden (No active Game Options)
-                    </span>
-                  )}
+                  <PitchVisibilityBadge
+                    isActive={pitch.isActive}
+                    supportedFormats={pitch.supportedFormats}
+                  />
                 </div>
 
                 <p className="text-xs text-[#c4c9ac] mt-1.5 flex items-center gap-2 flex-wrap">
