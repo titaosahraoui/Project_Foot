@@ -81,8 +81,12 @@ describe("GLOSSARY wording sweep", () => {
   it("has no occurrences of 'availability rules' in UI text (use 'Operating Hours')", () => {
     const violations: string[] = [];
     for (const file of files) {
-      // Exclude technical schema / route redirect files
-      if (file.includes("availability\\page.tsx") || file.includes("AvailabilityRuleEditor.tsx")) {
+      // Exclude technical schema / route redirect files (portable across POSIX and Windows)
+      const normalizedPath = file.replace(/\\/g, "/");
+      if (
+        normalizedPath.includes("availability/page.tsx") ||
+        normalizedPath.includes("AvailabilityRuleEditor.tsx")
+      ) {
         continue;
       }
       const content = fs.readFileSync(file, "utf8");

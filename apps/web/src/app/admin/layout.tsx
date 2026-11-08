@@ -4,13 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { OwnerNavigation } from "@/components/navigation/OwnerNavigation";
-import { canAccessAdmin } from "@/components/navigation/owner-navigation-items";
+import {
+  canAccessAdmin,
+  getAdminNavItems,
+  isRouteActive,
+} from "@/lib/owner-navigation-items";
 
 // Display guard only; the API (requireRole("ADMIN")) is the real refusal.
 export default function AdminLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { user, loading, logout } = useAuth();
   const isAdmin = canAccessAdmin(user?.roles);
+  const adminNavItems = getAdminNavItems(user?.roles);
 
   if (loading) {
     return (
@@ -45,10 +50,6 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
     );
   }
 
-  const isPitchOwnersActive = pathname.startsWith("/admin/pitch-owners");
-  const isDisputesActive =
-    pathname.startsWith("/admin/disputes") || pathname.startsWith("/admin/match-disputes");
-
   return (
     <div className="flex min-h-screen bg-[#0A0F0A] bg-grid-pattern">
       <OwnerNavigation />
@@ -60,28 +61,23 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               Admin Center
             </span>
             <div className="flex items-center gap-1.5 ml-2">
-              <Link
-                href="/admin/pitch-owners"
-                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-mono font-bold transition-all inline-flex items-center gap-1.5 ${
-                  isPitchOwnersActive
-                    ? "bg-[#c3f400] text-[#161e00]"
-                    : "text-[#c4c9ac] hover:text-white hover:bg-white/5"
-                }`}
-              >
-                <span>👥</span>
-                <span>Pitch Owners</span>
-              </Link>
-              <Link
-                href="/admin/disputes"
-                className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-mono font-bold transition-all inline-flex items-center gap-1.5 ${
-                  isDisputesActive
-                    ? "bg-[#c3f400] text-[#161e00]"
-                    : "text-[#c4c9ac] hover:text-white hover:bg-white/5"
-                }`}
-              >
-                <span>⚖️</span>
-                <span>Disputes</span>
-              </Link>
+              {adminNavItems.map((item) => {
+                const active = isRouteActive(item.href, pathname);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={`min-h-[44px] px-3.5 py-2 rounded-lg text-xs font-mono font-bold transition-all inline-flex items-center gap-1.5 ${
+                      active
+                        ? "bg-[#c3f400] text-[#161e00]"
+                        : "text-[#c4c9ac] hover:text-white hover:bg-white/5"
+                    }`}
+                  >
+                    <span>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
             </div>
           </div>
 

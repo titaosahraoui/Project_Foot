@@ -11,7 +11,8 @@ import {
   canAccessAdmin,
   getOwnerNavItems,
   getAdminNavItems,
-} from "./owner-navigation-items";
+  isRouteActive,
+} from "@/lib/owner-navigation-items";
 
 export function OwnerNavigation() {
   const pathname = usePathname();
@@ -32,16 +33,13 @@ export function OwnerNavigation() {
 
   const navItems = getOwnerNavItems().map((item) => ({
     ...item,
-    active: item.href === "/" ? pathname === "/" : pathname.startsWith(item.href),
+    active: isRouteActive(item.href, pathname),
     badge: item.href === "/requests" ? pendingRequestsCount : undefined,
   }));
 
   const adminNavItems = getAdminNavItems(user?.roles).map((item) => ({
     ...item,
-    active:
-      item.href === "/admin/disputes"
-        ? pathname.startsWith("/admin/disputes") || pathname.startsWith("/admin/match-disputes")
-        : pathname.startsWith(item.href),
+    active: isRouteActive(item.href, pathname),
   }));
 
   return (
