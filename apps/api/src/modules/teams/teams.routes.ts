@@ -1,12 +1,20 @@
 import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
+import { requireRole } from "../../middleware/require-role";
 import * as c from "./teams.controller";
 
 export const teamsRouter: Router = Router();
 
 // All team routes require authentication.
 teamsRouter.use(requireAuth);
+
+// Competition is Player-only (ADR 0002). Team profile and reliability reads stay open to any signed-in Role.
+const player = requireRole("PLAYER");
+const isOpenRead = (req: { method: string; path: string }) =>
+  req.method === "GET" &&
+  (/^\/(?!invitations$|mine$)[^/]+$/.test(req.path) || /^\/[^/]+\/reliability$/.test(req.path));
+teamsRouter.use((req, res, next) => (isOpenRead(req) ? next() : player(req, res, next)));
 
 // Static routes must come before the dynamic "/:id" routes.
 teamsRouter.get("/invitations", asyncHandler(c.myInvitationsHandler));
