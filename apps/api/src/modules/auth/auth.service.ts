@@ -100,7 +100,7 @@ async function newTemporaryPassword() {
 export async function createPitchOwnerAccount(
   input: CreatePitchOwnerDto,
 ): Promise<CreatePitchOwnerResponse> {
-  const existing = await repo.findByEmailIgnoringCase(input.email);
+  const existing = await repo.findByEmail(input.email);
   if (existing) throw new HttpError(409, "Email already registered");
 
   const { temporaryPassword, passwordHash } = await newTemporaryPassword();
@@ -290,7 +290,7 @@ export async function bootstrapAdminAccount(input: {
   displayName: string;
   password: string;
 }): Promise<BootstrapAdminResult> {
-  const existing = await repo.findByEmailIgnoringCase(input.email);
+  const existing = await repo.findByEmail(input.email);
   if (existing) {
     if (existing.roles.includes("ADMIN")) return "already-exists";
     throw new Error(`${input.email} belongs to an account that is not an Admin; refusing to change its Role.`);

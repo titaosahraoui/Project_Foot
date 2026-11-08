@@ -2,6 +2,7 @@ import { z } from "zod";
 import {
   avatarUrlSchema,
   displayNameSchema,
+  emailSchema,
   playerPositionSchema,
   skillLevelSchema,
   userRoleSchema,
@@ -13,14 +14,14 @@ export const PASSWORD_MAX_LENGTH = 100;
 export const passwordSchema = z.string().min(PASSWORD_MIN_LENGTH).max(PASSWORD_MAX_LENGTH);
 
 export const registerSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   password: passwordSchema,
   displayName: displayNameSchema,
 });
 export type RegisterInput = z.infer<typeof registerSchema>;
 
 export const loginSchema = z.object({
-  email: z.string().email(),
+  email: emailSchema,
   password: z.string().min(1),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
