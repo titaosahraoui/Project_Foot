@@ -668,6 +668,30 @@ export async function listBookings(
 }
 
 /**
+ * Called when a conditional status change matched nothing: another actor won the race.
+ * Returns the Booking if it already holds the result we wanted, otherwise 409 naming its current status.
+ */
+const isCancelledBy = (actorId: string) => (b: repo.BookingWithRelations) =>
+  (b.status === "CANCELLED_BY_TEAM" || b.status === "CANCELLED_BY_OWNER") &&
+  b.cancelledByUserId === actorId;
+
+async function resolveLostTransition(
+  bookingId: string,
+  verb: string,
+  alreadyDone: (b: repo.BookingWithRelations) => boolean,
+  tx: RepositoryContext,
+): Promise<BookingDto> {
+  const current = await repo.findBookingById(bookingId, tx);
+  if (!current) throw new HttpError(404, "Booking not found", "NOT_FOUND");
+  if (alreadyDone(current)) return toBookingDto(current);
+  throw new HttpError(
+    409,
+    `Cannot ${verb} booking with status ${current.status}`,
+    "STATE_CONFLICT",
+  );
+}
+
+/**
  * Confirms a pending booking.
  * Only the owning PITCH_OWNER acts before response deadline.
  * Atomically transitions status to CONFIRMED and schedules match in the same transaction.
@@ -740,14 +764,20 @@ export async function confirmBooking(
       );
     }
 
-    const updated = await repo.updateBooking(
+    const applied = await repo.updateBookingIfStatus(
       bookingId,
-      {
-        status: "CONFIRMED",
-        confirmedAt: now,
-      },
+      "PENDING_OWNER_CONFIRMATION",
+      { status: "CONFIRMED", confirmedAt: now },
       tx,
     );
+    if (!applied) {
+      return resolveLostTransition(
+        bookingId,
+        "confirm",
+        (b) => b.status === "CONFIRMED",
+        tx,
+      );
+    }
 
     // Call matches.service.scheduleFromConfirmedBooking in the same transaction
     await matchesService.scheduleFromConfirmedBooking(
@@ -778,7 +808,7 @@ export async function confirmBooking(
     );
 
     const reloaded = await repo.findBookingById(bookingId, tx);
-    return toBookingDto(reloaded ?? updated);
+    return toBookingDto(reloaded ?? fresh);
   });
 
   await tryEnqueueLifecycleJob(
@@ -872,8 +902,9 @@ export async function declineBooking(
       );
     }
 
-    const updated = await repo.updateBooking(
+    const applied = await repo.updateBookingIfStatus(
       bookingId,
+      "PENDING_OWNER_CONFIRMATION",
       {
         status: "DECLINED",
         declinedAt: now,
@@ -881,6 +912,14 @@ export async function declineBooking(
       },
       tx,
     );
+    if (!applied) {
+      return resolveLostTransition(
+        bookingId,
+        "decline",
+        (b) => b.status === "DECLINED",
+        tx,
+      );
+    }
 
     await notificationsService.recordOutboxEvent(
       `booking:declined:${fresh.id}`,
@@ -897,7 +936,7 @@ export async function declineBooking(
     );
 
     const reloaded = await repo.findBookingById(bookingId, tx);
-    return toBookingDto(reloaded ?? updated);
+    return toBookingDto(reloaded ?? fresh);
   });
 
   await tryEnqueueLifecycleJob(
@@ -1027,8 +1066,9 @@ export async function cancelBooking(
         throw new HttpError(409, `Cannot cancel booking with status ${fresh.status}`, "STATE_CONFLICT");
       }
 
-      const updated = await repo.updateBooking(
+      const applied = await repo.updateBookingIfStatus(
         bookingId,
+        "PENDING_OWNER_CONFIRMATION",
         {
           status: "CANCELLED_BY_TEAM",
           cancelledAt: now,
@@ -1039,6 +1079,9 @@ export async function cancelBooking(
         },
         tx,
       );
+      if (!applied) {
+        return resolveLostTransition(bookingId, "cancel", isCancelledBy(actorId), tx);
+      }
 
       await notificationsService.recordOutboxEvent(
         `booking:cancelled:${fresh.id}`,
@@ -1057,7 +1100,7 @@ export async function cancelBooking(
       );
 
       const reloaded = await repo.findBookingById(bookingId, tx);
-      return toBookingDto(reloaded ?? updated);
+      return toBookingDto(reloaded ?? fresh);
     });
   }
 
@@ -1141,8 +1184,9 @@ export async function cancelBooking(
         throw new HttpError(409, "Cannot cancel a match that has already ended", "STATE_CONFLICT");
       }
 
-      const updated = await repo.updateBooking(
+      const applied = await repo.updateBookingIfStatus(
         bookingId,
+        "CONFIRMED",
         {
           status: targetStatus,
           cancelledAt: now,
@@ -1153,6 +1197,9 @@ export async function cancelBooking(
         },
         tx,
       );
+      if (!applied) {
+        return resolveLostTransition(bookingId, "cancel", isCancelledBy(actorId), tx);
+      }
 
       // Cancel the match in the same transaction
       await matchesService.cancelMatchByBookingId(bookingId, tx);
@@ -1174,7 +1221,7 @@ export async function cancelBooking(
       );
 
       const reloaded = await repo.findBookingById(bookingId, tx);
-      return toBookingDto(reloaded ?? updated);
+      return toBookingDto(reloaded ?? fresh);
     });
   }
 
