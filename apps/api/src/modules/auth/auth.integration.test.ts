@@ -44,6 +44,32 @@ describe("auth flow (integration)", () => {
     });
   });
 
+  it("treats emails case-insensitively at registration and sign-in", async () => {
+    const lower = uniqueEmail("auth-case");
+    const mixed = lower.replace(/^./, (c) => c.toUpperCase());
+    try {
+      const first = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ email: mixed, password, displayName: "Case Player", surface: "mobile" });
+      expect(first.status).toBe(201);
+      expect(first.body.user.email).toBe(lower);
+
+      const again = await request(app)
+        .post("/api/v1/auth/register")
+        .send({ email: lower, password, displayName: "Case Player", surface: "mobile" });
+      expect(again.status).toBe(409);
+
+      for (const variant of [lower, mixed, lower.toUpperCase()]) {
+        const login = await request(app)
+          .post("/api/v1/auth/login")
+          .send({ email: variant, password, surface: "mobile" });
+        expect(login.status).toBe(200);
+      }
+    } finally {
+      await prisma.user.deleteMany({ where: { email: lower } });
+    }
+  });
+
   it("rejects duplicate registration", async () => {
     const res = await request(app)
       .post("/api/v1/auth/register")

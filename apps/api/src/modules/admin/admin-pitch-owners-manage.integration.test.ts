@@ -42,6 +42,20 @@ async function adminCreatesOwner(adminToken: string) {
   };
 }
 
+describe("an Admin creates a Pitch Owner", () => {
+  it("refuses a different-case copy of an existing Player email", async () => {
+    const admin = await newAdmin();
+    const player = await registerTestUser(app);
+    createdEmails.push(player.user.email);
+
+    const res = await request(app)
+      .post("/api/v1/admin/pitch-owners")
+      .set(authHeader(admin.accessToken))
+      .send({ email: player.user.email.toUpperCase(), displayName: "Clash Owner" });
+    expect(res.status).toBe(409);
+  });
+});
+
 describe("an Admin lists Pitch Owners", () => {
   it("returns Pitch Owners only, each with whether a password change is still required", async () => {
     const admin = await newAdmin();

@@ -37,13 +37,6 @@ export async function findSessionState(userId: string, sessionId: string) {
   return rows[0] ?? null;
 }
 
-/** Case-insensitive lookup for refusing a duplicate before an account is created. Sign-in still matches exactly. */
-export function findByEmailIgnoringCase(email: string) {
-  return prisma.user.findFirst({
-    where: { email: { equals: email, mode: "insensitive" } },
-  });
-}
-
 /**
  * Store the new password, clear any required change, and sign out every session of the account
  * except `keepSessionId`, all in one transaction.
