@@ -3,7 +3,7 @@ import {
   createGameOptionSchema,
   gameOptionDurationSchema,
   updateGameOptionSchema,
-} from "./pitch";
+} from "./game-option";
 
 describe("gameOptionDurationSchema", () => {
   it.each([30, 60, 90, 120, 150, 180])("accepts %i minutes", (minutes) => {

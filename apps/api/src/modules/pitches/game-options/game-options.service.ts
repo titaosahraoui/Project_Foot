@@ -13,13 +13,13 @@ import * as repo from "./game-options.repository";
 const DUPLICATE_ACTIVE_OPTION_MESSAGE =
   "An active Game Option already exists for this Format and Duration";
 
-function toGameOption(o: GameOptionRecord): GameOption {
+export function toGameOption(o: GameOptionRecord): GameOption {
   return {
     id: o.id,
     pitchId: o.pitchId,
     format: o.format,
     durationMinutes: o.durationMinutes,
-    price: { amountMinor: o.priceAmountMinor, currency: (o.currency as "DZD") ?? "DZD" },
+    price: { amountMinor: o.priceAmountMinor, currency: o.currency as "DZD" },
     isActive: o.isActive,
     createdAt: o.createdAt.toISOString(),
     updatedAt: o.updatedAt.toISOString(),

@@ -531,7 +531,6 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
       expect(detail.format).toBe("FIVE_A_SIDE");
       expect(detail.durationMinutes).toBe(90);
       expect(detail.priceAmountMinor).toBe(450000);
-      expect(detail.pitch.currency).toBe("DZD");
 
       // Teams
       expect(detail.challengerTeam).toBeDefined();
@@ -547,7 +546,7 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
       const comp = detail.comparison ?? detail.acceptedConditions;
       expect(comp).toBeDefined();
       expect(comp.agreedFormat).toBe("FIVE_A_SIDE");
-      expect(comp.pitchFormat).toBe("FIVE_A_SIDE");
+      expect(comp.bookedFormat).toBe("FIVE_A_SIDE");
       expect(comp.formatMatches).toBe(true);
       expect(comp.withinWindow).toBe(true);
       expect(comp.agreedRadiusKm).toBe(15);

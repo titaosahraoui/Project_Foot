@@ -635,7 +635,7 @@ describe("inventory engine (M05-T03)", () => {
         from,
         to,
         durationMinutes: 60,
-        leadTimeHours: 2,
+        leadTimeMinutes: 120,
         now,
       });
 
@@ -658,7 +658,7 @@ describe("inventory engine (M05-T03)", () => {
         from,
         to,
         durationMinutes: 60,
-        leadTimeHours: 2,
+        leadTimeMinutes: 120,
         now: nowOneMinuteLater,
       });
       expect(slotsLater.map((s) => s.startAt)).toEqual([
@@ -880,7 +880,7 @@ describe("inventory engine (M05-T03)", () => {
         to,
         durationMinutes: 60,
         now: nowWayAhead,
-        leadTimeHours: 2,
+        leadTimeMinutes: 120,
       });
       expect(emptyLeadTime).toEqual([]);
 

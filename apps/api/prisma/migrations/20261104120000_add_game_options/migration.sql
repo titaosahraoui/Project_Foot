@@ -2,7 +2,7 @@
 CREATE TABLE "game_options" (
     "id" TEXT NOT NULL,
     "pitchId" TEXT NOT NULL,
-    "format" "MatchFormat" NOT NULL,
+    "format" "PitchSize" NOT NULL,
     "durationMinutes" INTEGER NOT NULL,
     "priceAmountMinor" INTEGER NOT NULL,
     "currency" TEXT NOT NULL DEFAULT 'DZD',
@@ -29,6 +29,6 @@ ALTER TABLE "game_options" ADD CONSTRAINT "game_options_pitchId_fkey" FOREIGN KE
 -- DATA STEP: every existing Pitch gets one active 60-minute Game Option at its current size and hourly price.
 -- The old pitch size and price columns stay until a later ticket removes them.
 INSERT INTO "game_options" ("id", "pitchId", "format", "durationMinutes", "priceAmountMinor", "currency", "isActive", "createdAt", "updatedAt")
-SELECT gen_random_uuid()::text, p."id", p."size"::text::"MatchFormat", 60, p."priceAmountMinor", p."currency", true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+SELECT gen_random_uuid()::text, p."id", p."size", 60, p."priceAmountMinor", p."currency", true, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
 FROM "pitches" p
 WHERE NOT EXISTS (SELECT 1 FROM "game_options" g WHERE g."pitchId" = p."id");

@@ -3,7 +3,7 @@ import {
   availableSlotQuerySchema,
   bufferMinutesSchema,
   createPitchSchema,
-  leadTimeHoursSchema,
+  leadTimeMinutesSchema,
   pitchDetailSchema,
   pitchSchema,
   setPitchAvailabilityRuleItemSchema,
@@ -32,17 +32,17 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
     });
   });
 
-  describe("leadTimeHoursSchema", () => {
+  describe("leadTimeMinutesSchema", () => {
     it("accepts valid values between 0 and 48 hours", () => {
-      expect(leadTimeHoursSchema.parse(0)).toBe(0);
-      expect(leadTimeHoursSchema.parse(2)).toBe(2);
-      expect(leadTimeHoursSchema.parse(24)).toBe(24);
-      expect(leadTimeHoursSchema.parse(48)).toBe(48);
+      expect(leadTimeMinutesSchema.parse(0)).toBe(0);
+      expect(leadTimeMinutesSchema.parse(120)).toBe(120);
+      expect(leadTimeMinutesSchema.parse(90)).toBe(90);
+      expect(leadTimeMinutesSchema.parse(2880)).toBe(2880);
     });
 
     it("rejects values outside 0-48", () => {
-      expect(() => leadTimeHoursSchema.parse(-1)).toThrow();
-      expect(() => leadTimeHoursSchema.parse(49)).toThrow();
+      expect(() => leadTimeMinutesSchema.parse(-1)).toThrow();
+      expect(() => leadTimeMinutesSchema.parse(2881)).toThrow();
     });
   });
 
@@ -59,10 +59,10 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
       ],
     };
 
-    it("defaults bufferMinutes to 0 and leadTimeHours to 2", () => {
+    it("defaults bufferMinutes to 0 and leadTimeMinutes to 120", () => {
       const parsed = createPitchSchema.parse(validBase);
       expect(parsed.bufferMinutes).toBe(0);
-      expect(parsed.leadTimeHours).toBe(2);
+      expect(parsed.leadTimeMinutes).toBe(120);
     });
 
     it("requires at least one Game Option", () => {
@@ -71,30 +71,30 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
       expect(() => createPitchSchema.parse({ ...validBase, gameOptions: [] })).toThrow();
     });
 
-    it("accepts explicit bufferMinutes and leadTimeHours", () => {
+    it("accepts explicit bufferMinutes and leadTimeMinutes", () => {
       const parsed = createPitchSchema.parse({
         ...validBase,
         bufferMinutes: 15,
-        leadTimeHours: 4,
+        leadTimeMinutes: 240,
       });
       expect(parsed.bufferMinutes).toBe(15);
-      expect(parsed.leadTimeHours).toBe(4);
+      expect(parsed.leadTimeMinutes).toBe(240);
     });
   });
 
   describe("updatePitchSchema validation", () => {
-    it("accepts valid bufferMinutes and leadTimeHours updates", () => {
+    it("accepts valid bufferMinutes and leadTimeMinutes updates", () => {
       const parsed = updatePitchSchema.parse({
         bufferMinutes: 10,
-        leadTimeHours: 6,
+        leadTimeMinutes: 360,
       });
       expect(parsed.bufferMinutes).toBe(10);
-      expect(parsed.leadTimeHours).toBe(6);
+      expect(parsed.leadTimeMinutes).toBe(360);
     });
 
-    it("rejects invalid bufferMinutes or leadTimeHours", () => {
+    it("rejects invalid bufferMinutes or leadTimeMinutes", () => {
       expect(() => updatePitchSchema.parse({ bufferMinutes: 12 })).toThrow();
-      expect(() => updatePitchSchema.parse({ leadTimeHours: 50 })).toThrow();
+      expect(() => updatePitchSchema.parse({ leadTimeMinutes: 2881 })).toThrow();
     });
   });
 
@@ -124,7 +124,7 @@ describe("Pitch schemas with Buffer and Lead Time (2.2)", () => {
       amenities: ["SHOWERS"],
       photos: [],
       bufferMinutes: 0,
-      leadTimeHours: 2,
+      leadTimeMinutes: 120,
       isActive: true,
       createdAt: "2026-11-01T10:00:00.000Z",
       updatedAt: "2026-11-01T10:00:00.000Z",

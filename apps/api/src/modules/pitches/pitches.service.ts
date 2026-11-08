@@ -16,10 +16,11 @@ import {
   timeStringToMinutes,
   UpdatePitchInput,
 } from "@footconnect/shared";
+import { isUniqueViolation } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { getBlockingBookingRangesForPitch } from "../bookings/bookings.service";
-import { findGameOptionById } from "./game-options/game-options.service";
+import { findGameOptionById, toGameOption } from "./game-options/game-options.service";
 import { computeAvailableSlots } from "./inventory";
 import * as repo from "./pitches.repository";
 import type { PitchWithRulesAndBlocks } from "./pitches.repository";
@@ -72,29 +73,6 @@ function toPitchBlock(b: {
   };
 }
 
-function toGameOption(o: {
-  id: string;
-  pitchId: string;
-  format: any;
-  durationMinutes: number;
-  priceAmountMinor: number;
-  currency: string;
-  isActive: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}): GameOption {
-  return {
-    id: o.id,
-    pitchId: o.pitchId,
-    format: o.format,
-    durationMinutes: o.durationMinutes,
-    price: { amountMinor: o.priceAmountMinor, currency: (o.currency as "DZD") ?? "DZD" },
-    isActive: o.isActive,
-    createdAt: o.createdAt.toISOString(),
-    updatedAt: o.updatedAt.toISOString(),
-  };
-}
-
 function toPitch(p: PitchWithRulesAndBlocks): Pitch {
   const activeOptions = (p.gameOptions ?? []).filter((o) => o.isActive);
   const supportedFormats = Array.from(new Set(activeOptions.map((o) => o.format as any)));
@@ -105,7 +83,7 @@ function toPitch(p: PitchWithRulesAndBlocks): Pitch {
     );
     fromPrice = {
       amountMinor: lowest.priceAmountMinor,
-      currency: (lowest.currency as "DZD") ?? "DZD",
+      currency: lowest.currency as "DZD",
     };
   }
 
@@ -122,13 +100,12 @@ function toPitch(p: PitchWithRulesAndBlocks): Pitch {
     amenities: p.amenities,
     photos: p.photos,
     bufferMinutes: p.bufferMinutes ?? 0,
-    leadTimeHours: p.leadTimeHours ?? 2,
+    leadTimeMinutes: p.leadTimeMinutes ?? 120,
     isActive: p.isActive,
     createdAt: p.createdAt.toISOString(),
     updatedAt: p.updatedAt.toISOString(),
     supportedFormats,
     fromPrice,
-    from: fromPrice,
   };
 }
 
@@ -190,8 +167,15 @@ export function validateAvailabilityRules(rules: SetPitchAvailabilityRuleItem[])
 }
 
 export async function createPitch(userId: string, input: CreatePitchInput): Promise<PitchDetail> {
-  const pitch = await repo.createPitch(userId, input);
-  return toPitchDetail(pitch);
+  try {
+    return toPitchDetail(await repo.createPitch(userId, input));
+  } catch (error) {
+    // Two initial Game Options with the same Format and Duration trip the partial unique index.
+    if (isUniqueViolation(error)) {
+      throw new HttpError(409, "An active Game Option already exists for this Format and Duration");
+    }
+    throw error;
+  }
 }
 
 export async function getPitch(id: string, tx?: RepositoryContext): Promise<PitchDetail> {
@@ -336,17 +320,6 @@ export async function getAvailableSlots(
   // Batched lookup for blocking bookings on this pitch within [from, to] through bookings.service
   const bookingRanges = await getBlockingBookingRangesForPitch(pitchId, from, to);
 
-  let effectiveNow: Date | undefined;
-  if (query.now) {
-    effectiveNow = new Date(query.now);
-  } else {
-    const toDate = new Date(query.to);
-    const currentDate = new Date();
-    if (toDate >= currentDate || process.env.NODE_ENV !== "test") {
-      effectiveNow = currentDate;
-    }
-  }
-
   return computeAvailableSlots({
     fixedPrice: option.price,
     rules: rules.map(toAvailabilityRule),
@@ -357,8 +330,8 @@ export async function getAvailableSlots(
     blockingBookings: bookingRanges,
     extraBlocks,
     bufferMinutes: pitch.bufferMinutes ?? 0,
-    leadTimeHours: pitch.leadTimeHours ?? 2,
-    now: effectiveNow,
+    leadTimeMinutes: pitch.leadTimeMinutes ?? 120,
+    now: new Date(),
   });
 }
 
@@ -397,7 +370,7 @@ export async function findBookableSlot(
     durationMinutes: option.durationMinutes,
     blockingBookings,
     bufferMinutes: pitch.bufferMinutes,
-    leadTimeHours: pitch.leadTimeHours,
+    leadTimeMinutes: pitch.leadTimeMinutes,
     now,
   });
   return slots.find((s) => new Date(s.startAt).getTime() === startAt.getTime());
