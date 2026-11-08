@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { bookingSchema, type BookingDto } from "./booking";
 import { createGameOptionSchema, gameOptionSchema } from "./game-option";
 import {
   matchFormatSchema,
@@ -119,6 +120,11 @@ export const pitchBlockSchema = z.object({
   cancelledAt: z.string().nullable().optional(),
 });
 export type PitchBlock = z.infer<typeof pitchBlockSchema>;
+
+export const createPitchBlockResponseSchema = pitchBlockSchema.extend({
+  overlappingBookings: z.array(bookingSchema).default([]),
+});
+export type CreatePitchBlockResponse = z.infer<typeof createPitchBlockResponseSchema>;
 
 export const createPitchBlockSchema = z
   .object({

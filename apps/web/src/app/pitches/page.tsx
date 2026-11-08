@@ -7,6 +7,7 @@ import { formatPitchPrice } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { OwnerNavigation } from "@/components/navigation/OwnerNavigation";
+import { PitchVisibilityBadge } from "@/components/pitches/PitchVisibilityBadge";
 
 export default function PitchesPage() {
   const { user, loading: authLoading } = useAuth();
@@ -29,7 +30,7 @@ export default function PitchesPage() {
     return (
       <main id="main-content" className="flex flex-1 flex-col items-center justify-center gap-4 p-12 text-center min-h-[60vh]">
         <h1 className="text-2xl font-bold text-white">Pitch Owner Dashboard</h1>
-        <p className="text-gray-400 text-sm">Please sign in to manage your stadium pitches and availability.</p>
+        <p className="text-gray-400 text-sm">Please sign in to manage your Pitches and Game Options.</p>
         <Link
           href="/login"
           className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-emerald-600 px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-white shadow-md hover:bg-emerald-500 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -48,7 +49,7 @@ export default function PitchesPage() {
         <header className="h-16 border-b border-white/5 bg-[#111412]/80 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <span className="font-headline text-lg font-bold text-white tracking-wide uppercase">
-              Pitches & Facilities
+              Pitches
             </span>
             <span className="text-xs font-mono text-[#8e9379] bg-white/5 px-2 py-0.5 rounded">
               Africa/Algiers (UTC+1)
@@ -69,7 +70,7 @@ export default function PitchesPage() {
               My Pitches
             </h1>
             <p className="text-sm text-[#c4c9ac] mt-1">
-              Manage your sports facilities, configure availability slots, and set pricing.
+              Manage your Pitches, Game Options, Operating Hours and Booking settings.
             </p>
           </div>
 
@@ -100,7 +101,7 @@ export default function PitchesPage() {
                 No Pitches Registered Yet
               </h2>
               <p className="text-sm text-[#c4c9ac] mt-1 max-w-sm mb-6">
-                Get started by adding your first football pitch facility to host teams and matches.
+                Get started by adding your first Pitch to host teams and matches.
               </p>
               <Link
                 href="/pitches/new"
@@ -121,61 +122,64 @@ export default function PitchesPage() {
                       <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white group-hover:text-[#c3f400] transition-colors">
                         {pitch.name}
                       </h2>
-                      <span
-                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                          pitch.isActive
-                            ? "bg-[#c3f400]/10 text-[#c3f400] border border-[#c3f400]/20"
-                            : "bg-white/5 text-[#8e9379] border border-white/10"
-                        }`}
-                      >
-                        {pitch.isActive ? "Open" : "Closed"}
-                      </span>
+
+                      <PitchVisibilityBadge
+                        isActive={pitch.isActive}
+                        supportedFormats={pitch.supportedFormats}
+                      />
                     </div>
 
-                    <p className="text-xs text-[#c4c9ac] mb-4 flex items-center gap-1">
+                    <PitchVisibilityBadge
+                      isActive={pitch.isActive}
+                      supportedFormats={pitch.supportedFormats}
+                      showExplanation
+                    />
+
+                    <p className="text-xs text-[#c4c9ac] my-4 flex items-center gap-1">
                       <span aria-hidden="true">📍</span> {pitch.address}, {pitch.city}
                     </p>
 
-                    <div className="flex flex-wrap gap-2 mb-4">
-                      {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
-                        pitch.supportedFormats.map((fmt) => (
-                          <span key={fmt} className="rounded bg-white/5 px-2 py-0.5 text-xs font-mono text-[#c4c9ac]">
-                            {fmt.replace(/_/g, " ")}
+                      <div className="flex flex-wrap gap-2 mb-4">
+                        {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? (
+                          pitch.supportedFormats.map((fmt) => (
+                            <span key={fmt} className="rounded bg-white/5 px-2 py-0.5 text-xs font-mono text-[#c4c9ac]">
+                              {fmt.replace(/_/g, " ")}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="rounded bg-white/5 px-2 py-0.5 text-xs font-mono text-[#8e9379]">
+                            No Game Options
                           </span>
-                        ))
-                      ) : (
-                        <span className="rounded bg-white/5 px-2 py-0.5 text-xs font-mono text-[#8e9379]">
-                          No Game Options
+                        )}
+                        <span className="rounded bg-white/5 px-2 py-0.5 text-xs font-mono text-[#c4c9ac]">
+                          {pitch.surface.replace(/_/g, " ")}
                         </span>
+                      </div>
+
+                      {pitch.description && (
+                        <p className="text-xs text-[#c4c9ac] line-clamp-2 mb-4">
+                          {pitch.description}
+                        </p>
                       )}
-                      <span className="rounded bg-white/5 px-2 py-0.5 text-xs font-mono text-[#c4c9ac]">
-                        {pitch.surface.replace(/_/g, " ")}
-                      </span>
                     </div>
 
-                    {pitch.description && (
-                      <p className="text-xs text-[#c4c9ac] line-clamp-2 mb-4">
-                        {pitch.description}
-                      </p>
-                    )}
-                  </div>
+                    <div className="pt-4 border-t border-white/10 flex items-center justify-between">
+                      <div>
+                        <span className="text-base font-bold font-mono text-[#00fd93]">
+                          {pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : "No Game Options"}
+                        </span>
+                      </div>
 
-                  <div className="pt-4 border-t border-white/10 flex items-center justify-between">
-                    <div>
-                      <span className="text-base font-bold font-mono text-[#00fd93]">
-                        {pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : "No Game Options"}
-                      </span>
+                      <Link
+                        href={`/pitches/${pitch.id}`}
+                        className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white/10 px-4 py-2 text-xs font-headline font-bold uppercase tracking-wider text-white hover:bg-[#c3f400] hover:text-[#161e00] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      >
+                        Manage Pitch →
+                      </Link>
                     </div>
-
-                    <Link
-                      href={`/pitches/${pitch.id}`}
-                      className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-white/10 px-4 py-2 text-xs font-headline font-bold uppercase tracking-wider text-white hover:bg-[#c3f400] hover:text-[#161e00] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
-                    >
-                      Manage Slots →
-                    </Link>
                   </div>
-                </div>
-              ))}
+                ))
+              }
             </div>
           )}
         </div>

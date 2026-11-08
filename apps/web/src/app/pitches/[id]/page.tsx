@@ -1,13 +1,21 @@
 "use client";
 
-import { use } from "react";
+import { use, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { PitchDetail } from "@footconnect/shared";
+import { formatPitchPrice } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
-import { formatMoney } from "@/lib/format-money";
-import { DAYS_OF_WEEK, formatAlgiersDateTime, formatTimeRange } from "@/lib/format-time";
+import { OwnerNavigation } from "@/components/navigation/OwnerNavigation";
+import { PitchBookingSettingsEditor } from "@/components/pitches/PitchBookingSettingsEditor";
+import { PitchDetailsEditor } from "@/components/pitches/PitchDetailsEditor";
+import { PitchGameOptionsEditor } from "@/components/pitches/PitchGameOptionsEditor";
+import { PitchOperatingHoursAndClosures } from "@/components/pitches/PitchOperatingHoursAndClosures";
+import { PitchVisibilityBadge } from "@/components/pitches/PitchVisibilityBadge";
+
+type PitchTab = "details" | "game-options" | "operating-hours-closures" | "booking-settings";
 
 export default function PitchDetailPage({
   params,
@@ -15,7 +23,15 @@ export default function PitchDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = use(params);
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
+  const searchParams = useSearchParams();
+
+  const initialTab = (searchParams.get("tab") as PitchTab) || "details";
+  const [activeTab, setActiveTab] = useState<PitchTab>(
+    ["details", "game-options", "operating-hours-closures", "booking-settings"].includes(initialTab)
+      ? initialTab
+      : "details",
+  );
 
   const {
     data: pitch,
@@ -25,293 +41,183 @@ export default function PitchDetailPage({
   } = useQuery<PitchDetail>({
     queryKey: ["pitch", id],
     queryFn: () => api.getPitch(id),
+    enabled: !!user,
   });
 
-  if (isLoading) {
+  if (authLoading || isLoading) {
     return (
-      <div className="flex flex-1 items-center justify-center p-12 text-zinc-400">
-        Loading pitch details...
+      <div className="flex min-h-screen bg-[#0A0F0A] bg-grid-pattern">
+        <OwnerNavigation />
+        <main id="main-content" className="flex-1 md:pl-64 flex items-center justify-center p-12 text-[#c4c9ac]" aria-busy="true">
+          <span>Loading pitch details...</span>
+        </main>
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="flex min-h-screen bg-[#0A0F0A] bg-grid-pattern">
+        <main id="main-content" className="flex flex-1 flex-col items-center justify-center p-12 text-center min-h-[60vh]">
+          <h1 className="text-xl font-headline font-bold uppercase tracking-wider text-white mb-2">
+            Sign In Required
+          </h1>
+          <p className="text-xs text-[#c4c9ac] mb-6">
+            Please sign in to manage this sports facility.
+          </p>
+          <Link
+            href="/login"
+            className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#c3f400] px-6 py-2.5 font-headline font-bold uppercase tracking-wider text-[#161e00] hover:bg-[#abd600] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            Sign In
+          </Link>
+        </main>
       </div>
     );
   }
 
   if (error || !pitch) {
     return (
-      <div className="mx-auto max-w-xl p-12 text-center space-y-4">
-        <h2 className="text-xl font-bold text-red-500">Pitch not found</h2>
-        <p className="text-xs text-zinc-400">
-          {error instanceof Error ? error.message : "Unable to retrieve pitch details."}
-        </p>
-        <div className="flex justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="rounded-xl bg-zinc-800 px-4 py-2 text-xs font-semibold text-zinc-200 hover:bg-zinc-700 transition-colors"
-          >
-            Retry
-          </button>
-          <Link
-            href="/pitches"
-            className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 transition-colors"
-          >
-            Back to My Pitches
-          </Link>
-        </div>
+      <div className="flex min-h-screen bg-[#0A0F0A] bg-grid-pattern">
+        <OwnerNavigation />
+        <main id="main-content" className="flex-1 md:pl-64 flex flex-col items-center justify-center p-12 text-center space-y-4">
+          <h2 className="text-xl font-headline font-bold uppercase tracking-wider text-red-400">
+            Pitch not found
+          </h2>
+          <p className="text-xs text-[#c4c9ac] max-w-md">
+            {error instanceof Error ? error.message : "Unable to retrieve pitch information."}
+          </p>
+          <div className="flex justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              className="min-h-[44px] rounded-lg bg-white/10 px-4 py-2 text-xs font-headline font-semibold uppercase tracking-wider text-white hover:bg-white/20 transition-colors"
+            >
+              Retry
+            </button>
+            <Link
+              href="/pitches"
+              className="min-h-[44px] inline-flex items-center justify-center rounded-lg bg-[#c3f400] px-4 py-2 text-xs font-headline font-bold uppercase tracking-wider text-[#161e00] hover:bg-[#abd600] transition-colors"
+            >
+              Back to Pitches
+            </Link>
+          </div>
+        </main>
       </div>
     );
   }
 
-  const isOwner = user?.id === pitch.ownerId || user?.roles.includes("ADMIN");
-  const activeRules = pitch.availabilityRules?.filter((r) => r.isActive) ?? [];
-  const activeBlocks = pitch.blocks?.filter((b) => b.cancelledAt === null) ?? [];
+  const isOwner = user.id === pitch.ownerId || user.roles?.includes("ADMIN");
+
+  const tabs: { id: PitchTab; label: string; icon: string }[] = [
+    { id: "details", label: "Details", icon: "📋" },
+    { id: "game-options", label: "Game Options", icon: "⚽" },
+    { id: "operating-hours-closures", label: "Operating Hours & Closures", icon: "⏱️" },
+    { id: "booking-settings", label: "Booking Settings", icon: "⚙️" },
+  ];
 
   return (
-    <div className="mx-auto max-w-5xl p-6 md:p-8 space-y-8">
-      {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-3xl font-extrabold text-zinc-900 dark:text-zinc-100">
-              {pitch.name}
-            </h1>
-            <span
-              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                pitch.isActive
-                  ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
-                  : "bg-zinc-500/10 text-zinc-500"
-              }`}
-            >
-              {pitch.isActive ? "Active" : "Inactive"}
-            </span>
+    <div className="flex min-h-screen bg-[#0A0F0A] bg-grid-pattern">
+      <OwnerNavigation />
+
+      <main id="main-content" className="flex-1 md:pl-64 flex flex-col min-h-screen pb-20 md:pb-8">
+        {/* Top Sticky Header */}
+        <header className="h-16 border-b border-white/5 bg-[#111412]/80 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
+          <div className="flex items-center gap-2 text-xs font-mono text-[#c4c9ac]">
+            <Link href="/pitches" className="hover:text-white transition-colors">
+              Pitches
+            </Link>
+            <span>/</span>
+            <span className="text-white font-bold">{pitch.name}</span>
           </div>
 
-          <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
-            📍 {pitch.address}, {pitch.city} · {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"} ·{" "}
-            {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? pitch.supportedFormats.map(f => f.replace("_", " ")).join(", ") : "No Game Options"} ({pitch.surface.replace("_", " ")})
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          {isOwner && (
-            <Link
-              href={`/pitches/${pitch.id}/availability`}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white shadow-md hover:bg-emerald-500 transition-all hover:scale-[1.02]"
-            >
-              <span>📅 Manage Schedule & Closures</span>
-            </Link>
-          )}
           <Link
             href="/pitches"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
+            className="min-h-[44px] inline-flex items-center gap-1.5 text-xs font-headline font-semibold uppercase tracking-wider text-[#c4c9ac] hover:text-white transition-colors"
           >
-            ← Back to Pitches
+            ← Back to List
           </Link>
-        </div>
-      </div>
+        </header>
 
-      {/* Main Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Left 2 Columns: Availability Summary & Actions */}
-        <div className="lg:col-span-2 space-y-6">
-          {/* Availability Action Card */}
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 shadow-sm space-y-4">
-            <div className="flex items-start justify-between gap-4">
+        {/* Content Container */}
+        <div className="p-4 md:p-8 max-w-6xl w-full mx-auto space-y-6">
+          {/* Pitch Summary Banner */}
+          <div className="rounded-xl border border-white/10 bg-[#141C14] p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-                  Availability & Operating Schedule
-                </h2>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
-                  Manage your recurring operating hours and schedule maintenance closures to generate
-                  exact match slots in Africa/Algiers local time.
+                <div className="flex items-center gap-3">
+                  <h1 className="text-2xl font-headline font-bold uppercase tracking-wider text-white">
+                    {pitch.name}
+                  </h1>
+
+                  <PitchVisibilityBadge
+                    isActive={pitch.isActive}
+                    supportedFormats={pitch.supportedFormats}
+                  />
+                </div>
+
+                <p className="text-xs text-[#c4c9ac] mt-1.5 flex items-center gap-2 flex-wrap">
+                  <span>📍 {pitch.address}, {pitch.city}</span>
+                  <span>·</span>
+                  <span className="font-mono text-[#00fd93]">
+                    {pitch.fromPrice ? `from ${formatPitchPrice(pitch.fromPrice)}` : "No Game Options"}
+                  </span>
+                  <span>·</span>
+                  <span>
+                    Supported:{" "}
+                    {pitch.supportedFormats && pitch.supportedFormats.length > 0
+                      ? pitch.supportedFormats.map((f) => f.replace(/_/g, " ")).join(", ")
+                      : "None"}
+                  </span>
+                  <span>·</span>
+                  <span>{pitch.surface.replace(/_/g, " ")}</span>
                 </p>
               </div>
-
-              {isOwner && (
-                <Link
-                  href={`/pitches/${pitch.id}/availability`}
-                  className="rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 px-4 py-2 text-xs font-semibold hover:bg-emerald-600 dark:hover:bg-emerald-400 dark:hover:text-zinc-900 transition-colors shrink-0"
-                >
-                  Open Calendar →
-                </Link>
-              )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 p-3.5">
-                <span className="text-[11px] text-zinc-500 block font-medium">Price</span>
-                <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 block mt-0.5">
-                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"}
-                </span>
-                <span className="text-[10px] text-zinc-400">Fixed in DZD</span>
-              </div>
+            {/* Tab Navigation Strip */}
+            <nav aria-label="Pitch management tabs" className="flex border-b border-white/10 gap-2 overflow-x-auto pt-2">
+              {tabs.map((tab) => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`min-h-[44px] px-4 py-2 text-xs font-headline font-bold uppercase tracking-wider whitespace-nowrap transition-colors flex items-center gap-2 border-b-2 -mb-px ${
+                      isActive
+                        ? "text-[#c3f400] border-[#c3f400] bg-white/[0.03]"
+                        : "text-[#c4c9ac] border-transparent hover:text-white hover:border-white/20"
+                    }`}
+                  >
+                    <span>{tab.icon}</span>
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
 
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 p-3.5">
-                <span className="text-[11px] text-zinc-500 block font-medium">Operating Rules</span>
-                <span className="text-base font-extrabold text-zinc-900 dark:text-zinc-100 block mt-0.5">
-                  {activeRules.length} Active
-                </span>
-                <span className="text-[10px] text-zinc-400">Recurring weekly</span>
-              </div>
+          {/* Active Tab View */}
+          <div className="pt-2">
+            {activeTab === "details" && (
+              <PitchDetailsEditor pitch={pitch} onUpdated={() => void refetch()} />
+            )}
 
-              <div className="rounded-xl border border-zinc-200/80 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-800/30 p-3.5 col-span-2 sm:col-span-1">
-                <span className="text-[11px] text-zinc-500 block font-medium">Closures</span>
-                <span className="text-base font-extrabold text-amber-500 block mt-0.5">
-                  {activeBlocks.length} Scheduled
-                </span>
-                <span className="text-[10px] text-zinc-400">Maintenance/blocks</span>
-              </div>
-            </div>
+            {activeTab === "game-options" && (
+              <PitchGameOptionsEditor pitch={pitch} />
+            )}
 
-            {/* Recurring Rules Quick Preview */}
-            <div className="border-t border-zinc-100 dark:border-zinc-800/80 pt-4 space-y-3">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-700 dark:text-zinc-300">
-                Operating Hours Preview
-              </h3>
+            {activeTab === "operating-hours-closures" && (
+              <PitchOperatingHoursAndClosures pitch={pitch} isOwner={isOwner} />
+            )}
 
-              {activeRules.length === 0 ? (
-                <p className="text-xs text-zinc-500 italic">
-                  No operating hours configured yet. Click “Open Calendar” to define weekly rules.
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {activeRules.map((r) => (
-                    <span
-                      key={r.id}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-800/60 px-2.5 py-1 text-xs font-medium text-zinc-800 dark:text-zinc-200"
-                    >
-                      <strong className="text-emerald-600 dark:text-emerald-400">
-                        {DAYS_OF_WEEK[r.dayOfWeek]?.slice(0, 3)}:
-                      </strong>
-                      <span>{formatTimeRange(r.startMinute, r.endMinute)}</span>
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Active Closures Preview */}
-            {activeBlocks.length > 0 && (
-              <div className="border-t border-zinc-100 dark:border-zinc-800/80 pt-4 space-y-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-amber-500">
-                  Upcoming Closures
-                </h3>
-                <div className="space-y-1.5">
-                  {activeBlocks.map((b) => (
-                    <div
-                      key={b.id}
-                      className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-2.5 text-xs flex items-center justify-between"
-                    >
-                      <div>
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                          {formatAlgiersDateTime(b.startAt)} – {formatAlgiersDateTime(b.endAt)}
-                        </span>
-                        {b.reason && (
-                          <span className="text-zinc-500 dark:text-zinc-400 ml-2">
-                            ({b.reason})
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+            {activeTab === "booking-settings" && (
+              <PitchBookingSettingsEditor pitch={pitch} onUpdated={() => void refetch()} />
             )}
           </div>
         </div>
-
-        {/* Right Column: Facility Specifications */}
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900/60 p-6 shadow-sm space-y-4">
-            <h3 className="text-lg font-bold text-zinc-900 dark:text-zinc-100">
-              Pitch Specifications
-            </h3>
-
-            <div className="space-y-3 text-xs">
-              <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-zinc-500">Surface</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {pitch.surface.replace("_", " ")}
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-zinc-500">Supported Formats</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200">
-                  {pitch.supportedFormats && pitch.supportedFormats.length > 0
-                    ? pitch.supportedFormats.map((f) => f.replace("_", " ")).join(", ")
-                    : "No Game Options"}
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-zinc-500">Price</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                  {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"}
-                </span>
-              </div>
-
-              <div className="flex justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-800">
-                <span className="text-zinc-500">Location</span>
-                <span className="font-semibold text-zinc-800 dark:text-zinc-200 text-right">
-                  {pitch.city}
-                </span>
-              </div>
-            </div>
-
-            {pitch.gameOptions && pitch.gameOptions.length > 0 && (
-              <div>
-                <h4 className="text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-2">
-                  Active Game Options
-                </h4>
-                <div className="space-y-1.5">
-                  {pitch.gameOptions.map((opt) => (
-                    <div
-                      key={opt.id}
-                      className="flex items-center justify-between text-xs p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800/50 border border-zinc-200 dark:border-zinc-700/50"
-                    >
-                      <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                        {opt.format.replace("_", " ")} · {opt.durationMinutes} min
-                      </span>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
-                        {formatMoney(opt.price)}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {pitch.amenities.length > 0 && (
-              <div>
-                <h4 className="text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-2">
-                  Amenities
-                </h4>
-                <div className="flex flex-wrap gap-1.5">
-                  {pitch.amenities.map((a) => (
-                    <span
-                      key={a}
-                      className="rounded-lg bg-zinc-100 dark:bg-zinc-800 px-2.5 py-1 text-[11px] font-medium text-zinc-700 dark:text-zinc-300"
-                    >
-                      ✓ {a.replace("_", " ")}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {pitch.description && (
-              <div className="border-t border-zinc-100 dark:border-zinc-800 pt-3">
-                <h4 className="text-xs font-bold text-zinc-700 dark:text-zinc-300 mb-1">
-                  Description
-                </h4>
-                <p className="text-xs text-zinc-600 dark:text-zinc-400 leading-relaxed">
-                  {pitch.description}
-                </p>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
+      </main>
     </div>
   );
 }

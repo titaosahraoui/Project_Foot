@@ -264,6 +264,21 @@ export async function findBlockingBookingRanges(
   });
 }
 
+export async function findBlockingBookings(
+  filter: { pitchId: string; from: Date; to: Date },
+  db: RepositoryContext = prisma,
+): Promise<Booking[]> {
+  return db.booking.findMany({
+    where: {
+      pitchId: filter.pitchId,
+      status: { in: ["PENDING_OWNER_CONFIRMATION", "CONFIRMED"] },
+      startAt: { lt: filter.to },
+      endAt: { gt: filter.from },
+    },
+    orderBy: { startAt: "asc" },
+  });
+}
+
 export async function findBookings(
   filter: ListBookingsFilter,
   db: RepositoryContext = prisma,

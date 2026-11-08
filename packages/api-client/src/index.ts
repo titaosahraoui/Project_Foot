@@ -19,6 +19,7 @@ import type {
   CreateMatchChallengeInput,
   CreateGameOptionInput,
   CreatePitchBlockInput,
+  CreatePitchBlockResponse,
   CreatePitchInput,
   CreateTeamAvailabilityInput,
   CreateTeamInput,
@@ -163,7 +164,7 @@ export interface ApiClient {
     pitchId: string,
     input: SetPitchAvailabilityRulesInput,
   ): Promise<PitchAvailabilityRule[]>;
-  createPitchBlock(pitchId: string, input: CreatePitchBlockInput): Promise<PitchBlock>;
+  createPitchBlock(pitchId: string, input: CreatePitchBlockInput): Promise<CreatePitchBlockResponse>;
   cancelPitchBlock(pitchId: string, blockId: string): Promise<void>;
   getAvailableSlots(pitchId: string, query: AvailableSlotQuery): Promise<AvailableSlot[]>;
   getPitchGameOptions(pitchId: string): Promise<GameOption[]>;
@@ -462,7 +463,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     setPitchAvailabilityRules: (pitchId, input) =>
       put<PitchAvailabilityRule[]>(`/api/v1/pitches/${pitchId}/availability-rules`, input),
     createPitchBlock: (pitchId, input) =>
-      post<PitchBlock>(`/api/v1/pitches/${pitchId}/blocks`, input),
+      post<CreatePitchBlockResponse>(`/api/v1/pitches/${pitchId}/blocks`, input),
     cancelPitchBlock: async (pitchId, blockId) => {
       await request<void>(`/api/v1/pitches/${pitchId}/blocks/${blockId}`, {
         method: "DELETE",

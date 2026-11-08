@@ -3,6 +3,7 @@ import {
   AvailableSlotQuery,
   BlockingRange,
   CreatePitchBlockInput,
+  CreatePitchBlockResponse,
   CreatePitchInput,
   GameOption,
   minutesToTimeString,
@@ -19,7 +20,10 @@ import {
 import { isUniqueViolation } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
-import { getBlockingBookingRangesForPitch } from "../bookings/bookings.service";
+import {
+  getBlockingBookingRangesForPitch,
+  getBlockingBookingsForPitch,
+} from "../bookings/bookings.service";
 import { findGameOptionById, toGameOption } from "./game-options/game-options.service";
 import { computeAvailableSlots } from "./inventory";
 import * as repo from "./pitches.repository";
@@ -257,7 +261,7 @@ export async function createPitchBlock(
   userId: string,
   pitchId: string,
   input: CreatePitchBlockInput,
-): Promise<PitchBlock> {
+): Promise<CreatePitchBlockResponse> {
   const pitch = await repo.findPitchById(pitchId);
   if (!pitch) throw new HttpError(404, "Pitch not found");
   if (pitch.ownerId !== userId) {
@@ -277,7 +281,12 @@ export async function createPitchBlock(
     createdById: userId,
   });
 
-  return toPitchBlock(block);
+  const overlappingBookings = await getBlockingBookingsForPitch(pitchId, startAt, endAt);
+
+  return {
+    ...toPitchBlock(block),
+    overlappingBookings,
+  };
 }
 
 export async function cancelPitchBlock(
