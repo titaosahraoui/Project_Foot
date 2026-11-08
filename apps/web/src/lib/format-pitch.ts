@@ -1,3 +1,5 @@
+import type { PitchSurface } from "@footconnect/shared";
+
 /**
  * Formats match formats (e.g. FIVE_A_SIDE -> 5v5)
  */
@@ -13,3 +15,23 @@ export function getFormatBadge(format?: string | null): string {
       return format ?? "Match";
   }
 }
+
+/**
+ * Formats pitch surface (e.g. ARTIFICIAL_TURF -> Astroturf)
+ */
+export function getSurfaceLabel(surface?: PitchSurface | string | null): string {
+  switch (surface) {
+    case "ARTIFICIAL_TURF":
+      return "Astroturf";
+    case "NATURAL_GRASS":
+      return "Natural Grass";
+    case "INDOOR_PARQUET":
+      return "Indoor Parquet";
+    case "CONCRETE":
+      return "Concrete";
+    default:
+      return surface ? surface.replace(/_/g, " ") : "Pitch";
+  }
+}
+
+

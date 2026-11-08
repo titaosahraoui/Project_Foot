@@ -69,10 +69,10 @@ export function NewPitchForm() {
     setGameOptions((prev) => prev.filter((o) => o.id !== id));
   };
 
-  const handleOptionChange = (
+  const handleOptionChange = <K extends keyof Omit<GameOptionRow, "id">>(
     id: string,
-    field: keyof Omit<GameOptionRow, "id">,
-    value: any,
+    field: K,
+    value: GameOptionRow[K],
   ) => {
     setGameOptions((prev) =>
       prev.map((o) => (o.id === id ? { ...o, [field]: value } : o)),

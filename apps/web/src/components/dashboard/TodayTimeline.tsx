@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { BookingDetailDto, PaginatedBookings, Pitch } from "@footconnect/shared";
 import { api } from "@/lib/api";

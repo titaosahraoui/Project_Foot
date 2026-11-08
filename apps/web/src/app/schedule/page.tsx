@@ -14,7 +14,7 @@ export default function SchedulePage() {
     return (
       <div className="flex min-h-screen bg-[#0A0F0A] flex-col items-center justify-center p-6 text-center">
         <h1 className="font-headline text-2xl font-bold text-white">Sign In Required</h1>
-        <p className="text-sm text-[#c4c9ac] mt-2">Please sign in to view facility schedules.</p>
+        <p className="text-sm text-[#c4c9ac] mt-2">Please sign in to view pitch schedules.</p>
         <Link
           href="/login"
           className="mt-4 min-h-[44px] inline-flex items-center px-6 py-2.5 rounded-lg bg-[#c3f400] text-[#161e00] font-headline font-bold uppercase tracking-wider"
@@ -33,7 +33,7 @@ export default function SchedulePage() {
         <header className="h-16 border-b border-white/5 bg-[#111412]/80 backdrop-blur-md px-6 flex items-center justify-between sticky top-0 z-20">
           <div className="flex items-center gap-3">
             <span className="font-headline text-lg font-bold text-white tracking-wide uppercase">
-              Facility Schedule
+              Pitch Schedule
             </span>
             <span className="text-xs font-mono text-[#8e9379] bg-white/5 px-2 py-0.5 rounded">
               Africa/Algiers (UTC+1)
@@ -64,7 +64,18 @@ export default function SchedulePage() {
         </header>
 
         <div className="p-4 md:p-8 max-w-7xl w-full mx-auto">
-          <OwnerSchedule />
+          <React.Suspense
+            fallback={
+              <div className="py-24 flex flex-col items-center justify-center text-center">
+                <div className="w-8 h-8 border-2 border-[#c3f400] border-t-transparent rounded-full animate-spin mb-4" />
+                <span className="text-xs text-[#8e9379] font-mono">
+                  Loading schedule in Algiers time.
+                </span>
+              </div>
+            }
+          >
+            <OwnerSchedule />
+          </React.Suspense>
         </div>
       </main>
     </div>
