@@ -667,14 +667,14 @@ export async function listBookings(
   };
 }
 
-/**
- * Called when a conditional status change matched nothing: another actor won the race.
- * Returns the Booking if it already holds the result we wanted, otherwise 409 naming its current status.
- */
 const isCancelledBy = (actorId: string) => (b: repo.BookingWithRelations) =>
   (b.status === "CANCELLED_BY_TEAM" || b.status === "CANCELLED_BY_OWNER") &&
   b.cancelledByUserId === actorId;
 
+/**
+ * Called when a conditional status change matched nothing: another actor won the race.
+ * Returns the Booking if it already holds the result we wanted, otherwise 409 naming its current status.
+ */
 async function resolveLostTransition(
   bookingId: string,
   verb: string,
@@ -690,6 +690,8 @@ async function resolveLostTransition(
     "STATE_CONFLICT",
   );
 }
+
+
 
 /**
  * Confirms a pending booking.

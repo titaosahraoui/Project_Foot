@@ -702,13 +702,13 @@ describe("bookings confirmation & lifecycle (integration - M08-T06)", () => {
         bookingsService.cancelBooking(organizerId, b.id, {}, baseTime),
       ]);
 
-      const fulfilled = results.filter((r) => r.status === "fulfilled");
-      const rejected = results.filter(
-        (r): r is PromiseRejectedResult => r.status === "rejected",
-      );
-      expect(fulfilled).toHaveLength(1);
-      expect(rejected).toHaveLength(1);
-      expect(rejected[0]?.reason).toMatchObject({ status: 409, code: "STATE_CONFLICT" });
+      // Confirm-then-cancel is a legal ordering (both succeed); a loser must get 409.
+      for (const r of results) {
+        if (r.status === "rejected") {
+          expect(r.reason).toMatchObject({ status: 409, code: "STATE_CONFLICT" });
+        }
+      }
+      expect(results.some((r) => r.status === "fulfilled")).toBe(true);
 
       const final = await prisma.booking.findUniqueOrThrow({ where: { id: b.id } });
       const match = await prisma.match.findFirst({ where: { bookingId: b.id } });
