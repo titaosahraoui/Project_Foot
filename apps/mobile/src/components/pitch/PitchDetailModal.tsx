@@ -54,7 +54,7 @@ export function PitchDetailModal({
     enabled: !!pitch && visible,
   });
 
-  const gameOptions = pitchDetail?.gameOptions ?? [];
+  const gameOptions = (pitchDetail?.gameOptions ?? []).filter((o) => o.isActive);
   const gameOptionId = selectedOptionId ?? gameOptions[0]?.id;
 
   // Query exact inventory
@@ -252,13 +252,13 @@ export function PitchDetailModal({
             </View>
 
             {/* Game Options Section */}
-            {pitchDetail?.gameOptions && pitchDetail.gameOptions.length > 0 && (
+            {gameOptions.length > 0 && (
               <View style={styles.gameOptionsSection}>
                 <Text variant="labelSm" color={colors.onSurfaceVariant} style={{ marginBottom: 6 }}>
                   GAME OPTIONS:
                 </Text>
                 <View style={styles.gameOptionsRow}>
-                  {pitchDetail.gameOptions.map((opt) => (
+                  {gameOptions.map((opt) => (
                     <View key={opt.id} style={styles.gameOptionChip}>
                       <Text variant="labelSm" color={colors.primary}>
                         {formatPitchFormat(opt.format)} · {opt.durationMinutes}m
