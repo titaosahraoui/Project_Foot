@@ -165,6 +165,19 @@ export const cancelBookingSchema = z
 export type CancelBookingInput = z.infer<typeof cancelBookingSchema>;
 
 // ---------------------------------------------------------------------------
+// Payment Marking Schema (Issue #31 / Spec 3.3)
+// ---------------------------------------------------------------------------
+
+export const updateBookingPaymentStatusSchema = z
+  .object({
+    paymentStatus: offlinePaymentStatusSchema,
+  })
+  .strict();
+export type UpdateBookingPaymentStatusInput = z.infer<
+  typeof updateBookingPaymentStatusSchema
+>;
+
+// ---------------------------------------------------------------------------
 // List Query Schema
 // ---------------------------------------------------------------------------
 
@@ -654,6 +667,7 @@ export const bookingDetailSchema = bookingSchema
         canReportOutcome: z.boolean().optional(),
         canAcceptOutcome: z.boolean().optional(),
         canDisputeOutcome: z.boolean().optional(),
+        canMarkPayment: z.boolean().optional(),
       })
       .optional(),
     acceptedConditions: acceptedConditionComparisonSchema.optional(),

@@ -23,6 +23,7 @@ import {
   resolveBookingOutcomeDisputeSchema,
   teamReliabilitySchema,
   teamReliabilitySummarySchema,
+  updateBookingPaymentStatusSchema,
   ownerActionsResponseSchema,
   viewerActionQueueResponseSchema,
   type ViewerActionQueueItem,
@@ -666,4 +667,25 @@ describe("booking shared contracts (Milestone 08)", () => {
       });
     });
   });
+
+  describe("updateBookingPaymentStatusSchema (#31)", () => {
+    it("accepts valid paymentStatus values: PAID_AT_VENUE, WAIVED, UNPAID", () => {
+      expect(updateBookingPaymentStatusSchema.parse({ paymentStatus: "PAID_AT_VENUE" })).toEqual({
+        paymentStatus: "PAID_AT_VENUE",
+      });
+      expect(updateBookingPaymentStatusSchema.parse({ paymentStatus: "WAIVED" })).toEqual({
+        paymentStatus: "WAIVED",
+      });
+      expect(updateBookingPaymentStatusSchema.parse({ paymentStatus: "UNPAID" })).toEqual({
+        paymentStatus: "UNPAID",
+      });
+    });
+
+    it("rejects invalid payment status values and extra properties", () => {
+      expect(() => updateBookingPaymentStatusSchema.parse({ paymentStatus: "ONLINE" })).toThrow();
+      expect(() => updateBookingPaymentStatusSchema.parse({ paymentStatus: "PAID_AT_VENUE", extra: 123 })).toThrow();
+    });
+  });
 });
+
+

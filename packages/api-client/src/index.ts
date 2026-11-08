@@ -73,6 +73,7 @@ import type {
   TeamLineup,
   TeamRatingSummary,
   TeamReliabilitySummary,
+  UpdateBookingPaymentStatusInput,
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
@@ -246,6 +247,10 @@ export interface ApiClient {
     id: string,
     input?: CancelBookingInput,
     idempotencyKey?: string,
+  ): Promise<BookingDto>;
+  updateBookingPaymentStatus(
+    id: string,
+    input: UpdateBookingPaymentStatusInput,
   ): Promise<BookingDto>;
   listBookings(
     query?: ListBookingsInput,
@@ -645,6 +650,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         body: json(input ?? {}),
       });
     },
+    updateBookingPaymentStatus: (id, input) =>
+      request<BookingDto>(`/api/v1/bookings/${id}/payment`, {
+        method: "PATCH",
+        body: json(input),
+      }),
     listBookings: (query) => {
       const params = new URLSearchParams();
       if (query?.page !== undefined) params.set("page", String(query.page));

@@ -184,6 +184,28 @@ describe("ApiClient - Bookings methods", () => {
     const headers = capturedInit?.headers as Headers;
     expect(headers.get("Idempotency-Key")).toBe("cancel-key");
   });
+
+  it("updateBookingPaymentStatus sends PATCH with paymentStatus", async () => {
+    let capturedUrl = "";
+    let capturedInit: RequestInit | undefined;
+
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return {
+        ok: true,
+        text: async () => JSON.stringify({ ...dummyBooking, paymentStatus: "PAID_AT_VENUE" }),
+      } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "web" });
+    const res = await client.updateBookingPaymentStatus("b-123", { paymentStatus: "PAID_AT_VENUE" });
+
+    expect(capturedUrl).toBe("https://api.test/api/v1/bookings/b-123/payment");
+    expect(capturedInit?.method).toBe("PATCH");
+    expect(JSON.parse(String(capturedInit?.body))).toEqual({ paymentStatus: "PAID_AT_VENUE" });
+    expect(res.paymentStatus).toBe("PAID_AT_VENUE");
+  });
 });
 
 describe("ApiClient - Matches methods", () => {
