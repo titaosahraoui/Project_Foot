@@ -681,7 +681,7 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
       let authChallengeId: string;
 
       beforeAll(async () => {
-        const windowStart = new Date(Date.now() + 60 * 3600 * 1000);
+        const windowStart = new Date(Date.now() + 96 * 3600 * 1000);
         windowStart.setUTCHours(17, 0, 0, 0);
         const windowEnd = new Date(windowStart.getTime() + 3 * 3600 * 1000);
 

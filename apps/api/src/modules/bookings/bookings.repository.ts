@@ -367,7 +367,11 @@ export async function findBookings(
   };
 
   const orderBy: Prisma.BookingOrderByWithRelationInput =
-    filter.from && filter.to ? { startAt: "asc" } : { createdAt: "desc" };
+    filter.status === "PENDING_OWNER_CONFIRMATION"
+      ? { ownerResponseDeadline: "asc" }
+      : filter.from && filter.to
+        ? { startAt: "asc" }
+        : { createdAt: "desc" };
 
   const [items, total] = await Promise.all([
     db.booking.findMany({
