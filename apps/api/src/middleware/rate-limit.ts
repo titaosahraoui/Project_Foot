@@ -1,0 +1,53 @@
+import { randomUUID } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
+import { env } from "../config/env";
+import { logger } from "../lib/logger";
+import { redis } from "../lib/redis";
+import { HttpError } from "./error-handler";
+
+/** Sliding-window log in a Redis sorted set: counts this hit, returns hits in the window. */
+async function hit(key: string, windowMs: number): Promise<number> {
+  const now = Date.now();
+  const [, , count] = await redis
+    .pipeline()
+    .zremrangebyscore(key, 0, now - windowMs)
+    .zadd(key, { score: now, member: `${now}-${randomUUID()}` })
+    .zcard(key)
+    .pexpire(key, windowMs)
+    .exec<[number, number, number, number]>();
+  return count;
+}
+
+/**
+ * Limits auth endpoints per normalised email (when the body has one) and per client IP.
+ * Redis trouble fails open with a warning so an outage never locks everyone out.
+ */
+export async function authRateLimit(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const windowMs = env.AUTH_RATE_LIMIT_WINDOW_SECONDS * 1000;
+  const rawEmail: unknown = req.body?.email;
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  const checks = [
+    { key: `${env.RATE_LIMIT_KEY_PREFIX}:ip:${req.ip}`, max: env.AUTH_RATE_LIMIT_PER_IP },
+    ...(email
+      ? [{ key: `${env.RATE_LIMIT_KEY_PREFIX}:email:${email}`, max: env.AUTH_RATE_LIMIT_PER_EMAIL }]
+      : []),
+  ];
+  try {
+    const counts = await Promise.all(checks.map((c) => hit(c.key, windowMs)));
+    if (counts.some((count, i) => count > checks[i]!.max)) {
+      const retryAfter = env.AUTH_RATE_LIMIT_WINDOW_SECONDS;
+      res.setHeader("Retry-After", String(retryAfter));
+      throw new HttpError(429, "Too many attempts. Try again in a minute.", "RATE_LIMITED", {
+        retryAfterSeconds: retryAfter,
+      });
+    }
+  } catch (err) {
+    if (err instanceof HttpError) return next(err);
+    logger.warn({ err }, "Auth rate limit skipped: Redis unreachable");
+  }
+  next();
+}

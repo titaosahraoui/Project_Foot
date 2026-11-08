@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { defineConfig } from "vitest/config";
 import { INTEGRATION_WORKERS } from "./src/test/integration-global-setup";
 
@@ -18,6 +19,10 @@ export default defineConfig({
     restoreMocks: true,
     env: {
       NODE_ENV: "test",
+      // Fresh counters every run; the IP limit is lifted so the many sign-ins across test
+      // files (one client, 127.0.0.1) never trip it. The email limit stays at its default.
+      RATE_LIMIT_KEY_PREFIX: `rl-test:${randomUUID()}`,
+      AUTH_RATE_LIMIT_PER_IP: "1000000",
       REDIS_URL: "redis://localhost:63799",
       UPSTASH_REDIS_REST_URL: "http://localhost:8079",
       UPSTASH_REDIS_REST_TOKEN: "test-token",
