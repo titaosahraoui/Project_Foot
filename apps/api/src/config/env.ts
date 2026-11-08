@@ -73,7 +73,10 @@ function normalizeDirectUrl(rawUrl: string): string {
   return rawUrl;
 }
 
-const envSchema = z.object({
+const DEV_ACCESS_SECRET = "dev-access-secret-change-me";
+const DEV_REFRESH_SECRET = "dev-refresh-secret-change-me";
+
+export const envSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
     .default("development"),
@@ -96,8 +99,8 @@ const envSchema = z.object({
   REDIS_URL: z.string().url(),
 
   // Auth. Defaults let dev/test run out of the box; OVERRIDE these in production.
-  JWT_ACCESS_SECRET: z.string().default("dev-access-secret-change-me"),
-  JWT_REFRESH_SECRET: z.string().default("dev-refresh-secret-change-me"),
+  JWT_ACCESS_SECRET: z.string().default(DEV_ACCESS_SECRET),
+  JWT_REFRESH_SECRET: z.string().default(DEV_REFRESH_SECRET),
   ACCESS_TOKEN_TTL: z.string().default("15m"),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
 
@@ -110,6 +113,21 @@ const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+}).superRefine((e, ctx) => {
+  if (e.NODE_ENV !== "production") return;
+  // Defaults apply when the variable is missing, so equality with the default covers both cases.
+  for (const [key, dev] of [
+    ["JWT_ACCESS_SECRET", DEV_ACCESS_SECRET],
+    ["JWT_REFRESH_SECRET", DEV_REFRESH_SECRET],
+  ] as const) {
+    if (e[key] === dev) {
+      ctx.addIssue({
+        code: "custom",
+        path: [key],
+        message: `${key} must be set to a real secret in production (missing or still the development default)`,
+      });
+    }
+  }
 });
 
 // Unit tests import modules that transitively load this file but never touch

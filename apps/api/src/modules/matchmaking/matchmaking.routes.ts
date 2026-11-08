@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
+import { requireRole } from "../../middleware/require-role";
 import * as c from "./matchmaking.controller";
 
 export const matchmakingRouter: Router = Router();
 
-matchmakingRouter.use(requireAuth);
+matchmakingRouter.use(requireAuth, requireRole("PLAYER"));
 
 // Static routes before /:id routes
 matchmakingRouter.post(
