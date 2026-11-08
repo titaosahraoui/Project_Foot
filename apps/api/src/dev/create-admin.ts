@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { displayNameSchema, passwordSchema } from "@footconnect/shared";
+import { displayNameSchema, emailSchema, passwordSchema } from "@footconnect/shared";
 import { bootstrapAdminAccount, type BootstrapAdminResult } from "../modules/auth/auth.service";
 
 const bootstrapAdminInputSchema = z.object({
-  email: z.string().trim().email(),
+  email: emailSchema,
   displayName: displayNameSchema,
   password: passwordSchema,
 });
