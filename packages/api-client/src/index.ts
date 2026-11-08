@@ -29,7 +29,7 @@ import type {
   HealthStatus,
   Invitation,
   LeaderboardQuery,
-  ListBookingsQuery,
+  ListBookingsInput,
   ListMatchesQuery,
   ListNotificationsQuery,
   LoginInput,
@@ -225,10 +225,10 @@ export interface ApiClient {
     idempotencyKey: string,
   ): Promise<BookingDto>;
   getMyBookings(
-    query?: ListBookingsQuery,
+    query?: ListBookingsInput,
   ): Promise<PaginatedBookings>;
   getOwnerBookings(
-    query?: ListBookingsQuery,
+    query?: ListBookingsInput,
   ): Promise<PaginatedBookings>;
   getBooking(id: string): Promise<BookingDetailDto>;
   confirmBooking(
@@ -247,7 +247,7 @@ export interface ApiClient {
     idempotencyKey?: string,
   ): Promise<BookingDto>;
   listBookings(
-    query?: ListBookingsQuery,
+    query?: ListBookingsInput,
   ): Promise<PaginatedBookings>;
 
   // Matches (Milestone 09)
@@ -602,6 +602,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (query?.pitchId) params.set("pitchId", query.pitchId);
       if (query?.challengeId) params.set("challengeId", query.challengeId);
       if (query?.teamId) params.set("teamId", query.teamId);
+      if (query?.from) params.set("from", query.from);
+      if (query?.to) params.set("to", query.to);
       const qs = params.toString();
       return request<PaginatedBookings>(`/api/v1/bookings/mine${qs ? `?${qs}` : ""}`);
     },
@@ -614,6 +616,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (query?.pitchId) params.set("pitchId", query.pitchId);
       if (query?.challengeId) params.set("challengeId", query.challengeId);
       if (query?.teamId) params.set("teamId", query.teamId);
+      if (query?.from) params.set("from", query.from);
+      if (query?.to) params.set("to", query.to);
       const qs = params.toString();
       return request<PaginatedBookings>(`/api/v1/bookings/owner${qs ? `?${qs}` : ""}`);
     },
@@ -650,6 +654,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (query?.pitchId) params.set("pitchId", query.pitchId);
       if (query?.challengeId) params.set("challengeId", query.challengeId);
       if (query?.teamId) params.set("teamId", query.teamId);
+      if (query?.from) params.set("from", query.from);
+      if (query?.to) params.set("to", query.to);
       const qs = params.toString();
       return request<PaginatedBookings>(`/api/v1/bookings${qs ? `?${qs}` : ""}`);
     },

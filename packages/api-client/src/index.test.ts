@@ -93,6 +93,13 @@ describe("ApiClient - Bookings methods", () => {
     await client.getOwnerBookings({ page: 1, pageSize: 10 });
 
     expect(capturedUrl).toContain("/api/v1/bookings/owner?page=1&pageSize=10");
+
+    await client.getOwnerBookings({
+      from: "2026-11-01T00:00:00.000Z",
+      to: "2026-11-15T00:00:00.000Z",
+    });
+    expect(capturedUrl).toContain("from=2026-11-01T00%3A00%3A00.000Z");
+    expect(capturedUrl).toContain("to=2026-11-15T00%3A00%3A00.000Z");
   });
 
   it("getBooking sends GET with ID", async () => {

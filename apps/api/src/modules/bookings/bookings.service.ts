@@ -619,6 +619,8 @@ export async function listBookings(
     pitchId: query.pitchId,
     challengeId: query.challengeId,
     teamId: query.teamId,
+    from: query.from ? new Date(query.from) : undefined,
+    to: query.to ? new Date(query.to) : undefined,
     userId: viewerUserId,
     skip,
     take: pageSize,
@@ -1941,13 +1943,38 @@ export async function getViewerActionQueue(
   userRoles: string[] = [],
   now: Date = new Date(),
 ): Promise<ViewerActionQueueResponse> {
+  const ownerConfirmationsPending: ViewerActionQueueItem[] = [];
   const ownerReportsPending: ViewerActionQueueItem[] = [];
+  const ownerScoresPending: ViewerActionQueueItem[] = [];
   const captainReviewsPending: ViewerActionQueueItem[] = [];
   const adminDisputesPending: ViewerActionQueueItem[] = [];
 
-  // 1. Pitch Owner pending outcome reports
-  const pendingBookings = await repo.findPendingOwnerReportBookings(userId);
-  for (const b of pendingBookings) {
+  // 1. Pitch Owner pending booking confirmations
+  const pendingBookingsRaw = await repo.findPendingOwnerBookings(userId);
+  for (const b of pendingBookingsRaw) {
+    if (now.getTime() < b.ownerResponseDeadline.getTime()) {
+      ownerConfirmationsPending.push({
+        id: `owner_confirmation_${b.id}`,
+        bookingId: b.id,
+        type: "OWNER_CONFIRMATION",
+        title: `Booking Request: ${b.pitch.name}`,
+        description: `${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+        pitchId: b.pitchId,
+        pitchName: b.pitch.name,
+        challengerTeamId: b.challengerTeamId,
+        challengerTeamName: b.challengerTeam.name,
+        opponentTeamId: b.opponentTeamId,
+        opponentTeamName: b.opponentTeam.name,
+        deadline: b.ownerResponseDeadline.toISOString(),
+        canAct: true,
+        createdAt: b.createdAt.toISOString(),
+      });
+    }
+  }
+
+  // 2. Pitch Owner pending outcome reports
+  const pendingReportBookings = await repo.findPendingOwnerReportBookings(userId);
+  for (const b of pendingReportBookings) {
     const scheduledEnd = b.endAt;
     const reportingDeadline = new Date(
       scheduledEnd.getTime() + 24 * 60 * 60 * 1000,
@@ -1964,7 +1991,12 @@ export async function getViewerActionQueue(
           type: "OWNER_REPORT",
           title: `Report Match Outcome: ${b.pitch.name}`,
           description: `${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchId: b.pitchId,
           pitchName: b.pitch.name,
+          challengerTeamId: b.challengerTeamId,
+          challengerTeamName: b.challengerTeam.name,
+          opponentTeamId: b.opponentTeamId,
+          opponentTeamName: b.opponentTeam.name,
           deadline: reportingDeadline.toISOString(),
           canAct: true,
           createdAt: b.createdAt.toISOString(),
@@ -1978,7 +2010,12 @@ export async function getViewerActionQueue(
           type: "OWNER_REPORT",
           title: `Report Cancelled Booking: ${b.pitch.name}`,
           description: `Cancelled by owner. Exclusion report for ${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchId: b.pitchId,
           pitchName: b.pitch.name,
+          challengerTeamId: b.challengerTeamId,
+          challengerTeamName: b.challengerTeam.name,
+          opponentTeamId: b.opponentTeamId,
+          opponentTeamName: b.opponentTeam.name,
           deadline: reportingDeadline.toISOString(),
           canAct: true,
           createdAt: b.createdAt.toISOString(),
@@ -1992,7 +2029,12 @@ export async function getViewerActionQueue(
           type: "OWNER_REPORT",
           title: `Report Late Cancellation: ${b.pitch.name}`,
           description: `Late cancellation. Report late outcome for ${b.challengerTeam.name} vs ${b.opponentTeam.name}`,
+          pitchId: b.pitchId,
           pitchName: b.pitch.name,
+          challengerTeamId: b.challengerTeamId,
+          challengerTeamName: b.challengerTeam.name,
+          opponentTeamId: b.opponentTeamId,
+          opponentTeamName: b.opponentTeam.name,
           deadline: reportingDeadline.toISOString(),
           canAct: true,
           createdAt: b.createdAt.toISOString(),
@@ -2001,7 +2043,35 @@ export async function getViewerActionQueue(
     }
   }
 
-  // 2. Captain pending outcome reviews
+  // 3. Pitch Owner pending score submissions
+  const scoreMatchesRaw = await matchesService.getPendingOwnerScoreMatches(
+    userId,
+    now,
+  );
+  for (const m of scoreMatchesRaw) {
+    const deadline =
+      m.consensusWindow?.closesAt ??
+      new Date(m.endAt.getTime() + 48 * 3600 * 1000);
+    ownerScoresPending.push({
+      id: `owner_score_${m.id}`,
+      bookingId: m.bookingId,
+      matchId: m.id,
+      type: "OWNER_SCORE",
+      title: `Submit Match Score: ${m.booking.pitch.name}`,
+      description: `${m.homeTeam.name} vs ${m.awayTeam.name}`,
+      pitchId: m.booking.pitchId,
+      pitchName: m.booking.pitch.name,
+      challengerTeamId: m.homeTeamId,
+      challengerTeamName: m.homeTeam.name,
+      opponentTeamId: m.awayTeamId,
+      opponentTeamName: m.awayTeam.name,
+      deadline: deadline.toISOString(),
+      canAct: true,
+      createdAt: m.createdAt.toISOString(),
+    });
+  }
+
+  // 4. Captain pending outcome reviews
   const pendingOutcomes = await repo.findPendingCaptainOutcomes();
   for (const outcome of pendingOutcomes) {
     if (now.getTime() > outcome.responseDeadline.getTime()) continue;
@@ -2019,6 +2089,7 @@ export async function getViewerActionQueue(
         title: `Review Outcome for ${teamName}`,
         description: `Owner reported ${outcome.type}. Review and accept or dispute before deadline.`,
         pitchName: outcome.booking.pitch.name,
+        pitchId: outcome.booking.pitchId,
         teamId: outcome.teamId,
         teamName,
         outcomeId: outcome.id,
@@ -2031,7 +2102,7 @@ export async function getViewerActionQueue(
     }
   }
 
-  // 3. Admin open disputes
+  // 5. Admin open disputes
   if (userRoles.includes("ADMIN")) {
     const openDisputes = await repo.findOpenDisputes();
     for (const d of openDisputes) {
@@ -2047,6 +2118,7 @@ export async function getViewerActionQueue(
         title: `Resolve Dispute: ${teamName}`,
         description: `Captain disputed "${d.teamOutcome.type}": ${d.reason}`,
         pitchName: d.teamOutcome.booking.pitch.name,
+        pitchId: d.teamOutcome.booking.pitchId,
         teamId: d.teamOutcome.teamId,
         teamName,
         outcomeId: d.teamOutcome.id,
@@ -2061,14 +2133,32 @@ export async function getViewerActionQueue(
   }
 
   const items = [
+    ...ownerConfirmationsPending,
     ...ownerReportsPending,
+    ...ownerScoresPending,
     ...captainReviewsPending,
     ...adminDisputesPending,
   ];
 
+  // Sorted by deadline (earliest deadline first)
+  const sortByDeadline = (a: ViewerActionQueueItem, b: ViewerActionQueueItem) => {
+    if (!a.deadline && !b.deadline) return 0;
+    if (!a.deadline) return 1;
+    if (!b.deadline) return -1;
+    return new Date(a.deadline).getTime() - new Date(b.deadline).getTime();
+  };
+
+  items.sort(sortByDeadline);
+  ownerConfirmationsPending.sort(sortByDeadline);
+  ownerReportsPending.sort(sortByDeadline);
+  ownerScoresPending.sort(sortByDeadline);
+  captainReviewsPending.sort(sortByDeadline);
+
   return {
     items,
+    ownerConfirmationsPending,
     ownerReportsPending,
+    ownerScoresPending,
     captainReviewsPending,
     adminDisputesPending,
   };

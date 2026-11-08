@@ -175,10 +175,52 @@ export const listBookingsQuerySchema = paginationQuerySchema
     pitchId: z.string().uuid().optional(),
     challengeId: z.string().uuid().optional(),
     teamId: z.string().uuid().optional(),
+    from: utcDateTimeSchema.optional(),
+    to: utcDateTimeSchema.optional(),
     limit: z.coerce.number().int().min(1).max(100).optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (data) => {
+      if ((data.from && !data.to) || (!data.from && data.to)) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message: "Both from and to must be provided for date range filter",
+      path: ["to"],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.from && data.to) {
+        return new Date(data.to).getTime() >= new Date(data.from).getTime();
+      }
+      return true;
+    },
+    {
+      message: "End time must be after or equal to start time",
+      path: ["to"],
+    },
+  )
+  .refine(
+    (data) => {
+      if (data.from && data.to) {
+        const fromDate = new Date(data.from).getTime();
+        const toDate = new Date(data.to).getTime();
+        const maxRangeMs = 31 * 24 * 60 * 60 * 1000;
+        return toDate - fromDate <= maxRangeMs;
+      }
+      return true;
+    },
+    {
+      message: "Query range cannot exceed 31 days",
+      path: ["to"],
+    },
+  );
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
+export type ListBookingsInput = z.input<typeof listBookingsQuerySchema>;
 
 // ---------------------------------------------------------------------------
 // Core Booking DTO Schema
@@ -387,12 +429,24 @@ export const viewerActionQueueItemSchema = z
   .object({
     id: z.string(),
     bookingId: z.string().uuid(),
-    type: z.enum(["OWNER_REPORT", "CAPTAIN_REVIEW", "ADMIN_DISPUTE"]),
+    type: z.enum([
+      "OWNER_CONFIRMATION",
+      "OWNER_REPORT",
+      "OWNER_SCORE",
+      "CAPTAIN_REVIEW",
+      "ADMIN_DISPUTE",
+    ]),
     title: z.string(),
     description: z.string().optional(),
+    pitchId: z.string().uuid().optional(),
     pitchName: z.string().optional(),
     teamId: z.string().uuid().optional(),
     teamName: z.string().optional(),
+    challengerTeamId: z.string().uuid().optional(),
+    challengerTeamName: z.string().optional(),
+    opponentTeamId: z.string().uuid().optional(),
+    opponentTeamName: z.string().optional(),
+    matchId: z.string().uuid().optional(),
     outcomeId: z.string().uuid().optional(),
     outcomeType: bookingTeamOutcomeTypeSchema.optional(),
     disputeId: z.string().uuid().optional(),
@@ -408,7 +462,9 @@ export type ViewerActionQueueItem = z.infer<typeof viewerActionQueueItemSchema>;
 export const viewerActionQueueResponseSchema = z
   .object({
     items: z.array(viewerActionQueueItemSchema),
+    ownerConfirmationsPending: z.array(viewerActionQueueItemSchema).optional(),
     ownerReportsPending: z.array(viewerActionQueueItemSchema),
+    ownerScoresPending: z.array(viewerActionQueueItemSchema).optional(),
     captainReviewsPending: z.array(viewerActionQueueItemSchema),
     adminDisputesPending: z.array(viewerActionQueueItemSchema).optional(),
   })

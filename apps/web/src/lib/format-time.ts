@@ -209,6 +209,35 @@ export function getWeekBoundaries(referenceDate?: Date, weekOffset = 0): WeekBou
 }
 
 /**
+ * Calculate the boundaries of Today (00:00:00 to 23:59:59.999) in Africa/Algiers timezone.
+ */
+export function getTodayBoundaries(referenceDate?: Date): {
+  from: string;
+  to: string;
+  dateStr: string;
+  label: string;
+} {
+  const now = referenceDate ?? new Date();
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: ALGIERS_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+
+  const year = parts.find((p) => p.type === "year")?.value ?? "2026";
+  const month = parts.find((p) => p.type === "month")?.value ?? "01";
+  const day = parts.find((p) => p.type === "day")?.value ?? "01";
+  const dateStr = `${year}-${month}-${day}`;
+
+  const from = new Date(`${dateStr}T00:00:00+01:00`).toISOString();
+  const to = new Date(`${dateStr}T23:59:59.999+01:00`).toISOString();
+  const label = formatAlgiersDate(new Date(`${dateStr}T12:00:00+01:00`));
+
+  return { from, to, dateStr, label };
+}
+
+/**
  * Format deadline with relative time remaining and urgent flag in Africa/Algiers timezone.
  */
 export function formatAlgiersDeadline(

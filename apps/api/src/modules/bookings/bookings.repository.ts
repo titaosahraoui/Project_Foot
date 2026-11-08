@@ -56,6 +56,8 @@ export interface ListBookingsFilter {
   challengeId?: string;
   teamId?: string;
   userId?: string;
+  from?: Date;
+  to?: Date;
   skip?: number;
   take?: number;
 }
@@ -353,16 +355,25 @@ export async function findBookings(
       ],
     });
   }
+  if (filter.from && filter.to) {
+    conditions.push({
+      startAt: { lt: filter.to },
+      endAt: { gt: filter.from },
+    });
+  }
 
   const where: Prisma.BookingWhereInput = {
     AND: conditions,
   };
 
+  const orderBy: Prisma.BookingOrderByWithRelationInput =
+    filter.from && filter.to ? { startAt: "asc" } : { createdAt: "desc" };
+
   const [items, total] = await Promise.all([
     db.booking.findMany({
       where,
       include: bookingInclude,
-      orderBy: { createdAt: "desc" },
+      orderBy,
       skip: filter.skip,
       take: filter.take,
     }),

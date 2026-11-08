@@ -54,4 +54,5 @@ coverage/
 .opencode/
 .windsurf/
 opencode.json
+.playwright-mcp/
 skills-lock.json
