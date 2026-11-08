@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { changePasswordSchema } from "./change-password.dto";
+import { changePasswordSchema } from "./auth";
 
 describe("change password request", () => {
   it("accepts the current password and a different new password that meets the password rules", () => {

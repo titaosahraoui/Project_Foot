@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { authUserSchema, registerSchema } from "./auth";
-import { playerPositionSchema, updateProfileSchema } from "./user";
+import { createPitchOwnerSchema, playerPositionSchema, updateProfileSchema } from "./user";
 
 const authUser = {
   id: "a3e71937-c162-4b16-a6c1-46272efd45f4",
@@ -133,6 +133,56 @@ describe("canonical auth profile contracts", () => {
     ).toBe(false);
     expect(
       authUserSchema.safeParse({ ...authUser, lat: null, lng: 3.05 }).success,
+    ).toBe(false);
+  });
+});
+
+
+describe("create Pitch Owner request", () => {
+  it("accepts an email and a display name", () => {
+    const result = createPitchOwnerSchema.parse({
+      email: "owner@arena.dz",
+      displayName: "Nadia Owner",
+    });
+
+    expect(result).toEqual({ email: "owner@arena.dz", displayName: "Nadia Owner" });
+  });
+
+  it("trims the email and the display name", () => {
+    const result = createPitchOwnerSchema.parse({
+      email: "  owner@arena.dz ",
+      displayName: "  Nadia Owner  ",
+    });
+
+    expect(result).toEqual({ email: "owner@arena.dz", displayName: "Nadia Owner" });
+  });
+
+  it("refuses a malformed email", () => {
+    expect(
+      createPitchOwnerSchema.safeParse({ email: "not-an-email", displayName: "Nadia" }).success,
+    ).toBe(false);
+  });
+
+  it("refuses a blank display name", () => {
+    expect(
+      createPitchOwnerSchema.safeParse({ email: "owner@arena.dz", displayName: "   " }).success,
+    ).toBe(false);
+  });
+
+  it("refuses fields the admin cannot choose, such as a Role or a password", () => {
+    expect(
+      createPitchOwnerSchema.safeParse({
+        email: "owner@arena.dz",
+        displayName: "Nadia",
+        roles: ["ADMIN"],
+      }).success,
+    ).toBe(false);
+    expect(
+      createPitchOwnerSchema.safeParse({
+        email: "owner@arena.dz",
+        displayName: "Nadia",
+        password: "chosen-by-admin",
+      }).success,
     ).toBe(false);
   });
 });

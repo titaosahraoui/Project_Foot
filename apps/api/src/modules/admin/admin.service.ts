@@ -3,11 +3,16 @@ import type {
   MatchResultDisputeStatus,
 } from "@prisma/client";
 import type {
+  CreatePitchOwnerDto,
+  CreatePitchOwnerResponse,
+  PitchOwnerListResponse,
+  ResetPitchOwnerPasswordResponse,
   ResolveDisputeInput,
   ResolveMatchResultDisputeInput,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import { withTransaction } from "../../lib/transaction";
+import * as authService from "../auth/auth.service";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 import * as notificationsService from "../notifications/notifications.service";
@@ -189,4 +194,18 @@ export async function resolveMatchResultDispute(
     input,
     now,
   );
+}
+
+/** Onboard a Pitch Owner. The temporary password is returned here only, so the Admin can pass it on. */
+export function createPitchOwner(input: CreatePitchOwnerDto): Promise<CreatePitchOwnerResponse> {
+  return authService.createPitchOwnerAccount(input);
+}
+
+export function listPitchOwners(): Promise<PitchOwnerListResponse> {
+  return authService.listPitchOwnerAccounts();
+}
+
+/** Issue a new temporary password to a Pitch Owner who lost theirs. Shown once; signs them out everywhere. */
+export function resetPitchOwnerPassword(id: string): Promise<ResetPitchOwnerPasswordResponse> {
+  return authService.resetPitchOwnerPassword(id);
 }

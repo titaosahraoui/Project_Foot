@@ -2,6 +2,7 @@ import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { prisma } from "../../lib/prisma";
+import { hashPassword } from "../../lib/password";
 import {
   disconnectTestDependencies,
   uniqueEmail,
@@ -27,6 +28,27 @@ afterAll(async () => {
 });
 
 describe("app surface enforcement (integration)", () => {
+  it.each(["ADMIN", "PITCH_OWNER"] as const)("refuses a %s signing in on mobile", async (role) => {
+    const email = uniqueEmail(`surface-${role.toLowerCase()}`);
+    createdEmails.push(email);
+    await prisma.user.create({
+      data: {
+        email,
+        displayName: "Staff",
+        passwordHash: await hashPassword(password),
+        roles: [role],
+      },
+    });
+
+    const mobile = await request(app).post("/api/v1/auth/login").send({ email, password, surface: "mobile" });
+    expect(mobile.status).toBe(403);
+    expect(mobile.body.code).toBe("WRONG_APP_SURFACE");
+    expect(mobile.body.message).toBe("Pitch Owner and Admin accounts use the FootConnect web dashboard.");
+
+    const web = await request(app).post("/api/v1/auth/login").send({ email, password, surface: "web" });
+    expect(web.status).toBe(200);
+  });
+
   it("refuses a Player signing in on the web dashboard", async () => {
     const email = await registerPlayer();
 

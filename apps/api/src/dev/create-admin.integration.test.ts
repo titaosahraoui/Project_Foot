@@ -18,7 +18,7 @@ afterAll(async () => {
 
 describe("bootstrapAdmin (integration)", () => {
   it("creates an Admin who does not have to change their password", async () => {
-    const result = await bootstrapAdmin(prisma, {
+    const result = await bootstrapAdmin({
       email: EMAIL,
       displayName: "First Admin",
       password: PASSWORD,
@@ -33,10 +33,10 @@ describe("bootstrapAdmin (integration)", () => {
   });
 
   it("does nothing when that Admin already exists", async () => {
-    await bootstrapAdmin(prisma, { email: EMAIL, displayName: "First Admin", password: PASSWORD });
+    await bootstrapAdmin({ email: EMAIL, displayName: "First Admin", password: PASSWORD });
     const before = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
 
-    const result = await bootstrapAdmin(prisma, {
+    const result = await bootstrapAdmin({
       email: EMAIL,
       displayName: "Someone Else",
       password: "another-long-password",
@@ -56,7 +56,7 @@ describe("bootstrapAdmin (integration)", () => {
       });
 
       await expect(
-        bootstrapAdmin(prisma, { email: EMAIL, displayName: "Admin", password: PASSWORD }),
+        bootstrapAdmin({ email: EMAIL, displayName: "Admin", password: PASSWORD }),
       ).rejects.toThrow(/not an Admin/);
 
       const user = await prisma.user.findUniqueOrThrow({ where: { email: EMAIL } });
@@ -66,7 +66,7 @@ describe("bootstrapAdmin (integration)", () => {
 
   it("rejects a password shorter than the rule every account is held to", async () => {
     await expect(
-      bootstrapAdmin(prisma, { email: EMAIL, displayName: "Admin", password: "short" }),
+      bootstrapAdmin({ email: EMAIL, displayName: "Admin", password: "short" }),
     ).rejects.toThrow();
     expect(await prisma.user.count({ where: { email: EMAIL } })).toBe(0);
   });
