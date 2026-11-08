@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   getWrongAppMessage,
+  hasStatus,
   type AuthResponse,
   type AuthUser,
   type LoginInput,
@@ -53,7 +54,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (error: unknown) {
         // The API ends sessions of accounts that belong on the web dashboard.
         setNotice(getWrongAppMessage(error));
-        await clearRefreshToken();
+        // A rate-limited refresh says nothing about the session: keep the token for the next launch.
+        if (!(hasStatus(error) && error.status === 429)) await clearRefreshToken();
         setAccessToken(null);
         setUser(null);
         queryClient.clear();
