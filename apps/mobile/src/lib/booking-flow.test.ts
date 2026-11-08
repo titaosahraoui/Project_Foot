@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AvailableSlot, GameOption } from "@footconnect/shared";
 import {
   groupSlotsByAlgiersDay,
+  presentBookingArea,
   recoverFromBookingError,
   selectableGameOptions,
 } from "./booking-flow";
@@ -101,5 +102,78 @@ describe("recoverFromBookingError", () => {
     expect(recoverFromBookingError(new TypeError("Network request failed")).recovery).toBe("retry");
     expect(recoverFromBookingError(err("INTERNAL_ERROR", "boom")).recovery).toBe("retry");
     expect(recoverFromBookingError(null).recovery).toBe("retry");
+  });
+});
+
+describe("presentBookingArea", () => {
+  const now = new Date("2026-06-01T10:00:00Z");
+  const future = "2026-06-10T10:00:00Z";
+  const past = "2026-05-30T10:00:00Z";
+  const mk = (status: string, extra: object = {}) =>
+    ({
+      status,
+      startAt: "2026-06-05T18:00:00Z",
+      endAt: "2026-06-05T19:00:00Z",
+      priceAmountMinor: 5000,
+      currency: "DZD",
+      paymentStatus: "UNPAID",
+      ownerResponseDeadline: "2026-06-01T12:00:00Z",
+      cancellationReason: "Pitch closed",
+      pitch: { name: "P", address: "A" },
+      ...extra,
+    }) as never;
+  const viewers = ["organizer", "opposing-captain", "member"] as const;
+  const present = (booking: unknown, viewer: (typeof viewers)[number], bookingDeadline = future) =>
+    presentBookingArea({ booking: booking as never, viewer, bookingDeadline, now });
+
+  it("no booking: book for organizer only, deadline-passed after deadline", () => {
+    expect(present(null, "organizer")).toMatchObject({ status: "book", actions: { book: true } });
+    expect(present(null, "opposing-captain").actions.book).toBe(false);
+    expect(present(null, "member").status).toBe("book");
+    const late = present(null, "organizer", past);
+    expect(late.status).toBe("deadline-passed");
+    expect(late.actions.book).toBe(false);
+  });
+
+  it("pending shows time left; only organizer can cancel", () => {
+    const o = present(mk("PENDING_OWNER_CONFIRMATION"), "organizer");
+    expect(o.status).toBe("waiting-for-owner");
+    expect(o.timeLeftMs).toBe(2 * 3600_000);
+    expect(o.actions.cancel).toBe(true);
+    for (const v of ["opposing-captain", "member"] as const) {
+      expect(present(mk("PENDING_OWNER_CONFIRMATION"), v).actions.cancel).toBe(false);
+    }
+  });
+
+  it("confirmed shows details and flags late cancellation within 6h", () => {
+    const early = present(mk("CONFIRMED"), "organizer");
+    expect(early.status).toBe("confirmed");
+    expect(early.details).toMatchObject({ address: "A", paymentStatus: "UNPAID" });
+    expect(early.actions).toMatchObject({ cancel: true, lateCancellationWarning: false });
+    const soon = present(mk("CONFIRMED", { startAt: "2026-06-01T14:00:00Z" }), "organizer");
+    expect(soon.actions.lateCancellationWarning).toBe(true);
+    expect(present(mk("CONFIRMED"), "member").actions.cancel).toBe(false);
+  });
+
+  it.each([
+    ["DECLINED", "declined"],
+    ["EXPIRED", "expired"],
+    ["CANCELLED_BY_OWNER", "cancelled-by-owner"],
+  ])("%s: Book again gated by deadline and role", (api, status) => {
+    const o = present(mk(api), "organizer");
+    expect(o).toMatchObject({ status, reason: "Pitch closed", actions: { bookAgain: true } });
+    expect(present(mk(api), "organizer", past).actions.bookAgain).toBe(false);
+    expect(present(mk(api), "organizer", past).status).toBe(status);
+    for (const v of ["opposing-captain", "member"] as const) {
+      const a = present(mk(api), v).actions;
+      expect(a.bookAgain || a.book || a.cancel).toBe(false);
+    }
+  });
+
+  it("cancelled by team: plain book, no book again", () => {
+    const a = present(mk("CANCELLED_BY_TEAM"), "organizer");
+    expect(a.status).toBe("cancelled-by-team");
+    expect(a.actions).toMatchObject({ book: true, bookAgain: false });
+    expect(present(mk("CANCELLED_BY_TEAM"), "organizer", past).actions.book).toBe(false);
   });
 });

@@ -26,6 +26,13 @@ import { formatApproximateArea } from "../lib/approximate-area";
 import type { PlayStackParamList } from "../navigation";
 import { fontFamily } from "../theme/fonts";
 import { executeGuardedAction } from "../lib/action-guard";
+import {
+  BOOKING_AREA_LABEL,
+  FORMAT_LABEL,
+  PAYMENT_LABEL,
+  formatTimeLeft,
+  presentBookingArea,
+} from "../lib/booking-flow";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "ChallengeDetail">;
 
@@ -70,7 +77,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     refetchInterval: 10000,
   });
 
-  const activeBooking =
+  const latestBooking =
     bookingsData?.items.find(
       (b) =>
         b.status === "PENDING_OWNER_CONFIRMATION" ||
@@ -176,7 +183,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     }
   };
 
-  const handleCancelBooking = async (bookingId: string) => {
+  const handleCancelBooking = async (bookingId: string, isLate: boolean) => {
     const doCancel = async () => {
       try {
         await api.cancelBooking(bookingId);
@@ -198,7 +205,9 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     } else {
       Alert.alert(
         "Cancel Booking",
-        "Are you sure you want to cancel this pending Booking?",
+        isLate
+          ? "This is a late cancellation and will lower your team's reliability. Cancel anyway?"
+          : "Are you sure you want to cancel this Booking?",
         [
           { text: "Keep", style: "cancel" },
           {
@@ -274,6 +283,12 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
   } = challenge;
 
   const isOrganizer = user?.id === organizerUserId;
+  const bookingArea = presentBookingArea({
+    booking: latestBooking,
+    viewer: isOrganizer ? "organizer" : "member",
+    bookingDeadline,
+    now: new Date(),
+  });
   const isPending = status === "PENDING";
   const isAccepted = status === "ACCEPTED";
 
@@ -509,8 +524,8 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
         </Card>
       ) : null}
 
-      {/* Booking tracking section */}
-      {activeBooking ? (
+      {/* Booking area */}
+      {isAccepted ? (
         <Card style={styles.bookingStatusCard}>
           <View style={styles.bookingStatusHeader}>
             <View style={{ flex: 1 }}>
@@ -518,80 +533,132 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
                 BOOKING STATUS
               </Text>
               <Text variant="titleS" color={colors.primary} style={{ marginTop: 2 }}>
-                {activeBooking.pitch?.name ?? "Pitch Booking"}
+                {bookingArea.details?.pitchName ?? "Pitch Booking"}
               </Text>
             </View>
             <Badge
-              label={activeBooking.status.replace(/_/g, " ")}
+              label={BOOKING_AREA_LABEL[bookingArea.status]}
               tone={
-                activeBooking.status === "CONFIRMED"
+                bookingArea.status === "confirmed"
                   ? "win"
-                  : activeBooking.status === "PENDING_OWNER_CONFIRMATION"
+                  : bookingArea.status === "waiting-for-owner" || bookingArea.status === "book"
                     ? "brand"
                     : "loss"
               }
             />
           </View>
 
-          <View style={styles.bookingDetailRow}>
-            <Icon name="clock" size={16} color={colors.primaryContainer} />
-            <View style={{ flex: 1 }}>
-              <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                SLOT TIME
-              </Text>
-              <Text variant="bodySm" color={colors.primary}>
-                {formatAlgiersTimeRange(activeBooking.startAt, activeBooking.endAt)}
-              </Text>
-            </View>
-          </View>
+          {bookingArea.details ? (
+            <>
+              <View style={styles.bookingDetailRow}>
+                <Icon name="clock" size={16} color={colors.primaryContainer} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
+                    SLOT
+                  </Text>
+                  <Text variant="bodySm" color={colors.primary}>
+                    {formatAlgiersTimeRange(bookingArea.details.startAt, bookingArea.details.endAt)}
+                  </Text>
+                  {bookingArea.details.format && bookingArea.details.durationMinutes ? (
+                    <Text variant="caption" color={colors.onSurfaceVariant}>
+                      {FORMAT_LABEL[bookingArea.details.format]} · {bookingArea.details.durationMinutes} min
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+              {bookingArea.status === "confirmed" && bookingArea.details.address ? (
+                <View style={styles.bookingDetailRow}>
+                  <Icon name="map-pin" size={16} color={colors.primaryContainer} />
+                  <Text variant="bodySm" color={colors.primary} style={{ flex: 1 }}>
+                    {bookingArea.details.address}
+                  </Text>
+                </View>
+              ) : null}
+              <View style={styles.bookingDetailRow}>
+                <Icon name="award" size={16} color={colors.primaryContainer} />
+                <View style={{ flex: 1 }}>
+                  <Text variant="labelSm" color={colors.onSurfaceVariant}>
+                    PRICE
+                  </Text>
+                  <Text variant="titleS" color={colors.primaryContainer}>
+                    {formatPitchPrice({
+                      amountMinor: bookingArea.details.priceAmountMinor,
+                      currency: bookingArea.details.currency,
+                    })}
+                  </Text>
+                  {bookingArea.status === "confirmed" ? (
+                    <Text variant="caption" color={colors.onSurfaceVariant}>
+                      {PAYMENT_LABEL[bookingArea.details.paymentStatus]}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+            </>
+          ) : null}
 
-          <View style={styles.bookingDetailRow}>
-            <Icon name="award" size={16} color={colors.primaryContainer} />
-            <View style={{ flex: 1 }}>
-              <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                SNAPSHOT PRICE
-              </Text>
-              <Text variant="titleS" color={colors.primaryContainer}>
-                {formatPitchPrice({
-                  amountMinor: activeBooking.priceAmountMinor,
-                  currency: activeBooking.currency,
-                })}
-              </Text>
-            </View>
-          </View>
-
-          {activeBooking.status === "PENDING_OWNER_CONFIRMATION" ? (
+          {bookingArea.status === "waiting-for-owner" ? (
             <View style={styles.pendingNoteBox}>
               <Icon name="clock" size={14} color={colors.primaryContainer} />
               <Text variant="caption" color={colors.onSurfaceVariant} style={{ flex: 1 }}>
-                Awaiting owner confirmation. Response due by{" "}
-                {formatAlgiersDateTime(activeBooking.ownerResponseDeadline)}.
+                Waiting for owner: {formatTimeLeft(bookingArea.timeLeftMs ?? 0)} left to respond.
               </Text>
             </View>
-          ) : activeBooking.status === "CONFIRMED" ? (
+          ) : bookingArea.status === "confirmed" ? (
             <View style={styles.confirmedNoteBox}>
               <Icon name="check" size={16} color={colors.win} />
               <Text variant="caption" color={colors.win} style={{ flex: 1, fontWeight: "600" }}>
-                Pitch reserved and match scheduled! Payment settled offline at the venue.
+                Pitch reserved and match scheduled. Pay at the venue.
               </Text>
             </View>
+          ) : bookingArea.status === "book" ? (
+            <Text variant="caption" color={colors.onSurfaceVariant}>
+              {isOrganizer
+                ? "Find and book an available pitch matching the accepted conditions."
+                : "The Organizer has not booked a pitch yet."}
+            </Text>
+          ) : bookingArea.status === "deadline-passed" ? (
+            <Text variant="caption" color={colors.loss}>
+              The booking deadline has passed.
+            </Text>
           ) : (
             <View style={styles.declinedNoteBox}>
               <Icon name="alert-triangle" size={16} color={colors.loss} />
               <Text variant="caption" color={colors.loss} style={{ flex: 1 }}>
-                Previous Booking was {activeBooking.status.toLowerCase().replace(/_/g, " ")}. You can select another pitch slot before the booking deadline.
+                {BOOKING_AREA_LABEL[bookingArea.status]}
+                {bookingArea.reason ? `: ${bookingArea.reason}` : "."}
               </Text>
             </View>
           )}
 
-          {isOrganizer && activeBooking.status === "PENDING_OWNER_CONFIRMATION" ? (
+          {bookingArea.actions.book || bookingArea.actions.bookAgain ? (
             <Button
-              label="Cancel Booking"
-              size="sm"
-              variant="danger"
-              onPress={() => handleCancelBooking(activeBooking.id)}
+              label={bookingArea.actions.bookAgain ? "Book again" : "Choose a pitch"}
+              variant="primary"
+              onPress={() =>
+                navigation.navigate("ChoosePitch", { challengeId: challenge.id, challenge })
+              }
+              icon={<Icon name="map-pin" size={16} color={colors.onPrimary} />}
               style={{ marginTop: 8 }}
             />
+          ) : null}
+          {bookingArea.actions.cancel && latestBooking ? (
+            <>
+              {bookingArea.actions.lateCancellationWarning ? (
+                <Text variant="caption" color={colors.loss}>
+                  Cancelling less than 6 hours before kick-off counts as a late cancellation and
+                  lowers your team's reliability.
+                </Text>
+              ) : null}
+              <Button
+                label="Cancel Booking"
+                size="sm"
+                variant="danger"
+                onPress={() =>
+                  handleCancelBooking(latestBooking.id, bookingArea.actions.lateCancellationWarning)
+                }
+                style={{ marginTop: 8 }}
+              />
+            </>
           ) : null}
         </Card>
       ) : null}
@@ -623,37 +690,6 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
             />
           ) : null}
         </Card>
-      ) : null}
-
-      {/* "Choose a pitch" button — active for organizer after acceptance when no blocking Booking */}
-      {isAccepted &&
-      isOrganizer &&
-      (!activeBooking ||
-        activeBooking.status === "DECLINED" ||
-        activeBooking.status === "EXPIRED" ||
-        activeBooking.status === "CANCELLED_BY_OWNER" ||
-        activeBooking.status === "CANCELLED_BY_TEAM") ? (
-        <View style={styles.pitchSection}>
-          <Button
-            label="Choose a pitch"
-            disabled={false}
-            variant="primary"
-            onPress={() =>
-              navigation.navigate("ChoosePitch", {
-                challengeId: challenge.id,
-                challenge,
-              })
-            }
-            icon={<Icon name="map-pin" size={16} color={colors.onPrimary} />}
-          />
-          <Text
-            variant="caption"
-            color={colors.onSurfaceVariant}
-            style={styles.pitchNote}
-          >
-            Find and book an available pitch matching the accepted conditions
-          </Text>
-        </View>
       ) : null}
 
       {/* Captain Actions (Accept / Decline for Opponent Captain, Cancel for Organizer) */}
@@ -886,12 +922,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     gap: spacing.sm,
     padding: spacing.sm,
-  },
-  pitchSection: {
-    gap: spacing.xs,
-  },
-  pitchNote: {
-    textAlign: "center",
   },
   actionsContainer: {
     gap: spacing.sm,
