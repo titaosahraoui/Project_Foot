@@ -1,5 +1,7 @@
 import type { Request, Response } from "express";
+import { z } from "zod";
 import {
+  createPitchOwnerSchema,
   resolveDisputeInputSchema,
   resolveMatchResultDisputeInputSchema,
 } from "@footconnect/shared";
@@ -57,4 +59,20 @@ export async function resolveMatchResultDisputeHandler(
     input,
   );
   res.json(result);
+}
+
+export async function createPitchOwnerHandler(req: Request, res: Response): Promise<void> {
+  const input = createPitchOwnerSchema.parse(req.body);
+  res.status(201).json(await service.createPitchOwner(input));
+}
+
+export async function listPitchOwnersHandler(_req: Request, res: Response): Promise<void> {
+  res.json(await service.listPitchOwners());
+}
+
+const pitchOwnerParamsSchema = z.object({ id: z.string().min(1) });
+
+export async function resetPitchOwnerPasswordHandler(req: Request, res: Response): Promise<void> {
+  const { id } = pitchOwnerParamsSchema.parse(req.params);
+  res.json(await service.resetPitchOwnerPassword(id));
 }

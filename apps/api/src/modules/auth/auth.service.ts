@@ -88,6 +88,11 @@ export async function register(input: RegisterRequest): Promise<AuthResponse> {
   return { user: toAuthUser(user), ...tokens };
 }
 
+async function newTemporaryPassword() {
+  const temporaryPassword = generateTemporaryPassword();
+  return { temporaryPassword, passwordHash: await hashPassword(temporaryPassword) };
+}
+
 /**
  * Create a Pitch Owner with a generated temporary password. Only its hash is stored, and
  * the owner must replace the password before anything else works (see changePassword).
@@ -98,8 +103,7 @@ export async function createPitchOwnerAccount(
   const existing = await repo.findByEmailIgnoringCase(input.email);
   if (existing) throw new HttpError(409, "Email already registered");
 
-  const temporaryPassword = generateTemporaryPassword();
-  const passwordHash = await hashPassword(temporaryPassword);
+  const { temporaryPassword, passwordHash } = await newTemporaryPassword();
   try {
     const user = await repo.createUser({
       email: input.email,
@@ -128,8 +132,7 @@ export async function listPitchOwnerAccounts(): Promise<PitchOwnerListResponse> 
 export async function resetPitchOwnerPassword(
   pitchOwnerId: string,
 ): Promise<ResetPitchOwnerPasswordResponse> {
-  const temporaryPassword = generateTemporaryPassword();
-  const passwordHash = await hashPassword(temporaryPassword);
+  const { temporaryPassword, passwordHash } = await newTemporaryPassword();
   const user = await repo.replacePitchOwnerPasswordAndRevokeAllSessions({
     userId: pitchOwnerId,
     passwordHash,
@@ -148,12 +151,15 @@ const WRONG_SURFACE_MESSAGE: Readonly<Record<ClientSurface, string>> = {
   mobile: "Pitch Owner and Admin accounts use the FootConnect web dashboard.",
 };
 
+function rolesAllowedOnSurface(roles: readonly UserRole[], surface: ClientSurface): boolean {
+  return roles.some((role) => ROLES_ALLOWED_ON_SURFACE[surface].includes(role));
+}
+
 function assertRolesAllowedOnSurface(
   roles: readonly UserRole[],
   surface: ClientSurface,
 ): void {
-  const allowed = ROLES_ALLOWED_ON_SURFACE[surface];
-  if (!roles.some((role) => allowed.includes(role))) {
+  if (!rolesAllowedOnSurface(roles, surface)) {
     throw new HttpError(403, WRONG_SURFACE_MESSAGE[surface], "WRONG_APP_SURFACE");
   }
 }
@@ -191,10 +197,7 @@ export async function refresh(
   const session = await repo.findActiveRefreshSession(payload.jti, payload.userId);
   if (session) {
     const switchedApp = session.surface !== null && session.surface !== surface;
-    const roleAllowed = user.roles.some((role) =>
-      ROLES_ALLOWED_ON_SURFACE[surface].includes(role),
-    );
-    if (switchedApp || !roleAllowed) {
+    if (switchedApp || !rolesAllowedOnSurface(user.roles, surface)) {
       await repo.revokeRefreshSession(payload.jti);
       throw new HttpError(403, WRONG_SURFACE_MESSAGE[surface], "WRONG_APP_SURFACE");
     }
@@ -274,4 +277,37 @@ export async function logout(token: string | undefined): Promise<void> {
   }
 
   await repo.revokeRefreshSession(payload.jti);
+}
+
+export type BootstrapAdminResult = "created" | "already-exists";
+
+/**
+ * Create the first Admin on a fresh environment. An existing Admin (same email, any capitalisation)
+ * is left untouched; an email that belongs to any other account is refused, never promoted.
+ */
+export async function bootstrapAdminAccount(input: {
+  email: string;
+  displayName: string;
+  password: string;
+}): Promise<BootstrapAdminResult> {
+  const existing = await repo.findByEmailIgnoringCase(input.email);
+  if (existing) {
+    if (existing.roles.includes("ADMIN")) return "already-exists";
+    throw new Error(`${input.email} belongs to an account that is not an Admin; refusing to change its Role.`);
+  }
+
+  try {
+    await repo.createUser({
+      email: input.email,
+      passwordHash: await hashPassword(input.password),
+      displayName: input.displayName,
+      roles: ["ADMIN"],
+      mustChangePassword: false,
+    });
+  } catch (error) {
+    // A concurrent run created the account between the check and the insert.
+    if (isEmailTakenError(error)) return bootstrapAdminAccount(input);
+    throw error;
+  }
+  return "created";
 }

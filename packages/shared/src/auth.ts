@@ -84,3 +84,29 @@ export const authResponseSchema = z.object({
   refreshToken: z.string().optional(),
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
+
+
+/** Replace the password. The current one must be given, and the new one must differ from it. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: passwordSchema,
+  })
+  .strict()
+  .refine((input) => input.currentPassword !== input.newPassword, {
+    message: "New password must be different from the current password",
+    path: ["newPassword"],
+  });
+export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
+
+/**
+ * The server message for an account that belongs on the other FootConnect app
+ * (Players on mobile, Pitch Owners and Admins on the web dashboard), if that is the error.
+ */
+export function getWrongAppMessage(error: unknown): string | null {
+  if (typeof error !== "object" || error === null || !("body" in error)) return null;
+  const body = (error as { body: unknown }).body;
+  if (typeof body !== "object" || body === null) return null;
+  const { code, message } = body as { code?: unknown; message?: unknown };
+  return code === "WRONG_APP_SURFACE" && typeof message === "string" ? message : null;
+}

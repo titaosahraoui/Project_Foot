@@ -25,7 +25,7 @@ async function main() {
   const { prisma } = await import("../src/lib/prisma");
   const { bootstrapAdmin } = await import("../src/dev/create-admin");
   try {
-    const result = await bootstrapAdmin(prisma, {
+    const result = await bootstrapAdmin({
       email: values.email,
       displayName: values.name,
       password: values.password,
