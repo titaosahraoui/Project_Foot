@@ -594,7 +594,7 @@ export type OwnerActionsResponse = z.infer<
 export const acceptedConditionComparisonSchema = z
   .object({
     agreedFormat: z.string(),
-    pitchFormat: z.string(),
+    bookedFormat: z.string(),
     formatMatches: z.boolean(),
     agreedWindowStartAt: utcDateTimeSchema,
     agreedWindowEndAt: utcDateTimeSchema,
@@ -621,7 +621,6 @@ export const bookingDetailSchema = bookingSchema
         address: z.string(),
         city: z.string(),
         surface: z.string(),
-        currency: z.string(),
         photos: z.array(z.string()).default([]),
       })
       .optional(),

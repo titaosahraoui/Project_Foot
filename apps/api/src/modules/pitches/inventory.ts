@@ -20,7 +20,7 @@ export interface ComputeAvailableSlotsParams {
   extraBlocks?: BlockingRange[];
   blockingBookings?: BlockingRange[];
   bufferMinutes?: number;
-  leadTimeHours?: number;
+  leadTimeMinutes?: number;
   now?: Date;
 }
 
@@ -69,7 +69,7 @@ export function computeAvailableSlots({
   extraBlocks = [],
   blockingBookings = [],
   bufferMinutes = 0,
-  leadTimeHours = 2,
+  leadTimeMinutes = 120,
   now,
 }: ComputeAvailableSlotsParams): AvailableSlot[] {
   if (isNaN(from.getTime()) || isNaN(to.getTime())) {
@@ -115,7 +115,7 @@ export function computeAvailableSlots({
   const slotPrice = fixedPrice;
 
   // Lead Time cutoff: slots cannot start earlier than now + Lead Time
-  const leadTimeMs = leadTimeHours * 60 * 60 * 1000;
+  const leadTimeMs = leadTimeMinutes * 60 * 1000;
   const leadTimeCutoffMs = now !== undefined ? now.getTime() + leadTimeMs : undefined;
 
   const slots: AvailableSlot[] = [];

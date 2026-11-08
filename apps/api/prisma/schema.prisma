@@ -123,7 +123,7 @@ model Pitch {
   amenities        String[]     @default([])
   photos           String[]     @default([])
   bufferMinutes    Int          @default(0)
-  leadTimeHours    Int          @default(2)
+  leadTimeMinutes  Int          @default(120)
   isActive         Boolean      @default(true)
   createdAt        DateTime     @default(now())
   updatedAt        DateTime     @updatedAt

@@ -71,6 +71,8 @@ modules/bookings/
 
 Request flow: `route → middleware → controller → service → repository`. Global middleware (auth, roles, validation, errors, request id) lives in `src/middleware/`. Shared infrastructure (Prisma, Redis, queue, transactions, idempotency, logging) lives in `src/lib/`.
 
+A sub-feature with its own routes and rules may live in a nested folder that follows the same naming, for example `modules/pitches/game-options/game-options.{routes,controller,service,repository}.ts`. The parent module re-exports its service; other modules still import only through `*.service.ts`.
+
 Modules: `auth`, `users`, `teams`, `pitches`, `matchmaking`, `bookings`, `matches`, `ratings`, `notifications`, `admin`, `health`. `social` is a deferred `501` stub.
 
 ### Rules

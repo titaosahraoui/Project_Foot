@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createGameOptionSchema, gameOptionSchema } from "./dtos/pitches/game-option.dto";
+import { createGameOptionSchema, gameOptionSchema } from "./game-option";
 import {
   matchFormatSchema,
   moneySchema,
@@ -149,15 +149,14 @@ export const bufferMinutesSchema = z
   });
 export type BufferMinutes = z.infer<typeof bufferMinutesSchema>;
 
-export const leadTimeHoursSchema = z.number().int().min(0).max(48);
-export type LeadTimeHours = z.infer<typeof leadTimeHoursSchema>;
+export const leadTimeMinutesSchema = z.number().int().min(0).max(2880);
+export type LeadTimeMinutes = z.infer<typeof leadTimeMinutesSchema>;
 
 export const availableSlotQuerySchema = z
   .object({
     from: z.string().datetime({ offset: true }).or(z.string()),
     to: z.string().datetime({ offset: true }).or(z.string()),
     gameOptionId: z.string().uuid(),
-    now: z.string().datetime({ offset: true }).or(z.string()).optional(),
   })
   .refine(
     (data) => {
@@ -204,7 +203,7 @@ export const createPitchSchema = z
     amenities: z.array(z.string()).optional().default([]),
     photos: z.array(z.string().url()).optional().default([]),
     bufferMinutes: bufferMinutesSchema.optional().default(0),
-    leadTimeHours: leadTimeHoursSchema.optional().default(2),
+    leadTimeMinutes: leadTimeMinutesSchema.optional().default(120),
   });
 export type CreatePitchInput = z.input<typeof createPitchSchema>;
 export type CreatePitchPayload = z.output<typeof createPitchSchema>;
@@ -220,12 +219,10 @@ export const updatePitchSchema = z.object({
   amenities: z.array(z.string()).optional(),
   photos: z.array(z.string().url()).optional(),
   bufferMinutes: bufferMinutesSchema.optional(),
-  leadTimeHours: leadTimeHoursSchema.optional(),
+  leadTimeMinutes: leadTimeMinutesSchema.optional(),
   isActive: z.boolean().optional(),
 });
 export type UpdatePitchInput = z.infer<typeof updatePitchSchema>;
-
-export * from "./dtos/pitches/game-option.dto";
 
 export const pitchSchema = z.object({
   id: z.string().uuid(),
@@ -240,13 +237,12 @@ export const pitchSchema = z.object({
   amenities: z.array(z.string()),
   photos: z.array(z.string()),
   bufferMinutes: bufferMinutesSchema.default(0),
-  leadTimeHours: leadTimeHoursSchema.default(2),
+  leadTimeMinutes: leadTimeMinutesSchema.default(120),
   isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
   supportedFormats: z.array(matchFormatSchema).default([]),
   fromPrice: moneySchema.optional(),
-  from: moneySchema.optional(),
 });
 export type Pitch = z.infer<typeof pitchSchema>;
 

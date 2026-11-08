@@ -460,11 +460,16 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
   it("subtracts blocking bookings from pitches inventory through bookings.service with single batched lookup", async () => {
     const spy = vi.spyOn(bookingsService, "getBlockingBookingRangesForPitch");
 
-    const slots = await pitchesService.getAvailableSlots(pitchId, {
-      from: "2026-10-15T17:00:00.000Z",
-      to: "2026-10-15T22:00:00.000Z",
-      gameOptionId,
-    });
+    // Slot queries use the server clock; pin it before the fixed October date.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-01T00:00:00.000Z"));
+    const slots = await pitchesService
+      .getAvailableSlots(pitchId, {
+        from: "2026-10-15T17:00:00.000Z",
+        to: "2026-10-15T22:00:00.000Z",
+        gameOptionId,
+      })
+      .finally(() => vi.useRealTimers());
 
     // Exactly one batch query was performed to fetch blocking ranges for the [from, to] inventory request
     expect(spy).toHaveBeenCalledTimes(1);
@@ -511,11 +516,16 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
     });
 
     // 4. Verify inventory is restored: both slots now appear as available!
-    const slots = await pitchesService.getAvailableSlots(pitchId, {
-      from: "2026-10-15T17:00:00.000Z",
-      to: "2026-10-15T22:00:00.000Z",
-      gameOptionId,
-    });
+    // Slot queries use the server clock; pin it before the fixed October date.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-01T00:00:00.000Z"));
+    const slots = await pitchesService
+      .getAvailableSlots(pitchId, {
+        from: "2026-10-15T17:00:00.000Z",
+        to: "2026-10-15T22:00:00.000Z",
+        gameOptionId,
+      })
+      .finally(() => vi.useRealTimers());
 
     const slotTimes = slots.map((s) => s.startAt);
     expect(slotTimes).toContain(slotStart.toISOString());

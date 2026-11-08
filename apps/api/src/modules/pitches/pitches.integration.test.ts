@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { prisma } from "../../lib/prisma";
 import {
@@ -62,6 +62,15 @@ beforeEach(async () => {
   await prisma.pitch.deleteMany({});
 });
 
+// Slot queries always use the server clock, so pin it before the fixed 2026 dates used below.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-01-01T00:00:00.000Z"));
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 afterAll(async () => {
   await prisma.pitchBlock.deleteMany({});
   await prisma.pitchAvailabilityRule.deleteMany({});
@@ -110,7 +119,29 @@ describe("pitches flow (integration - M05-T01)", () => {
     const options = await prisma.gameOption.findMany({ where: { pitchId: res.body.id } });
     expect(options).toHaveLength(1);
     expect(options[0]).toMatchObject({ format: "SEVEN_A_SIDE", durationMinutes: 60, priceAmountMinor: 400000 });
-    expect(dbPitch?.currency).toBe("DZD");
+
+    // The new Pitch shows up in search with its Format and "from" price.
+    const search = await request(app).get("/api/v1/pitches").query({ format: "SEVEN_A_SIDE" });
+    expect(search.status).toBe(200);
+    const found = search.body.find((p: { id: string }) => p.id === res.body.id);
+    expect(found).toMatchObject({ supportedFormats: ["SEVEN_A_SIDE"], fromPrice: { amountMinor: 400000 } });
+  });
+
+  it("answers 409 when the initial Game Options repeat a Format and Duration", async () => {
+    const option = { format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 300000, currency: "DZD" } };
+    const res = await request(app)
+      .post("/api/v1/pitches")
+      .set(authHeader(ownerToken))
+      .send({
+        name: "Twin Options",
+        address: "123 Street",
+        city: "Algiers",
+        lat: 36.7,
+        lng: 3.0,
+        surface: "CONCRETE",
+        gameOptions: [option, option],
+      });
+    expect(res.status).toBe(409);
   });
 
   it("refuses to create a pitch without Game Options", async () => {
@@ -1466,6 +1497,40 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
       });
     });
 
+    it("changing a Game Option's Price changes later Slot queries", async () => {
+      const pitch = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: "Price Change Arena",
+          address: "Bab Ezzouar",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          gameOptions: {
+            create: [{ format: "FIVE_A_SIDE", durationMinutes: 60, priceAmountMinor: 300000, currency: "DZD" }],
+          },
+          availabilityRules: { create: [{ dayOfWeek: 5, startMinute: 1080, endMinute: 1260, isActive: true }] },
+        },
+      });
+      const gameOptionId = await optionIdFor(pitch.id, 60);
+      const firstSlotPrice = async () => {
+        const res = await request(app)
+          .get(`/api/v1/pitches/${pitch.id}/available-slots`)
+          .query({ from: "2026-08-21T00:00:00.000Z", to: "2026-08-21T23:59:59.999Z", gameOptionId });
+        expect(res.status).toBe(200);
+        return res.body[0]?.price;
+      };
+
+      expect(await firstSlotPrice()).toEqual({ amountMinor: 300000, currency: "DZD" });
+      const patch = await request(app)
+        .patch(`/api/v1/pitches/${pitch.id}/game-options/${gameOptionId}`)
+        .set(authHeader(ownerToken))
+        .send({ price: { amountMinor: 450000, currency: "DZD" } });
+      expect(patch.status).toBe(200);
+      expect(await firstSlotPrice()).toEqual({ amountMinor: 450000, currency: "DZD" });
+    });
+
     it("verifies Haversine boundary precision across multiple radii", async () => {
       // Center: Hydra (36.7500, 3.0500)
       // Pitch A: El Biar (~2 km away, 36.7650, 3.0300)
@@ -1554,7 +1619,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           surface: "ARTIFICIAL_TURF",
           gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
           bufferMinutes: 0,
-          leadTimeHours: 2,
+          leadTimeMinutes: 120,
         });
       testPitchId = res.body.id;
 
@@ -1570,7 +1635,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
       });
     });
 
-    it("defaults bufferMinutes to 0 and leadTimeHours to 2 on pitch creation", async () => {
+    it("defaults bufferMinutes to 0 and leadTimeMinutes to 120 on pitch creation", async () => {
       const res = await request(app)
         .post("/api/v1/pitches")
         .set(authHeader(ownerToken))
@@ -1586,28 +1651,28 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
 
       expect(res.status).toBe(201);
       expect(res.body.bufferMinutes).toBe(0);
-      expect(res.body.leadTimeHours).toBe(2);
+      expect(res.body.leadTimeMinutes).toBe(120);
     });
 
-    it("updates bufferMinutes and leadTimeHours on existing pitch, rejecting invalid steps or out-of-range values", async () => {
+    it("updates bufferMinutes and leadTimeMinutes on existing pitch, rejecting invalid steps or out-of-range values", async () => {
       // 1. Valid updates
       const validUpdate = await request(app)
         .patch(`/api/v1/pitches/${testPitchId}`)
         .set(authHeader(ownerToken))
         .send({
           bufferMinutes: 20,
-          leadTimeHours: 4,
+          leadTimeMinutes: 240,
         });
 
       expect(validUpdate.status).toBe(200);
       expect(validUpdate.body.bufferMinutes).toBe(20);
-      expect(validUpdate.body.leadTimeHours).toBe(4);
+      expect(validUpdate.body.leadTimeMinutes).toBe(240);
 
       // Verify persistence via GET /:id
       const getRes = await request(app).get(`/api/v1/pitches/${testPitchId}`);
       expect(getRes.status).toBe(200);
       expect(getRes.body.bufferMinutes).toBe(20);
-      expect(getRes.body.leadTimeHours).toBe(4);
+      expect(getRes.body.leadTimeMinutes).toBe(240);
 
       // 2. Reject buffer not on 5-min step
       const invalidStep = await request(app)
@@ -1623,18 +1688,18 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
         .send({ bufferMinutes: 65 });
       expect(bufferTooBig.status).toBe(400);
 
-      // 4. Reject leadTimeHours > 48
+      // 4. Reject leadTimeMinutes > 2880
       const leadTimeTooBig = await request(app)
         .patch(`/api/v1/pitches/${testPitchId}`)
         .set(authHeader(ownerToken))
-        .send({ leadTimeHours: 50 });
+        .send({ leadTimeMinutes: 2881 });
       expect(leadTimeTooBig.status).toBe(400);
 
-      // 5. Reject negative leadTimeHours
+      // 5. Reject negative leadTimeMinutes
       const leadTimeNegative = await request(app)
         .patch(`/api/v1/pitches/${testPitchId}`)
         .set(authHeader(ownerToken))
-        .send({ leadTimeHours: -1 });
+        .send({ leadTimeMinutes: -1 });
       expect(leadTimeNegative.status).toBe(400);
     });
 
@@ -1695,7 +1760,7 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
           surface: "ARTIFICIAL_TURF",
           currency: "DZD",
           bufferMinutes: 15,
-          leadTimeHours: 2,
+          leadTimeMinutes: 120,
           isActive: true,
         },
       });
@@ -1966,11 +2031,6 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
 
       // fromPrice: lowest among ACTIVE options (350000 DZD, ignoring inactive 200000)
       expect(found.fromPrice).toEqual({
-        amountMinor: 350000,
-        currency: "DZD",
-      });
-      // "from" alias also equals fromPrice
-      expect(found.from).toEqual({
         amountMinor: 350000,
         currency: "DZD",
       });

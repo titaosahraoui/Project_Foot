@@ -1,6 +1,5 @@
 import { z } from "zod";
-import { matchFormatSchema } from "../../domain";
-import { moneySchema } from "../../domain";
+import { matchFormatSchema, moneySchema } from "./domain";
 
 /** Game Option durations: 30-minute steps from 30 to 180 minutes. */
 export const gameOptionDurationSchema = z
@@ -32,7 +31,6 @@ export const createGameOptionSchema = z
   })
   .strict();
 export type CreateGameOptionInput = z.infer<typeof createGameOptionSchema>;
-export type CreateGameOptionDto = CreateGameOptionInput;
 
 /** Only price and the active flag can change. Format and Duration are fixed: strict parsing rejects them. */
 export const updateGameOptionSchema = z
@@ -45,4 +43,3 @@ export const updateGameOptionSchema = z
     message: "Provide a price or isActive to update",
   });
 export type UpdateGameOptionInput = z.infer<typeof updateGameOptionSchema>;
-export type UpdateGameOptionDto = UpdateGameOptionInput;

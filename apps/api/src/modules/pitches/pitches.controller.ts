@@ -7,7 +7,6 @@ import {
   setPitchAvailabilityRulesSchema,
   updatePitchSchema,
 } from "@footconnect/shared";
-import { z } from "zod";
 import * as service from "./pitches.service";
 
 export async function createPitchHandler(req: Request, res: Response): Promise<void> {

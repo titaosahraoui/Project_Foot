@@ -11,4 +11,4 @@ export * from "./registration-error";
 export * from "./match";
 export * from "./rating";
 export * from "./notification";
-export * from "./dtos/pitches/game-option.dto";
+export * from "./game-option";

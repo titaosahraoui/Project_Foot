@@ -161,7 +161,7 @@ export function toBookingDetailDto(
 
     comparison = {
       agreedFormat: challenge.format,
-      pitchFormat: booking.format ?? challenge.format,
+      bookedFormat: booking.format ?? challenge.format,
       formatMatches: booking.format == null || challenge.format === booking.format,
       agreedWindowStartAt: cStart,
       agreedWindowEndAt: cEnd,
@@ -189,7 +189,6 @@ export function toBookingDetailDto(
       address: booking.pitch.address,
       city: booking.pitch.city,
       surface: booking.pitch.surface,
-      currency: booking.pitch.currency,
       photos: booking.pitch.photos ?? [],
     },
     challengerTeam: {
@@ -1005,6 +1004,13 @@ export async function cancelBooking(
     let isLate = false;
 
     if (isOwner) {
+      if (!input?.reason || !input.reason.trim()) {
+        throw new HttpError(
+          400,
+          "Owner cancellation requires a reason",
+          "VALIDATION_ERROR",
+        );
+      }
       targetStatus = "CANCELLED_BY_OWNER";
       responsibleTeamId = null;
       isLate = false;
