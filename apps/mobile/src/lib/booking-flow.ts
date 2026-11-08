@@ -1,4 +1,4 @@
-import type { AvailableSlot, GameOption, MatchFormat } from "@footconnect/shared";
+import { isLateCancellation, type AvailableSlot, type BookingDetailDto, type GameOption, type MatchFormat } from "@footconnect/shared";
 import { formatAlgiersDateTime, utcToAlgiersComponents } from "./algiers-time";
 
 export function selectableGameOptions(
@@ -104,4 +104,130 @@ export function recoverFromBookingError(err: unknown): BookingRecoveryState {
     recovery: "retry",
     message: "Could not send the Booking request. Check your connection and try again.",
   };
+}
+
+// ---------------------------------------------------------------------------
+// Booking status presentation (challenge screen)
+// ---------------------------------------------------------------------------
+
+export type BookingViewer = "organizer" | "opposing-captain" | "member";
+
+export type BookingAreaStatus =
+  | "book"
+  | "waiting-for-owner"
+  | "confirmed"
+  | "declined"
+  | "expired"
+  | "cancelled-by-owner"
+  | "cancelled-by-team"
+  | "deadline-passed";
+
+export interface BookingAreaView {
+  status: BookingAreaStatus;
+  /** Only for waiting-for-owner: ms until the owner's response deadline (never negative). */
+  timeLeftMs?: number;
+  /** Decline reason or cancellation reason, when the server gave one. */
+  reason?: string;
+  actions: {
+    book: boolean;
+    bookAgain: boolean;
+    cancel: boolean;
+    /** Cancelling now would count as late for the team's reliability. */
+    lateCancellationWarning: boolean;
+  };
+  /** Booking details to show; absent when there is no Booking. */
+  details?: {
+    pitchName?: string;
+    address?: string;
+    format?: MatchFormat | null;
+    durationMinutes?: number | null;
+    startAt: string;
+    endAt: string;
+    priceAmountMinor: number;
+    currency: BookingDetailDto["currency"];
+    paymentStatus: BookingDetailDto["paymentStatus"];
+  };
+}
+
+const TERMINAL_STATUS: Partial<Record<BookingDetailDto["status"], BookingAreaStatus>> = {
+  DECLINED: "declined",
+  EXPIRED: "expired",
+  CANCELLED_BY_OWNER: "cancelled-by-owner",
+  CANCELLED_BY_TEAM: "cancelled-by-team",
+};
+
+/** Booking state × viewer × booking deadline × now → what the challenge's Booking area shows. */
+export function presentBookingArea(input: {
+  booking: BookingDetailDto | null | undefined;
+  viewer: BookingViewer;
+  bookingDeadline: string | null | undefined;
+  now: Date;
+}): BookingAreaView {
+  const { booking, viewer, bookingDeadline, now } = input;
+  const isOrganizer = viewer === "organizer";
+  const deadlinePassed = !!bookingDeadline && new Date(bookingDeadline).getTime() <= now.getTime();
+  const actions = { book: false, bookAgain: false, cancel: false, lateCancellationWarning: false };
+
+  if (!booking) {
+    actions.book = isOrganizer && !deadlinePassed;
+    return { status: deadlinePassed ? "deadline-passed" : "book", actions };
+  }
+
+  const details: BookingAreaView["details"] = {
+    pitchName: booking.pitch?.name,
+    address: booking.pitch?.address,
+    format: booking.format,
+    durationMinutes: booking.durationMinutes,
+    startAt: booking.startAt,
+    endAt: booking.endAt,
+    priceAmountMinor: booking.priceAmountMinor,
+    currency: booking.currency,
+    paymentStatus: booking.paymentStatus,
+  };
+
+  if (booking.status === "PENDING_OWNER_CONFIRMATION" || booking.status === "CONFIRMED") {
+    actions.cancel = isOrganizer;
+    actions.lateCancellationWarning = isOrganizer && isLateCancellation(booking.startAt, now);
+    if (booking.status === "CONFIRMED") return { status: "confirmed", actions, details };
+    return {
+      status: "waiting-for-owner",
+      timeLeftMs: Math.max(0, new Date(booking.ownerResponseDeadline).getTime() - now.getTime()),
+      actions,
+      details,
+    };
+  }
+
+  const status = TERMINAL_STATUS[booking.status] ?? "expired";
+  const canRetry = isOrganizer && !deadlinePassed;
+  actions.bookAgain = canRetry && status !== "cancelled-by-team";
+  actions.book = canRetry && status === "cancelled-by-team";
+  return { status, reason: booking.cancellationReason ?? undefined, actions, details };
+}
+
+export const BOOKING_AREA_LABEL: Record<BookingAreaStatus, string> = {
+  book: "Book a pitch",
+  "waiting-for-owner": "Waiting for owner",
+  confirmed: "Confirmed",
+  declined: "Declined",
+  expired: "Expired",
+  "cancelled-by-owner": "Cancelled by owner",
+  "cancelled-by-team": "Cancelled by team",
+  "deadline-passed": "Deadline passed",
+};
+
+export const PAYMENT_LABEL: Record<BookingDetailDto["paymentStatus"], string> = {
+  UNPAID: "Payment at the venue",
+  PAID_AT_VENUE: "Paid at the venue",
+  WAIVED: "Payment waived",
+};
+
+export const FORMAT_LABEL: Record<MatchFormat, string> = {
+  FIVE_A_SIDE: "5v5",
+  SEVEN_A_SIDE: "7v7",
+  ELEVEN_A_SIDE: "11v11",
+};
+
+export function formatTimeLeft(ms: number): string {
+  const mins = Math.floor(ms / 60_000);
+  return mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
 }
