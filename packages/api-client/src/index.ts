@@ -98,6 +98,28 @@ export interface ApiClientOptions {
   surface: ClientSurface;
 }
 
+/** "?page=…&from=…" for a Booking list query, or "" when nothing is set. */
+function bookingsQueryString(query?: ListBookingsInput): string {
+  const params = new URLSearchParams();
+  for (const key of [
+    "page",
+    "pageSize",
+    "limit",
+    "role",
+    "status",
+    "pitchId",
+    "challengeId",
+    "teamId",
+    "from",
+    "to",
+  ] as const) {
+    const value = query?.[key];
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
 /** Error thrown for non-2xx API responses. */
 export class ApiError extends Error {
   constructor(
@@ -599,34 +621,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         headers: { "Idempotency-Key": idempotencyKey },
         body: json(input),
       }),
-    getMyBookings: (query) => {
-      const params = new URLSearchParams();
-      if (query?.page !== undefined) params.set("page", String(query.page));
-      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
-      if (query?.limit !== undefined) params.set("limit", String(query.limit));
-      if (query?.status) params.set("status", query.status);
-      if (query?.pitchId) params.set("pitchId", query.pitchId);
-      if (query?.challengeId) params.set("challengeId", query.challengeId);
-      if (query?.teamId) params.set("teamId", query.teamId);
-      if (query?.from) params.set("from", query.from);
-      if (query?.to) params.set("to", query.to);
-      const qs = params.toString();
-      return request<PaginatedBookings>(`/api/v1/bookings/mine${qs ? `?${qs}` : ""}`);
-    },
-    getOwnerBookings: (query) => {
-      const params = new URLSearchParams();
-      if (query?.page !== undefined) params.set("page", String(query.page));
-      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
-      if (query?.limit !== undefined) params.set("limit", String(query.limit));
-      if (query?.status) params.set("status", query.status);
-      if (query?.pitchId) params.set("pitchId", query.pitchId);
-      if (query?.challengeId) params.set("challengeId", query.challengeId);
-      if (query?.teamId) params.set("teamId", query.teamId);
-      if (query?.from) params.set("from", query.from);
-      if (query?.to) params.set("to", query.to);
-      const qs = params.toString();
-      return request<PaginatedBookings>(`/api/v1/bookings/owner${qs ? `?${qs}` : ""}`);
-    },
+    getMyBookings: (query) =>
+      request<PaginatedBookings>(`/api/v1/bookings/mine${bookingsQueryString(query)}`),
+    getOwnerBookings: (query) =>
+      request<PaginatedBookings>(`/api/v1/bookings/owner${bookingsQueryString(query)}`),
     getBooking: (id) =>
       request<BookingDetailDto>(`/api/v1/bookings/${id}`),
     confirmBooking: (id, idempotencyKey, input) =>
@@ -655,21 +653,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
-    listBookings: (query) => {
-      const params = new URLSearchParams();
-      if (query?.page !== undefined) params.set("page", String(query.page));
-      if (query?.pageSize !== undefined) params.set("pageSize", String(query.pageSize));
-      if (query?.limit !== undefined) params.set("limit", String(query.limit));
-      if (query?.role) params.set("role", query.role);
-      if (query?.status) params.set("status", query.status);
-      if (query?.pitchId) params.set("pitchId", query.pitchId);
-      if (query?.challengeId) params.set("challengeId", query.challengeId);
-      if (query?.teamId) params.set("teamId", query.teamId);
-      if (query?.from) params.set("from", query.from);
-      if (query?.to) params.set("to", query.to);
-      const qs = params.toString();
-      return request<PaginatedBookings>(`/api/v1/bookings${qs ? `?${qs}` : ""}`);
-    },
+    listBookings: (query) =>
+      request<PaginatedBookings>(`/api/v1/bookings${bookingsQueryString(query)}`),
     // Matches (Milestone 09)
     getMyMatches: (query) => {
       const params = new URLSearchParams();

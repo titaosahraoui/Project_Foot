@@ -50,14 +50,14 @@ export function TemporaryPasswordReveal({
         <h2 id="temporary-password-heading" className="text-lg font-bold text-white">
           {heading ?? `${account.displayName} has an account`}
         </h2>
-        <p className="text-sm text-[#c4c9ac] mt-1">{account.email}</p>
+        <p className="text-sm text-on-surface-variant mt-1">{account.email}</p>
       </div>
 
       <div>
-        <p className="text-xs font-semibold text-[#c4c9ac] mb-2">Temporary password</p>
+        <p className="text-xs font-semibold text-on-surface-variant mb-2">Temporary password</p>
         <code
           aria-label="Temporary password"
-          className="block select-all rounded-xl border border-zinc-700 bg-[#0A0F0A] px-4 py-3 font-mono text-lg tracking-wider text-white"
+          className="block select-all rounded-xl border border-zinc-700 bg-layer-0 px-4 py-3 font-mono text-lg tracking-wider text-white"
         >
           {temporaryPassword}
         </code>
@@ -84,7 +84,7 @@ export function TemporaryPasswordReveal({
         <button
           type="button"
           onClick={onDone}
-          className="min-h-[44px] flex-1 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-[#c4c9ac] hover:border-zinc-500 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="min-h-[44px] flex-1 rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-semibold text-on-surface-variant hover:border-zinc-500 hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
         >
           {doneLabel}
         </button>

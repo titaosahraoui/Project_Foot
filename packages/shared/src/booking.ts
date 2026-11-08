@@ -14,6 +14,10 @@ export const BOOKING_MESSAGE_MAX_LENGTH = 280;
 export const BOOKING_OWNER_RESPONSE_MAX_HOURS = 24;
 export const BOOKING_OWNER_RESPONSE_MIN_HOURS_BEFORE_START = 2;
 export const BOOKING_LATE_CANCELLATION_HOURS = 6;
+/** The owner reports each team's outcome within this many hours after the scheduled end. */
+export const BOOKING_OUTCOME_REPORT_WINDOW_HOURS = 24;
+/** Longest from/to range a Booking or Slot query may cover. */
+export const QUERY_RANGE_MAX_DAYS = 31;
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
@@ -222,13 +226,12 @@ export const listBookingsQuerySchema = paginationQuerySchema
       if (data.from && data.to) {
         const fromDate = new Date(data.from).getTime();
         const toDate = new Date(data.to).getTime();
-        const maxRangeMs = 31 * 24 * 60 * 60 * 1000;
-        return toDate - fromDate <= maxRangeMs;
+        return toDate - fromDate <= QUERY_RANGE_MAX_DAYS * 24 * HOUR_MS;
       }
       return true;
     },
     {
-      message: "Query range cannot exceed 31 days",
+      message: `Query range cannot exceed ${QUERY_RANGE_MAX_DAYS} days`,
       path: ["to"],
     },
   );
@@ -668,6 +671,8 @@ export const bookingDetailSchema = bookingSchema
         canAcceptOutcome: z.boolean().optional(),
         canDisputeOutcome: z.boolean().optional(),
         canMarkPayment: z.boolean().optional(),
+        /** Owner may submit the score once the match has ended; match-side state (already submitted, verified) still applies. */
+        canSubmitScore: z.boolean().optional(),
       })
       .optional(),
     acceptedConditions: acceptedConditionComparisonSchema.optional(),

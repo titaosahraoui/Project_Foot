@@ -81,6 +81,22 @@ export function findMyPitches(ownerId: string): Promise<PitchWithRulesAndBlocks[
   });
 }
 
+export async function findPitchOwnerId(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<string | null> {
+  const pitch = await db.pitch.findUnique({ where: { id }, select: { ownerId: true } });
+  return pitch?.ownerId ?? null;
+}
+
+export async function findPitchIdsByOwner(
+  ownerId: string,
+  db: RepositoryContext = prisma,
+): Promise<string[]> {
+  const pitches = await db.pitch.findMany({ where: { ownerId }, select: { id: true } });
+  return pitches.map((p) => p.id);
+}
+
 /**
  * Computes a bounding box (minLat, maxLat, minLng, maxLng) in degrees for PostgreSQL index filtering.
  * 1 degree latitude ≈ 111.045 km

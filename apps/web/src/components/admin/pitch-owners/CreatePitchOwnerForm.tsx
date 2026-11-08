@@ -62,10 +62,10 @@ export function CreatePitchOwnerForm() {
     <form
       onSubmit={onSubmit}
       noValidate
-      className="rounded-2xl border border-zinc-800 bg-[#111412] p-6 space-y-4"
+      className="rounded-2xl border border-zinc-800 bg-surface p-6 space-y-4"
     >
       <div>
-        <label htmlFor="pitch-owner-email" className="block text-xs font-semibold text-[#c4c9ac] mb-1">
+        <label htmlFor="pitch-owner-email" className="block text-xs font-semibold text-on-surface-variant mb-1">
           Email address *
         </label>
         <input
@@ -83,7 +83,7 @@ export function CreatePitchOwnerForm() {
       </div>
 
       <div>
-        <label htmlFor="pitch-owner-display-name" className="block text-xs font-semibold text-[#c4c9ac] mb-1">
+        <label htmlFor="pitch-owner-display-name" className="block text-xs font-semibold text-on-surface-variant mb-1">
           Display name *
         </label>
         <input

@@ -9,7 +9,6 @@ export async function invalidateOwnerBookingQueries(
 ): Promise<void> {
   const invalidations: Promise<void>[] = [
     queryClient.invalidateQueries({ queryKey: ["owner-bookings"] }),
-    queryClient.invalidateQueries({ queryKey: ["owner-pending-count"] }),
     queryClient.invalidateQueries({ queryKey: ["owner-today-bookings"] }),
     queryClient.invalidateQueries({ queryKey: ["owner-schedule-bookings"] }),
     queryClient.invalidateQueries({ queryKey: ["viewer-action-queue"] }),

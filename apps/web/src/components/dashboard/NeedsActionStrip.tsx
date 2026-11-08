@@ -47,13 +47,13 @@ export function NeedsActionStrip({
   return (
     <section
       aria-label="Needs Action Strip"
-      className="rounded-xl border border-[#c3f400]/40 bg-[#161f14]/80 backdrop-blur-md p-4 md:p-5 shadow-[0_0_20px_rgba(195,244,0,0.12)] flex flex-col gap-3"
+      className="rounded-xl border border-brand/40 bg-layer-1/80 backdrop-blur-md p-4 md:p-5 shadow-[0_0_20px_rgba(195,244,0,0.12)] flex flex-col gap-3"
     >
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/10 pb-2.5">
         <div className="flex items-center gap-2.5">
           <span className="flex h-2.5 w-2.5 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#c3f400] opacity-75" />
-            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-[#c3f400]" />
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-brand opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-brand" />
           </span>
           <h2 className="font-headline text-base font-bold text-white tracking-wide uppercase">
             NEEDS ACTION ({actionableItems.length})
@@ -62,17 +62,17 @@ export function NeedsActionStrip({
 
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           {pendingConfirmations.length > 0 && (
-            <span className="px-2 py-0.5 rounded bg-[#c3f400]/20 text-[#c3f400] border border-[#c3f400]/30 font-semibold">
+            <span className="px-2 py-0.5 rounded bg-brand/20 text-brand border border-brand/30 font-semibold">
               {pendingConfirmations.length} Pending Booking{pendingConfirmations.length > 1 ? "s" : ""}
             </span>
           )}
           {pendingReports.length > 0 && (
-            <span className="px-2 py-0.5 rounded bg-[#00fd93]/20 text-[#00fd93] border border-[#00fd93]/30 font-semibold">
+            <span className="px-2 py-0.5 rounded bg-success/20 text-success border border-success/30 font-semibold">
               {pendingReports.length} Outcome{pendingReports.length > 1 ? "s" : ""} Due
             </span>
           )}
           {pendingScores.length > 0 && (
-            <span className="px-2 py-0.5 rounded bg-[#ffb200]/20 text-[#ffb200] border border-[#ffb200]/30 font-semibold">
+            <span className="px-2 py-0.5 rounded bg-warning/20 text-warning border border-warning/30 font-semibold">
               {pendingScores.length} Score{pendingScores.length > 1 ? "s" : ""} Due
             </span>
           )}
@@ -86,17 +86,17 @@ export function NeedsActionStrip({
           return (
             <div
               key={item.id}
-              className="bg-[#0f1410] border border-white/10 rounded-lg p-3.5 flex flex-col justify-between gap-3 hover:border-white/20 transition-all"
+              className="bg-surface-container-lowest border border-white/10 rounded-lg p-3.5 flex flex-col justify-between gap-3 hover:border-white/20 transition-all"
             >
               <div className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
                   <span
                     className={`font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${
                       item.type === "OWNER_CONFIRMATION"
-                        ? "bg-[#c3f400]/15 text-[#c3f400] border-[#c3f400]/30"
+                        ? "bg-brand/15 text-brand border-brand/30"
                         : item.type === "OWNER_REPORT"
-                          ? "bg-[#00fd93]/15 text-[#00fd93] border-[#00fd93]/30"
-                          : "bg-[#ffb200]/15 text-[#ffb200] border-[#ffb200]/30"
+                          ? "bg-success/15 text-success border-success/30"
+                          : "bg-warning/15 text-warning border-warning/30"
                     }`}
                   >
                     {item.type === "OWNER_CONFIRMATION"
@@ -110,8 +110,8 @@ export function NeedsActionStrip({
                     <span
                       className={`font-mono text-[11px] font-bold ${
                         deadlineInfo.isUrgent
-                          ? "text-[#ff5449] animate-pulse"
-                          : "text-[#c4c9ac]"
+                          ? "text-alert animate-pulse"
+                          : "text-on-surface-variant"
                       }`}
                     >
                       ⏳ {deadlineInfo.relative}
@@ -122,7 +122,7 @@ export function NeedsActionStrip({
                 <div className="font-headline text-sm font-bold text-white mt-1">
                   {item.pitchName ?? "Stadium Pitch"}
                 </div>
-                <div className="text-xs text-[#c4c9ac] font-medium line-clamp-1">
+                <div className="text-xs text-on-surface-variant font-medium line-clamp-1">
                   {item.description || item.title}
                 </div>
               </div>
@@ -131,7 +131,7 @@ export function NeedsActionStrip({
                 {item.type === "OWNER_CONFIRMATION" ? (
                   <Link
                     href="/requests"
-                    className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-md font-headline text-xs font-bold uppercase tracking-wider bg-[#c3f400] text-[#161e00] hover:bg-[#abd600] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-md font-headline text-xs font-bold uppercase tracking-wider bg-brand text-on-brand hover:bg-brand-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     Review Request →
                   </Link>
@@ -139,14 +139,14 @@ export function NeedsActionStrip({
                   <button
                     type="button"
                     onClick={() => onSelectBooking?.(item.bookingId)}
-                    className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-md font-headline text-xs font-bold uppercase tracking-wider bg-[#00fd93] text-[#00391d] hover:bg-[#00d67b] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-md font-headline text-xs font-bold uppercase tracking-wider bg-success text-on-secondary hover:bg-success-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     Report Outcome →
                   </button>
                 ) : (
                   <Link
                     href={item.matchId ? `/matches/${item.matchId}` : "/"}
-                    className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-md font-headline text-xs font-bold uppercase tracking-wider bg-[#ffb200] text-[#1f1400] hover:bg-[#d69500] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                    className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-md font-headline text-xs font-bold uppercase tracking-wider bg-warning text-on-warning hover:bg-warning-press transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                   >
                     Submit Score →
                   </Link>
@@ -161,7 +161,7 @@ export function NeedsActionStrip({
         <div className="mt-3 flex justify-end">
           <Link
             href="/requests"
-            className="text-xs font-headline font-bold uppercase tracking-wider text-[#c3f400] hover:underline inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="text-xs font-headline font-bold uppercase tracking-wider text-brand hover:underline inline-flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             View all {actionableItems.length} pending items in Requests →
           </Link>

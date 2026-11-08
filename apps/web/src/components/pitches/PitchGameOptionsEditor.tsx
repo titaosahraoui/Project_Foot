@@ -159,13 +159,13 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
         <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white">
           Game Options Editor
         </h2>
-        <p className="text-xs text-[#c4c9ac] mt-1">
+        <p className="text-xs text-on-surface-variant mt-1">
           Define the fixed-price match offerings (Format, Duration and Price) available for teams on this Pitch.
         </p>
       </div>
 
       {/* Immutable Guidance Banner */}
-      <div className="rounded-xl border border-white/10 bg-[#161e00]/40 p-4 text-xs text-[#c4c9ac] flex items-start gap-3">
+      <div className="rounded-xl border border-white/10 bg-on-brand/40 p-4 text-xs text-on-surface-variant flex items-start gap-3">
         <span className="text-base" aria-hidden="true">💡</span>
         <div>
           <strong className="text-white block font-headline uppercase tracking-wider mb-0.5">
@@ -180,7 +180,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
         <div
           role="status"
           aria-live="polite"
-          className="rounded-xl border border-[#00fd93]/30 bg-[#00fd93]/10 p-4 text-xs font-semibold text-[#00fd93]"
+          className="rounded-xl border border-success/30 bg-success/10 p-4 text-xs font-semibold text-success"
         >
           ✓ {successMessage}
         </div>
@@ -209,7 +209,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
             <span id="last-active-dialog-title">Warning: Deactivating Last Active Option</span>
           </div>
           <p className="text-xs text-white leading-relaxed">
-            Deactivating <strong className="text-[#c3f400]">{pendingDeactivateOption.format.replace(/_/g, " ")} ({pendingDeactivateOption.durationMinutes} min)</strong> will
+            Deactivating <strong className="text-brand">{pendingDeactivateOption.format.replace(/_/g, " ")} ({pendingDeactivateOption.durationMinutes} min)</strong> will
             leave this Pitch with no active Game Options. Players will <strong>not be able to see or book this pitch</strong> in matchmaking or search until an active Game Option is added or restored.
           </p>
           <div className="flex items-center gap-3 pt-1">
@@ -252,11 +252,11 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
             </button>
           </div>
         ) : !gameOptions || gameOptions.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-white/10 bg-[#111412] p-6 text-center text-xs text-[#c4c9ac]">
+          <div className="rounded-xl border border-dashed border-white/10 bg-surface p-6 text-center text-xs text-on-surface-variant">
             No Game Options created yet. Add at least one option below to make this Pitch visible to players.
           </div>
         ) : (
-          <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-[#111412] overflow-hidden">
+          <div className="divide-y divide-white/10 rounded-xl border border-white/10 bg-surface overflow-hidden">
             {gameOptions.map((opt) => {
               const isEditingThisPrice = editingOptionId === opt.id;
 
@@ -269,8 +269,8 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
                     <span
                       className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-mono font-bold uppercase tracking-wider ${
                         opt.isActive
-                          ? "bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30"
-                          : "bg-white/5 text-[#8e9379] border border-white/10"
+                          ? "bg-success/15 text-success border border-success/30"
+                          : "bg-white/5 text-outline border border-white/10"
                       }`}
                     >
                       {opt.isActive ? "ACTIVE" : "INACTIVE"}
@@ -279,7 +279,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
                       <span className="font-headline font-bold uppercase text-white tracking-wide text-sm block">
                         {opt.format.replace(/_/g, " ")} · {opt.durationMinutes} min
                       </span>
-                      <span className="text-xs text-[#c4c9ac] font-mono">
+                      <span className="text-xs text-on-surface-variant font-mono">
                         Fixed Match Offer
                       </span>
                     </div>
@@ -295,14 +295,14 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
                           step="100"
                           value={editPriceDzd}
                           onChange={(e) => setEditPriceDzd(e.target.value)}
-                          className="min-h-[44px] w-28 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                          className="min-h-[44px] w-28 rounded-lg border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                           placeholder="Price DZD"
                         />
                         <button
                           type="button"
                           onClick={() => handleSavePrice(opt.id)}
                           disabled={updateMutation.isPending}
-                          className="min-h-[44px] rounded-lg bg-[#c3f400] px-3 py-1.5 text-xs font-headline font-bold uppercase tracking-wider text-[#161e00] hover:bg-[#abd600] transition-colors"
+                          className="min-h-[44px] rounded-lg bg-brand px-3 py-1.5 text-xs font-headline font-bold uppercase tracking-wider text-on-brand hover:bg-brand-press transition-colors"
                         >
                           Save
                         </button>
@@ -316,13 +316,13 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
                       </div>
                     ) : (
                       <div className="flex items-center gap-3">
-                        <span className="text-sm font-mono font-bold text-[#00fd93]">
+                        <span className="text-sm font-mono font-bold text-success">
                           {formatMoney(opt.price)}
                         </span>
                         <button
                           type="button"
                           onClick={() => handleStartEditPrice(opt)}
-                          className="min-h-[44px] rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-headline font-semibold uppercase tracking-wider text-[#c4c9ac] hover:text-white hover:bg-white/10 transition-colors"
+                          className="min-h-[44px] rounded-lg border border-white/10 bg-white/5 px-3 py-1.5 text-xs font-headline font-semibold uppercase tracking-wider text-on-surface-variant hover:text-white hover:bg-white/10 transition-colors"
                         >
                           Edit Price
                         </button>
@@ -336,7 +336,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
                       className={`min-h-[44px] rounded-lg px-3 py-1.5 text-xs font-headline font-bold uppercase tracking-wider transition-colors ${
                         opt.isActive
                           ? "bg-red-500/10 text-red-400 border border-red-500/20 hover:bg-red-500/20"
-                          : "bg-[#c3f400]/10 text-[#c3f400] border border-[#c3f400]/20 hover:bg-[#c3f400]/20"
+                          : "bg-brand/10 text-brand border border-brand/20 hover:bg-brand/20"
                       }`}
                     >
                       {opt.isActive ? "Deactivate" : "Reactivate"}
@@ -350,7 +350,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
       </div>
 
       {/* Add New Game Option Form */}
-      <div className="rounded-xl border border-white/10 bg-[#111412] p-5 space-y-4">
+      <div className="rounded-xl border border-white/10 bg-surface p-5 space-y-4">
         <h3 className="text-sm font-headline font-bold uppercase tracking-wider text-white">
           + Add New Game Option
         </h3>
@@ -358,14 +358,14 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
         <form onSubmit={handleCreateSubmit} className="space-y-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="new-opt-format" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="new-opt-format" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Format *
               </label>
               <select
                 id="new-opt-format"
                 value={newFormat}
                 onChange={(e) => setNewFormat(e.target.value as MatchFormat)}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <option value="FIVE_A_SIDE">5-a-side (5v5)</option>
                 <option value="SEVEN_A_SIDE">7-a-side (7v7)</option>
@@ -374,14 +374,14 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
             </div>
 
             <div>
-              <label htmlFor="new-opt-duration" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="new-opt-duration" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Duration *
               </label>
               <select
                 id="new-opt-duration"
                 value={newDuration}
                 onChange={(e) => setNewDuration(Number(e.target.value))}
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-[#161e00]/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-on-brand/60 px-3 py-2 text-xs text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 {[30, 60, 90, 120, 150, 180].map((m) => (
                   <option key={m} value={m}>
@@ -392,7 +392,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
             </div>
 
             <div>
-              <label htmlFor="new-opt-price" className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1">
+              <label htmlFor="new-opt-price" className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1">
                 Price (DZD) *
               </label>
               <input
@@ -404,7 +404,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
                 value={newPriceDzd}
                 onChange={(e) => setNewPriceDzd(e.target.value)}
                 placeholder="4000"
-                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               />
             </div>
           </div>
@@ -413,7 +413,7 @@ export function PitchGameOptionsEditor({ pitch }: PitchGameOptionsEditorProps) {
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="min-h-[44px] rounded-lg bg-[#c3f400] px-5 py-2.5 text-xs font-headline font-bold uppercase tracking-wider text-[#161e00] hover:bg-[#abd600] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              className="min-h-[44px] rounded-lg bg-brand px-5 py-2.5 text-xs font-headline font-bold uppercase tracking-wider text-on-brand hover:bg-brand-press transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
               {createMutation.isPending ? "Adding Option..." : "Add Game Option"}
             </button>

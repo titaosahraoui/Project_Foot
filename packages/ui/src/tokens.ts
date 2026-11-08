@@ -92,6 +92,17 @@ export const colors = {
   statusUnrankedBg: "rgba(201, 179, 138, 0.14)",
   success: "#00fd93",
   warning: "#ffb200",
+
+  // ---- Web dashboard states (Stadium-at-Night on the owner dashboard) ----
+  successPress: "#00d67b",
+  warningPress: "#d69500",
+  onWarning: "#1f1400",
+  alert: "#ff5449",
+  alertPress: "#d9382f",
+  waived: "#d0bcff",
+  surfacePanel: "#151916",
+  surfaceTile: "#141815",
+  surfaceHover: "#343a37",
   danger: "#ff3b3b",
   info: "#34b7ff",
 

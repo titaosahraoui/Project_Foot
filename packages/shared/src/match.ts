@@ -287,6 +287,8 @@ export type MatchLineupsResponse = z.infer<typeof matchLineupsResponseSchema>;
 // Match Result Consensus & Verification (Milestone 11)
 // ---------------------------------------------------------------------------
 
+/** Each party submits the score within this many hours after the match ends. */
+export const MATCH_RESULT_SUBMISSION_WINDOW_HOURS = 48;
 export const MATCH_SCORE_MIN = 0;
 export const MATCH_SCORE_MAX = 99;
 

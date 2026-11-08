@@ -39,12 +39,12 @@ export default function LoginPage() {
     <main id="main-content" className="flex flex-1 flex-col items-center justify-center p-6 md:p-8 min-h-screen">
       <form
         onSubmit={onSubmit}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-[#111412] p-6 shadow-xl"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-surface p-6 shadow-xl"
         noValidate
       >
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-white">Sign In</h1>
-          <p className="text-xs text-[#c4c9ac] mt-1">
+          <p className="text-xs text-on-surface-variant mt-1">
             Access your Pitch dashboard and Booking requests.
           </p>
         </div>
@@ -56,7 +56,7 @@ export default function LoginPage() {
         )}
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-email" className="text-xs font-semibold text-[#c4c9ac]">
+          <label htmlFor="login-email" className="text-xs font-semibold text-on-surface-variant">
             Email Address
           </label>
           <input
@@ -74,7 +74,7 @@ export default function LoginPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="login-password" className="text-xs font-semibold text-[#c4c9ac]">
+          <label htmlFor="login-password" className="text-xs font-semibold text-on-surface-variant">
             Password
           </label>
           <input
@@ -108,7 +108,7 @@ export default function LoginPage() {
           {submitting ? "Signing In." : "Sign In"}
         </button>
 
-        <p className="text-center text-xs text-[#c4c9ac] mt-2">
+        <p className="text-center text-xs text-on-surface-variant mt-2">
           Pitch Owner accounts are issued by FootConnect. Contact the FootConnect
           team to list your pitch. Players sign in on the FootConnect mobile app.
         </p>

@@ -18,10 +18,10 @@ export default function RootLayout({
       className="h-full dark antialiased"
       style={{ colorScheme: "dark" }}
     >
-      <body className="min-h-full bg-[#0A0F0A] text-[#e1e3e0] flex flex-col selection:bg-[#c3f400] selection:text-[#161e00]">
+      <body className="min-h-full bg-layer-0 text-on-surface flex flex-col selection:bg-brand selection:text-on-brand">
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-[#c3f400] focus:text-[#0A0F0A] focus:font-headline focus:font-bold focus:uppercase focus:tracking-wider focus:rounded-md focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2.5 focus:bg-brand focus:text-layer-0 focus:font-headline focus:font-bold focus:uppercase focus:tracking-wider focus:rounded-md focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
         >
           Skip to main content
         </a>

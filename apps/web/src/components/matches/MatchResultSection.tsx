@@ -11,18 +11,13 @@ import type {
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { formatAlgiersDateTime } from "@/lib/format-time";
+import { generateIdempotencyKey } from "@/lib/idempotency";
 
 interface MatchResultSectionProps {
   match: MatchDetail;
   onUpdated?: () => void;
 }
 
-function generateIdempotencyKey(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `key_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
-}
 
 export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps) {
   const queryClient = useQueryClient();
@@ -189,8 +184,8 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
   ) => {
     if (isDisputed) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#ff5449]/20 text-[#ff5449] border border-[#ff5449]/40">
-          <span className="w-2 h-2 rounded-full bg-[#ff5449] animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-alert/20 text-alert border border-alert/40">
+          <span className="w-2 h-2 rounded-full bg-alert animate-pulse" />
           DISPUTED
         </span>
       );
@@ -198,8 +193,8 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
 
     if (isMajorityPending) {
       return (
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#ffb200]/20 text-[#ffb200] border border-[#ffb200]/40">
-          <span className="w-2 h-2 rounded-full bg-[#ffb200] animate-pulse" />
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-warning/20 text-warning border border-warning/40">
+          <span className="w-2 h-2 rounded-full bg-warning animate-pulse" />
           MAJORITY_PENDING
         </span>
       );
@@ -208,22 +203,22 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
     switch (verificationMethod) {
       case "UNANIMOUS":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#00fd93]/20 text-[#00fd93] border border-[#00fd93]/40">
-            <span className="w-2 h-2 rounded-full bg-[#00fd93]" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-success/20 text-success border border-success/40">
+            <span className="w-2 h-2 rounded-full bg-success" />
             UNANIMOUS
           </span>
         );
       case "CAPTAINS_AGREED":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#c3f400]/20 text-[#c3f400] border border-[#c3f400]/40">
-            <span className="w-2 h-2 rounded-full bg-[#c3f400]" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-brand/20 text-brand border border-brand/40">
+            <span className="w-2 h-2 rounded-full bg-brand" />
             CAPTAINS_AGREED
           </span>
         );
       case "MAJORITY":
         return (
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-[#c3f400]/20 text-[#c3f400] border border-[#c3f400]/40">
-            <span className="w-2 h-2 rounded-full bg-[#c3f400]" />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-bold bg-brand/20 text-brand border border-brand/40">
+            <span className="w-2 h-2 rounded-full bg-brand" />
             MAJORITY
           </span>
         );
@@ -265,16 +260,16 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
     viewerRole === resultStatus.consensusWindow.dissentingRole;
 
   return (
-    <div className="bg-[#111412] border border-white/10 rounded-2xl p-6 md:p-8 space-y-6">
+    <div className="bg-surface border border-white/10 rounded-2xl p-6 md:p-8 space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="font-mono text-xs font-bold text-[#c3f400] uppercase tracking-wider">
+            <span className="font-mono text-xs font-bold text-brand uppercase tracking-wider">
               Three-Party Result Consensus
             </span>
             <span className="text-white/20">•</span>
-            <span className="font-mono text-[11px] text-[#8e9379]">
+            <span className="font-mono text-[11px] text-outline">
               Captains & Facility Owner Verification
             </span>
           </div>
@@ -295,8 +290,8 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
 
       {/* Loading state */}
       {isLoading && (
-        <div className="py-8 flex items-center justify-center gap-3 text-sm font-mono text-[#8e9379]">
-          <div className="w-5 h-5 border-2 border-[#c3f400] border-t-transparent rounded-full animate-spin" />
+        <div className="py-8 flex items-center justify-center gap-3 text-sm font-mono text-outline">
+          <div className="w-5 h-5 border-2 border-brand border-t-transparent rounded-full animate-spin" />
           Synchronizing score submissions & consensus state…
         </div>
       )}
@@ -304,18 +299,18 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       {/* 1. BEFORE SUBMISSION: Authorized role can submit score, no scores shown */}
       {!isLoading && canSubmit && (
         <div className="space-y-6">
-          <div className="p-4 rounded-xl bg-[#1d201e] border border-white/10">
+          <div className="p-4 rounded-xl bg-surface-container border border-white/10">
             <div className="flex items-start gap-3">
               <span className="text-2xl">📝</span>
               <div className="space-y-1">
                 <h4 className="font-headline text-base font-bold text-white">
                   SUBMIT OFFICIAL MATCH SCORE
                 </h4>
-                <p className="text-xs text-[#c4c9ac] leading-relaxed">
-                  As the <strong className="text-[#c3f400]">{viewerRole ? getRoleDisplayName(viewerRole) : "authorized participant"}</strong>, please enter the final match score below.
+                <p className="text-xs text-on-surface-variant leading-relaxed">
+                  As the <strong className="text-brand">{viewerRole ? getRoleDisplayName(viewerRole) : "authorized participant"}</strong>, please enter the final match score below.
                   Scores from other parties remain hidden until you submit your score.
                 </p>
-                <div className="font-mono text-xs text-[#8e9379] pt-1">
+                <div className="font-mono text-xs text-outline pt-1">
                   Submissions recorded: <strong>{resultStatus?.submittedRoleCount ?? 0} / 3</strong> parties
                 </div>
               </div>
@@ -323,13 +318,13 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
           </div>
 
           {scoreError && (
-            <div className="p-4 rounded-xl bg-[#ff5449]/15 border border-[#ff5449]/30 text-[#ffb4ab] text-xs font-mono">
+            <div className="p-4 rounded-xl bg-alert/15 border border-alert/30 text-error text-xs font-mono">
               ⚠️ {scoreError}
             </div>
           )}
 
           {scoreSuccess && (
-            <div className="p-4 rounded-xl bg-[#00fd93]/15 border border-[#00fd93]/30 text-[#00fd93] text-xs font-mono">
+            <div className="p-4 rounded-xl bg-success/15 border border-success/30 text-success text-xs font-mono">
               ✓ {scoreSuccess}
             </div>
           )}
@@ -342,14 +337,14 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                   <span className="font-headline text-sm font-bold text-white uppercase truncate">
                     {match.homeTeam.name}
                   </span>
-                  <span className="font-mono text-xs text-[#8e9379]">HOME</span>
+                  <span className="font-mono text-xs text-outline">HOME</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setHomeScore((prev) => Math.max(0, prev - 1))}
                     disabled={isSubmittingScore || homeScore <= 0}
-                    className="w-12 h-12 rounded-xl bg-[#272b29] hover:bg-[#343a37] text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
+                    className="w-12 h-12 rounded-xl bg-surface-container-high hover:bg-surface-hover text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
                     aria-label="Decrease home score"
                   >
                     -
@@ -364,13 +359,13 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                       setHomeScore(isNaN(val) ? 0 : Math.max(0, Math.min(99, val)));
                     }}
                     disabled={isSubmittingScore}
-                    className="flex-1 text-center font-headline text-3xl font-black bg-[#151916] text-[#c3f400] border border-white/15 rounded-xl py-2 focus:outline-none focus:border-[#c3f400]"
+                    className="flex-1 text-center font-headline text-3xl font-black bg-surface-panel text-brand border border-white/15 rounded-xl py-2 focus:outline-none focus:border-brand"
                   />
                   <button
                     type="button"
                     onClick={() => setHomeScore((prev) => Math.min(99, prev + 1))}
                     disabled={isSubmittingScore || homeScore >= 99}
-                    className="w-12 h-12 rounded-xl bg-[#272b29] hover:bg-[#343a37] text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
+                    className="w-12 h-12 rounded-xl bg-surface-container-high hover:bg-surface-hover text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
                     aria-label="Increase home score"
                   >
                     +
@@ -384,14 +379,14 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                   <span className="font-headline text-sm font-bold text-white uppercase truncate">
                     {match.awayTeam.name}
                   </span>
-                  <span className="font-mono text-xs text-[#8e9379]">AWAY</span>
+                  <span className="font-mono text-xs text-outline">AWAY</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => setAwayScore((prev) => Math.max(0, prev - 1))}
                     disabled={isSubmittingScore || awayScore <= 0}
-                    className="w-12 h-12 rounded-xl bg-[#272b29] hover:bg-[#343a37] text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
+                    className="w-12 h-12 rounded-xl bg-surface-container-high hover:bg-surface-hover text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
                     aria-label="Decrease away score"
                   >
                     -
@@ -406,13 +401,13 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                       setAwayScore(isNaN(val) ? 0 : Math.max(0, Math.min(99, val)));
                     }}
                     disabled={isSubmittingScore}
-                    className="flex-1 text-center font-headline text-3xl font-black bg-[#151916] text-[#c3f400] border border-white/15 rounded-xl py-2 focus:outline-none focus:border-[#c3f400]"
+                    className="flex-1 text-center font-headline text-3xl font-black bg-surface-panel text-brand border border-white/15 rounded-xl py-2 focus:outline-none focus:border-brand"
                   />
                   <button
                     type="button"
                     onClick={() => setAwayScore((prev) => Math.min(99, prev + 1))}
                     disabled={isSubmittingScore || awayScore >= 99}
-                    className="w-12 h-12 rounded-xl bg-[#272b29] hover:bg-[#343a37] text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
+                    className="w-12 h-12 rounded-xl bg-surface-container-high hover:bg-surface-hover text-white text-xl font-bold font-mono transition-colors disabled:opacity-40"
                     aria-label="Increase away score"
                   >
                     +
@@ -422,13 +417,13 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
             </div>
 
             <div className="flex items-center justify-end gap-4">
-              <span className="font-mono text-xs text-[#8e9379]">
+              <span className="font-mono text-xs text-outline">
                 Key: {submissionIdempotencyKey.slice(0, 8)}…
               </span>
               <button
                 type="submit"
                 disabled={isSubmittingScore}
-                className="px-6 py-3 rounded-xl bg-[#c3f400] text-black font-headline text-sm font-bold uppercase tracking-wider hover:bg-[#abd600] active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-lg shadow-[#c3f400]/10"
+                className="px-6 py-3 rounded-xl bg-brand text-black font-headline text-sm font-bold uppercase tracking-wider hover:bg-brand-press active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-lg shadow-brand/10"
               >
                 {isSubmittingScore ? (
                   <>
@@ -447,12 +442,12 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       {/* 2. AFTER SUBMISSION (and consensus NOT closed): Show ONLY actor's score */}
       {!isLoading && resultStatus?.hasViewerSubmitted && !isConsensusClosed && (
         <div className="space-y-4">
-          <div className="p-6 rounded-xl bg-black/40 border border-[#00fd93]/30 space-y-3">
+          <div className="p-6 rounded-xl bg-black/40 border border-success/30 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="font-mono text-xs font-bold text-[#00fd93] uppercase tracking-wider flex items-center gap-1.5">
+              <span className="font-mono text-xs font-bold text-success uppercase tracking-wider flex items-center gap-1.5">
                 <span>✓</span> YOUR SUBMITTED SCORE
               </span>
-              <span className="font-mono text-xs text-[#8e9379]">
+              <span className="font-mono text-xs text-outline">
                 Role: {viewerRole ? getRoleDisplayName(viewerRole) : "You"}
               </span>
             </div>
@@ -460,18 +455,18 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
             <div className="flex items-center justify-center gap-6 py-2">
               <div className="text-right">
                 <div className="font-headline text-lg font-bold text-white">{match.homeTeam.name}</div>
-                <div className="font-mono text-xs text-[#8e9379]">Home</div>
+                <div className="font-mono text-xs text-outline">Home</div>
               </div>
-              <div className="font-headline text-4xl font-black text-[#c3f400] px-4 py-1 rounded-xl bg-[#151916] border border-white/10">
+              <div className="font-headline text-4xl font-black text-brand px-4 py-1 rounded-xl bg-surface-panel border border-white/10">
                 {resultStatus.mySubmission?.homeScore} - {resultStatus.mySubmission?.awayScore}
               </div>
               <div className="text-left">
                 <div className="font-headline text-lg font-bold text-white">{match.awayTeam.name}</div>
-                <div className="font-mono text-xs text-[#8e9379]">Away</div>
+                <div className="font-mono text-xs text-outline">Away</div>
               </div>
             </div>
 
-            <p className="font-mono text-xs text-[#8e9379] text-center pt-2 border-t border-white/5">
+            <p className="font-mono text-xs text-outline text-center pt-2 border-t border-white/5">
               🔒 Other scores remain hidden to ensure unprompted consensus.
               Submissions: <strong>{resultStatus.submittedRoleCount} / 3</strong> completed.
             </p>
@@ -481,22 +476,22 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
 
       {/* 3. MAJORITY_PENDING WINDOW: 2-of-3 agreement with 24-hour review */}
       {!isLoading && isMajorityWindowOpen && resultStatus?.consensusWindow && (
-        <div className="p-6 rounded-xl bg-[#ffb200]/10 border border-[#ffb200]/30 space-y-4">
+        <div className="p-6 rounded-xl bg-warning/10 border border-warning/30 space-y-4">
           <div className="flex items-start justify-between gap-4">
             <div>
               <div className="flex items-center gap-2 mb-1">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#ffb200] animate-pulse" />
-                <span className="font-headline text-sm font-bold text-[#ffb200] uppercase">
+                <span className="w-2.5 h-2.5 rounded-full bg-warning animate-pulse" />
+                <span className="font-headline text-sm font-bold text-warning uppercase">
                   MAJORITY SCORE PROPOSED (24-HOUR CONSENSUS WINDOW)
                 </span>
               </div>
-              <p className="text-xs text-[#c4c9ac] leading-relaxed">
+              <p className="text-xs text-on-surface-variant leading-relaxed">
                 Two parties agree on the final score. A 24-hour review period is active.
                 If no dispute is lodged before the window closes, the proposed score verifies automatically.
               </p>
             </div>
             <div className="text-right font-mono text-xs">
-              <span className="text-[#8e9379] block">CLOSES AT</span>
+              <span className="text-outline block">CLOSES AT</span>
               <span className="text-white font-bold">
                 {formatAlgiersDateTime(resultStatus.consensusWindow.closesAt)}
               </span>
@@ -505,7 +500,7 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
 
           <div className="flex items-center justify-center gap-6 py-2">
             <span className="font-headline text-base font-bold text-white">{match.homeTeam.name}</span>
-            <span className="font-headline text-3xl font-black text-[#ffb200] px-4 py-1 rounded-lg bg-black/40 border border-[#ffb200]/30">
+            <span className="font-headline text-3xl font-black text-warning px-4 py-1 rounded-lg bg-black/40 border border-warning/30">
               {resultStatus.consensusWindow.proposedHomeScore} - {resultStatus.consensusWindow.proposedAwayScore}
             </span>
             <span className="font-headline text-base font-bold text-white">{match.awayTeam.name}</span>
@@ -513,20 +508,20 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
 
           {/* Dissenting Role Dispute Action */}
           {isDissentingViewer && (
-            <div className="pt-4 border-t border-[#ffb200]/20 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-headline font-bold text-[#ffb4ab]">
+            <div className="pt-4 border-t border-warning/20 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-headline font-bold text-error">
                 <span>⚖️</span>
                 <span>YOU ARE DESIGNATED AS THE DISSENTING ROLE. DISPUTE THIS PROPOSED SCORE:</span>
               </div>
 
               {disputeError && (
-                <div className="p-3 rounded-lg bg-[#ff5449]/15 border border-[#ff5449]/30 text-[#ffb4ab] text-xs font-mono">
+                <div className="p-3 rounded-lg bg-alert/15 border border-alert/30 text-error text-xs font-mono">
                   ⚠️ {disputeError}
                 </div>
               )}
 
               {disputeSuccess && (
-                <div className="p-3 rounded-lg bg-[#00fd93]/15 border border-[#00fd93]/30 text-[#00fd93] text-xs font-mono">
+                <div className="p-3 rounded-lg bg-success/15 border border-success/30 text-success text-xs font-mono">
                   ✓ {disputeSuccess}
                 </div>
               )}
@@ -539,16 +534,16 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                   placeholder="Explain why the proposed score is incorrect (1 to 500 characters)…"
                   disabled={isSubmittingDispute}
                   maxLength={500}
-                  className="w-full bg-[#151916] text-white border border-white/15 rounded-xl p-3 text-xs focus:outline-none focus:border-[#ff5449] placeholder:text-[#8e9379]"
+                  className="w-full bg-surface-panel text-white border border-white/15 rounded-xl p-3 text-xs focus:outline-none focus:border-alert placeholder:text-outline"
                 />
                 <div className="flex items-center justify-between">
-                  <span className="font-mono text-[11px] text-[#8e9379]">
+                  <span className="font-mono text-[11px] text-outline">
                     {disputeReason.length} / 500 characters
                   </span>
                   <button
                     type="submit"
                     disabled={isSubmittingDispute || !disputeReason.trim()}
-                    className="px-5 py-2.5 rounded-xl bg-[#ff5449] text-white font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#e04338] transition-all disabled:opacity-50 flex items-center gap-2"
+                    className="px-5 py-2.5 rounded-xl bg-alert text-white font-headline text-xs font-bold uppercase tracking-wider hover:bg-alert-press transition-all disabled:opacity-50 flex items-center gap-2"
                   >
                     {isSubmittingDispute ? "Lodging Dispute…" : "Dispute Proposed Result"}
                   </button>
@@ -563,19 +558,19 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       {!isLoading &&
         (resultStatus?.status === "DISPUTED" || resultStatus?.dispute?.status === "OPEN") &&
         !resultStatus?.result && (
-          <div className="p-6 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/30 space-y-3">
-            <div className="flex items-center gap-2 text-[#ffb4ab]">
+          <div className="p-6 rounded-xl bg-alert/10 border border-alert/30 space-y-3">
+            <div className="flex items-center gap-2 text-error">
               <span className="text-xl">⚠️</span>
               <span className="font-headline text-sm font-bold uppercase">
                 DISPUTED MATCH RESULT — ESCALATED TO ADMINISTRATOR QUEUE
               </span>
             </div>
-            <p className="text-xs text-[#c4c9ac] leading-relaxed">
+            <p className="text-xs text-on-surface-variant leading-relaxed">
               Consensus could not be reached or a dispute was officially registered by the dissenting participant.
               An administrator will review match submissions, facility records, and player accounts to adjudicate the verified score.
             </p>
             {resultStatus?.dispute?.reason && (
-              <div className="p-3 rounded-lg bg-black/40 border border-[#ff5449]/20 font-mono text-xs text-[#ffb4ab]">
+              <div className="p-3 rounded-lg bg-black/40 border border-alert/20 font-mono text-xs text-error">
                 <strong className="text-white block mb-0.5">Dispute Reason:</strong>
                 &quot;{resultStatus.dispute.reason}&quot;
               </div>
@@ -586,22 +581,22 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
       {/* 5. VERIFIED CONSENSUS CLOSED: Show verified score and breakdown of all submissions */}
       {!isLoading && resultStatus?.result && (
         <div className="space-y-6">
-          <div className="p-6 rounded-xl bg-black/40 border border-[#00fd93]/30 text-center space-y-2">
-            <span className="font-mono text-xs font-bold text-[#00fd93] uppercase tracking-wider">
+          <div className="p-6 rounded-xl bg-black/40 border border-success/30 text-center space-y-2">
+            <span className="font-mono text-xs font-bold text-success uppercase tracking-wider">
               OFFICIAL VERIFIED RESULT ({resultStatus.result.verificationMethod})
             </span>
             <div className="flex items-center justify-center gap-6 py-2">
               <span className="font-headline text-2xl font-bold text-white">
                 {match.homeTeam.name}
               </span>
-              <span className="font-headline text-5xl font-black text-[#00fd93] px-6 py-2 rounded-2xl bg-[#151916] border border-[#00fd93]/40 shadow-lg shadow-[#00fd93]/10">
+              <span className="font-headline text-5xl font-black text-success px-6 py-2 rounded-2xl bg-surface-panel border border-success/40 shadow-lg shadow-success/10">
                 {resultStatus.result.homeScore} - {resultStatus.result.awayScore}
               </span>
               <span className="font-headline text-2xl font-bold text-white">
                 {match.awayTeam.name}
               </span>
             </div>
-            <p className="font-mono text-xs text-[#8e9379]">
+            <p className="font-mono text-xs text-outline">
               Verified on {formatAlgiersDateTime(resultStatus.result.verifiedAt)}
             </p>
           </div>
@@ -611,50 +606,50 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
             <div className="flex items-center justify-between border-b border-white/10 pb-3">
               <div className="flex items-center gap-2">
                 <span className="font-headline text-sm font-bold text-white uppercase tracking-wider flex items-center gap-2">
-                  <span className="text-[#00fd93]">⚡</span> RATING MOVEMENT & ELO UPDATES (READ-ONLY)
+                  <span className="text-success">⚡</span> RATING MOVEMENT & ELO UPDATES (READ-ONLY)
                 </span>
               </div>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
+              <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-mono font-bold bg-success/15 text-success border border-success/30">
                 {resultStatus.result.verificationMethod}
               </span>
             </div>
 
             {isLoadingHomeHistory || isLoadingAwayHistory ? (
-              <div className="py-4 text-center text-xs font-mono text-[#8e9379]">
+              <div className="py-4 text-center text-xs font-mono text-outline">
                 Synchronizing team rating history…
               </div>
             ) : homeRatingHistory && awayRatingHistory ? (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Home Team Movement */}
-                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-2">
+                <div className="p-4 rounded-xl bg-surface-panel border border-white/10 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-headline text-xs font-bold text-[#c3f400] uppercase truncate">
+                    <span className="font-headline text-xs font-bold text-brand uppercase truncate">
                       {match.homeTeam.name}
                     </span>
-                    <span className="font-mono text-[11px] text-[#8e9379]">Home Team</span>
+                    <span className="font-mono text-[11px] text-outline">Home Team</span>
                   </div>
 
                   <div className="flex items-center gap-2 font-mono text-base font-bold text-white">
                     <span>{homeRatingHistory.ratingBefore}</span>
-                    <span className="text-[#8e9379]">→</span>
+                    <span className="text-outline">→</span>
                     <span
                       className={
                         homeRatingHistory.ratingChange > 0
-                          ? "text-[#00fd93]"
+                          ? "text-success"
                           : homeRatingHistory.ratingChange < 0
-                            ? "text-[#ff5449]"
-                            : "text-[#ffb200]"
+                            ? "text-alert"
+                            : "text-warning"
                       }
                     >
                       {homeRatingHistory.ratingChange > 0
                         ? `+${homeRatingHistory.ratingChange}`
                         : homeRatingHistory.ratingChange}
                     </span>
-                    <span className="text-[#8e9379]">→</span>
+                    <span className="text-outline">→</span>
                     <span className="text-white">{homeRatingHistory.ratingAfter}</span>
                   </div>
 
-                  <div className="text-[11px] font-mono text-[#8e9379]">
+                  <div className="text-[11px] font-mono text-outline">
                     Result:{" "}
                     {resultStatus.result.homeScore > resultStatus.result.awayScore
                       ? "Win"
@@ -666,35 +661,35 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                 </div>
 
                 {/* Away Team Movement */}
-                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-2">
+                <div className="p-4 rounded-xl bg-surface-panel border border-white/10 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-headline text-xs font-bold text-[#00fd93] uppercase truncate">
+                    <span className="font-headline text-xs font-bold text-success uppercase truncate">
                       {match.awayTeam.name}
                     </span>
-                    <span className="font-mono text-[11px] text-[#8e9379]">Away Team</span>
+                    <span className="font-mono text-[11px] text-outline">Away Team</span>
                   </div>
 
                   <div className="flex items-center gap-2 font-mono text-base font-bold text-white">
                     <span>{awayRatingHistory.ratingBefore}</span>
-                    <span className="text-[#8e9379]">→</span>
+                    <span className="text-outline">→</span>
                     <span
                       className={
                         awayRatingHistory.ratingChange > 0
-                          ? "text-[#00fd93]"
+                          ? "text-success"
                           : awayRatingHistory.ratingChange < 0
-                            ? "text-[#ff5449]"
-                            : "text-[#ffb200]"
+                            ? "text-alert"
+                            : "text-warning"
                       }
                     >
                       {awayRatingHistory.ratingChange > 0
                         ? `+${awayRatingHistory.ratingChange}`
                         : awayRatingHistory.ratingChange}
                     </span>
-                    <span className="text-[#8e9379]">→</span>
+                    <span className="text-outline">→</span>
                     <span className="text-white">{awayRatingHistory.ratingAfter}</span>
                   </div>
 
-                  <div className="text-[11px] font-mono text-[#8e9379]">
+                  <div className="text-[11px] font-mono text-outline">
                     Result:{" "}
                     {resultStatus.result.awayScore > resultStatus.result.homeScore
                       ? "Win"
@@ -706,7 +701,7 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                 </div>
               </div>
             ) : (
-              <div className="py-2 text-center text-xs font-mono text-[#8e9379]">
+              <div className="py-2 text-center text-xs font-mono text-outline">
                 Rating calculation recorded atomically upon verification.
               </div>
             )}
@@ -715,22 +710,22 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
           {/* All Submissions Breakdown */}
           {resultStatus.allSubmissions && resultStatus.allSubmissions.length > 0 && (
             <div className="space-y-3">
-              <h4 className="font-headline text-xs font-bold text-[#c4c9ac] uppercase tracking-wider">
+              <h4 className="font-headline text-xs font-bold text-on-surface-variant uppercase tracking-wider">
                 Three-Party Submission Records
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {resultStatus.allSubmissions.map((sub) => (
                   <div
                     key={sub.id}
-                    className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-1"
+                    className="p-4 rounded-xl bg-surface-panel border border-white/10 space-y-1"
                   >
-                    <div className="font-headline text-xs font-bold text-[#c3f400] truncate">
+                    <div className="font-headline text-xs font-bold text-brand truncate">
                       {getRoleDisplayName(sub.role)}
                     </div>
                     <div className="font-headline text-xl font-bold text-white">
                       {sub.homeScore} - {sub.awayScore}
                     </div>
-                    <div className="font-mono text-[10px] text-[#8e9379]">
+                    <div className="font-mono text-[10px] text-outline">
                       {formatAlgiersDateTime(sub.submittedAt)}
                     </div>
                   </div>

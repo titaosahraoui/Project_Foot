@@ -116,8 +116,8 @@ export function PitchOperatingHoursAndClosures({
           onClick={() => setActiveSection("hours")}
           className={`min-h-[44px] pb-3 text-xs font-headline font-bold uppercase tracking-wider transition-colors relative ${
             activeSection === "hours"
-              ? "text-[#c3f400] border-b-2 border-[#c3f400]"
-              : "text-[#c4c9ac] hover:text-white"
+              ? "text-brand border-b-2 border-brand"
+              : "text-on-surface-variant hover:text-white"
           }`}
         >
           Operating Hours
@@ -127,8 +127,8 @@ export function PitchOperatingHoursAndClosures({
           onClick={() => setActiveSection("closures")}
           className={`min-h-[44px] pb-3 text-xs font-headline font-bold uppercase tracking-wider transition-colors relative flex items-center gap-2 ${
             activeSection === "closures"
-              ? "text-[#c3f400] border-b-2 border-[#c3f400]"
-              : "text-[#c4c9ac] hover:text-white"
+              ? "text-brand border-b-2 border-brand"
+              : "text-on-surface-variant hover:text-white"
           }`}
         >
           <span>Closures & Maintenance</span>
@@ -146,7 +146,7 @@ export function PitchOperatingHoursAndClosures({
             <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white">
               Recurring Weekly Operating Hours
             </h2>
-            <p className="text-xs text-[#c4c9ac] mt-1">
+            <p className="text-xs text-on-surface-variant mt-1">
               Set the standard open windows for each day of the week on the half-hour. Slots are derived
               strictly within these recurring hours.
             </p>
@@ -166,7 +166,7 @@ export function PitchOperatingHoursAndClosures({
             <h2 className="text-lg font-headline font-bold uppercase tracking-wider text-white">
               Pitch Closures
             </h2>
-            <p className="text-xs text-[#c4c9ac] mt-1">
+            <p className="text-xs text-on-surface-variant mt-1">
               Take the Pitch out of service for maintenance, facility repair, or private events.
               Slots during this time window will not be offered to players.
             </p>
@@ -176,7 +176,7 @@ export function PitchOperatingHoursAndClosures({
             <div
               role="status"
               aria-live="polite"
-              className="rounded-xl border border-[#00fd93]/30 bg-[#00fd93]/10 p-4 text-xs font-semibold text-[#00fd93]"
+              className="rounded-xl border border-success/30 bg-success/10 p-4 text-xs font-semibold text-success"
             >
               ✓ {closureSuccess}
             </div>
@@ -202,21 +202,21 @@ export function PitchOperatingHoursAndClosures({
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2 text-amber-400 font-headline font-bold uppercase text-sm">
                   <span aria-hidden="true">⚠️</span>
-                  <span>Overlap Warning: Existing Confirmed Bookings</span>
+                  <span>Overlap Warning: Existing Bookings</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setOverlappingBookingsWarning(null)}
-                  className="text-xs font-mono text-[#c4c9ac] hover:text-white"
+                  className="text-xs font-mono text-on-surface-variant hover:text-white"
                 >
                   Dismiss ✕
                 </button>
               </div>
 
               <p className="text-xs text-white leading-relaxed">
-                This Closure overlaps <strong>{overlappingBookingsWarning.length}</strong> confirmed/blocking
-                booking(s). Per FootConnect product rules, <strong>these bookings remain confirmed</strong> and
-                are not automatically cancelled. Please coordinate with the organizers or cancel with a reason
+                This Closure overlaps <strong>{overlappingBookingsWarning.length}</strong> pending or
+                confirmed Booking(s). Per FootConnect product rules, <strong>these Bookings are not cancelled
+                automatically</strong>. Please coordinate with the Organizers, or decline or cancel with a reason
                 if the Pitch cannot host them:
               </p>
 
@@ -227,10 +227,10 @@ export function PitchOperatingHoursAndClosures({
                     className="rounded-lg border border-white/10 bg-black/40 p-3 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                   >
                     <div>
-                      <span className="font-mono font-bold text-[#c3f400] block">
+                      <span className="font-mono font-bold text-brand block">
                         {formatAlgiersDateTime(booking.startAt)} – {formatAlgiersDateTime(booking.endAt)}
                       </span>
-                      <span className="text-[11px] text-[#c4c9ac]">
+                      <span className="text-[11px] text-on-surface-variant">
                         Booking ID: {booking.id.slice(0, 8)}… · Status: {booking.status}
                       </span>
                     </div>
@@ -244,7 +244,7 @@ export function PitchOperatingHoursAndClosures({
           )}
 
           {/* Add Closure Form */}
-          <div className="rounded-xl border border-white/10 bg-[#111412] p-5 space-y-4">
+          <div className="rounded-xl border border-white/10 bg-surface p-5 space-y-4">
             <h3 className="text-sm font-headline font-bold uppercase tracking-wider text-white">
               + Schedule New Closure
             </h3>
@@ -253,7 +253,7 @@ export function PitchOperatingHoursAndClosures({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Start Date & Time */}
                 <div className="space-y-1">
-                  <span className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac]">
+                  <span className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                     Closure Start (Africa/Algiers) *
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -262,21 +262,21 @@ export function PitchOperatingHoursAndClosures({
                       value={startDate}
                       onChange={(e) => setStartDate(e.target.value)}
                       required
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     />
                     <input
                       type="time"
                       value={startTime}
                       onChange={(e) => setStartTime(e.target.value)}
                       required
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     />
                   </div>
                 </div>
 
                 {/* End Date & Time */}
                 <div className="space-y-1">
-                  <span className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac]">
+                  <span className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant">
                     Closure End (Africa/Algiers) *
                   </span>
                   <div className="grid grid-cols-2 gap-2">
@@ -285,14 +285,14 @@ export function PitchOperatingHoursAndClosures({
                       value={endDate}
                       onChange={(e) => setEndDate(e.target.value)}
                       required
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     />
                     <input
                       type="time"
                       value={endTime}
                       onChange={(e) => setEndTime(e.target.value)}
                       required
-                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                      className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs font-mono text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                     />
                   </div>
                 </div>
@@ -302,7 +302,7 @@ export function PitchOperatingHoursAndClosures({
               <div>
                 <label
                   htmlFor="closure-reason-input"
-                  className="block text-xs font-mono uppercase tracking-wider text-[#c4c9ac] mb-1"
+                  className="block text-xs font-mono uppercase tracking-wider text-on-surface-variant mb-1"
                 >
                   Reason (optional)
                 </label>
@@ -313,7 +313,7 @@ export function PitchOperatingHoursAndClosures({
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder="e.g. Grass re-seeding, floodlight maintenance, private league tournament"
-                  className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
+                  className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2 text-xs text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
                 />
               </div>
 
@@ -321,7 +321,7 @@ export function PitchOperatingHoursAndClosures({
                 <button
                   type="submit"
                   disabled={createClosureMutation.isPending}
-                  className="min-h-[44px] rounded-lg bg-[#c3f400] px-5 py-2.5 text-xs font-headline font-bold uppercase tracking-wider text-[#161e00] hover:bg-[#abd600] transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                  className="min-h-[44px] rounded-lg bg-brand px-5 py-2.5 text-xs font-headline font-bold uppercase tracking-wider text-on-brand hover:bg-brand-press transition-colors disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 >
                   {createClosureMutation.isPending ? "Scheduling..." : "Schedule Closure"}
                 </button>
@@ -336,7 +336,7 @@ export function PitchOperatingHoursAndClosures({
             </h3>
 
             {activeClosures.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-white/10 bg-[#111412] p-6 text-center text-xs text-[#c4c9ac]">
+              <div className="rounded-xl border border-dashed border-white/10 bg-surface p-6 text-center text-xs text-on-surface-variant">
                 No active Closures scheduled for this pitch.
               </div>
             ) : (
@@ -344,18 +344,18 @@ export function PitchOperatingHoursAndClosures({
                 {activeClosures.map((closure) => (
                   <div
                     key={closure.id}
-                    className="p-4 rounded-xl border border-white/10 bg-[#111412] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="p-4 rounded-xl border border-white/10 bg-surface flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div>
                       <span className="font-headline font-bold text-white text-sm block">
                         {formatAlgiersDateTime(closure.startAt)} – {formatAlgiersDateTime(closure.endAt)}
                       </span>
                       {closure.reason ? (
-                        <p className="text-xs text-[#c4c9ac] mt-0.5">
+                        <p className="text-xs text-on-surface-variant mt-0.5">
                           Reason: <span className="text-white italic font-mono">“{closure.reason}”</span>
                         </p>
                       ) : (
-                        <p className="text-xs text-[#8e9379] mt-0.5 italic">
+                        <p className="text-xs text-outline mt-0.5 italic">
                           No reason specified
                         </p>
                       )}

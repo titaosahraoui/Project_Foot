@@ -18,13 +18,13 @@ export function PitchVisibilityBadge({
     <div className="flex flex-col gap-1">
       <div>
         {isVisibleToPlayers ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#00fd93]" />
+          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-success/15 text-success border border-success/30">
+            <span className="w-1.5 h-1.5 rounded-full bg-success" />
             Visible to Players
           </span>
         ) : !isActive ? (
-          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-white/5 text-[#8e9379] border border-white/10">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#8e9379]" />
+          <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-mono font-bold uppercase tracking-wider bg-white/5 text-outline border border-white/10">
+            <span className="w-1.5 h-1.5 rounded-full bg-outline" />
             Hidden (Pitch Inactive)
           </span>
         ) : (
@@ -38,9 +38,9 @@ export function PitchVisibilityBadge({
       {showExplanation && (
         <div className="text-[11px] font-mono">
           {isVisibleToPlayers ? (
-            <span className="text-[#00fd93]">✓ Players can see & book this Pitch</span>
+            <span className="text-success">✓ Players can see & book this Pitch</span>
           ) : !isActive ? (
-            <span className="text-[#8e9379]">✕ Hidden: Pitch is deactivated</span>
+            <span className="text-outline">✕ Hidden: Pitch is deactivated</span>
           ) : (
             <span className="text-amber-400">✕ Hidden: Needs at least 1 active Game Option</span>
           )}

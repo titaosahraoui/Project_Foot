@@ -10,13 +10,14 @@ import type {
   OfflinePaymentStatus,
   TeamReliabilitySummary,
 } from "@footconnect/shared";
-import { api } from "@/lib/api";
-import { generateIdempotencyKey } from "@/lib/idempotency";
+import { api, isStateConflict } from "@/lib/api";
+import { useCommandKeys } from "@/lib/idempotency";
 import { formatAlgiersDateTime, formatAlgiersTime } from "@/lib/format-time";
 import { formatDzd } from "@/lib/format-money";
 import { getFormatBadge } from "@/lib/format-pitch";
 import { invalidateOwnerBookingQueries } from "@/lib/booking-queries";
 import { TeamReliabilityBadge } from "@/components/common/TeamReliabilityBadge";
+import { PaymentStatusBadge } from "./PaymentStatusBadge";
 
 interface BookingDetailModalProps {
   bookingId: string;
@@ -24,7 +25,7 @@ interface BookingDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   onConfirm?: (bookingId: string) => Promise<void>;
-  onDecline?: (bookingId: string, reason?: string) => Promise<void>;
+  onDecline?: (bookingId: string, reason: string) => Promise<void>;
   isProcessing?: boolean;
   initialDeclineOpen?: boolean;
 }
@@ -44,6 +45,7 @@ export function BookingDetailModal({
   // Dialog panels state
   const [showDeclineConfirm, setShowDeclineConfirm] = useState(initialDeclineOpen);
   const [declineReason, setDeclineReason] = useState("");
+  const [declineValidationError, setDeclineValidationError] = useState<string | null>(null);
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelValidationError, setCancelValidationError] = useState<string | null>(null);
@@ -66,6 +68,8 @@ export function BookingDetailModal({
   const [isUpdatingPayment, setIsUpdatingPayment] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
+
+  const { keyFor, settle } = useCommandKeys();
 
   const isProcessing = externalProcessing || isInternalProcessing || isSubmittingOutcome || isUpdatingPayment;
 
@@ -107,19 +111,12 @@ export function BookingDetailModal({
   const isCancelledByTeam = booking.status === "CANCELLED_BY_TEAM";
   const isDeclinedStatus = booking.status === "DECLINED";
 
-  const deadline = new Date(booking.ownerResponseDeadline);
-  const now = new Date();
-  const diffHours = (deadline.getTime() - now.getTime()) / (1000 * 60 * 60);
-  const isDeadlinePassed = diffHours <= 0;
+  const isDeadlinePassed = new Date(booking.ownerResponseDeadline).getTime() <= Date.now();
 
-  // Strict permission gating from API
-  const canConfirm = Boolean(booking.viewerPermissions?.canConfirm && !isDeadlinePassed);
-  const canDecline = Boolean(booking.viewerPermissions?.canDecline && !isDeadlinePassed);
-  const canCancel = Boolean(
-    booking.viewerPermissions?.canCancel &&
-      isConfirmed &&
-      new Date(booking.endAt).getTime() > now.getTime(),
-  );
+  // Every action is gated on the API's per-Booking flags
+  const canConfirm = Boolean(booking.viewerPermissions?.canConfirm);
+  const canDecline = Boolean(booking.viewerPermissions?.canDecline);
+  const canCancel = Boolean(isConfirmed && booking.viewerPermissions?.canCancel);
 
   // Outcome reporting strictly permitted when API says it is allowed
   const canReportOutcome = Boolean(booking.viewerPermissions?.canReportOutcome);
@@ -127,11 +124,9 @@ export function BookingDetailModal({
   // Payment marking permitted for pitch owner on confirmed bookings (works before and after match)
   const canMarkPayment = Boolean(isConfirmed && booking.viewerPermissions?.canMarkPayment);
 
-  // Score submission allowed only after match end and if viewer is PITCH_OWNER
+  // The Booking flag says the game ended; the match state says whether a score is still owed
   const canSubmitScore = Boolean(
-    booking.matchId &&
-      isConfirmed &&
-      now.getTime() >= new Date(booking.endAt).getTime() &&
+    booking.viewerPermissions?.canSubmitScore &&
       matchResultState?.viewerRole === "PITCH_OWNER" &&
       !matchResultState.hasViewerSubmitted &&
       !matchResultState.result,
@@ -146,14 +141,16 @@ export function BookingDetailModal({
       if (onConfirm) {
         await onConfirm(booking.id);
       } else {
-        await api.confirmBooking(booking.id, generateIdempotencyKey());
+        await api.confirmBooking(booking.id, keyFor("confirm"));
+        settle("confirm");
         await invalidateOwnerBookingQueries(queryClient, { bookingId: booking.id });
       }
       setActionSuccess("Booking confirmed! Match has been scheduled.");
       await refetchBooking();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to confirm booking.";
-      if (/expired|cancelled|conflict|409/i.test(message)) {
+      if (isStateConflict(err)) {
+        settle("confirm");
         setActionError("This booking request has expired or was cancelled meanwhile. Details have been refreshed.");
         await invalidateOwnerBookingQueries(queryClient, { bookingId: booking.id });
         await refetchBooking();
@@ -166,17 +163,22 @@ export function BookingDetailModal({
   };
 
   const handleDeclineSubmit = async () => {
+    const reason = declineReason.trim();
+    if (!reason) {
+      setDeclineValidationError("Tell the Organizer why you are declining.");
+      return;
+    }
+    setDeclineValidationError(null);
     setIsInternalProcessing(true);
     setActionError(null);
     setActionSuccess(null);
 
     try {
       if (onDecline) {
-        await onDecline(booking.id, declineReason.trim() || undefined);
+        await onDecline(booking.id, reason);
       } else {
-        await api.declineBooking(booking.id, generateIdempotencyKey(), {
-          reason: declineReason.trim() || undefined,
-        });
+        await api.declineBooking(booking.id, keyFor("decline"), { reason });
+        settle("decline");
         await invalidateOwnerBookingQueries(queryClient, { bookingId: booking.id });
       }
       setShowDeclineConfirm(false);
@@ -184,7 +186,8 @@ export function BookingDetailModal({
       await refetchBooking();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to decline booking.";
-      if (/expired|cancelled|conflict|409/i.test(message)) {
+      if (isStateConflict(err)) {
+        settle("decline");
         setActionError("This booking request has expired or was cancelled meanwhile. Details have been refreshed.");
         await invalidateOwnerBookingQueries(queryClient, { bookingId: booking.id });
         await refetchBooking();
@@ -211,15 +214,17 @@ export function BookingDetailModal({
       await api.cancelBooking(
         booking.id,
         { reason: cancelReason.trim() },
-        generateIdempotencyKey(),
+        keyFor("cancel"),
       );
+      settle("cancel");
       setShowCancelConfirm(false);
       setActionSuccess("Booking cancelled. Neither team was penalised for this owner cancellation.");
       await invalidateOwnerBookingQueries(queryClient, { bookingId: booking.id });
       await refetchBooking();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Failed to cancel booking.";
-      if (/conflict|ended|cancelled/i.test(message)) {
+      if (isStateConflict(err)) {
+        settle("cancel");
         setActionError("Could not cancel: This match has already ended or booking state has changed.");
         await refetchBooking();
       } else {
@@ -245,8 +250,9 @@ export function BookingDetailModal({
           homeScore: Number(homeScore),
           awayScore: Number(awayScore),
         },
-        generateIdempotencyKey(),
+        keyFor("score"),
       );
+      settle("score");
 
       setActionSuccess("Score submitted successfully! Consensus verification in progress.");
       setShowScoreForm(false);
@@ -280,8 +286,9 @@ export function BookingDetailModal({
           notes: outcomeNotes.trim() || undefined,
           outcomes,
         },
-        generateIdempotencyKey(),
+        keyFor("outcome"),
       );
+      settle("outcome");
 
       setOutcomeSuccess("Outcome report submitted successfully! Teams have 24 hours to review.");
       await invalidateOwnerBookingQueries(queryClient, {
@@ -325,34 +332,11 @@ export function BookingDetailModal({
     }
   };
 
-  const getPaymentStatusBadge = (status?: OfflinePaymentStatus) => {
-    switch (status) {
-      case "PAID_AT_VENUE":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#00fd93]" />
-            PAID AT VENUE
-          </span>
-        );
-      case "WAIVED":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#d0bcff]/15 text-[#d0bcff] border border-[#d0bcff]/30">
-            WAIVED
-          </span>
-        );
-      default:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#ffb200]/15 text-[#ffb200] border border-[#ffb200]/30">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#ffb200]" />
-            UNPAID
-          </span>
-        );
-    }
-  };
-
   const conditionComparison = booking.comparison ?? booking.acceptedConditions;
   const formatLabel = getFormatBadge(booking.format);
-  const durationLabel = booking.durationMinutes ? `${booking.durationMinutes} min` : "90 min";
+  const gameOptionLabel = booking.durationMinutes
+    ? `${formatLabel} · ${booking.durationMinutes} min`
+    : formatLabel;
   const outcomeReport = booking.outcomeReport;
 
   return (
@@ -362,15 +346,15 @@ export function BookingDetailModal({
       aria-labelledby="booking-modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in"
     >
-      <div className="bg-[#111412] border border-white/10 rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-[0_10px_35px_rgba(0,0,0,0.8)]">
+      <div className="bg-surface border border-white/10 rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-[0_10px_35px_rgba(0,0,0,0.8)]">
         {/* Modal Header */}
-        <div className="p-6 border-b border-white/10 flex items-center justify-between bg-[#151916]">
+        <div className="p-6 border-b border-white/10 flex items-center justify-between bg-surface-panel">
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider">
+              <span className="font-mono text-xs text-outline uppercase tracking-wider">
                 Booking Details & Actions
               </span>
-              <span className="text-[10px] font-mono text-[#8e9379] bg-white/5 px-2 py-0.5 rounded">
+              <span className="text-[10px] font-mono text-outline bg-white/5 px-2 py-0.5 rounded">
                 Africa/Algiers
               </span>
             </div>
@@ -383,7 +367,7 @@ export function BookingDetailModal({
             onClick={onClose}
             disabled={isProcessing}
             aria-label="Close dialog"
-            className="min-w-[44px] min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 text-[#c4c9ac] hover:text-white flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-w-[44px] min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 text-on-surface-variant hover:text-white flex items-center justify-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             ✕
           </button>
@@ -395,7 +379,7 @@ export function BookingDetailModal({
           {actionError && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-[#ff5449]/15 border border-[#ff5449]/40 text-[#ffb4ab] text-xs space-y-1"
+              className="p-3.5 rounded-xl bg-alert/15 border border-alert/40 text-error text-xs space-y-1"
             >
               <span className="font-bold block">Action Notice</span>
               <p>{actionError}</p>
@@ -405,7 +389,7 @@ export function BookingDetailModal({
           {actionSuccess && (
             <div
               role="status"
-              className="p-3.5 rounded-xl bg-[#00fd93]/15 border border-[#00fd93]/40 text-[#00fd93] text-xs font-medium"
+              className="p-3.5 rounded-xl bg-success/15 border border-success/40 text-success text-xs font-medium"
             >
               {actionSuccess}
             </div>
@@ -415,12 +399,12 @@ export function BookingDetailModal({
           <div
             className={`p-4 rounded-xl border flex items-center justify-between ${
               isConfirmed
-                ? "bg-[#00fd93]/10 border-[#00fd93]/30 text-[#00fd93]"
+                ? "bg-success/10 border-success/30 text-success"
                 : isPending
-                  ? "bg-[#c3f400]/10 border-[#c3f400]/30 text-[#c3f400]"
+                  ? "bg-brand/10 border-brand/30 text-brand"
                   : isExpiredStatus
-                    ? "bg-[#ff5449]/10 border-[#ff5449]/30 text-[#ffb4ab]"
-                    : "bg-[#8e9379]/10 border-white/10 text-[#c4c9ac]"
+                    ? "bg-alert/10 border-alert/30 text-error"
+                    : "bg-outline/10 border-white/10 text-on-surface-variant"
             }`}
           >
             <div>
@@ -433,10 +417,10 @@ export function BookingDetailModal({
             </div>
             {isPending && (
               <div className="text-right">
-                <span className="text-xs font-mono text-[#8e9379] block">Response Due</span>
+                <span className="text-xs font-mono text-outline block">Response Due</span>
                 <span
                   className={`text-xs font-mono font-bold block ${
-                    isDeadlinePassed ? "text-[#ff5449]" : "text-[#c3f400]"
+                    isDeadlinePassed ? "text-alert" : "text-brand"
                   }`}
                 >
                   {isDeadlinePassed ? "[EXPIRED] Passed" : formatAlgiersTime(booking.ownerResponseDeadline)}
@@ -447,19 +431,19 @@ export function BookingDetailModal({
 
           {/* Historical or Expired Notice Banners */}
           {isExpiredStatus && (
-            <div className="p-4 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/30 text-[#ffb4ab] space-y-1">
+            <div className="p-4 rounded-xl bg-alert/10 border border-alert/30 text-error space-y-1">
               <span className="font-bold text-sm block">⚠️ Request Expired</span>
-              <p className="text-xs text-[#c4c9ac]">
+              <p className="text-xs text-on-surface-variant">
                 This booking request expired at {formatAlgiersDateTime(booking.ownerResponseDeadline)} because it was not confirmed before the deadline. The pitch slot has been released back to available inventory.
               </p>
             </div>
           )}
 
           {isCancelledByOwner && (
-            <div className="p-4 rounded-xl bg-[#8e9379]/15 border border-[#8e9379]/40 text-[#c4c9ac] space-y-2">
+            <div className="p-4 rounded-xl bg-outline/15 border border-outline/40 text-on-surface-variant space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-sm text-white">🛑 Cancelled by Pitch Owner</span>
-                <span className="text-[10px] font-mono text-[#00fd93] px-2 py-0.5 rounded bg-[#00fd93]/10 border border-[#00fd93]/30">
+                <span className="text-[10px] font-mono text-success px-2 py-0.5 rounded bg-success/10 border border-success/30">
                   RELIABILITY NEUTRAL
                 </span>
               </div>
@@ -468,14 +452,14 @@ export function BookingDetailModal({
                   &quot;{booking.cancellationReason}&quot;
                 </div>
               )}
-              <p className="text-[11px] text-[#8e9379]">
+              <p className="text-[11px] text-outline">
                 Owner cancellation never penalises either team. It is excluded from reliability calculations and standings for both teams.
               </p>
             </div>
           )}
 
           {isCancelledByTeam && (
-            <div className="p-4 rounded-xl bg-[#ffb200]/15 border border-[#ffb200]/40 text-[#ffb200] space-y-2">
+            <div className="p-4 rounded-xl bg-warning/15 border border-warning/40 text-warning space-y-2">
               <span className="font-bold text-sm block">🛑 Cancelled by Team</span>
               {booking.cancellationReason && (
                 <div className="bg-black/40 p-2.5 rounded border border-white/5 text-xs text-white italic">
@@ -483,7 +467,7 @@ export function BookingDetailModal({
                 </div>
               )}
               {booking.isLateCancellation && (
-                <p className="text-[11px] text-[#ff5449] font-mono">
+                <p className="text-[11px] text-alert font-mono">
                   Late cancellation (&lt; 6 hours before match start).
                 </p>
               )}
@@ -491,7 +475,7 @@ export function BookingDetailModal({
           )}
 
           {isDeclinedStatus && (
-            <div className="p-4 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/30 text-[#ffb4ab] space-y-2">
+            <div className="p-4 rounded-xl bg-alert/10 border border-alert/30 text-error space-y-2">
               <span className="font-bold text-sm block">❌ Booking Declined</span>
               {booking.cancellationReason && (
                 <div className="bg-black/40 p-2.5 rounded border border-white/5 text-xs text-white italic">
@@ -502,64 +486,64 @@ export function BookingDetailModal({
           )}
 
           {/* Pitch, Slot, Price & Payment */}
-          <div className="bg-[#141815] p-4 rounded-xl border border-white/5 space-y-4">
+          <div className="bg-surface-tile p-4 rounded-xl border border-white/5 space-y-4">
             <div className="flex items-center justify-between border-b border-white/5 pb-2">
-              <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block">
+              <span className="font-mono text-xs text-outline uppercase tracking-wider block">
                 Pitch, Price & Payment
               </span>
               <div className="flex items-center gap-2">
-                <span className="text-[11px] font-mono text-[#8e9379] uppercase">Payment:</span>
-                {getPaymentStatusBadge(booking.paymentStatus)}
+                <span className="text-[11px] font-mono text-outline uppercase">Payment:</span>
+                <PaymentStatusBadge status={booking.paymentStatus} />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div>
-                <span className="text-[#8e9379] block">Pitch</span>
+                <span className="text-outline block">Pitch</span>
                 <span className="text-white font-semibold">
                   {booking.pitch?.name ?? "Pitch"}
                 </span>
                 {booking.pitch?.surface && (
-                  <span className="text-[#8e9379] block text-[11px]">
+                  <span className="text-outline block text-[11px]">
                     Surface: {booking.pitch.surface.replace(/_/g, " ")}
                   </span>
                 )}
               </div>
 
               <div>
-                <span className="text-[#8e9379] block">Total Price</span>
-                <span className="text-[#c3f400] font-sans font-bold text-base">
+                <span className="text-outline block">Total Price</span>
+                <span className="text-brand font-sans font-bold text-base">
                   {formatDzd(booking.priceAmountMinor)}
                 </span>
-                <span className="text-[#8e9379] block text-[11px]">Pay at Venue (Offline)</span>
+                <span className="text-outline block text-[11px]">Pay at Venue (Offline)</span>
               </div>
 
               <div>
-                <span className="text-[#8e9379] block">Date & Time</span>
+                <span className="text-outline block">Date & Time</span>
                 <span className="text-white font-semibold">
                   {formatAlgiersDateTime(booking.startAt).split(",")[0]}
                 </span>
-                <span className="text-[#c4c9ac] block text-[11px]">
+                <span className="text-on-surface-variant block text-[11px]">
                   {formatAlgiersTime(booking.startAt)} – {formatAlgiersTime(booking.endAt)}
                 </span>
               </div>
 
               <div>
-                <span className="text-[#8e9379] block">Game Option</span>
+                <span className="text-outline block">Game Option</span>
                 <span className="text-white font-semibold">
-                  {formatLabel} · {durationLabel}
+                  {gameOptionLabel}
                 </span>
               </div>
             </div>
 
             {/* Payment Marking Controls (Pitch Owner on Confirmed Bookings) */}
             {canMarkPayment && (
-              <div className="pt-3 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#111412] p-3 rounded-lg border border-white/5">
+              <div className="pt-3 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-surface p-3 rounded-lg border border-white/5">
                 <div>
                   <span className="font-mono text-xs font-bold text-white block">
                     Record Offline Payment
                   </span>
-                  <span className="text-[11px] text-[#8e9379] block">
+                  <span className="text-[11px] text-outline block">
                     Settled at venue. Never affects team reliability or match results.
                   </span>
                 </div>
@@ -569,7 +553,7 @@ export function BookingDetailModal({
                       type="button"
                       onClick={() => handleUpdatePaymentStatus("PAID_AT_VENUE")}
                       disabled={isProcessing || isUpdatingPayment}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#00fd93]/15 hover:bg-[#00fd93]/25 border border-[#00fd93]/40 text-[#00fd93] text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-success/15 hover:bg-success/25 border border-success/40 text-success text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
                     >
                       {isUpdatingPayment ? "Saving…" : "Mark Paid at Venue"}
                     </button>
@@ -579,7 +563,7 @@ export function BookingDetailModal({
                       type="button"
                       onClick={() => handleUpdatePaymentStatus("WAIVED")}
                       disabled={isProcessing || isUpdatingPayment}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-[#d0bcff]/15 hover:bg-[#d0bcff]/25 border border-[#d0bcff]/40 text-[#d0bcff] text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-waived/15 hover:bg-waived/25 border border-waived/40 text-waived text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
                     >
                       {isUpdatingPayment ? "Saving…" : "Mark Waived"}
                     </button>
@@ -589,7 +573,7 @@ export function BookingDetailModal({
                       type="button"
                       onClick={() => handleUpdatePaymentStatus("UNPAID")}
                       disabled={isProcessing || isUpdatingPayment}
-                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[#c4c9ac] hover:text-white text-xs font-headline font-semibold uppercase tracking-wider transition-all disabled:opacity-50"
+                      className="min-h-[36px] px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-on-surface-variant hover:text-white text-xs font-headline font-semibold uppercase tracking-wider transition-all disabled:opacity-50"
                     >
                       {isUpdatingPayment ? "Saving…" : "Undo to Unpaid"}
                     </button>
@@ -600,16 +584,16 @@ export function BookingDetailModal({
           </div>
 
           {/* Teams & Reliability */}
-          <div className="bg-[#141815] p-4 rounded-xl border border-white/5 space-y-3">
-            <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block">
+          <div className="bg-surface-tile p-4 rounded-xl border border-white/5 space-y-3">
+            <span className="font-mono text-xs text-outline uppercase tracking-wider block">
               Competing Teams & Reliability
             </span>
 
             <div className="space-y-3">
               {/* Challenger Team */}
-              <div className="p-3 rounded-lg bg-[#111412] border border-white/5 flex items-center justify-between">
+              <div className="p-3 rounded-lg bg-surface border border-white/5 flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-[#8e9379] block">Challenger (Organizer)</span>
+                  <span className="text-xs text-outline block">Challenger (Organizer)</span>
                   <span className="font-headline font-bold text-white text-sm">
                     {booking.challengerTeam?.name ?? "Challenger Team"}
                   </span>
@@ -618,9 +602,9 @@ export function BookingDetailModal({
               </div>
 
               {/* Opponent Team */}
-              <div className="p-3 rounded-lg bg-[#111412] border border-white/5 flex items-center justify-between">
+              <div className="p-3 rounded-lg bg-surface border border-white/5 flex items-center justify-between">
                 <div>
-                  <span className="text-xs text-[#8e9379] block">Challenged Opponent</span>
+                  <span className="text-xs text-outline block">Challenged Opponent</span>
                   <span className="font-headline font-bold text-white text-sm">
                     {booking.opponentTeam?.name ?? "Opponent Team"}
                   </span>
@@ -632,16 +616,16 @@ export function BookingDetailModal({
 
           {/* Challenge Condition Verification Check */}
           {conditionComparison && (
-            <div className="bg-[#141815] p-4 rounded-xl border border-white/5 space-y-2">
-              <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block">
+            <div className="bg-surface-tile p-4 rounded-xl border border-white/5 space-y-2">
+              <span className="font-mono text-xs text-outline uppercase tracking-wider block">
                 Challenge Compatibility Check
               </span>
               <div className="grid grid-cols-3 gap-2 text-center text-xs">
                 <div
                   className={`p-2 rounded border ${
                     conditionComparison.formatMatches
-                      ? "bg-[#00fd93]/10 border-[#00fd93]/30 text-[#00fd93]"
-                      : "bg-[#ff5449]/10 border-[#ff5449]/30 text-[#ffb4ab]"
+                      ? "bg-success/10 border-success/30 text-success"
+                      : "bg-alert/10 border-alert/30 text-error"
                   }`}
                 >
                   <span className="block text-[10px] font-mono">Format</span>
@@ -650,8 +634,8 @@ export function BookingDetailModal({
                 <div
                   className={`p-2 rounded border ${
                     conditionComparison.withinWindow
-                      ? "bg-[#00fd93]/10 border-[#00fd93]/30 text-[#00fd93]"
-                      : "bg-[#ff5449]/10 border-[#ff5449]/30 text-[#ffb4ab]"
+                      ? "bg-success/10 border-success/30 text-success"
+                      : "bg-alert/10 border-alert/30 text-error"
                   }`}
                 >
                   <span className="block text-[10px] font-mono">Time Window</span>
@@ -660,8 +644,8 @@ export function BookingDetailModal({
                 <div
                   className={`p-2 rounded border ${
                     conditionComparison.withinRadius
-                      ? "bg-[#00fd93]/10 border-[#00fd93]/30 text-[#00fd93]"
-                      : "bg-[#ff5449]/10 border-[#ff5449]/30 text-[#ffb4ab]"
+                      ? "bg-success/10 border-success/30 text-success"
+                      : "bg-alert/10 border-alert/30 text-error"
                   }`}
                 >
                   <span className="block text-[10px] font-mono">Radius</span>
@@ -673,10 +657,10 @@ export function BookingDetailModal({
 
           {/* Score Submission Section (if match fixture exists and match has ended) */}
           {canSubmitScore && (
-            <div className="bg-[#141815] p-4 rounded-xl border border-[#c3f400]/30 space-y-3">
+            <div className="bg-surface-tile p-4 rounded-xl border border-brand/30 space-y-3">
               <div className="flex items-center justify-between">
                 <div>
-                  <span className="font-mono text-xs text-[#c3f400] uppercase tracking-wider block">
+                  <span className="font-mono text-xs text-brand uppercase tracking-wider block">
                     Match Result Submission
                   </span>
                   <h4 className="font-headline font-bold text-white text-sm">
@@ -686,7 +670,7 @@ export function BookingDetailModal({
                 <button
                   type="button"
                   onClick={() => setShowScoreForm(!showScoreForm)}
-                  className="px-3 py-1.5 rounded-lg border border-[#c3f400]/40 text-xs text-[#c3f400] font-headline font-semibold hover:bg-[#c3f400]/10"
+                  className="px-3 py-1.5 rounded-lg border border-brand/40 text-xs text-brand font-headline font-semibold hover:bg-brand/10"
                 >
                   {showScoreForm ? "Hide Form" : "Enter Score"}
                 </button>
@@ -696,7 +680,7 @@ export function BookingDetailModal({
                 <form onSubmit={handleSubmitScore} className="space-y-3 pt-2 border-t border-white/5">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label htmlFor="home-score-input" className="block text-xs font-mono text-[#c4c9ac] mb-1">
+                      <label htmlFor="home-score-input" className="block text-xs font-mono text-on-surface-variant mb-1">
                         {booking.challengerTeam?.name ?? "Home Team"} Score:
                       </label>
                       <input
@@ -706,11 +690,11 @@ export function BookingDetailModal({
                         max="99"
                         value={homeScore}
                         onChange={(e) => setHomeScore(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                        className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-center font-bold text-lg"
+                        className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-center font-bold text-lg"
                       />
                     </div>
                     <div>
-                      <label htmlFor="away-score-input" className="block text-xs font-mono text-[#c4c9ac] mb-1">
+                      <label htmlFor="away-score-input" className="block text-xs font-mono text-on-surface-variant mb-1">
                         {booking.opponentTeam?.name ?? "Away Team"} Score:
                       </label>
                       <input
@@ -720,7 +704,7 @@ export function BookingDetailModal({
                         max="99"
                         value={awayScore}
                         onChange={(e) => setAwayScore(Math.max(0, parseInt(e.target.value, 10) || 0))}
-                        className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-center font-bold text-lg"
+                        className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-white font-mono text-center font-bold text-lg"
                       />
                     </div>
                   </div>
@@ -729,7 +713,7 @@ export function BookingDetailModal({
                     <button
                       type="submit"
                       disabled={isProcessing}
-                      className="px-4 py-2 rounded-lg bg-[#c3f400] hover:bg-[#abd600] text-[#161e00] text-xs font-headline font-bold uppercase tracking-wider"
+                      className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-press text-on-brand text-xs font-headline font-bold uppercase tracking-wider"
                     >
                       {isProcessing ? "Submitting…" : "Submit Score"}
                     </button>
@@ -743,7 +727,7 @@ export function BookingDetailModal({
           <div className="space-y-4 pt-4 border-t border-white/10">
             <div className="flex items-center justify-between">
               <div>
-                <span className="font-mono text-xs text-[#8e9379] uppercase tracking-wider block">
+                <span className="font-mono text-xs text-outline uppercase tracking-wider block">
                   Reputation & Reliability
                 </span>
                 <h4 className="font-headline text-lg font-bold text-white">
@@ -751,41 +735,41 @@ export function BookingDetailModal({
                 </h4>
               </div>
               {outcomeReport ? (
-                <span className="px-2.5 py-1 rounded bg-[#00fd93]/10 border border-[#00fd93]/30 text-[#00fd93] font-mono text-xs font-semibold uppercase">
+                <span className="px-2.5 py-1 rounded bg-success/10 border border-success/30 text-success font-mono text-xs font-semibold uppercase">
                   Reported
                 </span>
               ) : canReportOutcome ? (
-                <span className="px-2.5 py-1 rounded bg-[#c3f400]/10 border border-[#c3f400]/30 text-[#c3f400] font-mono text-xs font-semibold uppercase">
+                <span className="px-2.5 py-1 rounded bg-brand/10 border border-brand/30 text-brand font-mono text-xs font-semibold uppercase">
                   Report Due
                 </span>
               ) : (
-                <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 text-[#c4c9ac] font-mono text-xs">
+                <span className="px-2.5 py-1 rounded bg-white/5 border border-white/10 text-on-surface-variant font-mono text-xs">
                   Not Available Yet
                 </span>
               )}
             </div>
 
             {/* System Rules: Effect on Reliability */}
-            <div className="bg-[#151916] border border-white/10 rounded-xl p-4 text-xs space-y-2">
-              <span className="font-mono text-[11px] font-semibold text-[#c3f400] uppercase tracking-wider block">
+            <div className="bg-surface-panel border border-white/10 rounded-xl p-4 text-xs space-y-2">
+              <span className="font-mono text-[11px] font-semibold text-brand uppercase tracking-wider block">
                 ⚡ Reliability System Rules
               </span>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 font-mono text-[11px]">
                 <div className="p-2 rounded bg-black/40 border border-white/5">
-                  <span className="text-[#00fd93] font-bold block">COMPLETED</span>
-                  <span className="text-[#c4c9ac]">+4 quarter-points (100%)</span>
+                  <span className="text-success font-bold block">COMPLETED</span>
+                  <span className="text-on-surface-variant">+4 quarter-points (100%)</span>
                 </div>
                 <div className="p-2 rounded bg-black/40 border border-white/5">
-                  <span className="text-[#ffb200] font-bold block">LATE CANCEL</span>
-                  <span className="text-[#c4c9ac]">+1 quarter-point (25%)</span>
+                  <span className="text-warning font-bold block">LATE CANCEL</span>
+                  <span className="text-on-surface-variant">+1 quarter-point (25%)</span>
                 </div>
                 <div className="p-2 rounded bg-black/40 border border-white/5">
-                  <span className="text-[#ff5449] font-bold block">NO SHOW</span>
-                  <span className="text-[#c4c9ac]">0 quarter-points (0%)</span>
+                  <span className="text-alert font-bold block">NO SHOW</span>
+                  <span className="text-on-surface-variant">0 quarter-points (0%)</span>
                 </div>
                 <div className="p-2 rounded bg-black/40 border border-white/5">
-                  <span className="text-[#8e9379] font-bold block">OWNER CANCEL</span>
-                  <span className="text-[#c4c9ac]">Excluded (Neutral)</span>
+                  <span className="text-outline font-bold block">OWNER CANCEL</span>
+                  <span className="text-on-surface-variant">Excluded (Neutral)</span>
                 </div>
               </div>
             </div>
@@ -793,17 +777,17 @@ export function BookingDetailModal({
             {/* Existing Outcome Report View */}
             {outcomeReport ? (
               <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-[#151916] border border-white/10 space-y-3">
+                <div className="p-4 rounded-xl bg-surface-panel border border-white/10 space-y-3">
                   <div className="flex items-center justify-between border-b border-white/5 pb-2">
-                    <span className="font-mono text-xs text-[#8e9379] uppercase">Original Report</span>
-                    <span className="font-mono text-xs text-[#c4c9ac]">
+                    <span className="font-mono text-xs text-outline uppercase">Original Report</span>
+                    <span className="font-mono text-xs text-on-surface-variant">
                       Reported {formatAlgiersDateTime(outcomeReport.reportedAt)}
                     </span>
                   </div>
 
                   {outcomeReport.notes && (
                     <div className="text-xs bg-black/30 p-2.5 rounded border border-white/5">
-                      <span className="text-[#8e9379] font-mono uppercase block text-[10px] mb-0.5">Owner Notes:</span>
+                      <span className="text-outline font-mono uppercase block text-[10px] mb-0.5">Owner Notes:</span>
                       <p className="text-white italic">&quot;{outcomeReport.notes}&quot;</p>
                     </div>
                   )}
@@ -819,14 +803,14 @@ export function BookingDetailModal({
                         <div key={to.id} className="p-3 rounded-lg bg-black/40 border border-white/10 space-y-1">
                           <div className="flex items-center justify-between">
                             <span className="font-headline font-bold text-white text-sm">{teamName}</span>
-                            <span className="font-mono text-xs text-[#c3f400] font-bold uppercase">{to.type}</span>
+                            <span className="font-mono text-xs text-brand font-bold uppercase">{to.type}</span>
                           </div>
-                          <div className="flex items-center justify-between text-[11px] font-mono text-[#8e9379]">
+                          <div className="flex items-center justify-between text-[11px] font-mono text-outline">
                             <span>State: {to.state}</span>
                             <span>Deadline: {formatAlgiersDateTime(to.responseDeadline)}</span>
                           </div>
                           {to.dispute && (
-                            <div className="p-2 rounded bg-[#ff5449]/10 border border-[#ff5449]/30 text-xs text-[#ffb4ab] mt-1">
+                            <div className="p-2 rounded bg-alert/10 border border-alert/30 text-xs text-error mt-1">
                               <span>Dispute ({to.dispute.status}): &quot;{to.dispute.reason}&quot;</span>
                             </div>
                           )}
@@ -838,30 +822,30 @@ export function BookingDetailModal({
               </div>
             ) : canReportOutcome ? (
               /* Outcome Reporting Form */
-              <form onSubmit={handleReportOutcomeSubmit} className="space-y-4 p-4 rounded-xl bg-[#151916] border border-white/10">
+              <form onSubmit={handleReportOutcomeSubmit} className="space-y-4 p-4 rounded-xl bg-surface-panel border border-white/10">
                 <span className="font-headline font-bold text-white text-sm block">
                   Submit Match Outcome Report
                 </span>
 
                 {outcomeError && (
-                  <div className="p-3 rounded bg-[#ff5449]/10 border border-[#ff5449]/30 text-[#ffb4ab] text-xs">
+                  <div className="p-3 rounded bg-alert/10 border border-alert/30 text-error text-xs">
                     {outcomeError}
                   </div>
                 )}
                 {outcomeSuccess && (
-                  <div className="p-3 rounded bg-[#00fd93]/10 border border-[#00fd93]/30 text-[#00fd93] text-xs">
+                  <div className="p-3 rounded bg-success/10 border border-success/30 text-success text-xs">
                     {outcomeSuccess}
                   </div>
                 )}
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-mono text-[#c4c9ac] uppercase">
+                  <label className="block text-xs font-mono text-on-surface-variant uppercase">
                     {booking.challengerTeam?.name ?? "Challenger Team"} Outcome:
                   </label>
                   <select
                     value={challengerOutcome}
                     onChange={(e) => setChallengerOutcome(e.target.value as BookingTeamOutcomeType)}
-                    className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                    className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                   >
                     <option value="COMPLETED">COMPLETED (Attended & played)</option>
                     <option value="NO_SHOW">NO_SHOW (Did not attend without notice)</option>
@@ -871,13 +855,13 @@ export function BookingDetailModal({
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-mono text-[#c4c9ac] uppercase">
+                  <label className="block text-xs font-mono text-on-surface-variant uppercase">
                     {booking.opponentTeam?.name ?? "Opponent Team"} Outcome:
                   </label>
                   <select
                     value={opponentOutcome}
                     onChange={(e) => setOpponentOutcome(e.target.value as BookingTeamOutcomeType)}
-                    className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
+                    className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-xs text-white"
                   >
                     <option value="COMPLETED">COMPLETED (Attended & played)</option>
                     <option value="NO_SHOW">NO_SHOW (Did not attend without notice)</option>
@@ -887,7 +871,7 @@ export function BookingDetailModal({
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-mono text-[#8e9379] uppercase">
+                  <label className="block text-xs font-mono text-outline uppercase">
                     Report Notes (Optional, max 500 chars):
                   </label>
                   <textarea
@@ -896,7 +880,7 @@ export function BookingDetailModal({
                     maxLength={500}
                     placeholder="e.g. Fixture played in full with good sportsmanship."
                     rows={2}
-                    className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-[#8e9379]"
+                    className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-xs text-white placeholder-outline"
                   />
                 </div>
 
@@ -904,7 +888,7 @@ export function BookingDetailModal({
                   <button
                     type="submit"
                     disabled={isProcessing}
-                    className="px-4 py-2 rounded-lg bg-[#c3f400] hover:bg-[#abd600] text-[#161e00] font-headline font-bold text-xs uppercase tracking-wider"
+                    className="px-4 py-2 rounded-lg bg-brand hover:bg-brand-press text-on-brand font-headline font-bold text-xs uppercase tracking-wider"
                   >
                     {isSubmittingOutcome ? "Submitting…" : "Submit Outcome Report"}
                   </button>
@@ -915,33 +899,43 @@ export function BookingDetailModal({
 
           {/* Decline Confirmation Panel */}
           {showDeclineConfirm && (
-            <div className="p-4 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/30 space-y-3">
+            <div className="p-4 rounded-xl bg-alert/10 border border-alert/30 space-y-3">
               <span className="font-headline font-bold text-white text-sm block">
                 Decline Booking Request
               </span>
-              <p className="text-xs text-[#c4c9ac]">
+              <p className="text-xs text-on-surface-variant">
                 Are you sure you want to decline this request? The pitch slot will be returned to available inventory.
               </p>
               <div>
                 <label htmlFor="decline-reason-input" className="block text-xs font-semibold text-white mb-1">
-                  Reason for declining (optional, shared with Organizer):
+                  Reason for declining (required, shared with the Organizer):
                 </label>
                 <input
                   id="decline-reason-input"
                   type="text"
                   placeholder="e.g. Pitch maintenance scheduled."
                   value={declineReason}
-                  onChange={(e) => setDeclineReason(e.target.value)}
+                  onChange={(e) => {
+                    setDeclineReason(e.target.value);
+                    if (declineValidationError) setDeclineValidationError(null);
+                  }}
                   maxLength={280}
-                  className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5449]"
+                  required
+                  aria-invalid={Boolean(declineValidationError)}
+                  className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-alert"
                 />
               </div>
+              {declineValidationError && (
+                <div role="alert" className="p-2.5 rounded bg-alert/20 text-error text-xs font-semibold">
+                  {declineValidationError}
+                </div>
+              )}
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setShowDeclineConfirm(false)}
                   disabled={isProcessing}
-                  className="min-h-[44px] px-4 py-2 rounded-lg border border-white/10 text-xs font-semibold text-[#c4c9ac] hover:text-white"
+                  className="min-h-[44px] px-4 py-2 rounded-lg border border-white/10 text-xs font-semibold text-on-surface-variant hover:text-white"
                 >
                   Cancel
                 </button>
@@ -949,7 +943,7 @@ export function BookingDetailModal({
                   type="button"
                   onClick={handleDeclineSubmit}
                   disabled={isProcessing}
-                  className="min-h-[44px] px-5 py-2 rounded-lg bg-[#ff5449] hover:bg-[#d9382f] text-white text-xs font-headline font-bold uppercase tracking-wider"
+                  className="min-h-[44px] px-5 py-2 rounded-lg bg-alert hover:bg-alert-press text-white text-xs font-headline font-bold uppercase tracking-wider"
                 >
                   {isProcessing ? "Declining…" : "Confirm Decline"}
                 </button>
@@ -959,30 +953,30 @@ export function BookingDetailModal({
 
           {/* Owner Cancellation Panel with Mandatory Reason & Reliability Note */}
           {showCancelConfirm && (
-            <div className="p-4 rounded-xl bg-[#ff5449]/10 border border-[#ff5449]/40 space-y-3">
+            <div className="p-4 rounded-xl bg-alert/10 border border-alert/40 space-y-3">
               <span className="font-headline font-bold text-white text-sm block">
                 Cancel Confirmed Booking (Pitch Owner)
               </span>
 
               {/* Explicit Reliability Note */}
-              <div className="p-3 rounded-lg bg-black/40 border border-[#00fd93]/30 text-xs space-y-1">
-                <span className="font-mono text-[11px] font-bold text-[#00fd93] uppercase block">
+              <div className="p-3 rounded-lg bg-black/40 border border-success/30 text-xs space-y-1">
+                <span className="font-mono text-[11px] font-bold text-success uppercase block">
                   🛡️ Reliability Protection: Excluded from Reliability
                 </span>
-                <p className="text-[#c4c9ac] text-[11px]">
+                <p className="text-on-surface-variant text-[11px]">
                   Pitch Owner cancellation never penalises either team&apos;s reliability score or standing. Both teams remain in good standing.
                 </p>
               </div>
 
               {cancelValidationError && (
-                <div className="p-2.5 rounded bg-[#ff5449]/20 text-[#ffb4ab] text-xs font-semibold">
+                <div className="p-2.5 rounded bg-alert/20 text-error text-xs font-semibold">
                   {cancelValidationError}
                 </div>
               )}
 
               <div>
                 <label htmlFor="cancel-reason-input" className="block text-xs font-semibold text-white mb-1">
-                  Reason for cancellation <span className="text-[#ff5449]">* (Required)</span>:
+                  Reason for cancellation <span className="text-alert">* (Required)</span>:
                 </label>
                 <textarea
                   id="cancel-reason-input"
@@ -993,7 +987,7 @@ export function BookingDetailModal({
                     setCancelReason(e.target.value);
                     if (cancelValidationError) setCancelValidationError(null);
                   }}
-                  className="w-full bg-[#111412] border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#ff5449]"
+                  className="w-full bg-surface border border-white/10 rounded-lg px-3 py-2 text-sm text-white placeholder-outline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-alert"
                 />
               </div>
 
@@ -1005,7 +999,7 @@ export function BookingDetailModal({
                     setCancelValidationError(null);
                   }}
                   disabled={isProcessing}
-                  className="min-h-[44px] px-4 py-2 rounded-lg border border-white/10 text-xs font-semibold text-[#c4c9ac] hover:text-white"
+                  className="min-h-[44px] px-4 py-2 rounded-lg border border-white/10 text-xs font-semibold text-on-surface-variant hover:text-white"
                 >
                   Keep Booking
                 </button>
@@ -1013,7 +1007,7 @@ export function BookingDetailModal({
                   type="button"
                   onClick={handleCancelSubmit}
                   disabled={isProcessing}
-                  className="min-h-[44px] px-5 py-2 rounded-lg bg-[#ff5449] hover:bg-[#d9382f] text-white text-xs font-headline font-bold uppercase tracking-wider"
+                  className="min-h-[44px] px-5 py-2 rounded-lg bg-alert hover:bg-alert-press text-white text-xs font-headline font-bold uppercase tracking-wider"
                 >
                   {isProcessing ? "Cancelling…" : "Confirm Cancellation"}
                 </button>
@@ -1023,12 +1017,12 @@ export function BookingDetailModal({
         </div>
 
         {/* Modal Actions Footer */}
-        <div className="p-4 border-t border-white/10 bg-[#151916] flex items-center justify-between gap-3">
+        <div className="p-4 border-t border-white/10 bg-surface-panel flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onClose}
             disabled={isProcessing}
-            className="min-h-[44px] px-4 py-2.5 rounded-lg border border-white/10 text-xs font-headline font-semibold text-[#c4c9ac] hover:text-white transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            className="min-h-[44px] px-4 py-2.5 rounded-lg border border-white/10 text-xs font-headline font-semibold text-on-surface-variant hover:text-white transition-all flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
           >
             Close
           </button>
@@ -1041,7 +1035,7 @@ export function BookingDetailModal({
                   type="button"
                   onClick={() => setShowDeclineConfirm(true)}
                   disabled={isProcessing}
-                  className="min-h-[44px] px-4 py-2 rounded-lg border border-[#ff5449]/40 hover:bg-[#ff5449]/10 text-[#ffb4ab] text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
+                  className="min-h-[44px] px-4 py-2 rounded-lg border border-alert/40 hover:bg-alert/10 text-error text-xs font-headline font-bold uppercase tracking-wider transition-all disabled:opacity-50"
                 >
                   Decline
                 </button>
@@ -1051,7 +1045,7 @@ export function BookingDetailModal({
                   type="button"
                   onClick={handleConfirmSubmit}
                   disabled={isProcessing || isDeadlinePassed}
-                  className="min-h-[44px] px-5 py-2 rounded-lg bg-[#c3f400] hover:bg-[#abd600] text-[#161e00] text-xs font-headline font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(195,244,0,0.3)] transition-all disabled:opacity-50"
+                  className="min-h-[44px] px-5 py-2 rounded-lg bg-brand hover:bg-brand-press text-on-brand text-xs font-headline font-bold uppercase tracking-wider shadow-[0_0_15px_rgba(195,244,0,0.3)] transition-all disabled:opacity-50"
                 >
                   {isProcessing ? "Confirming…" : "Confirm Booking"}
                 </button>
@@ -1066,7 +1060,7 @@ export function BookingDetailModal({
                 type="button"
                 onClick={() => setShowCancelConfirm(true)}
                 disabled={isProcessing}
-                className="min-h-[44px] px-4 py-2 rounded-lg border border-[#ff5449]/40 hover:bg-[#ff5449]/10 text-[#ffb4ab] text-xs font-headline font-bold uppercase tracking-wider transition-all"
+                className="min-h-[44px] px-4 py-2 rounded-lg border border-alert/40 hover:bg-alert/10 text-error text-xs font-headline font-bold uppercase tracking-wider transition-all"
               >
                 Cancel Booking
               </button>

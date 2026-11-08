@@ -74,14 +74,14 @@ export function PitchOwnersList() {
 
   if (owners === null) {
     return (
-      <p role="status" className="text-sm text-[#c4c9ac]">
+      <p role="status" className="text-sm text-on-surface-variant">
         Loading Pitch Owners…
       </p>
     );
   }
 
   if (owners.length === 0) {
-    return <p className="text-sm text-[#c4c9ac]">No Pitch Owners yet. Create the first one.</p>;
+    return <p className="text-sm text-on-surface-variant">No Pitch Owners yet. Create the first one.</p>;
   }
 
   return (
@@ -91,7 +91,7 @@ export function PitchOwnersList() {
           {resetError}
         </div>
       )}
-      <ul className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-[#111412]">
+      <ul className="divide-y divide-zinc-800 rounded-2xl border border-zinc-800 bg-surface">
         {owners.map((owner) => {
           const confirming = confirmingId === owner.id;
           return (
@@ -101,8 +101,8 @@ export function PitchOwnersList() {
             >
               <div className="min-w-0">
                 <p className="truncate font-semibold text-white">{owner.displayName}</p>
-                <p className="truncate text-sm text-[#c4c9ac]">{owner.email}</p>
-                <p className="mt-1 text-xs text-[#8e9379]">
+                <p className="truncate text-sm text-on-surface-variant">{owner.email}</p>
+                <p className="mt-1 text-xs text-outline">
                   Created {dateFormat.format(new Date(owner.createdAt))} ·{" "}
                   {owner.mustChangePassword ? (
                     <span className="font-semibold text-amber-400">Must change password</span>
@@ -128,7 +128,7 @@ export function PitchOwnersList() {
                     <button
                       type="button"
                       onClick={() => setConfirmingId(null)}
-                      className="min-h-[44px] rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-[#c4c9ac] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                      className="min-h-[44px] rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-on-surface-variant hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                     >
                       Cancel
                     </button>
@@ -142,7 +142,7 @@ export function PitchOwnersList() {
                     setResetError(null);
                     setConfirmingId(owner.id);
                   }}
-                  className="min-h-[44px] rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-[#c4c9ac] hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                  className="min-h-[44px] rounded-xl border border-zinc-700 px-4 py-2 text-sm font-semibold text-on-surface-variant hover:border-zinc-500 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                 >
                   New temporary password
                 </button>

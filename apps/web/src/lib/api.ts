@@ -1,4 +1,9 @@
-import { createApiClient } from "@footconnect/api-client";
+import { ApiError, createApiClient } from "@footconnect/api-client";
+
+/** The API refused a command because the Booking or match moved on (expired, cancelled, already decided). */
+export function isStateConflict(err: unknown): boolean {
+  return err instanceof ApiError && (err.body as { code?: string } | undefined)?.code === "STATE_CONFLICT";
+}
 
 // Access token lives in memory; the auth context updates it. The refresh token
 // is an httpOnly cookie, so the client is created with withCredentials.

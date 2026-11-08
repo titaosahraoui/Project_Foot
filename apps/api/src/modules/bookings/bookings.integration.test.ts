@@ -26,11 +26,13 @@ describe("bookings schema, migration, and partial unique index (integration)", (
   let opponentAvailId = "";
   let challengeId = "";
 
-  const baseNow = new Date("2026-10-10T10:00:00.000Z");
-  const matchStart = new Date("2026-10-15T18:00:00.000Z");
-  const matchEnd = new Date("2026-10-15T20:00:00.000Z");
-  const bookingStart = new Date("2026-10-15T18:00:00.000Z");
-  const bookingEnd = new Date("2026-10-15T19:30:00.000Z");
+  // Relative to now: the owner response deadline must still be open when the test runs
+  const HOUR = 60 * 60 * 1000;
+  const baseNow = new Date(Math.floor(Date.now() / HOUR) * HOUR);
+  const matchStart = new Date(baseNow.getTime() + 5 * 24 * HOUR + 8 * HOUR);
+  const matchEnd = new Date(matchStart.getTime() + 2 * HOUR);
+  const bookingStart = matchStart;
+  const bookingEnd = new Date(bookingStart.getTime() + 1.5 * HOUR);
 
   beforeAll(async () => {
     // 1. Create users
