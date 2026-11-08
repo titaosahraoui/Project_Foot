@@ -62,7 +62,7 @@ describe("getLoginErrorMessage", () => {
 
   it("identifies rate limiting on 429", () => {
     expect(getLoginErrorMessage({ status: 429 })).toBe(
-      "Too many sign-in attempts. Please try again later.",
+      "Too many attempts. Try again in a minute.",
     );
   });
 

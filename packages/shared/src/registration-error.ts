@@ -1,5 +1,7 @@
 import { getWrongAppMessage } from "./auth";
 
+export const RATE_LIMITED_MESSAGE = "Too many attempts. Try again in a minute.";
+
 export function hasStatus(error: unknown): error is { status: number } {
   return typeof error === "object" && error !== null && "status" in error && typeof (error as { status: unknown }).status === "number";
 }
@@ -36,6 +38,7 @@ export function getRegistrationErrorMessage(
   if (hasStatus(error)) {
     if (error.status === 409)
       return "An account already exists with this email.";
+    if (error.status === 429) return RATE_LIMITED_MESSAGE;
     if (error.status === 400)
       return "Check your name, email, and password, then try again.";
     if (error.status >= 500)
@@ -63,7 +66,7 @@ export function getLoginErrorMessage(
     if (error.status === 400)
       return "Check your email and password, then try again.";
     if (error.status === 429)
-      return "Too many sign-in attempts. Please try again later.";
+      return RATE_LIMITED_MESSAGE;
     if (error.status >= 500)
       return "FootConnect server error. Please try again in a moment.";
   }

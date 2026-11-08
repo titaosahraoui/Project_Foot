@@ -104,6 +104,12 @@ export const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+
+  // Sign-in / register / refresh rate limits (sliding window).
+  AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
+  AUTH_RATE_LIMIT_PER_EMAIL: z.coerce.number().int().positive().default(10),
+  AUTH_RATE_LIMIT_PER_IP: z.coerce.number().int().positive().default(30),
+  RATE_LIMIT_KEY_PREFIX: z.string().min(1).default("rl:auth"),
 }).superRefine((e, ctx) => {
   if (e.NODE_ENV !== "production") return;
   // Defaults apply when the variable is missing, so equality with the default covers both cases.

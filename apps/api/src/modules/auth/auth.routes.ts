@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
+import { authRateLimit } from "../../middleware/rate-limit";
 import { requireAccessToken } from "../../middleware/require-auth";
 import {
   changePasswordHandler,
@@ -11,9 +12,9 @@ import {
 
 export const authRouter: Router = Router();
 
-authRouter.post("/register", asyncHandler(registerHandler));
-authRouter.post("/login", asyncHandler(loginHandler));
-authRouter.post("/refresh", asyncHandler(refreshHandler));
+authRouter.post("/register", authRateLimit, asyncHandler(registerHandler));
+authRouter.post("/login", authRateLimit, asyncHandler(loginHandler));
+authRouter.post("/refresh", authRateLimit, asyncHandler(refreshHandler));
 authRouter.post("/logout", asyncHandler(logoutHandler));
 // Open while a password change is required: changing it is the way out.
 authRouter.post(

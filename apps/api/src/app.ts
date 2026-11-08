@@ -22,6 +22,8 @@ import { ratingsRouter } from "./modules/ratings/ratings.routes";
 
 export function createApp(): Express {
   const app = express();
+  // Trust the first proxy hop so req.ip is the real client (rate limits are per IP).
+  app.set("trust proxy", 1);
 
   app.use(helmet());
   const allowedOrigins = env.CORS_ORIGIN.split(",").map((o) => o.trim());

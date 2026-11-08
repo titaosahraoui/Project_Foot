@@ -285,3 +285,23 @@ describe("auth flow (integration)", () => {
     ).resolves.toBeNull();
   });
 });
+
+describe("auth rate limiting (integration)", () => {
+  it("limits one email to 10 attempts a minute without blocking another email", async () => {
+    const ip = `203.0.113.${Math.floor(Math.random() * 250) + 1}`;
+    const attempt = (e: string) =>
+      request(app)
+        .post("/api/v1/auth/login")
+        .set("X-Forwarded-For", ip)
+        .send({ email: e, password: "wrong-password", surface: "mobile" });
+    const limited = uniqueEmail("limited");
+
+    for (let i = 0; i < 10; i++) expect((await attempt(limited)).status).toBe(401);
+    const over = await attempt(limited);
+    expect(over.status).toBe(429);
+    expect(over.body.code).toBe("RATE_LIMITED");
+    expect(over.headers["retry-after"]).toBe("60");
+
+    expect((await attempt(uniqueEmail("other"))).status).toBe(401);
+  });
+});
