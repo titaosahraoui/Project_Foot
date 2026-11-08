@@ -88,8 +88,6 @@ describe("createBooking (integration - M08-T04)", () => {
         lat: 36.7538,
         lng: 3.0588,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         amenities: ["LIGHTING", "SHOWERS", "PARKING"],
       },
@@ -701,8 +699,7 @@ describe("createBooking (integration - M08-T04)", () => {
       const otherPitch = await prisma.pitch.create({
         data: {
           ownerId: pitchOwnerId, name: `Other ${runId}`, address: "x", city: "Algiers",
-          lat: 36.7538, lng: 3.0588, surface: "ARTIFICIAL_TURF", size: "FIVE_A_SIDE",
-          priceAmountMinor: 1, currency: "DZD", amenities: [],
+          lat: 36.7538, lng: 3.0588, surface: "ARTIFICIAL_TURF",
         },
       });
       const foreign = await prisma.gameOption.create({

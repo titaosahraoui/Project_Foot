@@ -100,8 +100,6 @@ describe("owner outcome reporting (integration - M10-T03)", () => {
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 300000,
         currency: "DZD",
         isActive: true,
       },

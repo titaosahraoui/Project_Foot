@@ -189,8 +189,6 @@ describe("booking outcomes & reliability migration and schema (integration - M10
         lat: 36.7,
         lng: 3.1,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
       },
     });
 

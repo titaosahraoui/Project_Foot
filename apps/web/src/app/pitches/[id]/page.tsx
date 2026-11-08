@@ -87,7 +87,7 @@ export default function PitchDetailPage({
 
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-1">
             📍 {pitch.address}, {pitch.city} · {pitch.fromPrice ? `from ${formatMoney(pitch.fromPrice)}` : "No Game Options"} ·{" "}
-            {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? pitch.supportedFormats.map(f => f.replace("_", " ")).join(", ") : pitch.format.replace("_", " ")} ({pitch.surface.replace("_", " ")})
+            {pitch.supportedFormats && pitch.supportedFormats.length > 0 ? pitch.supportedFormats.map(f => f.replace("_", " ")).join(", ") : "No Game Options"} ({pitch.surface.replace("_", " ")})
           </p>
         </div>
 
@@ -239,7 +239,7 @@ export default function PitchDetailPage({
                 <span className="font-semibold text-zinc-800 dark:text-zinc-200">
                   {pitch.supportedFormats && pitch.supportedFormats.length > 0
                     ? pitch.supportedFormats.map((f) => f.replace("_", " ")).join(", ")
-                    : pitch.format.replace("_", " ")}
+                    : "No Game Options"}
                 </span>
               </div>
 

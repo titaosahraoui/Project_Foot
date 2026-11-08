@@ -326,8 +326,6 @@ describe("admin match result disputes (integration - M11-T06)", { timeout: 12000
         ownerId: pitchOwnerId,
         name: `M11-T06 Pitch ${runId}`,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         city: "Algiers",
         address: "123 Stadium Road",

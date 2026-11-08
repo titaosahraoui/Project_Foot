@@ -387,8 +387,6 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
           lat: 36.7525,
           lng: 3.042,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           availabilityRules: {
@@ -411,8 +409,6 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
           lat: 36.753,
           lng: 3.045,
           surface: "ARTIFICIAL_TURF",
-          size: "FIVE_A_SIDE",
-          priceAmountMinor: 400000,
           currency: "DZD",
           isActive: true,
           availabilityRules: {
@@ -435,8 +431,6 @@ describe("Core MVP Risk Matrix: Concurrency, Idempotency & Authorization (M14-T0
           lat: 36.7525,
           lng: 3.042,
           surface: "ARTIFICIAL_TURF",
-          size: "SEVEN_A_SIDE",
-          priceAmountMinor: 500000,
           currency: "DZD",
           isActive: true,
           availabilityRules: {

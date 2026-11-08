@@ -29,7 +29,8 @@ export default function NewPitchPage() {
   const [lng, setLng] = useState("3.0588");
   const [surface, setSurface] = useState<PitchSurface>("ARTIFICIAL_TURF");
   const [format, setFormat] = useState<MatchFormat>("SEVEN_A_SIDE");
-  const [hourlyRateDzd, setHourlyRateDzd] = useState("4000");
+  const [durationMinutes, setDurationMinutes] = useState(60);
+  const [priceDzd, setPriceDzd] = useState("4000");
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>([
     "SHOWERS",
     "LIGHTING",
@@ -48,7 +49,7 @@ export default function NewPitchPage() {
     setLoading(true);
 
     try {
-      const majorDzd = parseFloat(hourlyRateDzd) || 0;
+      const majorDzd = parseFloat(priceDzd) || 0;
       const pitch = await api.createPitch({
         name,
         description: description || undefined,
@@ -57,11 +58,13 @@ export default function NewPitchPage() {
         lat: parseFloat(lat),
         lng: parseFloat(lng),
         surface,
-        format,
-        hourlyRate: {
-          amountMinor: Math.round(majorDzd * 100),
-          currency: "DZD",
-        },
+        gameOptions: [
+          {
+            format,
+            durationMinutes,
+            price: { amountMinor: Math.round(majorDzd * 100), currency: "DZD" },
+          },
+        ],
         amenities: selectedAmenities,
         photos: [],
       });
@@ -217,7 +220,7 @@ export default function NewPitchPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label htmlFor="pitch-surface-select" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
                 Surface *
@@ -238,7 +241,7 @@ export default function NewPitchPage() {
 
             <div>
               <label htmlFor="pitch-format-select" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Format *
+                First Game Option: Format *
               </label>
               <select
                 id="pitch-format-select"
@@ -254,19 +257,38 @@ export default function NewPitchPage() {
             </div>
 
             <div>
+              <label htmlFor="pitch-duration-select" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
+                Duration *
+              </label>
+              <select
+                id="pitch-duration-select"
+                name="durationMinutes"
+                value={durationMinutes}
+                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              >
+                {[30, 60, 90, 120, 150, 180].map((m) => (
+                  <option key={m} value={m}>
+                    {m} min
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
               <label htmlFor="pitch-rate-input" className="block text-xs font-semibold text-zinc-700 dark:text-zinc-300 mb-1">
-                Game Option Price (60 min, DZD) *
+                Price (DZD) *
               </label>
               <input
                 id="pitch-rate-input"
-                name="hourlyRateDzd"
+                name="priceDzd"
                 type="number"
                 min="0"
                 step="100"
                 required
                 placeholder="4000."
-                value={hourlyRateDzd}
-                onChange={(e) => setHourlyRateDzd(e.target.value)}
+                value={priceDzd}
+                onChange={(e) => setPriceDzd(e.target.value)}
                 className="min-h-[44px] w-full rounded-xl border border-zinc-300 dark:border-zinc-700 bg-transparent px-4 py-2.5 text-sm text-zinc-900 dark:text-zinc-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               />
             </div>

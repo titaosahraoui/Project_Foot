@@ -24,7 +24,6 @@ pitchesRouter.get(
   "/:id/available-slots",
   asyncHandler(c.getAvailableSlotsHandler),
 );
-pitchesRouter.get("/:id/slots", asyncHandler(c.getPitchSlotsHandler));
 
 // Protected routes (pitch owners)
 pitchesRouter.post(
@@ -56,12 +55,6 @@ pitchesRouter.delete(
   requireAuth,
   requireRole("PITCH_OWNER", "ADMIN"),
   asyncHandler(c.cancelPitchBlockHandler),
-);
-pitchesRouter.post(
-  "/:id/slots",
-  requireAuth,
-  requireRole("PITCH_OWNER", "ADMIN"),
-  asyncHandler(c.createPitchSlotsHandler),
 );
 
 // Game Options: Pitch Owner only (admins are not owners), and only for their own Pitch (checked in the service).

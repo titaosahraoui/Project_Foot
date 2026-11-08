@@ -133,7 +133,7 @@ export function toMatchSummary(m: MatchWithDetail): MatchSummary {
       address: m.booking.pitch.address,
       city: m.booking.pitch.city,
       surface: m.booking.pitch.surface,
-      format: m.booking.pitch.size,
+      format: m.booking.format ?? m.format,
     },
     homeCaptain: {
       id: m.homeCaptain.id,

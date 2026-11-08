@@ -90,8 +90,10 @@ export function FacilityOverviewBanner({
             {pitch.name}
           </h2>
           <p className="text-xs text-[#c4c9ac] mt-1">
-            📍 {pitch.address}, {pitch.city} • Surface: {pitch.surface.replace(/_/g, " ")} • Size:{" "}
-            {pitch.size.replace(/_/g, " ")}
+            📍 {pitch.address}, {pitch.city} • Surface: {pitch.surface.replace(/_/g, " ")} • Formats:{" "}
+            {pitch.supportedFormats.length > 0
+              ? pitch.supportedFormats.map((f) => f.replace(/_/g, " ")).join(", ")
+              : "none yet"}
           </p>
         </div>
 

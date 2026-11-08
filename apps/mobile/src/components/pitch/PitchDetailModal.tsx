@@ -32,12 +32,6 @@ export interface PitchDetailModalProps {
   userLng?: number | null;
 }
 
-const DURATION_OPTIONS = [
-  { label: "60 min", value: 60 },
-  { label: "90 min", value: 90 },
-  { label: "120 min", value: 120 },
-] as const;
-
 export function PitchDetailModal({
   pitch,
   visible,
@@ -47,12 +41,21 @@ export function PitchDetailModal({
 }: PitchDetailModalProps) {
   const upcomingDays = useMemo(() => getUpcomingDays(7), []);
   const [selectedDay, setSelectedDay] = useState<DayOption>(upcomingDays[0]!);
-  const [durationMinutes, setDurationMinutes] = useState<number>(60);
+  const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
 
   // Compute UTC query boundaries for the selected Algiers calendar day
   const queryBoundaries = useMemo(() => {
     return getAlgiersDayBoundariesUtc(selectedDay.date);
   }, [selectedDay]);
+
+  const { data: pitchDetail } = useQuery({
+    queryKey: ["pitch-detail", pitch?.id],
+    queryFn: () => (pitch ? api.getPitch(pitch.id) : null),
+    enabled: !!pitch && visible,
+  });
+
+  const gameOptions = pitchDetail?.gameOptions ?? [];
+  const gameOptionId = selectedOptionId ?? gameOptions[0]?.id;
 
   // Query exact inventory
   const {
@@ -66,23 +69,17 @@ export function PitchDetailModal({
       "pitch-available-slots",
       pitch?.id,
       selectedDay.dateKey,
-      durationMinutes,
+      gameOptionId,
     ],
     queryFn: () => {
       if (!pitch) return Promise.resolve([]);
       return api.getAvailableSlots(pitch.id, {
         from: queryBoundaries.from,
         to: queryBoundaries.to,
-        durationMinutes,
+        gameOptionId: gameOptionId!,
       });
     },
-    enabled: !!pitch && visible,
-  });
-
-  const { data: pitchDetail } = useQuery({
-    queryKey: ["pitch-detail", pitch?.id],
-    queryFn: () => (pitch ? api.getPitch(pitch.id) : null),
-    enabled: !!pitch && visible,
+    enabled: !!pitch && visible && !!gameOptionId,
   });
 
   if (!pitch) return null;
@@ -97,7 +94,7 @@ export function PitchDetailModal({
     ? calculateDistanceKm(userLat, userLng, pitch.lat, pitch.lng)
     : null;
 
-  const formatLabel = formatPitchFormat(pitch.format);
+  const formatLabel = pitch.supportedFormats.map(formatPitchFormat).join(", ") || "No Game Options";
   const surfaceLabel = formatPitchSurface(pitch.surface);
   const priceDisplay = pitch.fromPrice
     ? `from ${formatPitchPrice(pitch.fromPrice)}`
@@ -221,15 +218,15 @@ export function PitchDetailModal({
             {/* Duration Selector */}
             <View style={styles.durationRow}>
               <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                MATCH DURATION:
+                GAME OPTION:
               </Text>
               <View style={styles.durationOptions}>
-                {DURATION_OPTIONS.map((opt) => {
-                  const isActive = opt.value === durationMinutes;
+                {gameOptions.map((opt) => {
+                  const isActive = opt.id === gameOptionId;
                   return (
                     <TouchableOpacity
-                      key={opt.value}
-                      onPress={() => setDurationMinutes(opt.value)}
+                      key={opt.id}
+                      onPress={() => setSelectedOptionId(opt.id)}
                       style={[
                         styles.durationChip,
                         isActive && styles.durationChipActive,
@@ -246,7 +243,7 @@ export function PitchDetailModal({
                         style={{ fontWeight: isActive ? "700" : "500" }}
                         allowFontScaling={true}
                       >
-                        {opt.label}
+                        {formatPitchFormat(opt.format)} · {opt.durationMinutes} min
                       </Text>
                     </TouchableOpacity>
                   );

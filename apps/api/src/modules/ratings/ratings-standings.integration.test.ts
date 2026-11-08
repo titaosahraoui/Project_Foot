@@ -92,8 +92,6 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
         lat: 36.75,
         lng: 3.05,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 450000,
         currency: "DZD",
         isActive: true,
       },

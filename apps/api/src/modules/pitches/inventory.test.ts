@@ -3,7 +3,7 @@ import type { Money, PitchAvailabilityRule, PitchBlock } from "@footconnect/shar
 import { computeAvailableSlots } from "./inventory";
 
 describe("inventory engine (M05-T03)", () => {
-  const hourlyRate: Money = { amountMinor: 400000, currency: "DZD" }; // 4,000 DZD/hr
+  const fixedPrice: Money = { amountMinor: 400000, currency: "DZD" }; // fixed Game Option price
 
   const sampleRules: PitchAvailabilityRule[] = [
     {
@@ -53,7 +53,7 @@ describe("inventory engine (M05-T03)", () => {
     const to = new Date("2026-08-21T23:59:59.999Z");
 
     const slots = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks: [],
       from,
@@ -88,7 +88,7 @@ describe("inventory engine (M05-T03)", () => {
     const to = new Date("2026-08-23T23:59:59.999Z");
 
     const slots = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks: [],
       from,
@@ -107,13 +107,13 @@ describe("inventory engine (M05-T03)", () => {
     expect(slots[9]?.endAt).toBe("2026-08-23T12:00:00.000Z");
   });
 
-  it("calculates proportional price for 90-minute and 30-minute durations", () => {
+  it("gives every Slot the fixed Game Option price whatever the duration", () => {
     const from = new Date("2026-08-21T00:00:00.000Z");
     const to = new Date("2026-08-21T23:59:59.999Z");
 
     // 90 minutes in a 3-hour (180 min) window yields 4 slots on 30-min grid
     const slots90 = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks: [],
       from,
@@ -122,8 +122,7 @@ describe("inventory engine (M05-T03)", () => {
     });
 
     expect(slots90).toHaveLength(4);
-    // 400000 * 90 / 60 = 600000 (6,000 DZD)
-    expect(slots90[0]?.price).toEqual({ amountMinor: 600000, currency: "DZD" });
+    expect(slots90[0]?.price).toEqual(fixedPrice);
     expect(slots90[0]?.startAt).toBe("2026-08-21T08:00:00.000Z");
     expect(slots90[0]?.endAt).toBe("2026-08-21T09:30:00.000Z");
     expect(slots90[1]?.startAt).toBe("2026-08-21T08:30:00.000Z");
@@ -132,7 +131,7 @@ describe("inventory engine (M05-T03)", () => {
 
     // 30 minutes in a 3-hour window yields 6 slots
     const slots30 = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks: [],
       from,
@@ -141,7 +140,7 @@ describe("inventory engine (M05-T03)", () => {
     });
     expect(slots30).toHaveLength(6);
     // 400000 * 30 / 60 = 200000 (2,000 DZD)
-    expect(slots30[0]?.price).toEqual({ amountMinor: 200000, currency: "DZD" });
+    expect(slots30[0]?.price).toEqual(fixedPrice);
   });
 
   it("subtracts active pitch blocks and preserves non-overlapping slots", () => {
@@ -163,7 +162,7 @@ describe("inventory engine (M05-T03)", () => {
     ];
 
     const slots = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks,
       from,
@@ -197,7 +196,7 @@ describe("inventory engine (M05-T03)", () => {
     ];
 
     const slots = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks,
       from,
@@ -221,7 +220,7 @@ describe("inventory engine (M05-T03)", () => {
     ];
 
     const slots = computeAvailableSlots({
-      hourlyRate,
+      fixedPrice,
       rules: sampleRules,
       blocks: [],
       from,
@@ -240,7 +239,7 @@ describe("inventory engine (M05-T03)", () => {
 
     expect(() =>
       computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: sampleRules,
         blocks: [],
         from,
@@ -253,7 +252,7 @@ describe("inventory engine (M05-T03)", () => {
     const farTo = new Date("2026-09-25T10:00:00.000Z");
     expect(() =>
       computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: sampleRules,
         blocks: [],
         from,
@@ -265,7 +264,7 @@ describe("inventory engine (M05-T03)", () => {
     // Duration outside 30..180
     expect(() =>
       computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: sampleRules,
         blocks: [],
         from,
@@ -296,7 +295,7 @@ describe("inventory engine (M05-T03)", () => {
       const winterTo = new Date("2026-01-16T23:59:59.999Z");
 
       const winterSlots = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: [winterFridayRule],
         blocks: [],
         from: winterFrom,
@@ -323,7 +322,7 @@ describe("inventory engine (M05-T03)", () => {
       const summerTo = new Date("2026-07-17T23:59:59.999Z");
 
       const summerSlots = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: [summerFridayRule],
         blocks: [],
         from: summerFrom,
@@ -347,7 +346,7 @@ describe("inventory engine (M05-T03)", () => {
       // Exactly 31 days is allowed
       expect(() =>
         computeAvailableSlots({
-          hourlyRate,
+          fixedPrice,
           rules: sampleRules,
           blocks: [],
           from,
@@ -360,7 +359,7 @@ describe("inventory engine (M05-T03)", () => {
       const over31Days = new Date(exactly31DaysLater.getTime() + 1);
       expect(() =>
         computeAvailableSlots({
-          hourlyRate,
+          fixedPrice,
           rules: sampleRules,
           blocks: [],
           from,
@@ -407,7 +406,7 @@ describe("inventory engine (M05-T03)", () => {
       const to = new Date("2026-08-21T23:59:59.999Z");
 
       const slots = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: overlappingRules,
         blocks: [],
         from,
@@ -464,7 +463,7 @@ describe("inventory engine (M05-T03)", () => {
       const to = new Date("2026-08-21T23:59:59.999Z");
 
       const slots = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: adjacentRules,
         blocks: [],
         from,
@@ -510,7 +509,7 @@ describe("inventory engine (M05-T03)", () => {
       };
 
       const slots = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: sampleRules,
         blocks: [activePartialBlock, inactiveBlock],
         from,
@@ -523,13 +522,12 @@ describe("inventory engine (M05-T03)", () => {
       expect(slots[1]?.startAt).toBe("2026-08-21T10:00:00.000Z");
     });
 
-    it("accurately serializes DZD prices across all standard match durations", () => {
+    it("serializes the fixed DZD price across all standard match durations", () => {
       const from = new Date("2026-08-21T00:00:00.000Z");
       const to = new Date("2026-08-21T23:59:59.999Z");
 
-      // Test 120-minute match: 400,000 * 120 / 60 = 800,000 minor units (8,000 DZD)
       const slots120 = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: sampleRules,
         blocks: [],
         from,
@@ -537,14 +535,10 @@ describe("inventory engine (M05-T03)", () => {
         durationMinutes: 120,
       });
       expect(slots120.length).toBeGreaterThan(0);
-      expect(slots120[0]?.price).toEqual({
-        amountMinor: 800000,
-        currency: "DZD",
-      });
+      expect(slots120[0]?.price).toEqual(fixedPrice);
 
-      // Test 180-minute match: 400,000 * 180 / 60 = 1,200,000 minor units (12,000 DZD)
       const slots180 = computeAvailableSlots({
-        hourlyRate,
+        fixedPrice,
         rules: sampleRules,
         blocks: [],
         from,
@@ -552,10 +546,7 @@ describe("inventory engine (M05-T03)", () => {
         durationMinutes: 180,
       });
       expect(slots180.length).toBe(1);
-      expect(slots180[0]?.price).toEqual({
-        amountMinor: 1200000,
-        currency: "DZD",
-      });
+      expect(slots180[0]?.price).toEqual(fixedPrice);
     });
   });
 

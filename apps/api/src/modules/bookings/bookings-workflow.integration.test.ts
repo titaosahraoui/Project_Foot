@@ -101,8 +101,6 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
         lat: 36.7538,
         lng: 3.0588,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 300000, // 3,000 DZD/h -> 90 min = 450,000 minor DZD
         currency: "DZD",
         amenities: ["LIGHTING", "CHANGING_ROOMS"],
       },
@@ -529,8 +527,10 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
       expect(detail.pitch.address).toBe("123 Rue de la Liberté");
       expect(detail.pitch.city).toBe("Algiers");
       expect(detail.pitch.surface).toBe("ARTIFICIAL_TURF");
-      expect(detail.pitch.size).toBe("FIVE_A_SIDE");
-      expect(detail.pitch.priceAmountMinor).toBe(300000);
+      expect(detail.pitch).not.toHaveProperty("size");
+      expect(detail.format).toBe("FIVE_A_SIDE");
+      expect(detail.durationMinutes).toBe(90);
+      expect(detail.priceAmountMinor).toBe(450000);
       expect(detail.pitch.currency).toBe("DZD");
 
       // Teams

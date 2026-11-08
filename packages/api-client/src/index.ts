@@ -431,7 +431,6 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       if (query?.city) params.set("city", query.city);
       if (query?.surface) params.set("surface", query.surface);
       if (query?.format) params.set("format", query.format);
-      if (query?.size) params.set("size", query.size);
       if (query?.maxPriceMinor !== undefined)
         params.set("maxPriceMinor", String(query.maxPriceMinor));
       if (query?.maxPrice !== undefined) params.set("maxPrice", String(query.maxPrice));
@@ -473,9 +472,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       const params = new URLSearchParams();
       params.set("from", query.from);
       params.set("to", query.to);
-      if (query.durationMinutes !== undefined) {
-        params.set("durationMinutes", String(query.durationMinutes));
-      }
+      params.set("gameOptionId", query.gameOptionId);
       return request<AvailableSlot[]>(
         `/api/v1/pitches/${pitchId}/available-slots?${params.toString()}`,
       );

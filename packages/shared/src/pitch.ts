@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { createGameOptionSchema, gameOptionSchema } from "./dtos/pitches/game-option.dto";
 import {
   matchFormatSchema,
-  type MatchFormat,
   moneySchema,
   type Money,
 } from "./domain";
@@ -13,12 +13,6 @@ export const pitchSurfaceSchema = z.enum([
   "CONCRETE",
 ]);
 export type PitchSurface = z.infer<typeof pitchSurfaceSchema>;
-
-/**
- * Deprecated alias of matchFormatSchema during the migration so pitch and match formats cannot diverge.
- */
-export const pitchSizeSchema = matchFormatSchema;
-export type PitchSize = MatchFormat;
 
 export function timeStringToMinutes(time: string): number {
   const parts = time.split(":");
@@ -87,6 +81,10 @@ export const setPitchAvailabilityRuleItemSchema = z
   })
   .refine((data) => data.startMinute !== undefined && data.endMinute !== undefined, {
     message: "startMinute/startTime and endMinute/endTime are required",
+  })
+  .refine((data) => data.startMinute % 30 === 0 && data.endMinute % 30 === 0, {
+    message: "Operating Hours must start and end on the half-hour",
+    path: ["startMinute"],
   })
   .refine((data) => data.endMinute > data.startMinute, {
     message: "endMinute must be greater than startMinute",
@@ -158,8 +156,7 @@ export const availableSlotQuerySchema = z
   .object({
     from: z.string().datetime({ offset: true }).or(z.string()),
     to: z.string().datetime({ offset: true }).or(z.string()),
-    gameOptionId: z.string().uuid().optional(),
-    durationMinutes: z.coerce.number().int().min(30).max(180).default(60),
+    gameOptionId: z.string().uuid(),
     now: z.string().datetime({ offset: true }).or(z.string()).optional(),
   })
   .refine(
@@ -194,27 +191,6 @@ export const availableSlotSchema = z.object({
 });
 export type AvailableSlot = z.infer<typeof availableSlotSchema>;
 
-/**
- * Deprecated PitchSlot schema kept for backwards compatibility until M05-T06.
- */
-export const pitchSlotSchema = z.object({
-  id: z.string().uuid(),
-  pitchId: z.string().uuid(),
-  dayOfWeek: z.number().int().min(0).max(6),
-  startTime: z.string().regex(/^([01]\d|2[0-3]|24):[0-5]\d$/),
-  endTime: z.string().regex(/^([01]\d|2[0-3]|24):[0-5]\d$/),
-  isBookable: z.boolean(),
-});
-export type PitchSlot = z.infer<typeof pitchSlotSchema>;
-
-export const createPitchSlotSchema = z.object({
-  dayOfWeek: z.number().int().min(0).max(6),
-  startTime: z.string().regex(/^([01]\d|2[0-3]|24):[0-5]\d$/),
-  endTime: z.string().regex(/^([01]\d|2[0-3]|24):[0-5]\d$/),
-  isBookable: z.boolean().optional().default(true),
-});
-export type CreatePitchSlotInput = z.infer<typeof createPitchSlotSchema>;
-
 export const createPitchSchema = z
   .object({
     name: z.string().min(2).max(100),
@@ -224,17 +200,11 @@ export const createPitchSchema = z
     lat: z.number().min(-90).max(90),
     lng: z.number().min(-180).max(180),
     surface: pitchSurfaceSchema,
-    format: matchFormatSchema.optional(),
-    size: pitchSizeSchema.optional(), // deprecated alias
-    hourlyRate: moneySchema,
+    gameOptions: z.array(createGameOptionSchema).min(1, "A Pitch needs at least one Game Option"),
     amenities: z.array(z.string()).optional().default([]),
     photos: z.array(z.string().url()).optional().default([]),
     bufferMinutes: bufferMinutesSchema.optional().default(0),
     leadTimeHours: leadTimeHoursSchema.optional().default(2),
-  })
-  .refine((data) => data.format !== undefined || data.size !== undefined, {
-    message: "Either format or size must be provided",
-    path: ["format"],
   });
 export type CreatePitchInput = z.input<typeof createPitchSchema>;
 export type CreatePitchPayload = z.output<typeof createPitchSchema>;
@@ -247,9 +217,6 @@ export const updatePitchSchema = z.object({
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
   surface: pitchSurfaceSchema.optional(),
-  format: matchFormatSchema.optional(),
-  size: pitchSizeSchema.optional(),
-  hourlyRate: moneySchema.optional(),
   amenities: z.array(z.string()).optional(),
   photos: z.array(z.string().url()).optional(),
   bufferMinutes: bufferMinutesSchema.optional(),
@@ -258,7 +225,6 @@ export const updatePitchSchema = z.object({
 });
 export type UpdatePitchInput = z.infer<typeof updatePitchSchema>;
 
-import { gameOptionSchema } from "./dtos/pitches/game-option.dto";
 export * from "./dtos/pitches/game-option.dto";
 
 export const pitchSchema = z.object({
@@ -271,9 +237,6 @@ export const pitchSchema = z.object({
   lat: z.number(),
   lng: z.number(),
   surface: pitchSurfaceSchema,
-  format: matchFormatSchema,
-  size: pitchSizeSchema, // deprecated alias
-  hourlyRate: moneySchema,
   amenities: z.array(z.string()),
   photos: z.array(z.string()),
   bufferMinutes: bufferMinutesSchema.default(0),
@@ -289,7 +252,6 @@ export type Pitch = z.infer<typeof pitchSchema>;
 
 export const pitchDetailSchema = pitchSchema.extend({
   availabilityRules: z.array(pitchAvailabilityRuleSchema),
-  slots: z.array(pitchSlotSchema).default([]), // deprecated alias
   blocks: z.array(pitchBlockSchema).optional(),
   gameOptions: z.array(gameOptionSchema).default([]),
 });
@@ -299,7 +261,6 @@ export const pitchQuerySchema = z.object({
   city: z.string().optional(),
   surface: pitchSurfaceSchema.optional(),
   format: matchFormatSchema.optional(),
-  size: pitchSizeSchema.optional(),
   maxPriceMinor: z.coerce.number().int().nonnegative().optional(),
   maxPrice: z.coerce.number().int().nonnegative().optional(), // alias/back-compat for minor units
   lat: z.coerce.number().optional(),
@@ -314,8 +275,8 @@ export type PitchQuery = z.input<typeof pitchQuerySchema>;
  * e.g. amountMinor: 400000 -> "4,000 DZD", amountMinor: 8000 -> "80 DZD".
  * Never uses '$'.
  */
-export function formatPitchPrice(hourlyRate: Money): string {
-  const major = hourlyRate.amountMinor / 100;
+export function formatPitchPrice(price: Money): string {
+  const major = price.amountMinor / 100;
   const formatted = new Intl.NumberFormat("en-US", {
     maximumFractionDigits: 2,
   }).format(major);

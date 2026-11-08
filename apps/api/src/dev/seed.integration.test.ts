@@ -162,7 +162,6 @@ describe("deterministic Algiers pilot seed (M14-T01 integration)", () => {
     });
     expect(pitches.length).toBeGreaterThanOrEqual(8);
     for (const p of pitches) {
-      expect(p.priceAmountMinor).toBeGreaterThan(0);
       expect(p.currency).toBe("DZD");
       expect(p.availabilityRules.length).toBeGreaterThanOrEqual(7);
     }

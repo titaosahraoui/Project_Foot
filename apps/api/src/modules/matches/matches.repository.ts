@@ -56,6 +56,7 @@ export const matchDetailInclude = {
   },
   booking: {
     select: {
+      format: true,
       priceAmountMinor: true,
       currency: true,
       paymentStatus: true,
@@ -67,7 +68,6 @@ export const matchDetailInclude = {
           address: true,
           city: true,
           surface: true,
-          size: true,
         },
       },
     },

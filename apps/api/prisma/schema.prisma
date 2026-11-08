@@ -108,12 +108,6 @@ enum PitchSurface {
   CONCRETE
 }
 
-enum PitchSize {
-  FIVE_A_SIDE
-  SEVEN_A_SIDE
-  ELEVEN_A_SIDE
-}
-
 model Pitch {
   id               String       @id @default(uuid())
   ownerId          String
@@ -125,8 +119,6 @@ model Pitch {
   lat              Float
   lng              Float
   surface          PitchSurface
-  size             PitchSize
-  priceAmountMinor Int
   currency         String       @default("DZD")
   amenities        String[]     @default([])
   photos           String[]     @default([])

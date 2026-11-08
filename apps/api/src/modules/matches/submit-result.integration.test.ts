@@ -150,8 +150,6 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
         name: `Camp Nou ${runId}`,
         ownerId: pitchOwnerId,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         address: "123 Stadium Road",
         city: "Algiers",

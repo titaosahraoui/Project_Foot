@@ -47,8 +47,7 @@ describe("creating a Pitch from the dashboard form (create-pitch report)", () =>
     expect(res.body).toMatchObject({
       name: "Arena Hub",
       ownerId: owner.user.id,
-      format: "SEVEN_A_SIDE",
-      hourlyRate: { amountMinor: 400000, currency: "DZD" },
+      gameOptions: [{ format: "SEVEN_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } }],
     });
   });
 });

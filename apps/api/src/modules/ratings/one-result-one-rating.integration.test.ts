@@ -91,8 +91,6 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
         city: "Algiers",
         address: "123 Hydra Boulevard, Algiers",
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 400000,
         currency: "DZD",
         lat: 36.7525,
         lng: 3.042,

@@ -249,8 +249,6 @@ describe("matches lineups API (integration - M09-T03)", () => {
         name: `Arena Algiers ${runId}`,
         ownerId: pitchOwnerId,
         surface: "ARTIFICIAL_TURF",
-        size: "FIVE_A_SIDE",
-        priceAmountMinor: 450000,
         currency: "DZD",
         address: "Baraki District, Algiers",
         city: "Algiers",
