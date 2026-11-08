@@ -7,11 +7,16 @@ import { useQuery } from "@tanstack/react-query";
 import type { ViewerActionQueueResponse } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
+import {
+  canAccessAdmin,
+  getOwnerNavItems,
+  getAdminNavItems,
+} from "./owner-navigation-items";
 
 export function OwnerNavigation() {
   const pathname = usePathname();
   const { user } = useAuth();
-  const isAdmin = user?.roles?.includes("ADMIN") ?? false;
+  const isAdmin = canAccessAdmin(user?.roles);
 
   const { data: actionQueue } = useQuery<ViewerActionQueueResponse>({
     queryKey: ["viewer-action-queue"],
@@ -25,33 +30,19 @@ export function OwnerNavigation() {
     actionQueue?.items?.filter((i) => i.type === "OWNER_CONFIRMATION").length ??
     0;
 
-  const navItems = [
-    {
-      label: "TODAY",
-      href: "/",
-      icon: "⚡",
-      active: pathname === "/",
-    },
-    {
-      label: "REQUESTS",
-      href: "/requests",
-      icon: "📋",
-      active: pathname.startsWith("/requests"),
-      badge: pendingRequestsCount,
-    },
-    {
-      label: "SCHEDULE",
-      href: "/schedule",
-      icon: "📅",
-      active: pathname.startsWith("/schedule"),
-    },
-    {
-      label: "PITCHES",
-      href: "/pitches",
-      icon: "🏟️",
-      active: pathname.startsWith("/pitches"),
-    },
-  ];
+  const navItems = getOwnerNavItems().map((item) => ({
+    ...item,
+    active: item.href === "/" ? pathname === "/" : pathname.startsWith(item.href),
+    badge: item.href === "/requests" ? pendingRequestsCount : undefined,
+  }));
+
+  const adminNavItems = getAdminNavItems(user?.roles).map((item) => ({
+    ...item,
+    active:
+      item.href === "/admin/disputes"
+        ? pathname.startsWith("/admin/disputes") || pathname.startsWith("/admin/match-disputes")
+        : pathname.startsWith(item.href),
+  }));
 
   return (
     <>
@@ -66,7 +57,7 @@ export function OwnerNavigation() {
           </div>
           <div>
             <h1 className="font-headline text-xl font-bold tracking-tight text-[#c3f400] leading-none m-0">
-              ARENA HUB
+              PITCH OWNER HUB
             </h1>
             <p className="font-mono text-[10px] text-[#c4c9ac] tracking-wider uppercase m-0 mt-0.5">
               Pitch Operations
@@ -101,33 +92,25 @@ export function OwnerNavigation() {
           ))}
 
           {/* Admin Section (Only for ADMIN role) */}
-          {isAdmin && (
+          {isAdmin && adminNavItems.length > 0 && (
             <div className="mt-4 pt-4 border-t border-white/10 flex flex-col gap-1.5">
               <span className="px-3.5 text-[10px] font-mono font-bold uppercase text-[#c3f400] tracking-wider">
                 Admin
               </span>
-              <Link
-                href="/admin/pitch-owners"
-                className={`min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-headline text-xs font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
-                  pathname.startsWith("/admin/pitch-owners")
-                    ? "bg-[#272b29]/80 border-l-4 border-[#c3f400] text-[#c3f400]"
-                    : "text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e]"
-                }`}
-              >
-                <span>👥</span>
-                <span>PITCH OWNERS</span>
-              </Link>
-              <Link
-                href="/admin/disputes"
-                className={`min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-headline text-xs font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
-                  pathname.startsWith("/admin/disputes") || pathname.startsWith("/admin/match-disputes")
-                    ? "bg-[#272b29]/80 border-l-4 border-[#c3f400] text-[#c3f400]"
-                    : "text-[#c4c9ac] hover:text-[#ffb200] hover:bg-[#1d201e]"
-                }`}
-              >
-                <span>⚖️</span>
-                <span>DISPUTES</span>
-              </Link>
+              {adminNavItems.map((item) => (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={`min-h-[44px] flex items-center gap-3 px-3.5 py-2.5 rounded-lg font-headline text-xs font-semibold tracking-wide transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
+                    item.active
+                      ? "bg-[#272b29]/80 border-l-4 border-[#c3f400] text-[#c3f400]"
+                      : "text-[#c4c9ac] hover:text-[#c3f400] hover:bg-[#1d201e]"
+                  }`}
+                >
+                  <span>{item.icon}</span>
+                  <span>{item.label}</span>
+                </Link>
+              ))}
             </div>
           )}
         </nav>

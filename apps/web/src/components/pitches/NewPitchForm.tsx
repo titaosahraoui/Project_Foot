@@ -189,7 +189,7 @@ export function NewPitchForm() {
               id="pitch-name-input"
               type="text"
               required
-              placeholder="e.g. Arena Hub (Dely Ibrahim)"
+              placeholder="e.g. Stade El Biar (Algiers)"
               value={name}
               onChange={(e) => setName(e.target.value)}
               className="min-h-[44px] w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white placeholder-[#8e9379] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"

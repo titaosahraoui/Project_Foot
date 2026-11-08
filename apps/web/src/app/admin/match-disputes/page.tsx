@@ -153,14 +153,14 @@ export default function AdminMatchDisputesPage() {
       case "AWAY_CAPTAIN":
         return match?.awayTeam ? `${match.awayTeam.name} Captain` : "Away Captain";
       case "PITCH_OWNER":
-        return "Pitch Facility Owner";
+        return "Pitch Owner";
       default:
         return role;
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#0A0F0A] text-white p-6 md:p-10">
+    <div className="w-full text-white p-4 md:p-8">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Top Breadcrumb & Header */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-white/10 pb-6">
@@ -170,7 +170,7 @@ export default function AdminMatchDisputesPage() {
                 href="/"
                 className="font-mono text-xs text-[#8e9379] hover:text-[#c3f400] transition-colors"
               >
-                ← Back to Dashboard
+                ← Back to Today
               </Link>
               <span className="text-[#8e9379]">/</span>
               <span className="font-mono text-xs text-[#c3f400] uppercase tracking-wider">
@@ -189,11 +189,11 @@ export default function AdminMatchDisputesPage() {
           <div className="flex items-center gap-2">
             <Link
               href="/admin/disputes"
-              className="px-3 py-1.5 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all"
+              className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-white/10 text-xs font-mono text-[#c4c9ac] hover:text-white hover:border-white/20 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
             >
               Booking Outcome Disputes
             </Link>
-            <span className="px-3 py-1.5 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
+            <span className="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg bg-[#c3f400] text-black text-xs font-mono font-bold shadow-md shadow-[#c3f400]/20">
               Match Result Disputes
             </span>
           </div>
@@ -206,7 +206,7 @@ export default function AdminMatchDisputesPage() {
             <div className="flex items-center bg-black/40 border border-white/10 rounded-lg p-1">
               <button
                 onClick={() => setStatusFilter("OPEN")}
-                className={`px-3 py-1.5 rounded-md font-mono text-xs font-bold transition-all ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
                   statusFilter === "OPEN"
                     ? "bg-[#c3f400] text-black"
                     : "text-[#c4c9ac] hover:text-white"
@@ -216,7 +216,7 @@ export default function AdminMatchDisputesPage() {
               </button>
               <button
                 onClick={() => setStatusFilter(undefined)}
-                className={`px-3 py-1.5 rounded-md font-mono text-xs font-bold transition-all ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-md font-mono text-xs font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400] ${
                   statusFilter === undefined
                     ? "bg-[#c3f400] text-black"
                     : "text-[#c4c9ac] hover:text-white"
@@ -365,7 +365,7 @@ export default function AdminMatchDisputesPage() {
                   {/* Match Details Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-mono text-xs">
                     <div className="p-3 rounded-lg bg-black/40 border border-white/5">
-                      <span className="text-[#8e9379] block mb-1">HOME SQUAD</span>
+                      <span className="text-[#8e9379] block mb-1">HOME TEAM</span>
                       <strong className="text-white block">
                         {selectedDispute.match?.homeTeam?.name}
                       </strong>
@@ -375,7 +375,7 @@ export default function AdminMatchDisputesPage() {
                     </div>
 
                     <div className="p-3 rounded-lg bg-black/40 border border-white/5">
-                      <span className="text-[#8e9379] block mb-1">AWAY SQUAD</span>
+                      <span className="text-[#8e9379] block mb-1">AWAY TEAM</span>
                       <strong className="text-white block">
                         {selectedDispute.match?.awayTeam?.name}
                       </strong>
@@ -385,7 +385,7 @@ export default function AdminMatchDisputesPage() {
                     </div>
 
                     <div className="p-3 rounded-lg bg-black/40 border border-white/5">
-                      <span className="text-[#8e9379] block mb-1">PITCH FACILITY</span>
+                      <span className="text-[#8e9379] block mb-1">PITCH</span>
                       <strong className="text-white block truncate">
                         {selectedDispute.match?.booking?.pitch?.name ?? "Pitch"}
                       </strong>
@@ -622,7 +622,7 @@ export default function AdminMatchDisputesPage() {
                         <button
                           type="submit"
                           disabled={isSubmitting || !resolutionReason.trim()}
-                          className="px-6 py-3 rounded-xl bg-[#c3f400] text-black font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-lg shadow-[#c3f400]/10"
+                          className="min-h-[44px] px-6 py-3 rounded-xl bg-[#c3f400] text-black font-headline text-xs font-bold uppercase tracking-wider hover:bg-[#abd600] active:scale-95 transition-all disabled:opacity-50 disabled:pointer-events-none flex items-center gap-2 shadow-lg shadow-[#c3f400]/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
                         >
                           {isSubmitting ? (
                             <>

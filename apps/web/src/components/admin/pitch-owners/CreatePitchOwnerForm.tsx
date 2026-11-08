@@ -75,7 +75,7 @@ export function CreatePitchOwnerForm() {
           autoComplete="off"
           spellCheck={false}
           required
-          placeholder="owner@arena.dz"
+          placeholder="owner@pitches.dz"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           className={inputClassName}

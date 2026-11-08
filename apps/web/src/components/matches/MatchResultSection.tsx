@@ -631,7 +631,7 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                     <span className="font-headline text-xs font-bold text-[#c3f400] uppercase truncate">
                       {match.homeTeam.name}
                     </span>
-                    <span className="font-mono text-[11px] text-[#8e9379]">Home Squad</span>
+                    <span className="font-mono text-[11px] text-[#8e9379]">Home Team</span>
                   </div>
 
                   <div className="flex items-center gap-2 font-mono text-base font-bold text-white">
@@ -671,7 +671,7 @@ export function MatchResultSection({ match, onUpdated }: MatchResultSectionProps
                     <span className="font-headline text-xs font-bold text-[#00fd93] uppercase truncate">
                       {match.awayTeam.name}
                     </span>
-                    <span className="font-mono text-[11px] text-[#8e9379]">Away Squad</span>
+                    <span className="font-mono text-[11px] text-[#8e9379]">Away Team</span>
                   </div>
 
                   <div className="flex items-center gap-2 font-mono text-base font-bold text-white">

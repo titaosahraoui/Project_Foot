@@ -101,13 +101,13 @@ export function AvailabilityRuleEditor({
       setCustomRules(null);
       setMutationError(null);
       setValidationError(null);
-      setSuccessMessage("Recurring availability rules updated successfully! ✨");
+      setSuccessMessage("Operating Hours updated successfully! ✨");
       setTimeout(() => setSuccessMessage(null), 4000);
       onRulesUpdated?.();
     },
     onError: (err: Error) => {
       // Form input is intentionally preserved on error
-      setMutationError(err.message || "Failed to save availability rules. Please try again.");
+      setMutationError(err.message || "Failed to save Operating Hours. Please try again.");
     },
   });
 
@@ -161,7 +161,7 @@ export function AvailabilityRuleEditor({
     }
 
     if (endMinute - startMinute < 30) {
-      setValidationError("Availability rule must be at least 30 minutes long.");
+      setValidationError("Operating Hours window must be at least 30 minutes long.");
       return;
     }
 
@@ -245,7 +245,7 @@ export function AvailabilityRuleEditor({
   if (queryError) {
     return (
       <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-8 text-center space-y-3">
-        <h3 className="text-base font-bold text-red-500">Failed to load availability rules</h3>
+        <h3 className="text-base font-bold text-red-500">Failed to load Operating Hours</h3>
         <p className="text-xs text-zinc-400">
           {queryError instanceof Error ? queryError.message : "A network error occurred."}
         </p>
@@ -266,7 +266,7 @@ export function AvailabilityRuleEditor({
         <div className="text-2xl">🔒</div>
         <h3 className="text-base font-bold text-amber-500">Access Restricted</h3>
         <p className="text-xs text-zinc-400 max-w-md mx-auto">
-          Only the verified pitch owner can modify recurring availability rules and operating hours.
+          Only the Pitch Owner can modify Operating Hours.
         </p>
       </div>
     );

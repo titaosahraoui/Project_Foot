@@ -113,7 +113,7 @@ export function getPaymentStatusBadge(
 }
 
 /**
- * Transforms weekly date intervals, pitch availability rules, closures, and bookings
+ * Transforms weekly date intervals, pitch Operating Hours, Closures, and Bookings
  * into an Algiers-time organized day-by-day schedule structure.
  */
 export function buildPitchWeekSchedule({

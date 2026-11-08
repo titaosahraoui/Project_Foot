@@ -37,7 +37,7 @@ export function FacilityOverviewBanner({
       >
         <div className="z-10 max-w-2xl">
           <span className="font-mono text-xs font-semibold text-[#00fd93] uppercase tracking-wider">
-            Stadium Facility Center
+            Pitch Operations
           </span>
           <h2
             id="facility-overview-heading"
@@ -46,7 +46,7 @@ export function FacilityOverviewBanner({
             No Football Pitches Registered
           </h2>
           <p className="text-xs md:text-sm text-[#c4c9ac] mt-1.5 leading-relaxed">
-            You do not currently have any pitches listed on FootConnect. Add your facility to configure availability slots, receive player match challenges, and host competitive amateur fixtures with automated Elo updates.
+            You do not currently have any Pitches listed on FootConnect. Add your Pitch to configure Operating Hours, receive player match challenges, and host competitive amateur fixtures with automated Elo updates.
           </p>
         </div>
 
@@ -75,7 +75,7 @@ export function FacilityOverviewBanner({
         <div>
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs font-semibold text-[#00fd93] uppercase tracking-wider">
-              Single Venue Facility
+              Single Pitch
             </span>
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-[#00fd93]/15 text-[#00fd93] border border-[#00fd93]/30">
               <span className="w-1.5 h-1.5 rounded-full bg-[#00fd93] animate-pulse" />
@@ -102,7 +102,7 @@ export function FacilityOverviewBanner({
             href={`/pitches/${pitch.id}/availability`}
             className="min-h-[44px] inline-flex items-center justify-center px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-white border border-white/10 font-headline text-xs font-bold uppercase tracking-wider transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
           >
-            Availability Rules
+            Operating Hours
           </Link>
           <Link
             href={`/pitches/${pitch.id}`}
@@ -136,10 +136,10 @@ export function FacilityOverviewBanner({
             id="facility-overview-heading"
             className="font-headline text-2xl md:text-3xl font-extrabold text-white mt-1"
           >
-            Stadium Network Facility Hub
+            Pitches Overview
           </h2>
           <p className="text-xs text-[#c4c9ac] mt-0.5">
-            Filter schedule and action queues by stadium pitch, or manage network availability.
+            Filter schedule and action queues by Pitch, or manage Operating Hours.
           </p>
         </div>
 

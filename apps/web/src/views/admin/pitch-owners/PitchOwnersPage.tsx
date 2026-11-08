@@ -11,23 +11,23 @@ export function PitchOwnersPage() {
 
   if (!user?.roles.includes("ADMIN")) {
     return (
-      <main id="main-content" className="mx-auto max-w-2xl px-4 py-10 text-center">
-        <h1 className="text-xl font-bold text-white mb-2">Admins only</h1>
+      <div className="mx-auto max-w-2xl px-4 py-10 text-center">
+        <h1 className="text-xl font-bold text-white mb-2 font-headline">Admins only</h1>
         <p className="text-sm text-[#c4c9ac] mb-6">
           Only FootConnect admins can manage Pitch Owner accounts.
         </p>
         <Link
           href="/"
-          className="min-h-[44px] inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-emerald-400 hover:text-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          className="min-h-[44px] inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-semibold text-[#c3f400] hover:text-[#abd600] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#c3f400]"
         >
-          Back to dashboard
+          Back to Today
         </Link>
-      </main>
+      </div>
     );
   }
 
   return (
-    <main id="main-content" className="mx-auto max-w-3xl px-4 py-10">
+    <div className="mx-auto max-w-4xl px-4 py-8 w-full">
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold text-white">Pitch Owners</h1>
@@ -44,6 +44,6 @@ export function PitchOwnersPage() {
         </Link>
       </div>
       <PitchOwnersList />
-    </main>
+    </div>
   );
 }
