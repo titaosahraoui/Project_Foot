@@ -56,8 +56,6 @@ const RESULT_SUBMISSION_WINDOW_MS = MATCH_RESULT_SUBMISSION_WINDOW_HOURS * HOUR_
 export * from "./booking-compatibility";
 export { isBookingCollisionError } from "./bookings.repository";
 
-const inFlightBookingRequests = new Map<string, Promise<BookingDto>>();
-
 export function toBookingDto(booking: repo.BookingWithRelations | any): BookingDto {
   return {
     id: booking.id,
@@ -251,34 +249,10 @@ export async function createBooking(
   actorId: string,
   input: CreateBookingInput,
   idempotencyKey?: string,
-  now?: Date,
+  now: Date = new Date(),
   tx?: RepositoryContext,
-): Promise<BookingDto>;
-export async function createBooking(
-  data: repo.CreateBookingData,
-  db?: RepositoryContext,
-): Promise<BookingDto>;
-export async function createBooking(
-  actorOrData: string | repo.CreateBookingData,
-  inputOrDb?: CreateBookingInput | RepositoryContext,
-  idempotencyKey?: string,
-  nowDate?: Date,
-  maybeTx?: RepositoryContext,
 ): Promise<BookingDto> {
-  // Legacy / direct repository creation path
-  if (typeof actorOrData !== "string") {
-    const rawCreated = await repo.createBooking(
-      actorOrData,
-      inputOrDb as RepositoryContext | undefined,
-    );
-    return toBookingDto(rawCreated);
-  }
-
-  const actorId = actorOrData;
-  const input = inputOrDb as CreateBookingInput;
   const key = idempotencyKey?.trim();
-  const now = nowDate ?? new Date();
-  const tx = maybeTx;
 
   const scope = "bookings.create";
   const requestHash = hashIdempotencyRequest(input);
@@ -296,12 +270,6 @@ export async function createBooking(
         );
       }
       return existingRecord.responseBody as BookingDto;
-    }
-
-    const flightKey = `${actorId}:${scope}:${key}`;
-    const pendingPromise = inFlightBookingRequests.get(flightKey);
-    if (pendingPromise) {
-      return await pendingPromise;
     }
   }
 
@@ -515,21 +483,7 @@ export async function createBooking(
     }
   };
 
-  let result: BookingDto;
-  if (key) {
-    const flightKey = `${actorId}:${scope}:${key}`;
-    const p = (async () => {
-      try {
-        return await doCreate();
-      } finally {
-        inFlightBookingRequests.delete(flightKey);
-      }
-    })();
-    inFlightBookingRequests.set(flightKey, p);
-    result = await p;
-  } else {
-    result = await doCreate();
-  }
+  const result = await doCreate();
 
   if (result) {
     logLifecycleTransition({
