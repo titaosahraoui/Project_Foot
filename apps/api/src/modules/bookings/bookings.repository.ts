@@ -416,6 +416,20 @@ export function updateBooking(
   });
 }
 
+/** Compare-and-set: applies `data` only while the Booking is still in `expected`. Returns whether it applied. */
+export async function updateBookingIfStatus(
+  id: string,
+  expected: BookingStatus,
+  data: UpdateBookingData,
+  db: RepositoryContext = prisma,
+): Promise<boolean> {
+  const { count } = await db.booking.updateMany({
+    where: { id, status: expected },
+    data,
+  });
+  return count === 1;
+}
+
 export function findDueBookings(
   now: Date,
   db: RepositoryContext = prisma,

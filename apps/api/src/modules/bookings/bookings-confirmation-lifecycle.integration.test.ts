@@ -693,4 +693,49 @@ describe("bookings confirmation & lifecycle (integration - M08-T06)", () => {
       expect(newBooking.id).toBeDefined();
     });
   });
+
+  describe("Concurrent status changes (#44)", () => {
+    it("confirm racing cancel: exactly one wins, no live Match behind a cancelled Booking", async () => {
+      const b = await createTestBooking();
+      const results = await Promise.allSettled([
+        bookingsService.confirmBooking(pitchOwnerId, b.id, baseTime),
+        bookingsService.cancelBooking(organizerId, b.id, {}, baseTime),
+      ]);
+
+      // Confirm-then-cancel is a legal ordering (both succeed); a loser must get 409.
+      for (const r of results) {
+        if (r.status === "rejected") {
+          expect(r.reason).toMatchObject({ status: 409, code: "STATE_CONFLICT" });
+        }
+      }
+      expect(results.some((r) => r.status === "fulfilled")).toBe(true);
+
+      const final = await prisma.booking.findUniqueOrThrow({ where: { id: b.id } });
+      const match = await prisma.match.findFirst({ where: { bookingId: b.id } });
+      if (final.status === "CONFIRMED") {
+        expect(match?.status).toBe("SCHEDULED");
+      } else {
+        expect(final.status).toBe("CANCELLED_BY_TEAM");
+        expect(match == null || match.status === "CANCELLED").toBe(true);
+      }
+    });
+
+    it("confirm racing expiry never leaves an expired Booking re-confirmed", async () => {
+      const b = await createTestBooking({
+        ownerResponseDeadline: new Date(baseTime.getTime() + 1000),
+      });
+      // confirm acts just before the deadline; expiry sweeps just after it
+      const results = await Promise.allSettled([
+        bookingsService.confirmBooking(pitchOwnerId, b.id, baseTime),
+        bookingsService.expireDueBookings(new Date(baseTime.getTime() + 2000)),
+      ]);
+      expect(results.every((r) => r.status === "fulfilled" || r.reason?.status === 409)).toBe(true);
+
+      const final = await prisma.booking.findUniqueOrThrow({ where: { id: b.id } });
+      expect(["CONFIRMED", "EXPIRED"]).toContain(final.status);
+      if (final.status === "EXPIRED") {
+        expect(await prisma.match.findFirst({ where: { bookingId: b.id } })).toBeNull();
+      }
+    });
+  });
 });
