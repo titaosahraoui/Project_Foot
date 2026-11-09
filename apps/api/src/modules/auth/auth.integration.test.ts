@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
+import { env } from "../../config/env";
 import { signRefreshToken, verifyRefreshToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
@@ -175,6 +177,18 @@ describe("auth flow (integration)", () => {
 
   it("rejects the profile without a token", async () => {
     const res = await request(app).get("/api/v1/users/me");
+    expect(res.status).toBe(401);
+  });
+
+  it("rejects an access token signed without a session id with 401", async () => {
+    const tokenWithoutSession = jwt.sign(
+      { roles: ["PLAYER"] },
+      env.JWT_ACCESS_SECRET,
+      { subject: userId, expiresIn: "15m" },
+    );
+    const res = await request(app)
+      .get("/api/v1/users/me")
+      .set(authHeader(tokenWithoutSession));
     expect(res.status).toBe(401);
   });
 

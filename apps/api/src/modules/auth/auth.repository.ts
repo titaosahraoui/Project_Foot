@@ -13,14 +13,6 @@ export function createUser(data: Prisma.UserCreateInput) {
   return prisma.user.create({ data });
 }
 
-/** The account's password flag. */
-export function findPasswordFlag(userId: string) {
-  return prisma.user.findUnique({
-    where: { id: userId },
-    select: { mustChangePassword: true },
-  });
-}
-
 /**
  * One of the account's refresh sessions, by its id, with the account's password flag. One joined
  * query, so checking a request costs one database round-trip. Null if the account has no such session.
@@ -44,7 +36,7 @@ export async function findSessionState(userId: string, sessionId: string) {
 export function replacePasswordAndRevokeOtherSessions(input: {
   userId: string;
   passwordHash: string;
-  keepSessionId?: string;
+  keepSessionId: string;
 }): Promise<User> {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
@@ -56,7 +48,7 @@ export function replacePasswordAndRevokeOtherSessions(input: {
       where: {
         userId: input.userId,
         revokedAt: null,
-        ...(input.keepSessionId ? { jti: { not: input.keepSessionId } } : {}),
+        jti: { not: input.keepSessionId },
       },
       data: { revokedAt: now, lastUsedAt: now },
     });

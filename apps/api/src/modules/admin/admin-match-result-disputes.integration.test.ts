@@ -20,9 +20,8 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
-import { authHeader } from "../../test/integration-helpers";
+import { authHeader, createTestSession } from "../../test/integration-helpers";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 
@@ -289,10 +288,10 @@ describe("admin match result disputes (integration - M11-T06)", { timeout: 12000
     homeCaptainId = hCap.id;
     awayCaptainId = aCap.id;
 
-    adminToken = signAccessToken({ userId: adminUserId, roles: ["ADMIN"] });
-    playerToken = signAccessToken({ userId: playerUserId, roles: ["PLAYER"] });
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
-    _homeCaptainToken = signAccessToken({ userId: homeCaptainId, roles: ["PLAYER"] });
+    adminToken = await createTestSession(adminUserId, ["ADMIN"]);
+    playerToken = await createTestSession(playerUserId, ["PLAYER"]);
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
+    _homeCaptainToken = await createTestSession(homeCaptainId, ["PLAYER"]);
 
     const [hTeam, aTeam] = await Promise.all([
       prisma.team.create({

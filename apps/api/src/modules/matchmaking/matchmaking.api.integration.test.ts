@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -61,22 +61,22 @@ beforeAll(async () => {
   });
 
   capAId = uCapA.id;
-  capAToken = signAccessToken({ userId: capAId, roles: ["PLAYER"] });
+  capAToken = await createTestSession(capAId, ["PLAYER"]);
 
   _memAId = uMemA.id;
-  memAToken = signAccessToken({ userId: uMemA.id, roles: ["PLAYER"] });
+  memAToken = await createTestSession(uMemA.id, ["PLAYER"]);
 
   _outsiderId = uOut.id;
-  outsiderToken = signAccessToken({ userId: uOut.id, roles: ["PLAYER"] });
+  outsiderToken = await createTestSession(uOut.id, ["PLAYER"]);
 
   capBId = uCapB.id;
-  capBToken = signAccessToken({ userId: capBId, roles: ["PLAYER"] });
+  capBToken = await createTestSession(capBId, ["PLAYER"]);
 
   capCId = uCapC.id;
-  capCToken = signAccessToken({ userId: capCId, roles: ["PLAYER"] });
+  capCToken = await createTestSession(capCId, ["PLAYER"]);
 
   capDId = uCapD.id;
-  capDToken = signAccessToken({ userId: capDId, roles: ["PLAYER"] });
+  capDToken = await createTestSession(capDId, ["PLAYER"]);
 
   // 2. Create teams
   // Team A: Hydra (36.7441, 3.0422)
@@ -744,7 +744,7 @@ describe("GET /api/v1/matchmaking/availability/:id/recommendations", { timeout: 
       data: { email: uniqueEmail("capE"), passwordHash: password, displayName: "Captain E" },
     });
     uEId = uE.id;
-    const uEToken = signAccessToken({ userId: uE.id, roles: ["PLAYER"] });
+    const uEToken = await createTestSession(uE.id, ["PLAYER"]);
     const resTeamE = await request(app)
       .post("/api/v1/teams")
       .set(authHeader(uEToken))

@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -88,34 +88,19 @@ describe("Match Challenge API (integration)", () => {
     });
 
     challengerCaptainId = uCapA.id;
-    challengerCaptainToken = signAccessToken({
-      userId: challengerCaptainId,
-      roles: ["PLAYER"],
-    });
+    challengerCaptainToken = await createTestSession(challengerCaptainId, ["PLAYER"]);
 
     challengerMemberId = uMemA.id;
-    challengerMemberToken = signAccessToken({
-      userId: challengerMemberId,
-      roles: ["PLAYER"],
-    });
+    challengerMemberToken = await createTestSession(challengerMemberId, ["PLAYER"]);
 
     opponentCaptainId = uCapB.id;
-    opponentCaptainToken = signAccessToken({
-      userId: opponentCaptainId,
-      roles: ["PLAYER"],
-    });
+    opponentCaptainToken = await createTestSession(opponentCaptainId, ["PLAYER"]);
 
     opponentMemberId = uMemB.id;
-    opponentMemberToken = signAccessToken({
-      userId: opponentMemberId,
-      roles: ["PLAYER"],
-    });
+    opponentMemberToken = await createTestSession(opponentMemberId, ["PLAYER"]);
 
     outsiderId = uOut.id;
-    outsiderToken = signAccessToken({
-      userId: outsiderId,
-      roles: ["PLAYER"],
-    });
+    outsiderToken = await createTestSession(outsiderId, ["PLAYER"]);
 
     // 2. Create teams
     const teamARes = await request(app)

@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -83,13 +83,13 @@ describe("Owner Actions Queue API (integration - M13-T06)", { timeout: 60000 }, 
     ]);
 
     pitchOwnerId = pOwner.id;
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
     zeroPitchOwnerId = zeroOwner.id;
-    zeroPitchOwnerToken = signAccessToken({ userId: zeroPitchOwnerId, roles: ["PITCH_OWNER"] });
+    zeroPitchOwnerToken = await createTestSession(zeroPitchOwnerId, ["PITCH_OWNER"]);
     adminId = admin.id;
-    adminToken = signAccessToken({ userId: adminId, roles: ["ADMIN"] });
+    adminToken = await createTestSession(adminId, ["ADMIN"]);
     organizerId = orgUser.id;
-    _organizerToken = signAccessToken({ userId: organizerId, roles: ["PLAYER"] });
+    _organizerToken = await createTestSession(organizerId, ["PLAYER"]);
     opponentCaptainId = oCap.id;
 
     // 2. Create pitch for active owner

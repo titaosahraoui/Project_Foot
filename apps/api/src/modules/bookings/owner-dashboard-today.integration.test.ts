@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -90,11 +90,11 @@ describe("Owner Dashboard & Today API (integration - Spec 3.1 / Issue #26)", { t
     ]);
 
     owner1Id = uOwner1.id;
-    owner1Token = signAccessToken({ userId: owner1Id, roles: ["PITCH_OWNER"] });
+    owner1Token = await createTestSession(owner1Id, ["PITCH_OWNER"]);
     owner2Id = uOwner2.id;
-    owner2Token = signAccessToken({ userId: owner2Id, roles: ["PITCH_OWNER"] });
+    owner2Token = await createTestSession(owner2Id, ["PITCH_OWNER"]);
     captainId = uCap.id;
-    captainToken = signAccessToken({ userId: captainId, roles: ["PLAYER"] });
+    captainToken = await createTestSession(captainId, ["PLAYER"]);
     opponentCaptainId = uOppCap.id;
 
     // 2. Create pitches

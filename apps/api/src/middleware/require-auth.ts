@@ -25,7 +25,7 @@ export function requireAccessToken(req: Request, _res: Response, next: NextFunct
   }
 
   // One database read per request answers both checks.
-  accountAccessState(req.userId!, req.sessionId).then((state) => {
+  accountAccessState(req.userId!, req.sessionId!).then((state) => {
     if (state.sessionEnded) {
       next(new HttpError(401, "This session has ended. Sign in again.", "UNAUTHENTICATED"));
       return;

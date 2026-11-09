@@ -19,10 +19,9 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import { HttpError } from "../../middleware/error-handler";
-import { authHeader } from "../../test/integration-helpers";
+import { authHeader, createTestSession } from "../../test/integration-helpers";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "./matches.service";
 
@@ -100,10 +99,10 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
     awayCaptainId = aCap.id;
     unauthorizedUserId = unauth.id;
 
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
-    homeCaptainToken = signAccessToken({ userId: homeCaptainId, roles: ["PLAYER"] });
-    awayCaptainToken = signAccessToken({ userId: awayCaptainId, roles: ["PLAYER"] });
-    unauthorizedToken = signAccessToken({ userId: unauthorizedUserId, roles: ["PLAYER"] });
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
+    homeCaptainToken = await createTestSession(homeCaptainId, ["PLAYER"]);
+    awayCaptainToken = await createTestSession(awayCaptainId, ["PLAYER"]);
+    unauthorizedToken = await createTestSession(unauthorizedUserId, ["PLAYER"]);
 
     // 2. Create teams with ratings
     const homeTeam = await prisma.team.create({

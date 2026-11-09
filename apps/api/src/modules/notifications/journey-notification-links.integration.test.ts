@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   drainOutbox,
   uniqueEmail,
@@ -84,10 +84,10 @@ describe("Competitive Journey Notification Links Integration (M13-T07)", { timeo
     unrelatedUserId = unrelated.id;
     createdUserIds.push(captainAId, captainBId, pitchOwnerId, unrelatedUserId);
 
-    captainAToken = signAccessToken({ userId: captainAId, roles: ["PLAYER"] });
-    captainBToken = signAccessToken({ userId: captainBId, roles: ["PLAYER"] });
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
-    unrelatedUserToken = signAccessToken({ userId: unrelatedUserId, roles: ["PLAYER"] });
+    captainAToken = await createTestSession(captainAId, ["PLAYER"]);
+    captainBToken = await createTestSession(captainBId, ["PLAYER"]);
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
+    unrelatedUserToken = await createTestSession(unrelatedUserId, ["PLAYER"]);
 
     // 2. Create teams and memberships
     const [teamA, teamB, teamU] = await Promise.all([

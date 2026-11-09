@@ -83,6 +83,26 @@ export async function createTestUserWithRoles(
   return insertTestUser(roles, overrides);
 }
 
+/**
+ * Create a live refresh session for an existing user and sign an access token bound to it.
+ * Used by tests that provision users directly through prisma.user.create.
+ */
+export async function createTestSession(
+  userId: string,
+  roles: readonly UserRole[] = ["PLAYER"],
+): Promise<string> {
+  const sessionId = randomUUID();
+  await prisma.refreshSession.create({
+    data: {
+      jti: sessionId,
+      userId,
+      surface: surfaceForRoles(roles),
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    },
+  });
+  return signAccessToken({ userId, roles: [...roles], sessionId });
+}
+
 export async function disconnectTestDependencies(): Promise<void> {
   await prisma.$disconnect();
 }

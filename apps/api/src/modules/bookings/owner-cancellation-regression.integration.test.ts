@@ -2,11 +2,11 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import * as bookingsService from "./bookings.service";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -61,7 +61,7 @@ describe("HTTP regression test: owner cancellation requires a reason and is excl
     ]);
 
     pitchOwnerId = owner.id;
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
     organizerId = organizer.id;
     opponentCaptainId = oppCap.id;
 
