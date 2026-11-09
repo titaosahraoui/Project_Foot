@@ -41,9 +41,9 @@ import {
 import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import * as bookingsService from "../bookings/bookings.service";
-import * as ratingsService from "../ratings/ratings.service";
 import * as notificationsService from "../notifications/notifications.service";
 import { evaluateConsensus } from "./result-consensus";
+import { ensureSystemDispute, verifyMatchResult } from "./result-verification";
 import { prisma } from "../../lib/prisma";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -937,26 +937,6 @@ export function toMatchResultDisputeDto(
   };
 }
 
-async function ensureSystemDispute(
-  matchId: string,
-  reason: string,
-  tx: RepositoryContext,
-): Promise<repo.MatchWithConsensus["resultDisputes"][number]> {
-  const existingDispute = await repo.findOpenMatchResultDispute(matchId, tx);
-  if (existingDispute) {
-    return existingDispute;
-  }
-  return repo.createMatchResultDispute(
-    {
-      matchId,
-      openedById: null,
-      reason,
-      status: "OPEN",
-    },
-    tx,
-  );
-}
-
 /**
  * Submits an independent, hidden match score (Milestone 11 - Task 03).
  *
@@ -1186,76 +1166,21 @@ export async function submitResult(
       match.resultDisputes[0] ?? null;
 
     if (consensus.type === "VERIFY_UNANIMOUS") {
-      // Gate check
-      const gate = await bookingsService.assertBookingOutcomesPermitVerification(
-        match.bookingId,
+      const verified = await verifyMatchResult(
+        { match, score: consensus.score, method: "UNANIMOUS", now },
         tx,
       );
-
-      if (gate.permitted) {
-        if (!match.result) {
-          createdResultRecord = await repo.createMatchResult(
-            {
-              matchId,
-              homeScore: consensus.score.homeScore,
-              awayScore: consensus.score.awayScore,
-              verificationMethod: "UNANIMOUS",
-              verifiedAt: now,
-              verifiedById: null,
-            },
-            tx,
-          );
-        }
-        await repo.updateMatchStatus(matchId, "VERIFIED", tx);
+      if (verified.outcome === "VERIFIED") {
         nextStatus = "VERIFIED";
-        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
-          updatedWindowRecord = await repo.updateMatchConsensusWindow(
-            matchId,
-            { status: "VERIFIED" },
-            tx,
-          );
-        }
-        await ratingsService.applyVerifiedResult(
-          {
-            matchId,
-            homeTeamId: match.homeTeamId,
-            awayTeamId: match.awayTeamId,
-            homeScore: consensus.score.homeScore,
-            awayScore: consensus.score.awayScore,
-            verificationMethod: "UNANIMOUS",
-          },
-          tx,
-        );
-        await repo.markMatchResultRatingApplied(matchId, now, tx);
-        metrics.incrementCounter("result_verification_method", { method: "UNANIMOUS" });
-        logLifecycleTransition({
-          matchId,
-          transition: "match.verified",
-          previousState: match.status,
-          nextState: "VERIFIED",
-          metadata: { verificationMethod: "UNANIMOUS" },
-        });
-      } else if (gate.status === "OUTCOME_CONFLICT") {
-        const dispute = await ensureSystemDispute(
-          matchId,
-          gate.reason ?? "Booking outcome conflict",
-          tx,
-        );
-        createdDisputeRecord = dispute;
-        await repo.updateMatchStatus(matchId, "DISPUTED", tx);
+        createdResultRecord = verified.result;
+        updatedWindowRecord = verified.consensusWindow;
+      } else if (verified.outcome === "DISPUTED") {
         nextStatus = "DISPUTED";
-        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
-          updatedWindowRecord = await repo.updateMatchConsensusWindow(
-            matchId,
-            { status: "DISPUTED" },
-            tx,
-          );
-        }
-      } else {
-        if (match.status === "SCHEDULED") {
-          await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
-          nextStatus = "AWAITING_RESULTS";
-        }
+        createdDisputeRecord = verified.dispute;
+        updatedWindowRecord = verified.consensusWindow;
+      } else if (match.status === "SCHEDULED") {
+        await repo.updateMatchStatus(matchId, "AWAITING_RESULTS", tx);
+        nextStatus = "AWAITING_RESULTS";
       }
     } else if (consensus.type === "START_MAJORITY_PENDING") {
       if (!match.consensusWindow) {
@@ -1463,60 +1388,18 @@ export async function processResultDeadlines(
       true, // deadlinePassed = true
     );
 
-    if (consensus.type === "VERIFY_CAPTAINS_AGREED") {
-      const gate = await bookingsService.assertBookingOutcomesPermitVerification(
-        match.bookingId,
+    if (consensus.type === "VERIFY_CAPTAINS_AGREED" || consensus.type === "VERIFY_UNANIMOUS") {
+      const method = consensus.type === "VERIFY_UNANIMOUS" ? "UNANIMOUS" : "CAPTAINS_AGREED";
+      const verified = await verifyMatchResult(
+        { match, score: consensus.score, method, now },
         currentTx,
       );
-      if (gate.permitted) {
-        if (!match.result) {
-          await repo.createMatchResult(
-            {
-              matchId: match.id,
-              homeScore: consensus.score.homeScore,
-              awayScore: consensus.score.awayScore,
-              verificationMethod: "CAPTAINS_AGREED",
-              verifiedAt: now,
-              verifiedById: null,
-            },
-            currentTx,
-          );
-        }
-        await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
-        await ratingsService.applyVerifiedResult(
-          {
-            matchId: match.id,
-            homeTeamId: match.homeTeamId,
-            awayTeamId: match.awayTeamId,
-            homeScore: consensus.score.homeScore,
-            awayScore: consensus.score.awayScore,
-            verificationMethod: "CAPTAINS_AGREED",
-          },
-          currentTx,
-        );
-        await repo.markMatchResultRatingApplied(match.id, now, currentTx);
-        metrics.incrementCounter("result_verification_method", { method: "CAPTAINS_AGREED" });
-        logLifecycleTransition({
-          matchId: match.id,
-          transition: "match.verified",
-          previousState: match.status,
-          nextState: "VERIFIED",
-          metadata: { verificationMethod: "CAPTAINS_AGREED" },
-        });
-        return { processed: true, outcomeType: "CAPTAINS_AGREED" };
-      } else if (gate.status === "OUTCOME_CONFLICT") {
-        await ensureSystemDispute(
-          match.id,
-          gate.reason ?? "Booking outcome conflict",
-          currentTx,
-        );
-        await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
-        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
-          await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
-        }
-        return { processed: true, outcomeType: "DISPUTED" };
-      }
-      return { processed: false };
+      if (verified.outcome === "GATE_PENDING") return { processed: false };
+      if (verified.outcome === "DISPUTED") return { processed: true, outcomeType: "DISPUTED" };
+      return {
+        processed: true,
+        outcomeType: method === "UNANIMOUS" ? "VERIFIED_UNANIMOUS" : "CAPTAINS_AGREED",
+      };
     }
 
     if (consensus.type === "START_MAJORITY_PENDING") {
@@ -1569,54 +1452,6 @@ export async function processResultDeadlines(
         currentTx,
       );
       return { processed: true, outcomeType: "DISPUTED" };
-    }
-
-    if (consensus.type === "VERIFY_UNANIMOUS") {
-      const gate = await bookingsService.assertBookingOutcomesPermitVerification(
-        match.bookingId,
-        currentTx,
-      );
-      if (gate.permitted) {
-        if (!match.result) {
-          await repo.createMatchResult(
-            {
-              matchId: match.id,
-              homeScore: consensus.score.homeScore,
-              awayScore: consensus.score.awayScore,
-              verificationMethod: "UNANIMOUS",
-              verifiedAt: now,
-              verifiedById: null,
-            },
-            currentTx,
-          );
-        }
-        await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
-        await ratingsService.applyVerifiedResult(
-          {
-            matchId: match.id,
-            homeTeamId: match.homeTeamId,
-            awayTeamId: match.awayTeamId,
-            homeScore: consensus.score.homeScore,
-            awayScore: consensus.score.awayScore,
-            verificationMethod: "UNANIMOUS",
-          },
-          currentTx,
-        );
-        await repo.markMatchResultRatingApplied(match.id, now, currentTx);
-        return { processed: true, outcomeType: "VERIFIED_UNANIMOUS" };
-      } else if (gate.status === "OUTCOME_CONFLICT") {
-        await ensureSystemDispute(
-          match.id,
-          gate.reason ?? "Booking outcome conflict",
-          currentTx,
-        );
-        await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
-        if (match.consensusWindow && match.consensusWindow.status === "OPEN") {
-          await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
-        }
-        return { processed: true, outcomeType: "DISPUTED" };
-      }
-      return { processed: false };
     }
 
     return { processed: false };
@@ -1712,62 +1547,19 @@ export async function finalizeConsensusWindows(
       return false;
     }
 
-    const gate = await bookingsService.assertBookingOutcomesPermitVerification(
-      match.bookingId,
-      currentTx,
-    );
-
-    if (gate.status === "OUTCOME_CONFLICT") {
-      await ensureSystemDispute(
-        match.id,
-        gate.reason ?? "Booking outcome conflict",
-        currentTx,
-      );
-      await repo.updateMatchConsensusWindow(match.id, { status: "DISPUTED" }, currentTx);
-      await repo.updateMatchStatus(match.id, "DISPUTED", currentTx);
-      return false;
-    }
-
-    if (!gate.permitted) {
-      return false;
-    }
-
-    if (!match.result) {
-      await repo.createMatchResult(
-        {
-          matchId: match.id,
+    const verified = await verifyMatchResult(
+      {
+        match: { ...match, consensusWindow: currentWindow },
+        score: {
           homeScore: currentWindow.proposedHomeScore,
           awayScore: currentWindow.proposedAwayScore,
-          verificationMethod: "MAJORITY",
-          verifiedAt: now,
-          verifiedById: null,
         },
-        currentTx,
-      );
-    }
-
-    await repo.updateMatchConsensusWindow(match.id, { status: "VERIFIED" }, currentTx);
-    await repo.updateMatchStatus(match.id, "VERIFIED", currentTx);
-    await ratingsService.applyVerifiedResult(
-      {
-        matchId: match.id,
-        homeTeamId: match.homeTeamId,
-        awayTeamId: match.awayTeamId,
-        homeScore: currentWindow.proposedHomeScore,
-        awayScore: currentWindow.proposedAwayScore,
-        verificationMethod: "MAJORITY",
+        method: "MAJORITY",
+        now,
       },
       currentTx,
     );
-    await repo.markMatchResultRatingApplied(match.id, now, currentTx);
-    metrics.incrementCounter("result_verification_method", { method: "MAJORITY" });
-    logLifecycleTransition({
-      matchId: match.id,
-      transition: "match.verified",
-      previousState: match.status,
-      nextState: "VERIFIED",
-      metadata: { verificationMethod: "MAJORITY" },
-    });
+    if (verified.outcome !== "VERIFIED") return false;
     return true;
   };
 
@@ -2133,48 +1925,17 @@ export async function resolveMatchResultDispute(
       tx,
     );
 
-    // 2. Create MatchResult with ADMIN_RESOLVED
-    if (!fresh.match.result) {
-      await repo.createMatchResult(
-        {
-          matchId: fresh.matchId,
-          homeScore: input.homeScore,
-          awayScore: input.awayScore,
-          verificationMethod: "ADMIN_RESOLVED",
-          verifiedAt: now,
-          verifiedById: resolverId,
-        },
-        tx,
-      );
-    } else {
-      if (
-        fresh.match.result.homeScore !== input.homeScore ||
-        fresh.match.result.awayScore !== input.awayScore
-      ) {
-        throw new HttpError(
-          409,
-          "Match already has a conflicting result verified",
-          "STATE_CONFLICT",
-        );
-      }
-    }
-
-    // 3. Set Match status to VERIFIED
-    await repo.updateMatchStatus(fresh.matchId, "VERIFIED", tx);
-
-    // 4. Apply ratings atomically and mark rating applied on MatchResult
-    await ratingsService.applyVerifiedResult(
+    // 2. Verify (MatchResult, status, Elo, metric, log); the gate was checked above
+    await verifyMatchResult(
       {
-        matchId: fresh.matchId,
-        homeTeamId: fresh.match.homeTeamId,
-        awayTeamId: fresh.match.awayTeamId,
-        homeScore: input.homeScore,
-        awayScore: input.awayScore,
-        verificationMethod: "ADMIN_RESOLVED",
+        match: fresh.match,
+        score: { homeScore: input.homeScore, awayScore: input.awayScore },
+        method: "ADMIN_RESOLVED",
+        verifiedById: resolverId,
+        now,
       },
       tx,
     );
-    await repo.markMatchResultRatingApplied(fresh.matchId, now, tx);
 
     await notificationsService.recordOutboxEvent(
       `result:resolved:${fresh.matchId}`,
@@ -2190,94 +1951,10 @@ export async function resolveMatchResultDispute(
       tx,
     );
 
-    metrics.incrementCounter("result_verification_method", { method: "ADMIN_RESOLVED" });
-    logLifecycleTransition({
-      actorId: resolverId,
-      matchId: fresh.matchId,
-      transition: "match.admin_resolved",
-      previousState: fresh.match.status,
-      nextState: "VERIFIED",
-      metadata: { verificationMethod: "ADMIN_RESOLVED" },
-    });
-
     return toMatchResultDisputeDetailedDto(updatedDispute);
   });
 
   return res;
-}
-
-// ---------------------------------------------------------------------------
-// Apply Match Result Ratings (M12-T03)
-// ---------------------------------------------------------------------------
-
-export async function applyMatchResultRatings(
-  matchId: string,
-  externalTx?: RepositoryContext,
-) {
-  const execute = async (tx: RepositoryContext) => {
-    const match = await repo.findMatchWithConsensus(matchId, tx);
-    if (!match) {
-      throw new HttpError(404, "Match not found", "NOT_FOUND");
-    }
-
-    if (match.status === "CANCELLED") {
-      throw new HttpError(
-        409,
-        "Cannot apply ratings for a cancelled match",
-        "STATE_CONFLICT",
-      );
-    }
-
-    if (match.status !== "VERIFIED") {
-      throw new HttpError(
-        409,
-        `Cannot apply ratings for unverified match (current status: ${match.status})`,
-        "STATE_CONFLICT",
-      );
-    }
-
-    // Booking outcome gate check (no-show check)
-    const gate = await bookingsService.assertBookingOutcomesPermitVerification(
-      match.bookingId,
-      tx,
-    );
-    if (!gate.permitted) {
-      throw new HttpError(
-        409,
-        `Cannot apply ratings: booking outcome not permitted (${gate.reason})`,
-        "STATE_CONFLICT",
-      );
-    }
-
-    if (!match.result) {
-      throw new HttpError(
-        409,
-        "Cannot apply ratings: match does not have a verified result",
-        "STATE_CONFLICT",
-      );
-    }
-
-    const histories = await ratingsService.applyVerifiedResult(
-      {
-        matchId: match.id,
-        homeTeamId: match.homeTeamId,
-        awayTeamId: match.awayTeamId,
-        homeScore: match.result.homeScore,
-        awayScore: match.result.awayScore,
-        verificationMethod: match.result.verificationMethod,
-      },
-      tx,
-    );
-
-    await repo.markMatchResultRatingApplied(match.id, new Date(), tx);
-
-    return histories;
-  };
-
-  if (externalTx) {
-    return execute(externalTx);
-  }
-  return withTransaction(execute);
 }
 
 // ---------------------------------------------------------------------------

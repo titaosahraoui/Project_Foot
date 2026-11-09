@@ -76,3 +76,9 @@ _Avoid_: Reservation
 
 **Blocking Booking**:
 A Booking that is awaiting the Pitch Owner's confirmation or is confirmed, and therefore occupies its time window.
+
+### Results
+
+**Verified Result**:
+The single score a Match ends with, reached by Result Consensus (Unanimous, Majority or Captains Agreed) or by Admin resolution. Only a Verified Result moves Elo and reliability.
+_Avoid_: Final score, confirmed result

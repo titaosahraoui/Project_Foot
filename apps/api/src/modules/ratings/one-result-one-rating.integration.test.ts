@@ -19,9 +19,31 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../../lib/prisma";
+import { withTransaction } from "../../lib/transaction";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 import * as ratingsService from "./ratings.service";
+
+// Replays Elo for a Match's stored MatchResult (the removed matches.service wrapper's job).
+async function applyRatings(matchId: string) {
+  return withTransaction(async (tx) => {
+    const match = await tx.match.findUniqueOrThrow({ where: { id: matchId }, include: { result: true } });
+    const result = match.result!;
+    const histories = await ratingsService.applyVerifiedResult(
+      {
+        matchId,
+        homeTeamId: match.homeTeamId,
+        awayTeamId: match.awayTeamId,
+        homeScore: result.homeScore,
+        awayScore: result.awayScore,
+        verificationMethod: result.verificationMethod,
+      },
+      tx,
+    );
+    await tx.matchResult.update({ where: { matchId }, data: { ratingAppliedAt: new Date() } });
+    return histories;
+  });
+}
 
 describe("one-result-one-rating invariant & idempotent Elo application (integration - M12-T06)", { timeout: 60000 }, () => {
   const runId = randomUUID().slice(0, 8);
@@ -524,8 +546,8 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
           submissionTime,
         ),
         matchesService.processResultDeadlines(deadlinePassedTime),
-        matchesService.applyMatchResultRatings(matchId),
-        matchesService.applyMatchResultRatings(matchId),
+        applyRatings(matchId),
+        applyRatings(matchId),
         ratingsService.applyVerifiedResult({
           matchId,
           homeTeamId,
@@ -666,9 +688,9 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
 
       // Run 5 concurrent admin replays
       const replays = await Promise.all([
-        matchesService.applyMatchResultRatings(matchId),
-        matchesService.applyMatchResultRatings(matchId),
-        matchesService.applyMatchResultRatings(matchId),
+        applyRatings(matchId),
+        applyRatings(matchId),
+        applyRatings(matchId),
         ratingsService.applyVerifiedResult({
           matchId,
           homeTeamId,
@@ -737,7 +759,7 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
       expect(preCheck.violations).toHaveLength(0);
 
       // Repair the match by invoking admin replay
-      const histories = await matchesService.applyMatchResultRatings(matchId);
+      const histories = await applyRatings(matchId);
       expect(histories).toHaveLength(2);
 
       // Post-repair check: invariant is fully satisfied with 2 histories
