@@ -503,11 +503,6 @@ export async function createBooking(
       result.id,
       result.ownerResponseDeadline,
     );
-    await tryEnqueueLifecycleJob(
-      "notification-delivery",
-      `booking:requested:${result.id}`,
-      new Date().toISOString(),
-    );
   }
 
   return result;
@@ -767,12 +762,6 @@ export async function confirmBooking(
     return toBookingDto(reloaded ?? fresh);
   });
 
-  await tryEnqueueLifecycleJob(
-    "notification-delivery",
-    `booking:confirmed:${bookingId}`,
-    new Date().toISOString(),
-  );
-
   metrics.incrementCounter("booking_confirmation");
   logLifecycleTransition({
     actorId: ownerId,
@@ -895,11 +884,6 @@ export async function declineBooking(
     return toBookingDto(reloaded ?? fresh);
   });
 
-  await tryEnqueueLifecycleJob(
-    "notification-delivery",
-    `booking:declined:${bookingId}`,
-    new Date().toISOString(),
-  );
   return result;
 }
 

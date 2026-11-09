@@ -58,13 +58,7 @@ export async function handleLifecycleJob(
           eventKey: (payload.eventKey as string) || `match:${resourceId}:reminder:${deadlineIso}`,
         });
       }
-      return matchesService.sendMatchReminder(resourceId, deadlineDate);
-    }
-    case "notification-delivery": {
-      if (payload && typeof payload.recipientUserId === "string") {
-        return notificationsService.createNotification(payload as any);
-      }
-      return notificationsService.processOutbox();
+      return matchesService.sendMatchReminder(resourceId);
     }
     default: {
       const exhaustiveCheck: never = jobName;

@@ -74,13 +74,16 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
     it("passes BullMQ job-option validation with colon-bearing resource IDs", async () => {
       const backend = { addJob: vi.fn().mockResolvedValue("job") };
       const queue = { name: "lifecycle", qualifiedName: "bull:lifecycle", toKey: (key: string) => key, backend } as unknown as Queue;
-      const id = buildLifecycleJobId("notification-delivery", "score:submitted:123", "2026-10-25T12:00:00.000Z");
-      await expect(Job.create(queue, "notification-delivery", {}, { jobId: id })).resolves.toBeDefined();
-      await expect(Job.create(queue, "notification-delivery", {}, { jobId: "score:submitted:123:2026-10-25T12:00:00.000Z" })).rejects.toThrow("Custom Id cannot contain :");
+      const id = buildLifecycleJobId("booking-expiry", "score:submitted:123", "2026-10-25T12:00:00.000Z");
+      await expect(Job.create(queue, "booking-expiry", {}, { jobId: id })).resolves.toBeDefined();
+      await expect(Job.create(queue, "booking-expiry", {}, { jobId: "score:submitted:123:2026-10-25T12:00:00.000Z" })).rejects.toThrow("Custom Id cannot contain :");
       expect(backend.addJob).toHaveBeenCalledTimes(1);
     });
 
-    it("supports all 8 named lifecycle jobs", () => {
+    it("supports all 7 named lifecycle jobs and excludes notification-delivery", () => {
+      expect((LIFECYCLE_JOB_NAMES as readonly string[])).not.toContain("notification-delivery");
+      expect(LIFECYCLE_JOB_NAMES).toHaveLength(7);
+
       const deadline = "2026-11-01T15:30:00.000Z";
       const resourceId = "resource-abc";
 
@@ -324,47 +327,14 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
       expect((result as any).id).toBe("notif-remind-1");
     });
 
-    it("routes notification-delivery to notificationsService.createNotification", async () => {
-      vi.mocked(notificationsService.createNotification).mockResolvedValue({
-        id: "notif-del-1",
-        recipientUserId: "user-target-2",
-        type: "ELO_APPLIED",
-        title: "Elo Rating Updated",
-        body: "Rating increased by 15.",
-        resourceType: "rating",
-        resourceId: "team-777",
-        eventKey: "elo:match-123:team-777",
-        readAt: null,
-        createdAt: new Date(),
-      });
-
+    it("rejects notification-delivery as an unhandled lifecycle job", async () => {
       const job = makeJob(
-        "notification-delivery",
+        "notification-delivery" as any,
         "team-777",
         "2026-10-25T19:00:00.000Z",
-        {
-          recipientUserId: "user-target-2",
-          type: "ELO_APPLIED",
-          title: "Elo Rating Updated",
-          body: "Rating increased by 15.",
-          resourceType: "rating",
-          resourceId: "team-777",
-          eventKey: "elo:match-123:team-777",
-        },
       );
 
-      const result = await handleLifecycleJob(job);
-
-      expect(notificationsService.createNotification).toHaveBeenCalledWith({
-        recipientUserId: "user-target-2",
-        type: "ELO_APPLIED",
-        title: "Elo Rating Updated",
-        body: "Rating increased by 15.",
-        resourceType: "rating",
-        resourceId: "team-777",
-        eventKey: "elo:match-123:team-777",
-      });
-      expect((result as any).id).toBe("notif-del-1");
+      await expect(handleLifecycleJob(job)).rejects.toThrow("Unhandled lifecycle job name: notification-delivery");
     });
 
     it("throws an error for unrecognized job names", async () => {

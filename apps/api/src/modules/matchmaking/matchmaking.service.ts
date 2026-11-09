@@ -990,7 +990,6 @@ export async function createChallenge(
   try {
     const result = tx ? await execute(tx) : await withTransaction(execute);
     await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.responseDeadline);
-    await tryEnqueueLifecycleJob("notification-delivery", `challenge:received:${result.id}`, new Date().toISOString());
     return result;
   } catch (err: unknown) {
     if (err instanceof HttpError) {
@@ -1191,7 +1190,6 @@ export async function acceptChallenge(
   if (result.bookingDeadline) {
     await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.bookingDeadline);
   }
-  await tryEnqueueLifecycleJob("notification-delivery", `challenge:accepted:${result.id}`, new Date().toISOString());
   return result;
 }
 
@@ -1281,7 +1279,6 @@ export async function declineChallenge(
   };
 
   const result = tx ? await execute(tx) : await withTransaction(execute);
-  await tryEnqueueLifecycleJob("notification-delivery", `challenge:declined:${result.id}`, new Date().toISOString());
   return result;
 }
 
@@ -1393,7 +1390,6 @@ export async function cancelChallenge(
   };
 
   const result = tx ? await execute(tx) : await withTransaction(execute);
-  await tryEnqueueLifecycleJob("notification-delivery", `challenge:cancelled:${result.id}`, new Date().toISOString());
   return result;
 }
 
