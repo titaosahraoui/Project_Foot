@@ -48,17 +48,12 @@ export function OwnerNavigation() {
         aria-label="Owner navigation drawer"
         className="hidden md:flex flex-col w-64 border-r border-white/10 bg-surface-container-lowest py-6 px-4 fixed h-full z-30"
       >
-        <div className="flex items-center gap-3 px-3 mb-8">
+        <div className="flex items-center justify-center gap-3 px-3 mb-8">
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing for next/image to optimise */}
-          <img src="/logo-mark.svg" alt="FootConnect" width={40} height={40} className="w-10 h-10" />
-          <div>
-            <h1 className="font-headline text-xl font-bold tracking-tight text-brand leading-none m-0">
-              PITCH OWNER HUB
-            </h1>
-            <p className="font-mono text-[10px] text-on-surface-variant tracking-wider uppercase m-0 mt-0.5">
-              Pitch Operations
-            </p>
-          </div>
+          <img src="/logo-mark.svg" alt="" width={40} height={40} className="w-10 h-10" />
+          <h1 className="font-headline text-xl font-bold tracking-tight text-on-surface leading-none m-0">
+            <span className="text-brand">Foot</span>Connect
+          </h1>
         </div>
 
         <nav aria-label="Main navigation" className="flex-1 flex flex-col gap-1.5">
