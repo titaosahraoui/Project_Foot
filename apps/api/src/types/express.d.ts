@@ -7,7 +7,7 @@ declare global {
       /** Set by requireAccessToken after verifying the access token. */
       userId?: string;
       userRoles?: UserRole[];
-      /** The refresh session the access token was issued under, when it records one. */
+      /** The refresh session the access token was issued under. */
       sessionId?: string;
       /** Set by requireAccessToken: whether the account must replace its temporary password first. */
       passwordChangeRequired?: boolean;

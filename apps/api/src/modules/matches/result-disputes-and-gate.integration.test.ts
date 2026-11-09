@@ -18,9 +18,8 @@ import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
-import { authHeader } from "../../test/integration-helpers";
+import { authHeader, createTestSession } from "../../test/integration-helpers";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "./matches.service";
 
@@ -218,10 +217,10 @@ describe("result disputes and booking-outcome gate (integration - M11-T05)", { t
     awayCaptainId = aCap.id;
     unauthorizedUserId = unauth.id;
 
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: pOwner.roles as any });
-    homeCaptainToken = signAccessToken({ userId: homeCaptainId, roles: hCap.roles as any });
-    awayCaptainToken = signAccessToken({ userId: awayCaptainId, roles: aCap.roles as any });
-    unauthorizedToken = signAccessToken({ userId: unauthorizedUserId, roles: unauth.roles as any });
+    pitchOwnerToken = await createTestSession(pitchOwnerId, pOwner.roles as any);
+    homeCaptainToken = await createTestSession(homeCaptainId, hCap.roles as any);
+    awayCaptainToken = await createTestSession(awayCaptainId, aCap.roles as any);
+    unauthorizedToken = await createTestSession(unauthorizedUserId, unauth.roles as any);
 
     const [hTeam, aTeam] = await Promise.all([
       prisma.team.create({

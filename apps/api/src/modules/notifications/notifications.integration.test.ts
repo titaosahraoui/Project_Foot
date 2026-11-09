@@ -34,7 +34,7 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
 import { prisma } from "../../lib/prisma";
-import { signAccessToken } from "../../lib/jwt";
+import { createTestSession } from "../../test/integration-helpers";
 import * as notificationsService from "./notifications.service";
 
 describe("durable action notifications (integration - M13-T01)", { timeout: 60000 }, () => {
@@ -67,7 +67,7 @@ describe("durable action notifications (integration - M13-T01)", { timeout: 6000
     });
     userAId = userA.id;
     createdUserIds.push(userAId);
-    userAToken = signAccessToken({ userId: userAId, roles: userA.roles as any });
+    userAToken = await createTestSession(userAId, userA.roles as any);
 
     // Create User B
     const userB = await prisma.user.create({
@@ -80,7 +80,7 @@ describe("durable action notifications (integration - M13-T01)", { timeout: 6000
     });
     userBId = userB.id;
     createdUserIds.push(userBId);
-    userBToken = signAccessToken({ userId: userBId, roles: userB.roles as any });
+    userBToken = await createTestSession(userBId, userB.roles as any);
   });
 
   afterAll(async () => {

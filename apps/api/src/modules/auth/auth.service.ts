@@ -220,12 +220,11 @@ export async function refresh(
 
 /**
  * Replace the account's password. The current password must be given, and every other session of
- * the account is signed out; the session the change is made from stays signed in. Tokens minted
- * before sessions carried an id have none to keep, so all of the account's sessions end.
+ * the account is signed out; the session the change is made from stays signed in.
  */
 export async function changePassword(
   userId: string,
-  currentSessionId: string | undefined,
+  currentSessionId: string,
   input: ChangePasswordDto,
 ): Promise<AuthUser> {
   const user = await repo.findById(userId);
@@ -251,15 +250,8 @@ export async function changePassword(
  */
 export async function accountAccessState(
   userId: string,
-  sessionId: string | undefined,
+  sessionId: string,
 ): Promise<{ passwordChangeRequired: boolean; sessionEnded: boolean }> {
-  // One database round-trip per request. Tokens minted by this API always carry their session id,
-  // and that session row also answers the flag question through the account it belongs to.
-  if (sessionId === undefined) {
-    const user = await repo.findPasswordFlag(userId);
-    return { passwordChangeRequired: user?.mustChangePassword ?? false, sessionEnded: false };
-  }
-
   const session = await repo.findSessionState(userId, sessionId);
   if (!session) return { passwordChangeRequired: false, sessionEnded: true };
   const sessionEnded = session.revokedAt !== null && session.replacedByJti === null;

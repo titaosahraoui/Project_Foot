@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -82,13 +82,13 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
     ]);
 
     pitchOwnerId = pOwner.id;
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
     organizerId = orgUser.id;
-    organizerToken = signAccessToken({ userId: organizerId, roles: ["PLAYER"] });
+    organizerToken = await createTestSession(organizerId, ["PLAYER"]);
     opponentCaptainId = oCap.id;
-    opponentCaptainToken = signAccessToken({ userId: opponentCaptainId, roles: ["PLAYER"] });
+    opponentCaptainToken = await createTestSession(opponentCaptainId, ["PLAYER"]);
     outsiderId = outsider.id;
-    outsiderToken = signAccessToken({ userId: outsiderId, roles: ["PLAYER"] });
+    outsiderToken = await createTestSession(outsiderId, ["PLAYER"]);
 
     // 2. Create pitch
     const pitch = await prisma.pitch.create({

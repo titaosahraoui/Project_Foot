@@ -58,6 +58,6 @@ export async function logoutHandler(req: Request, res: Response): Promise<void> 
 
 export async function changePasswordHandler(req: Request, res: Response): Promise<void> {
   const input = changePasswordSchema.parse(req.body);
-  const user = await service.changePassword(req.userId!, req.sessionId, input);
+  const user = await service.changePassword(req.userId!, req.sessionId!, input);
   res.json(user);
 }

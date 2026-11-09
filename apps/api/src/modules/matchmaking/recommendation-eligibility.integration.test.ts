@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -50,7 +50,7 @@ beforeAll(async () => {
     data: { email: uniqueEmail("searchCap"), passwordHash: password, displayName: "Captain Search" },
   });
   captainSearchId = uSearch.id;
-  captainSearchToken = signAccessToken({ userId: captainSearchId, roles: ["PLAYER"] });
+  captainSearchToken = await createTestSession(captainSearchId, ["PLAYER"]);
 
   const tSearch = await prisma.team.create({
     data: {

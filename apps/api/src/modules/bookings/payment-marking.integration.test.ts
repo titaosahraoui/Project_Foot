@@ -2,10 +2,10 @@ import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
-import { signAccessToken } from "../../lib/jwt";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
+  createTestSession,
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
@@ -74,13 +74,13 @@ describe("HTTP integration test: booking payment marking (#31)", { timeout: 6000
     ]);
 
     pitchOwnerId = owner.id;
-    pitchOwnerToken = signAccessToken({ userId: pitchOwnerId, roles: ["PITCH_OWNER"] });
+    pitchOwnerToken = await createTestSession(pitchOwnerId, ["PITCH_OWNER"]);
     otherOwnerId = otherOwner.id;
-    otherOwnerToken = signAccessToken({ userId: otherOwnerId, roles: ["PITCH_OWNER"] });
+    otherOwnerToken = await createTestSession(otherOwnerId, ["PITCH_OWNER"]);
     captainId = captain.id;
-    captainToken = signAccessToken({ userId: captainId, roles: ["PLAYER"] });
+    captainToken = await createTestSession(captainId, ["PLAYER"]);
     adminId = admin.id;
-    adminToken = signAccessToken({ userId: adminId, roles: ["ADMIN"] });
+    adminToken = await createTestSession(adminId, ["ADMIN"]);
 
     // 2. Create pitches
     const [pitch, _otherPitch] = await Promise.all([
