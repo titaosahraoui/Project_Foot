@@ -1,7 +1,6 @@
 import {
   AvailableSlot,
   AvailableSlotQuery,
-  BlockingRange,
   CreatePitchBlockInput,
   CreatePitchBlockResponse,
   CreatePitchInput,
@@ -321,10 +320,40 @@ export async function cancelPitchBlock(
   await repo.cancelPitchBlock(blockId);
 }
 
+/** The only place Slot inputs are gathered, so the Slot list and booking agree on which Slots exist. */
+async function slotsFor(
+  pitch: { id: string; bufferMinutes?: number | null; leadTimeMinutes?: number | null },
+  option: GameOption,
+  window: { from: Date; to: Date },
+  now: Date,
+  tx?: RepositoryContext,
+): Promise<AvailableSlot[]> {
+  const bufferMinutes = pitch.bufferMinutes ?? 0;
+  // A Booking ending just before `from` still blocks the next Slot through its Buffer.
+  const lookbackFrom = new Date(window.from.getTime() - bufferMinutes * 60 * 1000);
+  const [rules, blocks, blockingBookings] = await Promise.all([
+    repo.findAvailabilityRules(pitch.id, tx),
+    repo.findActivePitchBlocks(pitch.id, window.from, window.to, tx),
+    getBlockingBookingRangesForPitch(pitch.id, lookbackFrom, window.to, tx),
+  ]);
+  return computeAvailableSlots({
+    fixedPrice: option.price,
+    rules: rules.map(toAvailabilityRule),
+    blocks: blocks.map(toPitchBlock),
+    from: window.from,
+    to: window.to,
+    durationMinutes: option.durationMinutes,
+    blockingBookings,
+    bufferMinutes,
+    leadTimeMinutes: pitch.leadTimeMinutes ?? 120,
+    now,
+  });
+}
+
 export async function getAvailableSlots(
   pitchId: string,
   query: AvailableSlotQuery,
-  extraBlocks?: BlockingRange[],
+  now: Date,
 ): Promise<AvailableSlot[]> {
   const pitch = await repo.findPitchById(pitchId);
   if (!pitch) throw new HttpError(404, "Pitch not found");
@@ -334,27 +363,7 @@ export async function getAvailableSlots(
     throw new HttpError(404, "Game Option not found");
   }
 
-  const from = new Date(query.from);
-  const to = new Date(query.to);
-  const rules = await repo.findAvailabilityRules(pitchId);
-  const blocks = await repo.findActivePitchBlocks(pitchId, from, to);
-
-  // Batched lookup for blocking bookings on this pitch within [from, to] through bookings.service
-  const bookingRanges = await getBlockingBookingRangesForPitch(pitchId, from, to);
-
-  return computeAvailableSlots({
-    fixedPrice: option.price,
-    rules: rules.map(toAvailabilityRule),
-    blocks: blocks.map(toPitchBlock),
-    from,
-    to,
-    durationMinutes: option.durationMinutes,
-    blockingBookings: bookingRanges,
-    extraBlocks,
-    bufferMinutes: pitch.bufferMinutes ?? 0,
-    leadTimeMinutes: pitch.leadTimeMinutes ?? 120,
-    now: new Date(),
-  });
+  return slotsFor(pitch, option, { from: new Date(query.from), to: new Date(query.to) }, now);
 }
 
 /** Loads the Game Option a Booking is made against. Foreign options are 404, inactive ones 422. */
@@ -380,21 +389,7 @@ export async function findBookableSlot(
   tx?: RepositoryContext,
 ): Promise<AvailableSlot | undefined> {
   const endAt = new Date(startAt.getTime() + option.durationMinutes * 60 * 1000);
-  // A Booking ending just before `startAt` still blocks it through its Buffer.
-  const lookbackFrom = new Date(startAt.getTime() - pitch.bufferMinutes * 60 * 1000);
-  const blockingBookings = await getBlockingBookingRangesForPitch(pitch.id, lookbackFrom, endAt, tx);
-  const slots = computeAvailableSlots({
-    fixedPrice: option.price,
-    rules: pitch.availabilityRules,
-    blocks: pitch.blocks ?? [],
-    from: startAt,
-    to: endAt,
-    durationMinutes: option.durationMinutes,
-    blockingBookings,
-    bufferMinutes: pitch.bufferMinutes,
-    leadTimeMinutes: pitch.leadTimeMinutes,
-    now,
-  });
+  const slots = await slotsFor(pitch, option, { from: startAt, to: endAt }, now, tx);
   return slots.find((s) => new Date(s.startAt).getTime() === startAt.getTime());
 }
 

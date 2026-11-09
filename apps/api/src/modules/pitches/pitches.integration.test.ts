@@ -11,6 +11,7 @@ import {
   uniqueEmail,
 } from "../../test/integration-helpers";
 import { computeBoundingBox } from "./pitches.repository";
+import * as pitchesService from "./pitches.service";
 
 const app = createApp();
 const ownerEmail = uniqueEmail("pitch_owner");
@@ -2004,6 +2005,28 @@ describe("pitch-owner role and ownership enforcement (integration - M05-T04)", (
 
       // Next half-hour slot 10:30-11:30 UTC is THERE
       expect(startTimes).toContain("2026-08-21T10:30:00.000Z");
+
+      // The list and booking agree when the window starts exactly where the Booking ends:
+      // the Booking is outside [from, to] but its Buffer still blocks the 10:00 Slot.
+      const lateRes = await request(app)
+        .get(`/api/v1/pitches/${newPitch.id}/available-slots`)
+        .query({
+          from: "2026-08-21T10:00:00.000Z",
+          to: "2026-08-21T12:00:00.000Z",
+          gameOptionId: option.id,
+        });
+      expect(lateRes.status).toBe(200);
+      const lateStarts = lateRes.body.map((s: { startAt: string }) => s.startAt);
+      expect(lateStarts).not.toContain("2026-08-21T10:00:00.000Z");
+
+      const pitchDetail = await pitchesService.getPitch(newPitch.id);
+      const bookable = await pitchesService.findBookableSlot(
+        pitchDetail,
+        pitchesService.toGameOption(option),
+        new Date("2026-08-21T10:00:00.000Z"),
+        new Date("2026-08-20T00:00:00.000Z"),
+      );
+      expect(bookable).toBeUndefined();
     });
   });
 
