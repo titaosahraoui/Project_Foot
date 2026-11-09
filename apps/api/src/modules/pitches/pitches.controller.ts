@@ -61,7 +61,7 @@ export async function cancelPitchBlockHandler(req: Request, res: Response): Prom
 
 export async function getAvailableSlotsHandler(req: Request, res: Response): Promise<void> {
   const query = availableSlotQuerySchema.parse(req.query);
-  const slots = await service.getAvailableSlots(req.params.id!, query);
+  const slots = await service.getAvailableSlots(req.params.id!, query, new Date());
   res.json(slots);
 }
 

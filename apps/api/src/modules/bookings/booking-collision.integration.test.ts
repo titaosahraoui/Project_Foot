@@ -468,15 +468,16 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
         from: "2026-10-15T17:00:00.000Z",
         to: "2026-10-15T22:00:00.000Z",
         gameOptionId,
-      })
+      }, new Date())
       .finally(() => vi.useRealTimers());
 
     // Exactly one batch query was performed to fetch blocking ranges for the [from, to] inventory request
     expect(spy).toHaveBeenCalledTimes(1);
     expect(spy).toHaveBeenCalledWith(
       pitchId,
-      new Date("2026-10-15T17:00:00.000Z"),
+      expect.any(Date), // 17:00 minus the Buffer lookback
       new Date("2026-10-15T22:00:00.000Z"),
+      undefined,
     );
     spy.mockRestore();
 
@@ -524,7 +525,7 @@ describe("M08-T03: PostgreSQL Booking Collision Protection & Inventory Subtracti
         from: "2026-10-15T17:00:00.000Z",
         to: "2026-10-15T22:00:00.000Z",
         gameOptionId,
-      })
+      }, new Date())
       .finally(() => vi.useRealTimers());
 
     const slotTimes = slots.map((s) => s.startAt);
