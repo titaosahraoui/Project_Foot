@@ -365,26 +365,19 @@ export async function applyVerifiedResult(
       createdAt: now,
     };
 
-    try {
-      await repo.createRatingHistories([homeHistoryData, awayHistoryData], currentTx);
-      await notificationsService.recordOutboxEvent(
-        `elo:applied:${parsed.matchId}`,
-        "elo.applied",
-        {
-          matchId: parsed.matchId,
-          homeTeamId: parsed.homeTeamId,
-          awayTeamId: parsed.awayTeamId,
-          homeRatingChange: elo.home.delta,
-          awayRatingChange: elo.away.delta,
-        },
-        currentTx,
-      );
-    } catch (err: any) {
-      if (err?.code === "P2002") {
-        return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
-      }
-      throw err;
-    }
+    await repo.createRatingHistories([homeHistoryData, awayHistoryData], currentTx);
+    await notificationsService.recordOutboxEvent(
+      `elo:applied:${parsed.matchId}`,
+      "elo.applied",
+      {
+        matchId: parsed.matchId,
+        homeTeamId: parsed.homeTeamId,
+        awayTeamId: parsed.awayTeamId,
+        homeRatingChange: elo.home.delta,
+        awayRatingChange: elo.away.delta,
+      },
+      currentTx,
+    );
 
     return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
   };

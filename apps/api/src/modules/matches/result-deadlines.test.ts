@@ -20,11 +20,15 @@
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as bookingsService from "../bookings/bookings.service";
+import * as ratingsService from "../ratings/ratings.service";
 import * as repo from "./matches.repository";
 import * as matchesService from "./matches.service";
 
 vi.mock("./matches.repository");
 vi.mock("../bookings/bookings.service");
+vi.mock("../ratings/ratings.service", () => ({
+  applyVerifiedResult: vi.fn().mockResolvedValue([]),
+}));
 vi.mock("../../lib/transaction", () => ({
   withTransaction: vi.fn((cb) => cb({})),
 }));
