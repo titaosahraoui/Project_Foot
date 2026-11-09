@@ -1196,9 +1196,9 @@ export async function expireDueBookings(
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
   const execute = async (client?: RepositoryContext) => {
-    const due = await repo.findDueBookings(now, client);
-    const result = await repo.expireDueBookings(now, client);
-    for (const b of (Array.isArray(due) ? due : [])) {
+    // Notify only rows this statement expired, never a Booking confirmed a moment earlier.
+    const expired = await repo.expireDueBookings(now, client);
+    for (const b of expired) {
       await notificationsService.recordOutboxEvent(
         `booking:expired:${b.id}`,
         "booking.expired",
@@ -1212,7 +1212,7 @@ export async function expireDueBookings(
         client,
       );
     }
-    return result;
+    return { count: expired.length };
   };
 
   return execute(tx);

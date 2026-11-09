@@ -112,12 +112,12 @@ export const envSchema = z.object({
   RATE_LIMIT_KEY_PREFIX: z.string().min(1).default("rl:auth"),
 }).superRefine((e, ctx) => {
   if (e.NODE_ENV !== "production") return;
-  // Defaults apply when the variable is missing, so equality with the default covers both cases.
+  // Defaults apply when the variable is missing; a blank value (`KEY=`) skips the default, so check it too.
   for (const [key, dev] of [
     ["JWT_ACCESS_SECRET", DEV_ACCESS_SECRET],
     ["JWT_REFRESH_SECRET", DEV_REFRESH_SECRET],
   ] as const) {
-    if (e[key] === dev) {
+    if (!e[key].trim() || e[key] === dev) {
       ctx.addIssue({
         code: "custom",
         path: [key],

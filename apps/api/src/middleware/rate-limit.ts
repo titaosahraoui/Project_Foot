@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { RATE_LIMITED_MESSAGE } from "@footconnect/shared";
 import type { NextFunction, Request, Response } from "express";
 import { env } from "../config/env";
 import { logger } from "../lib/logger";
@@ -41,7 +42,7 @@ export async function authRateLimit(
     if (counts.some((count, i) => count > checks[i]!.max)) {
       const retryAfter = env.AUTH_RATE_LIMIT_WINDOW_SECONDS;
       res.setHeader("Retry-After", String(retryAfter));
-      throw new HttpError(429, "Too many attempts. Try again in a minute.", "RATE_LIMITED", {
+      throw new HttpError(429, RATE_LIMITED_MESSAGE, "RATE_LIMITED", {
         retryAfterSeconds: retryAfter,
       });
     }
