@@ -41,29 +41,14 @@ export async function lockTeamRating(
   teamId: string,
   db: RepositoryContext = prisma,
 ): Promise<LockedTeamRating> {
-  if (!(db as any).teamRating) {
-    return {
-      teamId,
-      rating: 1000,
-      matchesPlayed: 0,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-    };
-  }
-
-  try {
-    const rows = await db.$queryRaw<LockedTeamRating[]>`
-      SELECT "teamId", rating, "matchesPlayed", wins, draws, losses
-      FROM team_ratings
-      WHERE "teamId" = ${teamId}
-      FOR UPDATE
-    `;
-    if (rows[0]) {
-      return rows[0];
-    }
-  } catch {
-    // Fallback if raw query is not supported in the mock context
+  const rows = await db.$queryRaw<LockedTeamRating[]>`
+    SELECT "teamId", rating, "matchesPlayed", wins, draws, losses
+    FROM team_ratings
+    WHERE "teamId" = ${teamId}
+    FOR UPDATE
+  `;
+  if (rows[0]) {
+    return rows[0];
   }
 
   // If row did not exist yet, create or upsert it
@@ -104,9 +89,6 @@ export function updateTeamCompetitiveRecord(
   },
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).teamRating) {
-    return Promise.resolve(null as any);
-  }
   return db.teamRating.update({
     where: { teamId },
     data: {
@@ -158,9 +140,6 @@ export function createRatingHistories(
   items: CreateRatingHistoryData[],
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).ratingHistory) {
-    return Promise.resolve({ count: items.length });
-  }
   return db.ratingHistory.createMany({
     data: items.map((data) => ({
       teamId: data.teamId,
@@ -181,9 +160,6 @@ export function findRatingHistoryByMatchAndTeam(
   teamId: string,
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).ratingHistory) {
-    return Promise.resolve(null);
-  }
   return db.ratingHistory.findUnique({
     where: {
       matchId_teamId: {
@@ -202,9 +178,6 @@ export function findRatingHistoriesByMatchId(
   matchId: string,
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).ratingHistory) {
-    return Promise.resolve([]);
-  }
   return db.ratingHistory.findMany({
     where: { matchId },
     orderBy: { createdAt: "asc" },
@@ -247,9 +220,6 @@ export function countRatingHistoriesByTeamId(
   teamId: string,
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).ratingHistory) {
-    return Promise.resolve(0);
-  }
   return db.ratingHistory.count({
     where: { teamId },
   });
@@ -260,9 +230,6 @@ export function countRatingHistoriesByTeamId(
 // ---------------------------------------------------------------------------
 
 export function findTeamForRating(teamId: string, db: RepositoryContext = prisma) {
-  if (!(db as any).team) {
-    return Promise.resolve(null);
-  }
   return db.team.findUnique({
     where: { id: teamId },
     select: { id: true, name: true, status: true },
@@ -311,9 +278,6 @@ export function findLeaderboardEntries(
   options: LeaderboardQueryOptions,
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).teamRating) {
-    return Promise.resolve([]);
-  }
   const where = buildLeaderboardWhere(options.area);
   return db.teamRating.findMany({
     where,
@@ -349,9 +313,6 @@ export function countLeaderboardEntries(
   options: { area?: string },
   db: RepositoryContext = prisma,
 ) {
-  if (!(db as any).teamRating) {
-    return Promise.resolve(0);
-  }
   const where = buildLeaderboardWhere(options.area);
   return db.teamRating.count({ where });
 }
@@ -371,10 +332,6 @@ export async function findVerifiedMatchesRatingHistoryCounts(
   matchId?: string,
   db: RepositoryContext = prisma,
 ): Promise<VerifiedMatchRatingInvariantRecord[]> {
-  if (!(db as any).match) {
-    return Promise.resolve([]);
-  }
-
   const matches = await db.match.findMany({
     where: {
       status: "VERIFIED",
