@@ -10,8 +10,10 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { CreateBookingInput } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import { withTransaction } from "../../lib/transaction";
+import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "./notifications.service";
 import { drainOutbox } from "../../test/integration-helpers";
 
@@ -25,10 +27,20 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
   let teamAId: string;
   let teamBId: string;
   let pitchId: string;
+  let gameOptionId: string;
+  let challengeId: string;
 
   const createdUserIds: string[] = [];
   const createdTeamIds: string[] = [];
   const createdOutboxKeys: string[] = [];
+  const createdBookingIds: string[] = [];
+  const createdChallengeIds: string[] = [];
+  const createdAvailabilityIds: string[] = [];
+
+  const baseNow = new Date("2026-10-22T10:00:00.000Z");
+  const matchWindowStart = new Date("2026-10-22T17:00:00.000Z");
+  const matchWindowEnd = new Date("2026-10-22T21:00:00.000Z");
+  const slotStart = new Date("2026-10-22T18:00:00.000Z");
 
   beforeAll(async () => {
     // Flush stale outbox records from prior test files
@@ -107,6 +119,79 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       },
     });
     pitchId = pitch.id;
+
+    const gameOption = await prisma.gameOption.create({
+      data: {
+        pitchId,
+        format: "FIVE_A_SIDE",
+        durationMinutes: 90,
+        priceAmountMinor: 400000,
+        currency: "DZD",
+      },
+    });
+    gameOptionId = gameOption.id;
+
+    await prisma.pitchAvailabilityRule.create({
+      data: {
+        pitchId,
+        dayOfWeek: 4, // Thursday
+        startMinute: 600,
+        endMinute: 1380,
+      },
+    });
+
+    const [cAvail, oAvail] = await Promise.all([
+      prisma.teamAvailability.create({
+        data: {
+          teamId: teamAId,
+          createdById: captainAId,
+          format: "FIVE_A_SIDE",
+          startAt: matchWindowStart,
+          endAt: matchWindowEnd,
+          originLat: 36.75,
+          originLng: 3.05,
+          radiusKm: 15,
+          status: "MATCHED",
+          expiresAt: matchWindowEnd,
+        },
+      }),
+      prisma.teamAvailability.create({
+        data: {
+          teamId: teamBId,
+          createdById: captainBId,
+          format: "FIVE_A_SIDE",
+          startAt: matchWindowStart,
+          endAt: matchWindowEnd,
+          originLat: 36.75,
+          originLng: 3.05,
+          radiusKm: 15,
+          status: "MATCHED",
+          expiresAt: matchWindowEnd,
+        },
+      }),
+    ]);
+    createdAvailabilityIds.push(cAvail.id, oAvail.id);
+
+    const challenge = await prisma.matchChallenge.create({
+      data: {
+        challengerAvailabilityId: cAvail.id,
+        opponentAvailabilityId: oAvail.id,
+        challengerTeamId: teamAId,
+        opponentTeamId: teamBId,
+        organizerUserId: captainAId,
+        format: "FIVE_A_SIDE",
+        startAt: matchWindowStart,
+        endAt: matchWindowEnd,
+        originLat: 36.75,
+        originLng: 3.05,
+        radiusKm: 15,
+        responseDeadline: new Date(baseNow.getTime() + 6 * 3600 * 1000),
+        bookingDeadline: new Date(baseNow.getTime() + 18 * 3600 * 1000),
+        status: "ACCEPTED",
+      },
+    });
+    challengeId = challenge.id;
+    createdChallengeIds.push(challenge.id);
   });
 
   afterAll(async () => {
@@ -121,7 +206,18 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
           where: { recipientUserId: { in: createdUserIds } },
         });
       }
+      if (createdBookingIds.length > 0) {
+        await prisma.booking.deleteMany({ where: { id: { in: createdBookingIds } } });
+      }
+      if (createdChallengeIds.length > 0) {
+        await prisma.matchChallenge.deleteMany({ where: { id: { in: createdChallengeIds } } });
+      }
+      if (createdAvailabilityIds.length > 0) {
+        await prisma.teamAvailability.deleteMany({ where: { id: { in: createdAvailabilityIds } } });
+      }
       if (pitchId) {
+        await prisma.pitchAvailabilityRule.deleteMany({ where: { pitchId } });
+        await prisma.gameOption.deleteMany({ where: { pitchId } });
         await prisma.pitch.deleteMany({ where: { id: pitchId } });
       }
       if (createdTeamIds.length > 0) {
@@ -307,6 +403,49 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       const bNotifs = await notificationsService.listNotifications(captainBId);
       expect(aNotifs.items.some((n) => n.eventKey.startsWith(key))).toBe(false);
       expect(bNotifs.items.some((n) => n.eventKey.startsWith(key))).toBe(false);
+    });
+
+    it("after a Booking is requested, one outbox pass delivers exactly one notification per recipient, and a second pass adds none", async () => {
+      const input: CreateBookingInput = {
+        challengeId,
+        pitchId,
+        gameOptionId,
+        startAt: slotStart.toISOString(),
+      };
+      const key = `key-booking-notif-pass-${runId}`;
+
+      const booking = await bookingsService.createBooking(captainAId, input, key, baseNow);
+      createdBookingIds.push(booking.id);
+      createdOutboxKeys.push(`booking:requested:${booking.id}`);
+
+      // Pass 1: processes outbox event and delivers exactly 1 notification to pitch owner
+      const firstPass = await notificationsService.processOutbox(10_000, new Date());
+      expect(firstPass.processedCount).toBeGreaterThanOrEqual(1);
+
+      const ownerNotifs1 = await notificationsService.listNotifications(pitchOwnerId);
+      const matching1 = ownerNotifs1.items.filter(
+        (n) => n.eventKey === `booking:requested:${booking.id}:${pitchOwnerId}`,
+      );
+      expect(matching1).toHaveLength(1);
+      expect(matching1[0]!.type).toBe("BOOKING_REQUESTED");
+      expect(matching1[0]!.resourceId).toBe(booking.id);
+
+      // Neither captain receives BOOKING_REQUESTED
+      const aNotifs = await notificationsService.listNotifications(captainAId);
+      const bNotifs = await notificationsService.listNotifications(captainBId);
+      expect(aNotifs.items.some((n) => n.eventKey.includes(booking.id))).toBe(false);
+      expect(bNotifs.items.some((n) => n.eventKey.includes(booking.id))).toBe(false);
+
+      // Pass 2: no pending outbox records, adds none
+      const secondPass = await notificationsService.processOutbox(10_000, new Date());
+      expect(secondPass.processedCount).toBe(0);
+
+      const ownerNotifs2 = await notificationsService.listNotifications(pitchOwnerId);
+      const matching2 = ownerNotifs2.items.filter(
+        (n) => n.eventKey === `booking:requested:${booking.id}:${pitchOwnerId}`,
+      );
+      expect(matching2).toHaveLength(1);
+      expect(matching2[0]!.id).toBe(matching1[0]!.id);
     });
 
     it("delivers booking confirmed to both challenger and opponent captains", async () => {

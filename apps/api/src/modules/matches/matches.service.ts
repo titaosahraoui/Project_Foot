@@ -1369,12 +1369,6 @@ export async function submitResult(
     );
   }
 
-  await tryEnqueueLifecycleJob(
-    "notification-delivery",
-    `score:submitted:${matchId}:${assignedRole}`,
-    new Date().toISOString(),
-  );
-
   return resultState;
 }
 
@@ -1945,7 +1939,6 @@ export async function disputeMatchResult(
     return toMatchResultDisputeDto(dispute);
   });
 
-  await tryEnqueueLifecycleJob("notification-delivery", `result:disputed:${matchId}`, new Date().toISOString());
   return result;
 }
 
@@ -2210,7 +2203,6 @@ export async function resolveMatchResultDispute(
     return toMatchResultDisputeDetailedDto(updatedDispute);
   });
 
-  await tryEnqueueLifecycleJob("notification-delivery", `result:resolved:${disputeId}`, new Date().toISOString());
   return res;
 }
 
@@ -2318,7 +2310,6 @@ export async function getActiveConsensusWindowDeadlines(
 
 export async function sendMatchReminder(
   matchId: string,
-  now: Date = new Date(),
   tx?: RepositoryContext,
 ): Promise<void> {
   const execute = async (currentTx: RepositoryContext) => {
@@ -2340,12 +2331,10 @@ export async function sendMatchReminder(
   } else {
     await withTransaction(execute);
   }
-  await tryEnqueueLifecycleJob("notification-delivery", `match:reminder:${matchId}`, now.toISOString());
 }
 
 export async function requestMatchScores(
   matchId: string,
-  now: Date = new Date(),
   tx?: RepositoryContext,
 ): Promise<void> {
   const execute = async (currentTx: RepositoryContext) => {
@@ -2368,7 +2357,6 @@ export async function requestMatchScores(
   } else {
     await withTransaction(execute);
   }
-  await tryEnqueueLifecycleJob("notification-delivery", `score:requested:${matchId}`, now.toISOString());
 }
 
 // ---------------------------------------------------------------------------
