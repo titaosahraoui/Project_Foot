@@ -20,6 +20,10 @@ describe("token secrets", () => {
     const r = envSchema.safeParse({ ...base, ...real, NODE_ENV: "production", JWT_REFRESH_SECRET: "dev-refresh-secret-change-me" });
     expect(r.success).toBe(false);
   });
+  it("production with a blank secret fails", () => {
+    const r = envSchema.safeParse({ ...base, ...real, NODE_ENV: "production", JWT_ACCESS_SECRET: "" });
+    expect(r.success).toBe(false);
+  });
   it("production with real secrets passes", () => {
     expect(envSchema.safeParse({ ...base, ...real, NODE_ENV: "production" }).success).toBe(true);
   });

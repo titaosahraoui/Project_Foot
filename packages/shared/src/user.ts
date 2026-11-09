@@ -56,10 +56,10 @@ export const pitchOwnerAccountSchema = z.object({
 });
 export type PitchOwnerAccount = z.infer<typeof pitchOwnerAccountSchema>;
 
-/** Admin input. No password here: FootConnect generates a temporary one and the owner replaces it at first sign-in. */
 /** One email is one account whatever its capitalisation, so emails are trimmed and lowercased before they are validated. */
 export const emailSchema = z.string().trim().toLowerCase().email();
 
+/** Admin input. No password here: FootConnect generates a temporary one and the owner replaces it at first sign-in. */
 export const createPitchOwnerSchema = z
   .object({
     email: emailSchema,

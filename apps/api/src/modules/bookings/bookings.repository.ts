@@ -430,22 +430,19 @@ export async function updateBookingIfStatus(
   return count === 1;
 }
 
-export function findDueBookings(
-  now: Date,
+/** Expires every overdue pending Booking in one statement and returns only the rows it changed. */
+export function expireDueBookings(
+  now: Date = new Date(),
   db: RepositoryContext = prisma,
-): Promise<
-  Array<{
-    id: string;
-    pitchId: string;
-    organizerUserId: string;
-    challengerTeamId: string;
-    opponentTeamId: string;
-  }>
-> {
-  return db.booking.findMany({
+) {
+  return db.booking.updateManyAndReturn({
     where: {
       status: "PENDING_OWNER_CONFIRMATION",
       ownerResponseDeadline: { lte: now },
+    },
+    data: {
+      status: "EXPIRED",
+      expiresAt: now,
     },
     select: {
       id: true,
@@ -455,23 +452,6 @@ export function findDueBookings(
       opponentTeamId: true,
     },
   });
-}
-
-export async function expireDueBookings(
-  now: Date = new Date(),
-  db: RepositoryContext = prisma,
-): Promise<{ count: number }> {
-  const result = await db.booking.updateMany({
-    where: {
-      status: "PENDING_OWNER_CONFIRMATION",
-      ownerResponseDeadline: { lte: now },
-    },
-    data: {
-      status: "EXPIRED",
-      expiresAt: now,
-    },
-  });
-  return { count: result.count };
 }
 
 export const outcomeReportInclude = {
