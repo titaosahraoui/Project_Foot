@@ -3,7 +3,6 @@
  *
  * Verifies:
  * - ratings.service.applyVerifiedResult(input, tx)
- * - matches.service.applyMatchResultRatings(matchId, tx)
  * - Every verification method: UNANIMOUS, MAJORITY, CAPTAINS_AGREED, ADMIN_RESOLVED
  * - Zero-sum delta: homeDelta + awayDelta === 0
  * - Draw: equal scores yield actual 0.5 and increment draws
@@ -11,15 +10,34 @@
  * - Retry: calling apply twice returns existing histories unchanged
  * - Concurrent replay: parallel apply attempts run atomically and idempotently
  * - Rollback: aborted transaction rolls back team ratings, history rows, and match marker
- * - Guardrails: cancelled, unverified, and no-show matches throw 409 and never change ratings
  */
 
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { prisma } from "../../lib/prisma";
-import { HttpError } from "../../middleware/error-handler";
-import * as matchesService from "../matches/matches.service";
+import { withTransaction } from "../../lib/transaction";
 import * as ratingsService from "./ratings.service";
+
+// Replays Elo for a Match's stored MatchResult (the removed matches.service wrapper's job).
+async function applyRatings(matchId: string) {
+  return withTransaction(async (tx) => {
+    const match = await tx.match.findUniqueOrThrow({ where: { id: matchId }, include: { result: true } });
+    const result = match.result!;
+    const histories = await ratingsService.applyVerifiedResult(
+      {
+        matchId,
+        homeTeamId: match.homeTeamId,
+        awayTeamId: match.awayTeamId,
+        homeScore: result.homeScore,
+        awayScore: result.awayScore,
+        verificationMethod: result.verificationMethod,
+      },
+      tx,
+    );
+    await tx.matchResult.update({ where: { matchId }, data: { ratingAppliedAt: new Date() } });
+    return histories;
+  });
+}
 
 describe("applyVerifiedResult atomically and idempotently (integration - M12-T03)", () => {
   const runId = randomUUID().slice(0, 8);
@@ -396,7 +414,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         verificationMethod: "UNANIMOUS",
       });
 
-      const histories = await matchesService.applyMatchResultRatings(match.id);
+      const histories = await applyRatings(match.id);
       expect(histories).toHaveLength(2);
 
       const homeRating = await prisma.teamRating.findUnique({
@@ -439,7 +457,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         verificationMethod: "MAJORITY",
       });
 
-      const histories = await matchesService.applyMatchResultRatings(match.id);
+      const histories = await applyRatings(match.id);
       expect(histories).toHaveLength(2);
 
       const homeRating = await prisma.teamRating.findUnique({
@@ -470,7 +488,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         verificationMethod: "CAPTAINS_AGREED",
       });
 
-      const histories = await matchesService.applyMatchResultRatings(match.id);
+      const histories = await applyRatings(match.id);
       expect(histories).toHaveLength(2);
 
       const homeRating = await prisma.teamRating.findUnique({
@@ -510,7 +528,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         verificationMethod: "ADMIN_RESOLVED",
       });
 
-      const histories = await matchesService.applyMatchResultRatings(match.id);
+      const histories = await applyRatings(match.id);
       expect(histories).toHaveLength(2);
 
       const homeRating = await prisma.teamRating.findUnique({
@@ -544,7 +562,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
       });
 
       // First application
-      const firstHistories = await matchesService.applyMatchResultRatings(match.id);
+      const firstHistories = await applyRatings(match.id);
       expect(firstHistories).toHaveLength(2);
 
       const homeAfterFirst = await prisma.teamRating.findUnique({
@@ -555,7 +573,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
       });
 
       // Second application (retry)
-      const secondHistories = await matchesService.applyMatchResultRatings(match.id);
+      const secondHistories = await applyRatings(match.id);
       expect(secondHistories).toHaveLength(2);
       expect(secondHistories.map((h) => h.id).sort()).toEqual(
         firstHistories.map((h) => h.id).sort(),
@@ -597,9 +615,9 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
 
       // Launch 3 concurrent applications of the same match
       const results = await Promise.all([
-        matchesService.applyMatchResultRatings(match.id),
-        matchesService.applyMatchResultRatings(match.id),
-        matchesService.applyMatchResultRatings(match.id),
+        applyRatings(match.id),
+        applyRatings(match.id),
+        applyRatings(match.id),
       ]);
 
       for (const res of results) {
@@ -687,92 +705,6 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         where: { matchId: match.id },
       });
       expect(result?.ratingAppliedAt).toBeNull();
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // 5. Guardrails (409 Conflict)
-  // -------------------------------------------------------------------------
-  describe("Guardrails (Cancelled, Unverified, No-Show)", () => {
-    it("returns 409 and never changes ratings for CANCELLED match", async () => {
-      const { homeTeam, awayTeam } = await createTeamPair(1200, 1200);
-      const { match } = await createVerifiedMatchFixture({
-        homeTeamId: homeTeam.id,
-        awayTeamId: awayTeam.id,
-        homeScore: 2,
-        awayScore: 1,
-        verificationMethod: "UNANIMOUS",
-        matchStatus: "CANCELLED",
-      });
-
-      await expect(
-        matchesService.applyMatchResultRatings(match.id),
-      ).rejects.toThrowError(
-        expect.objectContaining({
-          status: 409,
-          code: "STATE_CONFLICT",
-        }),
-      );
-
-      const homeRating = await prisma.teamRating.findUnique({
-        where: { teamId: homeTeam.id },
-      });
-      expect(homeRating?.rating).toBe(1200);
-      expect(homeRating?.matchesPlayed).toBe(0);
-    });
-
-    it("returns 409 and never changes ratings for unverified (SCHEDULED) match", async () => {
-      const { homeTeam, awayTeam } = await createTeamPair(1200, 1200);
-      const { match } = await createVerifiedMatchFixture({
-        homeTeamId: homeTeam.id,
-        awayTeamId: awayTeam.id,
-        homeScore: 2,
-        awayScore: 1,
-        verificationMethod: "UNANIMOUS",
-        matchStatus: "SCHEDULED",
-      });
-
-      await expect(
-        matchesService.applyMatchResultRatings(match.id),
-      ).rejects.toThrowError(
-        expect.objectContaining({
-          status: 409,
-          code: "STATE_CONFLICT",
-        }),
-      );
-
-      const homeRating = await prisma.teamRating.findUnique({
-        where: { teamId: homeTeam.id },
-      });
-      expect(homeRating?.rating).toBe(1200);
-      expect(homeRating?.matchesPlayed).toBe(0);
-    });
-
-    it("returns 409 and never changes ratings for NO_SHOW booking outcome", async () => {
-      const { homeTeam, awayTeam } = await createTeamPair(1200, 1200);
-      const { match } = await createVerifiedMatchFixture({
-        homeTeamId: homeTeam.id,
-        awayTeamId: awayTeam.id,
-        homeScore: 3,
-        awayScore: 0,
-        verificationMethod: "UNANIMOUS",
-        bookingOutcomeType: "NO_SHOW",
-      });
-
-      await expect(
-        matchesService.applyMatchResultRatings(match.id),
-      ).rejects.toThrowError(
-        expect.objectContaining({
-          status: 409,
-          code: "STATE_CONFLICT",
-        }),
-      );
-
-      const homeRating = await prisma.teamRating.findUnique({
-        where: { teamId: homeTeam.id },
-      });
-      expect(homeRating?.rating).toBe(1200);
-      expect(homeRating?.matchesPlayed).toBe(0);
     });
   });
 });
