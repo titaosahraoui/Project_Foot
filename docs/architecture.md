@@ -12,6 +12,8 @@ The core competitive loop is implemented end to end and covered by integration a
 4. **#13:** mobile three-step booking (Pitch → Game Option → Slot) with automatic recovery and Book again
 5. **#14:** mobile design audit, Team and Profile restyle, Leaderboard design
 
+A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 0003](adr/0003-marketing-site-is-static-and-isolated.md)). It is a static build that never calls the API, so it doesn't appear in the runtime diagram below.
+
 ## Runtime
 
 ```text
@@ -44,6 +46,7 @@ The core competitive loop is implemented end to end and covered by integration a
 | API contract        | REST + Zod schemas in `@footconnect/shared`                   |
 | Player app          | Expo 58, React Native 0.88, React 19, React Navigation        |
 | Owner/Admin web     | Next.js 16 App Router, React 19                               |
+| Marketing site      | Vite 8, React 19, three.js (react-three-fiber), Motion, Lenis |
 | Client server state | TanStack Query                                                |
 | Design tokens       | `@footconnect/ui` ("Stadium at Night" visual language)        |
 | Testing             | Vitest, Supertest, integration suites against real PostgreSQL |
@@ -55,6 +58,7 @@ apps/
   api/       Express API + lifecycle worker, Prisma schema and migrations
   web/       Pitch Owner dashboard and Admin queues
   mobile/    Player and Captain app
+  landing/   Public marketing site (static, no API calls)
 packages/
   shared/      Zod contracts + inferred types, one file per domain
   api-client/  Typed REST client

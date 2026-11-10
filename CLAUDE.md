@@ -18,7 +18,7 @@ Payment happens at the venue. Online payments, the social feed and chat are out 
 
 ## Where the project is
 
-The core competitive loop is built end to end: matchmaking, challenges, bookings, matches, three-party results, Elo, reliability, notifications, admin disputes and lifecycle workers. The current work is five specs tracked as GitHub issues:
+The core competitive loop is built end to end: matchmaking, challenges, bookings, matches, three-party results, Elo, reliability, notifications, admin disputes and lifecycle workers. The current work is tracked as spec issues on GitHub:
 
 | Spec | Issue | Topic                                                                                |
 | ---- | ----- | ------------------------------------------------------------------------------------ |
@@ -27,6 +27,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 3/5  | #12   | Owner dashboard organised around the day (Today, Requests, Schedule, Pitches, Admin) |
 | 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                          |
 | 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design              |
+| 8    | #92   | Marketing site for Players and Pitch Owners (`apps/landing`)                         |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
@@ -44,12 +45,13 @@ Turborepo + pnpm monorepo, TypeScript everywhere.
 - `apps/api`: Express modular monolith, Prisma, PostgreSQL (Supabase), Redis (Upstash), BullMQ lifecycle worker
 - `apps/web`: Next.js 16 App Router dashboard for Pitch Owners and Admins
 - `apps/mobile`: Expo 58 / React Native 0.88 app for Players
+- `apps/landing`: Vite 8 + React 19 static marketing site for Players and Pitch Owners. It never calls the API (ADR 0003)
 - `packages/shared`: Zod contracts and inferred types, the single source of truth for API shapes
 - `packages/api-client`: typed REST client used by web and mobile
 - `packages/ui`: design tokens
 - `packages/config`: tsconfig / eslint / prettier presets
 
-Next.js 16 and Expo 58 are newer than most training data. Follow `apps/web/AGENTS.md` and `apps/mobile/AGENTS.md` before writing client code.
+Next.js 16, Expo 58 and Vite 8 are newer than most training data. Follow `apps/web/AGENTS.md`, `apps/mobile/AGENTS.md` and `apps/landing/AGENTS.md` before writing client code.
 
 Supabase and Upstash are **test** environments, not production.
 
@@ -89,7 +91,7 @@ One flat file per domain in `packages/shared/src/<domain>.ts` (`booking.ts`, `ma
 
 ## Frontend structure
 
-Both apps call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state.
+The dashboard and the mobile app call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state. The marketing site calls no API at all.
 
 **Web (`apps/web/src`)**
 
@@ -104,6 +106,15 @@ Both apps call the API only through `@footconnect/api-client`, wrapped in each a
 - `components/<feature>/`: feature components (`matchmaking/`, `pitch/`, `team/`, …) with an `index.ts` barrel.
 - `components/ui/`: shared primitives (Button, Card, Text, …). Use `theme/` tokens for styling, not ad-hoc values.
 - `lib/`: API client, auth, pure helpers with unit tests next to them.
+
+**Marketing site (`apps/landing/src`)**
+
+- `pages/<Name>Page.tsx`: one file per route. Routes are defined in `lib/routes.ts`: French at the root, English under `/en`.
+- `sections/<page>/`: page sections too large for the page file.
+- `components/<feature>/`: shared components (`layout/`, `motion/`, `scene/`, …).
+- `i18n/`: all visible text, one file per language.
+- `lib/`: routing, launch config, token-to-CSS conversion, pure helpers with unit tests next to them.
+- Styles use CSS variables built from the `marketing` section of `@footconnect/ui`, never ad-hoc values.
 
 ## Running things
 
@@ -123,7 +134,7 @@ Verification:
 pnpm typecheck && pnpm lint && pnpm test
 pnpm --filter @footconnect/api test:integration   # needs Docker; starts local RAM-backed Postgres + Redis, parallel
 pnpm --filter @footconnect/api test:integration:changed   # only files affected by uncommitted changes
-pnpm gate:client                                  # web build + mobile typecheck
+pnpm gate:client                                  # web build + landing build + mobile typecheck
 ```
 
 API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.

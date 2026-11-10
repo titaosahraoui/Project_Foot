@@ -14,7 +14,7 @@ Competitive amateur football infrastructure, piloting in Algiers. Teams publish 
 - [Architecture](docs/architecture.md): system shape, modules, runtime and current status
 - [Glossary](GLOSSARY.md) and [ADRs](docs/adr/): vocabulary and decisions
 - [Observability](docs/operations/observability.md) and [QA checklists](docs/qa/)
-- Current work: spec issues #10–#14 on GitHub
+- Current work: spec issues #10–#14 and #92 on GitHub
 
 ## Stack
 
@@ -22,6 +22,7 @@ Competitive amateur football infrastructure, piloting in Algiers. Teams publish 
 - **API (`apps/api`):** Express + TypeScript modular monolith, Prisma, PostgreSQL (Supabase), Redis (Upstash), BullMQ worker
 - **Dashboard (`apps/web`):** Next.js 16
 - **Player app (`apps/mobile`):** Expo 58 / React Native 0.88
+- **Marketing site (`apps/landing`):** Vite 8 + React 19, static, no API calls
 - **Packages:** `shared` (Zod contracts), `api-client`, `ui` (tokens), `config`
 
 ## Prerequisites
