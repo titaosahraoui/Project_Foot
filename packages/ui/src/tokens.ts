@@ -240,8 +240,70 @@ export const shadows = {
 
 export const motion = { fast: 120, base: 200, slow: 360 } as const;
 
-export const theme = { colors, gradients, tiers, typography, spacing, radii, shadows, motion } as const;
+/**
+ * Marketing layer for the public site (`apps/landing`, spec #92).
+ * Same Stadium-at-Night identity, scaled up for full-bleed editorial sections and scroll-driven motion.
+ * Web-only values: font stacks are CSS family names, not the React Native font ids in `typography.family`.
+ */
+export const marketing = {
+  fontFamily: {
+    display: '"Barlow Condensed", "Arial Narrow", system-ui, sans-serif',
+    body: '"Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
+    stats: '"JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace',
+  },
+  /**
+   * Fluid display sizes: `min` at a 360px viewport, `max` at 1440px and wider. Always uppercase.
+   * Line heights leave room for French capital accents (É, À), which collide with the line above when tighter.
+   */
+  display: {
+    hero: { min: 60, max: 168, lineHeight: 0.96, letterSpacingEm: -0.02, fontWeight: "800" as const },
+    section: { min: 44, max: 104, lineHeight: 0.98, letterSpacingEm: -0.015, fontWeight: "800" as const },
+    pull: { min: 30, max: 60, lineHeight: 1, letterSpacingEm: -0.01, fontWeight: "700" as const },
+    stat: { min: 40, max: 96, lineHeight: 1, letterSpacingEm: -0.04, fontWeight: "700" as const },
+  },
+  body: {
+    lead: { min: 17, max: 22, lineHeight: 1.45 },
+    base: { min: 15, max: 17, lineHeight: 1.6 },
+    overline: { fontSize: 12, letterSpacingEm: 0.16, fontWeight: "600" as const },
+  },
+  layout: {
+    viewportMin: 360,
+    viewportMax: 1440,
+    containerMax: 1320,
+    gutterMobile: 16,
+    gutterDesktop: 48,
+    sectionYMobile: 96,
+    sectionYDesktop: 176,
+    navH: 64,
+  },
+  motion: {
+    /** Cubic-bezier control points, usable by both CSS and the `motion` library. */
+    ease: {
+      out: [0.16, 1, 0.3, 1] as const,
+      inOut: [0.65, 0, 0.35, 1] as const,
+      scrub: [0.22, 1, 0.36, 1] as const,
+    },
+    /** Milliseconds. */
+    duration: { hover: 280, reveal: 900, revealStagger: 60, sceneFade: 600, preloader: 1800 },
+    scroll: {
+      /** Smooth-scroll interpolation factor per frame (lower is heavier). */
+      lerp: 0.1,
+      /** Scroll distance, in viewport heights, that one pinned scene occupies. */
+      sceneLengthVh: 100,
+      /** Share of the element that must be visible before a reveal starts. */
+      revealThreshold: 0.2,
+    },
+  },
+  grain: { opacity: 0.06, tileSize: 180 },
+  glow: {
+    floodlight: "radial-gradient(60% 50% at 50% 0%, rgba(195, 244, 0, 0.16) 0%, rgba(195, 244, 0, 0) 70%)",
+    lime: "0 0 40px rgba(195, 244, 0, 0.35)",
+    limeSoft: "0 0 80px rgba(195, 244, 0, 0.14)",
+  },
+} as const;
+
+export const theme = { colors, gradients, tiers, typography, spacing, radii, shadows, motion, marketing } as const;
 export type Theme = typeof theme;
 
 // Aggregate tokens
-export const tokens = { colors, gradients, tiers, typography, spacing, radii, shadows, motion } as const;
+export const tokens = { colors, gradients, tiers, typography, spacing, radii, shadows, motion, marketing } as const;
