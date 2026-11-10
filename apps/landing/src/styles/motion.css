@@ -1,0 +1,167 @@
+/*
+ * The motion layer: reveals, split headlines, film grain and the preloader.
+ *
+ * `MotionProvider` sets `<html data-motion="full | reduced">`. Every hidden starting state is scoped to
+ * that attribute, so a page rendered without JavaScript shows all of its content.
+ *   full     rises, staggered words, pinned and scrubbed sections (those live with their section styles)
+ *   reduced  the visitor prefers reduced motion: plain opacity fades, nothing pinned or scrubbed
+ */
+
+/* Reserve the scrollbar's space so locking the page behind the preloader does not shift the layout. */
+html {
+  scrollbar-gutter: stable;
+}
+
+html[data-preloading] {
+  overflow: hidden;
+}
+
+/* ---- Reveal on scroll ---- */
+
+[data-motion] .reveal {
+  opacity: 0;
+  transition:
+    opacity var(--dur-reveal) var(--ease-out),
+    transform var(--dur-reveal) var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--dur-stagger));
+}
+
+[data-motion="full"] .reveal {
+  transform: translateY(24px);
+}
+
+[data-motion] .reveal.is-revealed {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---- Split headline: each word rises out of its own clipping box ---- */
+
+[data-motion="full"] .split__word {
+  display: inline-block;
+  overflow: hidden;
+  vertical-align: top;
+  /* Room for capital accents (É, À) and commas inside the clipping box, without moving the line. */
+  padding-block: 0.14em 0.08em;
+  margin-block: -0.14em -0.08em;
+}
+
+[data-motion="full"] .split__inner {
+  display: inline-block;
+  transform: translateY(115%);
+  transition: transform var(--dur-reveal) var(--ease-out);
+  transition-delay: calc(var(--i, 0) * var(--dur-stagger));
+}
+
+[data-motion="full"] .split.is-revealed .split__inner {
+  transform: none;
+}
+
+/*
+ * Reduced motion: a plain fade, no movement and no stagger. `!important` and the attribute selector
+ * outrank the global rule in global.css that shortens every other transition to nothing.
+ */
+[data-motion="reduced"] .reveal,
+[data-motion="reduced"] .split {
+  opacity: 0;
+  transition: opacity var(--dur-fade) linear !important;
+  transition-delay: 0s !important;
+}
+
+[data-motion="reduced"] .reveal.is-revealed,
+[data-motion="reduced"] .split.is-revealed {
+  opacity: 1;
+}
+
+/* ---- Film grain ---- */
+
+.grain {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  opacity: var(--grain-opacity);
+  background-size: var(--grain-tile) var(--grain-tile);
+}
+
+/* The grain only flickers on desktop-class devices; on phones it stays a still texture. */
+@media (hover: hover) and (pointer: fine) {
+  [data-motion="full"] .grain {
+    inset: calc(var(--grain-tile) * -1);
+    animation: grain-shift var(--grain-cycle) steps(1) infinite;
+  }
+}
+
+@keyframes grain-shift {
+  0% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(calc(var(--grain-tile) * -0.4), calc(var(--grain-tile) * 0.3));
+  }
+  40% {
+    transform: translate(calc(var(--grain-tile) * 0.3), calc(var(--grain-tile) * -0.5));
+  }
+  60% {
+    transform: translate(calc(var(--grain-tile) * -0.2), calc(var(--grain-tile) * -0.3));
+  }
+  80% {
+    transform: translate(calc(var(--grain-tile) * 0.5), calc(var(--grain-tile) * 0.4));
+  }
+}
+
+/* ---- Preloader (full motion only; never rendered with reduced motion) ---- */
+
+.preloader {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 32px;
+  background: var(--bg);
+  transition: transform var(--dur-reveal) var(--ease-in-out);
+}
+
+.preloader.is-lifting {
+  transform: translateY(-100%);
+}
+
+.preloader__brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-family: var(--font-display);
+  font-size: var(--fs-pull);
+  font-weight: 800;
+  letter-spacing: var(--ls-pull);
+  text-transform: uppercase;
+}
+
+.preloader__brand img {
+  display: block;
+  border-radius: var(--radius-sm);
+}
+
+.preloader__bar {
+  width: min(240px, 60vw);
+  height: 2px;
+  overflow: hidden;
+  background: var(--border);
+}
+
+.preloader__bar span {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  transform-origin: left;
+  animation: preloader-fill var(--dur-preloader) var(--ease-in-out) both;
+}
+
+@keyframes preloader-fill {
+  from {
+    transform: scaleX(0);
+  }
+}

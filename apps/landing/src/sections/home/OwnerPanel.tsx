@@ -1,3 +1,5 @@
+import { Reveal } from "@/components/motion/Reveal";
+import { SplitHeadline } from "@/components/motion/SplitHeadline";
 import { useI18n } from "@/i18n";
 import { Link } from "@/lib/router";
 import { pathFor } from "@/lib/routes";
@@ -12,11 +14,14 @@ export function OwnerPanel() {
       <div className="owner-panel">
         <div className="owner-panel__intro">
           <p className="overline">{copy.overline}</p>
-          <h2 id="owners-title" className="display-section">
-            {copy.headline}
-          </h2>
+          <SplitHeadline
+            as="h2"
+            id="owners-title"
+            className="display-section"
+            text={copy.headline}
+          />
         </div>
-        <div className="owner-panel__body">
+        <Reveal className="owner-panel__body" index={4}>
           <ul className="owner-panel__points">
             {copy.points.map((point) => (
               <li key={point}>{point}</li>
@@ -25,7 +30,7 @@ export function OwnerPanel() {
           <Link to={pathFor("pitchOwners", locale)} className="button button--outline">
             {copy.link}
           </Link>
-        </div>
+        </Reveal>
       </div>
     </section>
   );

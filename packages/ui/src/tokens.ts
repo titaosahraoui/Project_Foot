@@ -284,8 +284,8 @@ export const marketing = {
       inOut: [0.65, 0, 0.35, 1] as const,
       scrub: [0.22, 1, 0.36, 1] as const,
     },
-    /** Milliseconds. */
-    duration: { hover: 280, reveal: 900, revealStagger: 60, sceneFade: 600, preloader: 1800 },
+    /** Milliseconds. `fade` is the plain opacity fade used when the visitor prefers reduced motion. */
+    duration: { hover: 280, reveal: 900, revealStagger: 60, sceneFade: 600, preloader: 1800, fade: 400 },
     scroll: {
       /** Smooth-scroll interpolation factor per frame (lower is heavier). */
       lerp: 0.1,
@@ -293,9 +293,17 @@ export const marketing = {
       sceneLengthVh: 100,
       /** Share of the element that must be visible before a reveal starts. */
       revealThreshold: 0.2,
+      /** Scroll movement, in px, the nav ignores before it hides or returns. */
+      navTolerance: 8,
+      /**
+       * How far each screen in the app scatter drifts while it crosses the viewport, as a share of
+       * the viewport height. Mixed depths, one of them negative, make the screens read as a scatter.
+       */
+      parallaxDepths: [0.16, -0.1, 0.12] as const,
     },
   },
-  grain: { opacity: 0.06, tileSize: 180 },
+  /** `cycleMs` is one loop of the grain's flicker. */
+  grain: { opacity: 0.06, tileSize: 180, cycleMs: 600 },
   glow: {
     floodlight: "radial-gradient(60% 50% at 50% 0%, rgba(195, 244, 0, 0.16) 0%, rgba(195, 244, 0, 0) 70%)",
     lime: "0 0 40px rgba(195, 244, 0, 0.35)",

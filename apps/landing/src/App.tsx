@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteNav } from "@/components/layout/SiteNav";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { I18nProvider, messagesFor } from "@/i18n";
 import type { Messages } from "@/i18n/en";
 import { useRoute } from "@/lib/router";
@@ -32,9 +33,11 @@ export function App() {
 
   return (
     <I18nProvider locale={locale}>
-      <SiteNav page={page} />
-      <Page />
-      <SiteFooter />
+      <MotionProvider routeKey={`${locale}:${page}`}>
+        <SiteNav page={page} />
+        <Page />
+        <SiteFooter />
+      </MotionProvider>
     </I18nProvider>
   );
 }

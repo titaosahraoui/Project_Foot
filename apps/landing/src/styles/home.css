@@ -15,6 +15,15 @@
   padding-block: 48px calc(var(--section-y) / 2);
 }
 
+.home-hero__actions,
+.final-cta__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  width: 100%;
+}
+
 /* ---- The loop ---- */
 
 .loop-steps {
@@ -54,6 +63,117 @@
     grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
     align-items: baseline;
     column-gap: 32px;
+  }
+}
+
+/*
+ * Pinned loop (full motion only). The section is one scene-length tall per step and its stage sticks
+ * to the viewport, so scrolling moves through the steps one scene at a time (Loop.tsx sets the active
+ * step and the bar). Very short viewports, such as a phone on its side, keep the plain list.
+ */
+
+.loop__rail {
+  display: none;
+}
+
+@media (min-height: 600px) {
+  [data-motion="full"] .loop {
+    height: calc(var(--scenes) * var(--scene-length));
+    padding-block: 0;
+    /* "See how it works" lands exactly where the stage pins. */
+    scroll-margin-top: 0;
+  }
+
+  [data-motion="full"] .loop__stage {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 32px;
+    height: 100vh;
+    height: 100svh;
+    padding-block: var(--nav-h) 32px;
+  }
+
+  [data-motion="full"] .loop .section-header {
+    margin-bottom: 0;
+  }
+
+  [data-motion="full"] .loop-steps {
+    border-top: 0;
+  }
+
+  /* Every step occupies the same cell; only the active one shows. */
+  [data-motion="full"] .loop-step {
+    grid-area: 1 / 1;
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    gap: 12px;
+    padding: 0;
+    border-bottom: 0;
+    opacity: 0;
+    transform: translateY(32px);
+    transition:
+      opacity var(--dur-scene) var(--ease-out),
+      transform var(--dur-scene) var(--ease-out);
+  }
+
+  [data-motion="full"] .loop-step.is-past {
+    transform: translateY(-32px);
+  }
+
+  [data-motion="full"] .loop-step.is-active {
+    opacity: 1;
+    transform: none;
+  }
+
+  [data-motion="full"] .loop__rail {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .loop__counter {
+    color: var(--brand);
+    font-family: var(--font-stats);
+    font-size: var(--fs-small);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .loop__bar {
+    flex: 1;
+    height: 2px;
+    background: var(--border);
+  }
+
+  .loop__bar span {
+    display: block;
+    height: 100%;
+    background: var(--brand);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+}
+
+@media (min-height: 600px) and (min-width: 900px) {
+  [data-motion="full"] .loop__stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    gap: 32px 64px;
+  }
+
+  [data-motion="full"] .loop__rail {
+    grid-column: 1 / -1;
+  }
+
+  [data-motion="full"] .loop-step__number {
+    font-size: var(--fs-stat);
+    line-height: 1;
   }
 }
 
@@ -231,6 +351,119 @@
 @media (min-width: 720px) {
   .app-screens {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/*
+ * Parallax scatter (full motion only). The screens sit left, right, left and drift at different
+ * speeds (AppShowcase.tsx); one caption stays in view and swaps to describe the nearest screen.
+ * Each figure keeps its own caption for assistive technology.
+ */
+
+.app-captions {
+  display: none;
+}
+
+[data-motion="full"] .app-screens {
+  row-gap: 12vh;
+}
+
+[data-motion="full"] .app-screen figcaption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+[data-motion="full"] .app-screen__layer {
+  will-change: transform;
+}
+
+[data-motion="full"] .app-screen .phone {
+  opacity: 0.45;
+  transform: rotate(-3deg);
+  transition: opacity var(--dur-scene) var(--ease-out);
+}
+
+[data-motion="full"] .app-screen:nth-of-type(even) .phone {
+  margin-left: auto;
+  transform: rotate(3deg);
+}
+
+[data-motion="full"] .app-screen.is-active .phone {
+  opacity: 1;
+}
+
+/* On a phone the caption is a bar that stays at the bottom of the screen while the screens pass. */
+[data-motion="full"] .app-captions {
+  position: sticky;
+  bottom: 16px;
+  z-index: 2;
+  display: grid;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+.app-caption {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity var(--dur-scene) var(--ease-out),
+    transform var(--dur-scene) var(--ease-out);
+}
+
+.app-caption.is-active {
+  opacity: 1;
+  transform: none;
+}
+
+.app-caption .display-pull {
+  color: var(--text);
+}
+
+/* From tablet up the caption holds the centre column and the screens pass on either side. */
+@media (min-width: 720px) {
+  [data-motion="full"] .app-screens {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    row-gap: 0;
+  }
+
+  /* Rows overlap, so the next screen is already arriving while the last one leaves. */
+  [data-motion="full"] .app-screen + .app-screen {
+    margin-top: -96px;
+  }
+
+  [data-motion="full"] .app-screen:nth-of-type(1) {
+    grid-area: 1 / 1;
+  }
+
+  [data-motion="full"] .app-screen:nth-of-type(2) {
+    grid-area: 2 / 3;
+  }
+
+  [data-motion="full"] .app-screen:nth-of-type(3) {
+    grid-area: 3 / 1;
+  }
+
+  [data-motion="full"] .app-captions {
+    grid-area: 1 / 2 / span 3 / 2;
+    align-self: start;
+    top: 38vh;
+    bottom: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: center;
   }
 }
 

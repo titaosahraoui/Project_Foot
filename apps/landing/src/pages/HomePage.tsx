@@ -8,7 +8,7 @@ import { Hero } from "@/sections/home/Hero";
 import { Loop } from "@/sections/home/Loop";
 import { OwnerPanel } from "@/sections/home/OwnerPanel";
 
-/** The home page, static: motion arrives in slice [8.3] and the 3D Pitch in [8.4]. The footer is in `App`. */
+/** The home page. The 3D Pitch arrives in slice [8.4]. The nav, footer and motion layer are in `App`. */
 export function HomePage() {
   return (
     <main id="main" className="page">
