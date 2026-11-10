@@ -36,11 +36,12 @@ export function buildCssVariables(): Record<string, string> {
     "--text-muted": colors.textMuted,
     "--text-on-lime": colors.textOnLime,
     "--brand": colors.brand,
-    "--brand-hover": colors.brandHover,
     "--accent": colors.accent,
     "--border-subtle": colors.borderSubtle,
     "--border": colors.borderDefault,
     "--border-strong": colors.borderStrong,
+    "--border-brand": colors.borderGreen,
+    "--error": colors.error,
 
     // Type
     "--font-display": fontFamily.display,
@@ -53,6 +54,8 @@ export function buildCssVariables(): Record<string, string> {
     "--lh-section": String(display.section.lineHeight),
     "--ls-section": `${display.section.letterSpacingEm}em`,
     "--fs-pull": size(display.pull),
+    "--lh-pull": String(display.pull.lineHeight),
+    "--ls-pull": `${display.pull.letterSpacingEm}em`,
     "--fs-stat": size(display.stat),
     "--fs-lead": size(body.lead),
     "--lh-lead": String(body.lead.lineHeight),
@@ -60,6 +63,7 @@ export function buildCssVariables(): Record<string, string> {
     "--lh-body": String(body.base.lineHeight),
     "--fs-title": `${typography.scale.headlineMd.fontSize}px`,
     "--fs-label": `${typography.scale.bodyLg.fontSize}px`,
+    "--fs-input": `${typography.scale.bodyMd.fontSize}px`,
     "--fs-small": `${typography.scale.bodySm.fontSize}px`,
     "--fs-micro": `${typography.scale.labelSm.fontSize}px`,
     "--fs-overline": `${body.overline.fontSize}px`,
@@ -72,7 +76,9 @@ export function buildCssVariables(): Record<string, string> {
     "--nav-h": `${layout.navH}px`,
     "--radius-xs": `${radii.xs}px`,
     "--radius-sm": `${radii.sm}px`,
+    "--radius-md": `${radii.md}px`,
     "--radius-card": `${radii.lg}px`,
+    "--radius-phone": `${radii.xxl}px`,
     "--radius-pill": `${radii.pill}px`,
 
     // Motion
@@ -80,9 +86,16 @@ export function buildCssVariables(): Record<string, string> {
     "--ease-in-out": cubicBezier(motion.ease.inOut),
     "--dur-hover": `${motion.duration.hover}ms`,
     "--dur-reveal": `${motion.duration.reveal}ms`,
+    "--dur-stagger": `${motion.duration.revealStagger}ms`,
+    "--dur-scene": `${motion.duration.sceneFade}ms`,
+    "--dur-preloader": `${motion.duration.preloader}ms`,
+    "--dur-fade": `${motion.duration.fade}ms`,
+    "--scene-length": `${motion.scroll.sceneLengthVh}vh`,
 
     // Atmosphere
     "--grain-opacity": String(grain.opacity),
+    "--grain-tile": `${grain.tileSize}px`,
+    "--grain-cycle": `${grain.cycleMs}ms`,
     "--glow-floodlight": glow.floodlight,
     "--glow-lime": glow.lime,
     "--glow-lime-soft": glow.limeSoft,

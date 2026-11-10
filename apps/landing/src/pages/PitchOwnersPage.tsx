@@ -7,7 +7,7 @@ export function PitchOwnersPage() {
   const { locale, t } = useI18n();
 
   return (
-    <main className="page">
+    <main id="main" className="page">
       <section className="hero container">
         <p className="overline">{t.pitchOwners.overline}</p>
         <h1 className="display-section">{t.pitchOwners.headline}</h1>
