@@ -42,3 +42,23 @@ function digits(value: string | undefined): string | null {
   const onlyDigits = value?.replace(/\D/g, "");
   return onlyDigits ? onlyDigits : null;
 }
+
+/**
+ * What the Player call to action shows: store badges once the app is live and has at least one store
+ * link, otherwise the "coming soon" email capture, or just the announcement when no form endpoint is set.
+ */
+export type PlayerCta =
+  | { kind: "stores"; appStoreUrl: string | null; playStoreUrl: string | null }
+  | { kind: "emailCapture"; endpoint: string }
+  | { kind: "comingSoon" };
+
+export function playerCta(config: SiteConfig): PlayerCta {
+  const { appLive, appStoreUrl, playStoreUrl, formEndpoint } = config;
+  if (appLive && (appStoreUrl || playStoreUrl)) {
+    return { kind: "stores", appStoreUrl, playStoreUrl };
+  }
+  return formEndpoint ? { kind: "emailCapture", endpoint: formEndpoint } : { kind: "comingSoon" };
+}
+
+/** The settings this build was made with. */
+export const siteConfig: SiteConfig = readConfig(import.meta.env);

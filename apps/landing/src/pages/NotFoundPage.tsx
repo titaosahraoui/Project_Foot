@@ -6,7 +6,7 @@ export function NotFoundPage() {
   const { locale, t } = useI18n();
 
   return (
-    <main className="page">
+    <main id="main" className="page">
       <section className="hero container">
         <h1 className="display-section">{t.notFound.headline}</h1>
         <p className="lead">{t.notFound.lead}</p>

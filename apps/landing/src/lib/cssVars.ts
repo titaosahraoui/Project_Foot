@@ -41,6 +41,8 @@ export function buildCssVariables(): Record<string, string> {
     "--border-subtle": colors.borderSubtle,
     "--border": colors.borderDefault,
     "--border-strong": colors.borderStrong,
+    "--border-brand": colors.borderGreen,
+    "--error": colors.error,
 
     // Type
     "--font-display": fontFamily.display,
@@ -53,6 +55,8 @@ export function buildCssVariables(): Record<string, string> {
     "--lh-section": String(display.section.lineHeight),
     "--ls-section": `${display.section.letterSpacingEm}em`,
     "--fs-pull": size(display.pull),
+    "--lh-pull": String(display.pull.lineHeight),
+    "--ls-pull": `${display.pull.letterSpacingEm}em`,
     "--fs-stat": size(display.stat),
     "--fs-lead": size(body.lead),
     "--lh-lead": String(body.lead.lineHeight),
@@ -60,6 +64,7 @@ export function buildCssVariables(): Record<string, string> {
     "--lh-body": String(body.base.lineHeight),
     "--fs-title": `${typography.scale.headlineMd.fontSize}px`,
     "--fs-label": `${typography.scale.bodyLg.fontSize}px`,
+    "--fs-input": `${typography.scale.bodyMd.fontSize}px`,
     "--fs-small": `${typography.scale.bodySm.fontSize}px`,
     "--fs-micro": `${typography.scale.labelSm.fontSize}px`,
     "--fs-overline": `${body.overline.fontSize}px`,
@@ -72,7 +77,9 @@ export function buildCssVariables(): Record<string, string> {
     "--nav-h": `${layout.navH}px`,
     "--radius-xs": `${radii.xs}px`,
     "--radius-sm": `${radii.sm}px`,
+    "--radius-md": `${radii.md}px`,
     "--radius-card": `${radii.lg}px`,
+    "--radius-phone": `${radii.xxl}px`,
     "--radius-pill": `${radii.pill}px`,
 
     // Motion

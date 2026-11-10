@@ -12,11 +12,14 @@ export function SiteNav({ page }: { page: PageId | null }) {
 
   return (
     <header className="site-nav">
+      <a className="skip-link" href="#main">
+        {t.nav.skipToContent}
+      </a>
       <Link to={pathFor("home", locale)} className="site-nav__brand" aria-label={t.nav.homeAria}>
         <img src="/logo-mark.svg" alt="" width={32} height={32} />
         <span>FootConnect</span>
       </Link>
-      <nav className="site-nav__links">
+      <nav className="site-nav__links" aria-label={t.nav.mainAria}>
         {links.map((link) => (
           <Link
             key={link.page}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readConfig, whatsappUrl } from "./config";
+import { playerCta, readConfig, whatsappUrl } from "./config";
 
 describe("readConfig", () => {
   it("defaults to the coming-soon state with nothing configured", () => {
@@ -41,5 +41,41 @@ describe("whatsappUrl", () => {
     expect(whatsappUrl("213555000000", "Bonjour, j'ai un terrain")).toBe(
       "https://wa.me/213555000000?text=Bonjour%2C%20j'ai%20un%20terrain",
     );
+  });
+});
+
+describe("playerCta", () => {
+  const base = readConfig({});
+
+  it("captures emails while the app is not in the stores", () => {
+    const config = { ...base, formEndpoint: "https://forms.example/f/abc" };
+    expect(playerCta(config)).toEqual({
+      kind: "emailCapture",
+      endpoint: "https://forms.example/f/abc",
+    });
+  });
+
+  it("shows store badges once the app is live, for each store that has a link", () => {
+    const config = {
+      ...base,
+      appLive: true,
+      formEndpoint: "https://forms.example/f/abc",
+      playStoreUrl: "https://play.example/footconnect",
+    };
+    expect(playerCta(config)).toEqual({
+      kind: "stores",
+      appStoreUrl: null,
+      playStoreUrl: "https://play.example/footconnect",
+    });
+  });
+
+  it("keeps capturing emails when the app is marked live but no store link is set", () => {
+    const config = { ...base, appLive: true, formEndpoint: "https://forms.example/f/abc" };
+    expect(playerCta(config).kind).toBe("emailCapture");
+  });
+
+  it("only announces the launch when there is nowhere to send an email", () => {
+    expect(playerCta(base)).toEqual({ kind: "comingSoon" });
+    expect(playerCta({ ...base, appLive: true })).toEqual({ kind: "comingSoon" });
   });
 });

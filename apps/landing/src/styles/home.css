@@ -1,0 +1,355 @@
+/*
+ * Home page sections. Design values come from the token CSS variables (src/lib/cssVars.ts);
+ * only component-level layout is written here. Breakpoints: one column below 720px.
+ */
+
+/* ---- Hero ---- */
+
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  min-height: calc(100svh - var(--nav-h));
+  padding-block: 48px calc(var(--section-y) / 2);
+}
+
+/* ---- The loop ---- */
+
+.loop-steps {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.loop-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.loop-step .display-pull {
+  color: var(--text);
+}
+
+.loop-step__number {
+  color: var(--brand);
+  font-family: var(--font-stats);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+/* From tablet up, each step is one row: number, title, explanation. */
+@media (min-width: 720px) {
+  .loop-step {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) minmax(0, 1fr);
+    align-items: baseline;
+    column-gap: 32px;
+  }
+}
+
+/* ---- The app ---- */
+
+.app-screens {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 48px 32px;
+}
+
+.app-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  margin: 0;
+  color: var(--text-secondary);
+}
+
+.app-screen figcaption {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.app-screen .display-pull {
+  color: var(--text);
+}
+
+.phone {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 300px;
+  min-height: 420px;
+  padding: 20px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-phone);
+  background: var(--bg-sunken);
+  box-shadow: var(--glow-lime-soft);
+  font-size: var(--fs-small);
+}
+
+.phone__title {
+  margin-bottom: 4px;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.phone__card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.phone__card--selected {
+  border-color: var(--border-brand);
+}
+
+.phone__strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.phone__stat {
+  color: var(--text-secondary);
+  font-family: var(--font-stats);
+  font-size: var(--fs-micro);
+}
+
+.phone__stat--strong {
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.phone__stat--accent {
+  align-self: center;
+  margin-top: auto;
+  color: var(--accent);
+  font-size: var(--fs-label);
+  font-weight: 700;
+}
+
+.phone__label {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: var(--ls-overline);
+  text-transform: uppercase;
+}
+
+.phone__label--accent {
+  margin-top: 0;
+  color: var(--accent);
+}
+
+.phone__slots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.phone__slot {
+  padding: 10px 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-family: var(--font-stats);
+  text-align: center;
+}
+
+.phone__slot--selected {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--text-on-lime);
+  font-weight: 700;
+}
+
+.phone__button {
+  align-self: stretch;
+  margin-top: auto;
+  padding: 10px 12px;
+  border-radius: var(--radius-pill);
+  background: var(--brand);
+  color: var(--text-on-lime);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.phone__card .phone__button {
+  margin-top: 4px;
+}
+
+.phone__result {
+  align-items: center;
+  text-align: center;
+}
+
+.phone__score {
+  color: var(--text);
+  font-family: var(--font-stats);
+  font-size: var(--fs-pull);
+  font-weight: 700;
+  line-height: var(--lh-pull);
+  white-space: nowrap;
+}
+
+.phone__check {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.phone__tick {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+@media (min-width: 720px) {
+  .app-screens {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* ---- Fair play ---- */
+
+.card-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 1100px) {
+  .card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+/* ---- Formats ---- */
+
+.formats {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.format {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.format__name {
+  color: var(--text-secondary);
+}
+
+.format__value {
+  margin-bottom: 12px;
+  color: var(--brand);
+  font-family: var(--font-display);
+  font-size: var(--fs-section);
+  font-weight: 800;
+  line-height: var(--lh-section);
+  letter-spacing: var(--ls-section);
+}
+
+.format__example {
+  font-family: var(--font-stats);
+  font-size: var(--fs-small);
+  color: var(--text);
+}
+
+@media (min-width: 720px) {
+  .formats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+}
+
+/* ---- Own a Pitch? ---- */
+
+.owner-panel {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 32px;
+  padding: 32px 24px;
+  border: 1px solid var(--border-brand);
+  border-radius: var(--radius-card);
+  background: var(--surface);
+}
+
+.owner-panel__intro,
+.owner-panel__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.owner-panel__points {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-lead);
+  line-height: var(--lh-lead);
+}
+
+.owner-panel__points li {
+  padding-left: 20px;
+  border-left: 2px solid var(--brand);
+}
+
+@media (min-width: 900px) {
+  .owner-panel {
+    grid-template-columns: 3fr 2fr;
+    align-items: end;
+    gap: 64px;
+    padding: 64px 56px;
+  }
+}
+
+/* ---- Final call to action ---- */
+
+.final-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: var(--section-y);
+}
