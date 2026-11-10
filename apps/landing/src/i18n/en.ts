@@ -25,7 +25,7 @@ export const en = {
   pitchOwners: {
     overline: "For Pitch Owners",
     headline: "Fill your Pitch with Teams that turn up.",
-    lead: "Fixed-price Game Options, your day at a glance, and each Team's reliability before you confirm. Payment stays at your venue.",
+    lead: "Fixed-price Game Options, your day at a glance, and each Team's reliability before you confirm. Payment stays on site.",
     access: "FootConnect creates your account. Get in touch to request access.",
     backLink: "FootConnect for Players",
   },

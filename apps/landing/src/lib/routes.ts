@@ -26,6 +26,17 @@ export function pathFor(page: PageId, locale: Locale): string {
 
 /** Resolves a URL pathname to a route, or `null` when no page lives there. */
 export function resolveRoute(pathname: string): Route | null {
+  const { locale, slug } = splitLocale(pathname);
+  const page = PAGES.find((candidate) => PAGE_SLUGS[candidate] === slug);
+  return page ? { locale, page } : null;
+}
+
+/** The language a pathname is in, even when no page lives there: a missing `/en/...` page is reported in English. */
+export function localeOf(pathname: string): Locale {
+  return splitLocale(pathname).locale;
+}
+
+function splitLocale(pathname: string): { locale: Locale; slug: string } {
   const segments = pathname
     .split("/")
     .filter(Boolean)
@@ -33,11 +44,10 @@ export function resolveRoute(pathname: string): Route | null {
 
   const first = segments[0];
   const hasLocalePrefix = first !== undefined && first !== DEFAULT_LOCALE && isLocale(first);
-  const locale: Locale = hasLocalePrefix ? first : DEFAULT_LOCALE;
-  const slug = (hasLocalePrefix ? segments.slice(1) : segments).join("/");
-
-  const page = PAGES.find((candidate) => PAGE_SLUGS[candidate] === slug);
-  return page ? { locale, page } : null;
+  return {
+    locale: hasLocalePrefix ? first : DEFAULT_LOCALE,
+    slug: (hasLocalePrefix ? segments.slice(1) : segments).join("/"),
+  };
 }
 
 /** The same page in another language: what the language switch links to. */
@@ -45,7 +55,7 @@ export function switchLocale(route: Route, locale: Locale): string {
   return pathFor(route.page, locale);
 }
 
-/** Every route the site serves, used for prerendering and the sitemap. */
+/** Every route the site serves. Prerendering and the sitemap (slice [8.6]) will build from this list. */
 export function allRoutes(): Array<Route & { path: string }> {
   return LOCALES.flatMap((locale) =>
     PAGES.map((page) => ({ locale, page, path: pathFor(page, locale) })),

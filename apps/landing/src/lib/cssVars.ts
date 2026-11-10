@@ -1,4 +1,4 @@
-import { colors, marketing, radii } from "@footconnect/ui";
+import { colors, marketing, radii, typography } from "@footconnect/ui";
 
 /**
  * Turns the shared design tokens into CSS custom properties, so stylesheets never hard-code a value.
@@ -55,7 +55,13 @@ export function buildCssVariables(): Record<string, string> {
     "--fs-pull": size(display.pull),
     "--fs-stat": size(display.stat),
     "--fs-lead": size(body.lead),
+    "--lh-lead": String(body.lead.lineHeight),
     "--fs-body": size(body.base),
+    "--lh-body": String(body.base.lineHeight),
+    "--fs-title": `${typography.scale.headlineMd.fontSize}px`,
+    "--fs-label": `${typography.scale.bodyLg.fontSize}px`,
+    "--fs-small": `${typography.scale.bodySm.fontSize}px`,
+    "--fs-micro": `${typography.scale.labelSm.fontSize}px`,
     "--fs-overline": `${body.overline.fontSize}px`,
     "--ls-overline": `${body.overline.letterSpacingEm}em`,
 
@@ -64,6 +70,8 @@ export function buildCssVariables(): Record<string, string> {
     "--gutter": size({ min: layout.gutterMobile, max: layout.gutterDesktop }),
     "--section-y": size({ min: layout.sectionYMobile, max: layout.sectionYDesktop }),
     "--nav-h": `${layout.navH}px`,
+    "--radius-xs": `${radii.xs}px`,
+    "--radius-sm": `${radii.sm}px`,
     "--radius-card": `${radii.lg}px`,
     "--radius-pill": `${radii.pill}px`,
 

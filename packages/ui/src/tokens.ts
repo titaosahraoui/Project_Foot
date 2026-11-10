@@ -244,6 +244,7 @@ export const motion = { fast: 120, base: 200, slow: 360 } as const;
  * Marketing layer for the public site (`apps/landing`, spec #92).
  * Same Stadium-at-Night identity, scaled up for full-bleed editorial sections and scroll-driven motion.
  * Web-only values: font stacks are CSS family names, not the React Native font ids in `typography.family`.
+ * Kept out of the `theme` and `tokens` aggregates so the mobile and dashboard themes don't carry them.
  */
 export const marketing = {
   fontFamily: {
@@ -302,8 +303,8 @@ export const marketing = {
   },
 } as const;
 
-export const theme = { colors, gradients, tiers, typography, spacing, radii, shadows, motion, marketing } as const;
+export const theme = { colors, gradients, tiers, typography, spacing, radii, shadows, motion } as const;
 export type Theme = typeof theme;
 
 // Aggregate tokens
-export const tokens = { colors, gradients, tiers, typography, spacing, radii, shadows, motion, marketing } as const;
+export const tokens = { colors, gradients, tiers, typography, spacing, radii, shadows, motion } as const;

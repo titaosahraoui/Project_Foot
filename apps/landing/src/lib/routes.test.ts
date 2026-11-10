@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allRoutes, pathFor, resolveRoute, switchLocale } from "./routes";
+import { allRoutes, localeOf, pathFor, resolveRoute, switchLocale } from "./routes";
 
 describe("pathFor", () => {
   it("puts French at the root and English under /en", () => {
@@ -32,6 +32,15 @@ describe("resolveRoute", () => {
   it("does not serve French under a /fr prefix, so each page has one URL", () => {
     expect(resolveRoute("/fr")).toBeNull();
     expect(resolveRoute("/fr/pitch-owners")).toBeNull();
+  });
+});
+
+describe("localeOf", () => {
+  it("reports the language of a path even when no page lives there", () => {
+    expect(localeOf("/en/pricing")).toBe("en");
+    expect(localeOf("/pricing")).toBe("fr");
+    expect(localeOf("/en")).toBe("en");
+    expect(localeOf("/")).toBe("fr");
   });
 });
 

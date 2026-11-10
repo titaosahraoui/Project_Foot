@@ -12,7 +12,7 @@ The core competitive loop is implemented end to end and covered by integration a
 4. **#13:** mobile three-step booking (Pitch → Game Option → Slot) with automatic recovery and Book again
 5. **#14:** mobile design audit, Team and Profile restyle, Leaderboard design
 
-A sixth piece of work, **#92**, adds a public marketing site in `apps/landing` ([ADR 0003](adr/0003-marketing-site-is-static-and-isolated.md)). It is a static build that never calls the API, so it doesn't appear in the runtime diagram below.
+A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 0003](adr/0003-marketing-site-is-static-and-isolated.md)). It is a static build that never calls the API, so it doesn't appear in the runtime diagram below.
 
 ## Runtime
 

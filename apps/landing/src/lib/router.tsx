@@ -1,9 +1,9 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from "react";
-import { resolveRoute, type Route } from "./routes";
+import { localeOf, resolveRoute, type Locale, type Route } from "./routes";
 
 /**
- * A minimal client router for the site's four routes. Pages are prerendered to static HTML,
- * so this only has to keep in-site navigation from reloading the page.
+ * A minimal client router for the site's four routes. It renders the page for the current URL and
+ * keeps in-site navigation from reloading the page. Static HTML per route is added in slice [8.6].
  */
 
 const NAVIGATE_EVENT = "footconnect:navigate";
@@ -25,9 +25,10 @@ function usePathname(): string {
   );
 }
 
-/** The current route, or `null` when the URL matches no page. */
-export function useRoute(): Route | null {
-  return resolveRoute(usePathname());
+/** The current route (`null` when the URL matches no page) and the language the URL is in. */
+export function useRoute(): { route: Route | null; locale: Locale } {
+  const pathname = usePathname();
+  return { route: resolveRoute(pathname), locale: localeOf(pathname) };
 }
 
 export function navigate(path: string): void {
