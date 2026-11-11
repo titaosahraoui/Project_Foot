@@ -5,7 +5,8 @@ import type { Messages } from "./en";
  * Glossary terms in French: Team = Équipe, Pitch = Terrain, Booking = Réservation de terrain is avoided in
  * favour of "réserver un terrain" as a verb ("demande" for a Booking request); Game Option = Formule,
  * Format = Format, Slot = Créneau, Captain = Capitaine, Pitch Owner = Propriétaire de terrain,
- * reliability = fiabilité, Unranked = Non classée.
+ * reliability = fiabilité, Unranked = Non classée, Operating Hours = horaires d'ouverture,
+ * Duration = durée, Admin = administrateur FootConnect.
  */
 export const fr: Messages = {
   meta: {
@@ -152,11 +153,91 @@ export const fr: Messages = {
     },
   },
   pitchOwners: {
-    overline: "Pour les propriétaires de terrain",
-    headline: "Remplissez votre terrain avec des équipes qui viennent.",
-    lead: "Des formules à prix fixe, votre journée en un coup d'œil et la fiabilité de chaque équipe avant de confirmer. Le paiement reste sur place.",
-    access: "FootConnect crée votre compte. Contactez-nous pour demander un accès.",
-    backLink: "FootConnect pour les joueurs",
+    hero: {
+      overline: "Pour les propriétaires de terrain",
+      headline: "Remplissez votre terrain avec des équipes qui viennent.",
+      lead: "FootConnect vous envoie les demandes d'équipes qui ont déjà convenu d'un match. Vous confirmez, elles jouent, et elles paient sur votre terrain.",
+      benefitsLink: "Voir ce que vous obtenez",
+    },
+    preview: {
+      note: "Écrans illustratifs, avec des données d'exemple.",
+      title: "Aujourd'hui · vendredi",
+      matches: [
+        {
+          time: "18:00",
+          teams: "Atlas Hydra · Kouba Nord",
+          gameOption: "5v5 · 60 min · 4 000 DZD",
+          status: "Confirmé",
+        },
+        {
+          time: "19:30",
+          teams: "Casbah Cinq · Hussein Dey",
+          gameOption: "5v5 · 60 min · 4 000 DZD",
+          status: "Confirmé",
+        },
+      ],
+      request: {
+        label: "Demandes",
+        slot: "21:00 · 7v7 · 60 min · 6 000 DZD",
+        teams: [
+          { name: "Bab Ezzouar Sept", reliability: "Fiable · 94 %" },
+          { name: "El Biar Nord", reliability: "Fiable · 88 %" },
+        ],
+        confirm: "Confirmer",
+        decline: "Refuser",
+      },
+    },
+    benefits: {
+      overline: "Ce que vous obtenez",
+      headline: "Un tableau de bord pensé pour votre journée.",
+      items: [
+        {
+          title: "Des formules à prix fixe",
+          body: "Vous définissez chaque formule une fois : un format, une durée et un prix. Les équipes voient le prix avant d'envoyer leur demande.",
+        },
+        {
+          title: "Votre journée en un coup d'œil",
+          body: "La page Aujourd'hui réunit les créneaux réservés sur vos terrains, dans l'ordre, avec les demandes qui attendent encore votre réponse.",
+        },
+        {
+          title: "La fiabilité avant de confirmer",
+          body: "Chaque demande affiche la fiabilité des deux équipes, qui indique si elles honorent les terrains qu'elles réservent. Vous confirmez, ou vous refusez en donnant un motif.",
+        },
+        {
+          title: "Le paiement reste sur votre terrain",
+          body: "FootConnect n'encaisse aucun paiement en ligne. Les équipes vous paient sur place, comme aujourd'hui.",
+        },
+      ],
+    },
+    access: {
+      overline: "Comment obtenir un accès",
+      headline: "FootConnect crée votre compte.",
+      lead: "Il n'y a pas d'inscription publique. Nous prenons le temps de connaître chaque terrain avant son entrée dans le pilote d'Alger.",
+      steps: [
+        {
+          title: "Contactez-nous",
+          body: "Écrivez-nous sur WhatsApp ou par e-mail et parlez-nous de votre terrain.",
+        },
+        {
+          title: "Nous créons votre compte",
+          body: "Un administrateur FootConnect crée votre compte de propriétaire de terrain et vous remet un mot de passe temporaire.",
+        },
+        {
+          title: "Configurez votre terrain",
+          body: "Connectez-vous au tableau de bord, choisissez votre mot de passe, puis ajoutez votre terrain, ses horaires d'ouverture et ses formules.",
+        },
+      ],
+    },
+    contact: {
+      headline: "Demandez votre accès.",
+      lead: "Dites-nous où se trouve votre terrain et quels formats il accueille. Nous nous occupons du reste.",
+      whatsapp: "Écrire sur WhatsApp",
+      email: "Envoyer un e-mail",
+      message:
+        "Bonjour FootConnect, j'ai un terrain à Alger et je souhaite un compte de propriétaire de terrain.",
+      subject: "Demande de compte propriétaire de terrain",
+      unavailable: "Coordonnées bientôt disponibles",
+    },
   },
   notFound: {
     headline: "Hors du terrain.",

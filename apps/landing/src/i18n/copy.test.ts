@@ -43,6 +43,11 @@ describe.each([
     expect(messages.home.loop.steps).toHaveLength(5);
     expect(messages.home.formats.items.map((item) => item.format)).toEqual(["5v5", "7v7", "11v11"]);
   });
+
+  it("gives Pitch Owners four benefits and a prefilled message to request access", () => {
+    expect(messages.pitchOwners.benefits.items).toHaveLength(4);
+    expect(messages.pitchOwners.contact.message).toContain("FootConnect");
+  });
 });
 
 describe("fr copy", () => {

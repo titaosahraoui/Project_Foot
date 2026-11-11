@@ -149,11 +149,91 @@ export const en = {
     },
   },
   pitchOwners: {
-    overline: "For Pitch Owners",
-    headline: "Fill your Pitch with Teams that turn up.",
-    lead: "Fixed-price Game Options, your day at a glance, and each Team's reliability before you confirm. Payment stays on site.",
-    access: "FootConnect creates your account. Get in touch to request access.",
-    backLink: "FootConnect for Players",
+    hero: {
+      overline: "For Pitch Owners",
+      headline: "Fill your Pitch with Teams that turn up.",
+      lead: "FootConnect brings you Booking requests from Teams that have already agreed a match. You confirm, they play, and they pay at your Pitch.",
+      benefitsLink: "See what you get",
+    },
+    preview: {
+      note: "Illustrative screens with example data.",
+      title: "Today · Friday",
+      matches: [
+        {
+          time: "18:00",
+          teams: "Atlas Hydra · Kouba Nord",
+          gameOption: "5v5 · 60 min · 4 000 DZD",
+          status: "Confirmed",
+        },
+        {
+          time: "19:30",
+          teams: "Casbah Cinq · Hussein Dey",
+          gameOption: "5v5 · 60 min · 4 000 DZD",
+          status: "Confirmed",
+        },
+      ],
+      request: {
+        label: "Requests",
+        slot: "21:00 · 7v7 · 60 min · 6 000 DZD",
+        teams: [
+          { name: "Bab Ezzouar Sept", reliability: "Reliable · 94%" },
+          { name: "El Biar Nord", reliability: "Reliable · 88%" },
+        ],
+        confirm: "Confirm",
+        decline: "Decline",
+      },
+    },
+    benefits: {
+      overline: "What you get",
+      headline: "A dashboard built around your day.",
+      items: [
+        {
+          title: "Fixed-price Game Options",
+          body: "You set each Game Option once: a Format, a Duration and a Price. Teams see the price before they send a Booking request.",
+        },
+        {
+          title: "Your day at a glance",
+          body: "Today lists the day's Bookings across your Pitches in order, with the Booking requests still waiting for your answer.",
+        },
+        {
+          title: "Reliability before you confirm",
+          body: "Every Booking request shows both Teams' reliability, which says whether they honour their Bookings. You confirm, or decline with a reason.",
+        },
+        {
+          title: "Payment stays at your Pitch",
+          body: "FootConnect takes no online payment. Teams pay you on site, the way they do now.",
+        },
+      ],
+    },
+    access: {
+      overline: "How you get access",
+      headline: "FootConnect creates your account.",
+      lead: "There is no public sign-up. We get to know every Pitch before it joins the Algiers pilot.",
+      steps: [
+        {
+          title: "Get in touch",
+          body: "Write to us on WhatsApp or by email and tell us about your Pitch.",
+        },
+        {
+          title: "We create your account",
+          body: "A FootConnect Admin creates your Pitch Owner account and gives you a temporary password.",
+        },
+        {
+          title: "Set up your Pitch",
+          body: "Sign in to the dashboard, choose your own password, then add your Pitch, its Operating Hours and its Game Options.",
+        },
+      ],
+    },
+    contact: {
+      headline: "Request access.",
+      lead: "Tell us where your Pitch is and which Formats it hosts. We'll take it from there.",
+      whatsapp: "Write on WhatsApp",
+      email: "Send an email",
+      /** `message` prefills the WhatsApp chat; `subject` prefills the email subject. */
+      message: "Hello FootConnect, I have a Pitch in Algiers and I'd like a Pitch Owner account.",
+      subject: "Pitch Owner account request",
+      unavailable: "Contact details coming soon",
+    },
   },
   notFound: {
     headline: "Off the pitch.",
