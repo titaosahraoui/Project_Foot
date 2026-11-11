@@ -32,7 +32,8 @@ export function SiteFooter() {
         </nav>
         <div className="site-footer__legal">
           <p>{t.footer.legal}</p>
-          <p>
+          {/* The year is written at build time; it may tick over before the next deploy. */}
+          <p suppressHydrationWarning>
             © {new Date().getFullYear()} {t.footer.rights}
           </p>
         </div>

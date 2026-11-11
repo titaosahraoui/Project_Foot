@@ -13,6 +13,11 @@ export const fr: Messages = {
     homeTitle: "FootConnect : trouvez une équipe à battre",
     pitchOwnersTitle: "FootConnect pour les propriétaires de terrain",
     notFoundTitle: "Page introuvable | FootConnect",
+    homeDescription:
+      "Football amateur compétitif à Alger. FootConnect trouve à votre équipe un adversaire à son niveau, vous permet de réserver le terrain et veille à l'honnêteté du score.",
+    pitchOwnersDescription:
+      "Des demandes d'équipes qui ont déjà convenu d'un match, des formules à prix fixe et un paiement sur votre terrain. FootConnect crée votre compte.",
+    notFoundDescription: "Cette page n'existe pas. Revenez à l'accueil de FootConnect.",
   },
   nav: {
     home: "Joueurs",

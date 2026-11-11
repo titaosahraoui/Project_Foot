@@ -28,6 +28,20 @@ export function readConfig(env: Env): SiteConfig {
   };
 }
 
+const LOCAL_SITE_URL = "http://localhost:3100";
+
+/**
+ * The public address of the site, without a trailing slash. Canonical links, share images and the
+ * sitemap need absolute URLs. Until a domain is configured in `VITE_SITE_URL`, a Vercel build uses
+ * the project's production domain, which Vercel provides as `VERCEL_PROJECT_PRODUCTION_URL`.
+ */
+export function siteUrl(env: Env): string {
+  const configured = text(env.VITE_SITE_URL);
+  if (configured) return configured.replace(/\/+$/, "");
+  const vercelDomain = text(env.VERCEL_PROJECT_PRODUCTION_URL);
+  return vercelDomain ? `https://${vercelDomain}` : LOCAL_SITE_URL;
+}
+
 /** A link that opens a WhatsApp chat with a prefilled message. */
 export function whatsappUrl(number: string, message: string): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;

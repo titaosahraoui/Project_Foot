@@ -12,7 +12,7 @@ import {
 } from "react";
 import { useMotion } from "@/components/motion/MotionProvider";
 import { documentBox, subscribeScroll } from "@/components/motion/scrollFrame";
-import { sceneMode, sceneOverride } from "@/lib/deviceCapability";
+import { sceneMode, sceneOverride, type SceneMode } from "@/lib/deviceCapability";
 import { pinProgress, sceneAt, viewProgress, type Box } from "@/lib/scrollProgress";
 import { readDeviceHints } from "./deviceSignals";
 
@@ -25,7 +25,7 @@ const PitchCanvas = lazy(() => import("./PitchCanvas"));
  */
 const SCENES = ["kickoff", "opponents", "booking", "verify", "elo"] as const;
 
-function Still({ scene, active }: { scene: string; active: boolean }) {
+function Still({ scene, active, first }: { scene: string; active: boolean; first: boolean }) {
   return (
     <picture>
       <source media="(orientation: portrait)" srcSet={`/scenes/${scene}-portrait-720.webp`} />
@@ -36,6 +36,8 @@ function Still({ scene, active }: { scene: string; active: boolean }) {
         sizes="100vw"
         alt=""
         decoding="async"
+        // The first still is the largest thing on the first screen: fetch it ahead of everything else.
+        fetchPriority={first ? "high" : "auto"}
       />
     </picture>
   );
@@ -97,11 +99,22 @@ type Props = {
  */
 export function PitchBackdrop({ trackId }: Props) {
   const { reduced } = useMotion();
-  const [hints] = useState(readDeviceHints);
-  const [override] = useState(() => sceneOverride(window.location.search));
+  // The device is read after the page mounts: the prerendered HTML cannot know it, so until then
+  // the backdrop is the first still alone, which both paths start from.
+  const [device, setDevice] = useState<{
+    hints: ReturnType<typeof readDeviceHints>;
+    override: SceneMode | null;
+  } | null>(null);
+  useEffect(() => {
+    setDevice({ hints: readDeviceHints(), override: sceneOverride(window.location.search) });
+  }, []);
   const [failed, setFailed] = useState(false);
   const [canvasReady, setCanvasReady] = useState(false);
-  const mode = failed ? "light" : sceneMode({ ...hints, reducedMotion: reduced }, override);
+  const mode: SceneMode | null = !device
+    ? null
+    : failed
+      ? "light"
+      : sceneMode({ ...device.hints, reducedMotion: reduced }, device.override);
 
   const rootRef = useRef<HTMLDivElement>(null);
   const progressRef = useRef(0);
@@ -136,13 +149,18 @@ export function PitchBackdrop({ trackId }: Props) {
 
   const live = mode === "full";
   // With the 3D scene, the first still is the poster the canvas fades in over.
-  const stills = SCENES.slice(0, live ? 1 : furthestScene + 2);
+  const stills = SCENES.slice(0, mode === "light" ? furthestScene + 2 : 1);
 
   return (
-    <div ref={rootRef} className="pitch-backdrop" data-scene-mode={mode} aria-hidden="true">
+    <div ref={rootRef} className="pitch-backdrop" data-scene-mode={mode ?? undefined} aria-hidden="true">
       <div className="pitch-backdrop__stage">
         {stills.map((scene, index) => (
-          <Still key={scene} scene={scene} active={index === (live ? 0 : activeScene)} />
+          <Still
+            key={scene}
+            scene={scene}
+            first={index === 0}
+            active={index === (mode === "light" ? activeScene : 0)}
+          />
         ))}
         {live && (
           <SceneBoundary onError={() => setFailed(true)}>

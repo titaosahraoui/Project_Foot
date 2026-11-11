@@ -24,9 +24,19 @@ function noiseTile(size: number): string | null {
 export function GrainOverlay() {
   const ref = useRef<HTMLDivElement>(null);
 
+  // Drawn once the browser is idle: the grain is the last thing the page needs.
   useEffect(() => {
-    const tile = noiseTile(marketing.grain.tileSize);
-    if (tile && ref.current) ref.current.style.backgroundImage = `url(${tile})`;
+    const draw = () => {
+      const tile = noiseTile(marketing.grain.tileSize);
+      if (tile && ref.current) ref.current.style.backgroundImage = `url(${tile})`;
+    };
+    // Safari has no `requestIdleCallback`.
+    if (typeof requestIdleCallback !== "function") {
+      const timer = setTimeout(draw, 200);
+      return () => clearTimeout(timer);
+    }
+    const handle = requestIdleCallback(draw);
+    return () => cancelIdleCallback(handle);
   }, []);
 
   return <div ref={ref} className="grain" aria-hidden="true" />;

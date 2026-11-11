@@ -27,7 +27,7 @@ export type SceneMode = "full" | "light";
 const LOW_POWER_CORES = 4;
 const LOW_POWER_MEMORY_GB = 4;
 
-function isLowPower(signals: DeviceSignals): boolean {
+function isLowPower(signals: Pick<DeviceSignals, "saveData" | "cpuCores" | "memoryGb">): boolean {
   if (signals.saveData) return true;
   if (signals.cpuCores !== undefined && signals.cpuCores <= LOW_POWER_CORES) return true;
   return signals.memoryGb !== undefined && signals.memoryGb <= LOW_POWER_MEMORY_GB;
@@ -39,9 +39,28 @@ function isLowPower(signals: DeviceSignals): boolean {
  * the visitor's reduced-motion preference.
  */
 export function sceneMode(signals: DeviceSignals, override: SceneMode | null = null): SceneMode {
-  if (signals.reducedMotion || override === "light") return "light";
-  if (override !== "full" && isLowPower(signals)) return "light";
+  if (signals.reducedMotion || isLightweight(signals, override)) return "light";
   return signals.webgl() ? "full" : "light";
+}
+
+/** The device is low-power, or `?scene=` says to treat it as one or as a capable one. */
+function isLightweight(
+  signals: Omit<DeviceSignals, "reducedMotion" | "webgl">,
+  override: SceneMode | null,
+): boolean {
+  return override === "light" || (override !== "full" && isLowPower(signals));
+}
+
+/**
+ * Whether the preloader lifts as soon as the fonts are in, without its usual hold. A low-power
+ * device is slow enough to reach the first screen already, and has no 3D scene to wait for.
+ * It never asks about WebGL: the answer has to be cheap, because it is needed straight away.
+ */
+export function skipsPreloaderHold(
+  signals: Omit<DeviceSignals, "reducedMotion" | "webgl">,
+  override: SceneMode | null = null,
+): boolean {
+  return isLightweight(signals, override);
 }
 
 /** The `?scene=full | light` override in a URL's query string, if there is one. */

@@ -1,5 +1,7 @@
 import { marketing } from "@footconnect/ui";
 import { useEffect, useRef, useState } from "react";
+import { readDeviceHints } from "@/components/scene/deviceSignals";
+import { sceneOverride, skipsPreloaderHold } from "@/lib/deviceCapability";
 
 const { preloader: HOLD_MS, reveal: LIFT_MS } = marketing.motion.duration;
 
@@ -8,6 +10,15 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
     const timer = setTimeout(resolve, ms);
     signal.addEventListener("abort", () => clearTimeout(timer));
   });
+}
+
+/**
+ * How long the preloader has already been on screen. It is part of the prerendered HTML, so it shows
+ * before this script runs, and that time counts towards the hold.
+ */
+function alreadyShownMs(): number {
+  const [firstPaint] = performance.getEntriesByName("first-contentful-paint");
+  return firstPaint ? performance.now() - firstPaint.startTime : 0;
 }
 
 /**
@@ -28,7 +39,11 @@ export function Preloader({ onLift }: { onLift: () => void }) {
     // Never wait on fonts for longer than twice the normal hold.
     const fonts = Promise.race([document.fonts.ready, delay(HOLD_MS * 2, signal)]);
 
-    void Promise.all([delay(HOLD_MS, signal), fonts])
+    // A low-power device (the lightweight path) lifts as soon as the fonts are in.
+    const quick = skipsPreloaderHold(readDeviceHints(), sceneOverride(window.location.search));
+    const hold = quick ? 0 : Math.max(0, HOLD_MS - alreadyShownMs());
+
+    void Promise.all([delay(hold, signal), fonts])
       .then(() => {
         if (signal.aborted) return;
         setPhase("lifting");

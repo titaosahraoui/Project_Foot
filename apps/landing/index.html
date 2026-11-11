@@ -6,6 +6,17 @@
     <meta name="theme-color" content="#0A0F0A" />
     <link rel="icon" type="image/svg+xml" href="/logo-mark.svg" />
     <title>FootConnect</title>
+    <!--
+      Decide between full and reduced motion before the first paint, so prerendered content starts in
+      its hidden state instead of flashing, and the preloader shows only with full motion.
+    -->
+    <script>
+      (function (root) {
+        var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        root.setAttribute("data-motion", reduced ? "reduced" : "full");
+        if (!reduced) root.setAttribute("data-preloading", "");
+      })(document.documentElement);
+    </script>
     <!-- Paint the pitch-dark background before the stylesheet arrives, so there is no white flash. -->
     <style>
       html {

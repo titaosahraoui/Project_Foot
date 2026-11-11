@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { sceneMode, sceneOverride, type DeviceSignals } from "./deviceCapability";
+import { sceneMode, sceneOverride, skipsPreloaderHold, type DeviceSignals } from "./deviceCapability";
 
 /** A desktop-class device: WebGL 2, 8 cores, 8 GB, no data saver, motion allowed. */
 const capable: DeviceSignals = {
@@ -81,5 +81,21 @@ describe("sceneOverride", () => {
   it("ignores a missing or unknown value", () => {
     expect(sceneOverride("")).toBeNull();
     expect(sceneOverride("?scene=cinema")).toBeNull();
+  });
+});
+
+describe("skipsPreloaderHold", () => {
+  it("keeps the full preloader on a capable device", () => {
+    expect(skipsPreloaderHold(capable)).toBe(false);
+  });
+
+  it("lifts the preloader early on a low-power device, which is slow enough already", () => {
+    expect(skipsPreloaderHold({ ...capable, cpuCores: 4 })).toBe(true);
+    expect(skipsPreloaderHold({ ...capable, saveData: true })).toBe(true);
+  });
+
+  it("follows the `?scene=` override in both directions", () => {
+    expect(skipsPreloaderHold(capable, "light")).toBe(true);
+    expect(skipsPreloaderHold({ ...capable, cpuCores: 2 }, "full")).toBe(false);
   });
 });

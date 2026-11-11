@@ -9,6 +9,12 @@ export const en = {
     homeTitle: "FootConnect: find a Team to beat",
     pitchOwnersTitle: "FootConnect for Pitch Owners",
     notFoundTitle: "Page not found | FootConnect",
+    /** Descriptions show under the title in search results and link previews: about 150 characters. */
+    homeDescription:
+      "Competitive amateur football in Algiers. FootConnect finds your Team a fair opponent, lets you book the Pitch and keeps the score honest.",
+    pitchOwnersDescription:
+      "Booking requests from Teams that have already agreed a match, fixed-price Game Options, and payment at your Pitch. FootConnect creates your account.",
+    notFoundDescription: "This page doesn't exist. Go back to the FootConnect home page.",
   },
   nav: {
     home: "Players",

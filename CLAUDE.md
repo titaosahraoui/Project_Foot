@@ -113,7 +113,8 @@ The dashboard and the mobile app call the API only through `@footconnect/api-cli
 - `sections/<page>/`: page sections too large for the page file.
 - `components/<feature>/`: shared components (`layout/`, `motion/`, `scene/`, …).
 - `i18n/`: all visible text, one file per language.
-- `lib/`: routing, launch config, token-to-CSS conversion, pure helpers with unit tests next to them.
+- `lib/`: routing, launch config, SEO, token-to-CSS conversion, pure helpers with unit tests next to them.
+- `main.tsx` is the browser entry. `prerender.tsx` is the build step that writes static HTML for each route, the sitemap and `robots.txt`.
 - Styles use CSS variables built from the `marketing` section of `@footconnect/ui`, never ad-hoc values.
 
 ## Running things

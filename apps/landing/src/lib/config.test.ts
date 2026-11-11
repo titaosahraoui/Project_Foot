@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ownerContactLinks, playerCta, readConfig, whatsappUrl } from "./config";
+import { ownerContactLinks, playerCta, readConfig, siteUrl, whatsappUrl } from "./config";
 
 describe("readConfig", () => {
   it("defaults to the coming-soon state with nothing configured", () => {
@@ -102,5 +102,32 @@ describe("ownerContactLinks", () => {
     const emailOnly = { ...base, contactEmail: "hello@example.com" };
     expect(ownerContactLinks(emailOnly, text).map((link) => link.channel)).toEqual(["email"]);
     expect(ownerContactLinks(base, text)).toEqual([]);
+  });
+});
+
+describe("siteUrl", () => {
+  it("uses the configured address, without a trailing slash", () => {
+    expect(siteUrl({ VITE_SITE_URL: "https://footconnect.example/ " })).toBe(
+      "https://footconnect.example",
+    );
+  });
+
+  it("falls back to the Vercel production domain while no address is configured", () => {
+    expect(siteUrl({ VERCEL_PROJECT_PRODUCTION_URL: "footconnect-landing.vercel.app" })).toBe(
+      "https://footconnect-landing.vercel.app",
+    );
+  });
+
+  it("prefers the configured address over the Vercel domain", () => {
+    expect(
+      siteUrl({
+        VITE_SITE_URL: "https://footconnect.example",
+        VERCEL_PROJECT_PRODUCTION_URL: "footconnect-landing.vercel.app",
+      }),
+    ).toBe("https://footconnect.example");
+  });
+
+  it("uses the local preview address on a developer machine", () => {
+    expect(siteUrl({})).toBe("http://localhost:3100");
   });
 });

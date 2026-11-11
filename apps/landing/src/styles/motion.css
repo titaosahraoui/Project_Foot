@@ -125,6 +125,11 @@ html[data-preloading] {
   transition: transform var(--dur-reveal) var(--ease-in-out);
 }
 
+/* The prerendered HTML always contains the preloader; it shows only once full motion is confirmed. */
+html:not([data-motion="full"]) .preloader {
+  display: none;
+}
+
 .preloader.is-lifting {
   transform: translateY(-100%);
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allRoutes, localeOf, pathFor, resolveRoute, switchLocale } from "./routes";
+import { allRoutes, localeOf, pathFor, resolveRoute, routeKey, switchLocale } from "./routes";
 
 describe("pathFor", () => {
   it("puts French at the root and English under /en", () => {
@@ -55,5 +55,18 @@ describe("allRoutes", () => {
   it("lists four distinct paths", () => {
     const paths = allRoutes().map((route) => route.path);
     expect(new Set(paths).size).toBe(4);
+  });
+});
+
+describe("routeKey", () => {
+  it("names a page in its language", () => {
+    expect(routeKey({ route: { page: "pitchOwners", locale: "en" }, locale: "en" })).toBe(
+      "en:pitchOwners",
+    );
+  });
+
+  it("tells a missing page in French from one in English", () => {
+    expect(routeKey({ route: null, locale: "fr" })).toBe("fr:notFound");
+    expect(routeKey({ route: null, locale: "en" })).toBe("en:notFound");
   });
 });
