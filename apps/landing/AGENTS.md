@@ -23,6 +23,15 @@ Vite 8, React 19, TypeScript, `three` with `@react-three/fiber` and `@react-thre
 - `lib/`: routing, config, token-to-CSS conversion and other pure helpers, with unit tests next to them.
 - `styles/`: global CSS.
 
+## The Pitch scene (`components/scene/`)
+
+`PitchBackdrop` sits behind the hero and the loop on the home page and picks one of two paths:
+
+- **Live 3D** (`PitchCanvas`, a lazy chunk holding three.js): one canvas, five scenes, a camera moved by the loop's scroll. Only files reached from `PitchCanvas.tsx` may import `three` or `@react-three/*`; anything else that does pulls three.js into the first load.
+- **Lightweight path**: still images in `public/scenes/`, cross-faded. Chosen without WebGL, on a low-power device, or with reduced motion (`lib/deviceCapability.ts`).
+
+Add `?scene=light` or `?scene=full` to any home URL to force a path while checking. The stills are screenshots of the live scene with the page copy hidden: 1920×1080 and 960×540 per scene, plus 720×1280 for portrait screens. Retake them when a scene's camera pose or props change.
+
 ## Routes
 
 French at the root, English under `/en`: `/`, `/pitch-owners`, `/en`, `/en/pitch-owners`. Routes are defined in `src/lib/routes.ts`. There is no redirect based on browser language.

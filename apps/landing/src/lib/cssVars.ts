@@ -22,7 +22,7 @@ export function cubicBezier(points: readonly [number, number, number, number]): 
 }
 
 export function buildCssVariables(): Record<string, string> {
-  const { layout, display, body, motion, fontFamily, grain, glow } = marketing;
+  const { layout, display, body, motion, fontFamily, grain, glow, scene } = marketing;
   const size = (value: FluidSize) => fluid(value, layout.viewportMin, layout.viewportMax);
 
   return {
@@ -99,6 +99,7 @@ export function buildCssVariables(): Record<string, string> {
     "--glow-floodlight": glow.floodlight,
     "--glow-lime": glow.lime,
     "--glow-lime-soft": glow.limeSoft,
+    "--scene-scrim": `${scene.scrimOpacity * 100}%`,
   };
 }
 

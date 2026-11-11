@@ -14,6 +14,9 @@ export default defineConfig({
       "@footconnect/ui": fromRoot("../../packages/ui/src/index.ts"),
     },
   },
+  // The 3D chunk holds all of three.js (about 250 kB gzipped). It is expected to be this big and is
+  // fetched on its own, only by devices that render the scene.
+  build: { chunkSizeWarningLimit: 1000 },
   server: { port: 3100 },
   preview: { port: 3100 },
   test: {
