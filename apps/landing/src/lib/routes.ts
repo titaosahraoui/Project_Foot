@@ -13,6 +13,9 @@ export type PageId = (typeof PAGES)[number];
 
 export type Route = { locale: Locale; page: PageId };
 
+/** What a URL points at: its route (`null` when no page lives there) and the language it is in. */
+export type PageTarget = { route: Route | null; locale: Locale };
+
 const PAGE_SLUGS: Record<PageId, string> = {
   home: "",
   pitchOwners: "pitch-owners",
@@ -36,6 +39,14 @@ export function localeOf(pathname: string): Locale {
   return splitLocale(pathname).locale;
 }
 
+/**
+ * Names what a URL renders: a page in a language, or the missing-page screen in a language.
+ * The prerendered HTML carries it, so the browser can tell whether that HTML is for the URL it is on.
+ */
+export function routeKey(target: PageTarget): string {
+  return `${target.locale}:${target.route?.page ?? "notFound"}`;
+}
+
 function splitLocale(pathname: string): { locale: Locale; slug: string } {
   const segments = pathname
     .split("/")
@@ -55,7 +66,7 @@ export function switchLocale(route: Route, locale: Locale): string {
   return pathFor(route.page, locale);
 }
 
-/** Every route the site serves. Prerendering and the sitemap (slice [8.6]) will build from this list. */
+/** Every route the site serves. Prerendering and the sitemap build from this list. */
 export function allRoutes(): Array<Route & { path: string }> {
   return LOCALES.flatMap((locale) =>
     PAGES.map((page) => ({ locale, page, path: pathFor(page, locale) })),

@@ -52,13 +52,19 @@ type Props = {
  * The motion layer. It decides between full and reduced motion, publishes the choice as
  * `<html data-motion>` for the stylesheet, runs smooth scroll, and holds reveals until the preloader
  * has lifted. With reduced motion there is no smooth scroll and no preloader.
+ *
+ * The prerendered HTML is the full-motion page behind its preloader, because the server cannot know
+ * the visitor's preference. A script in `index.html` sets `data-motion` before the first paint, and
+ * the stylesheet hides the preloader unless that says "full".
  */
 export function MotionProvider({ routeKey, children }: Props) {
-  const reduced = useSyncExternalStore(subscribeToPreference, prefersReducedMotion, () => true);
+  const reduced = useSyncExternalStore(subscribeToPreference, prefersReducedMotion, () => false);
   // The preloader plays once, on the first load, and only with full motion.
-  const [showPreloader] = useState(() => !prefersReducedMotion());
-  const [loaded, setLoaded] = useState(!showPreloader);
-  const ready = loaded || reduced;
+  const [preloader, setPreloader] = useState<"holding" | "lifted" | "skipped">("holding");
+  useEffect(() => {
+    if (reduced) setPreloader((state) => (state === "holding" ? "skipped" : state));
+  }, [reduced]);
+  const ready = preloader !== "holding" || reduced;
   const lenisRef = useRef<Lenis | null>(null);
 
   useLayoutEffect(() => {
@@ -96,7 +102,7 @@ export function MotionProvider({ routeKey, children }: Props) {
     <MotionContext.Provider value={motion}>
       {children}
       <GrainOverlay />
-      {showPreloader && !reduced && <Preloader onLift={() => setLoaded(true)} />}
+      {preloader !== "skipped" && !reduced && <Preloader onLift={() => setPreloader("lifted")} />}
     </MotionContext.Provider>
   );
 }

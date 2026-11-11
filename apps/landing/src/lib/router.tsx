@@ -1,10 +1,20 @@
-import { useSyncExternalStore, type AnchorHTMLAttributes, type MouseEvent } from "react";
+import {
+  createContext,
+  useContext,
+  useSyncExternalStore,
+  type AnchorHTMLAttributes,
+  type MouseEvent,
+} from "react";
 import { localeOf, resolveRoute, type Locale, type Route } from "./routes";
 
 /**
  * A minimal client router for the site's four routes. It renders the page for the current URL and
- * keeps in-site navigation from reloading the page. Static HTML per route is added in slice [8.6].
+ * keeps in-site navigation from reloading the page. Each route is also prerendered to static HTML
+ * (`prerender.tsx`), where there is no URL to read: the path comes from `PrerenderPath` instead.
  */
+
+/** The path being prerendered. Only the server provides it; in the browser the URL is the source. */
+export const PrerenderPath = createContext<string | null>(null);
 
 const NAVIGATE_EVENT = "footconnect:navigate";
 
@@ -18,10 +28,12 @@ function subscribe(onChange: () => void): () => void {
 }
 
 function usePathname(): string {
+  const prerenderPath = useContext(PrerenderPath);
   return useSyncExternalStore(
     subscribe,
     () => window.location.pathname,
-    () => "/",
+    // Used on the server, and in the browser while it hydrates the prerendered page for this URL.
+    () => prerenderPath ?? window.location.pathname,
   );
 }
 

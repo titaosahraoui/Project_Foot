@@ -20,8 +20,9 @@ Vite 8, React 19, TypeScript, `three` with `@react-three/fiber` and `@react-thre
 - `sections/<page>/`: page sections too large for the page file.
 - `components/<feature>/`: shared components (`layout/`, `motion/`, `scene/`, …).
 - `i18n/`: copy per language.
-- `lib/`: routing, config, token-to-CSS conversion and other pure helpers, with unit tests next to them.
+- `lib/`: routing, config, SEO, token-to-CSS conversion and other pure helpers, with unit tests next to them.
 - `styles/`: global CSS.
+- `main.tsx` is the browser entry; `prerender.tsx` is the build step that writes the static HTML.
 
 ## The Pitch scene (`components/scene/`)
 
@@ -36,6 +37,32 @@ Add `?scene=light` or `?scene=full` to any home URL to force a path while checki
 
 French at the root, English under `/en`: `/`, `/pitch-owners`, `/en`, `/en/pitch-owners`. Routes are defined in `src/lib/routes.ts`. There is no redirect based on browser language.
 
+## Prerendering and SEO
+
+`pnpm build` ends by running `src/prerender.tsx` in Node. It writes one HTML file per route into `dist/` (`index.html`, `pitch-owners/index.html`, `en/index.html`, `en/pitch-owners/index.html`), plus `404.html`, `sitemap.xml` and `robots.txt`. The browser then hydrates that HTML (`main.tsx`).
+
+- **Anything a component renders must give the same markup on the server and on the first browser render.** Read `window`, `navigator` or a media query in an effect, not during render. `PitchBackdrop` and `MotionProvider` show how: they render one fixed state first and switch after mounting.
+- The prerendered page is the full-motion page behind its preloader. A script in `index.html` sets `<html data-motion>` before the first paint, and the stylesheet shows the preloader only when it says `full`.
+- A page's title, description, share image, canonical link and language alternates come from `lib/seo.ts`. Titles and descriptions are copy, in `i18n/` under `meta`. A new page needs both, and a share image.
+- Share images are `public/share/<page>-<locale>.jpg`, 1200×630: a screenshot of the page's first screen on the lightweight path with the call to action hidden. Retake them when a hero's copy or look changes.
+- Absolute URLs use `VITE_SITE_URL`. While it is empty, a Vercel build uses the project's production domain.
+- `pnpm preview` serves `dist/` the way Vercel does, so check prerendered pages there, not on the dev server, which has none.
+
+## Performance budget
+
+- First load stays near 300 kB of JavaScript (uncompressed) before the 3D chunk. `pnpm build` prints the sizes.
+- Lighthouse mobile on the lightweight path (`/?scene=light`): performance at least 90, accessibility at least 95. Run it against `pnpm preview`:
+
+  ```bash
+  npx lighthouse "http://localhost:3100/?scene=light" --form-factor=mobile --view
+  ```
+
+- On a low-power device the preloader lifts as soon as the fonts are in (`skipsPreloaderHold`); capable devices keep the full hold.
+
+## Deploy
+
+The site is its own Vercel project, separate from the dashboard (ADR 0003). Project settings: Root Directory `apps/landing`, Framework Preset Vite, and the `VITE_*` variables from `.env.example`. `vercel.json` sets the output directory and cache headers. Vercel Analytics is loaded by `main.tsx` and reports once Web Analytics is enabled for the project.
+
 ## Commands
 
 ```bash
@@ -43,5 +70,6 @@ pnpm --filter @footconnect/landing dev        # http://localhost:3100
 pnpm --filter @footconnect/landing typecheck
 pnpm --filter @footconnect/landing lint
 pnpm --filter @footconnect/landing test
-pnpm --filter @footconnect/landing build
+pnpm --filter @footconnect/landing build      # client bundle, then prerendered HTML, sitemap and robots.txt
+pnpm --filter @footconnect/landing preview    # serves dist/ on http://localhost:3100
 ```
