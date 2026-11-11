@@ -33,6 +33,30 @@ export function whatsappUrl(number: string, message: string): string {
   return `https://wa.me/${number}?text=${encodeURIComponent(message)}`;
 }
 
+export type ContactLink = { channel: "whatsapp" | "email"; href: string };
+
+/**
+ * How a Pitch Owner reaches FootConnect to request an account, most preferred first: WhatsApp, then
+ * email. A channel that is not configured is left out, so the first link is always the primary one.
+ */
+export function ownerContactLinks(
+  config: SiteConfig,
+  prefill: { message: string; subject: string },
+): ContactLink[] {
+  const { whatsappNumber, contactEmail } = config;
+  const links: ContactLink[] = [];
+  if (whatsappNumber) {
+    links.push({ channel: "whatsapp", href: whatsappUrl(whatsappNumber, prefill.message) });
+  }
+  if (contactEmail) {
+    links.push({
+      channel: "email",
+      href: `mailto:${contactEmail}?subject=${encodeURIComponent(prefill.subject)}`,
+    });
+  }
+  return links;
+}
+
 function text(value: string | undefined): string | null {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;

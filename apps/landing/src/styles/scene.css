@@ -1,0 +1,68 @@
+/*
+ * The Pitch behind the hero and the loop (PitchBackdrop.tsx).
+ *
+ * `.journey` wraps the sections the scene sits behind. The backdrop fills it, and its stage sticks to
+ * the viewport for as long as the journey is on screen, then scrolls away with its last section.
+ * The stage holds either the live canvas or the still images, under a veil that keeps copy readable.
+ */
+
+.journey {
+  position: relative;
+}
+
+.journey > :not(.pitch-backdrop) {
+  position: relative;
+  z-index: 1;
+}
+
+.pitch-backdrop {
+  position: absolute;
+  /* Starts under the nav, which sits above the page. */
+  inset: calc(var(--nav-h) * -1) 0 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.pitch-backdrop__stage {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  height: 100lvh;
+  overflow: hidden;
+}
+
+.pitch-backdrop__still,
+.pitch-backdrop__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--dur-scene) var(--ease-out);
+}
+
+.pitch-backdrop__still {
+  object-fit: cover;
+}
+
+.pitch-backdrop__still.is-active,
+.pitch-backdrop__canvas.is-ready {
+  opacity: 1;
+}
+
+/* Reduced motion keeps the cross-fade as a plain fade (see motion.css for why `!important`). */
+[data-motion="reduced"] .pitch-backdrop__still {
+  transition: opacity var(--dur-fade) linear !important;
+}
+
+/* The veil: even across the middle, and solid at the bottom so the scene ends without an edge. */
+.pitch-backdrop__scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--bg) var(--scene-scrim), transparent) 0%,
+    color-mix(in srgb, var(--bg) var(--scene-scrim), transparent) 70%,
+    var(--bg) 100%
+  );
+}

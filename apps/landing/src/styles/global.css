@@ -255,7 +255,7 @@ a {
   }
 }
 
-/* ---- Placeholder page blocks (replaced in slices 8.2 and 8.5) ---- */
+/* ---- Plain page opening (the not-found page) ---- */
 
 .hero {
   display: flex;
@@ -263,14 +263,6 @@ a {
   align-items: flex-start;
   gap: 24px;
   padding-block: var(--section-y) calc(var(--section-y) / 2);
-}
-
-.owner-prompt {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  padding-bottom: var(--section-y);
 }
 
 /* ---- Sections ---- */
@@ -488,7 +480,8 @@ a {
   font-size: var(--fs-body);
 }
 
-.store-badges {
+.store-badges,
+.owner-contact {
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
@@ -501,7 +494,10 @@ a {
   .email-capture__row .button,
   .store-badges,
   .store-badges li,
-  .store-badges .button {
+  .store-badges .button,
+  .owner-contact,
+  .owner-contact li,
+  .owner-contact .button {
     width: 100%;
   }
 }

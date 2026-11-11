@@ -302,6 +302,25 @@ export const marketing = {
       parallaxDepths: [0.16, -0.1, 0.12] as const,
     },
   },
+  /** The 3D Pitch behind the home page, and the static scene images that replace it. */
+  scene: {
+    /** How dark the veil over the scene is (0 to 1), so copy stays readable on top of it. */
+    scrimOpacity: 0.58,
+    /** The two greens of the mown stripes on the Pitch, under floodlights. */
+    turf: ["#17381d", "#1d4424"] as const,
+    /** Vertical field of view of the camera, in degrees. */
+    fov: 38,
+    /** Share of one scene's scroll length the camera spends moving to the next scene. */
+    cameraTravelShare: 0.5,
+    /** How tightly the camera follows the scroll, per second (higher is tighter). */
+    cameraDamping: 5,
+    /** Viewport width / height the scenes are framed for; narrower viewports pull the camera back. */
+    designAspect: 1.6,
+    /** The furthest the camera backs off on a narrow viewport, as a multiple of its distance. */
+    maxPullBack: 2.3,
+    /** Cap on the canvas pixel ratio, so high-density screens do not render four times the pixels. */
+    maxPixelRatio: 1.75,
+  },
   /** `cycleMs` is one loop of the grain's flicker. */
   grain: { opacity: 0.06, tileSize: 180, cycleMs: 600 },
   glow: {

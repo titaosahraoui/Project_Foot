@@ -1,0 +1,260 @@
+/*
+ * Pitch Owner page sections. Design values come from the token CSS variables (src/lib/cssVars.ts);
+ * only component-level layout is written here. Breakpoints: one column below 720px.
+ */
+
+/* ---- Hero ---- */
+
+.owner-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding-block: 48px calc(var(--section-y) / 2);
+}
+
+.owner-hero__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  width: 100%;
+}
+
+/* ---- Dashboard preview: illustrative Today and Requests screens in a browser frame ---- */
+
+.owner-preview {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.browser {
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-card);
+  background: var(--bg-sunken);
+  box-shadow: var(--glow-lime-soft);
+  font-size: var(--fs-small);
+}
+
+.browser__bar {
+  display: flex;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface);
+}
+
+.browser__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.browser__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+}
+
+.dash__day,
+.dash__request {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.dash__title {
+  color: var(--text);
+  font-family: var(--font-display);
+  font-size: var(--fs-title);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.dash__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 12px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+
+.dash__time {
+  color: var(--brand);
+  font-family: var(--font-stats);
+  font-weight: 700;
+}
+
+.dash__match {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dash__strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.dash__stat {
+  color: var(--text-secondary);
+  font-family: var(--font-stats);
+  font-size: var(--fs-micro);
+}
+
+.dash__stat--strong {
+  color: var(--text);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.dash__status {
+  grid-column: 2;
+  color: var(--accent);
+  font-size: var(--fs-micro);
+  font-weight: 600;
+  letter-spacing: var(--ls-overline);
+  text-transform: uppercase;
+}
+
+.dash__request {
+  padding: 16px;
+  border: 1px solid var(--border-brand);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.dash__team {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dash__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.dash__button {
+  flex: 1 1 auto;
+  padding: 8px 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.dash__button--brand {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--text-on-lime);
+}
+
+/* From tablet up a Booking fits on one line. */
+@media (min-width: 720px) {
+  .browser__body {
+    gap: 24px;
+    padding: 24px;
+  }
+
+  .dash__row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .dash__status {
+    grid-column: auto;
+  }
+}
+
+/* On a desktop the day and the request waiting for an answer sit side by side. */
+@media (min-width: 1100px) {
+  .browser__body {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: start;
+    padding: 32px;
+  }
+}
+
+/* ---- Benefits ---- */
+
+.benefit-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (min-width: 720px) {
+  .benefit-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 24px;
+  }
+}
+
+/* ---- How you get access ---- */
+
+.access-steps {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.access-step {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 28px 0;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+.access-step .display-pull {
+  color: var(--text);
+}
+
+.access-step__number {
+  color: var(--brand);
+  font-family: var(--font-stats);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+@media (min-width: 900px) {
+  .access-steps {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    column-gap: 32px;
+  }
+}
+
+/* ---- Contact call to action ---- */
+
+.owner-cta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: var(--section-y);
+}

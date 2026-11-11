@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { playerCta, readConfig, whatsappUrl } from "./config";
+import { ownerContactLinks, playerCta, readConfig, whatsappUrl } from "./config";
 
 describe("readConfig", () => {
   it("defaults to the coming-soon state with nothing configured", () => {
@@ -77,5 +77,30 @@ describe("playerCta", () => {
   it("only announces the launch when there is nowhere to send an email", () => {
     expect(playerCta(base)).toEqual({ kind: "comingSoon" });
     expect(playerCta({ ...base, appLive: true })).toEqual({ kind: "comingSoon" });
+  });
+});
+
+describe("ownerContactLinks", () => {
+  const base = readConfig({});
+  const text = { message: "Bonjour, j'ai un terrain", subject: "Accès FootConnect" };
+
+  it("puts WhatsApp first and email second", () => {
+    const config = { ...base, whatsappNumber: "213555000000", contactEmail: "hello@example.com" };
+    expect(ownerContactLinks(config, text)).toEqual([
+      {
+        channel: "whatsapp",
+        href: "https://wa.me/213555000000?text=Bonjour%2C%20j'ai%20un%20terrain",
+      },
+      {
+        channel: "email",
+        href: "mailto:hello@example.com?subject=Acc%C3%A8s%20FootConnect",
+      },
+    ]);
+  });
+
+  it("leaves out a channel that is not configured", () => {
+    const emailOnly = { ...base, contactEmail: "hello@example.com" };
+    expect(ownerContactLinks(emailOnly, text).map((link) => link.channel)).toEqual(["email"]);
+    expect(ownerContactLinks(base, text)).toEqual([]);
   });
 });

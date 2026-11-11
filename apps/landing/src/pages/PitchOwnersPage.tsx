@@ -1,24 +1,21 @@
-import { useI18n } from "@/i18n";
-import { Link } from "@/lib/router";
-import { pathFor } from "@/lib/routes";
+import "@/styles/pitch-owners.css";
 
-/** Placeholder for slice [8.1]. The full page arrives in [8.5]. */
+import { AccessStrip } from "@/sections/pitch-owners/AccessStrip";
+import { Benefits } from "@/sections/pitch-owners/Benefits";
+import { OwnerCta } from "@/sections/pitch-owners/OwnerCta";
+import { OwnerHero } from "@/sections/pitch-owners/OwnerHero";
+
+/**
+ * The page for Pitch Owners. It is calmer than the home page: no Pitch scene and nothing pinned,
+ * only the reveals. Its one action is to contact FootConnect, which creates the account (ADR 0002).
+ */
 export function PitchOwnersPage() {
-  const { locale, t } = useI18n();
-
   return (
     <main id="main" className="page">
-      <section className="hero container">
-        <p className="overline">{t.pitchOwners.overline}</p>
-        <h1 className="display-section">{t.pitchOwners.headline}</h1>
-        <p className="lead">{t.pitchOwners.lead}</p>
-        <p className="lead lead--muted">{t.pitchOwners.access}</p>
-      </section>
-      <section className="container owner-prompt">
-        <Link to={pathFor("home", locale)} className="text-link">
-          {t.pitchOwners.backLink}
-        </Link>
-      </section>
+      <OwnerHero />
+      <Benefits />
+      <AccessStrip />
+      <OwnerCta />
     </main>
   );
 }
