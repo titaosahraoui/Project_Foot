@@ -123,7 +123,7 @@ The dashboard and the mobile app call the API only through `@footconnect/api-cli
 pnpm install
 cp .env.example .env                              # Supabase + Upstash credentials
 pnpm --filter @footconnect/api prisma:migrate     # apply migrations
-pnpm --filter @footconnect/api prisma:seed        # Algiers pilot data, NODE_ENV=development only
+pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and lifecycle queue, then rebuilds the dev world (docs/seed-accounts.md). Without --confirm it only reports the target
 pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>   # first Admin on a fresh environment; idempotent
 pnpm dev                                          # all apps
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)

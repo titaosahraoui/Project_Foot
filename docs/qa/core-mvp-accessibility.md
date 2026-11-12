@@ -108,4 +108,4 @@ A comprehensive accessibility and UI convention audit was conducted on all core-
 ## 5. Remaining Non-Blocking Limitations
 
 1. **Native Pitch Canvas**: The interactive pitch map visualizer in `apps/web/src/components/pitches/PitchLocationPicker.tsx` utilizes HTML5 Canvas which does not provide native DOM sub-elements for screen readers; coordinates are mirrored in accessible text fields below the canvas.
-2. **Authenticated Session Testing**: Live interactive queues on `/` require an active pitch-owner session seeded via `pnpm --filter @footconnect/api prisma:seed`. When unauthenticated, the application renders the accessible auth-wall fallback.
+2. **Authenticated Session Testing**: Live interactive queues on `/` require an active pitch-owner session seeded via `pnpm --filter @footconnect/api prisma:seed --confirm`. When unauthenticated, the application renders the accessible auth-wall fallback.

@@ -1,241 +1,316 @@
-import { afterAll, describe, expect, it } from "vitest";
-import { prisma } from "../lib/prisma";
-import { hashPassword, verifyPassword } from "../lib/password";
-import { disconnectTestDependencies } from "../test/integration-helpers";
-import {
-  assertDevelopmentSeedAllowed,
-  DEV_SEED_EMAILS,
-  seedDevelopmentUsers,
-} from "./seed";
+import { PrismaClient } from "@prisma/client";
+import { Queue } from "bullmq";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { verifyPassword } from "../lib/password";
+import { parseRedisConnection } from "../lib/queue";
+import { calculateReliability } from "../modules/bookings/reliability";
 import {
   assertSeedAllowed,
-  runPilotSeed,
-  DEV_PASSWORD,
-  ALGIERS_DISTRICTS,
-  makeDeterministicUuid,
-} from "./pilot-seed";
+  clearLifecycleQueue,
+  resetAndSeed,
+  SEED_MIN_DEADLINE_HOURS,
+  type SeedSummary,
+} from "./seed";
+import {
+  BACKGROUND_FIXTURES,
+  CORE_FIXTURES,
+  SEED_PASSWORD,
+  SEED_STAFF,
+  STARTING_RATING,
+  playerEmail,
+} from "./seed-world";
+
+// The seed empties every table, so it runs in a database of its own, cloned from the migrated
+// template, instead of the worker database that other files in this worker share.
+const SERVER_URL = "postgresql://test:test@localhost:54329";
+const SEED_DB = "footconnect_test_seed";
+
+const admin = new PrismaClient({ datasources: { db: { url: `${SERVER_URL}/postgres` } } });
+const db = new PrismaClient({ datasources: { db: { url: `${SERVER_URL}/${SEED_DB}` } } });
+
+const now = new Date();
+let firstRun: SeedSummary;
+let secondRun: SeedSummary;
+
+beforeAll(async () => {
+  await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${SEED_DB} WITH (FORCE)`);
+  await admin.$executeRawUnsafe(`CREATE DATABASE ${SEED_DB} TEMPLATE footconnect_test`);
+  firstRun = await resetAndSeed(db, { now });
+  // A leftover row made by hand must not survive the second run.
+  await db.team.create({ data: { name: "Leftover junk" } });
+  secondRun = await resetAndSeed(db, { now });
+}, 120_000);
 
 afterAll(async () => {
-  await prisma.user.deleteMany({ where: { email: { in: DEV_SEED_EMAILS } } });
-  await disconnectTestDependencies();
+  await db.$disconnect();
+  await admin.$executeRawUnsafe(`DROP DATABASE IF EXISTS ${SEED_DB} WITH (FORCE)`);
+  await admin.$disconnect();
 });
 
-describe("development user seed (integration)", () => {
-  it("only allows the seed runner in development", () => {
-    expect(() => assertDevelopmentSeedAllowed("development")).not.toThrow();
-    expect(() => assertDevelopmentSeedAllowed("production")).toThrow(
-      "Development seed requires NODE_ENV=development.",
-    );
-    expect(() => assertDevelopmentSeedAllowed("test")).toThrow();
-    expect(() => assertDevelopmentSeedAllowed(undefined)).toThrow();
-  });
-
-  it("is idempotent and creates usable player, owner, and admin accounts", async () => {
-    await prisma.user.deleteMany({ where: { email: { in: DEV_SEED_EMAILS } } });
-    const passwordHash = await hashPassword("password123");
-
-    await seedDevelopmentUsers(prisma, passwordHash);
-    await seedDevelopmentUsers(prisma, passwordHash);
-
-    const users = await prisma.user.findMany({
-      where: { email: { in: DEV_SEED_EMAILS } },
-      orderBy: { email: "asc" },
-    });
-
-    expect(users).toHaveLength(3);
-    expect(
-      users.find((user) => user.email === "player@footconnect.local")?.roles,
-    ).toEqual(["PLAYER"]);
-    expect(
-      users.find((user) => user.email === "owner@footconnect.local")?.roles,
-    ).toEqual(["PITCH_OWNER"]);
-    expect(
-      users.find((user) => user.email === "admin@footconnect.local")?.roles,
-    ).toEqual(["ADMIN"]);
-    expect(users.every((user) => !user.mustChangePassword)).toBe(true);
-    await expect(
-      Promise.all(
-        users.map((user) => verifyPassword(user.passwordHash, "password123")),
-      ),
-    ).resolves.toEqual([true, true, true]);
-  });
-
-  it("clears a pending password change on the dev accounts when re-seeded", async () => {
-    const passwordHash = await hashPassword("password123");
-    await seedDevelopmentUsers(prisma, passwordHash);
-    await prisma.user.update({
-      where: { email: "owner@footconnect.local" },
-      data: { mustChangePassword: true },
-    });
-
-    await seedDevelopmentUsers(prisma, passwordHash);
-
-    const owner = await prisma.user.findUniqueOrThrow({
-      where: { email: "owner@footconnect.local" },
-    });
-    expect(owner.mustChangePassword).toBe(false);
-  });
-});
-
-describe("deterministic Algiers pilot seed (M14-T01 integration)", () => {
-  it("enforces production guards", () => {
-    expect(() => assertSeedAllowed("production")).toThrow(
-      "Refusing to seed database in production environment.",
-    );
+describe("reset-and-seed guards", () => {
+  it("only runs in development or test", () => {
     expect(() => assertSeedAllowed("development")).not.toThrow();
     expect(() => assertSeedAllowed("test")).not.toThrow();
-    expect(() => assertSeedAllowed(undefined)).toThrow();
+    expect(() => assertSeedAllowed("production")).toThrow("Refusing to reset and seed");
     expect(() => assertSeedAllowed("staging")).toThrow();
+    expect(() => assertSeedAllowed(undefined)).toThrow();
   });
 
-  it(
-    "seeds 12 Algiers teams with 8 players each, 5 pitch owners, 8 pitches and is strictly idempotent",
-    async () => {
-    // Run seed first time
-    const run1 = await runPilotSeed(prisma);
+  it("refuses before touching the database", async () => {
+    await expect(resetAndSeed(db, { nodeEnv: "production" })).rejects.toThrow(
+      "Refusing to reset and seed",
+    );
+    expect(await db.user.count()).toBe(firstRun.users);
+  });
 
-    // Verify key counts from run 1
-    expect(run1.pitchOwners).toBe(5);
-    expect(run1.players).toBe(96);
-    expect(run1.admins).toBe(1);
-    expect(run1.pitches).toBeGreaterThanOrEqual(8);
-    expect(run1.teams).toBeGreaterThanOrEqual(12);
-    expect(run1.teamLineups).toBeGreaterThanOrEqual(12);
-    expect(run1.teamLineupSlots).toBeGreaterThanOrEqual(84);
-    expect(run1.teamAvailabilities).toBeGreaterThanOrEqual(1);
-    expect(run1.matchChallenges).toBeGreaterThanOrEqual(5);
-    expect(run1.bookings).toBeGreaterThanOrEqual(4);
-    expect(run1.matches).toBeGreaterThanOrEqual(3);
-    expect(run1.ratingHistories).toBeGreaterThanOrEqual(2);
-    expect(run1.bookingOutcomeReports).toBeGreaterThanOrEqual(2);
+  it("empties a lifecycle queue", async () => {
+    const queue = new Queue(`lifecycle-seed-test-${now.getTime()}`, {
+      connection: parseRedisConnection(),
+    });
+    try {
+      await queue.add("challenge-expiry", { stale: true }, { delay: 3_600_000 });
+      expect(await queue.getJobCountByTypes("delayed")).toBe(1);
+      await clearLifecycleQueue(queue);
+      expect(await queue.getJobCountByTypes("delayed", "waiting", "active", "failed")).toBe(0);
+    } finally {
+      await queue.close();
+    }
+  });
+});
 
-    // Run seed second time to verify idempotency
-    const run2 = await runPilotSeed(prisma);
-    expect(run2).toEqual(run1);
+describe("development world", () => {
+  it("rebuilds the same world on every run, with no leftovers", async () => {
+    expect(secondRun).toEqual(firstRun);
+    expect(await db.team.count({ where: { name: "Leftover junk" } })).toBe(0);
+    expect(secondRun).toMatchObject({ users: 43, teams: 8, pitches: 4 });
+  });
 
-    // Verify Algiers pilot data structure
-    // 1. Teams exist with correct districts and ratings within [850, 1450]
-    for (const dist of ALGIERS_DISTRICTS) {
-      const team = await prisma.team.findFirst({
-        where: { name: dist.teamName },
-        include: {
-          rating: true,
-          reliability: true,
-          members: { include: { user: true } },
-          lineups: { include: { slots: true } },
-        },
+  it("gives every account exactly one Role and the shared password", async () => {
+    const users = await db.user.findMany();
+    expect(users.every((u) => u.roles.length === 1)).toBe(true);
+    expect(users.every((u) => !u.mustChangePassword)).toBe(true);
+    const byRole = (role: string) => users.filter((u) => u.roles[0] === role).length;
+    expect({ admins: byRole("ADMIN"), owners: byRole("PITCH_OWNER"), players: byRole("PLAYER") }).toEqual({
+      admins: 1,
+      owners: 2,
+      players: 40,
+    });
+
+    for (const email of [SEED_STAFF.admin.email, SEED_STAFF.owner.email, playerEmail("a", 0), playerEmail("h", 4)]) {
+      const user = users.find((u) => u.email === email);
+      expect(user, email).toBeDefined();
+      expect(await verifyPassword(user!.passwordHash, SEED_PASSWORD)).toBe(true);
+    }
+  });
+
+  it("puts five Players in every Team, one of them the Captain, with a saved lineup", async () => {
+    const teams = await db.team.findMany({
+      include: { members: true, lineups: { include: { slots: true } } },
+    });
+    for (const team of teams) {
+      expect(team.members, team.name).toHaveLength(5);
+      expect(team.members.filter((m) => m.role === "CAPTAIN")).toHaveLength(1);
+      expect(team.lineups).toHaveLength(1);
+      expect(team.lineups[0]!.slots.map((s) => s.sortOrder).sort()).toEqual([0, 1, 2, 3, 4]);
+    }
+  });
+
+  it("configures the core owner's three Pitches differently", async () => {
+    const owner = await db.user.findUniqueOrThrow({ where: { email: SEED_STAFF.owner.email } });
+    const pitches = await db.pitch.findMany({
+      where: { ownerId: owner.id },
+      include: { gameOptions: true, blocks: true, availabilityRules: true },
+    });
+    expect(pitches).toHaveLength(3);
+    expect(new Set(pitches.map((p) => p.surface)).size).toBe(3);
+    expect(new Set(pitches.map((p) => p.bufferMinutes)).size).toBe(3);
+    expect(pitches.every((p) => p.availabilityRules.length >= 7)).toBe(true);
+    const options = pitches.flatMap((p) => p.gameOptions);
+    expect(new Set(options.map((o) => o.format))).toEqual(
+      new Set(["FIVE_A_SIDE", "SEVEN_A_SIDE", "ELEVEN_A_SIDE"]),
+    );
+    expect(options.filter((o) => !o.isActive)).toHaveLength(1);
+    const blocks = pitches.flatMap((p) => p.blocks);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]!.startAt.getTime()).toBeGreaterThan(now.getTime());
+  });
+
+  it("derives every rating from its rating history and every record from verified results", async () => {
+    const teams = await db.team.findMany({
+      include: {
+        rating: true,
+        ratingHistories: { orderBy: { createdAt: "asc" } },
+        homeMatches: { where: { status: "VERIFIED" }, include: { result: true } },
+        awayMatches: { where: { status: "VERIFIED" }, include: { result: true } },
+      },
+    });
+    expect(teams.every((t) => t.rating)).toBe(true);
+
+    for (const team of teams) {
+      const rating = team.rating!;
+      const changes = team.ratingHistories.reduce((sum, h) => sum + h.ratingChange, 0);
+      expect(rating.rating, team.name).toBe(STARTING_RATING + changes);
+
+      // The history is a chain: each entry starts where the previous one ended.
+      let expectedBefore = STARTING_RATING;
+      for (const h of team.ratingHistories) {
+        expect(h.ratingBefore).toBe(expectedBefore);
+        expect(h.ratingAfter).toBe(h.ratingBefore + h.ratingChange);
+        expectedBefore = h.ratingAfter;
+      }
+
+      const outcomes = [
+        ...team.homeMatches.map((m) => Math.sign(m.result!.homeScore - m.result!.awayScore)),
+        ...team.awayMatches.map((m) => Math.sign(m.result!.awayScore - m.result!.homeScore)),
+      ];
+      expect({
+        wins: rating.wins,
+        draws: rating.draws,
+        losses: rating.losses,
+        matchesPlayed: rating.matchesPlayed,
+      }).toEqual({
+        wins: outcomes.filter((o) => o === 1).length,
+        draws: outcomes.filter((o) => o === 0).length,
+        losses: outcomes.filter((o) => o === -1).length,
+        matchesPlayed: outcomes.length,
       });
-
-      expect(team).not.toBeNull();
-      expect(team?.lat).toBeCloseTo(dist.lat, 2);
-      expect(team?.lng).toBeCloseTo(dist.lng, 2);
-
-      // Rating must be in [850, 1450]
-      expect(team?.rating?.rating).toBe(dist.rating);
-      expect(team?.rating?.rating).toBeGreaterThanOrEqual(850);
-      expect(team?.rating?.rating).toBeLessThanOrEqual(1450);
-
-      // Reliability label
-      expect(team?.reliability).not.toBeNull();
-      expect(team?.reliability?.completed).toBe(dist.reliability.completed);
-      expect(team?.reliability?.percentage).toBe(dist.reliability.percentage);
-
-      // 8 players per team
-      expect(team?.members).toHaveLength(8);
-      const captain = team?.members.find((m) => m.role === "CAPTAIN");
-      expect(captain).toBeDefined();
-
-      // 7 lineup slots
-      expect(team?.lineups[0]?.slots).toHaveLength(7);
+      expect(team.ratingHistories).toHaveLength(outcomes.length);
     }
 
-    // 2. 5 Pitch Owners and 8 Pitches with DZD pricing
-    const pitchOwners = await prisma.user.findMany({
-      where: { email: { startsWith: "owner.", endsWith: "@example.test" } },
-    });
-    expect(pitchOwners).toHaveLength(5);
+    // Elo is zero-sum, so the league average never moves.
+    const total = teams.reduce((sum, t) => sum + t.rating!.rating, 0);
+    expect(total).toBe(STARTING_RATING * teams.length);
 
-    const pitches = await prisma.pitch.findMany({
-      // Only the seeded pitches: other test files sharing this database create their own.
-      where: { city: "Algiers", currency: "DZD", ownerId: { in: pitchOwners.map((o) => o.id) } },
-      include: { availabilityRules: true },
-    });
-    expect(pitches.length).toBeGreaterThanOrEqual(8);
-    for (const p of pitches) {
-      expect(p.currency).toBe("DZD");
-      expect(p.availabilityRules.length).toBeGreaterThanOrEqual(7);
-    }
+    expect(await db.match.count({ where: { status: "VERIFIED" } })).toBe(
+      CORE_FIXTURES.length + BACKGROUND_FIXTURES.length,
+    );
+    const newTeam = teams.find((t) => t.name === "Bir Mourad Rais FC")!;
+    expect(newTeam.rating!.matchesPlayed).toBe(0);
+  });
 
-    // 3. One open availability
-    const openAvail = await prisma.teamAvailability.findUnique({
-      where: { id: makeDeterministicUuid("avail001", 1) },
-    });
-    expect(openAvail?.status).toBe("OPEN");
-
-    // 4. One pending challenge
-    const pendingChallenge = await prisma.matchChallenge.findUnique({
-      where: { id: makeDeterministicUuid("chlng001", 1) },
-    });
-    expect(pendingChallenge?.status).toBe("PENDING");
-
-    // 5. One accepted challenge
-    const acceptedChallenge = await prisma.matchChallenge.findUnique({
-      where: { id: makeDeterministicUuid("chlng001", 2) },
-    });
-    expect(acceptedChallenge?.status).toBe("ACCEPTED");
-
-    // 6. One pending booking
-    const pendingBooking = await prisma.booking.findUnique({
-      where: { id: makeDeterministicUuid("book0001", 1) },
-    });
-    expect(pendingBooking?.status).toBe("PENDING_OWNER_CONFIRMATION");
-    expect(pendingBooking?.currency).toBe("DZD");
-
-    // 7. One scheduled match with lineups
-    const scheduledMatch = await prisma.match.findUnique({
-      where: { id: makeDeterministicUuid("match001", 1) },
-      include: {
-        participants: true,
-        lineupSnapshots: { include: { players: true } },
+  it("gives the two core Teams eight verified matches against each other only", async () => {
+    const [a, b] = await Promise.all(
+      ["Atlas Hydra FC", "Casbah United"].map((name) =>
+        db.team.findFirstOrThrow({ where: { name }, include: { rating: true } }),
+      ),
+    );
+    expect(a!.rating).toMatchObject({ matchesPlayed: 8, wins: 3, draws: 3, losses: 2 });
+    expect(b!.rating).toMatchObject({ matchesPlayed: 8, wins: 2, draws: 3, losses: 3 });
+    expect(a!.rating!.rating + b!.rating!.rating).toBe(2 * STARTING_RATING);
+    const derbies = await db.match.count({
+      where: {
+        status: "VERIFIED",
+        OR: [
+          { homeTeamId: a!.id, awayTeamId: b!.id },
+          { homeTeamId: b!.id, awayTeamId: a!.id },
+        ],
       },
     });
-    expect(scheduledMatch?.status).toBe("SCHEDULED");
-    expect(scheduledMatch?.participants).toHaveLength(2);
-    expect(scheduledMatch?.lineupSnapshots).toHaveLength(2);
-    for (const snap of scheduledMatch?.lineupSnapshots ?? []) {
-      expect(snap.players).toHaveLength(7);
+    expect(derbies).toBe(8);
+  });
+
+  it("matches reliability counters to the seeded booking outcomes", async () => {
+    const teams = await db.team.findMany({ include: { reliability: true, teamOutcomes: true } });
+    for (const team of teams) {
+      const calc = calculateReliability(team.teamOutcomes);
+      expect(team.reliability, team.name).toMatchObject({
+        completed: calc.completed,
+        lateCancellations: calc.lateCancellations,
+        noShows: calc.noShows,
+        resolvedCount: calc.resolvedCount,
+        earnedQuarterPoints: calc.earnedQuarterPoints,
+        percentage: calc.percentage,
+      });
     }
+    const blemished = (field: "noShows" | "lateCancellations") =>
+      teams.filter((t) => t.reliability![field] > 0).map((t) => t.name);
+    expect(blemished("noShows")).toEqual(["Ben Aknoun Tigers"]);
+    expect(blemished("lateCancellations")).toEqual(["El Biar Sporting"]);
+  });
 
-    // 8. Resolved history examples (verified match with rating history and outcome report)
-    const verifiedMatch = await prisma.match.findUnique({
-      where: { id: makeDeterministicUuid("match001", 2) },
-      include: {
-        result: true,
-        resultSubmissions: true,
-        ratingHistories: true,
-      },
-    });
-    expect(verifiedMatch?.status).toBe("VERIFIED");
-    expect(verifiedMatch?.result?.verificationMethod).toBe("UNANIMOUS");
-    expect(verifiedMatch?.resultSubmissions).toHaveLength(3);
-    expect(verifiedMatch?.ratingHistories).toHaveLength(2);
+  it("leaves one live example of each stage of the loop on the core owner's Pitches", async () => {
+    const owner = await db.user.findUniqueOrThrow({ where: { email: SEED_STAFF.owner.email } });
+    const minDeadline = now.getTime() + SEED_MIN_DEADLINE_HOURS * 3_600_000;
+    const coreTeamIds = (
+      await db.team.findMany({ where: { name: { in: ["Atlas Hydra FC", "Casbah United"] } } })
+    ).map((t) => t.id);
 
-    const pastOutcomeReport = await prisma.bookingOutcomeReport.findUnique({
-      where: { id: makeDeterministicUuid("report01", 1) },
-      include: { teamOutcomes: true },
-    });
-    expect(pastOutcomeReport?.teamOutcomes).toHaveLength(2);
-    for (const out of pastOutcomeReport?.teamOutcomes ?? []) {
-      expect(out.type).toBe("COMPLETED");
-      expect(out.state).toBe("RESOLVED");
-    }
+    // 1. Open availability
+    const open = await db.teamAvailability.findMany({ where: { status: "OPEN" } });
+    expect(open.some((a) => coreTeamIds.includes(a.teamId))).toBe(true);
+    expect(open.every((a) => a.expiresAt.getTime() >= minDeadline)).toBe(true);
 
-    // 9. Documented dev password verification
-    const samplePlayer = await prisma.user.findUnique({
-      where: { email: "player.t01.p01@example.test" },
+    // 2. Challenge awaiting an answer
+    const pending = await db.matchChallenge.findMany({ where: { status: "PENDING" } });
+    expect(pending).toHaveLength(1);
+    expect(coreTeamIds).toContain(pending[0]!.opponentTeamId);
+    expect(pending[0]!.responseDeadline.getTime()).toBeGreaterThanOrEqual(minDeadline);
+
+    // 3. Accepted challenge awaiting a Booking
+    const unbooked = await db.matchChallenge.findMany({
+      where: { status: "ACCEPTED", bookings: { none: {} } },
     });
-    expect(samplePlayer).not.toBeNull();
-    const isValid = await verifyPassword(samplePlayer!.passwordHash, DEV_PASSWORD);
-    expect(isValid).toBe(true);
-  }, 120_000);
+    expect(unbooked).toHaveLength(1);
+    expect(coreTeamIds).toContain(unbooked[0]!.challengerTeamId);
+    expect(unbooked[0]!.bookingDeadline!.getTime()).toBeGreaterThanOrEqual(minDeadline);
+
+    // 4. Booking awaiting the owner
+    const requests = await db.booking.findMany({
+      where: { status: "PENDING_OWNER_CONFIRMATION" },
+      include: { pitch: true },
+    });
+    expect(requests).toHaveLength(1);
+    expect(requests[0]!.pitch.ownerId).toBe(owner.id);
+    expect(requests[0]!.ownerResponseDeadline.getTime()).toBeGreaterThanOrEqual(minDeadline);
+
+    // 5. Confirmed match tomorrow between the core Teams
+    const scheduled = await db.match.findMany({
+      where: { status: "SCHEDULED", startAt: { gt: now } },
+      include: { lineupSnapshots: { include: { players: true } } },
+    });
+    const derby = scheduled.find(
+      (m) => coreTeamIds.includes(m.homeTeamId) && coreTeamIds.includes(m.awayTeamId),
+    );
+    expect(derby).toBeDefined();
+    expect(derby!.pitchOwnerId).toBe(owner.id);
+    expect(derby!.lineupSnapshots).toHaveLength(2);
+    expect(derby!.lineupSnapshots.every((s) => s.players.length === 5)).toBe(true);
+
+    // 6. Played match awaiting scores: only the owner has submitted
+    const awaiting = await db.match.findMany({
+      where: { status: "AWAITING_RESULTS" },
+      include: { resultSubmissions: true },
+    });
+    expect(awaiting).toHaveLength(1);
+    expect(awaiting[0]!.endAt.getTime()).toBeLessThanOrEqual(now.getTime());
+    expect(awaiting[0]!.pitchOwnerId).toBe(owner.id);
+    expect(awaiting[0]!.resultSubmissions.map((s) => s.role)).toEqual(["PITCH_OWNER"]);
+
+    // 7. Disputed result waiting for the Admin
+    const disputed = await db.match.findMany({
+      where: { status: "DISPUTED" },
+      include: { resultSubmissions: true, resultDisputes: true },
+    });
+    expect(disputed).toHaveLength(1);
+    expect(disputed[0]!.resultSubmissions).toHaveLength(3);
+    expect(disputed[0]!.resultDisputes).toMatchObject([{ status: "OPEN" }]);
+  });
+
+  it("adds notifications for the in-flight states only, some unread", async () => {
+    const notifications = await db.notification.findMany();
+    expect(new Set(notifications.map((n) => n.type))).toEqual(
+      new Set([
+        "CHALLENGE_RECEIVED",
+        "CHALLENGE_ACCEPTED",
+        "BOOKING_REQUESTED",
+        "BOOKING_CONFIRMED",
+        "SCORE_REQUESTED",
+        "RESULT_DISPUTED",
+      ]),
+    );
+    expect(notifications.some((n) => n.readAt)).toBe(true);
+    expect(notifications.some((n) => !n.readAt)).toBe(true);
+    const owner = await db.user.findUniqueOrThrow({ where: { email: SEED_STAFF.owner.email } });
+    expect(notifications.filter((n) => n.recipientUserId === owner.id && !n.readAt)).toHaveLength(1);
+  });
 });

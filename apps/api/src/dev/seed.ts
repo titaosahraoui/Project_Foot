@@ -1,59 +1,1164 @@
-import type { PrismaClient, UserRole } from "@prisma/client";
+import { randomUUID } from "node:crypto";
+import { Prisma, type PrismaClient } from "@prisma/client";
+import type { Queue } from "bullmq";
+import { hashPassword } from "../lib/password";
+import { calculateReliability } from "../modules/bookings/reliability";
+import { resolveEventNotifications } from "../modules/notifications/notifications.service";
+import { calculateEloDelta } from "../modules/ratings/elo";
+import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
+import {
+  BACKGROUND_FIXTURES,
+  CORE_FIXTURES,
+  LATE_CANCELLATION_FIXTURE,
+  NO_SHOW_FIXTURE,
+  SEED_FORMAT,
+  SEED_PASSWORD,
+  SEED_PITCHES,
+  SEED_STAFF,
+  SEED_TEAMS,
+  SLOT_POSITIONS,
+  STARTING_RATING,
+  TEAM_KEYS,
+  playerEmail,
+  type PitchKey,
+  type SeedFixture,
+  type SeedPitch,
+  type SeedTeam,
+  type TeamKey,
+} from "./seed-world";
 
-const ALGIERS = { lat: 36.7538, lng: 3.0588 } as const;
+/**
+ * Development reset-and-seed (spec #103).
+ *
+ * Empties every table and rebuilds a known world: 42 single-Role accounts, 8 Teams, 4 Pitches,
+ * a verified match history and one live example of each stage of the competitive loop.
+ *
+ * History is inserted directly, because the services enforce Lead Time and deadlines and cannot
+ * create matches in the past. Every Elo and reliability number is still computed by the real
+ * domain functions, replaying matches in chronological order.
+ */
 
-// Dev accounts explicitly skip the forced password change, so local testing has no friction.
-export const DEV_SEED_USERS = [
-  {
-    email: "player@footconnect.local",
-    displayName: "Dev Player",
-    roles: ["PLAYER"] satisfies UserRole[],
-    mustChangePassword: false,
-    skillLevel: "INTERMEDIATE" as const,
-    position: "MID" as const,
-    ...ALGIERS,
-  },
-  {
-    email: "owner@footconnect.local",
-    displayName: "Dev Pitch Owner",
-    roles: ["PITCH_OWNER"] satisfies UserRole[],
-    mustChangePassword: false,
-    skillLevel: null,
-    position: null,
-    ...ALGIERS,
-  },
-  {
-    email: "admin@footconnect.local",
-    displayName: "Dev Admin",
-    roles: ["ADMIN"] satisfies UserRole[],
-    mustChangePassword: false,
-    skillLevel: null,
-    position: null,
-    ...ALGIERS,
-  },
-] as const;
+const HOUR_MS = 3_600_000;
+const MINUTE_MS = 60_000;
+/** Africa/Algiers is UTC+1 all year. */
+const ALGIERS_UTC_OFFSET_HOURS = 1;
+/** Seeded in-flight deadlines sit at least this far out, so a day of testing never hits one. */
+export const SEED_MIN_DEADLINE_HOURS = 48;
 
-export const DEV_SEED_EMAILS = DEV_SEED_USERS.map((user) => user.email);
-
-export function assertDevelopmentSeedAllowed(
-  nodeEnv: string | undefined,
-): void {
-  if (nodeEnv !== "development") {
-    throw new Error("Development seed requires NODE_ENV=development.");
+export function assertSeedAllowed(nodeEnv: string | undefined): void {
+  if (
+    (nodeEnv !== "development" && nodeEnv !== "test") ||
+    process.env.VERCEL_ENV === "production"
+  ) {
+    throw new Error("Refusing to reset and seed: NODE_ENV must be development or test.");
   }
 }
 
-export async function seedDevelopmentUsers(
-  prisma: PrismaClient,
-  passwordHash: string,
-) {
-  return Promise.all(
-    DEV_SEED_USERS.map((user) =>
-      prisma.user.upsert({
-        where: { email: user.email },
-        create: { ...user, passwordHash },
-        update: { ...user, passwordHash },
-      }),
+/** Removes every job from a lifecycle queue. The worker recreates the right ones on its next start. */
+export async function clearLifecycleQueue(queue: Queue): Promise<void> {
+  await queue.obliterate({ force: true });
+}
+
+const plus = (date: Date, ms: number) => new Date(date.getTime() + ms);
+const earlier = (a: Date, b: Date) => (a.getTime() <= b.getTime() ? a : b);
+
+/** A moment on the Algiers calendar day `dayOffset` days from `now`, at the given local time. */
+function algiersTime(now: Date, dayOffset: number, hour: number, minute = 0): Date {
+  const local = plus(now, ALGIERS_UTC_OFFSET_HOURS * HOUR_MS);
+  return new Date(
+    Date.UTC(
+      local.getUTCFullYear(),
+      local.getUTCMonth(),
+      local.getUTCDate() + dayOffset,
+      hour - ALGIERS_UTC_OFFSET_HOURS,
+      minute,
     ),
   );
+}
+
+interface TeamCtx {
+  id: string;
+  def: SeedTeam;
+  captainId: string;
+  players: { id: string; displayName: string; avatarUrl: string }[];
+}
+
+interface PitchCtx {
+  id: string;
+  def: SeedPitch;
+  ownerId: string;
+  options: Map<string, { id: string; priceAmountMinor: number }>;
+}
+
+type OutcomeType = "COMPLETED" | "LATE_CANCELLATION" | "NO_SHOW";
+type SubmitterRole = "HOME_CAPTAIN" | "AWAY_CAPTAIN" | "PITCH_OWNER";
+type Score = [home: number, away: number];
+
+export interface SeedSummary {
+  users: number;
+  teams: number;
+  pitches: number;
+  gameOptions: number;
+  bookings: number;
+  matches: number;
+  verifiedMatches: number;
+  ratingHistories: number;
+  notifications: number;
+}
+
+export interface ResetAndSeedOptions {
+  now?: Date;
+  nodeEnv?: string;
+}
+
+export async function resetAndSeed(
+  db: PrismaClient,
+  options: ResetAndSeedOptions = {},
+): Promise<SeedSummary> {
+  assertSeedAllowed(options.nodeEnv ?? process.env.NODE_ENV);
+  const now = options.now ?? new Date();
+  const worldCreatedAt = algiersTime(now, -70, 10);
+  const passwordHash = await hashPassword(SEED_PASSWORD);
+
+  const users: Prisma.UserCreateManyInput[] = [];
+  const pitches: Prisma.PitchCreateManyInput[] = [];
+  const gameOptions: Prisma.GameOptionCreateManyInput[] = [];
+  const availabilityRules: Prisma.PitchAvailabilityRuleCreateManyInput[] = [];
+  const pitchBlocks: Prisma.PitchBlockCreateManyInput[] = [];
+  const teams: Prisma.TeamCreateManyInput[] = [];
+  const memberships: Prisma.TeamMembershipCreateManyInput[] = [];
+  const lineups: Prisma.TeamLineupCreateManyInput[] = [];
+  const lineupSlots: Prisma.TeamLineupSlotCreateManyInput[] = [];
+  const availabilities: Prisma.TeamAvailabilityCreateManyInput[] = [];
+  const challenges: Prisma.MatchChallengeCreateManyInput[] = [];
+  const bookings: Prisma.BookingCreateManyInput[] = [];
+  const matches: Prisma.MatchCreateManyInput[] = [];
+  const participants: Prisma.MatchParticipantCreateManyInput[] = [];
+  const snapshots: Prisma.MatchLineupSnapshotCreateManyInput[] = [];
+  const snapshotPlayers: Prisma.MatchLineupPlayerCreateManyInput[] = [];
+  const outcomeReports: Prisma.BookingOutcomeReportCreateManyInput[] = [];
+  const teamOutcomes: Prisma.BookingTeamOutcomeCreateManyInput[] = [];
+  const submissions: Prisma.MatchResultSubmissionCreateManyInput[] = [];
+  const results: Prisma.MatchResultCreateManyInput[] = [];
+  const resultDisputes: Prisma.MatchResultDisputeCreateManyInput[] = [];
+  const ratingHistories: Prisma.RatingHistoryCreateManyInput[] = [];
+  const notifications: Prisma.NotificationCreateManyInput[] = [];
+
+  // ---- Accounts -----------------------------------------------------------------------------
+
+  const avatar = (name: string) =>
+    `https://api.dicebear.com/9.x/initials/png?seed=${encodeURIComponent(name)}`;
+
+  const addUser = (data: Omit<Prisma.UserCreateManyInput, "id" | "passwordHash">): string => {
+    const id = randomUUID();
+    users.push({
+      id,
+      passwordHash,
+      mustChangePassword: false,
+      avatarUrl: avatar(data.displayName),
+      createdAt: worldCreatedAt,
+      ...data,
+    });
+    return id;
+  };
+
+  addUser({
+    ...SEED_STAFF.admin,
+    roles: ["ADMIN"],
+    bio: "FootConnect Admin for Algiers. Provisions Pitch Owners and resolves disputes.",
+  });
+  const ownerIds = {
+    owner: addUser({
+      ...SEED_STAFF.owner,
+      roles: ["PITCH_OWNER"],
+      lat: 36.7441,
+      lng: 3.0418,
+      bio: "Runs three Pitches across Hydra, the Casbah and El Biar.",
+    }),
+    owner2: addUser({
+      ...SEED_STAFF.owner2,
+      roles: ["PITCH_OWNER"],
+      lat: 36.7281,
+      lng: 3.0839,
+      bio: "Owner of Kouba Five Center.",
+    }),
+  };
+
+  // ---- Teams, Players and saved lineups ------------------------------------------------------
+
+  const formation = SUPPORTED_FORMATIONS[SEED_FORMAT];
+  const teamCtx = {} as Record<TeamKey, TeamCtx>;
+
+  for (const def of SEED_TEAMS) {
+    const teamId = randomUUID();
+    teams.push({
+      id: teamId,
+      name: def.name,
+      lat: def.lat,
+      lng: def.lng,
+      logoUrl: `https://api.dicebear.com/9.x/shapes/png?seed=${encodeURIComponent(def.name)}`,
+      status: "ACTIVE",
+      createdAt: worldCreatedAt,
+    });
+
+    const players = def.players.map((displayName, i) => {
+      const id = addUser({
+        email: playerEmail(def.key, i),
+        displayName,
+        roles: ["PLAYER"],
+        skillLevel: def.skillLevel,
+        position: SLOT_POSITIONS[i]!,
+        // Players live within a few hundred metres of their Team's district centre.
+        lat: def.lat + ((i % 3) - 1) * 0.002,
+        lng: def.lng + (Math.floor(i / 3) - 1) * 0.002,
+        bio:
+          i === 0
+            ? `Captain of ${def.name}. Plays ${formation.positions[i]} out of ${def.district}.`
+            : `${formation.positions[i]} for ${def.name}, based in ${def.district}.`,
+      });
+      memberships.push({
+        teamId,
+        userId: id,
+        role: i === 0 ? "CAPTAIN" : "MEMBER",
+        status: "ACTIVE",
+        joinedAt: plus(worldCreatedAt, i * HOUR_MS),
+      });
+      return { id, displayName, avatarUrl: avatar(displayName) };
+    });
+
+    const lineupId = randomUUID();
+    lineups.push({
+      id: lineupId,
+      teamId,
+      format: SEED_FORMAT,
+      formationCode: formation.formationCode,
+      updatedById: players[0]!.id,
+    });
+    players.forEach((player, i) =>
+      lineupSlots.push({
+        lineupId,
+        userId: player.id,
+        positionCode: formation.positions[i]!,
+        sortOrder: i,
+      }),
+    );
+
+    teamCtx[def.key] = { id: teamId, def, captainId: players[0]!.id, players };
+  }
+
+  // ---- Pitches, Game Options, opening hours, Pitch Blocks -------------------------------------
+
+  const pitchCtx = {} as Record<PitchKey, PitchCtx>;
+
+  for (const def of SEED_PITCHES) {
+    const pitchId = randomUUID();
+    const ownerId = ownerIds[def.owner];
+    pitches.push({
+      id: pitchId,
+      ownerId,
+      name: def.name,
+      description: def.description,
+      address: def.address,
+      city: "Algiers",
+      lat: def.lat,
+      lng: def.lng,
+      surface: def.surface,
+      currency: "DZD",
+      amenities: def.amenities,
+      photos: Array.from(
+        { length: def.photoCount },
+        (_, i) => `https://picsum.photos/seed/footconnect-${def.key}-${i + 1}/1200/800`,
+      ),
+      bufferMinutes: def.bufferMinutes,
+      leadTimeMinutes: def.leadTimeMinutes,
+      isActive: true,
+      createdAt: worldCreatedAt,
+    });
+
+    const optionMap: PitchCtx["options"] = new Map();
+    for (const option of def.gameOptions) {
+      const id = randomUUID();
+      const priceAmountMinor = option.priceDzd * 100;
+      gameOptions.push({
+        id,
+        pitchId,
+        format: option.format,
+        durationMinutes: option.durationMinutes,
+        priceAmountMinor,
+        currency: "DZD",
+        isActive: option.isActive ?? true,
+        createdAt: worldCreatedAt,
+      });
+      optionMap.set(`${option.format}:${option.durationMinutes}`, { id, priceAmountMinor });
+    }
+
+    for (const window of def.hours) {
+      for (const dayOfWeek of window.days) {
+        availabilityRules.push({
+          pitchId,
+          dayOfWeek,
+          startMinute: window.from * 60,
+          endMinute: window.to * 60,
+          timezone: "Africa/Algiers",
+          isActive: true,
+        });
+      }
+    }
+
+    if (def.block) {
+      pitchBlocks.push({
+        pitchId,
+        startAt: algiersTime(now, def.block.dayOffset, def.block.from),
+        endAt: algiersTime(now, def.block.dayOffset, def.block.to),
+        reason: def.block.reason,
+        createdById: ownerId,
+      });
+    }
+
+    pitchCtx[def.key] = { id: pitchId, def, ownerId, options: optionMap };
+  }
+
+  // ---- Building blocks for the competitive loop -----------------------------------------------
+
+  const verifiedLog: {
+    matchId: string;
+    home: TeamKey;
+    away: TeamKey;
+    score: Score;
+    verifiedAt: Date;
+  }[] = [];
+  const outcomeLog = Object.fromEntries(TEAM_KEYS.map((k) => [k, []])) as unknown as Record<
+    TeamKey,
+    { type: OutcomeType; state: "ACCEPTED" }[]
+  >;
+
+  const addAvailability = (p: {
+    team: TeamKey;
+    startAt: Date;
+    status: "OPEN" | "MATCHED";
+    createdAt: Date;
+    matchedAt?: Date;
+    message?: string;
+  }): string => {
+    const id = randomUUID();
+    const team = teamCtx[p.team];
+    availabilities.push({
+      id,
+      teamId: team.id,
+      createdById: team.captainId,
+      startAt: p.startAt,
+      endAt: plus(p.startAt, 2 * HOUR_MS),
+      format: SEED_FORMAT,
+      originLat: team.def.lat,
+      originLng: team.def.lng,
+      radiusKm: 15,
+      eloTolerance: 200,
+      message: p.message,
+      status: p.status,
+      expiresAt: p.startAt,
+      matchedAt: p.matchedAt,
+      createdAt: p.createdAt,
+    });
+    return id;
+  };
+
+  /** A challenge from `home` (challenger, Organizer) to `away`, with both availability windows. */
+  const addChallenge = (p: {
+    home: TeamKey;
+    away: TeamKey;
+    startAt: Date;
+    endAt: Date;
+    createdAt: Date;
+    respondedAt?: Date;
+    responseDeadline?: Date;
+    bookingDeadline?: Date;
+    message?: string;
+  }): string => {
+    const id = randomUUID();
+    const home = teamCtx[p.home];
+    const away = teamCtx[p.away];
+    const accepted = Boolean(p.respondedAt);
+    const availability = (team: TeamKey) =>
+      addAvailability({
+        team,
+        startAt: p.startAt,
+        status: accepted ? "MATCHED" : "OPEN",
+        matchedAt: p.respondedAt,
+        createdAt: plus(p.createdAt, -12 * HOUR_MS),
+      });
+    challenges.push({
+      id,
+      challengerTeamId: home.id,
+      opponentTeamId: away.id,
+      challengerAvailabilityId: availability(p.home),
+      opponentAvailabilityId: availability(p.away),
+      organizerUserId: home.captainId,
+      format: SEED_FORMAT,
+      startAt: p.startAt,
+      endAt: p.endAt,
+      originLat: (home.def.lat + away.def.lat) / 2,
+      originLng: (home.def.lng + away.def.lng) / 2,
+      radiusKm: 15,
+      responseDeadline:
+        p.responseDeadline ??
+        earlier(plus(p.createdAt, 24 * HOUR_MS), plus(p.startAt, -4 * HOUR_MS)),
+      bookingDeadline: p.respondedAt
+        ? (p.bookingDeadline ??
+          earlier(plus(p.respondedAt, 24 * HOUR_MS), plus(p.startAt, -2 * HOUR_MS)))
+        : null,
+      status: accepted ? "ACCEPTED" : "PENDING",
+      message: p.message,
+      respondedAt: p.respondedAt,
+      createdAt: p.createdAt,
+    });
+    return id;
+  };
+
+  const addBooking = (p: {
+    challengeId: string;
+    home: TeamKey;
+    away: TeamKey;
+    pitch: PitchKey;
+    durationMinutes: number;
+    startAt: Date;
+    createdAt: Date;
+    confirmedAt?: Date;
+    paid?: boolean;
+    ownerResponseDeadline?: Date;
+    lateCancellationBy?: { team: TeamKey; at: Date; reason: string };
+  }): string => {
+    const id = randomUUID();
+    const pitch = pitchCtx[p.pitch];
+    const option = pitch.options.get(`${SEED_FORMAT}:${p.durationMinutes}`);
+    if (!option) {
+      throw new Error(`${pitch.def.name} has no ${SEED_FORMAT} ${p.durationMinutes} minute Game Option`);
+    }
+    const cancel = p.lateCancellationBy;
+    bookings.push({
+      id,
+      pitchId: pitch.id,
+      challengeId: p.challengeId,
+      organizerUserId: teamCtx[p.home].captainId,
+      challengerTeamId: teamCtx[p.home].id,
+      opponentTeamId: teamCtx[p.away].id,
+      startAt: p.startAt,
+      endAt: plus(p.startAt, p.durationMinutes * MINUTE_MS),
+      priceAmountMinor: option.priceAmountMinor,
+      currency: "DZD",
+      gameOptionId: option.id,
+      format: SEED_FORMAT,
+      durationMinutes: p.durationMinutes,
+      status: cancel
+        ? "CANCELLED_BY_TEAM"
+        : p.confirmedAt
+          ? "CONFIRMED"
+          : "PENDING_OWNER_CONFIRMATION",
+      paymentStatus: p.paid ? "PAID_AT_VENUE" : "UNPAID",
+      ownerResponseDeadline:
+        p.ownerResponseDeadline ??
+        earlier(plus(p.createdAt, 24 * HOUR_MS), plus(p.startAt, -2 * HOUR_MS)),
+      confirmedAt: p.confirmedAt,
+      cancelledAt: cancel?.at,
+      cancelledByUserId: cancel ? teamCtx[cancel.team].captainId : undefined,
+      responsibleTeamId: cancel ? teamCtx[cancel.team].id : undefined,
+      cancellationReason: cancel?.reason,
+      isLateCancellation: Boolean(cancel),
+      createdAt: p.createdAt,
+    });
+    return id;
+  };
+
+  /** The match a confirmed Booking schedules, with both Teams' lineup snapshots. */
+  const addMatch = (p: {
+    bookingId: string;
+    home: TeamKey;
+    away: TeamKey;
+    pitch: PitchKey;
+    startAt: Date;
+    endAt: Date;
+    status: Prisma.MatchCreateManyInput["status"];
+    createdAt: Date;
+  }): string => {
+    const id = randomUUID();
+    const sides = [
+      { team: teamCtx[p.home], role: "HOME" as const },
+      { team: teamCtx[p.away], role: "AWAY" as const },
+    ];
+    matches.push({
+      id,
+      bookingId: p.bookingId,
+      homeTeamId: sides[0]!.team.id,
+      awayTeamId: sides[1]!.team.id,
+      homeCaptainId: sides[0]!.team.captainId,
+      awayCaptainId: sides[1]!.team.captainId,
+      pitchOwnerId: pitchCtx[p.pitch].ownerId,
+      startAt: p.startAt,
+      endAt: p.endAt,
+      format: SEED_FORMAT,
+      status: p.status,
+      createdAt: p.createdAt,
+    });
+    for (const { team, role } of sides) {
+      participants.push({
+        matchId: id,
+        teamId: team.id,
+        captainId: team.captainId,
+        role,
+        createdAt: p.createdAt,
+      });
+      const snapshotId = randomUUID();
+      snapshots.push({
+        id: snapshotId,
+        matchId: id,
+        teamId: team.id,
+        formationCode: formation.formationCode,
+        submittedById: team.captainId,
+        submittedAt: plus(p.createdAt, HOUR_MS),
+        version: 1,
+        isCurrent: true,
+      });
+      team.players.forEach((player, i) =>
+        snapshotPlayers.push({
+          snapshotId,
+          userId: player.id,
+          displayName: player.displayName,
+          avatarUrl: player.avatarUrl,
+          primaryPosition: SLOT_POSITIONS[i]!,
+          positionCode: formation.positions[i]!,
+          sortOrder: i,
+        }),
+      );
+    }
+    return id;
+  };
+
+  /** The owner's outcome report, already accepted by both Captains. */
+  const addAcceptedOutcomes = (p: {
+    bookingId: string;
+    pitch: PitchKey;
+    outcomes: [TeamKey, OutcomeType][];
+    reportedAt: Date;
+    notes?: string;
+  }): void => {
+    const reportId = randomUUID();
+    outcomeReports.push({
+      id: reportId,
+      bookingId: p.bookingId,
+      ownerId: pitchCtx[p.pitch].ownerId,
+      reportedAt: p.reportedAt,
+      notes: p.notes,
+      createdAt: p.reportedAt,
+    });
+    for (const [team, type] of p.outcomes) {
+      teamOutcomes.push({
+        reportId,
+        bookingId: p.bookingId,
+        teamId: teamCtx[team].id,
+        type,
+        state: "ACCEPTED",
+        responseDeadline: plus(p.reportedAt, 24 * HOUR_MS),
+        finalizedAt: plus(p.reportedAt, 20 * MINUTE_MS),
+        createdAt: p.reportedAt,
+      });
+      outcomeLog[team].push({ type, state: "ACCEPTED" });
+    }
+  };
+
+  const addSubmissions = (p: {
+    matchId: string;
+    home: TeamKey;
+    away: TeamKey;
+    pitch: PitchKey;
+    scores: Partial<Record<SubmitterRole, Score>>;
+    firstAt: Date;
+  }): void => {
+    const submitter: Record<SubmitterRole, string> = {
+      HOME_CAPTAIN: teamCtx[p.home].captainId,
+      AWAY_CAPTAIN: teamCtx[p.away].captainId,
+      PITCH_OWNER: pitchCtx[p.pitch].ownerId,
+    };
+    (Object.entries(p.scores) as [SubmitterRole, Score][]).forEach(([role, score], i) =>
+      submissions.push({
+        matchId: p.matchId,
+        submitterUserId: submitter[role],
+        role,
+        homeScore: score[0],
+        awayScore: score[1],
+        submittedAt: plus(p.firstAt, i * 10 * MINUTE_MS),
+      }),
+    );
+  };
+
+  /** A past, confirmed and paid Booking with its challenge. Everything up to kick-off. */
+  const addPastConfirmedBooking = (f: SeedFixture, startAt: Date) => {
+    const challengedAt = plus(startAt, -72 * HOUR_MS);
+    const acceptedAt = plus(startAt, -66 * HOUR_MS);
+    const requestedAt = plus(startAt, -60 * HOUR_MS);
+    const confirmedAt = plus(startAt, -54 * HOUR_MS);
+    const endAt = plus(startAt, f.durationMinutes * MINUTE_MS);
+    const challengeId = addChallenge({
+      home: f.home,
+      away: f.away,
+      startAt,
+      endAt,
+      createdAt: challengedAt,
+      respondedAt: acceptedAt,
+    });
+    const bookingId = addBooking({
+      challengeId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      durationMinutes: f.durationMinutes,
+      startAt,
+      createdAt: requestedAt,
+      confirmedAt,
+      paid: true,
+    });
+    return { bookingId, endAt, confirmedAt };
+  };
+
+  const fixtureStart = (f: SeedFixture) => algiersTime(now, -f.daysAgo, f.hour);
+
+  /** A played match that all three parties agreed on. Elo is applied later, in date order. */
+  const addVerifiedMatch = (f: SeedFixture): void => {
+    const startAt = fixtureStart(f);
+    const { bookingId, endAt, confirmedAt } = addPastConfirmedBooking(f, startAt);
+    const matchId = addMatch({
+      bookingId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      startAt,
+      endAt,
+      status: "VERIFIED",
+      createdAt: confirmedAt,
+    });
+    addAcceptedOutcomes({
+      bookingId,
+      pitch: f.pitch,
+      outcomes: [
+        [f.home, "COMPLETED"],
+        [f.away, "COMPLETED"],
+      ],
+      reportedAt: plus(endAt, 15 * MINUTE_MS),
+    });
+    const score: Score = [f.homeScore, f.awayScore];
+    addSubmissions({
+      matchId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      scores: { HOME_CAPTAIN: score, AWAY_CAPTAIN: score, PITCH_OWNER: score },
+      firstAt: plus(endAt, 40 * MINUTE_MS),
+    });
+    const verifiedAt = plus(endAt, 60 * MINUTE_MS);
+    results.push({
+      matchId,
+      homeScore: f.homeScore,
+      awayScore: f.awayScore,
+      verificationMethod: "UNANIMOUS",
+      verifiedAt,
+      ratingAppliedAt: verifiedAt,
+      createdAt: verifiedAt,
+    });
+    verifiedLog.push({ matchId, home: f.home, away: f.away, score, verifiedAt });
+  };
+
+  // ---- History --------------------------------------------------------------------------------
+
+  [...CORE_FIXTURES, ...BACKGROUND_FIXTURES].forEach(addVerifiedMatch);
+
+  {
+    // No-show: the away Team never turns up. The home Team keeps a clean record.
+    const f = NO_SHOW_FIXTURE;
+    const startAt = fixtureStart(f);
+    const { bookingId, endAt, confirmedAt } = addPastConfirmedBooking(f, startAt);
+    addMatch({
+      bookingId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      startAt,
+      endAt,
+      status: "NO_SHOW",
+      createdAt: confirmedAt,
+    });
+    addAcceptedOutcomes({
+      bookingId,
+      pitch: f.pitch,
+      outcomes: [
+        [f.home, "COMPLETED"],
+        [f.away, "NO_SHOW"],
+      ],
+      reportedAt: plus(endAt, 15 * MINUTE_MS),
+      notes: `${teamCtx[f.away].def.name} did not turn up. ${teamCtx[f.home].def.name} was on the Pitch on time.`,
+    });
+  }
+
+  {
+    // Late cancellation: the away Captain cancels three hours before kick-off.
+    const f = LATE_CANCELLATION_FIXTURE;
+    const startAt = fixtureStart(f);
+    const cancelledAt = plus(startAt, -3 * HOUR_MS);
+    const endAt = plus(startAt, f.durationMinutes * MINUTE_MS);
+    const challengeId = addChallenge({
+      home: f.home,
+      away: f.away,
+      startAt,
+      endAt,
+      createdAt: plus(startAt, -72 * HOUR_MS),
+      respondedAt: plus(startAt, -66 * HOUR_MS),
+    });
+    const confirmedAt = plus(startAt, -54 * HOUR_MS);
+    const bookingId = addBooking({
+      challengeId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      durationMinutes: f.durationMinutes,
+      startAt,
+      createdAt: plus(startAt, -60 * HOUR_MS),
+      confirmedAt,
+      lateCancellationBy: { team: f.away, at: cancelledAt, reason: "Not enough Players available" },
+    });
+    addMatch({
+      bookingId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      startAt,
+      endAt,
+      status: "CANCELLED",
+      createdAt: confirmedAt,
+    });
+    addAcceptedOutcomes({
+      bookingId,
+      pitch: f.pitch,
+      outcomes: [
+        [f.home, "COMPLETED"],
+        [f.away, "LATE_CANCELLATION"],
+      ],
+      reportedAt: plus(cancelledAt, HOUR_MS),
+      notes: `${teamCtx[f.away].def.name} cancelled three hours before kick-off.`,
+    });
+  }
+
+  // ---- In-flight states -----------------------------------------------------------------------
+  // One live example of each stage of the loop, on the core owner's Pitches where a Pitch is
+  // involved. Deadlines are pushed out so they do not lapse during a day of testing.
+
+  const farDeadline = plus(now, (SEED_MIN_DEADLINE_HOURS + 24) * HOUR_MS);
+
+  const notify = async (
+    eventType: string,
+    eventKey: string,
+    payload: Record<string, unknown>,
+    createdAt: Date,
+    readBy: string[] = [],
+  ): Promise<void> => {
+    for (const n of await resolveEventNotifications(eventType, payload, eventKey)) {
+      notifications.push({
+        ...n,
+        createdAt,
+        readAt: readBy.includes(n.recipientUserId) ? plus(createdAt, 30 * MINUTE_MS) : null,
+      });
+    }
+  };
+
+  const captainsPayload = (home: TeamKey, away: TeamKey) => ({
+    challengerTeamId: teamCtx[home].id,
+    challengerCaptainId: teamCtx[home].captainId,
+    challengerTeamName: teamCtx[home].def.name,
+    opponentTeamId: teamCtx[away].id,
+    opponentCaptainId: teamCtx[away].captainId,
+    opponentTeamName: teamCtx[away].def.name,
+    organizerUserId: teamCtx[home].captainId,
+    homeCaptainId: teamCtx[home].captainId,
+    awayCaptainId: teamCtx[away].captainId,
+  });
+
+  // 1. Open availability with no challenge yet. Team A's Captain gets recommendations from the
+  //    other open windows that evening; Team B's Captain has one to browse two days later.
+  const openEvening = algiersTime(now, 6, 19);
+  addAvailability({
+    team: "a",
+    startAt: openEvening,
+    status: "OPEN",
+    createdAt: plus(now, -3 * HOUR_MS),
+    message: "Looking for a competitive 5-a-side next week. Hydra or nearby.",
+  });
+  addAvailability({
+    team: "h",
+    startAt: openEvening,
+    status: "OPEN",
+    createdAt: plus(now, -5 * HOUR_MS),
+    message: "New Team looking for a first match.",
+  });
+  addAvailability({
+    team: "d",
+    startAt: algiersTime(now, 6, 18),
+    status: "OPEN",
+    createdAt: plus(now, -8 * HOUR_MS),
+  });
+  addAvailability({
+    team: "g",
+    startAt: algiersTime(now, 8, 19),
+    status: "OPEN",
+    createdAt: plus(now, -6 * HOUR_MS),
+  });
+
+  // 2. A challenge awaiting the opponent Captain's answer: Team C challenges Team B.
+  {
+    const startAt = algiersTime(now, 5, 19);
+    const createdAt = plus(now, -2 * HOUR_MS);
+    const challengeId = addChallenge({
+      home: "c",
+      away: "b",
+      startAt,
+      endAt: plus(startAt, HOUR_MS),
+      createdAt,
+      responseDeadline: farDeadline,
+      message: "Fancy a match this week? We can travel to the Casbah.",
+    });
+    await notify(
+      "challenge.received",
+      `challenge:received:${challengeId}`,
+      { challengeId, ...captainsPayload("c", "b") },
+      createdAt,
+    );
+  }
+
+  // 3. An accepted challenge awaiting the Organizer's Booking: Team A challenged Team E.
+  {
+    const startAt = algiersTime(now, 4, 19);
+    const respondedAt = plus(now, -HOUR_MS);
+    const challengeId = addChallenge({
+      home: "a",
+      away: "e",
+      startAt,
+      endAt: plus(startAt, HOUR_MS),
+      createdAt: plus(now, -6 * HOUR_MS),
+      respondedAt,
+      bookingDeadline: farDeadline,
+      message: "Rematch from last season?",
+    });
+    await notify(
+      "challenge.accepted",
+      `challenge:accepted:${challengeId}`,
+      { challengeId, ...captainsPayload("a", "e") },
+      respondedAt,
+    );
+  }
+
+  // 4. A Booking awaiting the owner's confirmation: Team B (Organizer) v Team F at Hydra Arena.
+  {
+    const startAt = algiersTime(now, 7, 20);
+    const respondedAt = plus(now, -5 * HOUR_MS);
+    const requestedAt = plus(now, -90 * MINUTE_MS);
+    const challengeId = addChallenge({
+      home: "b",
+      away: "f",
+      startAt,
+      endAt: plus(startAt, HOUR_MS),
+      createdAt: plus(now, -10 * HOUR_MS),
+      respondedAt,
+      bookingDeadline: farDeadline,
+    });
+    const bookingId = addBooking({
+      challengeId,
+      home: "b",
+      away: "f",
+      pitch: "hydra",
+      durationMinutes: 60,
+      startAt,
+      createdAt: requestedAt,
+      ownerResponseDeadline: farDeadline,
+    });
+    await notify(
+      "challenge.accepted",
+      `challenge:accepted:${challengeId}`,
+      { challengeId, ...captainsPayload("b", "f") },
+      respondedAt,
+      [teamCtx.b.captainId],
+    );
+    await notify(
+      "booking.requested",
+      `booking:requested:${bookingId}`,
+      {
+        bookingId,
+        pitchId: pitchCtx.hydra.id,
+        pitchOwnerId: pitchCtx.hydra.ownerId,
+        pitchName: pitchCtx.hydra.def.name,
+        ...captainsPayload("b", "f"),
+      },
+      requestedAt,
+    );
+  }
+
+  /** A confirmed Booking with its scheduled match, kick-off still ahead (or just passed). */
+  const addConfirmedUpcoming = async (
+    home: TeamKey,
+    away: TeamKey,
+    pitch: PitchKey,
+    startAt: Date,
+    readBy: string[] = [],
+  ) => {
+    const endAt = plus(startAt, HOUR_MS);
+    const confirmedAt = plus(now, -26 * HOUR_MS);
+    const challengeId = addChallenge({
+      home,
+      away,
+      startAt,
+      endAt,
+      createdAt: plus(now, -40 * HOUR_MS),
+      respondedAt: plus(now, -34 * HOUR_MS),
+    });
+    const bookingId = addBooking({
+      challengeId,
+      home,
+      away,
+      pitch,
+      durationMinutes: 60,
+      startAt,
+      createdAt: plus(now, -30 * HOUR_MS),
+      confirmedAt,
+    });
+    addMatch({ bookingId, home, away, pitch, startAt, endAt, status: "SCHEDULED", createdAt: confirmedAt });
+    await notify(
+      "booking.confirmed",
+      `booking:confirmed:${bookingId}`,
+      { bookingId, pitchId: pitchCtx[pitch].id, pitchName: pitchCtx[pitch].def.name, ...captainsPayload(home, away) },
+      confirmedAt,
+      readBy,
+    );
+  };
+
+  // 5. A confirmed match scheduled for tomorrow: the core derby, indoors.
+  await addConfirmedUpcoming("a", "b", "casbah", algiersTime(now, 1, 19), [teamCtx.a.captainId]);
+  //    Plus one tonight between background Teams, so the owner's Today view is never empty.
+  await addConfirmedUpcoming("c", "d", "casbah", algiersTime(now, 0, 21), [
+    teamCtx.c.captainId,
+    teamCtx.d.captainId,
+  ]);
+
+  // 6. A played match awaiting score submissions: Team A v Team G at Hydra Arena. It ended within
+  //    the last two hours when the Pitch was open, otherwise last night. The owner has reported
+  //    the outcome and entered a score; both Captains still owe theirs.
+  {
+    const local = plus(now, ALGIERS_UTC_OFFSET_HOURS * HOUR_MS);
+    const recentHour = local.getUTCHours() - 2;
+    const startAt =
+      recentHour >= 9 && recentHour <= 20
+        ? algiersTime(now, 0, recentHour)
+        : algiersTime(now, -1, 21);
+    const endAt = plus(startAt, HOUR_MS);
+    const f: SeedFixture = {
+      daysAgo: 0,
+      hour: 0,
+      home: "a",
+      away: "g",
+      homeScore: 2,
+      awayScore: 1,
+      pitch: "hydra",
+      durationMinutes: 60,
+    };
+    const { bookingId, confirmedAt } = addPastConfirmedBooking(f, startAt);
+    const matchId = addMatch({
+      bookingId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      startAt,
+      endAt,
+      status: "AWAITING_RESULTS",
+      createdAt: confirmedAt,
+    });
+    addAcceptedOutcomes({
+      bookingId,
+      pitch: f.pitch,
+      outcomes: [
+        [f.home, "COMPLETED"],
+        [f.away, "COMPLETED"],
+      ],
+      reportedAt: plus(endAt, 5 * MINUTE_MS),
+    });
+    addSubmissions({
+      matchId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      scores: { PITCH_OWNER: [f.homeScore, f.awayScore] },
+      firstAt: plus(endAt, 10 * MINUTE_MS),
+    });
+    await notify(
+      "score.requested",
+      `score:requested:${matchId}`,
+      { matchId, pitchOwnerId: pitchCtx.hydra.ownerId, ...captainsPayload(f.home, f.away) },
+      plus(endAt, 10 * MINUTE_MS),
+    );
+  }
+
+  // 7. A match with three different scores, in dispute for the Admin: Team B v Team C.
+  {
+    const startAt = algiersTime(now, -3, 20);
+    const endAt = plus(startAt, HOUR_MS);
+    const f: SeedFixture = {
+      daysAgo: 3,
+      hour: 20,
+      home: "b",
+      away: "c",
+      homeScore: 0,
+      awayScore: 0,
+      pitch: "hydra",
+      durationMinutes: 60,
+    };
+    const { bookingId, confirmedAt } = addPastConfirmedBooking(f, startAt);
+    const matchId = addMatch({
+      bookingId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      startAt,
+      endAt,
+      status: "DISPUTED",
+      createdAt: confirmedAt,
+    });
+    addAcceptedOutcomes({
+      bookingId,
+      pitch: f.pitch,
+      outcomes: [
+        [f.home, "COMPLETED"],
+        [f.away, "COMPLETED"],
+      ],
+      reportedAt: plus(endAt, 15 * MINUTE_MS),
+    });
+    addSubmissions({
+      matchId,
+      home: f.home,
+      away: f.away,
+      pitch: f.pitch,
+      scores: { HOME_CAPTAIN: [3, 2], AWAY_CAPTAIN: [2, 3], PITCH_OWNER: [2, 2] },
+      firstAt: plus(endAt, 30 * MINUTE_MS),
+    });
+    const disputedAt = plus(endAt, 50 * MINUTE_MS);
+    // Opened by the system, exactly as three different submissions do in the matches service.
+    resultDisputes.push({
+      matchId,
+      openedById: null,
+      reason: "ALL_DIFFERENT",
+      status: "OPEN",
+      createdAt: disputedAt,
+    });
+    await notify(
+      "result.disputed",
+      `result:disputed:${matchId}`,
+      { matchId, reason: "ALL_DIFFERENT", pitchOwnerId: pitchCtx.hydra.ownerId, ...captainsPayload(f.home, f.away) },
+      disputedAt,
+    );
+  }
+
+  // ---- Elo and reliability, from the real domain functions -------------------------------------
+
+  const record = Object.fromEntries(
+    TEAM_KEYS.map((k) => [k, { rating: STARTING_RATING, wins: 0, draws: 0, losses: 0 }]),
+  ) as Record<TeamKey, { rating: number; wins: number; draws: number; losses: number }>;
+
+  verifiedLog.sort((x, y) => x.verifiedAt.getTime() - y.verifiedAt.getTime());
+  for (const m of verifiedLog) {
+    const home = record[m.home];
+    const away = record[m.away];
+    const elo = calculateEloDelta(home.rating, away.rating, m.score[0], m.score[1]);
+    for (const [team, opponent, side] of [
+      [m.home, m.away, elo.home],
+      [m.away, m.home, elo.away],
+    ] as const) {
+      ratingHistories.push({
+        teamId: teamCtx[team].id,
+        opponentTeamId: teamCtx[opponent].id,
+        matchId: m.matchId,
+        ratingBefore: side.before,
+        expectedScore: new Prisma.Decimal(side.expected.toFixed(4)),
+        actualScore: new Prisma.Decimal(side.actual.toFixed(4)),
+        ratingChange: side.delta,
+        ratingAfter: side.after,
+        createdAt: m.verifiedAt,
+      });
+      record[team].rating = side.after;
+      if (side.actual === 1) record[team].wins += 1;
+      else if (side.actual === 0.5) record[team].draws += 1;
+      else record[team].losses += 1;
+    }
+  }
+
+  const teamRatings: Prisma.TeamRatingCreateManyInput[] = TEAM_KEYS.map((k) => ({
+    teamId: teamCtx[k].id,
+    rating: record[k].rating,
+    matchesPlayed: record[k].wins + record[k].draws + record[k].losses,
+    wins: record[k].wins,
+    draws: record[k].draws,
+    losses: record[k].losses,
+    createdAt: worldCreatedAt,
+  }));
+
+  const teamReliabilities: Prisma.TeamReliabilityCreateManyInput[] = TEAM_KEYS.map((k) => {
+    const calc = calculateReliability(outcomeLog[k]);
+    return {
+      teamId: teamCtx[k].id,
+      completed: calc.completed,
+      lateCancellations: calc.lateCancellations,
+      noShows: calc.noShows,
+      resolvedCount: calc.resolvedCount,
+      earnedQuarterPoints: calc.earnedQuarterPoints,
+      percentage: calc.percentage,
+    };
+  });
+
+  // ---- Write: empty every table, then insert in foreign-key order, all in one transaction ------
+
+  const tables = await db.$queryRaw<{ tablename: string }[]>`
+    SELECT tablename FROM pg_tables
+    WHERE schemaname = current_schema() AND tablename <> '_prisma_migrations'`;
+  const truncate = `TRUNCATE TABLE ${tables.map((t) => `"${t.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`;
+
+  await db.$transaction([
+    db.$executeRawUnsafe(truncate),
+    db.user.createMany({ data: users }),
+    db.pitch.createMany({ data: pitches }),
+    db.gameOption.createMany({ data: gameOptions }),
+    db.pitchAvailabilityRule.createMany({ data: availabilityRules }),
+    db.pitchBlock.createMany({ data: pitchBlocks }),
+    db.team.createMany({ data: teams }),
+    db.teamRating.createMany({ data: teamRatings }),
+    db.teamReliability.createMany({ data: teamReliabilities }),
+    db.teamMembership.createMany({ data: memberships }),
+    db.teamLineup.createMany({ data: lineups }),
+    db.teamLineupSlot.createMany({ data: lineupSlots }),
+    db.teamAvailability.createMany({ data: availabilities }),
+    db.matchChallenge.createMany({ data: challenges }),
+    db.booking.createMany({ data: bookings }),
+    db.match.createMany({ data: matches }),
+    db.matchParticipant.createMany({ data: participants }),
+    db.matchLineupSnapshot.createMany({ data: snapshots }),
+    db.matchLineupPlayer.createMany({ data: snapshotPlayers }),
+    db.bookingOutcomeReport.createMany({ data: outcomeReports }),
+    db.bookingTeamOutcome.createMany({ data: teamOutcomes }),
+    db.matchResultSubmission.createMany({ data: submissions }),
+    db.matchResult.createMany({ data: results }),
+    db.matchResultDispute.createMany({ data: resultDisputes }),
+    db.ratingHistory.createMany({ data: ratingHistories }),
+    db.notification.createMany({ data: notifications }),
+  ]);
+
+  return {
+    users: users.length,
+    teams: teams.length,
+    pitches: pitches.length,
+    gameOptions: gameOptions.length,
+    bookings: bookings.length,
+    matches: matches.length,
+    verifiedMatches: verifiedLog.length,
+    ratingHistories: ratingHistories.length,
+    notifications: notifications.length,
+  };
 }
