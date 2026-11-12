@@ -1,0 +1,96 @@
+# Seed accounts
+
+The development world built by the reset-and-seed command (spec #103). The source of truth is `apps/api/src/dev/seed-world.ts`; update this page when it changes.
+
+```bash
+pnpm --filter @footconnect/api prisma:seed            # dry run: shows the target database and row counts
+pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and the lifecycle queue, then rebuilds
+```
+
+- Every account uses the password **`password123`**.
+- Every account holds exactly one Role. Players sign in on the mobile app, Pitch Owners and the Admin on the web dashboard.
+- Dates are relative to the day the command runs. Re-run it when the in-flight states have lapsed.
+- Restart the lifecycle worker after seeding so it schedules the seeded deadlines.
+- The command refuses to run unless `NODE_ENV` is `development` or `test`.
+
+## Staff
+
+| Email | Name | Role | Use it to test |
+| --- | --- | --- | --- |
+| `admin@footconnect.local` | Nadia Benali | Admin | The open result dispute (Casbah United v Kouba Stars), provisioning Pitch Owners |
+| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
+| `owner2@footconnect.local` | Samir Bouzid | Pitch Owner | One Pitch with history only. Confirms that an owner cannot see another owner's Bookings |
+
+## Core owner's Pitches
+
+| Pitch | Surface | Game Options | Buffer | Lead Time | Hours (Algiers) | Notes |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hydra Arena | Artificial turf | 5-a-side 60 min 6,000 DZD and 90 min 8,500 DZD; 7-a-side 60 min 8,000 DZD and 90 min 11,000 DZD | 15 min | 2 h | Every day 09:00 to 23:00 | Every amenity, three photos |
+| Casbah Indoor Five | Indoor parquet | 5-a-side 60 min 5,000 DZD | None | 24 h | Every day 18:00 to 23:00 | The minimal configuration |
+| El Biar Grass Park | Natural grass | 7-a-side 90 min 12,000 DZD; 11-a-side 90 min 20,000 DZD; 11-a-side 120 min (deactivated) | 30 min | 4 h | Sun to Thu 16:00 to 22:00, Fri and Sat 10:00 to 20:00 | Pitch Block in 7 days, 16:00 to 20:00 |
+
+The second owner has Kouba Five Center: artificial turf, 5-a-side 60 min 4,500 DZD and 90 min 6,500 DZD, every day 16:00 to 23:00.
+
+Every Team is 5-a-side, so no seeded Team can book the 7-a-side or 11-a-side Game Options. They exist for the owner's configuration screens and Pitch filtering.
+
+## Core Teams
+
+Eight verified matches against each other over the past eight weeks, on Hydra Arena and Casbah Indoor Five. Both have a clean reliability record.
+
+### Atlas Hydra FC (Team A): 3 wins, 3 draws, 2 losses
+
+| Email | Name | Position |
+| --- | --- | --- |
+| `captain.a@footconnect.local` | Yacine Belkacem (Captain) | GK |
+| `player.a2@footconnect.local` | Riad Mansouri | LB |
+| `player.a3@footconnect.local` | Sofiane Cherif | RB |
+| `player.a4@footconnect.local` | Amine Zerrouki | CM |
+| `player.a5@footconnect.local` | Walid Hamdi | ST |
+
+### Casbah United (Team B): 2 wins, 3 draws, 3 losses
+
+| Email | Name | Position |
+| --- | --- | --- |
+| `captain.b@footconnect.local` | Mehdi Boudiaf (Captain) | GK |
+| `player.b2@footconnect.local` | Anis Khelifi | LB |
+| `player.b3@footconnect.local` | Nassim Ferhat | RB |
+| `player.b4@footconnect.local` | Lotfi Saadi | CM |
+| `player.b5@footconnect.local` | Ilyes Messaoud | ST |
+
+## Background Teams
+
+They fill the leaderboard, opponent recommendations and Pitch history. Emails follow the same pattern: `captain.<letter>@footconnect.local` and `player.<letter>2` to `player.<letter>5`.
+
+| Letter | Team | Captain | Notes |
+| --- | --- | --- | --- |
+| c | Kouba Stars | Rachid Taleb | Challenged Casbah United; in the disputed match |
+| d | Cheraga United | Tarek Bensalem | Plays tonight; has an open availability |
+| e | El Biar Sporting | Hamza Brahimi | One late cancellation; accepted Atlas Hydra's challenge |
+| f | Bab El Oued FC | Farid Amrani | Opponent in the Booking awaiting the owner |
+| g | Ben Aknoun Tigers | Omar Larbi | One no-show; owes a score against Atlas Hydra |
+| h | Bir Mourad Rais FC | Ismail Benyoucef | New Team: no matches, no reliability history |
+
+Teams C to G share 16 verified matches. All ratings start at 1000 and are computed by the real Elo function in match order.
+
+## In-flight states
+
+One live example of each stage of the loop.
+
+| # | State | Who | Sign in as |
+| --- | --- | --- | --- |
+| 1 | Open availability, no challenge yet | Atlas Hydra FC, in 6 days at 19:00. Bir Mourad Rais and Cheraga are open the same evening | `captain.a` to see recommendations |
+| 2 | Challenge awaiting an answer | Kouba Stars challenged Casbah United, in 5 days | `captain.b` to accept or decline |
+| 3 | Accepted challenge awaiting a Booking | Atlas Hydra FC v El Biar Sporting, in 4 days | `captain.a` to book a Pitch |
+| 4 | Booking awaiting the owner | Casbah United v Bab El Oued FC at Hydra Arena, in 7 days | `owner` to confirm or decline |
+| 5 | Confirmed match tomorrow | Atlas Hydra FC v Casbah United at Casbah Indoor Five, 19:00 | Either Captain, or `owner` |
+| 5b | Confirmed match tonight | Kouba Stars v Cheraga United at Casbah Indoor Five, 21:00 | `owner`, for the Today view |
+| 6 | Played match awaiting scores | Atlas Hydra FC v Ben Aknoun Tigers at Hydra Arena. The owner entered 2-1 | `captain.a` or `captain.g` to submit a score |
+| 7 | Disputed result | Casbah United v Kouba Stars: three different scores | `admin` to resolve |
+
+Deadlines for states 1 to 4 sit at least 48 hours out, which is longer than the 24 hours the product normally allows, so they do not lapse during a day of testing. State 6 follows the real rule: scores are due 48 hours after the final whistle.
+
+Each state comes with its notifications (challenge received, challenge accepted, Booking requested, Booking confirmed, score requested, result disputed). History has none.
+
+## External image hosts
+
+Avatars and Team logos point at `api.dicebear.com` and Pitch photos at `picsum.photos`. Both are placeholder services and receive only the fictional names above.

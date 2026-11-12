@@ -37,12 +37,12 @@ Competitive amateur football infrastructure, piloting in Algiers. Teams publish 
 pnpm install
 cp .env.example .env                              # fill in Supabase + Upstash credentials
 pnpm --filter @footconnect/api prisma:migrate     # apply migrations
-pnpm --filter @footconnect/api prisma:seed        # Algiers pilot data (NODE_ENV=development only)
+pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database, then rebuilds the dev world
 pnpm dev                                          # API, web and mobile
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
 ```
 
-The seed is safe to re-run. All seeded accounts use the password `password123`, including `admin@example.test`, Pitch Owners such as `owner.hydra@example.test`, and Players such as `player.t01.p01@example.test`.
+The seed command empties every table and the lifecycle queue before rebuilding, so only run it against a development database. Without `--confirm` it only prints the target database and what it would delete. All seeded accounts use the password `password123`, for example `admin@footconnect.local`, `owner@footconnect.local` and `captain.a@footconnect.local`. The full list is in [`docs/seed-accounts.md`](docs/seed-accounts.md).
 
 API health: `GET http://localhost:4000/health`
 
