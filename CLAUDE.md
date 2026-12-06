@@ -43,7 +43,8 @@ The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`).
 Turborepo + pnpm monorepo, TypeScript everywhere.
 
 - `apps/api`: Express modular monolith, Prisma, PostgreSQL (Supabase), Redis (Upstash), BullMQ lifecycle worker
-- `apps/web`: Next.js 16 App Router dashboard for Pitch Owners and Admins
+- `apps/web`: Next.js 16 App Router dashboard for Pitch Owners and Admins, until the desktop app reaches parity (ADR 0004)
+- `apps/desktop`: Tauri 2 + Vite 8 + React 19 Windows desktop app for Pitch Owners and Admins, being ported from `apps/web` (ADR 0004). TanStack Router, shadcn/ui on Base UI, Tailwind 4
 - `apps/mobile`: Expo 58 / React Native 0.88 app for Players
 - `apps/landing`: Vite 8 + React 19 static marketing site for Players and Pitch Owners. It never calls the API (ADR 0003)
 - `packages/shared`: Zod contracts and inferred types, the single source of truth for API shapes
@@ -51,7 +52,7 @@ Turborepo + pnpm monorepo, TypeScript everywhere.
 - `packages/ui`: design tokens
 - `packages/config`: tsconfig / eslint / prettier presets
 
-Next.js 16, Expo 58 and Vite 8 are newer than most training data. Follow `apps/web/AGENTS.md`, `apps/mobile/AGENTS.md` and `apps/landing/AGENTS.md` before writing client code.
+Next.js 16, Expo 58, Vite 8 and Tauri 2 are newer than most training data. Follow `apps/web/AGENTS.md`, `apps/desktop/AGENTS.md`, `apps/mobile/AGENTS.md` and `apps/landing/AGENTS.md` before writing client code.
 
 Supabase and Upstash are **test** environments, not production.
 
@@ -91,7 +92,7 @@ One flat file per domain in `packages/shared/src/<domain>.ts` (`booking.ts`, `ma
 
 ## Frontend structure
 
-The dashboard and the mobile app call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state. The marketing site calls no API at all.
+The dashboard (web and desktop) and the mobile app call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state. The marketing site calls no API at all.
 
 **Web (`apps/web/src`)**
 
@@ -99,6 +100,15 @@ The dashboard and the mobile app call the API only through `@footconnect/api-cli
 - `views/`: page bodies too large for a route file (for example `Dashboard.tsx`).
 - `components/<feature>/`: components grouped by feature (`bookings/`, `pitches/`, `schedule/`, …).
 - `lib/`: API client, auth context, formatting helpers.
+
+**Desktop (`apps/desktop`)**
+
+- `src/routes/`: file-based TanStack Router routes, thin (`createFileRoute` plus `beforeLoad`/`loader`). `_authenticated.tsx` holds the session and password-change gates, `_authenticated/admin/route.tsx` the Admin gate. `src/routeTree.gen.ts` is generated; never edit it.
+- `src/views/<Name>View.tsx`: page bodies.
+- `src/components/ui/`: shadcn primitives, added with the CLI and never hand-edited. `src/components/<feature>/`: feature components.
+- `src/lib/`: `api.ts`, `auth/` (session rules, auth store, gates), `credentials.ts` (the only `invoke` caller), `queryKeys.ts` (every query key), `themeVars.ts` (tokens to shadcn variables), pure helpers with unit tests next to them.
+- `src-tauri/`: the Rust shell. It holds only official plugins and the three Credential Manager commands, which keep the refresh token.
+- The app signs in with `surface: "desktop"` and gets its refresh token in the response body. `VITE_API_URL` is required for `tauri build`.
 
 **Mobile (`apps/mobile/src`)**
 
@@ -127,6 +137,7 @@ pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and 
 pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>   # first Admin on a fresh environment; idempotent
 pnpm dev                                          # all apps
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
+pnpm --filter @footconnect/desktop tauri dev      # desktop app (needs Rust + MSVC, see apps/desktop/AGENTS.md); not part of `pnpm dev`
 ```
 
 Verification:
@@ -135,7 +146,8 @@ Verification:
 pnpm typecheck && pnpm lint && pnpm test
 pnpm --filter @footconnect/api test:integration   # needs Docker; starts local RAM-backed Postgres + Redis, parallel
 pnpm --filter @footconnect/api test:integration:changed   # only files affected by uncommitted changes
-pnpm gate:client                                  # web build + landing build + mobile typecheck
+pnpm gate:client                                  # web build + desktop frontend build + landing build + mobile typecheck
+(cd apps/desktop/src-tauri && cargo test)         # desktop Rust tests (credentials)
 ```
 
 API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.
