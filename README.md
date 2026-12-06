@@ -14,6 +14,7 @@ Competitive amateur football infrastructure, piloting in Algiers. Teams publish 
 - [Architecture](docs/architecture.md): system shape, modules, runtime and current status
 - [Glossary](GLOSSARY.md) and [ADRs](docs/adr/): vocabulary and decisions
 - [Observability](docs/operations/observability.md) and [QA checklists](docs/qa/)
+- [Desktop install guide](docs/operations/desktop-install.md): installing the Dashboard on a venue PC
 - Current work: spec issues #10–#14 and #92 on GitHub
 
 ## Stack

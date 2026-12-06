@@ -1,6 +1,6 @@
 # Owner dashboard desktop app (`apps/desktop`)
 
-The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It is being ported from `apps/web` and replaces it at cutover. Decision: `docs/adr/0004-owner-dashboard-is-a-tauri-desktop-app.md`. Conventions: issue #111. Session model: issue #110. Parity checklist: `docs/research/web-parity-inventory.md`.
+The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It is being ported from `apps/web` and replaces it at cutover. Decision: `docs/adr/0004-owner-dashboard-is-a-tauri-desktop-app.md`. Venue install steps: `docs/operations/desktop-install.md`. Conventions: issue #111. Session model: issue #110. Parity checklist: `docs/research/web-parity-inventory.md`.
 
 ## Rules
 
@@ -91,4 +91,14 @@ The package has no `dev` script on purpose, so the root `pnpm dev` never needs R
 
 To drive the window from a script, start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` and connect over CDP.
 
-The updater's endpoint and signing key, and the release workflow, are not set up yet (`plugins.updater` in `tauri.conf.json` is empty).
+## CI, releases and updates
+
+**CI.** The `desktop` job in `.github/workflows/ci.yml` runs on `windows-latest`: `cargo test` in `src-tauri`, then a build-only `tauri-action` build with a placeholder `VITE_API_URL` and `src-tauri/tauri.ci.conf.json` (updater artifacts off, since CI has no signing key). It runs only when a PR or push changes `apps/desktop/**`, `packages/**`, `pnpm-lock.yaml` or `ci.yml`; otherwise its steps are skipped. The Ubuntu job runs on every PR.
+
+**Releasing.** Bump `version` in `src-tauri/tauri.conf.json` (and `Cargo.toml`), merge, then push the tag `desktop-v<version>`. `.github/workflows/desktop-release.yml` fails unless the tag equals that version, builds the NSIS installer with `tauri-action@v1`, and creates a **draft** GitHub Release holding the installer, its `.sig` and `latest.json`. Check the draft, then publish it by hand. The repository variable `VITE_API_URL` (the pilot API URL) is required; the build fails without it. Releases belong to the desktop app: any other release in this repo must be marked **prerelease**, so it never becomes `releases/latest` (#112).
+
+**In-app update.** At launch, once the launch session step has finished (restored, signed out or unreachable), `lib/updates.ts` calls the updater's `check()` against `https://github.com/titaosahraoui/Project_Foot/releases/latest/download/latest.json`. If an update exists, `UpdateBanner` offers "Restart to update", which downloads, installs (NSIS per-user, no UAC) and relaunches. A failed check is logged and ignored; there are no checks during a session; `tauri dev` never checks. The updater and process plugins are imported only in `lib/updates.ts` (ESLint enforces this).
+
+**Updater key custody (#112).** Generate the key pair once with `pnpm --filter @footconnect/desktop tauri signer generate`. The public key goes in `plugins.updater.pubkey` (committed). The private key and its password are stored in three places: the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, the maintainer's password manager, and an encrypted offline copy. **Never commit the private key.** Losing it means installed apps can no longer verify updates, so the app must be reinstalled by hand at every venue. A local `tauri build` needs both variables set, because `createUpdaterArtifacts` is on.
+
+**Code signing is off for the pilot.** `bundle.windows.signCommand` is deliberately **absent**: Tauri runs any value there, and an empty string fails the bundle step ("program path has no file name"), so the hook cannot sit in the config as an empty placeholder. When a revisit trigger fires (listed in #112, with the SSL.com OV + eSigner plan), add `"signCommand"` under `bundle.windows`. Until then venue installs follow `docs/operations/desktop-install.md` (SmartScreen, Smart App Control).

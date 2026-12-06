@@ -9,7 +9,9 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { StartupScreen } from "@/components/auth/StartupScreen";
+import { UpdateBanner } from "@/components/updates/UpdateBanner";
 import { api, credentials, setAccessToken } from "@/lib/api";
+import { appUpdates } from "@/lib/appUpdates";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { createAuthStore } from "@/lib/auth/authStore";
 import { createSession } from "@/lib/auth/session";
@@ -40,10 +42,20 @@ function App() {
   // to sign in from whatever page they are on.
   useEffect(() => auth.subscribe(() => void router.invalidate()), []);
 
+  // Once per launch, after the session has been restored (or could not be): a failed check is ignored.
+  useEffect(() => {
+    if (status !== "loading") void appUpdates.checkAtLaunch();
+  }, [status]);
+
   if (status === "loading" || status === "unreachable") {
     return <StartupScreen unreachable={status === "unreachable"} onRetry={() => void auth.restore()} />;
   }
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <UpdateBanner />
+      <RouterProvider router={router} />
+    </>
+  );
 }
 
 void auth.restore();
