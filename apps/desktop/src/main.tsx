@@ -1,0 +1,59 @@
+import "@fontsource/barlow-condensed/700.css";
+import "@fontsource/barlow-condensed/800.css";
+import "@fontsource-variable/inter";
+import "@fontsource-variable/jetbrains-mono";
+import "./index.css";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createRouter, RouterProvider } from "@tanstack/react-router";
+import { StrictMode, useEffect, useSyncExternalStore } from "react";
+import { createRoot } from "react-dom/client";
+import { StartupScreen } from "@/components/auth/StartupScreen";
+import { api, credentials, setAccessToken } from "@/lib/api";
+import { AuthProvider } from "@/lib/auth/AuthContext";
+import { createAuthStore } from "@/lib/auth/authStore";
+import { createSession } from "@/lib/auth/session";
+import { applyThemeVars } from "@/lib/themeVars";
+import { routeTree } from "./routeTree.gen";
+
+// Theme first, so the first paint is already in FootConnect colours.
+applyThemeVars(document.documentElement);
+
+const queryClient = new QueryClient();
+const auth = createAuthStore({
+  session: createSession({ api, credentials, setAccessToken }),
+  clearCache: () => queryClient.clear(),
+});
+
+const router = createRouter({ routeTree, context: { queryClient, auth } });
+
+declare module "@tanstack/react-router" {
+  interface Register {
+    router: typeof router;
+  }
+}
+
+function App() {
+  const { status } = useSyncExternalStore(auth.subscribe, auth.getSnapshot);
+
+  // Re-run the route gates whenever the session changes, so a session that ends sends the user
+  // to sign in from whatever page they are on.
+  useEffect(() => auth.subscribe(() => void router.invalidate()), []);
+
+  if (status === "loading" || status === "unreachable") {
+    return <StartupScreen unreachable={status === "unreachable"} onRetry={() => void auth.restore()} />;
+  }
+  return <RouterProvider router={router} />;
+}
+
+void auth.restore();
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider store={auth}>
+        <App />
+      </AuthProvider>
+    </QueryClientProvider>
+  </StrictMode>,
+);
