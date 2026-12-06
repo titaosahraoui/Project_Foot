@@ -79,6 +79,7 @@ model User {
 /// Which FootConnect app a session belongs to. Mirrors ClientSurface in @footconnect/shared.
 enum ClientSurface {
   web
+  desktop
   mobile
 }
 

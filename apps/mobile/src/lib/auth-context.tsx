@@ -52,7 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const stored = await getRefreshToken();
         if (stored) await applySession(await api.refresh(stored));
       } catch (error: unknown) {
-        // The API ends sessions of accounts that belong on the web dashboard.
+        // The API ends sessions of accounts that belong on the dashboard.
         setNotice(getWrongAppMessage(error));
         // A rate-limited refresh says nothing about the session: keep the token for the next launch.
         if (!(hasStatus(error) && error.status === 429)) await clearRefreshToken();

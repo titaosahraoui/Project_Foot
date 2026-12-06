@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import {
+  type ClientSurface,
   changePasswordSchema,
   loginRequestSchema,
   refreshSchema,
@@ -12,7 +13,9 @@ import * as service from "./auth.service";
 const REFRESH_COOKIE = "fc_refresh";
 const COOKIE_PATH = "/api/v1/auth";
 
-function setRefreshCookie(res: Response, token: string): void {
+/** Only the web dashboard keeps its refresh token in a cookie; desktop and mobile read it from the body. */
+function setRefreshCookie(res: Response, surface: ClientSurface, token: string): void {
+  if (surface !== "web") return;
   res.cookie(REFRESH_COOKIE, token, {
     httpOnly: true,
     secure: env.COOKIE_SECURE,
@@ -25,25 +28,25 @@ function setRefreshCookie(res: Response, token: string): void {
 export async function registerHandler(req: Request, res: Response): Promise<void> {
   const input = registerRequestSchema.parse(req.body);
   const result = await service.register(input);
-  setRefreshCookie(res, result.refreshToken!);
+  setRefreshCookie(res, input.surface, result.refreshToken!);
   res.status(201).json(result);
 }
 
 export async function loginHandler(req: Request, res: Response): Promise<void> {
   const input = loginRequestSchema.parse(req.body);
   const result = await service.login(input);
-  setRefreshCookie(res, result.refreshToken!);
+  setRefreshCookie(res, input.surface, result.refreshToken!);
   res.json(result);
 }
 
 export async function refreshHandler(req: Request, res: Response): Promise<void> {
   const body = refreshSchema.parse(req.body ?? {});
-  // Web sends the refresh token via httpOnly cookie; mobile sends it in the body.
+  // Web sends the refresh token via httpOnly cookie; desktop and mobile send it in the body.
   const token = (req.cookies?.[REFRESH_COOKIE] as string | undefined) ?? body.refreshToken;
   if (!token) throw new HttpError(401, "No refresh token provided");
 
   const result = await service.refresh(token, body.surface);
-  setRefreshCookie(res, result.refreshToken!);
+  setRefreshCookie(res, body.surface, result.refreshToken!);
   res.json(result);
 }
 
