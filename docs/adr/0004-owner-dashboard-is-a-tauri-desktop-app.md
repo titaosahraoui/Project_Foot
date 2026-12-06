@@ -1,0 +1,20 @@
+# The owner dashboard is a Windows Tauri desktop app, not a Next.js web app
+
+The dashboard that Pitch Owners and Admins use moves from the Next.js web app (`apps/web`) to a Windows desktop app built with Tauri 2 (`apps/desktop`: React, TypeScript, Vite, shadcn/ui themed from `@footconnect/ui`, TanStack Router). One app serves both Roles, behind the same Role gate the web app has today: it rejects Player accounts, and the API's role checks remain the real enforcement (ADR 0002). It is a faithful port of Spec 3's information architecture (Today, Requests, Schedule, Pitches, Admin) and its current flows, not a redesign. `apps/desktop` is built next to `apps/web` until it reaches parity, and then `apps/web` and Next.js are deleted in one cutover. No hosted web dashboard remains.
+
+We chose this to prepare for venue equipment. Pitch Owners will connect cameras, and a vision model will detect players and the ball to produce match stats. That needs access to local devices, files and processes that a browser tab does not give. The camera and vision work is a separate future effort and not part of this decision, but nothing here may foreclose it.
+
+## Considered Options
+
+- **Keep Next.js and ship it as a static export inside Tauri**: rejected because the dashboard would still carry App Router conventions with no server behind them. Server components, route handlers and middleware don't work in a static export, so Next.js would add build complexity for features we can't use. Vite with TanStack Router is the plain single-page app that Tauri expects.
+- **Run the web dashboard and the desktop app side by side**: rejected because two clients for the same Roles would double the work on every dashboard change. Camera features would only exist on the desktop app anyway, so owners would end up with two dashboards that don't match.
+- **Electron**: rejected because it ships a full Chromium and Node.js runtime with every install, which makes installers and updates larger than Tauri's, which uses the WebView2 runtime that Windows already has. Tauri also leaves room for native vision code later.
+
+## Consequences
+
+- **Windows only** for the pilot. macOS and Linux builds would be a new decision.
+- **Rust stays minimal**: the Tauri shell and official plugins only. Whether vision runs in Rust or in a Python sidecar is decided by the vision effort.
+- **Distribution** is an installer plus the Tauri updater, published to GitHub Releases. Code signing is a separate decision.
+- **Sessions change.** The webview runs at `http://tauri.localhost`, which is cross-origin to the API, so the current `SameSite=Lax` refresh cookie is never sent. The session model, the API's CORS origins and the `surface` value the client sends all have to change with it.
+- **Docs and tooling follow the cutover.** `CLAUDE.md`, `AGENTS.md`, `docs/architecture.md`, `GLOSSARY.md`, `pnpm gate:client` and CI all mention `apps/web` or a "web dashboard". They are updated when `apps/web` is deleted, not before. Until then, "web dashboard" in ADR 0002 means this desktop app.
+- **Offline mode and native extras** (OS notifications, tray icon, launch at startup) are out of scope for parity. Offline writes would also conflict with PostgreSQL owning lifecycle state.
