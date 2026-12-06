@@ -25,6 +25,8 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
 
   const defaultWindowOpensAt = new Date("2026-11-20T20:00:00.000Z");
   const defaultWindowClosesAt = new Date("2026-11-21T20:00:00.000Z");
+  /** A moment inside the default consensus window, so tests don't depend on the real clock. */
+  const insideWindow = new Date("2026-11-21T10:00:00.000Z");
 
   function buildMockMatch(overrides: Partial<repo.MatchWithConsensus> = {}): repo.MatchWithConsensus {
     return {
@@ -123,7 +125,7 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
       vi.spyOn(repo, "findMatchWithConsensus").mockResolvedValue(match);
 
       await expect(
-        service.disputeMatchResult(homeCaptainId, matchId, { reason: "I dissent anyway" }),
+        service.disputeMatchResult(homeCaptainId, matchId, { reason: "I dissent anyway" }, insideWindow),
       ).rejects.toMatchObject({
         status: 403,
         code: "FORBIDDEN",
@@ -135,7 +137,7 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
       vi.spyOn(repo, "findMatchWithConsensus").mockResolvedValue(match);
 
       await expect(
-        service.disputeMatchResult(pitchOwnerId, matchId, { reason: "I dissent anyway" }),
+        service.disputeMatchResult(pitchOwnerId, matchId, { reason: "I dissent anyway" }, insideWindow),
       ).rejects.toMatchObject({
         status: 403,
         code: "FORBIDDEN",

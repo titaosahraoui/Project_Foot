@@ -28,9 +28,10 @@ export type LoginInput = z.infer<typeof loginSchema>;
 
 /**
  * Which FootConnect app is calling. Each app serves one audience:
- * the web dashboard is for Pitch Owners and Admins, the mobile app is for Players.
+ * the web and desktop dashboards are for Pitch Owners and Admins, the mobile app is for Players.
+ * Only `web` keeps its refresh token in an httpOnly cookie; `desktop` and `mobile` hold it themselves.
  */
-export const clientSurfaceSchema = z.enum(["web", "mobile"]);
+export const clientSurfaceSchema = z.enum(["web", "desktop", "mobile"]);
 export type ClientSurface = z.infer<typeof clientSurfaceSchema>;
 
 /** Wire shape of a sign-in request: credentials plus the calling app. */
@@ -46,8 +47,8 @@ export const registerRequestSchema = registerSchema.extend({
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 
 /**
- * Refresh request: the calling app, plus the refresh token in the body for mobile
- * clients. The web dashboard sends its refresh token as an httpOnly cookie instead.
+ * Refresh request: the calling app, plus the refresh token in the body for the desktop
+ * and mobile apps. The web dashboard sends its refresh token as an httpOnly cookie instead.
  */
 export const refreshSchema = z.object({
   refreshToken: z.string().optional(),
@@ -81,7 +82,10 @@ export type AuthUser = z.infer<typeof authUserSchema>;
 export const authResponseSchema = z.object({
   user: authUserSchema,
   accessToken: z.string(),
-  /** Present for mobile clients; web receives it as an httpOnly cookie instead. */
+  /**
+   * The desktop and mobile apps keep this token and send it back in the body to refresh or
+   * sign out. The web dashboard also receives it as an httpOnly cookie, which it uses instead.
+   */
   refreshToken: z.string().optional(),
 });
 export type AuthResponse = z.infer<typeof authResponseSchema>;
@@ -101,8 +105,8 @@ export const changePasswordSchema = z
 export type ChangePasswordDto = z.infer<typeof changePasswordSchema>;
 
 /**
- * The server message for an account that belongs on the other FootConnect app
- * (Players on mobile, Pitch Owners and Admins on the web dashboard), if that is the error.
+ * The server message for an account that belongs on another FootConnect app
+ * (Players on mobile, Pitch Owners and Admins on the dashboard), if that is the error.
  */
 export function getWrongAppMessage(error: unknown): string | null {
   if (typeof error !== "object" || error === null || !("body" in error)) return null;

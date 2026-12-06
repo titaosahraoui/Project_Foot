@@ -143,12 +143,17 @@ export async function resetPitchOwnerPassword(
 
 const ROLES_ALLOWED_ON_SURFACE: Readonly<Record<ClientSurface, readonly UserRole[]>> = {
   web: ["PITCH_OWNER", "ADMIN"],
+  desktop: ["PITCH_OWNER", "ADMIN"],
   mobile: ["PLAYER"],
 };
 
+const DASHBOARD_IS_FOR_STAFF =
+  "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.";
+
 const WRONG_SURFACE_MESSAGE: Readonly<Record<ClientSurface, string>> = {
-  web: "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
-  mobile: "Pitch Owner and Admin accounts use the FootConnect web dashboard.",
+  web: DASHBOARD_IS_FOR_STAFF,
+  desktop: DASHBOARD_IS_FOR_STAFF,
+  mobile: "Pitch Owner and Admin accounts use the FootConnect dashboard.",
 };
 
 function rolesAllowedOnSurface(roles: readonly UserRole[], surface: ClientSurface): boolean {
