@@ -13,8 +13,8 @@ We chose this to prepare for venue equipment. Pitch Owners will connect cameras,
 ## Consequences
 
 - **Windows only** for the pilot. macOS and Linux builds would be a new decision.
-- **Rust stays minimal**: the Tauri shell and official plugins only. Whether vision runs in Rust or in a Python sidecar is decided by the vision effort.
+- **Rust stays minimal**: the Tauri shell, official plugins, and one small credential-store command that keeps the refresh token in Windows Credential Manager. Whether vision runs in Rust or in a Python sidecar is decided by the vision effort.
 - **Distribution** is an installer plus the Tauri updater, published to GitHub Releases. Code signing is a separate decision.
-- **Sessions change.** The webview runs at `http://tauri.localhost`, which is cross-origin to the API, so the current `SameSite=Lax` refresh cookie is never sent. The session model, the API's CORS origins and the `surface` value the client sends all have to change with it.
+- **Sessions change.** The webview runs at `http://tauri.localhost`, which is cross-origin to the API, so the current `SameSite=Lax` refresh cookie is never sent. The desktop app sends a new `surface: "desktop"` (with the same Roles as `web`), receives its refresh token in the response body instead of a cookie, and stores it in Windows Credential Manager. The API adds `http://tauri.localhost` to its CORS origins.
 - **Docs and tooling follow the cutover.** `CLAUDE.md`, `AGENTS.md`, `docs/architecture.md`, `GLOSSARY.md`, `pnpm gate:client` and CI all mention `apps/web` or a "web dashboard". They are updated when `apps/web` is deleted, not before. Until then, "web dashboard" in ADR 0002 means this desktop app.
 - **Offline mode and native extras** (OS notifications, tray icon, launch at startup) are out of scope for parity. Offline writes would also conflict with PostgreSQL owning lifecycle state.
