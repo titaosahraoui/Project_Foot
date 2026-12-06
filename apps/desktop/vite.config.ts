@@ -43,7 +43,7 @@ export default defineConfig(({ command, mode }) => {
   build: { target: "chrome105" },
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "e2e/**/*.test.ts"],
   },
   };
 });

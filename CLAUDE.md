@@ -148,6 +148,7 @@ pnpm --filter @footconnect/api test:integration   # needs Docker; starts local R
 pnpm --filter @footconnect/api test:integration:changed   # only files affected by uncommitted changes
 pnpm gate:client                                  # web build + desktop frontend build + landing build + mobile typecheck
 (cd apps/desktop/src-tauri && cargo test)         # desktop Rust tests (credentials)
+pnpm --filter @footconnect/desktop test:e2e       # desktop end-to-end smoke suite (Windows, Docker, Rust); not in CI
 ```
 
 API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.

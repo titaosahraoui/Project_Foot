@@ -45,7 +45,9 @@ export function LoginView() {
       <Card className="w-full max-w-sm">
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
           <CardHeader>
-            <CardTitle className="font-heading text-2xl uppercase">Sign In</CardTitle>
+            <CardTitle role="heading" aria-level={1} className="font-heading text-2xl uppercase">
+              Sign In
+            </CardTitle>
             <CardDescription>Access your Pitch dashboard and Booking requests.</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">

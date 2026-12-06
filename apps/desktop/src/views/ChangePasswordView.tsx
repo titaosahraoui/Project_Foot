@@ -70,7 +70,9 @@ export function ChangePasswordView() {
       <Card className="w-full max-w-sm">
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
           <CardHeader>
-            <CardTitle className="font-heading text-2xl uppercase">Choose a new password</CardTitle>
+            <CardTitle role="heading" aria-level={1} className="font-heading text-2xl uppercase">
+              Choose a new password
+            </CardTitle>
             <CardDescription>
               {user?.mustChangePassword
                 ? "Your account was opened with a temporary password. Choose your own password to continue."
