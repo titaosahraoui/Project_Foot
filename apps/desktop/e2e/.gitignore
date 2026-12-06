@@ -1,0 +1,2 @@
+# Logs, traces and test results from `pnpm test:e2e`
+.output/

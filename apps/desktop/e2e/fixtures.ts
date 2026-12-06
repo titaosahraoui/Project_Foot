@@ -1,0 +1,149 @@
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { test as base, chromium, expect, type Browser, type Page } from "@playwright/test";
+import { appLaunchEnv, credentialListed, credentialTarget, readSuiteSettings } from "./runner/config";
+
+/** Every seeded account uses this password (`docs/seed-accounts.md`). */
+export const SEED_PASSWORD = "password123";
+
+export const accounts = {
+  pitchOwner: { email: "owner@footconnect.local", name: "Karim Haddad" },
+  admin: { email: "admin@footconnect.local", name: "Nadia Benali" },
+  player: { email: "captain.a@footconnect.local", name: "Yacine Belkacem" },
+} as const;
+
+const settings = readSuiteSettings(process.env);
+const cdpUrl = `http://127.0.0.1:${settings.cdpPort}`;
+const LAUNCH_TIMEOUT_MS = 30_000;
+
+/** One running instance of the app, driven over WebView2's debug port. */
+export type RunningApp = {
+  page: Page;
+  /** Ends the app's process tree, as closing its window would. */
+  quit(): Promise<void>;
+};
+
+async function waitFor<T>(what: string, probe: () => Promise<T | undefined>): Promise<T> {
+  const deadline = Date.now() + LAUNCH_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    const value = await probe().catch(() => undefined);
+    if (value !== undefined) return value;
+    await new Promise((wait) => setTimeout(wait, 250));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+const debugPortAnswers = async () => ((await fetch(`${cdpUrl}/json/version`)).ok ? true : undefined);
+const debugPortClosed = async () => {
+  try {
+    await fetch(`${cdpUrl}/json/version`);
+    return undefined;
+  } catch {
+    return true;
+  }
+};
+
+async function launch(): Promise<RunningApp> {
+  if (await debugPortAnswers().catch(() => undefined)) {
+    throw new Error(`Something already answers on the WebView2 debug port ${settings.cdpPort}.`);
+  }
+  const child: ChildProcess = spawn(settings.appPath, [], {
+    env: { ...process.env, ...appLaunchEnv({ cdpPort: settings.cdpPort, profileDir: settings.profileDir }) },
+    stdio: "ignore",
+  });
+  const exited = new Promise<void>((done) => child.once("exit", () => done()));
+  let browser: Browser | undefined;
+  let quitting: Promise<void> | undefined;
+  // Idempotent: a test may quit an instance itself, and the fixture quits every instance after it.
+  const quit = () =>
+    (quitting ??= (async () => {
+      await browser?.close().catch(() => undefined);
+      if (child.pid && child.exitCode === null) {
+        spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+      }
+      await exited;
+      // The next launch needs the port, and WebView2 needs its profile folder unlocked.
+      await waitFor("the WebView2 debug port to close", debugPortClosed);
+    })());
+  try {
+    await waitFor("the WebView2 debug port", debugPortAnswers);
+    browser = await chromium.connectOverCDP(cdpUrl);
+    const context = browser.contexts()[0] ?? (await waitFor("the webview", async () => browser?.contexts()[0]));
+    const page = context.pages()[0] ?? (await context.waitForEvent("page"));
+    await page.waitForLoadState("domcontentloaded");
+    return { page, quit };
+  } catch (error) {
+    await quit();
+    throw error;
+  }
+}
+
+/** The app's refresh token entry for the test API, read through `cmdkey` like any other tool would. */
+export const testSession = {
+  target: credentialTarget(settings.apiUrl),
+  isStored(): boolean {
+    const output = spawnSync("cmdkey", [`/list:${this.target}`], { encoding: "utf8" }).stdout ?? "";
+    return credentialListed(output, this.target);
+  },
+  delete(): void {
+    spawnSync("cmdkey", [`/delete:${this.target}`], { stdio: "ignore" });
+  },
+};
+
+/** Calls the test API directly, for setup the app has no screen for yet. */
+export const testApi = {
+  async signIn(email: string, password = SEED_PASSWORD): Promise<string> {
+    const response = await fetch(`${settings.apiUrl}/api/v1/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password, surface: "desktop" }),
+    });
+    if (!response.ok) throw new Error(`Sign-in as ${email} failed with ${response.status}`);
+    return ((await response.json()) as { accessToken: string }).accessToken;
+  },
+  /** A new Pitch Owner with a temporary password, as an Admin creates one. */
+  async createPitchOwner(email: string, displayName: string): Promise<string> {
+    const token = await testApi.signIn(accounts.admin.email);
+    const response = await fetch(`${settings.apiUrl}/api/v1/admin/pitch-owners`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      body: JSON.stringify({ email, displayName }),
+    });
+    if (!response.ok) throw new Error(`Creating a Pitch Owner failed with ${response.status}`);
+    return ((await response.json()) as { temporaryPassword: string }).temporaryPassword;
+  },
+};
+
+/** Fills the sign-in form and submits it. */
+export async function signIn(page: Page, email: string, password = SEED_PASSWORD): Promise<void> {
+  await page.getByLabel("Email Address").fill(email);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign In" }).click();
+}
+
+/** Opens a path inside the app the way a reload would: the session is restored from Credential Manager. */
+export async function openPath(page: Page, path: string): Promise<void> {
+  await page.goto(new URL(path, page.url()).href);
+}
+
+/**
+ * `desktop.launch()` starts the app; every instance a test launched is quit after it. Each test
+ * starts and ends with no stored session for the test API.
+ */
+export const test = base.extend<{ desktop: { launch(): Promise<RunningApp> } }>({
+  // eslint-disable-next-line no-empty-pattern
+  desktop: async ({}, use) => {
+    const running: RunningApp[] = [];
+    testSession.delete();
+    await use({
+      launch: async () => {
+        const app = await launch();
+        running.push(app);
+        return app;
+      },
+    });
+    for (const app of running) await app.quit();
+    testSession.delete();
+  },
+});
+
+export { expect };

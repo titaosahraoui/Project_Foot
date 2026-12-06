@@ -42,6 +42,10 @@ apps/desktop/
 │   │   ├── ui/             shadcn primitives (CLI only)
 │   │   └── <feature>/      feature components
 │   └── lib/                api, auth/, credentials, queryKeys, themeVars, pure helpers + tests
+├── e2e/                    end-to-end smoke suite (see below)
+│   ├── runner/             run.ts (the test:e2e command) and config.ts (pure parts + tests)
+│   ├── fixtures.ts         launch the app over CDP, Credential Manager and API helpers
+│   └── *.e2e.ts            Playwright tests
 └── src-tauri/              standalone Cargo project (no Rust workspace)
     ├── src/main.rs         as generated
     ├── src/lib.rs          plugins and commands
@@ -79,7 +83,7 @@ One-time setup on Windows:
 ```bash
 pnpm --filter @footconnect/api dev                  # the API on :4000
 pnpm --filter @footconnect/desktop tauri dev        # Vite on :1420 + the app window
-pnpm --filter @footconnect/desktop test             # Vitest (lib/)
+pnpm --filter @footconnect/desktop test             # Vitest (lib/ and the e2e runner's pure parts)
 pnpm --filter @footconnect/desktop typecheck
 pnpm --filter @footconnect/desktop lint
 pnpm --filter @footconnect/desktop build            # frontend only, no Rust (what Turbo and CI run)
@@ -91,13 +95,31 @@ The package has no `dev` script on purpose, so the root `pnpm dev` never needs R
 
 To drive the window from a script, start it with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9223` and connect over CDP.
 
+## End-to-end smoke suite
+
+A Playwright suite in `e2e/` that drives the real app (WebView2, Credential Manager, the route gates, the API over CORS) through WebView2's debug port. Spec #130, runner and session suite #137, area tests #138.
+
+**Prerequisites:** Windows, Docker running, and the Rust setup above. No Supabase or Upstash: the runner refuses to start unless every database and Redis URL points at localhost.
+
+```bash
+pnpm --filter @footconnect/desktop test:e2e                   # the whole suite
+pnpm --filter @footconnect/desktop test:e2e --grep "restart"  # extra arguments go to Playwright
+```
+
+The runner (`e2e/runner/run.ts`) builds a debug app with the test API baked in (`tauri build --debug --no-bundle`, into `src-tauri/target/e2e` so it never rebuilds over `tauri dev`), starts the integration Docker services (`apps/api/docker-compose.test.yml`), creates, migrates and seeds the `footconnect_e2e` database with the unified seed (`docs/seed-accounts.md`), and starts the API on a test port (4100 or the next free one) with `NODE_ENV=development`. Then it runs Playwright and tears everything down, even on failure: it stops the API, drops the database, deletes the `localhost:<test port>.FootConnect` Credential Manager entry and the WebView2 profile, and stops the containers if it started them. Your own `localhost:4000` session is never read or written. Logs and failure traces land in `e2e/.output/`.
+
+- **Fixtures** (`e2e/fixtures.ts`): `desktop.launch()` starts the app with its own WebView2 profile and connects over CDP; each test starts and ends with no stored session. `testSession.isStored()` reads Credential Manager through `cmdkey`. `testApi` does setup the app has no screen for; it is the one place outside `src/lib/api.ts` that calls the API with `fetch`, because it stands in for another client, not the app. Seeded accounts and the seed password are named once, in `fixtures.ts`; update them with `docs/seed-accounts.md`.
+- **Tests** are `e2e/*.e2e.ts`. Select by role and visible text; use `data-testid` only where text is ambiguous. The runner's pure parts (`e2e/runner/config.ts`) have Vitest tests that run with `pnpm test`.
+- **When to run it:** before a PR that changes a desktop flow, and as the cutover gate (Spec 12, #131). It is not part of `pnpm test`, Turbo or CI.
+- A debug build never checks for updates, so the suite does not reach GitHub.
+
 ## CI, releases and updates
 
 **CI.** The `desktop` job in `.github/workflows/ci.yml` runs on `windows-latest`: `cargo test` in `src-tauri`, then a build-only `tauri-action` build with a placeholder `VITE_API_URL` and `src-tauri/tauri.ci.conf.json` (updater artifacts off, since CI has no signing key). It runs only when a PR or push changes `apps/desktop/**`, `packages/**`, `pnpm-lock.yaml` or `ci.yml`; otherwise its steps are skipped. The Ubuntu job runs on every PR.
 
 **Releasing.** Bump `version` in `src-tauri/tauri.conf.json` (and `Cargo.toml`), merge, then push the tag `desktop-v<version>`. `.github/workflows/desktop-release.yml` fails unless the tag equals that version, builds the NSIS installer with `tauri-action@v1`, and creates a **draft** GitHub Release holding the installer, its `.sig` and `latest.json`. Check the draft, then publish it by hand. The repository variable `VITE_API_URL` (the pilot API URL) is required; the build fails without it. Releases belong to the desktop app: any other release in this repo must be marked **prerelease**, so it never becomes `releases/latest` (#112).
 
-**In-app update.** At launch, once the launch session step has finished (restored, signed out or unreachable), `lib/updates.ts` calls the updater's `check()` against `https://github.com/titaosahraoui/Project_Foot/releases/latest/download/latest.json`. If an update exists, `UpdateBanner` offers "Restart to update", which downloads, installs (NSIS per-user, no UAC) and relaunches. A failed check is logged and ignored; there are no checks during a session; `tauri dev` never checks. The updater and process plugins are imported only in `lib/updates.ts` (ESLint enforces this).
+**In-app update.** At launch, once the launch session step has finished (restored, signed out or unreachable), `lib/updates.ts` calls the updater's `check()` against `https://github.com/titaosahraoui/Project_Foot/releases/latest/download/latest.json`. If an update exists, `UpdateBanner` offers "Restart to update", which downloads, installs (NSIS per-user, no UAC) and relaunches. A failed check is logged and ignored; there are no checks during a session; `tauri dev` and `tauri build --debug` never check. The updater and process plugins are imported only in `lib/updates.ts` (ESLint enforces this).
 
 **Updater key custody (#112).** Generate the key pair once with `pnpm --filter @footconnect/desktop tauri signer generate`. The public key goes in `plugins.updater.pubkey` (committed). The private key and its password are stored in three places: the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, the maintainer's password manager, and an encrypted offline copy. **Never commit the private key.** Losing it means installed apps can no longer verify updates, so the app must be reinstalled by hand at every venue. A local `tauri build` needs both variables set, because `createUpdaterArtifacts` is on.
 
