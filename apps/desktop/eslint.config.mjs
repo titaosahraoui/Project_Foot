@@ -16,7 +16,8 @@ export default tseslint.config(
         "warn",
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
-      // Credential Manager is reached only through lib/credentials.ts.
+      // Credential Manager is reached only through lib/credentials.ts, the updater and process
+      // plugins only through lib/updates.ts.
       "no-restricted-imports": [
         "error",
         {
@@ -27,12 +28,18 @@ export default tseslint.config(
               message: "Call Tauri commands only from src/lib/credentials.ts.",
             },
           ],
+          patterns: [
+            {
+              group: ["@tauri-apps/plugin-updater", "@tauri-apps/plugin-process"],
+              message: "Reach the updater and relaunch only through src/lib/updates.ts.",
+            },
+          ],
         },
       ],
     },
   },
   {
-    files: ["src/lib/credentials.ts"],
+    files: ["src/lib/credentials.ts", "src/lib/updates.ts"],
     rules: { "no-restricted-imports": "off" },
   },
 );
