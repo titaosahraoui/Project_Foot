@@ -15,5 +15,11 @@ export default defineConfig({
   timeout: 60_000,
   expect: { timeout: 10_000 },
   reporter: [["list"]],
+  // Confirming the seed's Booking request changes what Today, the sidebar badge and the Schedule
+  // show, so that test runs after every test that reads them.
+  projects: [
+    { name: "read", testIgnore: "**/requests.e2e.ts" },
+    { name: "answer-seed", testMatch: "**/requests.e2e.ts", dependencies: ["read"] },
+  ],
   use: { trace: "retain-on-failure" },
 });

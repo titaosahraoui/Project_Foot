@@ -5,7 +5,7 @@ import { accounts, expect, signIn, test } from "./fixtures";
 test("a Pitch Owner creates a Pitch, then edits it", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "PITCHES" }).click();
   await page.getByRole("link", { name: "+ Add New Pitch" }).click();

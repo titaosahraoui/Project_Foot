@@ -20,11 +20,11 @@ test("a Pitch Owner signs in and the session is stored in Credential Manager", a
 test("the session survives an app restart", async ({ desktop }) => {
   const first = await desktop.launch();
   await signIn(first.page, accounts.pitchOwner.email);
-  await expect(first.page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(first.page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await first.quit();
 
   const { page } = await desktop.launch();
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByText(today(accounts.pitchOwner.name).text)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Sign In" })).toHaveCount(0);
 });
@@ -32,12 +32,12 @@ test("the session survives an app restart", async ({ desktop }) => {
 test("a Pitch Owner is sent home from the Admin area", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByRole("link", { name: "PITCH OWNERS" })).toHaveCount(0);
 
   await openPath(page, "/admin/pitch-owners");
 
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Pitch Owners" })).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/");
 });
@@ -45,7 +45,7 @@ test("a Pitch Owner is sent home from the Admin area", async ({ desktop }) => {
 test("an Admin reaches the Admin area", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.admin.email);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
 
   await page.getByRole("link", { name: "PITCH OWNERS" }).click();
   await expect(page.getByRole("heading", { name: "Pitch Owners" })).toBeVisible();
@@ -85,14 +85,14 @@ test("an account with a temporary password must choose its own before anything e
   await page.getByLabel("Confirm new password").fill("a-new-password-1");
   await page.getByRole("button", { name: "Save password" }).click();
 
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByText(today("Lina Hamidi").text)).toBeVisible();
 });
 
 test("signing out deletes the stored session", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   expect(testSession.isStored()).toBe(true);
 
   await page.getByRole("button", { name: "Sign Out" }).click();

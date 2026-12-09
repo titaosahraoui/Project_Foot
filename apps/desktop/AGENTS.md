@@ -114,6 +114,7 @@ The runner (`e2e/runner/run.ts`) builds a debug app with the test API baked in (
 
 - **Fixtures** (`e2e/fixtures.ts`): `desktop.launch()` starts the app with its own WebView2 profile and connects over CDP; each test starts and ends with no stored session. `testSession.isStored()` reads Credential Manager through `cmdkey`. `testApi` does setup the app has no screen for; it is the one place outside `src/lib/api.ts` that calls the API with `fetch`, because it stands in for another client, not the app. Seeded accounts and the seed password are named once, in `fixtures.ts`; update them with `docs/seed-accounts.md`.
 - **Tests** are `e2e/*.e2e.ts`. Select by role and visible text; use `data-testid` only where text is ambiguous. The runner's pure parts (`e2e/runner/config.ts`) have Vitest tests that run with `pnpm test`.
+- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
 - **When to run it:** before a PR that changes a desktop flow, and as the cutover gate (Spec 12, #131). It is not part of `pnpm test`, Turbo or CI.
 - A debug build never checks for updates, so the suite does not reach GitHub.
 
