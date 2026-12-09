@@ -8,4 +8,22 @@ export const queryKeys = {
   health: () => ["health"] as const,
   /** The signed-in viewer's action queue: the Requests badge, and Today's Needs Action strip. */
   viewerActionQueue: () => ["viewer-action-queue"] as const,
+  /** Prefix of every owner Booking list: invalidating it refreshes the Requests queue and more. */
+  ownerBookingsAll: () => ["owner-bookings"] as const,
+  /** One owner Booking list, filtered (Requests asks for `PENDING_OWNER_CONFIRMATION`). */
+  ownerBookings: (filter: { status: string }) => ["owner-bookings", filter.status] as const,
+  /** Today's Bookings for one Pitch (or all) between two instants. */
+  ownerTodayBookings: (pitchId: string | null, from: string, to: string) =>
+    ["owner-today-bookings", pitchId, from, to] as const,
+  ownerTodayBookingsAll: () => ["owner-today-bookings"] as const,
+  /** A Pitch's week of Bookings on the Schedule. */
+  ownerScheduleBookings: (pitchId: string | null, from: string, to: string) =>
+    ["owner-schedule-bookings", pitchId, from, to] as const,
+  ownerScheduleBookingsAll: () => ["owner-schedule-bookings"] as const,
+  /** One Booking with its detail, as the Booking modal reads it. */
+  bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
+  /** Who submitted a score for a match and what the consensus says. */
+  matchResultStatus: (matchId: string | null | undefined) => ["match-result-status", matchId] as const,
+  /** A Team's reliability summary. */
+  teamReliability: (teamId: string | null | undefined) => ["team-reliability", teamId] as const,
 } as const;

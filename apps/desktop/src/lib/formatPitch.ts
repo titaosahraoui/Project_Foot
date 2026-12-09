@@ -1,0 +1,35 @@
+/** A match format as a short label: FIVE_A_SIDE is "5v5". */
+export function getFormatBadge(format?: string | null): string {
+  switch (format) {
+    case "FIVE_A_SIDE":
+      return "5v5";
+    case "SEVEN_A_SIDE":
+      return "7v7";
+    case "ELEVEN_A_SIDE":
+      return "11v11";
+    default:
+      return format ?? "Match";
+  }
+}
+
+/** A Pitch surface as copy: ARTIFICIAL_TURF is "Astroturf". */
+export function getSurfaceLabel(surface?: string | null): string {
+  switch (surface) {
+    case "ARTIFICIAL_TURF":
+      return "Astroturf";
+    case "NATURAL_GRASS":
+      return "Natural Grass";
+    case "INDOOR_PARQUET":
+      return "Indoor Parquet";
+    case "CONCRETE":
+      return "Concrete";
+    default:
+      return surface ? surface.replace(/_/g, " ") : "Pitch";
+  }
+}
+
+/** A Game Option's label: "5v5 · 60 min". */
+export function gameOptionLabel(format: string | null | undefined, durationMinutes?: number | null): string {
+  const badge = getFormatBadge(format);
+  return durationMinutes ? `${badge} · ${durationMinutes} min` : badge;
+}
