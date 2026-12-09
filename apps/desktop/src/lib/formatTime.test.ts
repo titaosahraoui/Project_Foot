@@ -4,6 +4,7 @@ import {
   formatAlgiersDate,
   formatAlgiersDateTime,
   formatAlgiersDeadline,
+  formatAlgiersMediumDate,
   formatAlgiersTime,
   getTodayBoundaries,
   formatTimeRange,
@@ -30,6 +31,10 @@ describe("Algiers time formatting", () => {
   });
   it("accepts a Date", () => {
     expect(formatAlgiersTime(new Date(evening))).toBe("18:00");
+  });
+  it("shows medium dates in Algiers across UTC midnight", () => {
+    expect(formatAlgiersMediumDate(evening)).toBe("23 Aug 2026");
+    expect(formatAlgiersMediumDate("2026-08-23T23:30:00.000Z")).toBe("24 Aug 2026");
   });
 });
 

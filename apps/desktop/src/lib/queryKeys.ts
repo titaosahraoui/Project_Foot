@@ -43,4 +43,6 @@ export const queryKeys = {
   matchResultStatus: (matchId: string | null | undefined) => ["match-result-status", matchId] as const,
   /** A Team's reliability summary. */
   teamReliability: (teamId: string | null | undefined) => ["team-reliability", teamId] as const,
+  /** Every Pitch Owner account for the Admin's Pitch Owners screen (`listPitchOwners`). */
+  adminPitchOwners: () => ["admin-pitch-owners"] as const,
 } as const;

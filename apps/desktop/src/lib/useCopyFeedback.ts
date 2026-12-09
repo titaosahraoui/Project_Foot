@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from "react";
 
 export type CopyState = "idle" | "copied" | "failed";
 
-/** Copies text to the clipboard and reports "copied" (or "failed") for `ms`, then goes back to idle. */
-export function useCopyFeedback(ms = 3000) {
+/**
+ * Copies text to the clipboard and reports "copied" (or "failed").
+ * Resets to "idle" after `ms`, or stays in the outcome state when `ms` is null.
+ */
+export function useCopyFeedback(ms: number | null = 3000) {
   const [state, setState] = useState<CopyState>("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -17,7 +20,9 @@ export function useCopyFeedback(ms = 3000) {
     }
     setState(next);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setState("idle"), ms);
+    if (ms !== null) {
+      timer.current = setTimeout(() => setState("idle"), ms);
+    }
   }
   return { state, copy };
 }
