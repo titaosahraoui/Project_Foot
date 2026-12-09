@@ -33,6 +33,12 @@ export const queryKeys = {
   ownerScheduleBookingsAll: () => ["owner-schedule-bookings"] as const,
   /** One Booking with its detail, as the Booking modal reads it. */
   bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
+  /** One match fixture (`getMatch`). */
+  match: (matchId: string | null | undefined) => ["match", matchId] as const,
+  /** A match's lineup snapshots for both Teams (`getMatchLineups`). */
+  matchLineups: (matchId: string | null | undefined) => ["match-lineups", matchId] as const,
+  /** A Team's Elo history, first 50 entries (`getTeamRatingHistory`). */
+  teamRatingHistory: (teamId: string | null | undefined) => ["team-rating-history", teamId] as const,
   /** Who submitted a score for a match and what the consensus says. */
   matchResultStatus: (matchId: string | null | undefined) => ["match-result-status", matchId] as const,
   /** A Team's reliability summary. */
