@@ -30,16 +30,18 @@ apps/desktop/
 │   ├── index.css           Tailwind + the @theme inline bridge to the token variables
 │   ├── routeTree.gen.ts    generated, committed, never edited
 │   ├── routes/             thin route files: createFileRoute + beforeLoad/loader
-│   │   ├── __root.tsx      router context { queryClient, auth }
+│   │   ├── __root.tsx      router context { queryClient, auth }, the skip link
 │   │   ├── login.tsx
 │   │   ├── _authenticated.tsx            session and password-change gates
 │   │   └── _authenticated/
 │   │       ├── index.tsx                 Today
-│   │       ├── change-password.tsx
-│   │       └── admin/route.tsx           Admin gate, renders <Outlet/>
-│   ├── views/              page bodies (<Name>View.tsx)
+│   │       ├── requests.tsx, schedule.tsx, pitches/
+│   │       ├── change-password.tsx       (no navigation)
+│   │       └── admin/route.tsx           Admin gate, renders <Outlet/>; /admin opens /admin/pitch-owners
+│   ├── views/              page bodies (<Name>View.tsx); PortPendingView marks a page not ported yet
 │   ├── components/
 │   │   ├── ui/             shadcn primitives (CLI only)
+│   │   ├── layout/         OwnerShell (frame + <main id="main-content">), OwnerNavigation, PageHeader
 │   │   └── <feature>/      feature components
 │   └── lib/                api, auth/, credentials, queryKeys, themeVars, pure helpers + tests
 ├── e2e/                    end-to-end smoke suite (see below)
@@ -55,6 +57,8 @@ apps/desktop/
     ├── icons/              from apps/mobile/assets/icon.png (`pnpm tauri icon`)
     └── tauri.conf.json
 ```
+
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>` (time zone chip, who is signed in, Sign Out). Navigation items live in `lib/ownerNavigation.ts` as typed paths; the active item follows its `isRouteActive`, because DISPUTES also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; the bottom bar below `md` is kept from the web dashboard.
 
 Routes use directory form: `pitches/$id/index.tsx` and `pitches/$id/availability.tsx` are siblings, so the Pitch page is not a layout around its children. A layout route is `<name>/route.tsx`.
 

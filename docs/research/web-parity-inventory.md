@@ -40,19 +40,19 @@ Root shell (`app/layout.tsx` + `app/providers.tsx`): `<html lang="en" class="dar
 
 - [ ] Every route R1–R16 exists in `apps/desktop` with the gate and body listed.
 - [ ] The admin layout L1 is one layout route around R12–R16, with all three states.
-- [ ] The root shell keeps the provider order, the skip link and the dark colour scheme.
+- [x] The root shell keeps the provider order, the skip link and the dark colour scheme.
 
 ## 2. Shell and navigation
 
 `components/navigation/OwnerShell.tsx` + `OwnerNavigation.tsx`, fed by `lib/owner-navigation-items.ts`.
 
-- [ ] **Desktop sidebar** (≥ `md`, 256 px, fixed): logo `public/logo-mark.svg` + "FootConnect" wordmark; items TODAY `/` ⚡, REQUESTS `/requests` 📋, SCHEDULE `/schedule` 📅, PITCHES `/pitches` 🏟️; active item has left brand border.
-- [ ] **Requests badge** on REQUESTS: count = `actionQueue.ownerConfirmationsPending.length`, falling back to `items` of type `OWNER_CONFIRMATION`; hidden at 0; `data-testid="requests-badge"`. Query `["viewer-action-queue"]`, enabled when signed in.
-- [ ] **Admin section** in the sidebar, Admins only: PITCH OWNERS `/admin/pitch-owners` 👥, DISPUTES `/admin/disputes` ⚖️.
-- [ ] **Bottom bar** (< `md`): the same four items + badge, and for Admins an ADMIN 🛡️ item → `/admin/pitch-owners`, active on any `/admin*` path. Keep it: a desktop window can be resized narrow, and the port is faithful.
-- [ ] `isRouteActive` rules: `/` matches exactly; `/admin/disputes` is also active on `/admin/match-disputes`; everything else is a prefix match.
-- [ ] `<main id="main-content">` with `md:pl-64` offset; `OwnerShell` takes `mainClassName` and `busy` (`aria-busy`).
-- [ ] Each owner page header (Requests, Schedule, Today) shows the page title, the "Africa/Algiers (UTC+1)" chip, "Signed in as {displayName}" + ADMIN chip for Admins, and Sign Out. Pitches pages have their own header with breadcrumbs.
+- [x] **Desktop sidebar** (≥ `md`, 256 px, fixed): logo `public/logo-mark.svg` + "FootConnect" wordmark; items TODAY `/` ⚡, REQUESTS `/requests` 📋, SCHEDULE `/schedule` 📅, PITCHES `/pitches` 🏟️; active item has left brand border.
+- [x] **Requests badge** on REQUESTS: count = `actionQueue.ownerConfirmationsPending.length`, falling back to `items` of type `OWNER_CONFIRMATION`; hidden at 0; `data-testid="requests-badge"`. Query `["viewer-action-queue"]`, enabled when signed in.
+- [x] **Admin section** in the sidebar, Admins only: PITCH OWNERS `/admin/pitch-owners` 👥, DISPUTES `/admin/disputes` ⚖️.
+- [x] **Bottom bar** (< `md`): the same four items + badge, and for Admins an ADMIN 🛡️ item → `/admin/pitch-owners`, active on any `/admin*` path. Keep it: a desktop window can be resized narrow, and the port is faithful.
+- [x] `isRouteActive` rules: `/` matches exactly; `/admin/disputes` is also active on `/admin/match-disputes`; everything else is a prefix match.
+- [x] `<main id="main-content">` with `md:pl-64` offset; `OwnerShell` takes `mainClassName` and `busy` (`aria-busy`).
+- [x] Each owner page header (Requests, Schedule, Today) shows the page title, the "Africa/Algiers (UTC+1)" chip, "Signed in as {displayName}" + ADMIN chip for Admins, and Sign Out. Pitches pages have their own header with breadcrumbs.
 
 ## 3. Session, Role and password gates
 
@@ -92,7 +92,7 @@ This is the behaviour the session-model decision ([#110](https://github.com/tita
 - **F1 Today** (R1, `Dashboard`, `NeedsActionStrip`, `TodayTimeline`)
   - [ ] Needs Action strip from `getViewerActionQueue()`: only types `OWNER_CONFIRMATION`, `OWNER_REPORT`, `OWNER_SCORE`; hidden when empty; header counts "n Pending Booking(s) / n Outcome(s) Due / n Score(s) Due"; up to 6 cards with relative deadline from `formatAlgiersDeadline`; actions "Review Request →" (`/requests`), "Report Outcome →" (opens the Booking modal via `getBooking`), "Submit Score →" (`/matches/{matchId}`, or `/` without one); "View all n pending items in Requests →" past 6.
   - [ ] Today timeline: `getOwnerBookings({ page 1, pageSize 100, from, to, pitchId })` for today's Algiers boundaries; pitch filter select only when the owner has more than one Pitch; loading skeletons; error banner with "Retry Request"; empty state, with "✓ All clear — no pending operator actions" when the action queue is empty; rows show start/end time, teams, Pitch, format badge, duration, price, payment badge (confirmed) or status ("AWAITING YOUR CONFIRMATION"), and "Booking Details →" which opens the modal.
-  - [ ] Signed-out visitor view with `ApiStatus` (`api.health()`, `retry: false`): "LIVE SYSTEM: {status} · DB ✓/✗ · REDIS ✓/✗" or "API unreachable".
+  - [x] ~~Signed-out visitor view~~ **Decided in #120:** the desktop gate sends signed-out users to sign-in, so the hero is dropped and `ApiStatus` moved to the sign-in screen. Original: signed-out visitor view with `ApiStatus` (`api.health()`, `retry: false`): "LIVE SYSTEM: {status} · DB ✓/✗ · REDIS ✓/✗" or "API unreachable".
 - **F2 Requests** (R5, `PendingBookingsQueue`)
   - [ ] `getOwnerBookings({ status: PENDING_OWNER_CONFIRMATION, page 1, pageSize 50 })`, sorted by `ownerResponseDeadline` ascending; header count from the action queue (same source as the nav badge).
   - [ ] Card: Pitch + surface, countdown ("Deadline Expired", "{h}h {m}m left to respond" under 2 h, else "{h}h left to respond"), both teams with `TeamReliabilityBadge`, date/time, format, duration, total price, "Pay at Pitch".
@@ -132,7 +132,7 @@ This is the behaviour the session-model decision ([#110](https://github.com/tita
   - [ ] `MatchResultSection`: `getMatchResultStatus` polled every 10 s while consensus is pending, the window is open, or there is no result and the status is not DISPUTED/CANCELLED; score submission (0–99 steppers, one idempotency key per attempt, kept on error) for HOME_CAPTAIN / AWAY_CAPTAIN / PITCH_OWNER who have not submitted; "Scores from other parties remain hidden until you submit your score."; dispute form (reason 1–500) → `disputeMatchResult`; DISPUTED explanation; once verified, Elo change from `getTeamRatingHistory(teamId, { page 1, pageSize 50 })` and the three-party submission records.
   - [ ] Lineups: HOME/AWAY switcher, formation board and roster cards from `current` snapshot, version chip, "NO LINEUP SUBMITTED YET" empty state.
 - **F9 Profile** (R4): see 9.1 before porting.
-  - [ ] `getMyProfile()` `["me", id]` seeded with the auth user; fields display name, position (GK/DEF/MID/FWD/FLEX/not set), skill level, bio, avatar HTTPS URL, lat/lng; `updateProfileSchema` with per-field errors; `updateMyProfile` then `setUser`; values kept on error.
+  - [x] **Dropped in #120** (see 9.1). Was: `getMyProfile()` `["me", id]` seeded with the auth user; fields display name, position (GK/DEF/MID/FWD/FLEX/not set), skill level, bio, avatar HTTPS URL, lat/lng; `updateProfileSchema` with per-field errors; `updateMyProfile` then `setUser`; values kept on error.
 
 ### Admin
 
@@ -156,7 +156,7 @@ All 40 distinct methods the dashboard calls. Every one must have a caller in `ap
 |------|--------|-------------|
 | Auth | `login`, `logout`, `refresh` | `lib/auth-context.tsx` |
 | | `changePassword` | `ChangePasswordForm` |
-| | `getMyProfile`, `updateMyProfile` | `app/profile/page.tsx` |
+| | ~~`getMyProfile`, `updateMyProfile`~~ (dropped with `/profile`, #120) | `app/profile/page.tsx` |
 | System | `health` | `Dashboard` (`ApiStatus`) |
 | Action queue | `getViewerActionQueue` | `Dashboard`, `OwnerNavigation`, `PendingBookingsQueue` |
 | Pitches | `getMyPitches` | `Dashboard`, `OwnerSchedule`, `PitchesPage` |
@@ -248,7 +248,7 @@ Client construction (`lib/api.ts`): `createApiClient({ baseUrl, withCredentials:
 
 ## 9. Things to decide, not copy blindly
 
-1. **`/profile` is a Player screen on an owner dashboard.** It edits position, skill level and location, which are Player attributes (ADR 0002: a Pitch Owner is never a Player), and nothing links to it. Options: port it as is for parity, or drop it and record that. Either way, say which in the slice.
+1. **Decided in #120: `/profile` is dropped.** **`/profile` is a Player screen on an owner dashboard.** It edits position, skill level and location, which are Player attributes (ADR 0002: a Pitch Owner is never a Player), and nothing links to it. Options: port it as is for parity, or drop it and record that. Either way, say which in the slice.
 2. **`/pitches/[id]/availability`** exists only to redirect old links. A desktop app has no old bookmarks. Dropping it is fine if recorded; it also removes an exclusion from the glossary test.
 3. **`/matches/$id` is outside `OwnerShell`** (no sidebar) and has no signed-in check. Faithful means the same; note it if the slice adds the shell.
 4. **Pitch detail tabs** read `?tab=` but never write it, so a refresh loses the tab. With TanStack Router search params it is natural to write it. That is a small behaviour change: the slice should state it.

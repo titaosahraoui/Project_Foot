@@ -1,12 +1,12 @@
-import { useAuth } from "@/lib/auth/AuthContext";
+import { OwnerShell } from "@/components/layout/OwnerShell";
+import { PageHeader } from "@/components/layout/PageHeader";
 
-/** Placeholder until the Today screen is ported. */
+/** Today. The page body is ported in #122. */
 export function HomeView() {
-  const { user } = useAuth();
   return (
-    <main className="flex flex-1 flex-col gap-2 p-8">
-      <h1 className="font-heading text-3xl uppercase">Today</h1>
-      <p className="text-muted-foreground">Signed in as {user?.displayName}.</p>
-    </main>
+    <OwnerShell>
+      <PageHeader title="Today's Pitch Operations" shortTitle="Today" />
+      <p className="p-4 text-sm text-muted-foreground md:p-8">Today's Bookings and Needs Action arrive with #122.</p>
+    </OwnerShell>
   );
 }

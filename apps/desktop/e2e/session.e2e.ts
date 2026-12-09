@@ -2,7 +2,7 @@ import { accounts, expect, openPath, signIn, test, testApi, testSession } from "
 
 /** The session model of #110, end to end: Credential Manager, the route gates and the API. */
 
-const today = (name: string) => ({ heading: "Today", text: `Signed in as ${name}.` });
+const today = (name: string) => ({ heading: "Today", text: `Signed in as ${name}` });
 
 test("a Pitch Owner signs in and the session is stored in Credential Manager", async ({ desktop }) => {
   const { page } = await desktop.launch();
@@ -33,12 +33,12 @@ test("a Pitch Owner is sent home from the Admin area", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.pitchOwner.email);
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Admin" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "PITCH OWNERS" })).toHaveCount(0);
 
-  await openPath(page, "/admin");
+  await openPath(page, "/admin/pitch-owners");
 
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Admin" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Pitch Owners" })).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe("/");
 });
 
@@ -47,12 +47,13 @@ test("an Admin reaches the Admin area", async ({ desktop }) => {
   await signIn(page, accounts.admin.email);
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
 
-  await page.getByRole("link", { name: "Admin" }).click();
-  await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
+  await page.getByRole("link", { name: "PITCH OWNERS" }).click();
+  await expect(page.getByRole("heading", { name: "Pitch Owners" })).toBeVisible();
 
+  // The Admin area opens on Pitch Owners.
   await openPath(page, "/admin");
-  await expect(page.getByRole("heading", { name: "Admin" })).toBeVisible();
-  expect(new URL(page.url()).pathname).toBe("/admin");
+  await expect(page.getByRole("heading", { name: "Pitch Owners" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/admin/pitch-owners");
 });
 
 test("a Player is refused with the wrong-app message and nothing is stored", async ({ desktop }) => {
@@ -74,7 +75,7 @@ test("an account with a temporary password must choose its own before anything e
   await signIn(page, email, temporaryPassword);
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
   await expect(page.getByText("Your account was opened with a temporary password.")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Today" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "TODAY" })).toHaveCount(0);
 
   await openPath(page, "/");
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
@@ -94,7 +95,7 @@ test("signing out deletes the stored session", async ({ desktop }) => {
   await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
   expect(testSession.isStored()).toBe(true);
 
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByRole("button", { name: "Sign Out" }).click();
 
   await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
   expect(testSession.isStored()).toBe(false);

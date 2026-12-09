@@ -1,6 +1,7 @@
 import { getLoginErrorMessage, loginSchema } from "@footconnect/shared";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
+import { ApiStatus } from "@/components/auth/ApiStatus";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -41,7 +42,7 @@ export function LoginView() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
       <Card className="w-full max-w-sm">
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
           <CardHeader>
@@ -97,6 +98,7 @@ export function LoginView() {
           </CardFooter>
         </form>
       </Card>
+      <ApiStatus />
     </main>
   );
 }

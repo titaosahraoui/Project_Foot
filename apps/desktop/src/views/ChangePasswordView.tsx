@@ -66,7 +66,7 @@ export function ChangePasswordView() {
   );
 
   return (
-    <main className="flex flex-1 items-center justify-center p-6">
+    <main id="main-content" className="flex min-h-screen flex-1 items-center justify-center p-6">
       <Card className="w-full max-w-sm">
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-6">
           <CardHeader>
