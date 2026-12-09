@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PortPendingView } from "@/views/PortPendingView";
+import { parseScheduleSearch } from "@/lib/scheduleSearch";
+import { ScheduleView } from "@/views/ScheduleView";
 
 export const Route = createFileRoute("/_authenticated/schedule")({
-  component: () => <PortPendingView title="Pitch Schedule" issue={123} />,
+  validateSearch: parseScheduleSearch,
+  component: ScheduleView,
 });

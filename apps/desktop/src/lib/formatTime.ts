@@ -1,3 +1,5 @@
+import { minutesToTimeString } from "@footconnect/shared";
+
 /** Every time on the dashboard is shown in Algiers, whatever zone the venue PC is set to. */
 export const ALGIERS_TIMEZONE = "Africa/Algiers";
 
@@ -86,4 +88,69 @@ export function formatAlgiersDeadline(deadlineIso: string, now: Date = new Date(
         ? `${hours}h ${minutes}m left`
         : `${minutes}m left`;
   return { formatted, relative, isUrgent: hours < 4, isPast: false };
+}
+
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+const DAY_MS = 86_400_000;
+
+export interface WeekDayInfo {
+  /** 0 is Sunday, 6 is Saturday. */
+  dayOfWeek: number;
+  /** YYYY-MM-DD. */
+  dateStr: string;
+  /** "Sun". */
+  dayLabel: string;
+  /** "Sep 13". */
+  dateLabel: string;
+  /** "Sunday, Sep 13". */
+  fullLabel: string;
+}
+
+export interface WeekBoundaries {
+  /** Sunday 00:00 in Algiers as a UTC instant. */
+  from: string;
+  /** Saturday 23:59:59.999 in Algiers as a UTC instant. */
+  to: string;
+  /** "Sep 13 – Sep 19, 2026". */
+  weekLabel: string;
+  days: WeekDayInfo[];
+}
+
+/** The Algiers week (Sunday to Saturday) holding `now`, moved by `weekOffset` weeks. */
+export function getWeekBoundaries(now: Date = new Date(), weekOffset = 0): WeekBoundaries {
+  // The Algiers calendar date, as a UTC midnight so day arithmetic ignores this PC's zone.
+  const todayUtcMidnight = new Date(`${algiersDateString(now)}T00:00:00.000Z`);
+  const sundayMs = todayUtcMidnight.getTime() + (weekOffset * 7 - todayUtcMidnight.getUTCDay()) * DAY_MS;
+
+  const days: WeekDayInfo[] = SHORT_DAYS.map((dayLabel, dayOfWeek) => {
+    const dateStr = new Date(sundayMs + dayOfWeek * DAY_MS).toISOString().slice(0, 10);
+    const noon = new Date(`${dateStr}T12:00:00+01:00`);
+    return {
+      dayOfWeek,
+      dateStr,
+      dayLabel,
+      dateLabel: noon.toLocaleDateString("en-US", { timeZone: ALGIERS_TIMEZONE, month: "short", day: "numeric" }),
+      fullLabel: noon.toLocaleDateString("en-US", { timeZone: ALGIERS_TIMEZONE, weekday: "long", month: "short", day: "numeric" }),
+    };
+  });
+
+  const first = days[0]!;
+  const last = days[6]!;
+  return {
+    from: new Date(`${first.dateStr}T00:00:00+01:00`).toISOString(),
+    to: new Date(`${last.dateStr}T23:59:59.999+01:00`).toISOString(),
+    weekLabel: `${first.dateLabel} – ${last.dateLabel}, ${first.dateStr.slice(0, 4)}`,
+    days,
+  };
+}
+
+/** Two minutes-of-day as a range: 540 and 1320 are "09:00 – 22:00". */
+export function formatTimeRange(startMinute: number, endMinute: number): string {
+  return `${minutesToTimeString(startMinute)} – ${minutesToTimeString(endMinute)}`;
+}
+
+/** An instant as the Algiers calendar date (YYYY-MM-DD) and 24h time (HH:mm). */
+export function utcIsoToAlgiersLocal(iso: string): { dateStr: string; timeStr: string } {
+  const date = new Date(iso);
+  return { dateStr: algiersDateString(date), timeStr: formatAlgiersTime(date) };
 }

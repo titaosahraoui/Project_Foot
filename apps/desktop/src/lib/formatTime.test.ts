@@ -6,6 +6,9 @@ import {
   formatAlgiersDeadline,
   formatAlgiersTime,
   getTodayBoundaries,
+  formatTimeRange,
+  getWeekBoundaries,
+  utcIsoToAlgiersLocal,
 } from "./formatTime";
 
 // 17:00 UTC is 18:00 in Algiers (fixed UTC+1), whatever zone this PC is set to.
@@ -69,5 +72,42 @@ describe("formatAlgiersDeadline", () => {
   });
   it("formats the deadline in Algiers", () => {
     expect(formatAlgiersDeadline("2026-08-23T17:00:00.000Z", now).formatted).toBe("Sun, Aug 23, 18:00");
+  });
+});
+
+describe("getWeekBoundaries", () => {
+  it("runs Sunday to Saturday in Algiers, as UTC instants", () => {
+    // Wednesday 2026-09-16, midday.
+    const week = getWeekBoundaries(new Date("2026-09-16T12:00:00.000Z"));
+    expect(week.from).toBe("2026-09-12T23:00:00.000Z");
+    expect(week.to).toBe("2026-09-19T22:59:59.999Z");
+    expect(week.weekLabel).toBe("Sep 13 – Sep 19, 2026");
+    expect(week.days.map((d) => d.dateStr)).toEqual([
+      "2026-09-13", "2026-09-14", "2026-09-15", "2026-09-16", "2026-09-17", "2026-09-18", "2026-09-19",
+    ]);
+    expect(week.days[0]).toEqual({ dayOfWeek: 0, dateStr: "2026-09-13", dayLabel: "Sun", dateLabel: "Sep 13", fullLabel: "Sunday, Sep 13" });
+    expect(week.days[6]?.dayLabel).toBe("Sat");
+  });
+  it("is already next week after 23:00 UTC on Saturday", () => {
+    // 2026-09-19T23:30Z is Sunday 00:30 in Algiers.
+    expect(getWeekBoundaries(new Date("2026-09-19T23:30:00.000Z")).days[0]?.dateStr).toBe("2026-09-20");
+  });
+  it("moves by whole weeks, across a month and a year", () => {
+    const now = new Date("2026-09-16T12:00:00.000Z");
+    expect(getWeekBoundaries(now, -1).days[0]?.dateStr).toBe("2026-09-06");
+    expect(getWeekBoundaries(now, 3).weekLabel).toBe("Oct 4 – Oct 10, 2026");
+    expect(getWeekBoundaries(new Date("2026-12-30T12:00:00.000Z"), 0).weekLabel).toBe("Dec 27 – Jan 2, 2026");
+  });
+});
+
+describe("utcIsoToAlgiersLocal", () => {
+  it("splits an instant into the Algiers date and time", () => {
+    expect(utcIsoToAlgiersLocal("2026-09-13T23:30:00.000Z")).toEqual({ dateStr: "2026-09-14", timeStr: "00:30" });
+  });
+});
+
+describe("formatTimeRange", () => {
+  it("joins two minutes-of-day as times", () => {
+    expect(formatTimeRange(540, 1320)).toBe("09:00 – 22:00");
   });
 });

@@ -13,6 +13,8 @@ export const queryKeys = {
    * list, so renaming a Pitch refreshes every screen (the web dashboard split it in two).
    */
   myPitches: () => ["my-pitches"] as const,
+  /** One Pitch with its Operating Hours and Closures (`getPitch`). */
+  pitch: (pitchId: string | null | undefined) => ["pitch", pitchId] as const,
   /** Prefix of every owner Booking list: invalidating it refreshes the Requests queue and more. */
   ownerBookingsAll: () => ["owner-bookings"] as const,
   /** One owner Booking list, filtered (Requests asks for `PENDING_OWNER_CONFIRMATION`). */
