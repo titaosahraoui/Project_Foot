@@ -38,7 +38,7 @@ Conventions:
 
 Root shell (`app/layout.tsx` + `app/providers.tsx`): `<html lang="en" class="dark">` with `color-scheme: dark`, skip link to `#main-content`, then `QueryClientProvider` → `AuthProvider` → `RequirePasswordChange` → page.
 
-- [ ] Every route R1–R16 exists in `apps/desktop` with the gate and body listed.
+- [x] Every route R1–R16 exists in `apps/desktop` with the gate and body listed (**R4** `/profile` dropped in #120, **R10** `/pitches/$id/availability` dropped in #124, **R11** `/matches/$id` uses `_authenticated` session gate + `OwnerShell` per F8; R1–R3, R5–R9, R11–R16 ported through #128).
 - [x] The admin layout L1 is one layout route around R12–R16 (**ported in #127** without the loading/"Admins only" states: startup restores the session before routing, and `beforeLoad` redirects non-Admins to `/`).
 - [x] The root shell keeps the provider order, the skip link and the dark colour scheme.
 
@@ -60,76 +60,76 @@ This is the behaviour the session-model decision ([#110](https://github.com/tita
 
 **Session** (`lib/auth-context.tsx`, `lib/api.ts`)
 
-- [ ] On start, restore the session with `api.refresh()`; `loading` is true until it settles.
-- [ ] While signed in, renew every 10 minutes (access token lives 15 minutes).
-- [ ] Access token held in memory only and handed to the client through `getToken`.
-- [ ] On a failed renew: clear token and user, `queryClient.clear()`, and set `notice` to `getWrongAppMessage(error)` (from `@footconnect/shared`) or, if the user was signed in and got a 401, "Your session ended. Please sign in again."
-- [ ] `login(input)` stores token + user and clears `notice`; `logout()` calls `api.logout()`, clears token + user and the whole query cache.
-- [ ] `setUser(user)` is exposed (used by the profile editor and change-password).
+- [x] On start, restore the session with `api.refresh()`; `loading` is true until it settles (`StartupScreen` holds until Credential Manager + refresh settle).
+- [x] While signed in, renew every 10 minutes (access token lives 15 minutes).
+- [x] Access token held in memory only and handed to the client through `getToken`.
+- [x] On a failed renew: clear token and user, `queryClient.clear()`, and set `notice` to `getWrongAppMessage(error)` (from `@footconnect/shared`) or, if the user was signed in and got a 401/403, "Your session ended. Please sign in again." (Network/5xx keeps the stored token for retry on `StartupScreen`.)
+- [x] `login(input)` stores token + user and clears `notice`; `logout()` calls `api.logout()`, clears token + user and the whole query cache.
+- [x] `setUser(user)` is exposed (used by `ChangePasswordView`).
 
 **Role gate** (ADR 0002: display only; the API's role checks are the real refusal)
 
-- [ ] The client is created with `surface: "web"` (or whatever value the session decision picks; see 8.3). With it, the API refuses Player accounts at login and refresh with the message "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app." (`apps/api/src/modules/auth/auth.service.ts`).
-- [ ] Login errors go through `getLoginErrorMessage(error, apiBaseUrl)` (shared), so an unreachable API names the URL it tried.
-- [ ] The Admin area is gated by `canAccessAdmin(roles)` (true only for `ADMIN`); the Admin nav items come from `getAdminNavItems(roles)`.
-- [ ] Owner pages have **no** Role gate, only a signed-in check: an Admin can open Today, Requests, Schedule and Pitches. On Pitch detail, `isOwner = user.id === pitch.ownerId || roles includes ADMIN` decides whether Operating Hours are editable ("Access Restricted: Only the Pitch Owner can modify Operating Hours.").
-- [ ] `/matches/$id` has no client gate. A 403 (or an error message containing "forbidden" or "permission") shows "ACCESS RESTRICTED (403)" with Retry and Back to Dashboard.
+- [x] The client is created with `surface: "desktop"` (#110; web's `"web"` will be dropped at cutover #140). With it, the API refuses Player accounts at login and refresh with the message "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app." (`apps/api/src/modules/auth/auth.service.ts`).
+- [x] Login errors go through `getLoginErrorMessage(error, apiBaseUrl)` (shared), so an unreachable API names the URL it tried.
+- [x] The Admin area is gated by `canAccessAdmin(roles)` / `adminGate` (true only for `ADMIN`); the Admin nav items come from `getAdminNavItems(roles)`.
+- [x] Owner pages have **no** Role gate, only a signed-in check: an Admin can open Today, Requests, Schedule and Pitches. On Pitch detail, `isOwner = user.id === pitch.ownerId || roles includes ADMIN` decides whether Operating Hours are editable ("Only the Pitch Owner can modify Operating Hours.").
+- [x] `/matches/$id` has no Role gate (inside the session gate since #126). A 403 (or an error message containing "forbidden" or "permission") shows "ACCESS RESTRICTED (403)" with Retry and Back to Today.
 
-**Password gate** (`components/common/RequirePasswordChange.tsx`)
+**Password gate** (`routes/_authenticated.tsx` + `lib/auth/gates.ts`)
 
-- [ ] Wraps every route. Renders nothing while `loading`, so neither protected content nor a "signed out" message flashes before the session is known.
-- [ ] When `user.mustChangePassword === true` and the path is not `/change-password`, `replace` to `/change-password` and render nothing until then.
-- [ ] Change-password form: fields current / new / confirm, hint "At least {PASSWORD_MIN_LENGTH} characters."; validation in order "Enter your current password." → minimum length → "Choose a password that is different from the current one." → `changePasswordSchema` → "The new passwords do not match."; intro copy differs when `mustChangePassword` ("Your account was opened with a temporary password…"); on success `setUser(updated)` and `replace("/")`; "Sign out" button → `logout()` then `replace("/login")`.
+- [x] Wraps every authenticated route. `StartupScreen` holds rendering until session restore settles so neither protected content nor a "signed out" message flashes before the session is known.
+- [x] When `user.mustChangePassword === true` and the path is not `/change-password`, `sessionGate` redirects to `/change-password`.
+- [x] Change-password form: fields current / new / confirm, hint "At least {PASSWORD_MIN_LENGTH} characters."; validation in order "Enter your current password." → minimum length → "Choose a password that is different from the current one." → `changePasswordSchema` → "The new passwords do not match."; intro copy differs when `mustChangePassword` ("Your account was opened with a temporary password…"); on success `setUser(updated)` and `replace` to `/`; "Sign out" button → `signOut()` then `replace` to `/login`.
 
 **Sign-in page** (R2)
 
-- [ ] `loginSchema.safeParse` first ("Enter a valid email address and password."); on success `push("/")`; `notice` shown as a status box when there is no error; footer copy "Pitch Owner accounts are issued by FootConnect… Players sign in on the FootConnect mobile app."
+- [x] `loginSchema.safeParse` first ("Enter a valid email address and password."); on success `navigate({ href: afterSignIn(redirect), replace: true })`; `notice` shown as a status box when there is no error; footer copy "Pitch Owner accounts are issued by FootConnect… Players sign in on the FootConnect mobile app."
 
 ## 4. User flows
 
 ### Pitch Owner
 
-- **F1 Today** (R1, `Dashboard`, `NeedsActionStrip`, `TodayTimeline`)
-  - [ ] Needs Action strip from `getViewerActionQueue()`: only types `OWNER_CONFIRMATION`, `OWNER_REPORT`, `OWNER_SCORE`; hidden when empty; header counts "n Pending Booking(s) / n Outcome(s) Due / n Score(s) Due"; up to 6 cards with relative deadline from `formatAlgiersDeadline`; actions "Review Request →" (`/requests`), "Report Outcome →" (opens the Booking modal via `getBooking`), "Submit Score →" (`/matches/{matchId}`, or `/` without one); "View all n pending items in Requests →" past 6.
-  - [ ] Today timeline: `getOwnerBookings({ page 1, pageSize 100, from, to, pitchId })` for today's Algiers boundaries; pitch filter select only when the owner has more than one Pitch; loading skeletons; error banner with "Retry Request"; empty state, with "✓ All clear — no pending operator actions" when the action queue is empty; rows show start/end time, teams, Pitch, format badge, duration, price, payment badge (confirmed) or status ("AWAITING YOUR CONFIRMATION"), and "Booking Details →" which opens the modal.
+- **F1 Today** (R1, `HomeView`, `NeedsActionStrip`, `TodayTimeline`)
+  - [x] Needs Action strip from `getViewerActionQueue()`: only types `OWNER_CONFIRMATION`, `OWNER_REPORT`, `OWNER_SCORE`; hidden when empty; header counts "n Pending Booking(s) / n Outcome(s) Due / n Score(s) Due"; up to 6 cards with relative deadline from `formatAlgiersDeadline`; actions "Review Request →" (`/requests`), "Report Outcome →" (opens the Booking modal via `getBooking`), "Submit Score →" (`/matches/{matchId}`, or `/` without one); "View all n pending items in Requests →" past 6 (**ported in #121**).
+  - [x] Today timeline: `getOwnerBookings({ page 1, pageSize 100, from, to, pitchId })` for today's Algiers boundaries; pitch filter select only when the owner has more than one Pitch; loading skeletons; error banner with "Retry Request"; empty state, with "✓ All clear — no pending operator actions" when the action queue is empty; rows show start/end time, teams, Pitch, format badge, duration, price, payment badge (confirmed) or status ("AWAITING YOUR CONFIRMATION"), and "Booking Details →" which opens the modal (**ported in #121**).
   - [x] ~~Signed-out visitor view~~ **Decided in #120:** the desktop gate sends signed-out users to sign-in, so the hero is dropped and `ApiStatus` moved to the sign-in screen. Original: signed-out visitor view with `ApiStatus` (`api.health()`, `retry: false`): "LIVE SYSTEM: {status} · DB ✓/✗ · REDIS ✓/✗" or "API unreachable".
 - **F2 Requests** (R5, `PendingBookingsQueue`)
-  - [ ] `getOwnerBookings({ status: PENDING_OWNER_CONFIRMATION, page 1, pageSize 50 })`, sorted by `ownerResponseDeadline` ascending; header count from the action queue (same source as the nav badge).
-  - [ ] Card: Pitch + surface, countdown ("Deadline Expired", "{h}h {m}m left to respond" under 2 h, else "{h}h left to respond"), both teams with `TeamReliabilityBadge`, date/time, format, duration, total price, "Pay at Pitch".
-  - [ ] Buttons gated **only** by `viewerPermissions.canConfirm` / `canDecline`: "Review Request Details" (modal), "Decline" (modal opened on the decline panel), "Confirm" (inline; disabled when expired).
-  - [ ] Success / error banners, dismissable. `STATE_CONFLICT` → "This booking request has expired or was cancelled meanwhile. The requests queue has been updated." and the queue refreshes. Closing the modal refetches the queue.
+  - [x] `getOwnerBookings({ status: PENDING_OWNER_CONFIRMATION, page 1, pageSize 50 })`, sorted by `ownerResponseDeadline` ascending; header count from the action queue (same source as the nav badge) (**ported in #122**).
+  - [x] Card: Pitch + surface, countdown ("Deadline Expired", "{h}h {m}m left to respond" under 2 h, else "{h}h left to respond"), both teams with `TeamReliabilityBadge`, date/time, format, duration, total price, "Pay at Pitch".
+  - [x] Buttons gated **only** by `viewerPermissions.canConfirm` / `canDecline`: "Review Request Details" (modal), "Decline" (modal opened on the decline panel), "Confirm" (inline; disabled when expired).
+  - [x] Success / error banners, dismissable. `STATE_CONFLICT` → "This booking request has expired or was cancelled meanwhile. The requests queue has been updated." and the queue refreshes. Closing the modal refetches the queue.
 - **F3 Booking detail modal** (`components/bookings/BookingDetailModal.tsx`, used by Today, Requests and Schedule)
-  - [ ] Dialog (`role="dialog"`, `aria-modal`, labelled by the Pitch name); close disabled while a command runs.
-  - [ ] Queries: `getBooking(id)` `["booking-detail", id]`; `getMatchResultStatus(matchId)` `["match-result-status", matchId]`; `getTeamReliability` for both teams `["team-reliability", teamId]`. Shows `initialBooking` until the detail arrives.
-  - [ ] Status banners for EXPIRED, CANCELLED_BY_OWNER ("RELIABILITY NEUTRAL" + rule copy), CANCELLED_BY_TEAM (late-cancellation note), DECLINED (with reason); "Response Due" while pending.
-  - [ ] Pitch, price, "Pay at Venue (Offline)", date/time, Game Option label (`5v5 · 60 min`), Challenger (Organizer) vs Challenged Opponent with reliability badges, Challenge Compatibility Check (format / time window / radius) when `comparison` or `acceptedConditions` exists.
-  - [ ] **Confirm** (`canConfirm`, disabled once the deadline passed), **Decline** (`canDecline`, reason required: "Tell the Organizer why you are declining.", max 280), **Cancel Booking** (confirmed + `canCancel`, reason required, reliability-protection copy), **Record Offline Payment** (confirmed + `canMarkPayment`: Mark Paid at Venue / Mark Waived / Undo to Unpaid), **Submit score** (`canSubmitScore` and the match state says the viewer is `PITCH_OWNER`, has not submitted and there is no result), **Report outcome** (`canReportOutcome`: per-team select COMPLETED / NO_SHOW / LATE_CANCELLATION / EXCLUDED_OWNER_CANCELLATION + optional notes ≤ 500), and the read-only original report with per-team state, deadline and dispute.
-  - [ ] Every command uses an idempotency key from `useCommandKeys` (`confirm`, `decline`, `cancel`, `score`, `outcome`), settled on success or on `STATE_CONFLICT`, kept on other errors so a retry replays the same command (CLAUDE.md rule 4). Payment status has no key (the API call takes none).
-  - [ ] When opened from Today or Requests, Confirm and Decline go through the parent's handler (`onConfirm` / `onDecline`); otherwise the modal calls the API itself.
-  - [ ] After each command: `invalidateOwnerBookingQueries` (see 6) and refetch the Booking.
-- **F4 Schedule** (R6, `OwnerSchedule`, `lib/schedule-calendar.ts`)
-  - [ ] Pitch selector; the selected Pitch is kept in the URL as `?pitchId=` (`replace`, not `push`); fallback order: chosen → URL → first Pitch.
-  - [ ] Week navigation by offset with a "This Week" reset (disabled at 0); weeks run Sunday→Saturday in Africa/Algiers.
-  - [ ] Data: `getMyPitches()` `["owner-pitches"]`, `getPitch(id)` `["pitch", id]`, `getOwnerBookings({ pitchId, from, to, pageSize 100 })` `["owner-schedule-bookings", pitchId, from, to]`, shaped by `buildPitchWeekSchedule`.
-  - [ ] Seven day columns: today highlighted, Operating Hours label or "Closed", Closures with time labels ("From", "Until", "All day"), Bookings (pending and confirmed only) with payment badge, "No bookings"; totals; booking click opens the modal.
-  - [ ] States: loading, "FAILED TO LOAD PITCHES" + Retry, "NO PITCHES FOUND" → `/pitches/new`; link to the selected Pitch's page.
+  - [x] Dialog (`role="dialog"`, `aria-modal`, labelled by the Pitch name); close disabled while a command runs (**ported in #122**).
+  - [x] Queries: `getBooking(id)` `["booking-detail", id]`; `getMatchResultStatus(matchId)` `["match-result-status", matchId]`; `getTeamReliability` for both teams `["team-reliability", teamId]`. Shows `initialBooking` until the detail arrives.
+  - [x] Status banners for EXPIRED, CANCELLED_BY_OWNER ("RELIABILITY NEUTRAL" + rule copy), CANCELLED_BY_TEAM (late-cancellation note), DECLINED (with reason); "Response Due" while pending.
+  - [x] Pitch, price, "Pay at Venue (Offline)", date/time, Game Option label (`5v5 · 60 min`), Challenger (Organizer) vs Challenged Opponent with reliability badges, Challenge Compatibility Check (format / time window / radius) when `comparison` or `acceptedConditions` exists.
+  - [x] **Confirm** (`canConfirm`, disabled once the deadline passed), **Decline** (`canDecline`, reason required: "Tell the Organizer why you are declining.", max 280), **Cancel Booking** (confirmed + `canCancel`, reason required, reliability-protection copy), **Record Offline Payment** (confirmed + `canMarkPayment`: Mark Paid at Venue / Mark Waived / Undo to Unpaid), **Submit score** (`canSubmitScore` and the match state says the viewer is `PITCH_OWNER`, has not submitted and there is no result), **Report outcome** (`canReportOutcome`: per-team select COMPLETED / NO_SHOW / LATE_CANCELLATION / EXCLUDED_OWNER_CANCELLATION with 6h copy fixed per 9.7 + optional notes ≤ 500), and the read-only original report with per-team state, deadline and dispute.
+  - [x] Every command uses an idempotency key from `useCommandKeys` (`confirm`, `decline`, `cancel`, `score`, `outcome`), settled on success or on `STATE_CONFLICT`, kept on other errors so a retry replays the same command (CLAUDE.md rule 4). Payment status has no key (the API call takes none).
+  - [x] Confirm and Decline share `useBookingCommands` across `PendingBookingsQueue` and `BookingDetailModal`, so both invoke the same API command, idempotency key and invalidation path (**ported in #122**).
+  - [x] After each command: `invalidateOwnerBookingQueries` (see 6) and refetch the Booking.
+- **F4 Schedule** (R6, `ScheduleView`, `lib/scheduleCalendar.ts`)
+  - [x] Pitch selector; the selected Pitch is kept in the URL as `?pitchId=` (`replace`, not `push`); fallback order: chosen → URL → first Pitch (**ported in #123**).
+  - [x] Week navigation by offset with a "This Week" reset (disabled at 0); weeks run Sunday→Saturday in Africa/Algiers.
+  - [x] Data: `getMyPitches()` `["my-pitches"]` (consolidated per 9.5), `getPitch(id)` `["pitch", id]`, `getOwnerBookings({ pitchId, from, to, pageSize 100 })` `["owner-schedule-bookings", pitchId, from, to]`, shaped by `buildPitchWeekSchedule`.
+  - [x] Seven day columns: today highlighted, Operating Hours label or "Closed", Closures with time labels ("From", "Until", "All day"), Bookings (pending and confirmed only) with payment badge, "No bookings"; totals; booking click opens the modal.
+  - [x] States: loading, "FAILED TO LOAD PITCHES" + Retry, "NO PITCHES FOUND" → `/pitches/new`; link to the selected Pitch's page.
 - **F5 Pitches list** (R7)
-  - [ ] `getMyPitches()` `["my-pitches"]`; card per Pitch with `PitchVisibilityBadge` (Visible to Players / Hidden (Pitch Inactive) / no active Game Options), Game Options from-price via `formatMoney`, link to `/pitches/{id}`; "+ Add New Pitch"; error with retry; empty state → `/pitches/new`.
+  - [x] `getMyPitches()` `["my-pitches"]`; card per Pitch with `PitchVisibilityBadge` (Visible to Players / Hidden (Pitch Inactive) / no active Game Options), Game Options from-price via `formatMoney`, link to `/pitches/{id}`; "+ Add New Pitch"; error with retry; empty state → `/pitches/new` (**ported in #124**).
 - **F6 New Pitch** (R8, `NewPitchForm`)
-  - [ ] Fields: name, description, address, city, lat/lng (must parse: "Latitude and Longitude must be valid numbers."), surface, Buffer and Lead Time (options in `pitch-constants.ts`), amenities (default SHOWERS, LIGHTING, PARKING), one or more Game Option rows (format, duration, price in DZD > 0: "All Game Option prices must be greater than zero."; at least one row).
-  - [ ] `createPitch({ …, gameOptions with price.amountMinor = round(DZD × 100), photos: [] })`, then `push("/pitches/{id}")`.
+  - [x] Fields: name, description, address, city, lat/lng (must parse: "Latitude and Longitude must be valid numbers."), surface, Buffer and Lead Time (options in `lib/pitchForm.ts`), amenities (default SHOWERS, LIGHTING, PARKING), one or more Game Option rows (format, duration, price in DZD > 0: "All Game Option prices must be greater than zero."; at least one row) (**ported in #124**).
+  - [x] `createPitch({ …, gameOptions with price.amountMinor = round(DZD × 100), photos: [] })`, then navigate to `/pitches/$id`.
 - **F7 Pitch detail** (R9)
-  - [ ] Tab from `?tab=` with whitelist `details | game-options | operating-hours-closures | booking-settings`, default `details`. **Changed in #124** (see 9.4): switching tabs writes `?tab=` back with `replace`, so a reload keeps the tab. Was: local state, never written back.
-  - [ ] Header with breadcrumbs back to `/pitches` and `PitchVisibilityBadge`; loading, signed-out and error/not-found states.
-  - [ ] **Details** (`PitchDetailsEditor`): name, description, address, city, lat/lng, surface, amenities, active flag → `updatePitch`; success message clears after 4 s.
-  - [ ] **Game Options** (`PitchGameOptionsEditor`): `getPitchGameOptions` `["pitch-game-options", id]`; list; edit price only; deactivate behind a confirmation dialog; add (format, duration, price) → `createPitchGameOption` / `updatePitchGameOption`; banner "Format and Duration cannot be modified after creation because confirmed Bookings and match records snapshot them."
-  - [ ] **Operating Hours & Closures** (`PitchOperatingHoursAndClosures` + `AvailabilityRuleEditor`): sub-tabs hours / closures. Hours: `getPitchAvailabilityRules` `["availability-rules", id]`, local edit with client-side checks (half-hour boundaries, at least 30 minutes, no overlap : "Conflict on {day}: …"), delete with inline confirm, half-hour times, save replaces all rules via `setPitchAvailabilityRules`; edits kept on error. Closures: create (Algiers date + time range + reason) via `createPitchBlock`; when the API reports overlapping Bookings, show the "Overlap Warning: Existing Bookings" list ("these Bookings are not cancelled automatically"); remove via `cancelPitchBlock`.
-  - [ ] **Booking Settings** (`PitchBookingSettingsEditor`): Buffer and Lead Time selects → `updatePitch`.
+  - [x] Tab from `?tab=` with whitelist `details | game-options | operating-hours-closures | booking-settings`, default `details`. **Changed in #124** (see 9.4): switching tabs writes `?tab=` back with `replace`, so a reload keeps the tab. Was: local state, never written back.
+  - [x] Header with breadcrumbs back to `/pitches` and `PitchVisibilityBadge`; loading and error/not-found states (**ported in #124**; session gate handles signed-out).
+  - [x] **Details** (`PitchDetailsEditor`): name, description, address, city, lat/lng, surface, amenities, active flag → `updatePitch`; success message clears after 4 s (**ported in #124**).
+  - [x] **Game Options** (`PitchGameOptionsEditor`): `getPitchGameOptions` `["pitch-game-options", id]`; list; edit price only; deactivate behind a confirmation dialog; add (format, duration, price) → `createPitchGameOption` / `updatePitchGameOption`; banner "Format and Duration cannot be modified after creation because confirmed Bookings and match records snapshot them." (**ported in #125**).
+  - [x] **Operating Hours & Closures** (`PitchOperatingHoursAndClosures` + `OperatingHoursEditor` + `PitchClosures`): sub-tabs hours / closures. Hours: `getPitchAvailabilityRules` `["availability-rules", id]`, local edit with client-side checks (half-hour boundaries, at least 30 minutes, no overlap : "Conflict on {day}: …"), delete with inline confirm, half-hour times, save replaces all rules via `setPitchAvailabilityRules`; edits kept on error. Closures: create (Algiers date + time range + reason) via `createPitchBlock`; when the API reports overlapping Bookings, show the "Overlap Warning: Existing Bookings" list ("these Bookings are not cancelled automatically"); remove via `cancelPitchBlock` (**ported in #125**).
+  - [x] **Booking Settings** (`PitchBookingSettingsEditor`): Buffer and Lead Time selects → `updatePitch` (**ported in #125**).
 - **F8 Match fixture** (R11)
-  - [ ] `getMatch(id)` `["match", id]` and `getMatchLineups(id)` `["match-lineups", id]`; loading, 403 and not-found states (each with Retry).
-  - [ ] Header "BACK TO HUB", fixture id, "READ-ONLY INSPECTION", **Share Fixture** copies a 9-line text summary to the clipboard ("COPIED!" for 3 s).
-  - [ ] Cancelled / No-Show banners; hero with both teams, Elo, Captains, kickoff/date/window labels from the API (`algiers*Label`), logistics strip (Pitch, surface, format, fee + payment status, Pitch Owner).
-  - [ ] `MatchResultSection`: `getMatchResultStatus` polled every 10 s while consensus is pending, the window is open, or there is no result and the status is not DISPUTED/CANCELLED; score submission (0–99 steppers, one idempotency key per attempt, kept on error) for HOME_CAPTAIN / AWAY_CAPTAIN / PITCH_OWNER who have not submitted; "Scores from other parties remain hidden until you submit your score."; dispute form (reason 1–500) → `disputeMatchResult`; DISPUTED explanation; once verified, Elo change from `getTeamRatingHistory(teamId, { page 1, pageSize 50 })` and the three-party submission records.
+  - [x] `getMatch(id)` `["match", id]` and `getMatchLineups(id)` `["match-lineups", id]`; loading, 403 and not-found states (each with Retry).
+  - [x] Header "← Back to Today" (see note below), fixture id, "READ-ONLY INSPECTION", **Share Fixture** copies a 9-line text summary to the clipboard ("COPIED!" for 3 s).
+  - [x] Cancelled / No-Show banners; hero with both teams, Elo, Captains, kickoff/date/window labels from the API (`algiers*Label`), logistics strip (Pitch, surface, format, fee + payment status, Pitch Owner).
+  - [x] `MatchResultSection`: `getMatchResultStatus` polled every 10 s while consensus is pending, the window is open, or there is no result and the status is not DISPUTED/CANCELLED; score submission (0–99 steppers, one idempotency key per attempt, kept on error) for HOME_CAPTAIN / AWAY_CAPTAIN / PITCH_OWNER who have not submitted; "Scores from other parties remain hidden until you submit your score."; dispute form (reason 1–500) → `disputeMatchResult`; DISPUTED explanation; once verified, Elo change from `getTeamRatingHistory(teamId, { page 1, pageSize 50 })` and the three-party submission records.
   - [x] Lineups: HOME/AWAY switcher, formation board and roster cards from `current` snapshot, version chip, "NO LINEUP SUBMITTED YET" empty state.
   - [x] **Ported in #126.** `/matches/$id` now sits inside the shell behind the session gate (the web left it outside); the API's 403 still refuses access. "BACK TO HUB" became "Back to Today". Share Fixture uses `navigator.clipboard.writeText` and shows "COPY FAILED" if it throws; it has **not** been checked in a release build at `http://tauri.localhost`, so no clipboard plugin was added. If it fails there, add `tauri-plugin-clipboard-manager` with a write-only capability and note it on ADR 0004's "Rust stays minimal".
 - **F9 Profile** (R4): see 9.1 before porting.
@@ -142,12 +142,12 @@ This is the behaviour the session-model decision ([#110](https://github.com/tita
 - **F11 Create Pitch Owner** (R14, `CreatePitchOwnerForm`)
   - [x] email + display name, `createPitchOwnerSchema`; `createPitchOwner` → the same one-time temporary-password reveal (and invalidates `admin-pitch-owners`).
 - **F12 Booking outcome disputes** (R15)
-  - [ ] Filter OPEN ONLY / ALL DISPUTES → `getAdminBookingOutcomeDisputes(status)` `["admin-disputes", status]`; list (first selected by default), "Updating…" while refetching; detail panel with original owner report, Captain's dispute reason, team reliability counts from `getTeamReliability` `["admin-team-reliability", teamId]`; reliability-effect legend (COMPLETED +4, LATE CANCELLATION +1, NO SHOW 0, OWNER CANCELLATION excluded).
-  - [ ] Resolve form when OPEN: outcome select + reason 1–500 (required, kept on error) → `resolveAdminBookingOutcomeDispute(id, { outcome, reason })`; invalidates `admin-disputes`, `admin-team-reliability`, `viewer-action-queue`. Resolved view shows outcome, time and notes.
-  - [ ] Tab link to Match Result Disputes.
+  - [x] Filter OPEN ONLY / ALL DISPUTES → `getAdminBookingOutcomeDisputes(status)` `["admin-disputes", status]`; list (first selected by default), "Updating…" while refetching; detail panel with original owner report (`teamOutcome.report`), Captain's dispute reason, team reliability counts from `getTeamReliability` `["admin-team-reliability", teamId]`; reliability-effect legend (COMPLETED +4, LATE CANCELLATION +1, NO SHOW 0, OWNER CANCELLATION excluded) (**ported in #128**).
+  - [x] Resolve form when OPEN: outcome select + reason 1–500 (required, kept on error) → `resolveAdminBookingOutcomeDispute(id, { outcome, reason })`; invalidates `admin-disputes`, `admin-team-reliability`, `viewer-action-queue`. Resolved view shows outcome (`teamOutcome.type`), time and notes (**ported in #128**).
+  - [x] Tab link to Match Result Disputes (**ported in #128**).
 - **F13 Match result disputes** (R16)
-  - [ ] Filter OPEN / ALL → `getAdminMatchResultDisputes(status)` `["admin-match-disputes", status]`; list with teams, Pitch, opener, reason, resolved score; detail with fixture summary, the three submissions each with "Use This Score".
-  - [ ] Resolve form: home/away 0–99 steppers, reason 1–500 with counter → `resolveAdminMatchResultDispute(id, { homeScore, awayScore, reason })`; invalidates `admin-match-disputes`, `match-result-status`, `match`. Resolved view shows the ADMIN_RESOLVED score and notes.
+  - [x] Filter OPEN / ALL → `getAdminMatchResultDisputes(status)` `["admin-match-disputes", status]`; list with teams, Pitch, opener, reason, resolved score; detail with fixture summary, the three submissions each with "Use This Score" (**ported in #128**).
+  - [x] Resolve form: home/away 0–99 steppers (`ScoreStepper`), reason 1–500 with counter → `resolveAdminMatchResultDispute(id, { homeScore, awayScore, reason })`; invalidates `admin-match-disputes`, `match-result-status`, `match`. Resolved view shows the ADMIN_RESOLVED score and notes (**ported in #128**).
 
 ## 5. API calls through `@footconnect/api-client`
 
@@ -184,15 +184,15 @@ All 40 distinct methods the dashboard calls. Every one must have a caller in `ap
 
 Client construction (`lib/api.ts`): `createApiClient({ baseUrl, withCredentials: true, surface: "web", getToken })`, plus `isStateConflict(err)` (an `ApiError` whose body `code` is `STATE_CONFLICT`). `withCredentials` and the cookie depend on the session decision (#110).
 
-- [ ] Every method above is called from the matching desktop screen.
-- [ ] `isStateConflict` and the `STATE_CONFLICT` copy are kept.
+- [x] Every method above is called from the matching desktop screen (all 38 kept methods; `getMyProfile` and `updateMyProfile` dropped with `/profile` in #120).
+- [x] `isStateConflict` (`lib/api.ts`) and the `STATE_CONFLICT` copy (`useBookingCommands.ts`) are kept.
 
 ## 6. Query keys and invalidation
 
-- [ ] Keys read: `health`, `viewer-action-queue`, `owner-pitches`, `my-pitches`, `pitch`, `owner-today-bookings`, `owner-bookings`, `owner-schedule-bookings`, `booking-detail`, `match`, `match-lineups`, `match-result-status`, `team-reliability`, `team-rating-history`, `pitch-game-options`, `availability-rules`, `me`, `admin-pitch-owners`, `admin-disputes`, `admin-team-reliability`, `admin-match-disputes`.
-- [ ] `invalidateOwnerBookingQueries` (`lib/booking-queries.ts`) runs after every Booking command: `owner-bookings`, `owner-today-bookings`, `owner-schedule-bookings`, `viewer-action-queue`, `owner-actions`, plus `booking-detail/{id}`, `match-result-status/{matchId}` and `team-reliability/{teamId}` when given.
-- [ ] Pitch editors invalidate `pitch/{id}`, `my-pitches`, `pitch-game-options/{id}`, `availability-rules/{id}` and `available-slots/{id}` as listed in F7.
-- [ ] `QueryClient` uses the defaults (`new QueryClient()` with no options); `TeamReliabilityBadge` sets `staleTime: 60_000`.
+- [x] Keys read (`lib/queryKeys.ts`): `health`, `viewer-action-queue`, `my-pitches` (merged with `owner-pitches` per 9.5), `pitch`, `owner-today-bookings`, `owner-bookings`, `owner-schedule-bookings`, `booking-detail`, `match`, `match-lineups`, `match-result-status`, `team-reliability`, `team-rating-history`, `pitch-game-options`, `availability-rules`, `admin-pitch-owners`, `admin-disputes`, `admin-team-reliability`, `admin-match-disputes` (`me` dropped with `/profile` in #120).
+- [x] `invalidateOwnerBookingQueries` (`lib/bookingQueries.ts`) runs after every Booking command: `owner-bookings`, `owner-today-bookings`, `owner-schedule-bookings`, `viewer-action-queue`, plus `booking-detail/{id}`, `match-result-status/{matchId}` and `team-reliability/{teamId}` when given (`owner-actions` omitted per 9.6).
+- [x] Pitch editors (`lib/pitchQueries.ts`) invalidate `pitch/{id}`, `my-pitches`, `pitch-game-options/{id}`, `availability-rules/{id}` as listed in F7 (`available-slots` omitted per 9.6).
+- [x] `QueryClient` uses the defaults (`new QueryClient()` with no options in `main.tsx`); `TeamReliabilityBadge` sets `staleTime: 60_000`.
 
 ## 7. Unit tests in `apps/web/src/lib`
 
@@ -205,8 +205,8 @@ Client construction (`lib/api.ts`): `createApiClient({ baseUrl, withCredentials:
 | `glossary-wording.test.ts` | 6 | Scans every non-test `.ts/.tsx` under `src/` for "reservation", "/hr", "per slot", "squad", "arena", and "availability rules" (UI copy says Operating Hours) | Uses `__dirname` and Node `fs`: keep the Vitest environment `node`. Its exclusion list names `availability/page.tsx` and `AvailabilityRuleEditor.tsx`: update to the desktop file names. Exclude the generated route tree (`routeTree.gen.ts`) if it ever contains a flagged word |
 | `theme-tokens.test.ts` | 1 | Every `--color-*` in `app/globals.css`'s `@theme` equals its `@footconnect/ui` token | Reads `../app/globals.css` by path: point it at the desktop stylesheet. If #111 generates the CSS from tokens instead of restating it, replace this test with one on the generator (as `apps/landing` does) |
 
-- [ ] All 23 tests run in `apps/desktop` (moved or replaced as noted) and `pnpm test` runs them.
-- [ ] No component tests exist in `apps/web`, so there is no component-level parity to carry. End-to-end coverage is the map's open "Testing the desktop app" question.
+- [x] All 4 unit test suites (`ownerNavigation.test.ts`, `scheduleCalendar.test.ts`, `glossaryWording.test.ts`, `themeVars.test.ts`) run in `apps/desktop` and `pnpm test` runs them (along with the rest of `apps/desktop`'s Vitest suite).
+- [ ] No component tests exist in `apps/web`, so there is no component-level parity to carry. End-to-end coverage is tracked on map #105 under Spec 11 (#130 / #137 runner landed; **#138 `[11.2] End-to-end smoke tests for each dashboard area`** remains open; §8/§10 release/updater/cutover items live in #129/#133–#136 and #131/#139–#141).
 
 ## 8. Next.js-specific code that needs a replacement
 

@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PortPendingView } from "@/views/PortPendingView";
+import { AdminDisputesView } from "@/views/AdminDisputesView";
 
 export const Route = createFileRoute("/_authenticated/admin/disputes")({
-  component: () => <PortPendingView title="Disputes" issue={128} nested />,
+  component: AdminDisputesView,
 });

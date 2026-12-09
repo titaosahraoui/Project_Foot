@@ -1,3 +1,5 @@
+import type { DisputeStatusFilter } from "./adminDisputes";
+
 /**
  * Every TanStack Query key in the app comes from here: queries, invalidations and route loaders
  * alike. Never write a key inline, so one resource always has one key (the web dashboard split
@@ -45,4 +47,14 @@ export const queryKeys = {
   teamReliability: (teamId: string | null | undefined) => ["team-reliability", teamId] as const,
   /** Every Pitch Owner account for the Admin's Pitch Owners screen (`listPitchOwners`). */
   adminPitchOwners: () => ["admin-pitch-owners"] as const,
+  /** Prefix of every Admin Booking outcome dispute query, for invalidation across filters. */
+  adminDisputesAll: () => ["admin-disputes"] as const,
+  /** Admin Booking outcome dispute queue, optionally filtered to OPEN. */
+  adminDisputes: (status: DisputeStatusFilter) => ["admin-disputes", status] as const,
+  /** Affected Team's reliability counts on the Admin Booking outcome disputes screen. */
+  adminTeamReliability: (teamId: string | null | undefined) => ["admin-team-reliability", teamId] as const,
+  /** Prefix of every Admin match result dispute query, for invalidation across filters. */
+  adminMatchDisputesAll: () => ["admin-match-disputes"] as const,
+  /** Admin match result dispute queue, optionally filtered to OPEN. */
+  adminMatchDisputes: (status: DisputeStatusFilter) => ["admin-match-disputes", status] as const,
 } as const;

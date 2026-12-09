@@ -1,6 +1,9 @@
 import { z } from "zod";
-import { matchFormatSchema } from "./domain";
-import { offlinePaymentStatusSchema } from "./booking";
+import { matchFormatSchema, utcDateTimeSchema } from "./domain";
+import {
+  disputeBookingSummarySchema,
+  offlinePaymentStatusSchema,
+} from "./booking";
 import { paginationQuerySchema } from "./common";
 import { playerPositionSchema } from "./user";
 
@@ -418,6 +421,55 @@ export const matchConsensusWindowSchema = z.object({
   updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
 });
 export type MatchConsensusWindow = z.infer<typeof matchConsensusWindowSchema>;
+
+export const adminMatchResultDisputeSchema = matchResultDisputeSchema.extend({
+  openedById: z.string().uuid().nullable(),
+  createdAt: utcDateTimeSchema,
+  updatedAt: utcDateTimeSchema,
+  resolvedAt: utcDateTimeSchema.nullable().optional(),
+  openedBy: matchCaptainSummarySchema.nullable().optional(),
+  resolvedBy: matchCaptainSummarySchema.nullable().optional(),
+  match: z
+    .object({
+      id: z.string().uuid(),
+      bookingId: z.string().uuid(),
+      startAt: utcDateTimeSchema,
+      endAt: utcDateTimeSchema,
+      format: matchFormatSchema,
+      status: matchStatusSchema,
+      homeTeam: z.object({ id: z.string().uuid(), name: z.string() }),
+      awayTeam: z.object({ id: z.string().uuid(), name: z.string() }),
+      homeCaptain: matchCaptainSummarySchema,
+      awayCaptain: matchCaptainSummarySchema,
+      pitchOwner: matchCaptainSummarySchema,
+      booking: disputeBookingSummarySchema.optional(),
+      resultSubmissions: z.array(
+        matchResultSubmissionSchema.extend({
+          submittedAt: utcDateTimeSchema,
+        }),
+      ),
+      result: matchResultSchema
+        .extend({
+          verifiedAt: utcDateTimeSchema,
+        })
+        .nullable()
+        .optional(),
+      consensusWindow: matchConsensusWindowSchema
+        .extend({
+          opensAt: utcDateTimeSchema,
+          closesAt: utcDateTimeSchema,
+          createdAt: utcDateTimeSchema.optional(),
+          updatedAt: utcDateTimeSchema.optional(),
+        })
+        .nullable()
+        .optional(),
+    })
+    .nullable()
+    .optional(),
+});
+export type AdminMatchResultDispute = z.infer<
+  typeof adminMatchResultDisputeSchema
+>;
 
 // Hidden viewer response types:
 // Before a viewer submits, return only submitted role count;

@@ -1,10 +1,7 @@
-import { ApiError, createApiClient } from "@footconnect/api-client";
+import { createApiClient } from "@footconnect/api-client";
 import { createCredentialStore } from "./credentials";
 
-/** The API refused a command because the Booking or match moved on (expired, cancelled, already decided). */
-export function isStateConflict(err: unknown): boolean {
-  return err instanceof ApiError && (err.body as { code?: string } | undefined)?.code === "STATE_CONFLICT";
-}
+export { isStateConflict } from "./apiErrors";
 
 /** Resolved by vite.config.ts from VITE_API_URL (see lib/apiUrl.ts) and baked into the bundle. */
 export const apiBaseUrl: string = import.meta.env.VITE_API_URL;

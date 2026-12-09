@@ -414,6 +414,53 @@ export const bookingOutcomeReportSchema = z
   .strict();
 export type BookingOutcomeReport = z.infer<typeof bookingOutcomeReportSchema>;
 
+export const disputeBookingSummarySchema = z.object({
+  id: z.string().uuid(),
+  pitchId: z.string().uuid(),
+  pitch: z.object({
+    id: z.string().uuid(),
+    name: z.string(),
+    address: z.string().nullable().optional(),
+    city: z.string(),
+  }),
+  startAt: utcDateTimeSchema,
+  endAt: utcDateTimeSchema,
+});
+
+const disputeActorSchema = z.object({
+  id: z.string().uuid(),
+  displayName: z.string(),
+  email: z.string().optional(),
+});
+
+export const adminBookingOutcomeDisputeSchema = bookingOutcomeDisputeSchema.extend({
+  captain: disputeActorSchema.optional(),
+  resolvedBy: disputeActorSchema.nullable().optional(),
+  teamOutcome: bookingTeamOutcomeSchema
+    .extend({
+      team: z.object({
+        id: z.string().uuid(),
+        name: z.string(),
+        logoUrl: z.string().nullable().optional(),
+      }),
+      booking: disputeBookingSummarySchema.extend({
+        challengerTeam: z.object({ id: z.string().uuid(), name: z.string() }),
+        opponentTeam: z.object({ id: z.string().uuid(), name: z.string() }),
+      }),
+      report: z.object({
+        id: z.string().uuid(),
+        ownerId: z.string().uuid(),
+        owner: disputeActorSchema.optional(),
+        reportedAt: utcDateTimeSchema,
+        notes: z.string().max(500).nullable().optional(),
+      }),
+    })
+    .optional(),
+});
+export type AdminBookingOutcomeDispute = z.infer<
+  typeof adminBookingOutcomeDisputeSchema
+>;
+
 export const teamReliabilitySchema = z
   .object({
     teamId: z.string().uuid(),
