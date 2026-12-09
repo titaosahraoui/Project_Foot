@@ -39,7 +39,7 @@ Conventions:
 Root shell (`app/layout.tsx` + `app/providers.tsx`): `<html lang="en" class="dark">` with `color-scheme: dark`, skip link to `#main-content`, then `QueryClientProvider` → `AuthProvider` → `RequirePasswordChange` → page.
 
 - [ ] Every route R1–R16 exists in `apps/desktop` with the gate and body listed.
-- [ ] The admin layout L1 is one layout route around R12–R16, with all three states.
+- [x] The admin layout L1 is one layout route around R12–R16 (**ported in #127** without the loading/"Admins only" states: startup restores the session before routing, and `beforeLoad` redirects non-Admins to `/`).
 - [x] The root shell keeps the provider order, the skip link and the dark colour scheme.
 
 ## 2. Shell and navigation
@@ -138,9 +138,9 @@ This is the behaviour the session-model decision ([#110](https://github.com/tita
 ### Admin
 
 - **F10 Pitch Owners** (R13, `PitchOwnersList`, `TemporaryPasswordReveal`)
-  - [ ] `listPitchOwners()` `["admin-pitch-owners"]`; per-owner "Reset password" behind an inline confirm → `resetPitchOwnerPassword(id)` → reveal the temporary password once with a Copy button (clipboard) and a warning; errors shown per action; "Create Pitch Owner" link lives on `PitchOwnersPage`; reveal note "Shown once. Copy it now and pass it to the owner by phone or WhatsApp…", with a copy-failed fallback.
+  - [x] `listPitchOwners()` `["admin-pitch-owners"]`; per-owner "Reset password" behind an inline confirm → `resetPitchOwnerPassword(id)` → reveal the temporary password once with a Copy button (clipboard) and a warning; errors shown per action; "Create Pitch Owner" link lives on `PitchOwnersPage`; reveal note "Shown once. Copy it now and pass it to the owner by phone or WhatsApp…", with a copy-failed fallback.
 - **F11 Create Pitch Owner** (R14, `CreatePitchOwnerForm`)
-  - [ ] email + display name, `createPitchOwnerSchema`; `createPitchOwner` → the same one-time temporary-password reveal.
+  - [x] email + display name, `createPitchOwnerSchema`; `createPitchOwner` → the same one-time temporary-password reveal (and invalidates `admin-pitch-owners`).
 - **F12 Booking outcome disputes** (R15)
   - [ ] Filter OPEN ONLY / ALL DISPUTES → `getAdminBookingOutcomeDisputes(status)` `["admin-disputes", status]`; list (first selected by default), "Updating…" while refetching; detail panel with original owner report, Captain's dispute reason, team reliability counts from `getTeamReliability` `["admin-team-reliability", teamId]`; reliability-effect legend (COMPLETED +4, LATE CANCELLATION +1, NO SHOW 0, OWNER CANCELLATION excluded).
   - [ ] Resolve form when OPEN: outcome select + reason 1–500 (required, kept on error) → `resolveAdminBookingOutcomeDispute(id, { outcome, reason })`; invalidates `admin-disputes`, `admin-team-reliability`, `viewer-action-queue`. Resolved view shows outcome, time and notes.

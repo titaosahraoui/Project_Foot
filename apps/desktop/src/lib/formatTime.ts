@@ -31,6 +31,16 @@ export function formatAlgiersDateTime(dateOrIso: Date | string): string {
   return `${formatAlgiersDate(d)}, ${formatAlgiersTime(d)}`;
 }
 
+const mediumDateFormat = new Intl.DateTimeFormat("en-GB", {
+  dateStyle: "medium",
+  timeZone: ALGIERS_TIMEZONE,
+});
+
+/** Algiers calendar date in medium style: "23 Aug 2026". */
+export function formatAlgiersMediumDate(dateOrIso: Date | string): string {
+  return mediumDateFormat.format(toDate(dateOrIso));
+}
+
 /** The Algiers calendar date as YYYY-MM-DD (the en-CA format). */
 function algiersDateString(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {

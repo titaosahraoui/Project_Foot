@@ -22,6 +22,7 @@ import { Route as AuthenticatedMatchesIdRouteImport } from './routes/_authentica
 import { Route as AuthenticatedPitchesIndexRouteImport } from './routes/_authenticated/pitches/index'
 import { Route as AuthenticatedPitchesNewRouteImport } from './routes/_authenticated/pitches/new'
 import { Route as AuthenticatedAdminPitchOwnersIndexRouteImport } from './routes/_authenticated/admin/pitch-owners/index'
+import { Route as AuthenticatedAdminPitchOwnersCreateRouteImport } from './routes/_authenticated/admin/pitch-owners/create'
 import { Route as AuthenticatedPitchesIdIndexRouteImport } from './routes/_authenticated/pitches/$id/index'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -92,6 +93,12 @@ const AuthenticatedAdminPitchOwnersIndexRoute =
     path: '/pitch-owners/',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminPitchOwnersCreateRoute =
+  AuthenticatedAdminPitchOwnersCreateRouteImport.update({
+    id: '/pitch-owners/create',
+    path: '/pitch-owners/create',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedPitchesIdIndexRoute =
   AuthenticatedPitchesIdIndexRouteImport.update({
     id: '/pitches/$id/',
@@ -111,6 +118,7 @@ export interface FileRoutesByFullPath {
   '/pitches/new': typeof AuthenticatedPitchesNewRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/pitches/': typeof AuthenticatedPitchesIndexRoute
+  '/admin/pitch-owners/create': typeof AuthenticatedAdminPitchOwnersCreateRoute
   '/admin/pitch-owners/': typeof AuthenticatedAdminPitchOwnersIndexRoute
   '/pitches/$id/': typeof AuthenticatedPitchesIdIndexRoute
 }
@@ -125,6 +133,7 @@ export interface FileRoutesByTo {
   '/pitches/new': typeof AuthenticatedPitchesNewRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/pitches': typeof AuthenticatedPitchesIndexRoute
+  '/admin/pitch-owners/create': typeof AuthenticatedAdminPitchOwnersCreateRoute
   '/admin/pitch-owners': typeof AuthenticatedAdminPitchOwnersIndexRoute
   '/pitches/$id': typeof AuthenticatedPitchesIdIndexRoute
 }
@@ -142,6 +151,7 @@ export interface FileRoutesById {
   '/_authenticated/pitches/new': typeof AuthenticatedPitchesNewRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/pitches/': typeof AuthenticatedPitchesIndexRoute
+  '/_authenticated/admin/pitch-owners/create': typeof AuthenticatedAdminPitchOwnersCreateRoute
   '/_authenticated/admin/pitch-owners/': typeof AuthenticatedAdminPitchOwnersIndexRoute
   '/_authenticated/pitches/$id/': typeof AuthenticatedPitchesIdIndexRoute
 }
@@ -159,6 +169,7 @@ export interface FileRouteTypes {
     | '/pitches/new'
     | '/admin/'
     | '/pitches/'
+    | '/admin/pitch-owners/create'
     | '/admin/pitch-owners/'
     | '/pitches/$id/'
   fileRoutesByTo: FileRoutesByTo
@@ -173,6 +184,7 @@ export interface FileRouteTypes {
     | '/pitches/new'
     | '/admin'
     | '/pitches'
+    | '/admin/pitch-owners/create'
     | '/admin/pitch-owners'
     | '/pitches/$id'
   id:
@@ -189,6 +201,7 @@ export interface FileRouteTypes {
     | '/_authenticated/pitches/new'
     | '/_authenticated/admin/'
     | '/_authenticated/pitches/'
+    | '/_authenticated/admin/pitch-owners/create'
     | '/_authenticated/admin/pitch-owners/'
     | '/_authenticated/pitches/$id/'
   fileRoutesById: FileRoutesById
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminPitchOwnersIndexRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/pitch-owners/create': {
+      id: '/_authenticated/admin/pitch-owners/create'
+      path: '/pitch-owners/create'
+      fullPath: '/admin/pitch-owners/create'
+      preLoaderRoute: typeof AuthenticatedAdminPitchOwnersCreateRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/pitches/$id/': {
       id: '/_authenticated/pitches/$id/'
       path: '/pitches/$id'
@@ -304,6 +324,7 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminDisputesRoute: typeof AuthenticatedAdminDisputesRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
+  AuthenticatedAdminPitchOwnersCreateRoute: typeof AuthenticatedAdminPitchOwnersCreateRoute
   AuthenticatedAdminPitchOwnersIndexRoute: typeof AuthenticatedAdminPitchOwnersIndexRoute
 }
 
@@ -311,6 +332,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
   {
     AuthenticatedAdminDisputesRoute: AuthenticatedAdminDisputesRoute,
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
+    AuthenticatedAdminPitchOwnersCreateRoute:
+      AuthenticatedAdminPitchOwnersCreateRoute,
     AuthenticatedAdminPitchOwnersIndexRoute:
       AuthenticatedAdminPitchOwnersIndexRoute,
   }
