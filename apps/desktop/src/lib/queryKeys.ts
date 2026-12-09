@@ -8,6 +8,11 @@ export const queryKeys = {
   health: () => ["health"] as const,
   /** The signed-in viewer's action queue: the Requests badge, and Today's Needs Action strip. */
   viewerActionQueue: () => ["viewer-action-queue"] as const,
+  /**
+   * The signed-in owner's Pitches (`getMyPitches`). One key for Today, the Schedule and the Pitches
+   * list, so renaming a Pitch refreshes every screen (the web dashboard split it in two).
+   */
+  myPitches: () => ["my-pitches"] as const,
   /** Prefix of every owner Booking list: invalidating it refreshes the Requests queue and more. */
   ownerBookingsAll: () => ["owner-bookings"] as const,
   /** One owner Booking list, filtered (Requests asks for `PENDING_OWNER_CONFIRMATION`). */

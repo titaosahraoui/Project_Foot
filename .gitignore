@@ -17,6 +17,10 @@ out/
 # Local Git worktrees
 .worktrees/
 
+# Vault and brag-output
+brag-output/
+Vault/
+
 # Environment
 .env
 .env.local

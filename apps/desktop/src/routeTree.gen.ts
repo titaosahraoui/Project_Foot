@@ -18,6 +18,7 @@ import { Route as AuthenticatedRequestsRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
 import { Route as AuthenticatedAdminDisputesRouteImport } from './routes/_authenticated/admin/disputes'
+import { Route as AuthenticatedMatchesIdRouteImport } from './routes/_authenticated/matches/$id'
 import { Route as AuthenticatedPitchesIndexRouteImport } from './routes/_authenticated/pitches/index'
 import { Route as AuthenticatedAdminPitchOwnersIndexRouteImport } from './routes/_authenticated/admin/pitch-owners/index'
 
@@ -67,6 +68,11 @@ const AuthenticatedAdminDisputesRoute =
     path: '/disputes',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedMatchesIdRoute = AuthenticatedMatchesIdRouteImport.update({
+  id: '/matches/$id',
+  path: '/matches/$id',
+  getParentRoute: () => AuthenticatedRoute,
+} as any)
 const AuthenticatedPitchesIndexRoute =
   AuthenticatedPitchesIndexRouteImport.update({
     id: '/pitches/',
@@ -88,6 +94,7 @@ export interface FileRoutesByFullPath {
   '/requests': typeof AuthenticatedRequestsRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/admin/disputes': typeof AuthenticatedAdminDisputesRoute
+  '/matches/$id': typeof AuthenticatedMatchesIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/pitches/': typeof AuthenticatedPitchesIndexRoute
   '/admin/pitch-owners/': typeof AuthenticatedAdminPitchOwnersIndexRoute
@@ -99,6 +106,7 @@ export interface FileRoutesByTo {
   '/schedule': typeof AuthenticatedScheduleRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/disputes': typeof AuthenticatedAdminDisputesRoute
+  '/matches/$id': typeof AuthenticatedMatchesIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/pitches': typeof AuthenticatedPitchesIndexRoute
   '/admin/pitch-owners': typeof AuthenticatedAdminPitchOwnersIndexRoute
@@ -113,6 +121,7 @@ export interface FileRoutesById {
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/disputes': typeof AuthenticatedAdminDisputesRoute
+  '/_authenticated/matches/$id': typeof AuthenticatedMatchesIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/pitches/': typeof AuthenticatedPitchesIndexRoute
   '/_authenticated/admin/pitch-owners/': typeof AuthenticatedAdminPitchOwnersIndexRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/requests'
     | '/schedule'
     | '/admin/disputes'
+    | '/matches/$id'
     | '/admin/'
     | '/pitches/'
     | '/admin/pitch-owners/'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/schedule'
     | '/'
     | '/admin/disputes'
+    | '/matches/$id'
     | '/admin'
     | '/pitches'
     | '/admin/pitch-owners'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/_authenticated/schedule'
     | '/_authenticated/'
     | '/_authenticated/admin/disputes'
+    | '/_authenticated/matches/$id'
     | '/_authenticated/admin/'
     | '/_authenticated/pitches/'
     | '/_authenticated/admin/pitch-owners/'
@@ -226,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminDisputesRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/matches/$id': {
+      id: '/_authenticated/matches/$id'
+      path: '/matches/$id'
+      fullPath: '/matches/$id'
+      preLoaderRoute: typeof AuthenticatedMatchesIdRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/pitches/': {
       id: '/_authenticated/pitches/'
       path: '/pitches'
@@ -268,6 +287,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedRequestsRoute: typeof AuthenticatedRequestsRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
+  AuthenticatedMatchesIdRoute: typeof AuthenticatedMatchesIdRoute
   AuthenticatedPitchesIndexRoute: typeof AuthenticatedPitchesIndexRoute
 }
 
@@ -277,6 +297,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedRequestsRoute: AuthenticatedRequestsRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
+  AuthenticatedMatchesIdRoute: AuthenticatedMatchesIdRoute,
   AuthenticatedPitchesIndexRoute: AuthenticatedPitchesIndexRoute,
 }
 
