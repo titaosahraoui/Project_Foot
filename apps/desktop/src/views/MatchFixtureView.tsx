@@ -33,12 +33,12 @@ function Notice({ title, body, tone }: { title: string; body: string; tone: "des
   );
 }
 
-function TeamBlock({ name, elo, captain, align, tone }: { name: string; elo: number; captain: string; align: "start" | "end"; tone: string }) {
+function TeamBlock({ name, elo, captain, align, tone, text }: { name: string; elo: number; captain: string; align: "start" | "end"; tone: string; text: string }) {
   return (
     <div className={cn("flex flex-col items-center gap-2 text-center", align === "start" ? "md:items-start md:text-left" : "md:items-end md:text-right")}>
       <div className={cn("flex size-16 items-center justify-center rounded-full border-2 bg-secondary text-2xl font-bold", tone)}>{name.slice(0, 2).toUpperCase()}</div>
       <h2 className="mt-2 text-2xl leading-none font-extrabold md:text-3xl">{name.toUpperCase()}</h2>
-      <div className={cn("font-mono text-xs font-bold", tone.replace("border-", "text-"))}>ELO {elo}</div>
+      <div className={cn("font-mono text-xs font-bold", text)}>ELO {elo}</div>
       <div className="font-mono text-xs text-muted-foreground">
         Captain: <span className="text-foreground">{captain}</span>
       </div>
@@ -149,14 +149,14 @@ export function MatchFixtureView() {
           </div>
 
           <div className="grid grid-cols-1 items-center gap-8 py-8 md:grid-cols-3">
-            <TeamBlock name={match.homeTeam.name} elo={match.homeTeam.elo} captain={match.homeCaptain.displayName} align="start" tone="border-primary" />
+            <TeamBlock name={match.homeTeam.name} elo={match.homeTeam.elo} captain={match.homeCaptain.displayName} align="start" tone="border-primary" text="text-primary" />
             <div className="flex flex-col items-center gap-2 text-center">
               <div className="rounded-full border border-border bg-secondary px-4 py-1.5 text-sm font-bold text-muted-foreground">VS</div>
               <div className="mt-1 text-3xl font-extrabold tracking-wider text-primary">{match.algiersKickoffLabel}</div>
               <div className="text-sm font-bold">{match.algiersDateLabel}</div>
               <div className="font-mono text-xs text-muted-foreground">Window: {match.algiersTimeRangeLabel}</div>
             </div>
-            <TeamBlock name={match.awayTeam.name} elo={match.awayTeam.elo} captain={match.awayCaptain.displayName} align="end" tone="border-warning" />
+            <TeamBlock name={match.awayTeam.name} elo={match.awayTeam.elo} captain={match.awayCaptain.displayName} align="end" tone="border-warning" text="text-warning" />
           </div>
 
           <div className="grid grid-cols-2 gap-4 border-t border-border pt-6 font-mono text-xs md:grid-cols-4">
