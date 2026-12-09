@@ -1,4 +1,6 @@
 import type {
+  AdminBookingOutcomeDispute,
+  AdminMatchResultDispute,
   AuthResponse,
   AuthUser,
   ChangePasswordDto,
@@ -320,11 +322,11 @@ export interface ApiClient {
   listPitchOwners(): Promise<PitchOwnerListResponse>;
   /** Issue a new temporary password, shown once. Signs the owner out everywhere. */
   resetPitchOwnerPassword(pitchOwnerId: string): Promise<ResetPitchOwnerPasswordResponse>;
-  getAdminBookingOutcomeDisputes(status?: string): Promise<any[]>;
+  getAdminBookingOutcomeDisputes(status?: string): Promise<AdminBookingOutcomeDispute[]>;
   resolveAdminBookingOutcomeDispute(
     disputeId: string,
     input: ResolveDisputeInput,
-  ): Promise<any>;
+  ): Promise<AdminBookingOutcomeDispute>;
 
   // Result Consensus & Verification (Milestone 11)
   submitMatchResult(
@@ -337,11 +339,11 @@ export interface ApiClient {
     matchId: string,
     input: DisputeMatchResultInput,
   ): Promise<MatchResultDispute>;
-  getAdminMatchResultDisputes(status?: string): Promise<any[]>;
+  getAdminMatchResultDisputes(status?: string): Promise<AdminMatchResultDispute[]>;
   resolveAdminMatchResultDispute(
     disputeId: string,
     input: ResolveMatchResultDisputeInput,
-  ): Promise<any>;
+  ): Promise<AdminMatchResultDispute>;
 
   // Ratings & Leaderboard (Milestone 12)
   getTeamRating(teamId: string): Promise<TeamRatingSummary>;
@@ -744,10 +746,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       ),
     getAdminBookingOutcomeDisputes: (status) => {
       const qs = status ? `?status=${encodeURIComponent(status)}` : "";
-      return request<any[]>(`/api/v1/admin/booking-outcome-disputes${qs}`);
+      return request<AdminBookingOutcomeDispute[]>(
+        `/api/v1/admin/booking-outcome-disputes${qs}`,
+      );
     },
     resolveAdminBookingOutcomeDispute: (disputeId, input) =>
-      request<any>(
+      request<AdminBookingOutcomeDispute>(
         `/api/v1/admin/booking-outcome-disputes/${disputeId}/resolve`,
         {
           method: "POST",
@@ -777,10 +781,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       }),
     getAdminMatchResultDisputes: (status) => {
       const qs = status ? `?status=${encodeURIComponent(status)}` : "";
-      return request<any[]>(`/api/v1/admin/match-result-disputes${qs}`);
+      return request<AdminMatchResultDispute[]>(
+        `/api/v1/admin/match-result-disputes${qs}`,
+      );
     },
     resolveAdminMatchResultDispute: (disputeId, input) =>
-      request<any>(
+      request<AdminMatchResultDispute>(
         `/api/v1/admin/match-result-disputes/${disputeId}/resolve`,
         {
           method: "POST",

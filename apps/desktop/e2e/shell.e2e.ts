@@ -34,7 +34,7 @@ test("an Admin sees the Admin section and the ADMIN chip", async ({ desktop }) =
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "DISPUTES" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Disputes" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "BOOKING OUTCOME DISPUTE QUEUE" })).toBeVisible();
   await expect(nav.getByRole("link", { name: "DISPUTES" })).toHaveAttribute("aria-current", "page");
 });
 

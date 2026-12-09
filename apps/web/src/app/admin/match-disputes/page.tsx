@@ -60,7 +60,7 @@ interface AdminMatchDisputeDetail {
       verificationMethod: string;
       verifiedAt: string;
     } | null;
-  };
+  } | null;
 }
 
 export default function AdminMatchDisputesPage() {
