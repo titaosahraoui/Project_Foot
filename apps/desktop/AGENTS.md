@@ -60,7 +60,7 @@ apps/desktop/
 
 **Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>` (time zone chip, who is signed in, Sign Out). Navigation items live in `lib/ownerNavigation.ts` as typed paths; the active item follows its `isRouteActive`, because DISPUTES also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; the bottom bar below `md` is kept from the web dashboard.
 
-Routes use directory form: `pitches/$id/index.tsx` and `pitches/$id/availability.tsx` are siblings, so the Pitch page is not a layout around its children. A layout route is `<name>/route.tsx`.
+Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The web dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
 
 ## Sessions
 

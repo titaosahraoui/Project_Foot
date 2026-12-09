@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { PortPendingView } from "@/views/PortPendingView";
+import { parsePitchSearch } from "@/lib/pitchSearch";
+import { PitchDetailView } from "@/views/PitchDetailView";
 
 export const Route = createFileRoute("/_authenticated/pitches/$id/")({
-  component: () => <PortPendingView title="Pitch Details" issue={124} />,
+  validateSearch: parsePitchSearch,
+  component: PitchDetailView,
 });

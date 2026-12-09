@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { gameOptionLabel, getFormatBadge, getSurfaceLabel } from "./formatPitch";
+import { fromPriceLabel, gameOptionLabel, getFormatBadge, getSurfaceLabel } from "./formatPitch";
 
 describe("formatPitch", () => {
   it("shortens formats", () => {
@@ -16,5 +16,14 @@ describe("formatPitch", () => {
   it("labels a Game Option with its format and duration", () => {
     expect(gameOptionLabel("FIVE_A_SIDE", 60)).toBe("5v5 · 60 min");
     expect(gameOptionLabel("FIVE_A_SIDE", null)).toBe("5v5");
+  });
+});
+
+describe("fromPriceLabel", () => {
+  it("prices a Pitch from its cheapest active Game Option", () => {
+    expect(fromPriceLabel({ amountMinor: 300000, currency: "DZD" })).toBe("from 3,000 DZD");
+  });
+  it("says so when the Pitch has no active Game Option", () => {
+    expect(fromPriceLabel(undefined)).toBe("No Game Options");
   });
 });
