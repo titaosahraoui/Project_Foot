@@ -4,12 +4,15 @@ import type { PitchDetail } from "@footconnect/shared";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { PitchBookingSettingsEditor } from "@/components/pitches/PitchBookingSettingsEditor";
+import { PitchGameOptionsEditor } from "@/components/pitches/PitchGameOptionsEditor";
+import { PitchOperatingHoursAndClosures } from "@/components/pitches/PitchOperatingHoursAndClosures";
 import { PitchBreadcrumb } from "@/components/pitches/PitchBreadcrumb";
 import { PitchDetailsEditor } from "@/components/pitches/PitchDetailsEditor";
 import { PitchVisibilityBadge } from "@/components/pitches/PitchVisibilityBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth/AuthContext";
 import { fromPriceLabel, getFormatBadge, getSurfaceLabel } from "@/lib/formatPitch";
 import { PITCH_TABS, type PitchTab } from "@/lib/pitchSearch";
 import { queryKeys } from "@/lib/queryKeys";
@@ -30,6 +33,7 @@ export function PitchDetailView() {
   const { id } = useParams({ from: "/_authenticated/pitches/$id/" });
   const { tab = "details" } = useSearch({ from: "/_authenticated/pitches/$id/" });
   const navigate = useNavigate({ from: "/pitches/$id/" });
+  const { user } = useAuth();
 
   const pitchQuery = useQuery({
     queryKey: queryKeys.pitch(id),
@@ -102,10 +106,14 @@ export function PitchDetailView() {
             <PitchDetailsEditor key={pitch.id} pitch={pitch} />
           </TabsContent>
           <TabsContent value="game-options">
-            <TabPending label="Game Options" />
+            <PitchGameOptionsEditor key={pitch.id} pitch={pitch} />
           </TabsContent>
           <TabsContent value="operating-hours-closures">
-            <TabPending label="Operating Hours & Closures" />
+            <PitchOperatingHoursAndClosures
+              key={pitch.id}
+              pitch={pitch}
+              canEditHours={user !== null && (user.id === pitch.ownerId || user.roles.includes("ADMIN"))}
+            />
           </TabsContent>
           <TabsContent value="booking-settings">
             <PitchBookingSettingsEditor key={pitch.id} pitch={pitch} />
@@ -135,14 +143,5 @@ function PitchSummary({ pitch }: { pitch: PitchDetail }) {
         <span>{getSurfaceLabel(pitch.surface)}</span>
       </p>
     </div>
-  );
-}
-
-/** A tab whose editor is ported in the next Pitch slice (#125). */
-function TabPending({ label }: { label: string }) {
-  return (
-    <p className="rounded-xl border border-dashed border-border bg-card/50 p-8 text-center text-sm text-muted-foreground">
-      {label} is being ported from the web dashboard (#125).
-    </p>
   );
 }

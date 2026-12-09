@@ -15,6 +15,10 @@ export const queryKeys = {
   myPitches: () => ["my-pitches"] as const,
   /** One Pitch with its Operating Hours and Closures (`getPitch`). */
   pitch: (pitchId: string | null | undefined) => ["pitch", pitchId] as const,
+  /** A Pitch's Game Options, active and inactive (`getPitchGameOptions`). */
+  pitchGameOptions: (pitchId: string | null | undefined) => ["pitch-game-options", pitchId] as const,
+  /** A Pitch's Operating Hours rules (`getPitchAvailabilityRules`). */
+  operatingHours: (pitchId: string | null | undefined) => ["availability-rules", pitchId] as const,
   /** Prefix of every owner Booking list: invalidating it refreshes the Requests queue and more. */
   ownerBookingsAll: () => ["owner-bookings"] as const,
   /** One owner Booking list, filtered (Requests asks for `PENDING_OWNER_CONFIRMATION`). */
