@@ -27,7 +27,7 @@ Conventions:
 | R7 | `/pitches` | `views/pitches/PitchesPage.tsx` | `/pitches` | signed-out → sign-in prompt | |
 | R8 | `/pitches/new` | `app/pitches/new/page.tsx` → `components/pitches/NewPitchForm.tsx` | `/pitches/new` | signed-out → sign-in prompt (inside the form) | Breadcrumb "Pitches / New Pitch", Cancel → `/pitches` |
 | R9 | `/pitches/[id]` | `views/pitches/PitchDetailPage.tsx` | `/pitches/$id` (search `tab`) | signed-out → sign-in prompt | Four tabs, see F7 |
-| R10 | `/pitches/[id]/availability` | `app/pitches/[id]/availability/page.tsx` | `/pitches/$id/availability` | none | Legacy: client-side `replace` to `/pitches/{id}?tab=operating-hours-closures`. Keep as a router redirect or drop on purpose (see 9.2) |
+| R10 | `/pitches/[id]/availability` | `app/pitches/[id]/availability/page.tsx` | ~~`/pitches/$id/availability`~~ | none | Legacy: client-side `replace` to `/pitches/{id}?tab=operating-hours-closures`. **Dropped in #124** (see 9.2) |
 | R11 | `/matches/[id]` | `app/matches/[id]/page.tsx` (+ `components/matches/MatchResultSection.tsx`) | `/matches/$id` | **none**: relies on the API's 403 | No `OwnerShell`. Reached only from the Today "Submit Score →" link |
 | R12 | `/admin` | `app/admin/page.tsx` | `/admin` | admin layout | Server `redirect("/admin/pitch-owners")` |
 | R13 | `/admin/pitch-owners` | `views/admin/pitch-owners/PitchOwnersPage.tsx` → `PitchOwnersList` | `/admin/pitch-owners` | admin layout | |
@@ -116,10 +116,10 @@ This is the behaviour the session-model decision ([#110](https://github.com/tita
 - **F5 Pitches list** (R7)
   - [ ] `getMyPitches()` `["my-pitches"]`; card per Pitch with `PitchVisibilityBadge` (Visible to Players / Hidden (Pitch Inactive) / no active Game Options), Game Options from-price via `formatMoney`, link to `/pitches/{id}`; "+ Add New Pitch"; error with retry; empty state → `/pitches/new`.
 - **F6 New Pitch** (R8, `NewPitchForm`)
-  - [ ] Fields: name, description, address, city, lat/lng (must parse: "Latitude and Longitude must be valid numbers."), surface, Buffer and Lead Time (options in `pitch-constants.ts`), amenities (default LIGHTING, PARKING), one or more Game Option rows (format, duration, price in DZD > 0: "All Game Option prices must be greater than zero."; at least one row).
+  - [ ] Fields: name, description, address, city, lat/lng (must parse: "Latitude and Longitude must be valid numbers."), surface, Buffer and Lead Time (options in `pitch-constants.ts`), amenities (default SHOWERS, LIGHTING, PARKING), one or more Game Option rows (format, duration, price in DZD > 0: "All Game Option prices must be greater than zero."; at least one row).
   - [ ] `createPitch({ …, gameOptions with price.amountMinor = round(DZD × 100), photos: [] })`, then `push("/pitches/{id}")`.
 - **F7 Pitch detail** (R9)
-  - [ ] Tab from `?tab=` with whitelist `details | game-options | operating-hours-closures | booking-settings`, default `details`. Switching tabs is local state and does **not** write back to the URL (see 9.4).
+  - [ ] Tab from `?tab=` with whitelist `details | game-options | operating-hours-closures | booking-settings`, default `details`. **Changed in #124** (see 9.4): switching tabs writes `?tab=` back with `replace`, so a reload keeps the tab. Was: local state, never written back.
   - [ ] Header with breadcrumbs back to `/pitches` and `PitchVisibilityBadge`; loading, signed-out and error/not-found states.
   - [ ] **Details** (`PitchDetailsEditor`): name, description, address, city, lat/lng, surface, amenities, active flag → `updatePitch`; success message clears after 4 s.
   - [ ] **Game Options** (`PitchGameOptionsEditor`): `getPitchGameOptions` `["pitch-game-options", id]`; list; edit price only; deactivate behind a confirmation dialog; add (format, duration, price) → `createPitchGameOption` / `updatePitchGameOption`; banner "Format and Duration cannot be modified after creation because confirmed Bookings and match records snapshot them."
@@ -249,11 +249,11 @@ Client construction (`lib/api.ts`): `createApiClient({ baseUrl, withCredentials:
 ## 9. Things to decide, not copy blindly
 
 1. **Decided in #120: `/profile` is dropped.** **`/profile` is a Player screen on an owner dashboard.** It edits position, skill level and location, which are Player attributes (ADR 0002: a Pitch Owner is never a Player), and nothing links to it. Options: port it as is for parity, or drop it and record that. Either way, say which in the slice.
-2. **`/pitches/[id]/availability`** exists only to redirect old links. A desktop app has no old bookmarks. Dropping it is fine if recorded; it also removes an exclusion from the glossary test.
+2. **Decided in #124: dropped.** **`/pitches/[id]/availability`** exists only to redirect old links. A desktop app has no old bookmarks. Dropping it is fine if recorded; it also removes an exclusion from the glossary test.
 3. **`/matches/$id` is outside `OwnerShell`** (no sidebar) and has no signed-in check. Faithful means the same; note it if the slice adds the shell.
-4. **Pitch detail tabs** read `?tab=` but never write it, so a refresh loses the tab. With TanStack Router search params it is natural to write it. That is a small behaviour change: the slice should state it.
-5. **Two cache keys for the same list.** `getMyPitches()` is cached as `owner-pitches` (Today, Schedule) and `my-pitches` (Pitches list). Pitch editors invalidate only `my-pitches`, so the Today filter and the Schedule selector can show a stale Pitch name until refetched. One key fixes it.
-6. **Invalidations of keys nobody reads**: `owner-actions`, `owner-matches`, `available-slots` (a mobile key; the dashboard never reads it). Harmless; drop or keep.
+4. **Decided in #124: the tab is written back** (`validateSearch` + `navigate({ search, replace: true })`). **Pitch detail tabs** read `?tab=` but never write it, so a refresh loses the tab. With TanStack Router search params it is natural to write it. That is a small behaviour change: the slice should state it.
+5. **Decided in #122: one key, `my-pitches`.** **Two cache keys for the same list.** `getMyPitches()` is cached as `owner-pitches` (Today, Schedule) and `my-pitches` (Pitches list). Pitch editors invalidate only `my-pitches`, so the Today filter and the Schedule selector can show a stale Pitch name until refetched. One key fixes it.
+6. **Decided in #124 for the Pitch editors: `available-slots` is not invalidated** (`lib/pitchQueries.ts` invalidates `pitch/{id}` and `my-pitches` only). **Invalidations of keys nobody reads**: `owner-actions`, `owner-matches`, `available-slots` (a mobile key; the dashboard never reads it). Harmless; drop or keep.
 7. **Inconsistent copy.** The Booking modal's outcome select says "LATE_CANCELLATION (Cancelled within 2h)" while the cancelled-by-Team banner says "Late cancellation (< 6 hours before match start)". `docs/design.md` says "A cancellation within six hours of the scheduled start is late", so the select label is wrong: fix it in the port.
 8. **Inconsistent styling.** `login`, `profile` and `AvailabilityRuleEditor` use raw `zinc`/`emerald`/`gray` light-mode classes instead of tokens. The shadcn restyle themed from `@footconnect/ui` replaces these anyway. Do not port the raw classes.
 9. **Score-entry idempotency differs.** The modal's score key is settled on success only. `MatchResultSection` generates a fresh key after success and keeps it on error. Both are correct; keep them.

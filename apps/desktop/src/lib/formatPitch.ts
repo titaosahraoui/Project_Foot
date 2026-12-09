@@ -1,3 +1,11 @@
+import type { Money } from "@footconnect/shared";
+import { formatMoney } from "./formatMoney";
+
+/** A Pitch's cheapest active Game Option as copy: "from 3,000 DZD", or "No Game Options". */
+export function fromPriceLabel(fromPrice: Money | null | undefined): string {
+  return fromPrice ? `from ${formatMoney(fromPrice)}` : "No Game Options";
+}
+
 /** A match format as a short label: FIVE_A_SIDE is "5v5". */
 export function getFormatBadge(format?: string | null): string {
   switch (format) {
