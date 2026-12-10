@@ -1,0 +1,45 @@
+# Pilot API on Fly.io (Spec 13, #158). Deploy from the repository root, which is the build context:
+#   fly deploy --config apps/api/fly.toml --dockerfile apps/api/Dockerfile
+# Secrets (database, Redis, JWT) are set with `fly secrets set`; see docs/operations/pilot-api.md.
+# Always pass --dockerfile: the build context is the directory you run `fly deploy` from.
+# The app name is set by scripts/pilot-setup.sh when the app is created.
+
+app = "footconnect-api"
+primary_region = "cdg"
+
+[env]
+  NODE_ENV = "production"
+  API_PORT = "4000"
+
+# One image, two process groups. Only `web` takes HTTP traffic.
+[processes]
+  web = "node dist/main.js"
+  worker = "node dist/worker.js"
+
+# Applies migrations before new machines start. A failed migration stops the deploy.
+[deploy]
+  release_command = "./node_modules/.bin/prisma migrate deploy"
+  strategy = "rolling"
+
+[http_service]
+  processes = ["web"]
+  internal_port = 4000
+  force_https = true
+  # Always on: a venue's first sign-in of the day must not wait for a cold start.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # /health returns 503 only when the API is down. Degraded (Redis or worker heartbeat)
+  # still returns 200, so a worker problem never takes sign-in offline.
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  processes = ["web", "worker"]
+  size = "shared-cpu-1x"
+  memory = "512mb"
