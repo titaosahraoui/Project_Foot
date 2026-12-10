@@ -1,4 +1,3 @@
-import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { type Express } from "express";
 import helmet from "helmet";
@@ -58,7 +57,6 @@ export function createApp(): Express {
     }),
   );
   app.use(express.json());
-  app.use(cookieParser());
   app.use(requestId);
   app.use(pinoHttp({ logger }));
 

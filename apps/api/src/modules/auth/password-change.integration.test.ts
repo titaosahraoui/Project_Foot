@@ -42,14 +42,14 @@ describe("required password change (integration)", () => {
 
     const res = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.user.email, password, surface: "web" });
+      .send({ email: owner.user.email, password, surface: "desktop" });
 
     expect(res.status).toBe(200);
     expect(res.body.user.mustChangePassword).toBe(true);
   });
 });
 
-/** A Pitch Owner who still holds the temporary password, signed in on the web dashboard. */
+/** A Pitch Owner who still holds the temporary password, signed in on the desktop app. */
 async function ownerWithTemporaryPassword() {
   const owner = await createTestUserWithRoles(app, ["PITCH_OWNER"]);
   createdEmails.push(owner.user.email);
@@ -59,7 +59,7 @@ async function ownerWithTemporaryPassword() {
   });
   const signIn = await request(app)
     .post("/api/v1/auth/login")
-    .send({ email: owner.user.email, password, surface: "web" });
+    .send({ email: owner.user.email, password, surface: "desktop" });
   expect(signIn.status).toBe(200);
   return signIn.body as {
     accessToken: string;
@@ -101,7 +101,7 @@ describe("while a password change is required", () => {
 
     const refreshed = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: owner.refreshToken, surface: "web" });
+      .send({ refreshToken: owner.refreshToken, surface: "desktop" });
     expect(refreshed.status).toBe(200);
 
     const loggedOut = await request(app)
@@ -188,12 +188,12 @@ describe("changing the password", () => {
 
     const oldPassword = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.user.email, password, surface: "web" });
+      .send({ email: owner.user.email, password, surface: "desktop" });
     expect(oldPassword.status).toBe(401);
 
     const newSignIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.user.email, password: newPassword, surface: "web" });
+      .send({ email: owner.user.email, password: newPassword, surface: "desktop" });
     expect(newSignIn.status).toBe(200);
     expect(newSignIn.body.user.mustChangePassword).toBe(false);
   });
@@ -202,7 +202,7 @@ describe("changing the password", () => {
     const owner = await ownerWithTemporaryPassword();
     const otherSession = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.user.email, password, surface: "web" });
+      .send({ email: owner.user.email, password, surface: "desktop" });
     expect(otherSession.status).toBe(200);
 
     const changed = await request(app)
@@ -213,12 +213,12 @@ describe("changing the password", () => {
 
     const otherRefresh = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: otherSession.body.refreshToken, surface: "web" });
+      .send({ refreshToken: otherSession.body.refreshToken, surface: "desktop" });
     expect(otherRefresh.status).toBe(401);
 
     const thisRefresh = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: owner.refreshToken, surface: "web" });
+      .send({ refreshToken: owner.refreshToken, surface: "desktop" });
     expect(thisRefresh.status).toBe(200);
   });
 
@@ -226,7 +226,7 @@ describe("changing the password", () => {
     const owner = await ownerWithTemporaryPassword();
     const otherSession = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.user.email, password, surface: "web" });
+      .send({ email: owner.user.email, password, surface: "desktop" });
     expect(otherSession.status).toBe(200);
     const otherHeaders = authHeader(otherSession.body.accessToken);
     const before = await request(app).get("/api/v1/users/me").set(otherHeaders);
@@ -259,7 +259,7 @@ describe("changing the password", () => {
 
     const refreshed = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: owner.refreshToken, surface: "web" });
+      .send({ refreshToken: owner.refreshToken, surface: "desktop" });
     expect(refreshed.status).toBe(200);
 
     const me = await request(app).get("/api/v1/users/me").set(authHeader(owner.accessToken));

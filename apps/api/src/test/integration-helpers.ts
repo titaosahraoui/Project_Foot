@@ -18,9 +18,9 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}_${randomUUID()}@test.com`;
 }
 
-/** The app a test account signs in from: Players use mobile, everyone else the web dashboard. */
+/** The app a test account signs in from: Players use mobile, everyone else the desktop dashboard. */
 export function surfaceForRoles(roles: readonly UserRole[]): ClientSurface {
-  return roles.includes("PLAYER") ? "mobile" : "web";
+  return roles.includes("PLAYER") ? "mobile" : "desktop";
 }
 
 export function authHeader(token: string): { Authorization: string } {

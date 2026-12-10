@@ -53,7 +53,7 @@ describe("creating a Pitch from the dashboard form (create-pitch report)", () =>
 });
 
 describe("an Admin creates a Pitch Owner", () => {
-  it("returns the account and a temporary password, which signs in on the web and only on the web", async () => {
+  it("returns the account and a temporary password, which signs in on the desktop app and only there", async () => {
     const admin = await createTestUserWithRoles(app, ["ADMIN"]);
     createdEmails.push(admin.user.email);
     const email = uniqueEmail("new-owner");
@@ -75,7 +75,7 @@ describe("an Admin creates a Pitch Owner", () => {
 
     const onWeb = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email, password: temporaryPassword, surface: "web" });
+      .send({ email, password: temporaryPassword, surface: "desktop" });
     expect(onWeb.status).toBe(200);
     expect(onWeb.body.user).toMatchObject({
       roles: ["PITCH_OWNER"],
@@ -215,7 +215,7 @@ describe("an Admin creates a Pitch Owner", () => {
 
     const signIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email, password: temporaryPassword, surface: "web" });
+      .send({ email, password: temporaryPassword, surface: "desktop" });
     expect(signIn.status).toBe(200);
     const headers = authHeader(signIn.body.accessToken);
 

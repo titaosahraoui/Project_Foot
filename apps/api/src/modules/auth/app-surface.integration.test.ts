@@ -55,24 +55,64 @@ describe("app surface enforcement (integration)", () => {
     expect(refreshed.headers["set-cookie"]).toBeUndefined();
   });
 
-  it("keeps a web session in the refresh cookie", async () => {
-    const email = await createStaff("ADMIN", "surface-web-cookie");
+  it.each([
+    { endpoint: "login", body: { email: "web@test.com", password } },
+    { endpoint: "register", body: { email: "web@test.com", password, displayName: "Web" } },
+    { endpoint: "refresh", body: { refreshToken: "any-token" } },
+  ])("refuses the retired web surface on $endpoint with a validation error", async ({ endpoint, body }) => {
+    const res = await request(app)
+      .post(`/api/v1/auth/${endpoint}`)
+      .send({ ...body, surface: "web" });
+
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe("VALIDATION_ERROR");
+  });
+
+  it("never sets a cookie, and refreshes and signs out with the body token only", async () => {
+    const email = uniqueEmail("surface-no-cookie");
+    createdEmails.push(email);
+    const registered = await request(app)
+      .post("/api/v1/auth/register")
+      .send({ email, password, displayName: "No Cookie", surface: "mobile" });
+    expect(registered.status).toBe(201);
+    expect(registered.headers["set-cookie"]).toBeUndefined();
 
     const signedIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email, password, surface: "web" });
+      .send({ email, password, surface: "mobile" });
     expect(signedIn.status).toBe(200);
-    const cookie = signedIn.headers["set-cookie"] as unknown as string[];
-    expect(cookie.some((c) => c.startsWith("fc_refresh=") && c.includes("HttpOnly"))).toBe(true);
+    expect(signedIn.headers["set-cookie"]).toBeUndefined();
+    const { refreshToken } = signedIn.body;
+
+    const cookieOnly = await request(app)
+      .post("/api/v1/auth/refresh")
+      .set("Cookie", `fc_refresh=${refreshToken}`)
+      .send({ surface: "mobile" });
+    expect(cookieOnly.status).toBe(401);
+
+    const cookieLogout = await request(app)
+      .post("/api/v1/auth/logout")
+      .set("Cookie", `fc_refresh=${refreshToken}`)
+      .send({});
+    expect(cookieLogout.status).toBe(204);
+    expect(cookieLogout.headers["set-cookie"]).toBeUndefined();
 
     const refreshed = await request(app)
       .post("/api/v1/auth/refresh")
-      .set("Cookie", cookie)
-      .send({ surface: "web" });
+      .send({ refreshToken, surface: "mobile" });
     expect(refreshed.status).toBe(200);
-    expect(refreshed.headers["set-cookie"]).toEqual(
-      expect.arrayContaining([expect.stringMatching(/^fc_refresh=/)]),
-    );
+    expect(refreshed.headers["set-cookie"]).toBeUndefined();
+
+    const out = await request(app)
+      .post("/api/v1/auth/logout")
+      .send({ refreshToken: refreshed.body.refreshToken });
+    expect(out.status).toBe(204);
+    expect(out.headers["set-cookie"]).toBeUndefined();
+
+    const afterLogout = await request(app)
+      .post("/api/v1/auth/refresh")
+      .send({ refreshToken: refreshed.body.refreshToken, surface: "mobile" });
+    expect(afterLogout.status).toBe(401);
   });
 
   it("refuses a Player signing in on the desktop app", async () => {
@@ -88,32 +128,6 @@ describe("app surface enforcement (integration)", () => {
       "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
     );
   });
-
-  it.each([
-    { from: "web", to: "desktop" },
-    { from: "desktop", to: "web" },
-  ] as const)(
-    "refuses refreshing a $from session as $to, and ends that session",
-    async ({ from, to }) => {
-      const email = await createStaff("PITCH_OWNER", `surface-${from}-to-${to}`);
-      const signedIn = await request(app)
-        .post("/api/v1/auth/login")
-        .send({ email, password, surface: from });
-      expect(signedIn.status).toBe(200);
-      const { refreshToken } = signedIn.body;
-
-      const switched = await request(app)
-        .post("/api/v1/auth/refresh")
-        .send({ refreshToken, surface: to });
-      expect(switched.status).toBe(403);
-      expect(switched.body.code).toBe("WRONG_APP_SURFACE");
-
-      const back = await request(app)
-        .post("/api/v1/auth/refresh")
-        .send({ refreshToken, surface: from });
-      expect(back.status).toBe(401);
-    },
-  );
 
   it.each(["ADMIN", "PITCH_OWNER"] as const)("refuses a %s signing in on mobile", async (role) => {
     const email = uniqueEmail(`surface-${role.toLowerCase()}`);
@@ -132,22 +146,8 @@ describe("app surface enforcement (integration)", () => {
     expect(mobile.body.code).toBe("WRONG_APP_SURFACE");
     expect(mobile.body.message).toBe("Pitch Owner and Admin accounts use the FootConnect dashboard.");
 
-    const web = await request(app).post("/api/v1/auth/login").send({ email, password, surface: "web" });
-    expect(web.status).toBe(200);
-  });
-
-  it("refuses a Player signing in on the web dashboard", async () => {
-    const email = await registerPlayer();
-
-    const res = await request(app)
-      .post("/api/v1/auth/login")
-      .send({ email, password, surface: "web" });
-
-    expect(res.status).toBe(403);
-    expect(res.body.code).toBe("WRONG_APP_SURFACE");
-    expect(res.body.message).toBe(
-      "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.",
-    );
+    const desktop = await request(app).post("/api/v1/auth/login").send({ email, password, surface: "desktop" });
+    expect(desktop.status).toBe(200);
   });
 
   it("refuses a sign-in that does not say which app is calling", async () => {
@@ -161,13 +161,13 @@ describe("app surface enforcement (integration)", () => {
     expect(res.body.code).toBe("VALIDATION_ERROR");
   });
 
-  it("refuses registration from the web dashboard", async () => {
-    const email = uniqueEmail("surface-web-register");
+  it("refuses registration from the desktop app", async () => {
+    const email = uniqueEmail("surface-desktop-register");
     createdEmails.push(email);
 
     const res = await request(app)
       .post("/api/v1/auth/register")
-      .send({ email, password, displayName: "Would-be Owner", surface: "web" });
+      .send({ email, password, displayName: "Would-be Owner", surface: "desktop" });
 
     expect(res.status).toBe(403);
     expect(res.body.code).toBe("WRONG_APP_SURFACE");
@@ -201,7 +201,7 @@ describe("app surface enforcement (integration)", () => {
     expect(res.body.user.roles).toEqual(["PLAYER"]);
   });
 
-  it("refuses refreshing a mobile session as the web dashboard, and ends that session", async () => {
+  it("refuses refreshing a mobile session as the desktop app, and ends that session", async () => {
     const email = uniqueEmail("surface-refresh-switch");
     createdEmails.push(email);
     const registered = await request(app)
@@ -209,11 +209,11 @@ describe("app surface enforcement (integration)", () => {
       .send({ email, password, displayName: "Switcher", surface: "mobile" });
     const { refreshToken } = registered.body;
 
-    const asWeb = await request(app)
+    const asDesktop = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken, surface: "web" });
-    expect(asWeb.status).toBe(403);
-    expect(asWeb.body.code).toBe("WRONG_APP_SURFACE");
+      .send({ refreshToken, surface: "desktop" });
+    expect(asDesktop.status).toBe(403);
+    expect(asDesktop.body.code).toBe("WRONG_APP_SURFACE");
 
     const backOnMobile = await request(app)
       .post("/api/v1/auth/refresh")
@@ -222,7 +222,7 @@ describe("app surface enforcement (integration)", () => {
   });
 
   it("signs a Player out of a dashboard session that predates app enforcement", async () => {
-    const email = uniqueEmail("surface-legacy-web");
+    const email = uniqueEmail("surface-legacy-dashboard");
     createdEmails.push(email);
     const registered = await request(app)
       .post("/api/v1/auth/register")
@@ -236,13 +236,13 @@ describe("app surface enforcement (integration)", () => {
 
     const onDashboard = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken, surface: "web" });
+      .send({ refreshToken, surface: "desktop" });
     expect(onDashboard.status).toBe(403);
     expect(onDashboard.body.code).toBe("WRONG_APP_SURFACE");
 
     const retry = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken, surface: "web" });
+      .send({ refreshToken, surface: "desktop" });
     expect(retry.status).toBe(401);
   });
 
@@ -304,9 +304,7 @@ describe("app surface enforcement (integration)", () => {
 
   it.each([
     { roles: ["PLAYER"], surface: "mobile", allowed: true },
-    { roles: ["PITCH_OWNER"], surface: "web", allowed: true },
     { roles: ["PITCH_OWNER"], surface: "mobile", allowed: false },
-    { roles: ["ADMIN"], surface: "web", allowed: true },
     { roles: ["ADMIN"], surface: "mobile", allowed: false },
     { roles: ["PITCH_OWNER"], surface: "desktop", allowed: true },
     { roles: ["ADMIN"], surface: "desktop", allowed: true },

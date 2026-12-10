@@ -198,7 +198,7 @@ describe("ApiClient - Bookings methods", () => {
       } as Response;
     });
 
-    const client = createApiClient({ baseUrl: "https://api.test", surface: "web" });
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "desktop" });
     const res = await client.updateBookingPaymentStatus("b-123", { paymentStatus: "PAID_AT_VENUE" });
 
     expect(capturedUrl).toBe("https://api.test/api/v1/bookings/b-123/payment");
@@ -791,7 +791,7 @@ describe("ApiClient - password and Pitch Owner accounts", () => {
 
     const client = createApiClient({
       baseUrl: "https://api.test",
-      surface: "web",
+      surface: "desktop",
       getToken: () => "test-token",
     });
     const user = await client.changePassword({
@@ -833,7 +833,7 @@ describe("ApiClient - password and Pitch Owner accounts", () => {
 
     const client = createApiClient({
       baseUrl: "https://api.test",
-      surface: "web",
+      surface: "desktop",
       getToken: () => "admin-token",
     });
     const created = await client.createPitchOwner({
@@ -863,7 +863,7 @@ describe("ApiClient - password and Pitch Owner accounts", () => {
 
     const client = createApiClient({
       baseUrl: "https://api.test",
-      surface: "web",
+      surface: "desktop",
       getToken: () => "admin-token",
     });
     const list = await client.listPitchOwners();
@@ -897,7 +897,7 @@ describe("ApiClient - password and Pitch Owner accounts", () => {
 
     const client = createApiClient({
       baseUrl: "https://api.test",
-      surface: "web",
+      surface: "desktop",
       getToken: () => "admin-token",
     });
     const reset = await client.resetPitchOwnerPassword("owner-1");

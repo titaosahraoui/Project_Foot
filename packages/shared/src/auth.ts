@@ -28,10 +28,10 @@ export type LoginInput = z.infer<typeof loginSchema>;
 
 /**
  * Which FootConnect app is calling. Each app serves one audience:
- * the web and desktop dashboards are for Pitch Owners and Admins, the mobile app is for Players.
- * Only `web` keeps its refresh token in an httpOnly cookie; `desktop` and `mobile` hold it themselves.
+ * the desktop dashboard is for Pitch Owners and Admins, the mobile app is for Players.
+ * Both hold their own refresh token; the API never sets a cookie.
  */
-export const clientSurfaceSchema = z.enum(["web", "desktop", "mobile"]);
+export const clientSurfaceSchema = z.enum(["desktop", "mobile"]);
 export type ClientSurface = z.infer<typeof clientSurfaceSchema>;
 
 /** Wire shape of a sign-in request: credentials plus the calling app. */
@@ -47,8 +47,8 @@ export const registerRequestSchema = registerSchema.extend({
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;
 
 /**
- * Refresh request: the calling app, plus the refresh token in the body for the desktop
- * and mobile apps. The web dashboard sends its refresh token as an httpOnly cookie instead.
+ * Refresh request: the calling app and its refresh token. The token is read from the body only;
+ * a request without one is refused with 401.
  */
 export const refreshSchema = z.object({
   refreshToken: z.string().optional(),
@@ -84,7 +84,7 @@ export const authResponseSchema = z.object({
   accessToken: z.string(),
   /**
    * The desktop and mobile apps keep this token and send it back in the body to refresh or
-   * sign out. The web dashboard also receives it as an httpOnly cookie, which it uses instead.
+   * sign out. It is only ever returned in the body, never as a cookie.
    */
   refreshToken: z.string().optional(),
 });

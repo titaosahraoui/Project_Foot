@@ -91,8 +91,6 @@ export interface ApiClientOptions {
   baseUrl: string;
   /** Optional token provider for the Authorization header. */
   getToken?: () => string | null | undefined | Promise<string | null | undefined>;
-  /** Send cookies with requests (web uses this for the httpOnly refresh cookie). */
-  withCredentials?: boolean;
   /**
    * Which FootConnect app this client belongs to. Sent on sign-in, registration and
    * refresh; the API refuses accounts whose Role does not belong on this app.
@@ -371,11 +369,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     headers.set("Content-Type", "application/json");
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
-    const res = await fetch(`${options.baseUrl}${path}`, {
-      ...init,
-      headers,
-      credentials: options.withCredentials ? "include" : init.credentials,
-    });
+    const res = await fetch(`${options.baseUrl}${path}`, { ...init, headers });
     const text = await res.text();
     const body: unknown = text ? JSON.parse(text) : undefined;
 

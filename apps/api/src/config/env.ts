@@ -95,15 +95,11 @@ export const envSchema = z.object({
   ACCESS_TOKEN_TTL: z.string().default("15m"),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
 
-  // CORS / cookies.
+  // CORS.
   // Comma-separated list of allowed origins (Expo web :8081, desktop webview).
   CORS_ORIGIN: z
     .string()
     .default("http://localhost:8081,http://tauri.localhost"),
-  COOKIE_SECURE: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((v) => v === "true"),
 
   // Sign-in / register / refresh rate limits (sliding window).
   AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
