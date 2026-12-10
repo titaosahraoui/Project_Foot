@@ -54,7 +54,7 @@ apps/desktop/
     ├── src/credentials.rs  the three Credential Manager commands, with tests
     ├── build.rs            declares the commands so capabilities govern them
     ├── capabilities/default.json
-    ├── icons/              from apps/mobile/assets/icon.png (`pnpm tauri icon`)
+    ├── icons/              from packages/ui/brand/kickoff-mark.svg (see packages/ui/brand/README.md)
     └── tauri.conf.json
 ```
 
