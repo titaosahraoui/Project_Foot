@@ -80,7 +80,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Submits the Team's independent score and responds to booking-outcome disputes.
 - A Team has one active Captain. The Captain must transfer captaincy before leaving.
 
-### Pitch Owner (web dashboard)
+### Pitch Owner (dashboard)
 
 - Created only by an Admin, with a one-time temporary password that must be changed at first sign-in.
 - Manages only their own Pitches: Game Options, Operating Hours, Closures, Buffer and Lead Time.
@@ -89,7 +89,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Reports each Team's booking outcome and submits an independent match score.
 - Can't alter Captain submissions or change Elo directly.
 
-### Admin (web dashboard)
+### Admin (dashboard)
 
 - Creates Pitch Owners and issues new temporary passwords. Issuing one signs the owner out everywhere.
 - Resolves disputed booking outcomes and match results, always with a resolution reason.
@@ -249,7 +249,7 @@ Tabs: **Home, Teams, Play, Notifications, Profile.**
 
 The mobile app shares the dashboard's **Stadium-at-Night** visual language. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.
 
-### Pitch Owner web dashboard _(spec #12)_
+### Pitch Owner dashboard _(spec #12)_
 
 The dashboard is organised around the owner's day. There's no public sign-up, and the sign-in page explains how to get an account.
 

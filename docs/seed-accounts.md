@@ -8,7 +8,7 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 ```
 
 - Every account uses the password **`password123`**.
-- Every account holds exactly one Role. Players sign in on the mobile app, Pitch Owners and the Admin on the web dashboard.
+- Every account holds exactly one Role. Players sign in on the mobile app, Pitch Owners and the Admin on the desktop dashboard.
 - Dates are relative to the day the command runs. Re-run it when the in-flight states have lapsed.
 - Restart the lifecycle worker after seeding so it schedules the seeded deadlines.
 - The command refuses to run unless `NODE_ENV` is `development` or `test`.

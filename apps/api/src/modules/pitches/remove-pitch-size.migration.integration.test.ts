@@ -12,9 +12,9 @@ const sql = readFileSync(
 );
 const dataSteps = sql
   .slice(sql.indexOf("-- DATA STEP 1"), sql.indexOf('ALTER TABLE "pitch_availability_rules"'))
-  .split(";\n")
+  .split(/;\r?\n/) // CRLF on Windows checkouts
   .map((s) => s.trim())
-  .filter((s) => s.length > 0 && !s.split("\n").every((l) => l.startsWith("--")));
+  .filter((s) => s.length > 0 && !s.split(/\r?\n/).every((l) => l.startsWith("--")));
 
 class Rollback extends Error {}
 

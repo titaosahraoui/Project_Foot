@@ -5,7 +5,6 @@ node_modules/
 # Builds
 dist/
 build/
-.next/
 out/
 .expo/
 .expo-shared/

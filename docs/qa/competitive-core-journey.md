@@ -1,5 +1,7 @@
 # FootConnect — Competitive Core Journey QA Checklist
 
+> **Note:** `apps/web` was replaced by the desktop app `apps/desktop` (ADR 0004, Spec 12). This document is a historical record and is kept as written.
+
 This document details the complete end-to-end user verification checklist for the competitive core product journey across the mobile app (`apps/mobile`) and the pitch owner / admin web dashboard (`apps/web`).
 
 ---

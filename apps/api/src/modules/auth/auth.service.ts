@@ -142,7 +142,6 @@ export async function resetPitchOwnerPassword(
 }
 
 const ROLES_ALLOWED_ON_SURFACE: Readonly<Record<ClientSurface, readonly UserRole[]>> = {
-  web: ["PITCH_OWNER", "ADMIN"],
   desktop: ["PITCH_OWNER", "ADMIN"],
   mobile: ["PLAYER"],
 };
@@ -151,7 +150,6 @@ const DASHBOARD_IS_FOR_STAFF =
   "This dashboard is for Pitch Owners and Admins. Players use the FootConnect mobile app.";
 
 const WRONG_SURFACE_MESSAGE: Readonly<Record<ClientSurface, string>> = {
-  web: DASHBOARD_IS_FOR_STAFF,
   desktop: DASHBOARD_IS_FOR_STAFF,
   mobile: "Pitch Owner and Admin accounts use the FootConnect dashboard.",
 };
@@ -198,7 +196,7 @@ export async function refresh(
 
   // A session belongs to the app that created it, and only to a Role allowed there.
   // Sessions from before app-surface enforcement have no recorded app; the Role
-  // check alone decides for them, which signs Players out of the web dashboard.
+  // check alone decides for them, which signs Players out of the desktop dashboard.
   const session = await repo.findActiveRefreshSession(payload.jti, payload.userId);
   if (session) {
     const switchedApp = session.surface !== null && session.surface !== surface;

@@ -1,5 +1,7 @@
 # API integration test inventory
 
+> **Note:** `apps/web` was replaced by the desktop app `apps/desktop` (ADR 0004, Spec 12). This document is a historical record and is kept as written.
+
 This is an inventory only. No tests were changed. It is the starting point for the integration suite refactor.
 
 - Snapshot: commit `47867ed` on branch `refactor/integration-tests`.

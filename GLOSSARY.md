@@ -21,7 +21,7 @@ _Avoid_: Squad, club
 A Player who leads a specific team. Captain is a position within a team, not a Role.
 
 **Pitch Owner**:
-An account that operates one or more Pitches and manages them through the web dashboard. A Pitch Owner is never also a Player.
+An account that operates one or more Pitches and manages them through the desktop dashboard. A Pitch Owner is never also a Player.
 _Avoid_: Owner (alone, when team ownership could be meant), venue manager
 
 **Admin**:

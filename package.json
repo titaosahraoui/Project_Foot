@@ -11,8 +11,8 @@
     "build": "turbo run build",
     "lint": "eslint \"packages/**/*.ts\" \"apps/api/**/*.ts\"",
     "typecheck": "turbo run typecheck",
-    "gate:client": "pnpm --filter @footconnect/web build && pnpm --filter @footconnect/desktop build && pnpm --filter @footconnect/landing build && pnpm --filter @footconnect/mobile typecheck",
-    "gate:m13": "pnpm --filter @footconnect/api test:integration && pnpm --filter @footconnect/web build && pnpm --filter @footconnect/mobile typecheck && pnpm typecheck && pnpm lint && pnpm test",
+    "gate:client": "pnpm --filter @footconnect/desktop build && pnpm --filter @footconnect/landing build && pnpm --filter @footconnect/mobile typecheck",
+    "gate:m13": "pnpm --filter @footconnect/api test:integration && pnpm --filter @footconnect/desktop build && pnpm --filter @footconnect/mobile typecheck && pnpm typecheck && pnpm lint && pnpm test",
     "test": "turbo run test",
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\""
   },

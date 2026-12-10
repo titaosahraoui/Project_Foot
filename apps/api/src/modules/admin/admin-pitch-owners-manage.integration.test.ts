@@ -116,7 +116,7 @@ describe("an Admin issues a new temporary password", () => {
     // The owner signs in and sets a password of their own, so the flag is off.
     const firstSignIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.email, password: owner.temporaryPassword, surface: "web" });
+      .send({ email: owner.email, password: owner.temporaryPassword, surface: "desktop" });
     expect(firstSignIn.status).toBe(200);
     const chosenPassword = "owner-chosen-secret";
     const changed = await request(app)
@@ -128,7 +128,7 @@ describe("an Admin issues a new temporary password", () => {
     // A second device is signed in when the owner "loses" the password.
     const signedIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.email, password: chosenPassword, surface: "web" });
+      .send({ email: owner.email, password: chosenPassword, surface: "desktop" });
     expect(signedIn.status).toBe(200);
     const oldAccess: string = signedIn.body.accessToken;
     const oldRefresh: string = signedIn.body.refreshToken;
@@ -160,18 +160,18 @@ describe("an Admin issues a new temporary password", () => {
     expect(oldAccessAfter.status).toBe(401);
     const oldRefreshAfter = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: oldRefresh, surface: "web" });
+      .send({ refreshToken: oldRefresh, surface: "desktop" });
     expect(oldRefreshAfter.status).toBe(401);
 
     // The old password stops working; the new temporary one signs in and forces a change.
     const oldPassword = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.email, password: chosenPassword, surface: "web" });
+      .send({ email: owner.email, password: chosenPassword, surface: "desktop" });
     expect(oldPassword.status).toBe(401);
 
     const withTemporary = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.email, password: newTemporary, surface: "web" });
+      .send({ email: owner.email, password: newTemporary, surface: "desktop" });
     expect(withTemporary.status).toBe(200);
     expect(withTemporary.body.user.mustChangePassword).toBe(true);
 
@@ -188,13 +188,13 @@ describe("an Admin issues a new temporary password", () => {
 
     const signedIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.email, password: owner.temporaryPassword, surface: "web" });
+      .send({ email: owner.email, password: owner.temporaryPassword, surface: "desktop" });
     expect(signedIn.status).toBe(200);
     const beforeRefresh: string = signedIn.body.accessToken;
 
     const refreshed = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: signedIn.body.refreshToken, surface: "web" });
+      .send({ refreshToken: signedIn.body.refreshToken, surface: "desktop" });
     expect(refreshed.status).toBe(200);
     const afterRefresh: string = refreshed.body.accessToken;
     expect((await request(app).get("/api/v1/users/me").set(authHeader(beforeRefresh))).status).toBe(200);
@@ -208,7 +208,7 @@ describe("an Admin issues a new temporary password", () => {
     expect((await request(app).get("/api/v1/users/me").set(authHeader(afterRefresh))).status).toBe(401);
     const rotatedRefresh = await request(app)
       .post("/api/v1/auth/refresh")
-      .send({ refreshToken: refreshed.body.refreshToken, surface: "web" });
+      .send({ refreshToken: refreshed.body.refreshToken, surface: "desktop" });
     expect(rotatedRefresh.status).toBe(401);
   });
 
@@ -250,7 +250,7 @@ describe("an Admin issues a new temporary password", () => {
     // The temporary password is still the owner's password.
     const signIn = await request(app)
       .post("/api/v1/auth/login")
-      .send({ email: owner.email, password: owner.temporaryPassword, surface: "web" });
+      .send({ email: owner.email, password: owner.temporaryPassword, surface: "desktop" });
     expect(signIn.status).toBe(200);
   });
 });

@@ -2,8 +2,8 @@ import type { DisputeStatusFilter } from "./adminDisputes";
 
 /**
  * Every TanStack Query key in the app comes from here: queries, invalidations and route loaders
- * alike. Never write a key inline, so one resource always has one key (the web dashboard split
- * the Pitch cache across two). Add a domain's keys with the slice that first queries it.
+ * alike. Never write a key inline, so one resource always has one key (the dashboard this app
+ * replaced split the Pitch cache across two). Add a domain's keys with the slice that first queries it.
  */
 export const queryKeys = {
   /** `GET /health`: the API status line on the sign-in screen. */
@@ -12,7 +12,7 @@ export const queryKeys = {
   viewerActionQueue: () => ["viewer-action-queue"] as const,
   /**
    * The signed-in owner's Pitches (`getMyPitches`). One key for Today, the Schedule and the Pitches
-   * list, so renaming a Pitch refreshes every screen (the web dashboard split it in two).
+   * list, so renaming a Pitch refreshes every screen (the dashboard this app replaced split it in two).
    */
   myPitches: () => ["my-pitches"] as const,
   /** One Pitch with its Operating Hours and Closures (`getPitch`). */

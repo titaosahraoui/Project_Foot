@@ -93,7 +93,7 @@ export const colors = {
   success: "#00fd93",
   warning: "#ffb200",
 
-  // ---- Web dashboard states (Stadium-at-Night on the owner dashboard) ----
+  // ---- Dashboard states (Stadium-at-Night on the owner dashboard) ----
   successPress: "#00d67b",
   warningPress: "#d69500",
   onWarning: "#1f1400",

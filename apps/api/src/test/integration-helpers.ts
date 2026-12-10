@@ -18,9 +18,9 @@ export function uniqueEmail(prefix: string): string {
   return `${prefix}_${randomUUID()}@test.com`;
 }
 
-/** The app a test account signs in from: Players use mobile, everyone else the web dashboard. */
+/** The app a test account signs in from: Players use mobile, everyone else the desktop dashboard. */
 export function surfaceForRoles(roles: readonly UserRole[]): ClientSurface {
-  return roles.includes("PLAYER") ? "mobile" : "web";
+  return roles.includes("PLAYER") ? "mobile" : "desktop";
 }
 
 export function authHeader(token: string): { Authorization: string } {
@@ -108,7 +108,7 @@ export async function disconnectTestDependencies(): Promise<void> {
 }
 
 /**
- * The body the dashboard's "Create New Pitch" form sends (apps/web/src/app/pitches/new/page.tsx).
+ * The body the dashboard's New Pitch form sends with its initial values (apps/desktop/src/components/pitches/NewPitchForm.tsx).
  * Keeping it verbatim is what makes the create-pitch checks a test of the form and the shared schema agreeing.
  */
 export const dashboardCreatePitchBody = {

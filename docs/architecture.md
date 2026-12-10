@@ -17,7 +17,7 @@ A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 00
 ## Runtime
 
 ```text
- Expo app (Players)        Next.js dashboard (Pitch Owners, Admins)
+ Expo app (Players)        Tauri desktop dashboard (Pitch Owners, Admins)
         \                      /
          @footconnect/api-client   (typed REST, Zod contracts from @footconnect/shared)
                    |
@@ -32,7 +32,7 @@ A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 00
 
 - **API** and **worker** are two processes built from the same `apps/api` package (`dev` / `worker:dev`).
 - **PostgreSQL** owns every lifecycle transition. Redis and BullMQ only schedule work. Each job re-reads database state and is safe to retry, so a lost or late job never changes an outcome.
-- **App surfaces:** sessions record which client they belong to (`ClientSurface`). The API rejects a Player on the web dashboard and a Pitch Owner or Admin on mobile with a specific error code. Role checks in the API are the real enforcement; client checks are only for UX.
+- **App surfaces:** sessions record which client they belong to (`ClientSurface`). The API rejects a Player on the desktop dashboard and a Pitch Owner or Admin on mobile with a specific error code. Every app holds its own refresh token and sends it in the request body; the API sets no cookies. Role checks in the API are the real enforcement; client checks are only for UX.
 - Supabase and Upstash are currently **test** environments.
 
 ## Technology
@@ -45,7 +45,7 @@ A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 00
 | Background work     | BullMQ on Redis (Upstash)                                     |
 | API contract        | REST + Zod schemas in `@footconnect/shared`                   |
 | Player app          | Expo 58, React Native 0.88, React 19, React Navigation        |
-| Owner/Admin web     | Next.js 16 App Router, React 19                               |
+| Owner/Admin desktop | Tauri 2 (Windows), Vite 8, React 19, TanStack Router          |
 | Marketing site      | Vite 8, React 19, three.js (react-three-fiber), Motion, Lenis |
 | Client server state | TanStack Query                                                |
 | Design tokens       | `@footconnect/ui` ("Stadium at Night" visual language)        |
@@ -56,7 +56,7 @@ A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 00
 ```text
 apps/
   api/       Express API + lifecycle worker, Prisma schema and migrations
-  web/       Pitch Owner dashboard and Admin queues
+  desktop/   Pitch Owner dashboard and Admin queues (Tauri, Windows)
   mobile/    Player and Captain app
   landing/   Public marketing site (static, no API calls)
 packages/
@@ -104,7 +104,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
 ## Clients
 
 - **Mobile:** tabs Home, Teams, Play, Notifications and Profile. The competitive loop is the home experience. Screens are flat in `src/screens/`, and components are grouped by feature in `src/components/`.
-- **Web:** Pitch Owner operations (today's schedule, pending requests, outcome and score entry, pitch management) and Admin queues (Pitch Owners, disputes). Spec #12 reorganises it into Today, Requests, Schedule, Pitches and Admin.
+- **Desktop:** Pitch Owner operations (today's schedule, pending requests, outcome and score entry, pitch management) and Admin queues (Pitch Owners, disputes). It is organised into Today, Requests, Schedule, Pitches and Admin ([ADR 0004](adr/0004-owner-dashboard-is-a-tauri-desktop-app.md)).
 
 ## Deferred
 

@@ -11,7 +11,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
   const runId = randomUUID();
   const password = "password123";
 
-  // Base schedule times (future Wednesday)
+  // Fixed schedule (a Wednesday), now in the past. Every service call that checks the clock gets
+  // baseTime as `now`, so the lineup window (open until kickoff) stays open whatever today is.
   const baseTime = new Date("2026-11-25T10:00:00.000Z");
   const slotStart = new Date("2026-11-25T18:00:00.000Z");
   const slotEnd = new Date("2026-11-25T19:30:00.000Z");
@@ -567,6 +568,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
         confirmedMatchId,
         homeTeamId,
         { formationCode: "1-2-1", slots: slotsWithOutsider },
+        undefined,
+        baseTime,
       ),
     ).rejects.toThrow(HttpError);
 
@@ -595,6 +598,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
         confirmedMatchId,
         homeTeamId,
         { formationCode: "1-2-1", slots: slotsWithFormerMember },
+        undefined,
+        baseTime,
       ),
     ).rejects.toThrow(HttpError);
 
@@ -612,6 +617,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
       confirmedMatchId,
       homeTeamId,
       { formationCode: "1-2-1", slots: validActiveSlots },
+      undefined,
+      baseTime,
     );
 
     expect(snapshot.version).toBe(1);
@@ -661,6 +668,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
         confirmedMatchId,
         homeTeamId,
         { formationCode: "1-2-1", slots: validHomeSlots },
+        undefined,
+        baseTime,
       ),
     ).rejects.toMatchObject({
       status: 403,
@@ -673,6 +682,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
         confirmedMatchId,
         awayTeamId,
         { formationCode: "1-2-1", slots: validAwaySlots },
+        undefined,
+        baseTime,
       ),
     ).rejects.toMatchObject({
       status: 403,
@@ -690,6 +701,8 @@ describe("matches fixture snapshot invariants (integration - M09-T05)", () => {
       confirmedMatchId,
       awayTeamId,
       { formationCode: "1-2-1", slots: validAwaySlots },
+      undefined,
+      baseTime,
     );
     expect(awaySnapshot.version).toBe(1);
     expect(awaySnapshot.teamId).toBe(awayTeamId);

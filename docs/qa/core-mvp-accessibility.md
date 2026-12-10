@@ -1,5 +1,7 @@
 # Core MVP UI & Accessibility Audit Report
 
+> **Note:** `apps/web` was replaced by the desktop app `apps/desktop` (ADR 0004, Spec 12). This document is a historical record and is kept as written.
+
 **Specification Reference**: Milestone M14-T05  
 **Audit Scope**: Core-MVP screens across Web (`apps/web`) and Mobile (`apps/mobile`)  
 **Standard**: WCAG 2.1 AA / Repository Design Guidelines (`web-design-guidelines`)  

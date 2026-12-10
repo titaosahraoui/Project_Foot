@@ -1,5 +1,7 @@
 # The marketing site is a separate static app that never calls the API
 
+> **Note:** `apps/web` was replaced by the desktop app `apps/desktop` (ADR 0004, Spec 12). This record is kept as written.
+
 The public site that presents FootConnect to Players and Pitch Owners lives in its own workspace app, `apps/landing`. It builds to static files, is deployed as its own project, and never imports `@footconnect/api-client` or `@footconnect/shared`. Its only shared dependency is `@footconnect/ui`, so it looks like the product. Anything a visitor submits (a "coming soon" email, a Pitch Owner enquiry) goes to a hosted form service, WhatsApp or email, not to the FootConnect API.
 
 The site promotes only behaviour that has shipped, in `GLOSSARY.md` terms. It doesn't show individual player ratings, tiers, invented totals or testimonials.
