@@ -73,11 +73,11 @@ describe("an Admin creates a Pitch Owner", () => {
     const temporaryPassword: string = created.body.temporaryPassword;
     expect(temporaryPassword.length).toBeGreaterThanOrEqual(12);
 
-    const onWeb = await request(app)
+    const onDesktop = await request(app)
       .post("/api/v1/auth/login")
       .send({ email, password: temporaryPassword, surface: "desktop" });
-    expect(onWeb.status).toBe(200);
-    expect(onWeb.body.user).toMatchObject({
+    expect(onDesktop.status).toBe(200);
+    expect(onDesktop.body.user).toMatchObject({
       roles: ["PITCH_OWNER"],
       mustChangePassword: true,
     });

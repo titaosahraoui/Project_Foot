@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import type { Prisma } from "@prisma/client";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
@@ -29,7 +30,7 @@ afterAll(async () => {
 });
 
 /** A database that predates this migration: `ClientSurface` still holds `web`. */
-async function restoreWebSurface(tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) {
+async function restoreWebSurface(tx: Prisma.TransactionClient) {
   await tx.$executeRawUnsafe('ALTER TYPE "ClientSurface" RENAME TO "ClientSurface_current"');
   await tx.$executeRawUnsafe(`CREATE TYPE "ClientSurface" AS ENUM ('web', 'desktop', 'mobile')`);
   await tx.$executeRawUnsafe(

@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
   changePasswordSchema,
   loginRequestSchema,
+  logoutSchema,
   refreshSchema,
   registerRequestSchema,
 } from "@footconnect/shared";
@@ -32,7 +33,8 @@ export async function refreshHandler(req: Request, res: Response): Promise<void>
 }
 
 export async function logoutHandler(req: Request, res: Response): Promise<void> {
-  await service.logout(req.body?.refreshToken as string | undefined);
+  const body = logoutSchema.parse(req.body ?? {});
+  await service.logout(body.refreshToken);
   res.status(204).send();
 }
 

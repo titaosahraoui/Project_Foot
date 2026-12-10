@@ -56,6 +56,12 @@ export const refreshSchema = z.object({
 });
 export type RefreshInput = z.infer<typeof refreshSchema>;
 
+/** Sign-out request: the refresh token to revoke, in the body. Without one, nothing is revoked. */
+export const logoutSchema = z.object({
+  refreshToken: z.string().optional(),
+});
+export type LogoutInput = z.infer<typeof logoutSchema>;
+
 /** Public, safe-to-expose user shape (never includes passwordHash). */
 export const authUserSchema = z
   .object({
