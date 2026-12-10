@@ -1,4 +1,4 @@
--- The web dashboard is gone (ADR 0004, Spec 12): its sessions end, and `web` leaves ClientSurface.
+-- The browser dashboard is gone (ADR 0004, Spec 12): its sessions end, and `web` leaves ClientSurface.
 -- A former web session keeps no app, so it can never be renewed as desktop or mobile.
 UPDATE "refresh_sessions"
 SET "revokedAt" = COALESCE("revokedAt", CURRENT_TIMESTAMP), "surface" = NULL

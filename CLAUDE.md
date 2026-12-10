@@ -11,8 +11,8 @@ FootConnect is infrastructure for competitive amateur football, piloting in **Al
 Each account holds exactly one **Role** (see ADR 0002):
 
 - **Player** uses the mobile app. A Player who leads a Team is its **Captain**, which is a position on the Team, not a Role.
-- **Pitch Owner** uses the web dashboard. An Admin creates Pitch Owner accounts; there is no public sign-up.
-- **Admin** uses the web dashboard to provision Pitch Owners and resolve disputes.
+- **Pitch Owner** uses the dashboard, the Windows desktop app. An Admin creates Pitch Owner accounts; there is no public sign-up.
+- **Admin** uses the dashboard to provision Pitch Owners and resolve disputes.
 
 Payment happens at the venue. Online payments, the social feed and chat are out of scope.
 
@@ -43,16 +43,15 @@ The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`).
 Turborepo + pnpm monorepo, TypeScript everywhere.
 
 - `apps/api`: Express modular monolith, Prisma, PostgreSQL (Supabase), Redis (Upstash), BullMQ lifecycle worker
-- `apps/web`: Next.js 16 App Router dashboard for Pitch Owners and Admins, until the desktop app reaches parity (ADR 0004)
-- `apps/desktop`: Tauri 2 + Vite 8 + React 19 Windows desktop app for Pitch Owners and Admins, being ported from `apps/web` (ADR 0004). TanStack Router, shadcn/ui on Base UI, Tailwind 4
+- `apps/desktop`: Tauri 2 + Vite 8 + React 19 Windows desktop app, the dashboard for Pitch Owners and Admins (ADR 0004). TanStack Router, shadcn/ui on Base UI, Tailwind 4
 - `apps/mobile`: Expo 58 / React Native 0.88 app for Players
 - `apps/landing`: Vite 8 + React 19 static marketing site for Players and Pitch Owners. It never calls the API (ADR 0003)
 - `packages/shared`: Zod contracts and inferred types, the single source of truth for API shapes
-- `packages/api-client`: typed REST client used by web and mobile
+- `packages/api-client`: typed REST client used by desktop and mobile
 - `packages/ui`: design tokens
 - `packages/config`: tsconfig / eslint / prettier presets
 
-Next.js 16, Expo 58, Vite 8 and Tauri 2 are newer than most training data. Follow `apps/web/AGENTS.md`, `apps/desktop/AGENTS.md`, `apps/mobile/AGENTS.md` and `apps/landing/AGENTS.md` before writing client code.
+Expo 58, Vite 8 and Tauri 2 are newer than most training data. Follow `apps/desktop/AGENTS.md`, `apps/mobile/AGENTS.md` and `apps/landing/AGENTS.md` before writing client code.
 
 Supabase and Upstash are **test** environments, not production.
 
@@ -88,18 +87,11 @@ Modules: `auth`, `users`, `teams`, `pitches`, `matchmaking`, `bookings`, `matche
 
 ## Shared contracts (`packages/shared`)
 
-One flat file per domain in `packages/shared/src/<domain>.ts` (`booking.ts`, `match.ts`, `pitch.ts`, …), each re-exported from `index.ts`. Each schema exports both the Zod schema and its inferred type. The API validates requests with these schemas and web/mobile use the same ones for forms and responses. Add new shapes here rather than redefining them in an app.
+One flat file per domain in `packages/shared/src/<domain>.ts` (`booking.ts`, `match.ts`, `pitch.ts`, …), each re-exported from `index.ts`. Each schema exports both the Zod schema and its inferred type. The API validates requests with these schemas and the desktop and mobile apps use the same ones for forms and responses. Add new shapes here rather than redefining them in an app.
 
 ## Frontend structure
 
-The dashboard (web and desktop) and the mobile app call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state. The marketing site calls no API at all.
-
-**Web (`apps/web/src`)**
-
-- `app/`: App Router routes. `page.tsx` files stay thin. Never create `src/pages/`.
-- `views/`: page bodies too large for a route file (for example `Dashboard.tsx`).
-- `components/<feature>/`: components grouped by feature (`bookings/`, `pitches/`, `schedule/`, …).
-- `lib/`: API client, auth context, formatting helpers.
+The dashboard (desktop) and the mobile app call the API only through `@footconnect/api-client`, wrapped in each app's `src/lib/api.ts`, with TanStack Query for server state. The marketing site calls no API at all.
 
 **Desktop (`apps/desktop`)**
 
@@ -146,7 +138,7 @@ Verification:
 pnpm typecheck && pnpm lint && pnpm test
 pnpm --filter @footconnect/api test:integration   # needs Docker; starts local RAM-backed Postgres + Redis, parallel
 pnpm --filter @footconnect/api test:integration:changed   # only files affected by uncommitted changes
-pnpm gate:client                                  # web build + desktop frontend build + landing build + mobile typecheck
+pnpm gate:client                                  # desktop frontend build + landing build + mobile typecheck
 (cd apps/desktop/src-tauri && cargo test)         # desktop Rust tests (credentials)
 pnpm --filter @footconnect/desktop test:e2e       # desktop end-to-end smoke suite (Windows, Docker, Rust); not in CI
 ```

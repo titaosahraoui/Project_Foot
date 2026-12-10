@@ -3,7 +3,7 @@ export const PITCH_TABS = ["details", "game-options", "operating-hours-closures"
 export type PitchTab = (typeof PITCH_TABS)[number];
 
 /**
- * The Pitch page's search params: the open tab. Unlike the web dashboard, switching tabs writes it
+ * The Pitch page's search params: the open tab. Unlike the dashboard this app replaced, switching tabs writes it
  * back to the URL, so a reload keeps the tab (parity inventory 9.4).
  */
 export interface PitchSearch {

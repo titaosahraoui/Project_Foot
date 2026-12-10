@@ -1,5 +1,7 @@
 # Research: what "feature parity with `apps/web`" means
 
+> **Note:** `apps/web` was replaced by the desktop app `apps/desktop` (ADR 0004, Spec 12). This document is a historical record and is kept as written.
+
 Ticket: [#109](https://github.com/titaosahraoui/Project_Foot/issues/109) (map [#105](https://github.com/titaosahraoui/Project_Foot/issues/105)). Inventory taken from `origin/dev` at `2615fcd` (2026-12-06).
 
 This is the **definition of done** for the `apps/desktop` porting slices and the cutover. `apps/desktop` has parity when every box below is ticked. Part 9 lists things that look like defects or dead code in `apps/web`. A faithful port keeps the behaviour, but each item there should be either fixed in a slice or ported knowingly, never copied by accident.

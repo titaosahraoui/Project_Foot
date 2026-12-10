@@ -1,6 +1,6 @@
 # Owner dashboard desktop app (`apps/desktop`)
 
-The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It is being ported from `apps/web` and replaces it at cutover. Decision: `docs/adr/0004-owner-dashboard-is-a-tauri-desktop-app.md`. Venue install steps: `docs/operations/desktop-install.md`. Conventions: issue #111. Session model: issue #110. Parity checklist: `docs/research/web-parity-inventory.md`.
+The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It replaced the old browser dashboard at the Spec 12 cutover (#131). Decision: `docs/adr/0004-owner-dashboard-is-a-tauri-desktop-app.md`. Venue install steps: `docs/operations/desktop-install.md`. Conventions: issue #111. Session model: issue #110.
 
 ## Rules
 
@@ -38,7 +38,7 @@ apps/desktop/
 │   │       ├── requests.tsx, schedule.tsx, pitches/
 │   │       ├── change-password.tsx       (no navigation)
 │   │       └── admin/route.tsx           Admin gate, renders <Outlet/>; /admin opens /admin/pitch-owners
-│   ├── views/              page bodies (<Name>View.tsx); PortPendingView marks a page not ported yet
+│   ├── views/              page bodies (<Name>View.tsx)
 │   ├── components/
 │   │   ├── ui/             shadcn primitives (CLI only)
 │   │   ├── layout/         OwnerShell (frame + <main id="main-content">), OwnerNavigation, PageHeader
@@ -58,9 +58,9 @@ apps/desktop/
     └── tauri.conf.json
 ```
 
-**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>` (time zone chip, who is signed in, Sign Out). Navigation items live in `lib/ownerNavigation.ts` as typed paths; the active item follows its `isRouteActive`, because DISPUTES also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; the bottom bar below `md` is kept from the web dashboard.
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>` (time zone chip, who is signed in, Sign Out). Navigation items live in `lib/ownerNavigation.ts` as typed paths; the active item follows its `isRouteActive`, because DISPUTES also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; the bottom bar below `md` is kept from the dashboard this app replaced.
 
-Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The web dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
+Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
 
 ## Sessions
 

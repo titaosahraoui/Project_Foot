@@ -1,6 +1,6 @@
 # Accounts hold exactly one Role, and only Admins create Pitch Owners
 
-> **Note:** ADR 0004 replaces the Next.js web dashboard with a Windows Tauri desktop app. In this ADR, "web dashboard" now means that desktop app. The Role gate is unchanged.
+> **Note:** ADR 0004 replaced the Next.js web dashboard with a Windows Tauri desktop app (cutover: Spec 12, #131). In this ADR, "web dashboard" means that desktop app. The Role gate is unchanged.
 
 Every account has exactly one Role: Player, Pitch Owner or Admin. A Pitch Owner is never also a Player, and someone who does both uses two accounts. Mobile registration is open but only creates Players. Pitch Owners are created only by an Admin, who gets a one-time temporary password that the owner must change at first login. The first Admin is bootstrapped by a command-line script. The web dashboard rejects Player accounts and the mobile app rejects Pitch Owner accounts. The API's role checks remain the real enforcement.
 

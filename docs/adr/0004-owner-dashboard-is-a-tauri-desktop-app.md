@@ -1,5 +1,7 @@
 # The owner dashboard is a Windows Tauri desktop app, not a Next.js web app
 
+> **Status:** the cutover is done (Spec 12, #131): `apps/web`, Next.js and the API's `web` surface and refresh cookie are gone.
+
 The dashboard that Pitch Owners and Admins use moves from the Next.js web app (`apps/web`) to a Windows desktop app built with Tauri 2 (`apps/desktop`: React, TypeScript, Vite, shadcn/ui themed from `@footconnect/ui`, TanStack Router). One app serves both Roles, behind the same Role gate the web app has today: it rejects Player accounts, and the API's role checks remain the real enforcement (ADR 0002). It is a faithful port of Spec 3's information architecture (Today, Requests, Schedule, Pitches, Admin) and its current flows, not a redesign. `apps/desktop` is built next to `apps/web` until it reaches parity, and then `apps/web` and Next.js are deleted in one cutover. No hosted web dashboard remains.
 
 We chose this to prepare for venue equipment. Pitch Owners will connect cameras, and a vision model will detect players and the ball to produce match stats. That needs access to local devices, files and processes that a browser tab does not give. The camera and vision work is a separate future effort and not part of this decision, but nothing here may foreclose it.

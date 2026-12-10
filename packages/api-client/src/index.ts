@@ -359,7 +359,7 @@ export interface ApiClient {
 
 
 /**
- * Creates a typed REST client shared by the web and mobile apps.
+ * Creates a typed REST client shared by the desktop and mobile apps.
  * Relies on the global `fetch` (Node 22+, browsers, React Native).
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
