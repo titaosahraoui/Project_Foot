@@ -38,7 +38,7 @@ export async function recordWorkerHeartbeat(
   };
 
   try {
-    await redis.set(WORKER_HEARTBEAT_KEY, JSON.stringify(payload), { ex: ttlSeconds });
+    await redis.set(WORKER_HEARTBEAT_KEY, JSON.stringify(payload), "EX", ttlSeconds);
   } catch (err: any) {
     logger.warn({ error: err?.message }, "Failed to record worker heartbeat in Redis");
   }
@@ -54,7 +54,7 @@ export async function getWorkerHeartbeat(
   ttlSeconds = DEFAULT_HEARTBEAT_TTL_SECONDS,
 ): Promise<WorkerHeartbeat> {
   try {
-    const raw = await redis.get<string | WorkerHeartbeatPayload>(WORKER_HEARTBEAT_KEY);
+    const raw: string | WorkerHeartbeatPayload | null = await redis.get(WORKER_HEARTBEAT_KEY);
     if (!raw) {
       return { status: "missing", lastHeartbeat: null };
     }

@@ -26,7 +26,6 @@
   "dependencies": {
     "@footconnect/shared": "workspace:*",
     "@prisma/client": "^6.1.0",
-    "@upstash/redis": "^1.39.0",
     "argon2": "^0.41.1",
     "bullmq": "^6.4.1",
     "cors": "^2.8.5",

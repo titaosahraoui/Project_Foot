@@ -1,6 +1,6 @@
 /**
  * The pure parts of the end-to-end runner (#137): which ports to use, the guard that keeps the
- * suite off Supabase and Upstash, and the environments handed to the API, the app and Playwright.
+ * suite off Supabase and the shared test Redis, and the environments handed to the API, the app and Playwright.
  * `run.ts` does the side effects.
  */
 
@@ -14,15 +14,14 @@ export type ServiceUrls = {
   DATABASE_URL: string | undefined;
   DIRECT_URL: string | undefined;
   REDIS_URL: string | undefined;
-  UPSTASH_REDIS_REST_URL: string | undefined;
 };
 
 /**
- * Refuses to run unless the database, Redis and the Upstash REST endpoint are all on localhost,
- * so the suite can never wipe the Supabase test database or touch Upstash.
+ * Refuses to run unless the database and Redis are both on localhost, so the suite can never
+ * wipe the Supabase test database or touch the shared test Redis.
  */
 export function assertLocalServices(urls: ServiceUrls): void {
-  const names = ["DATABASE_URL", "DIRECT_URL", "REDIS_URL", "UPSTASH_REDIS_REST_URL"] as const;
+  const names = ["DATABASE_URL", "DIRECT_URL", "REDIS_URL"] as const;
   for (const name of names) {
     const value = urls[name];
     let host: string;
@@ -40,8 +39,6 @@ export function assertLocalServices(urls: ServiceUrls): void {
 /** The integration-test containers (`apps/api/docker-compose.test.yml`). */
 const POSTGRES_SERVER = "postgresql://test:test@localhost:54329";
 const REDIS_URL = "redis://localhost:63799";
-const UPSTASH_URL = "http://localhost:8079";
-const UPSTASH_TOKEN = "test-token";
 
 /** The installed webview's origin (`useHttpsScheme` is off). */
 const WEBVIEW_ORIGIN = "http://tauri.localhost";
@@ -62,8 +59,6 @@ export function apiEnv({ apiPort, databaseName }: { apiPort: number; databaseNam
     DATABASE_URL: url,
     DIRECT_URL: url,
     REDIS_URL,
-    UPSTASH_REDIS_REST_URL: UPSTASH_URL,
-    UPSTASH_REDIS_REST_TOKEN: UPSTASH_TOKEN,
     CORS_ORIGIN: WEBVIEW_ORIGIN,
     AUTH_RATE_LIMIT_PER_EMAIL: RELAXED_RATE_LIMIT,
     AUTH_RATE_LIMIT_PER_IP: RELAXED_RATE_LIMIT,

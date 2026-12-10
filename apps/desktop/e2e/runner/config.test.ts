@@ -21,9 +21,8 @@ describe("apiEnv", () => {
       DATABASE_URL: "postgresql://test:test@localhost:54329/footconnect_e2e",
       DIRECT_URL: "postgresql://test:test@localhost:54329/footconnect_e2e",
       REDIS_URL: "redis://localhost:63799",
-      UPSTASH_REDIS_REST_URL: "http://localhost:8079",
-      UPSTASH_REDIS_REST_TOKEN: "test-token",
     });
+    expect(env).not.toHaveProperty("UPSTASH_REDIS_REST_URL");
     expect(() => assertLocalServices(env)).not.toThrow();
   });
 
@@ -103,7 +102,6 @@ describe("assertLocalServices", () => {
     DATABASE_URL: "postgresql://test:test@localhost:54329/footconnect_e2e",
     DIRECT_URL: "postgresql://test:test@127.0.0.1:54329/footconnect_e2e",
     REDIS_URL: "redis://localhost:63799",
-    UPSTASH_REDIS_REST_URL: "http://localhost:8079",
   };
 
   it("accepts services on this machine", () => {
@@ -119,10 +117,10 @@ describe("assertLocalServices", () => {
     ).toThrow(/DATABASE_URL.*aws-1-eu-west-1\.pooler\.supabase\.com/);
   });
 
-  it("refuses Upstash", () => {
+  it("refuses the shared test Redis", () => {
     expect(() =>
-      assertLocalServices({ ...local, UPSTASH_REDIS_REST_URL: "https://loyal-herring-44337.upstash.io" }),
-    ).toThrow(/UPSTASH_REDIS_REST_URL/);
+      assertLocalServices({ ...local, REDIS_URL: "rediss://default:pw@loyal-herring-44337.upstash.io:6379" }),
+    ).toThrow(/REDIS_URL/);
   });
 
   it("refuses a host that only starts with localhost", () => {

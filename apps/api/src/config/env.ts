@@ -75,8 +75,8 @@ function normalizeDirectUrl(rawUrl: string): string {
 
 const DEV_ACCESS_SECRET = "dev-access-secret-change-me";
 const DEV_REFRESH_SECRET = "dev-refresh-secret-change-me";
-// The shared test Upstash instance. Development falls back to it; production must name its own.
-const TEST_UPSTASH_REDIS_REST_URL = "https://loyal-herring-44337.upstash.io";
+// Host of the shared test Redis (Upstash). Development may use it; production must not.
+const TEST_REDIS_HOST = "loyal-herring-44337.upstash.io";
 
 export const envSchema = z.object({
   NODE_ENV: z
@@ -85,8 +85,6 @@ export const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url().transform(normalizeDatabaseUrl),
   DIRECT_URL: z.string().url().transform(normalizeDirectUrl),
-  UPSTASH_REDIS_REST_URL: z.string().default(TEST_UPSTASH_REDIS_REST_URL),
-  UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
   REDIS_URL: z.string().url(),
 
   // Auth. Defaults let dev/test run out of the box; OVERRIDE these in production.
@@ -100,6 +98,13 @@ export const envSchema = z.object({
   CORS_ORIGIN: z
     .string()
     .default("http://localhost:8081,http://tauri.localhost"),
+
+  // Run the lifecycle worker inside the API process (hosts with no background workers,
+  // such as Render's free plan). Off by default: normally the worker is its own process.
+  RUN_WORKER_IN_PROCESS: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((v) => v === "true"),
 
   // Sign-in / register / refresh rate limits (sliding window).
   AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
@@ -121,11 +126,11 @@ export const envSchema = z.object({
       });
     }
   }
-  if (e.UPSTASH_REDIS_REST_URL === TEST_UPSTASH_REDIS_REST_URL) {
+  if (e.REDIS_URL.includes(TEST_REDIS_HOST)) {
     ctx.addIssue({
       code: "custom",
-      path: ["UPSTASH_REDIS_REST_URL"],
-      message: "UPSTASH_REDIS_REST_URL must be set to the environment's own instance in production (missing or still the test instance)",
+      path: ["REDIS_URL"],
+      message: "REDIS_URL must point at the environment's own Redis in production, not the shared test instance",
     });
   }
 });
@@ -137,7 +142,6 @@ export const envSchema = z.object({
 const TEST_PLACEHOLDERS: Record<string, string> = {
   DATABASE_URL: "postgresql://test:test@localhost:5432/footconnect_test",
   DIRECT_URL: "postgresql://test:test@localhost:5432/footconnect_test",
-  UPSTASH_REDIS_REST_TOKEN: "test-token",
   REDIS_URL: "redis://localhost:6379",
 };
 
