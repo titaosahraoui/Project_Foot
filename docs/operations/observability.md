@@ -130,4 +130,4 @@ The health endpoint provides granular dependency status across all architectural
 | `BookingConflictSpike` | `increase(booking_conflict[15m]) > 20` | **WARNING** (P3) | 15 minutes | Inspect pitch inventory contention. Check if multiple challenges were auto-matched for popular slots. |
 | `DisputesRateHigh` | `increase(disputes[1h]) > 10` | **WARNING** (P3) | 1 hour | Notify community operations / dispute queue admins. Check for venue officiating complaints. |
 | `DatabaseDown` | `postgres == false` | **CRITICAL** (P0) | Immediate | Failover or check Supabase / PostgreSQL connectivity and pool exhaustion. |
-| `RedisDown` | `redis == false` | **CRITICAL** (P0) | Immediate | Failover or check Upstash / Redis connectivity and cluster health. |
+| `RedisDown` | `redis == false` | **CRITICAL** (P0) | Immediate | Check Redis connectivity (`REDIS_URL`): Upstash in development, Render Key Value on the pilot. |

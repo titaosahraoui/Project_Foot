@@ -9,14 +9,17 @@ import { HttpError } from "./error-handler";
 /** Sliding-window log in a Redis sorted set: counts this hit, returns hits in the window. */
 async function hit(key: string, windowMs: number): Promise<number> {
   const now = Date.now();
-  const [, , count] = await redis
-    .pipeline()
+  const results = await redis
+    .multi()
     .zremrangebyscore(key, 0, now - windowMs)
-    .zadd(key, { score: now, member: `${now}-${randomUUID()}` })
+    .zadd(key, now, `${now}-${randomUUID()}`)
     .zcard(key)
     .pexpire(key, windowMs)
-    .exec<[number, number, number, number]>();
-  return count;
+    .exec();
+  if (!results) throw new Error("Rate limit transaction aborted");
+  const [err, count] = results[2]!;
+  if (err) throw err;
+  return count as number;
 }
 
 /**

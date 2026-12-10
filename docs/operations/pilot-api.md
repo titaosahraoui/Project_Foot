@@ -1,65 +1,60 @@
 # Pilot API
 
-For the maintainer. The pilot API is what the Dashboard on venue PCs signs in to (Spec 13, #156).
+For the maintainer. The pilot API is what the Dashboard on venue PCs signs in to (Spec 13, #156). It runs entirely on free plans, with no card on file anywhere.
 
 ## What runs where
 
-| Piece                      | Where                                                    | Notes                                                                |
-| -------------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
-| API (`web`)                | Fly.io app, region `cdg` (Paris), one machine, always on | `https://<app>.fly.dev`, the URL in the `VITE_API_URL` repo variable |
-| Lifecycle worker           | Same Fly app, process group `worker`, one machine        | Same image, `node dist/worker.js`                                    |
-| PostgreSQL                 | Supabase project `footconnect-pilot`, EU region          | **Not** the test project. Never seeded                               |
-| Redis (BullMQ, rate limit) | Upstash database `footconnect-pilot`, Frankfurt          | **Not** the test database                                            |
+| Piece                      | Where                                                                | Notes                                                                 |
+| -------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| API + lifecycle worker     | Render web service `footconnect-api`, free plan, Frankfurt           | One process (`RUN_WORKER_IN_PROCESS=true`). Its URL is `VITE_API_URL` |
+| Redis (BullMQ, rate limit) | Render Key Value `footconnect-pilot-redis`, free plan, Frankfurt     | In-memory, internal only, `noeviction`                                |
+| PostgreSQL                 | Supabase project `footconnect-pilot`, free plan, Paris (`eu-west-3`) | **Not** the test project. Never seeded                                |
+| Keep-alive                 | GitHub Actions `pilot-keepalive.yml`, every 5 minutes                | Pings `$VITE_API_URL/health`                                          |
 
-Both processes are built from `apps/api/Dockerfile` and configured by `apps/api/fly.toml`. Connection settings and JWT secrets are Fly secrets (`fly secrets list`). `NODE_ENV=production` makes the API refuse to start with the development JWT secrets or the test Upstash URL, and makes the seed refuse to run.
+Everything on Render is described by `render.yaml` at the repository root and built from `apps/api/Dockerfile`. `NODE_ENV=production` makes the API refuse to start with the development JWT secrets or the shared test Redis, and makes the seed refuse to run.
+
+## What the free plans mean
+
+- **Sleep.** Render stops a free web service after 15 minutes without traffic and takes about a minute to wake it. The keep-alive ping prevents that; one service running all month uses 744 of the 750 free hours. GitHub can delay scheduled runs, and it disables them after 60 days without a commit, so if a venue reports a slow first sign-in, check the workflow first.
+- **Restarts.** Render may restart a free service at any time, and the Key Value keeps nothing across restarts. This is safe: PostgreSQL owns every lifecycle state, and the worker rebuilds its jobs from it on start (`reconcileLifecycleDeadlines`).
+- **Size.** 0.1 CPU and 512 MB. A sign-in (password hashing) takes about a second.
+- **Supabase** pauses a free project after 7 days without activity. The keep-alive's `/health` query counts as activity.
 
 ## First setup
 
-Run the wizard from the repository root in Git Bash:
+1. **Supabase.** A new project `footconnect-pilot` (free, `eu-west-3`) in the Footconnect organisation. Keep its database password in the password manager. From **Connect**, take the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`).
+2. **Render.** Sign in to <https://dashboard.render.com> with GitHub (no card), then **New → Blueprint**, pick this repository and branch `dev`. Render reads `render.yaml`, creates the web service and the Key Value, generates the JWT secrets, and asks for `DATABASE_URL` and `DIRECT_URL`: paste the two URIs from step 1. The first deploy migrates the empty database.
+3. **Check.** `curl https://<service>.onrender.com/health` reports `postgres`, `redis` and `worker` all `ok`.
+4. **First Admin.** Free services have no shell, so run `create-admin` from your machine against the pilot database (it only needs `DATABASE_URL`):
 
-```bash
-scripts/pilot-setup.sh
-```
+   ```bash
+   DATABASE_URL='<transaction pooler URI>' DIRECT_URL='<session pooler URI>' \
+     pnpm --filter @footconnect/api create-admin --email <email> --name "<name>" --password '<password>'
+   ```
 
-It creates the pilot Supabase project and Upstash database (you click, it tells you what), the Fly app and its secrets, deploys, creates the first Admin and sets `VITE_API_URL`. No value it captures is written to disk or to `.env`.
+   The variables you set win over `.env`, which points at the test environment. Keep the password in the password manager.
+
+5. **Desktop URL.** `gh variable set VITE_API_URL --body https://<service>.onrender.com`. The release workflow builds it into the installer and the keep-alive starts pinging it.
 
 ## Deploy
 
-From the repository root, after merging to `dev`:
-
-```bash
-fly deploy --config apps/api/fly.toml --dockerfile apps/api/Dockerfile
-```
-
-Fly builds the image, runs the release command `prisma migrate deploy` against `DIRECT_URL`, and only then replaces the machines. If a migration fails, the deploy stops and the old version keeps running. Migrations must stay backwards compatible for one deploy, because the old `web` serves traffic while they run.
+Deploys are manual (`autoDeployTrigger: off`), so merging to `dev` never changes what venues run. In the Render dashboard: `footconnect-api` → **Manual Deploy → Deploy latest commit**. The container runs `prisma migrate deploy` before the API starts; if a migration fails, the new version never starts and the old one keeps serving. Migrations must stay backwards compatible for one deploy.
 
 ## Health and logs
 
-- `curl https://<app>.fly.dev/health` reports `postgres`, `redis` and the worker heartbeat. `degraded` (Redis or worker) still returns 200; only `down` returns 503, which is also what Fly's health check acts on.
-- `fly logs` streams both process groups. `fly status` shows machines per group.
-- If the worker heartbeat is `missing`, check `fly logs` for the worker, then `fly machine restart <id>`. The worker re-reads lifecycle state from PostgreSQL on start, so restarting is always safe.
-
-## Accounts
-
-Create an Admin (idempotent):
-
-```bash
-fly ssh console --process-group web -C './node_modules/.bin/tsx scripts/create-admin.ts --email <email> --name "<name>" --password "<password>"'
-```
-
-Pitch Owners are then provisioned from the Dashboard's Admin section.
+- `GET /health` reports `postgres`, `redis` and the worker heartbeat. `degraded` (Redis or worker) still returns 200; only `down` returns 503, which is what Render's health check acts on.
+- Logs: Render dashboard → `footconnect-api` → **Logs**.
 
 ## Secrets
 
-- Change one with `fly secrets set NAME=value` (redeploys the machines). Prefer `fly secrets import` from stdin for anything sensitive, so it stays off your shell history.
-- **Rotating `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` signs everyone out**: every Pitch Owner signs in again on their next launch.
-- The Supabase database password and the Admin password live in the maintainer's password manager.
+- `DATABASE_URL` and `DIRECT_URL` are set in the Render dashboard (service → **Environment**). `REDIS_URL` comes from the Key Value. The JWT secrets were generated by Render.
+- **Changing `JWT_ACCESS_SECRET` or `JWT_REFRESH_SECRET` signs everyone out**: every Pitch Owner signs in again on their next launch.
 
-## Changing the URL
+## Changing the URL or the host
 
-The API URL is built into each desktop installer. To move hosts or add a domain: bring up the new URL, set `VITE_API_URL`, ship a desktop release, and **keep the old URL working** until every venue has launched the Dashboard and taken the update.
+The API URL is built into each desktop installer. To move: bring up the new URL, set `VITE_API_URL`, ship a desktop release, and **keep the old URL working** until every venue has launched the Dashboard and taken the update.
 
 ## Never
 
-- Never run `prisma:seed` or the integration tests against the pilot database. The seed refuses `NODE_ENV=production`; the guard is there, but do not lean on it.
+- Never run `prisma:seed` or the integration tests against the pilot database.
 - Never put pilot credentials in the repository's `.env`. That file points at the test environment.

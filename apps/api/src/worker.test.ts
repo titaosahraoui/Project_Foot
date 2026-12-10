@@ -44,4 +44,21 @@ describe("worker outbox polling", () => {
     expect(mocks.closeWorker).toHaveBeenCalledOnce();
     expect(mocks.closeQueue).toHaveBeenCalledOnce();
   });
+
+  it("embedded in the web process: no signal handlers or exit, and stop() shuts it down", async () => {
+    vi.useFakeTimers();
+    const on = vi.spyOn(process, "on");
+    const exit = vi.spyOn(process, "exit").mockImplementation((() => undefined) as never);
+
+    const { stop } = await startWorker({ embedded: true });
+    expect(on).not.toHaveBeenCalledWith("SIGTERM", expect.anything());
+    expect(on).not.toHaveBeenCalledWith("SIGINT", expect.anything());
+
+    await stop();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(mocks.processOutbox).not.toHaveBeenCalled();
+    expect(mocks.closeWorker).toHaveBeenCalledOnce();
+    expect(mocks.closeQueue).toHaveBeenCalledOnce();
+    expect(exit).not.toHaveBeenCalled();
+  });
 });
