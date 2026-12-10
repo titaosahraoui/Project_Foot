@@ -352,12 +352,14 @@ fi
 # ── 8 ─────────────────────────────────────────────────────────────────────
 stage "The first Admin"
 say "Runs create-admin on the web machine. It is idempotent, so re-running is safe."
-ask ADMIN_EMAIL "Admin email:"
-ask ADMIN_NAME "Admin display name:"
+note "The values are passed in double quotes, so none may contain \" \$ or a backtick."
+unsafe='["$`]'
+while :; do ask ADMIN_EMAIL "Admin email:"; [[ -n "$ADMIN_EMAIL" && ! "$ADMIN_EMAIL" =~ $unsafe ]] && break; warn "Try again."; done
+while :; do ask ADMIN_NAME "Admin display name:"; [[ -n "$ADMIN_NAME" && ! "$ADMIN_NAME" =~ $unsafe ]] && break; warn "Try again."; done
 while :; do
-  ask_secret ADMIN_PASSWORD "Admin password (hidden; no double quotes):"
-  [[ "$ADMIN_PASSWORD" == *\"* || -z "$ADMIN_PASSWORD" ]] && { warn "Choose another password."; continue; }
-  break
+  ask_secret ADMIN_PASSWORD "Admin password (hidden):"
+  [[ -n "$ADMIN_PASSWORD" && ! "$ADMIN_PASSWORD" =~ $unsafe ]] && break
+  warn "Choose another password."
 done
 fly ssh console -a "$FLY_APP" --process-group web \
   -C "./node_modules/.bin/tsx scripts/create-admin.ts --email \"$ADMIN_EMAIL\" --name \"$ADMIN_NAME\" --password \"$ADMIN_PASSWORD\""

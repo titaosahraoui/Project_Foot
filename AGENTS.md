@@ -145,6 +145,8 @@ pnpm --filter @footconnect/desktop test:e2e       # desktop end-to-end smoke sui
 
 API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.
 
+Pilot API (Fly.io, its own Supabase and Upstash): `docs/operations/pilot-api.md`. First setup is `scripts/pilot-setup.sh`; deploy is `fly deploy --config apps/api/fly.toml --dockerfile apps/api/Dockerfile` from the repo root. Never seed it or put its credentials in `.env`.
+
 ## Working agreements
 
 - New behaviour starts as a spec issue before code. Build only what the current spec or slice asks for.
