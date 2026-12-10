@@ -4,15 +4,10 @@ import { envSchema } from "./env";
 const base = {
   DATABASE_URL: "postgresql://u:p@localhost:5432/db",
   DIRECT_URL: "postgresql://u:p@localhost:5432/db",
-  UPSTASH_REDIS_REST_TOKEN: "t",
   REDIS_URL: "redis://localhost:6379",
 };
-const real = {
-  JWT_ACCESS_SECRET: "a-real-access-secret",
-  JWT_REFRESH_SECRET: "a-real-refresh-secret",
-  UPSTASH_REDIS_REST_URL: "https://pilot-redis.upstash.io",
-};
-const TEST_UPSTASH_URL = "https://loyal-herring-44337.upstash.io";
+const real = { JWT_ACCESS_SECRET: "a-real-access-secret", JWT_REFRESH_SECRET: "a-real-refresh-secret" };
+const TEST_REDIS_URL = "rediss://default:pw@loyal-herring-44337.upstash.io:6379";
 
 describe("token secrets", () => {
   it("production without secrets fails", () => {
@@ -37,23 +32,35 @@ describe("token secrets", () => {
   });
 });
 
-describe("Upstash REST URL", () => {
-  it("production without it fails, rather than falling back to the test instance", () => {
-    const { UPSTASH_REDIS_REST_URL: _omit, ...rest } = real;
-    const r = envSchema.safeParse({ ...base, ...rest, NODE_ENV: "production" });
+describe("Redis", () => {
+  it("production pointed at the shared test Redis fails", () => {
+    const r = envSchema.safeParse({ ...base, ...real, NODE_ENV: "production", REDIS_URL: TEST_REDIS_URL });
     expect(r.success).toBe(false);
-    expect(JSON.stringify(r.error?.issues)).toContain("UPSTASH_REDIS_REST_URL");
+    expect(JSON.stringify(r.error?.issues)).toContain("REDIS_URL");
   });
-  it("production pointed at the test instance fails", () => {
-    const r = envSchema.safeParse({ ...base, ...real, NODE_ENV: "production", UPSTASH_REDIS_REST_URL: TEST_UPSTASH_URL });
-    expect(r.success).toBe(false);
+  it("production with its own Redis passes", () => {
+    const r = envSchema.safeParse({ ...base, ...real, NODE_ENV: "production", REDIS_URL: "redis://red-pilot:6379" });
+    expect(r.success).toBe(true);
   });
-  it("production with its own instance passes", () => {
-    const r = envSchema.safeParse({ ...base, ...real, NODE_ENV: "production" });
-    expect(r.success && r.data.UPSTASH_REDIS_REST_URL).toBe("https://pilot-redis.upstash.io");
+  it("development may use the shared test Redis", () => {
+    expect(envSchema.safeParse({ ...base, NODE_ENV: "development", REDIS_URL: TEST_REDIS_URL }).success).toBe(true);
   });
-  it("development keeps the test instance as the default", () => {
-    expect(envSchema.parse({ ...base, NODE_ENV: "development" }).UPSTASH_REDIS_REST_URL).toBe(TEST_UPSTASH_URL);
+  it("no longer reads Upstash REST settings", () => {
+    const parsed = envSchema.parse(base) as Record<string, unknown>;
+    expect(parsed.UPSTASH_REDIS_REST_URL).toBeUndefined();
+    expect(parsed.UPSTASH_REDIS_REST_TOKEN).toBeUndefined();
+  });
+});
+
+describe("RUN_WORKER_IN_PROCESS", () => {
+  it("defaults to off", () => {
+    expect(envSchema.parse(base).RUN_WORKER_IN_PROCESS).toBe(false);
+  });
+  it.each([["true", true], ["false", false]])("reads %s", (value, expected) => {
+    expect(envSchema.parse({ ...base, RUN_WORKER_IN_PROCESS: value }).RUN_WORKER_IN_PROCESS).toBe(expected);
+  });
+  it("rejects anything else", () => {
+    expect(envSchema.safeParse({ ...base, RUN_WORKER_IN_PROCESS: "yes" }).success).toBe(false);
   });
 });
 

@@ -1,17 +1,19 @@
-import { Redis } from "@upstash/redis";
+import { Redis } from "ioredis";
 import { env } from "../config/env";
 
-export const redis =
-  process.env.UPSTASH_REDIS_REST_URL && process.env.UPSTASH_REDIS_REST_TOKEN
-    ? Redis.fromEnv()
-    : new Redis({
-        url: env.UPSTASH_REDIS_REST_URL,
-        token: env.UPSTASH_REDIS_REST_TOKEN,
-      });
+// One shared connection for the rate limit, the worker heartbeat and the health check.
+// BullMQ opens its own connections from the same REDIS_URL (lib/queue.ts).
+// lazyConnect: nothing connects until the first command, so importing this module is free.
+// A failing command gives up quickly, because every caller degrades gracefully without Redis.
+export const redis = new Redis(env.REDIS_URL, {
+  lazyConnect: true,
+  maxRetriesPerRequest: 1,
+  connectTimeout: 5_000,
+  commandTimeout: 3_000,
+});
 
-// Upstash Redis uses stateless HTTP REST and does not hold persistent TCP sockets.
-// Provide a no-op disconnect for backward compatibility with shutdown routines.
-(redis as unknown as { disconnect: () => void }).disconnect = () => undefined;
+// Without a listener, ioredis logs every reconnect failure as an unhandled error event.
+redis.on("error", () => undefined);
 
 export async function checkRedis(): Promise<boolean> {
   try {

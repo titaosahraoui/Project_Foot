@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { defineConfig } from "vitest/config";
 import { INTEGRATION_WORKERS } from "./src/test/integration-global-setup";
 
-// Integration tests run against local, RAM-backed Postgres + Redis + an Upstash REST shim
+// Integration tests run against local, RAM-backed Postgres + Redis
 // (docker-compose.test.yml), never the Supabase/Upstash test environments. Files run in
 // parallel; each worker gets its own database cloned from a migrated template.
 export default defineConfig({
@@ -24,8 +24,6 @@ export default defineConfig({
       RATE_LIMIT_KEY_PREFIX: `rl-test:${randomUUID()}`,
       AUTH_RATE_LIMIT_PER_IP: "1000000",
       REDIS_URL: "redis://localhost:63799",
-      UPSTASH_REDIS_REST_URL: "http://localhost:8079",
-      UPSTASH_REDIS_REST_TOKEN: "test-token",
     },
   },
 });

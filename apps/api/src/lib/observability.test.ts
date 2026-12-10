@@ -235,7 +235,8 @@ describe("observability (M14-T04)", () => {
       expect(setSpy).toHaveBeenCalledWith(
         WORKER_HEARTBEAT_KEY,
         expect.stringContaining("worker-node-1"),
-        { ex: 60 },
+        "EX",
+        60,
       );
     });
 
