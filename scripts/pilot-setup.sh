@@ -321,10 +321,9 @@ confirm "Set the secrets on '$FLY_APP'?" || { warn "Stopped."; exit 1; }
   printf 'REDIS_URL=%s\n' "$PILOT_REDIS_URL"
   printf 'UPSTASH_REDIS_REST_URL=%s\n' "$PILOT_UPSTASH_REST_URL"
   printf 'UPSTASH_REDIS_REST_TOKEN=%s\n' "$PILOT_UPSTASH_REST_TOKEN"
-  printf 'JWT_ACCESS_SECRET=%s\n' "$(openssl rand -hex 48 | tr -d '
-')"
-  printf 'JWT_REFRESH_SECRET=%s\n' "$(openssl rand -hex 48 | tr -d '
-')"
+  # openssl on Windows ends its output with CRLF; strip both.
+  printf 'JWT_ACCESS_SECRET=%s\n' "$(openssl rand -hex 48 | tr -d '\r\n')"
+  printf 'JWT_REFRESH_SECRET=%s\n' "$(openssl rand -hex 48 | tr -d '\r\n')"
 } | fly secrets import --stage -a "$FLY_APP"
 unset PILOT_DATABASE_URL PILOT_DIRECT_URL PILOT_REDIS_URL PILOT_UPSTASH_REST_TOKEN
 fly secrets list -a "$FLY_APP"
