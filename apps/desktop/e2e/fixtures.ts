@@ -100,6 +100,21 @@ export const testApi = {
     if (!response.ok) throw new Error(`Sign-in as ${email} failed with ${response.status}`);
     return ((await response.json()) as { accessToken: string }).accessToken;
   },
+  /** The match ids of the owner's Bookings that involve the named Team, newest first. */
+  async ownerMatchIdsWithTeam(ownerEmail: string, teamName: string): Promise<string[]> {
+    const token = await testApi.signIn(ownerEmail);
+    const response = await fetch(`${settings.apiUrl}/api/v1/bookings/owner?page=1&pageSize=100`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    if (!response.ok) throw new Error(`Listing the owner's Bookings failed with ${response.status}`);
+    const { items } = (await response.json()) as {
+      items: { matchId: string | null; startAt: string; challengerTeam?: { name: string }; opponentTeam?: { name: string } }[];
+    };
+    return items
+      .filter((b) => b.matchId && (b.challengerTeam?.name === teamName || b.opponentTeam?.name === teamName))
+      .sort((a, b) => b.startAt.localeCompare(a.startAt))
+      .map((b) => b.matchId as string);
+  },
   /** A new Pitch Owner with a temporary password, as an Admin creates one. */
   async createPitchOwner(email: string, displayName: string): Promise<string> {
     const token = await testApi.signIn(accounts.admin.email);
