@@ -33,7 +33,7 @@ A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 00
 - **API** and **worker** are two processes built from the same `apps/api` package (`dev` / `worker:dev`).
 - **PostgreSQL** owns every lifecycle transition. Redis and BullMQ only schedule work. Each job re-reads database state and is safe to retry, so a lost or late job never changes an outcome.
 - **App surfaces:** sessions record which client they belong to (`ClientSurface`). The API rejects a Player on the desktop dashboard and a Pitch Owner or Admin on mobile with a specific error code. Every app holds its own refresh token and sends it in the request body; the API sets no cookies. Role checks in the API are the real enforcement; client checks are only for UX.
-- Supabase and Upstash are currently **test** environments.
+- Supabase and Upstash are currently **test** environments. The pilot runs on its own Supabase project and on Render (API and worker in one process, Render Key Value for Redis); see `docs/operations/pilot-api.md`.
 
 ## Technology
 

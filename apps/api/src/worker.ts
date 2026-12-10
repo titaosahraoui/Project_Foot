@@ -8,7 +8,15 @@ import { createLifecycleWorker, reconcileLifecycleDeadlines } from "./workers/li
 // Worker Process Entrypoint with Graceful Shutdown (M13-T02 / M13-T03 / M14-T04)
 // ---------------------------------------------------------------------------
 
-export async function startWorker() {
+export type StartWorkerOptions = {
+  /**
+   * Running inside the API process (RUN_WORKER_IN_PROCESS): the API owns the signal handlers
+   * and the process exit, and calls `stop()` on shutdown.
+   */
+  embedded?: boolean;
+};
+
+export async function startWorker({ embedded = false }: StartWorkerOptions = {}) {
   logger.info("Starting FootConnect lifecycle worker process...");
 
   // Run startup reconciliation: scan due/incomplete deadlines via public services
@@ -42,32 +50,37 @@ export async function startWorker() {
   }, 20_000);
   outboxInterval.unref();
 
-  let isShuttingDown = false;
+  let stopping: Promise<void> | null = null;
 
-  async function shutdown(signal: string) {
-    if (isShuttingDown) return;
-    isShuttingDown = true;
-    logger.info({ signal }, "Shutting down lifecycle worker gracefully...");
-
-    clearInterval(heartbeatInterval);
-    clearInterval(outboxInterval);
-
-    try {
+  /** Stops polling and closes the worker and queue. Safe to call more than once. */
+  function stop(): Promise<void> {
+    stopping ??= (async () => {
+      clearInterval(heartbeatInterval);
+      clearInterval(outboxInterval);
       await worker.close();
       await closeLifecycleQueue();
       logger.info("Lifecycle worker stopped cleanly.");
-      process.exit(0);
-    } catch (err: any) {
-      logger.error({ error: err?.message }, "Error during lifecycle worker shutdown.");
-      process.exit(1);
-    }
+    })();
+    return stopping;
   }
 
-  process.on("SIGTERM", () => shutdown("SIGTERM"));
-  process.on("SIGINT", () => shutdown("SIGINT"));
+  if (!embedded) {
+    const shutdown = async (signal: string) => {
+      logger.info({ signal }, "Shutting down lifecycle worker gracefully...");
+      try {
+        await stop();
+        process.exit(0);
+      } catch (err: any) {
+        logger.error({ error: err?.message }, "Error during lifecycle worker shutdown.");
+        process.exit(1);
+      }
+    };
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
+  }
 
-  logger.info("Lifecycle worker is active and awaiting jobs.");
-  return worker;
+  logger.info({ embedded }, "Lifecycle worker is active and awaiting jobs.");
+  return { worker, stop };
 }
 
 if (require.main === module) {

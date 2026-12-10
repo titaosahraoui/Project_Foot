@@ -1,7 +1,7 @@
 # FootConnect API and lifecycle worker (Spec 13, #157). Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t footconnect-api .
-# One image, two processes: the default command is the web process; the worker runs
-# `node dist/worker.js` from the same image (see apps/api/fly.toml).
+# The default command starts the API (scripts/start.sh, which can migrate first). The worker runs
+# either inside the API (RUN_WORKER_IN_PROCESS=true, the Render pilot) or as `node dist/worker.js`.
 
 FROM node:22-slim AS build
 # OpenSSL lets Prisma detect the right query engine; the build tools cover native modules
@@ -38,10 +38,10 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production
 WORKDIR /app
-# The whole build tree: dist/, prisma/ and scripts/, with the Prisma CLI (release command)
-# and tsx (create-admin over `fly ssh console`) still installed.
+# The whole build tree: dist/, prisma/ and scripts/, with the Prisma CLI (migrations at start)
+# and tsx (create-admin) still installed.
 COPY --from=build /app /app
 WORKDIR /app/apps/api
 USER node
 EXPOSE 4000
-CMD ["node", "dist/main.js"]
+CMD ["sh", "scripts/start.sh"]
