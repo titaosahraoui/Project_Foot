@@ -37,7 +37,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDc1OTU3NzA5QkUzQzA5QjAKUldTd0NUeStDWGVWZGZuR24xam5PZGNYRDFSQlpFQUZhRmV3REtwQ3BrcWJ3ZGZQeDhzcmlZTDQK",
       "endpoints": ["https://github.com/titaosahraoui/Project_Foot/releases/latest/download/latest.json"]
     }
   }
