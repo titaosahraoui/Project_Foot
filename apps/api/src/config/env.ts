@@ -96,10 +96,10 @@ export const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
 
   // CORS / cookies.
-  // Comma-separated list of allowed origins (Next dev :3000, Expo web :8081, desktop webview).
+  // Comma-separated list of allowed origins (Expo web :8081, desktop webview).
   CORS_ORIGIN: z
     .string()
-    .default("http://localhost:3000,http://localhost:8081,http://tauri.localhost"),
+    .default("http://localhost:8081,http://tauri.localhost"),
   COOKIE_SECURE: z
     .enum(["true", "false"])
     .default("false")
