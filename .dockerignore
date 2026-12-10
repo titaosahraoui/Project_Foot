@@ -1,0 +1,22 @@
+# Build context for apps/api/Dockerfile (Spec 13). Only the API, its workspace
+# dependencies and the workspace manifests are needed.
+**/node_modules
+**/dist
+**/.turbo
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+.github
+.worktrees
+.pnpm-store
+Vault
+brag-output
+docs
+apps/desktop/*
+!apps/desktop/package.json
+apps/landing/*
+!apps/landing/package.json
+apps/mobile/*
+!apps/mobile/package.json
+apps/api/**/*.test.ts

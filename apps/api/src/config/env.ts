@@ -75,6 +75,8 @@ function normalizeDirectUrl(rawUrl: string): string {
 
 const DEV_ACCESS_SECRET = "dev-access-secret-change-me";
 const DEV_REFRESH_SECRET = "dev-refresh-secret-change-me";
+// The shared test Upstash instance. Development falls back to it; production must name its own.
+const TEST_UPSTASH_REDIS_REST_URL = "https://loyal-herring-44337.upstash.io";
 
 export const envSchema = z.object({
   NODE_ENV: z
@@ -83,9 +85,7 @@ export const envSchema = z.object({
   API_PORT: z.coerce.number().int().positive().default(4000),
   DATABASE_URL: z.string().url().transform(normalizeDatabaseUrl),
   DIRECT_URL: z.string().url().transform(normalizeDirectUrl),
-  UPSTASH_REDIS_REST_URL: z
-    .string()
-    .default("https://loyal-herring-44337.upstash.io"),
+  UPSTASH_REDIS_REST_URL: z.string().default(TEST_UPSTASH_REDIS_REST_URL),
   UPSTASH_REDIS_REST_TOKEN: z.string().min(1),
   REDIS_URL: z.string().url(),
 
@@ -120,6 +120,13 @@ export const envSchema = z.object({
         message: `${key} must be set to a real secret in production (missing or still the development default)`,
       });
     }
+  }
+  if (e.UPSTASH_REDIS_REST_URL === TEST_UPSTASH_REDIS_REST_URL) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["UPSTASH_REDIS_REST_URL"],
+      message: "UPSTASH_REDIS_REST_URL must be set to the environment's own instance in production (missing or still the test instance)",
+    });
   }
 });
 
