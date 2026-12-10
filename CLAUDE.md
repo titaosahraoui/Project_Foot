@@ -28,6 +28,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                          |
 | 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design              |
 | 8    | #92   | Marketing site for Players and Pitch Owners (`apps/landing`)                         |
+| 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms       |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
