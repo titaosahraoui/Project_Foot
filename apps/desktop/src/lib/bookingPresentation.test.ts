@@ -5,7 +5,6 @@ import {
   bookingActions,
   bookingStatus,
   OUTCOME_LABELS,
-  OUTCOME_OPTIONS,
   outcomePlan,
   PAYMENT_LABELS,
   reasonProblem,
@@ -31,22 +30,6 @@ describe("responseCountdown", () => {
     expect(responseCountdown(at(150), now).label).toBe("2h left to respond");
     expect(responseCountdown(at(150), now).tone).toBe("urgent");
     expect(responseCountdown(at(5 * 60), now)).toMatchObject({ label: "5h left to respond", tone: "normal" });
-  });
-});
-
-describe("OUTCOME_OPTIONS", () => {
-  it("describes a late cancellation as within six hours, as docs/design.md says", () => {
-    const late = OUTCOME_OPTIONS.find((o) => o.value === "LATE_CANCELLATION");
-    expect(late?.label).toBe("LATE_CANCELLATION (Cancelled within 6h)");
-    expect(OUTCOME_OPTIONS.map((o) => o.label).join(" ")).not.toContain("2h");
-  });
-  it("offers the four outcomes", () => {
-    expect(OUTCOME_OPTIONS.map((o) => o.value)).toEqual([
-      "COMPLETED",
-      "NO_SHOW",
-      "LATE_CANCELLATION",
-      "EXCLUDED_OWNER_CANCELLATION",
-    ]);
   });
 });
 

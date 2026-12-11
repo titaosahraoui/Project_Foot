@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { BookingDetailDto } from "@footconnect/shared";
-import { BookingDetailModal } from "@/components/bookings/BookingDetailModal";
+import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { NeedsActionStrip } from "@/components/today/NeedsActionStrip";
@@ -65,7 +65,7 @@ export function HomeView() {
       </div>
 
       {selected && (
-        <BookingDetailModal key={selected.id} bookingId={selected.id} initialBooking={selected} open onClose={() => setSelected(null)} />
+        <BookingSheet key={selected.id} bookingId={selected.id} initialBooking={selected} open onClose={() => setSelected(null)} />
       )}
     </OwnerShell>
   );

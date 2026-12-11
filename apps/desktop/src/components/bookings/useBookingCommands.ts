@@ -1,20 +1,15 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { BookingDetailDto, BookingTeamOutcomeType, OfflinePaymentStatus } from "@footconnect/shared";
 import { api, isStateConflict } from "@/lib/api";
+import { PAYMENT_LABELS } from "@/lib/bookingPresentation";
 import { invalidateOwnerBookingQueries } from "@/lib/bookingQueries";
 import { useCommandKeys } from "@/lib/idempotency";
 
 /** Shown when the API says the request moved on (expired, cancelled, already decided). */
-export const REQUEST_CONFLICT_MESSAGE =
-  "This booking request has expired or was cancelled meanwhile. The requests queue has been updated.";
-const STATE_CHANGED_MESSAGE = "This booking or match changed in the meantime. Details have been refreshed.";
-
-const PAYMENT_LABELS: Record<OfflinePaymentStatus, string> = {
-  PAID_AT_VENUE: "Paid at venue",
-  WAIVED: "Waived",
-  UNPAID: "Unpaid",
-};
+export const REQUEST_CONFLICT_MESSAGE = "This request expired or was cancelled in the meantime. The details are up to date.";
+const STATE_CHANGED_MESSAGE = "This Booking changed in the meantime. The details are up to date.";
 
 type Invalidation = Parameters<typeof invalidateOwnerBookingQueries>[1];
 
@@ -22,7 +17,10 @@ interface CommandSpec {
   /** Names the command for its idempotency key; `null` for a command the API takes no key for. */
   command: string | null;
   call: (key: string) => Promise<unknown>;
+  /** The toast shown when the command succeeds. It names no duration: deadlines come from the API. */
   success: string;
+  /** An action on the success toast, such as Undo. */
+  undo?: () => void;
   conflict?: string;
   failure: string;
   invalidate: Invalidation;
@@ -37,16 +35,14 @@ export function useBookingCommands() {
   const { keyFor, settle } = useCommandKeys();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   async function run(spec: CommandSpec): Promise<boolean> {
     setIsProcessing(true);
     setError(null);
-    setSuccess(null);
     try {
       await spec.call(spec.command ? keyFor(spec.command) : "");
       if (spec.command) settle(spec.command);
-      setSuccess(spec.success);
+      toast.success(spec.success, spec.undo ? { action: { label: "Undo", onClick: spec.undo } } : undefined);
       await invalidateOwnerBookingQueries(queryClient, spec.invalidate);
       return true;
     } catch (err: unknown) {
@@ -66,44 +62,41 @@ export function useBookingCommands() {
   return {
     isProcessing,
     error,
-    success,
     clearMessages() {
       setError(null);
-      setSuccess(null);
     },
     confirm: (bookingId: string, conflict?: string) =>
       run({
         command: `confirm:${bookingId}`,
         call: (key) => api.confirmBooking(bookingId, key),
-        success: "Booking confirmed! Match has been scheduled.",
+        success: "Booking confirmed. Both Captains get a notification.",
         conflict: conflict ?? REQUEST_CONFLICT_MESSAGE,
-        failure: "Failed to confirm booking.",
+        failure: "The Booking could not be confirmed. Try again.",
         invalidate: { bookingId },
       }),
     decline: (bookingId: string, reason: string, conflict?: string) =>
       run({
         command: `decline:${bookingId}`,
         call: (key) => api.declineBooking(bookingId, key, { reason }),
-        success: "Booking declined. Slot returned to available inventory.",
+        success: "Request declined. The Organizer can book again.",
         conflict: conflict ?? REQUEST_CONFLICT_MESSAGE,
-        failure: "Failed to decline booking.",
+        failure: "The request could not be declined. Try again.",
         invalidate: { bookingId },
       }),
     cancel: (bookingId: string, reason: string) =>
       run({
         command: `cancel:${bookingId}`,
         call: (key) => api.cancelBooking(bookingId, { reason }, key),
-        success: "Booking cancelled. Neither team was penalised for this owner cancellation.",
-        conflict: "Could not cancel: this match has already ended or the booking state has changed.",
-        failure: "Failed to cancel booking.",
+        success: "Booking cancelled. Both Captains get a notification.",
+                failure: "The Booking could not be cancelled. Try again.",
         invalidate: { bookingId },
       }),
     submitScore: (booking: { id: string; matchId?: string | null }, homeScore: number, awayScore: number) =>
       run({
         command: `score:${booking.id}`,
         call: (key) => api.submitMatchResult(booking.matchId as string, { homeScore, awayScore }, key),
-        success: "Score submitted successfully! Consensus verification in progress.",
-        failure: "Failed to submit score.",
+        success: "Score submitted.",
+        failure: "The score could not be sent. Try again.",
         invalidate: { bookingId: booking.id, matchId: booking.matchId },
       }),
     reportOutcome: (
@@ -125,17 +118,22 @@ export function useBookingCommands() {
             },
             key,
           ),
-        success: "Outcome report submitted successfully! Teams have 24 hours to review.",
-        failure: "Failed to submit outcome report. Please check input and try again.",
+        success: "Outcome reported. Both Captains can now accept or dispute it.",
+        failure: "The outcome could not be reported. Try again.",
         invalidate: { bookingId: booking.id, teamIds: [booking.challengerTeamId, booking.opponentTeamId] },
       }),
-    updatePayment: (bookingId: string, paymentStatus: OfflinePaymentStatus) =>
-      run({
-        command: null,
-        call: () => api.updateBookingPaymentStatus(bookingId, { paymentStatus }),
-        success: `Payment status updated to [${PAYMENT_LABELS[paymentStatus]}].`,
-        failure: "Failed to update payment status.",
-        invalidate: { bookingId },
-      }),
+    updatePayment,
   };
+
+  /** Records the payment; the toast's Undo puts back `previous`. */
+  function updatePayment(bookingId: string, next: OfflinePaymentStatus, previous: OfflinePaymentStatus): Promise<boolean> {
+    return run({
+      command: null,
+      call: () => api.updateBookingPaymentStatus(bookingId, { paymentStatus: next }),
+      success: `Marked as ${PAYMENT_LABELS[next].toLowerCase()}.`,
+      undo: () => void updatePayment(bookingId, previous, next),
+      failure: "The payment could not be saved. Try again.",
+      invalidate: { bookingId },
+    });
+  }
 }

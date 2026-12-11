@@ -18,7 +18,7 @@ test("a Pitch Owner confirms a pending Booking request", async ({ desktop }) => 
   await expect(request).toContainText("Bab El Oued FC");
   await request.getByRole("button", { name: "Confirm", exact: true }).click();
 
-  await expect(page.getByRole("status")).toHaveText(/Booking confirmed! Match has been scheduled\./);
+  await expect(page.getByText("Booking confirmed. Both Captains get a notification.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No Pending Booking Requests" })).toBeVisible();
   await expect(nav.getByTestId("requests-badge")).toHaveCount(0);
 });
