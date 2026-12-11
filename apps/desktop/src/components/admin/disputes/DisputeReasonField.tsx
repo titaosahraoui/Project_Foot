@@ -1,35 +1,26 @@
-import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
 import { DISPUTE_REASON_MAX } from "@/lib/adminDisputes";
-import { cn } from "@/lib/utils";
 
 interface DisputeReasonFieldProps {
   id: string;
   label: string;
-  labelClassName?: string;
   placeholder: string;
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
-  showCounter?: boolean;
 }
 
-/** Shared 1–500 character adjudication reason textarea across both Admin dispute screens. */
-export function DisputeReasonField({
-  id,
-  label,
-  labelClassName,
-  placeholder,
-  value,
-  onChange,
-  disabled,
-  showCounter = false,
-}: DisputeReasonFieldProps) {
+/** The 1 to 500 character reason an Admin gives for resolving a dispute, with a character counter. */
+export function DisputeReasonField({ id, label, placeholder, value, onChange, disabled }: DisputeReasonFieldProps) {
   return (
-    <div className="space-y-1.5">
-      <Label htmlFor={id} className={cn("font-mono text-xs text-muted-foreground uppercase", labelClassName)}>
-        {label}
-      </Label>
+    <Field>
+      <div className="flex items-baseline justify-between gap-2">
+        <FieldLabel htmlFor={id}>{label}</FieldLabel>
+        <span id={`${id}-count`} className="text-xs text-muted-foreground tabular-nums">
+          {value.length} / {DISPUTE_REASON_MAX}
+        </span>
+      </div>
       <Textarea
         id={id}
         rows={3}
@@ -38,13 +29,8 @@ export function DisputeReasonField({
         placeholder={placeholder}
         disabled={disabled}
         maxLength={DISPUTE_REASON_MAX}
-        className="bg-background font-mono text-xs"
+        aria-describedby={`${id}-count`}
       />
-      {showCounter && (
-        <div className="text-right font-mono text-[11px] text-muted-foreground">
-          {value.length} / {DISPUTE_REASON_MAX}
-        </div>
-      )}
-    </div>
+    </Field>
   );
 }

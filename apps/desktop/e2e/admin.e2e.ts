@@ -26,12 +26,12 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
   await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Pitch Owners" })).toBeVisible();
 
   await page.getByRole("button", { name: "Create Pitch Owner" }).click();
-  await expect(page.getByRole("alert")).toHaveText("Enter a valid email address and a display name.");
+  await expect(page.getByText("Fix 2 things to create this Pitch Owner")).toBeVisible();
 
   const email = `e2e.admin.${Date.now()}@footconnect.local`;
   const displayName = "Samir Bensaid";
-  await page.getByLabel("Email address *").fill(email);
-  await page.getByLabel("Display name *").fill(displayName);
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Display name", { exact: true }).fill(displayName);
   await page.getByRole("button", { name: "Create Pitch Owner" }).click();
 
   // One-time temporary password reveal and Copy button.
@@ -45,12 +45,10 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
 
   // Creating again with the same email surfaces the 409 conflict copy.
   await page.getByRole("button", { name: "Create another Pitch Owner" }).click();
-  await page.getByLabel("Email address *").fill(email);
-  await page.getByLabel("Display name *").fill("Duplicate Owner");
+  await page.getByLabel("Email address", { exact: true }).fill(email);
+  await page.getByLabel("Display name", { exact: true }).fill("Duplicate Owner");
   await page.getByRole("button", { name: "Create Pitch Owner" }).click();
-  await expect(page.getByRole("alert")).toHaveText(
-    "An account already uses this email, so no Pitch Owner was created.",
-  );
+  await expect(page.getByText("An account already uses this email, so no Pitch Owner was created.")).toBeVisible();
 
   // Returning to the list shows the newly created Pitch Owner immediately.
   await page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Pitch Owners" }).click();
@@ -110,12 +108,12 @@ test("an Admin inspects Booking Outcome Disputes and resolves the seeded Match R
 
   // Validation error preserves the entered score; then resolving records ADMIN_RESOLVED.
   await page.getByRole("button", { name: "RESOLVE AS 3 - 2 (ADMIN_RESOLVED)" }).click();
-  await expect(page.getByRole("alert")).toContainText("Resolution reason is required (1-500 characters).");
+  await expect(page.getByText("Resolution reason is required (1-500 characters).")).toBeVisible();
   await expect(page.getByLabel("Casbah United score")).toHaveValue("3");
   await expect(page.getByLabel("Kouba Stars score")).toHaveValue("2");
 
   const reason = "Verified 3-2 score with pitch official and camera footage.";
-  await page.getByLabel(/Resolution Rationale/).fill(reason);
+  await page.getByLabel("Reason for the resolution").fill(reason);
   await expect(page.getByText(`${reason.length} / 500`)).toBeVisible();
 
   await page.getByRole("button", { name: "RESOLVE AS 3 - 2 (ADMIN_RESOLVED)" }).click();

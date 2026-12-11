@@ -1,285 +1,305 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
 import type { GameOption, MatchFormat, PitchDetail, UpdateGameOptionInput } from "@footconnect/shared";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/formatMoney";
 import { gameOptionLabel } from "@/lib/formatPitch";
-import { DURATION_OPTIONS, FORMAT_OPTIONS } from "@/lib/pitchForm";
+import { problemFor, type FieldProblem } from "@/lib/formProblems";
+import { checkGameOptionDraft, checkGameOptionPrice, DURATION_OPTIONS, durationLabel, FORMAT_OPTIONS } from "@/lib/pitchForm";
 import { invalidateGameOptionQueries } from "@/lib/pitchQueries";
 import { queryKeys } from "@/lib/queryKeys";
-import { cn } from "@/lib/utils";
-import { FormBanner } from "./FormBanner";
-import { FIELD_LABEL_CLASS, SECTION_CLASS, SECTION_TITLE_CLASS, SELECT_CLASS } from "./pitchFieldStyles";
-import { useSaveMessage } from "./useSaveMessage";
 
-/** A typed DZD price as minor units, or null when it is empty, not a number or not above zero. */
-function dzdToMinor(text: string): number | null {
-  const value = text.trim() === "" ? NaN : Number(text);
-  return Number.isFinite(value) && value > 0 ? Math.round(value * 100) : null;
+function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
 }
 
 /**
- * The Game Options tab: the fixed-price offers (Format, Duration, price) a Pitch sells. Only the price
- * can change after creation, because Bookings and match records snapshot Format and Duration.
+ * The Game Options tab: the fixed-price offers (Format, length, price) a Pitch sells. Only the price
+ * can change after creation, because Bookings and match records keep the Format and length they were made with.
  */
 export function PitchGameOptionsEditor({ pitch }: { pitch: PitchDetail }) {
   const queryClient = useQueryClient();
-  const message = useSaveMessage();
 
   const optionsQuery = useQuery({
     queryKey: queryKeys.pitchGameOptions(pitch.id),
     queryFn: () => api.getPitchGameOptions(pitch.id),
   });
   const options = optionsQuery.data ?? [];
-  const activeCount = options.filter((option) => option.isActive).length;
+  const active = options.filter((option) => option.isActive);
 
-  const [format, setFormat] = useState<MatchFormat>("SEVEN_A_SIDE");
+  const [format, setFormat] = useState<MatchFormat>("FIVE_A_SIDE");
   const [durationMinutes, setDurationMinutes] = useState<number>(60);
-  const [priceDzd, setPriceDzd] = useState("4000");
+  const [priceDzd, setPriceDzd] = useState("");
+  const [attempted, setAttempted] = useState(false);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editPriceDzd, setEditPriceDzd] = useState("");
+  const [editProblem, setEditProblem] = useState<string | null>(null);
   const [pendingDeactivation, setPendingDeactivation] = useState<GameOption | null>(null);
 
+  const addCheck = checkGameOptionDraft({ format, durationMinutes, priceDzd }, active);
+  const problems: readonly FieldProblem[] = attempted && !addCheck.ok ? addCheck.problems : [];
+  const formatProblem = problemFor(problems, "game-option-format");
+  const priceProblem = problemFor(problems, "game-option-price");
+
   const createMutation = useMutation({
-    mutationFn: (amountMinor: number) =>
-      api.createPitchGameOption(pitch.id, { format, durationMinutes, price: { amountMinor, currency: "DZD" } }),
-    onSuccess: async () => {
-      message.succeed("Game Option created successfully.");
-      setPriceDzd("4000");
+    mutationFn: () => {
+      if (!addCheck.ok) throw new Error("The Game Option is not valid.");
+      return api.createPitchGameOption(pitch.id, addCheck.input);
+    },
+    onSuccess: async (option) => {
+      toast.success(`${gameOptionLabel(option.format, option.durationMinutes)} added.`);
+      setPriceDzd("");
+      setAttempted(false);
       await invalidateGameOptionQueries(queryClient, pitch.id);
     },
-    onError: (err) => message.fail(err instanceof Error && err.message ? err.message : "Failed to create Game Option."),
   });
 
   const updateMutation = useMutation({
     mutationFn: ({ optionId, input }: { optionId: string; input: UpdateGameOptionInput }) =>
       api.updatePitchGameOption(pitch.id, optionId, input),
-    onSuccess: async () => {
-      message.succeed("Game Option updated successfully.");
+    onSuccess: async (option, { input }) => {
+      const label = gameOptionLabel(option.format, option.durationMinutes);
+      toast.success(input.price ? `${label} now costs ${formatMoney(option.price)}.` : input.isActive ? `${label} is active again.` : `${label} is deactivated.`);
       setEditingId(null);
       setPendingDeactivation(null);
       await invalidateGameOptionQueries(queryClient, pitch.id);
     },
     onError: (err) => {
       setPendingDeactivation(null);
-      message.fail(err instanceof Error && err.message ? err.message : "Failed to update Game Option.");
+      toast.error(errorText(err, "The Game Option could not be changed. Try again."));
     },
   });
 
   function onCreate(e: FormEvent) {
     e.preventDefault();
-    message.clear();
-    const amountMinor = dzdToMinor(priceDzd);
-    if (amountMinor === null) {
-      message.fail("Please enter a valid price in DZD greater than zero.");
+    setAttempted(true);
+    createMutation.reset();
+    if (!addCheck.ok) {
+      document.getElementById(addCheck.problems[0]?.field ?? "")?.focus();
       return;
     }
-    createMutation.mutate(amountMinor);
+    createMutation.mutate();
   }
 
   function startEditing(option: GameOption) {
-    message.clear();
     setEditingId(option.id);
+    setEditProblem(null);
     setEditPriceDzd(String(option.price.amountMinor / 100));
   }
 
-  function savePrice(optionId: string) {
-    message.clear();
-    const amountMinor = dzdToMinor(editPriceDzd);
-    if (amountMinor === null) {
-      message.fail("Please enter a valid price in DZD greater than zero.");
+  function savePrice(option: GameOption) {
+    const check = checkGameOptionPrice(option, editPriceDzd, active);
+    if (!check.ok) {
+      setEditProblem(problemFor(check.problems, "game-option-price") ?? check.problems[0]?.message ?? null);
+      document.getElementById(`game-option-edit-price-${option.id}`)?.focus();
       return;
     }
-    updateMutation.mutate({ optionId, input: { price: { amountMinor, currency: "DZD" } } });
+    setEditProblem(null);
+    updateMutation.mutate({ optionId: option.id, input: { price: check.input } });
   }
 
-  const isLastActive = pendingDeactivation !== null && pendingDeactivation.isActive && activeCount === 1;
+  const isLastActive = pendingDeactivation !== null && pendingDeactivation.isActive && active.length === 1;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-heading text-lg font-bold tracking-wider text-foreground uppercase">Game Options Editor</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Define the fixed-price match offers (Format, Duration and Price) available to Teams on this Pitch.
-        </p>
-      </div>
-
-      <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/30 p-4 text-xs text-muted-foreground">
-        <span className="text-base" aria-hidden="true">
-          💡
-        </span>
+    <div className="flex max-w-3xl flex-col gap-8">
+      <section aria-labelledby="game-options-heading" className="flex flex-col gap-3">
         <div>
-          <strong className="mb-0.5 block font-heading tracking-wider text-foreground uppercase">Format &amp; Duration Guidance</strong>
-          Format and Duration cannot be modified after creation because confirmed Bookings and match records snapshot them. To offer a
-          different Format or Duration, deactivate the existing option and add a new Game Option below.
+          <h2 id="game-options-heading" className="text-base font-semibold text-foreground">
+            Game Options
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            The Format, length and price Teams can book. Only the price can change: to offer another Format or length, add a Game Option and
+            deactivate the old one.
+          </p>
         </div>
-      </div>
-
-      <FormBanner kind="success" message={message.success} />
-      <FormBanner kind="error" message={message.error} />
-
-      <div className="space-y-3">
-        <h3 className={SECTION_TITLE_CLASS}>Configured Options ({options.length})</h3>
 
         {optionsQuery.isLoading ? (
-          <p className="rounded-xl border border-border bg-card p-6 text-center text-xs text-muted-foreground">Loading Game Options...</p>
+          <Skeleton className="h-32 rounded-xl" />
         ) : optionsQuery.isError ? (
-          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-4 text-xs text-destructive">
-            Failed to load Game Options.{" "}
-            <button type="button" onClick={() => void optionsQuery.refetch()} className="font-bold underline">
-              Retry
-            </button>
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription>The Game Options could not be loaded.</AlertDescription>
+            <AlertAction>
+              <Button type="button" size="sm" variant="outline" onClick={() => void optionsQuery.refetch()}>
+                Retry
+              </Button>
+            </AlertAction>
+          </Alert>
         ) : options.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground">
-            No Game Options created yet. Add at least one option below to make this Pitch visible to Players.
+          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No Game Options yet. Add one below so Players can see and book this Pitch.
           </p>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
-            {options.map((option) => (
-              <li key={option.id} className="flex flex-col justify-between gap-4 p-4 sm:flex-row sm:items-center">
-                <div className="flex items-center gap-3">
-                  <span
-                    className={cn(
-                      "inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold tracking-wider uppercase",
-                      option.isActive ? "border-success/30 bg-success/15 text-success" : "border-border bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {option.isActive ? "Active" : "Inactive"}
-                  </span>
-                  <div>
-                    <span className="block font-heading text-sm font-bold tracking-wide text-foreground uppercase">
-                      {gameOptionLabel(option.format, option.durationMinutes)}
-                    </span>
-                    <span className="font-mono text-xs text-muted-foreground">Fixed Match Offer</span>
+          <ul className="divide-y divide-border rounded-xl border border-border">
+            {options.map((option) => {
+              const label = gameOptionLabel(option.format, option.durationMinutes);
+              const editing = editingId === option.id;
+              return (
+                <li key={option.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-foreground">{label}</span>
+                    <Badge variant={option.isActive ? "secondary" : "outline"} className={option.isActive ? "text-success" : "text-muted-foreground"}>
+                      {option.isActive ? "Active" : "Inactive"}
+                    </Badge>
                   </div>
-                </div>
 
-                <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap">
-                  {editingId === option.id ? (
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="number"
-                        min="0"
-                        step="100"
-                        aria-label={`Price in DZD for ${gameOptionLabel(option.format, option.durationMinutes)}`}
-                        value={editPriceDzd}
-                        onChange={(e) => setEditPriceDzd(e.target.value)}
-                        className="h-11 w-28 font-mono"
-                      />
-                      <Button type="button" className="min-h-11" disabled={updateMutation.isPending} onClick={() => savePrice(option.id)}>
-                        Save
-                      </Button>
-                      <Button type="button" variant="outline" className="min-h-11" aria-label="Cancel price edit" onClick={() => setEditingId(null)}>
-                        ✕
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono text-sm font-bold text-success">{formatMoney(option.price)}</span>
-                      <Button type="button" variant="outline" className="min-h-11" onClick={() => startEditing(option)}>
-                        Edit Price
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap items-start gap-2">
+                    {editing ? (
+                      <Field data-invalid={!!editProblem} className="w-auto">
+                        <FieldLabel htmlFor={`game-option-edit-price-${option.id}`} className="sr-only">
+                          Price for {label}
+                        </FieldLabel>
+                        <div className="flex items-center gap-2">
+                          <InputGroup className="w-36">
+                            <InputGroupInput
+                              id={`game-option-edit-price-${option.id}`}
+                              inputMode="numeric"
+                              autoComplete="off"
+                              autoFocus
+                              value={editPriceDzd}
+                              onChange={(e) => setEditPriceDzd(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  e.preventDefault();
+                                  savePrice(option);
+                                }
+                                if (e.key === "Escape") setEditingId(null);
+                              }}
+                              aria-invalid={!!editProblem}
+                              aria-describedby={editProblem ? `game-option-edit-price-${option.id}-error` : undefined}
+                              className="tabular-nums"
+                            />
+                            <InputGroupAddon align="inline-end">
+                              <InputGroupText>DZD</InputGroupText>
+                            </InputGroupAddon>
+                          </InputGroup>
+                          <Button type="button" className="h-9" disabled={updateMutation.isPending} onClick={() => savePrice(option)}>
+                            Save price
+                          </Button>
+                          <Button type="button" variant="ghost" className="h-9" onClick={() => setEditingId(null)}>
+                            Cancel
+                          </Button>
+                        </div>
+                        {editProblem && <FieldError id={`game-option-edit-price-${option.id}-error`}>{editProblem}</FieldError>}
+                      </Field>
+                    ) : (
+                      <>
+                        <span className="self-center text-sm font-medium text-foreground tabular-nums">{formatMoney(option.price)}</span>
+                        <Button type="button" variant="outline" className="h-9" aria-label={`Edit the price of ${label}`} onClick={() => startEditing(option)}>
+                          Edit price
+                        </Button>
+                      </>
+                    )}
 
-                  {option.isActive ? (
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      className="min-h-11"
-                      disabled={updateMutation.isPending}
-                      onClick={() => {
-                        message.clear();
-                        setPendingDeactivation(option);
-                      }}
-                    >
-                      Deactivate
-                    </Button>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      className="min-h-11"
-                      disabled={updateMutation.isPending}
-                      onClick={() => {
-                        message.clear();
-                        updateMutation.mutate({ optionId: option.id, input: { isActive: true } });
-                      }}
-                    >
-                      Reactivate
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
+                    {option.isActive ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        className="h-9 text-destructive"
+                        aria-label={`Deactivate ${label}`}
+                        disabled={updateMutation.isPending}
+                        onClick={() => setPendingDeactivation(option)}
+                      >
+                        Deactivate
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9"
+                        aria-label={`Reactivate ${label}`}
+                        disabled={updateMutation.isPending}
+                        onClick={() => updateMutation.mutate({ optionId: option.id, input: { isActive: true } })}
+                      >
+                        Reactivate
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
-      </div>
-
-      <section className={SECTION_CLASS} aria-labelledby="add-game-option-title">
-        <h3 id="add-game-option-title" className={SECTION_TITLE_CLASS}>
-          + Add New Game Option
-        </h3>
-        <form onSubmit={onCreate} className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div>
-              <label htmlFor="new-option-format" className={FIELD_LABEL_CLASS}>
-                Format *
-              </label>
-              <select id="new-option-format" value={format} onChange={(e) => setFormat(e.target.value as MatchFormat)} className={SELECT_CLASS}>
-                {FORMAT_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="new-option-duration" className={FIELD_LABEL_CLASS}>
-                Duration *
-              </label>
-              <select
-                id="new-option-duration"
-                value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                className={SELECT_CLASS}
-              >
-                {DURATION_OPTIONS.map((minutes) => (
-                  <option key={minutes} value={minutes}>
-                    {minutes} min
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label htmlFor="new-option-price" className={FIELD_LABEL_CLASS}>
-                Price (DZD) *
-              </label>
-              <Input
-                id="new-option-price"
-                type="number"
-                min="0"
-                step="100"
-                required
-                placeholder="4000"
-                value={priceDzd}
-                onChange={(e) => setPriceDzd(e.target.value)}
-                className="h-11 font-mono"
-              />
-            </div>
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit" size="lg" className="min-h-11" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Adding Option..." : "Add Game Option"}
-            </Button>
-          </div>
-        </form>
       </section>
+
+      <form onSubmit={onCreate} noValidate className="flex flex-col gap-4 rounded-xl border border-border p-4">
+        <FieldSet>
+          <FieldLegend>Add a Game Option</FieldLegend>
+          <FieldDescription>One active Game Option per Format and length. Prices are in whole dinars, paid at the venue.</FieldDescription>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <Field data-invalid={!!formatProblem}>
+              <FieldLabel htmlFor="game-option-format">Format</FieldLabel>
+              <NativeSelect
+                id="game-option-format"
+                className="w-full"
+                value={format}
+                onChange={(e) => setFormat(e.target.value as MatchFormat)}
+                aria-invalid={!!formatProblem}
+                aria-describedby={formatProblem ? "game-option-format-error" : undefined}
+              >
+                {FORMAT_OPTIONS.map((option) => (
+                  <NativeSelectOption key={option.value} value={option.value}>
+                    {option.label}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="game-option-duration">Length</FieldLabel>
+              <NativeSelect id="game-option-duration" className="w-full" value={durationMinutes} onChange={(e) => setDurationMinutes(Number(e.target.value))}>
+                {DURATION_OPTIONS.map((minutes) => (
+                  <NativeSelectOption key={minutes} value={minutes}>
+                    {durationLabel(minutes)}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field data-invalid={!!priceProblem}>
+              <FieldLabel htmlFor="game-option-price">Price</FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  id="game-option-price"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={priceDzd}
+                  onChange={(e) => setPriceDzd(e.target.value)}
+                  aria-invalid={!!priceProblem}
+                  aria-describedby={priceProblem ? "game-option-price-error" : undefined}
+                  className="tabular-nums"
+                />
+                <InputGroupAddon align="inline-end">
+                  <InputGroupText>DZD</InputGroupText>
+                </InputGroupAddon>
+              </InputGroup>
+            </Field>
+          </div>
+          {formatProblem && <FieldError id="game-option-format-error">{formatProblem}</FieldError>}
+          {priceProblem && <FieldError id="game-option-price-error">{priceProblem}</FieldError>}
+        </FieldSet>
+
+        {createMutation.isError && (
+          <Alert variant="destructive">
+            <AlertDescription>{errorText(createMutation.error, "The Game Option could not be added. Try again.")}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="flex justify-end">
+          <Button type="submit" className="h-10" disabled={createMutation.isPending}>
+            <Plus aria-hidden />
+            {createMutation.isPending ? "Adding" : "Add Game Option"}
+          </Button>
+        </div>
+      </form>
 
       <Dialog open={pendingDeactivation !== null} onOpenChange={(open) => !open && setPendingDeactivation(null)}>
         <DialogContent showCloseButton={false}>
@@ -302,17 +322,17 @@ export function PitchGameOptionsEditor({ pitch }: { pitch: PitchDetail }) {
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => setPendingDeactivation(null)}>
+            <Button type="button" variant="outline" className="h-9" onClick={() => setPendingDeactivation(null)}>
               Cancel
             </Button>
             <Button
               type="button"
               variant="destructive"
-              className="min-h-11"
+              className="h-9"
               disabled={updateMutation.isPending}
               onClick={() => pendingDeactivation && updateMutation.mutate({ optionId: pendingDeactivation.id, input: { isActive: false } })}
             >
-              {updateMutation.isPending ? "Deactivating..." : isLastActive ? "Deactivate Anyway" : "Deactivate"}
+              {updateMutation.isPending ? "Deactivating" : isLastActive ? "Deactivate anyway" : "Deactivate"}
             </Button>
           </DialogFooter>
         </DialogContent>

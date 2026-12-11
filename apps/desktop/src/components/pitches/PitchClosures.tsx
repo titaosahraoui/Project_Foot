@@ -1,25 +1,30 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
 import type { BookingDto, CreatePitchBlockResponse, PitchDetail } from "@footconnect/shared";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
+import { bookingStatus } from "@/lib/bookingPresentation";
 import { getFormatBadge } from "@/lib/formatPitch";
 import { formatAlgiersDateTime, getTodayBoundaries } from "@/lib/formatTime";
 import { invalidateOperatingHoursQueries } from "@/lib/pitchQueries";
-import { FormBanner } from "./FormBanner";
-import { FIELD_LABEL_CLASS, SECTION_CLASS, SECTION_TITLE_CLASS } from "./pitchFieldStyles";
-import { useSaveMessage } from "./useSaveMessage";
 
 /** Algiers is UTC+1 all year, so a typed date and time is an instant by appending the offset. */
 function algiersInstant(date: string, time: string): Date {
   return new Date(`${date}T${time}:00+01:00`);
 }
 
+function errorText(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
 /** The Closures sub-tab: take the Pitch out of service over a date and time range (Algiers). */
 export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
   const queryClient = useQueryClient();
-  const message = useSaveMessage();
 
   const today = useMemo(() => getTodayBoundaries().dateStr, []);
   const [startDate, setStartDate] = useState(today);
@@ -27,6 +32,7 @@ export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
   const [endDate, setEndDate] = useState(today);
   const [endTime, setEndTime] = useState("12:00");
   const [reason, setReason] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
   const [overlapping, setOverlapping] = useState<BookingDto[]>([]);
 
   const closures = (pitch.blocks ?? []).filter((block) => !block.cancelledAt);
@@ -37,173 +43,157 @@ export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
     onSuccess: async (response: CreatePitchBlockResponse) => {
       setReason("");
       setOverlapping(response.overlappingBookings ?? []);
-      message.succeed(
-        response.overlappingBookings?.length
-          ? "Closure scheduled successfully with overlapping Bookings noted."
-          : "Closure scheduled successfully.",
-      );
+      toast.success("Closure added.");
       await invalidateOperatingHoursQueries(queryClient, pitch.id);
     },
-    onError: (err) => message.fail(err instanceof Error && err.message ? err.message : "Failed to schedule Closure."),
   });
 
   const removeMutation = useMutation({
     mutationFn: (blockId: string) => api.cancelPitchBlock(pitch.id, blockId),
     onSuccess: async () => {
-      message.succeed("Closure removed successfully.");
+      toast.success("Closure removed.");
       await invalidateOperatingHoursQueries(queryClient, pitch.id);
     },
-    onError: (err) => message.fail(err instanceof Error && err.message ? err.message : "Failed to remove Closure."),
+    onError: (err) => toast.error(errorText(err, "The Closure could not be removed. Try again.")),
   });
+
+  function fail(message: string, field: string) {
+    setProblem(message);
+    document.getElementById(field)?.focus();
+  }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    message.clear();
-    if (!startDate || !startTime || !endDate || !endTime) {
-      message.fail("Start date, start time, end date and end time are required.");
-      return;
-    }
+    createMutation.reset();
+    if (!startDate || !startTime || !endDate || !endTime) return fail("Start date, start time, end date and end time are required.", "closure-start-date");
     const startAt = algiersInstant(startDate, startTime);
     const endAt = algiersInstant(endDate, endTime);
-    if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) {
-      message.fail("Invalid date or time entered.");
-      return;
-    }
-    if (endAt.getTime() <= startAt.getTime()) {
-      message.fail("Closure end time must be after the start time.");
-      return;
-    }
+    if (Number.isNaN(startAt.getTime()) || Number.isNaN(endAt.getTime())) return fail("Invalid date or time entered.", "closure-start-date");
+    if (endAt.getTime() <= startAt.getTime()) return fail("Closure end time must be after the start time.", "closure-end-date");
+    setProblem(null);
     createMutation.mutate({ startAt, endAt });
   }
 
+  const now = new Date();
+  const invalid = problem ? { "aria-invalid": true, "aria-describedby": "closure-add-error" } : {};
+
   return (
-    <div className="space-y-6">
+    <div className="flex max-w-3xl flex-col gap-8">
       <div>
-        <h2 className="font-heading text-lg font-bold tracking-wider text-foreground uppercase">Pitch Closures</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Take the Pitch out of service for maintenance, repairs or private events. Slots in that window are not offered to Players.
+        <h2 className="text-base font-semibold text-foreground">Closures</h2>
+        <p className="text-sm text-muted-foreground">
+          Take the Pitch out of service for maintenance, repairs or a private event. Players can't book it during a Closure.
         </p>
       </div>
 
-      <FormBanner kind="success" message={message.success} />
-      <FormBanner kind="error" message={message.error} />
-
       {overlapping.length > 0 && (
-        <div role="alert" className="space-y-3 rounded-xl border border-warning/40 bg-warning/15 p-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 font-heading text-sm font-bold text-warning uppercase">
-              <span aria-hidden="true">⚠️</span>
-              <span>Overlap Warning: Existing Bookings</span>
-            </div>
-            <button type="button" onClick={() => setOverlapping([])} className="font-mono text-xs text-muted-foreground hover:text-foreground">
-              Dismiss ✕
-            </button>
-          </div>
-          <p className="text-xs leading-relaxed text-foreground">
-            This Closure overlaps <strong>{overlapping.length}</strong> pending or confirmed Booking(s). <strong>These Bookings are not cancelled automatically</strong>.
-            Coordinate with the Organizers, or decline or cancel with a reason if the Pitch cannot host them:
-          </p>
-          <ul className="space-y-2 pt-1">
-            {overlapping.map((booking) => (
-              <li key={booking.id} className="flex flex-col justify-between gap-2 rounded-lg border border-border bg-card p-3 text-xs sm:flex-row sm:items-center">
-                <div>
-                  <span className="block font-mono font-bold text-primary">
-                    {formatAlgiersDateTime(booking.startAt)} – {formatAlgiersDateTime(booking.endAt)}
+        <Alert>
+          <AlertTitle className="text-warning">This Closure overlaps {overlapping.length === 1 ? "1 Booking" : `${overlapping.length} Bookings`}</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            <p>
+              They are not cancelled. Talk to the Organizers, or decline or cancel them with a reason if the Pitch can't host them.
+            </p>
+            <ul className="flex flex-col gap-2">
+              {overlapping.map((booking) => (
+                <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+                  <span className="text-foreground tabular-nums">
+                    {formatAlgiersDateTime(booking.startAt)} to {formatAlgiersDateTime(booking.endAt)}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Booking ID: {booking.id.slice(0, 8)}… · Status: {booking.status}
+                  <span className="text-muted-foreground">
+                    {booking.format ? `${getFormatBadge(booking.format)}, ` : ""}
+                    {bookingStatus(booking, now).label}
                   </span>
-                </div>
-                <span className="self-start rounded bg-muted px-2 py-0.5 font-mono text-xs text-foreground sm:self-auto">
-                  {booking.format ? getFormatBadge(booking.format) : "Booking"}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
+                </li>
+              ))}
+            </ul>
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setOverlapping([])}>
+              Dismiss
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
-      <section className={SECTION_CLASS} aria-labelledby="new-closure-title">
-        <h3 id="new-closure-title" className={SECTION_TITLE_CLASS}>
-          + Schedule New Closure
-        </h3>
-        <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 rounded-xl border border-border p-4">
+        <FieldSet>
+          <FieldLegend>Add a Closure</FieldLegend>
+          <FieldDescription>Algiers time.</FieldDescription>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <fieldset className="space-y-1">
-              <legend className={FIELD_LABEL_CLASS}>Closure Start (Africa/Algiers) *</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <Input type="date" aria-label="Closure start date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="h-11 font-mono" />
-                <Input type="time" aria-label="Closure start time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="h-11 font-mono" />
-              </div>
-            </fieldset>
-            <fieldset className="space-y-1">
-              <legend className={FIELD_LABEL_CLASS}>Closure End (Africa/Algiers) *</legend>
-              <div className="grid grid-cols-2 gap-2">
-                <Input type="date" aria-label="Closure end date" required value={endDate} onChange={(e) => setEndDate(e.target.value)} className="h-11 font-mono" />
-                <Input type="time" aria-label="Closure end time" required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="h-11 font-mono" />
-              </div>
-            </fieldset>
+            <div className="grid grid-cols-2 gap-2">
+              <Field data-invalid={!!problem}>
+                <FieldLabel htmlFor="closure-start-date">Starts on</FieldLabel>
+                <Input id="closure-start-date" type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} {...invalid} />
+              </Field>
+              <Field data-invalid={!!problem}>
+                <FieldLabel htmlFor="closure-start-time">at</FieldLabel>
+                <Input id="closure-start-time" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="tabular-nums" {...invalid} />
+              </Field>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Field data-invalid={!!problem}>
+                <FieldLabel htmlFor="closure-end-date">Ends on</FieldLabel>
+                <Input id="closure-end-date" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} {...invalid} />
+              </Field>
+              <Field data-invalid={!!problem}>
+                <FieldLabel htmlFor="closure-end-time">at</FieldLabel>
+                <Input id="closure-end-time" type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} className="tabular-nums" {...invalid} />
+              </Field>
+            </div>
           </div>
-          <div>
-            <label htmlFor="closure-reason" className={FIELD_LABEL_CLASS}>
-              Reason (optional)
-            </label>
-            <Input
-              id="closure-reason"
-              maxLength={500}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              placeholder="e.g. Grass re-seeding, floodlight maintenance, private tournament"
-              className="h-11"
-            />
-          </div>
-          <div className="flex justify-end">
-            <Button type="submit" size="lg" className="min-h-11" disabled={createMutation.isPending}>
-              {createMutation.isPending ? "Scheduling..." : "Schedule Closure"}
-            </Button>
-          </div>
-        </form>
-      </section>
+          {problem && <FieldError id="closure-add-error">{problem}</FieldError>}
+          <Field>
+            <div className="flex items-baseline justify-between gap-2">
+              <FieldLabel htmlFor="closure-reason">Reason</FieldLabel>
+              <span className="text-xs text-muted-foreground">Optional</span>
+            </div>
+            <Input id="closure-reason" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Floodlight maintenance" />
+          </Field>
+        </FieldSet>
 
-      <div className="space-y-3">
-        <h3 className={SECTION_TITLE_CLASS}>Scheduled Closures ({closures.length})</h3>
+        {createMutation.isError && (
+          <Alert variant="destructive">
+            <AlertDescription>{errorText(createMutation.error, "The Closure could not be added. Try again.")}</AlertDescription>
+          </Alert>
+        )}
+
+        <div className="flex justify-end">
+          <Button type="submit" className="h-9" disabled={createMutation.isPending}>
+            <Plus aria-hidden />
+            {createMutation.isPending ? "Adding" : "Add Closure"}
+          </Button>
+        </div>
+      </form>
+
+      <section aria-labelledby="closures-list-heading" className="flex flex-col gap-3">
+        <h3 id="closures-list-heading" className="text-sm font-medium text-foreground">
+          Upcoming Closures
+        </h3>
         {closures.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-border bg-card p-6 text-center text-xs text-muted-foreground">
-            No active Closures scheduled for this Pitch.
-          </p>
+          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">No Closures.</p>
         ) : (
-          <ul className="space-y-2">
+          <ul className="divide-y divide-border rounded-xl border border-border">
             {closures.map((closure) => (
-              <li key={closure.id} className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
+              <li key={closure.id} className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
                 <div>
-                  <span className="block font-heading text-sm font-bold text-foreground">
-                    {formatAlgiersDateTime(closure.startAt)} – {formatAlgiersDateTime(closure.endAt)}
+                  <span className="block text-sm text-foreground tabular-nums">
+                    {formatAlgiersDateTime(closure.startAt)} to {formatAlgiersDateTime(closure.endAt)}
                   </span>
-                  {closure.reason ? (
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      Reason: <span className="font-mono text-foreground italic">“{closure.reason}”</span>
-                    </p>
-                  ) : (
-                    <p className="mt-0.5 text-xs text-muted-foreground italic">No reason specified</p>
-                  )}
+                  <span className="text-sm text-muted-foreground">{closure.reason ? closure.reason : "No reason given"}</span>
                 </div>
                 <Button
                   type="button"
-                  variant="destructive"
-                  className="min-h-11 shrink-0"
+                  variant="ghost"
+                  className="h-9 shrink-0 text-destructive"
+                  aria-label={`Remove the Closure from ${formatAlgiersDateTime(closure.startAt)} to ${formatAlgiersDateTime(closure.endAt)}`}
                   disabled={removeMutation.isPending}
-                  onClick={() => {
-                    message.clear();
-                    removeMutation.mutate(closure.id);
-                  }}
+                  onClick={() => removeMutation.mutate(closure.id)}
                 >
-                  Remove Closure
+                  Remove
                 </Button>
               </li>
             ))}
           </ul>
         )}
-      </div>
+      </section>
     </div>
   );
 }

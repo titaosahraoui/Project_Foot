@@ -32,6 +32,27 @@ test("a Pitch Owner creates a Pitch, then edits it", async ({ desktop }) => {
   await expect(page.getByRole("tab", { name: "Operating Hours and Closures" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByText("Stade E2E is created. Set its Operating Hours so Players can book it.")).toBeVisible();
 
+  // Game Options: one active Game Option per Format and length, and a price edit on an inactive one.
+  await page.getByRole("tab", { name: "Game Options" }).click();
+  await page.getByLabel("Price", { exact: true }).fill("3500");
+  await page.getByRole("button", { name: "Add Game Option" }).click();
+  await expect(page.getByText("This Pitch already has an active 5v5, 60 min Game Option.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Deactivate 5v5, 60 min" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Deactivate" }).click();
+  await expect(page.getByText("5v5, 60 min is deactivated.")).toBeVisible();
+  await page.getByRole("button", { name: "Add Game Option" }).click();
+  await expect(page.getByText("5v5, 60 min added.")).toBeVisible();
+
+  const inactive = page
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("button", { name: "Reactivate 5v5, 60 min" }) })
+    .filter({ hasNot: page.getByRole("button", { name: "Deactivate 5v5, 60 min" }) });
+  await inactive.getByRole("button", { name: "Edit the price of 5v5, 60 min" }).click();
+  await inactive.getByLabel("Price for 5v5, 60 min").fill("3200");
+  await inactive.getByLabel("Price for 5v5, 60 min").press("Enter");
+  await expect(page.getByText("5v5, 60 min now costs 3,200 DZD.")).toBeVisible();
+
   await page.getByRole("tab", { name: "Details" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Stade E2E Renamed");
   await page.getByRole("button", { name: "Save Pitch details" }).click();
