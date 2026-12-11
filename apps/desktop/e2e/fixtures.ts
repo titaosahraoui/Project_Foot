@@ -130,9 +130,9 @@ export const testApi = {
 
 /** Fills the sign-in form and submits it. */
 export async function signIn(page: Page, email: string, password = SEED_PASSWORD): Promise<void> {
-  await page.getByLabel("Email Address").fill(email);
-  await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: "Sign In" }).click();
+  await page.getByLabel("Email", { exact: true }).fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(password);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 /** Opens the account menu at the foot of the sidebar. Its button's name holds the display name and the email. */

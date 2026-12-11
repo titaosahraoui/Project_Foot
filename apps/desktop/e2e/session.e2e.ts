@@ -9,7 +9,7 @@ test("a Pitch Owner signs in and the session is stored in Credential Manager", a
 
   await signIn(page, accounts.pitchOwner.email);
 
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expectSignedInAs(page, accounts.pitchOwner.name);
   expect(testSession.isStored()).toBe(true);
 });

@@ -58,5 +58,5 @@ test("an Admin sees the Admin section and the Admin Role in the account menu", a
 test("the sign-in screen reports the API's health", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
-  await expect(page.getByText(/LIVE SYSTEM: [A-Z]+ · DB ✓ · REDIS ✓/)).toBeVisible();
+  await expect(page.getByText("Server online")).toBeVisible();
 });
