@@ -1,21 +1,25 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
+import { toast } from "sonner";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatTimeRange } from "@/lib/formatTime";
 import { DAYS_OF_WEEK, addOperatingHoursRule, findRuleConflict, toSetRulesInput, type HoursRule } from "@/lib/operatingHours";
 import { invalidateOperatingHoursQueries } from "@/lib/pitchQueries";
 import { queryKeys } from "@/lib/queryKeys";
 import { cn } from "@/lib/utils";
-import { FormBanner } from "./FormBanner";
-import { FIELD_LABEL_CLASS, SECTION_CLASS, SECTION_TITLE_CLASS, SELECT_CLASS } from "./pitchFieldStyles";
-import { useSaveMessage } from "./useSaveMessage";
 
 /** The recurring weekly windows of a Pitch. Edits stay local until saved; saving replaces every rule. */
 export function OperatingHoursEditor({ pitchId, canEdit }: { pitchId: string; canEdit: boolean }) {
   const queryClient = useQueryClient();
-  const message = useSaveMessage();
 
   const rulesQuery = useQuery({
     queryKey: queryKeys.operatingHours(pitchId),
@@ -35,69 +39,67 @@ export function OperatingHoursEditor({ pitchId, canEdit }: { pitchId: string; ca
   const [startTime, setStartTime] = useState("09:00");
   const [endTime, setEndTime] = useState("12:00");
   const [isActive, setIsActive] = useState(true);
+  const [addProblem, setAddProblem] = useState<string | null>(null);
+  const [saveProblem, setSaveProblem] = useState<string | null>(null);
   const [confirmingIndex, setConfirmingIndex] = useState<number | null>(null);
 
   const saveMutation = useMutation({
     mutationFn: (toSave: HoursRule[]) => api.setPitchAvailabilityRules(pitchId, toSetRulesInput(toSave)),
     onSuccess: async () => {
       setEdited(null);
-      message.succeed("Operating Hours updated successfully.");
+      toast.success("Operating Hours saved.");
       await invalidateOperatingHoursQueries(queryClient, pitchId);
     },
-    onError: (err) => message.fail(err instanceof Error && err.message ? err.message : "Failed to save Operating Hours. Please try again."),
+    onError: (err) => toast.error(err instanceof Error && err.message ? err.message : "The Operating Hours could not be saved. Try again."),
   });
 
   function edit(next: HoursRule[]) {
-    message.clear();
+    setSaveProblem(null);
     setEdited(next);
   }
 
   function onAdd(e: FormEvent) {
     e.preventDefault();
-    message.clear();
     const result = addOperatingHoursRule(rules, { dayOfWeek, startTime, endTime, isActive });
     if (!result.ok) {
-      message.fail(result.error);
+      setAddProblem(result.error);
+      document.getElementById("hours-start")?.focus();
       return;
     }
-    setEdited(result.rules);
+    setAddProblem(null);
+    edit(result.rules);
   }
 
   function onSave() {
-    message.clear();
     const conflict = findRuleConflict(rules);
     if (conflict) {
-      message.fail(conflict);
+      setSaveProblem(conflict);
       return;
     }
+    setSaveProblem(null);
     saveMutation.mutate(rules);
   }
 
-  if (rulesQuery.isLoading) {
-    return <p className="rounded-xl border border-border bg-card p-8 text-center text-xs text-muted-foreground">Loading Operating Hours...</p>;
-  }
+  if (rulesQuery.isLoading) return <Skeleton className="h-48 rounded-xl" />;
 
   if (rulesQuery.isError) {
     return (
-      <div role="alert" className="space-y-3 rounded-xl border border-destructive/30 bg-destructive/10 p-8 text-center">
-        <h3 className="text-base font-bold text-destructive">Failed to load Operating Hours</h3>
-        <p className="text-xs text-muted-foreground">{rulesQuery.error instanceof Error ? rulesQuery.error.message : "A network error occurred."}</p>
-        <Button type="button" variant="destructive" className="min-h-11" onClick={() => void rulesQuery.refetch()}>
-          Retry
-        </Button>
-      </div>
+      <Alert variant="destructive">
+        <AlertDescription>The Operating Hours could not be loaded.</AlertDescription>
+        <AlertAction>
+          <Button type="button" size="sm" variant="outline" onClick={() => void rulesQuery.refetch()}>
+            Retry
+          </Button>
+        </AlertAction>
+      </Alert>
     );
   }
 
   if (!canEdit) {
     return (
-      <div role="status" className="space-y-2 rounded-xl border border-warning/30 bg-warning/10 p-8 text-center">
-        <div className="text-2xl" aria-hidden="true">
-          🔒
-        </div>
-        <h3 className="text-base font-bold text-warning">Access Restricted</h3>
-        <p className="mx-auto max-w-md text-xs text-muted-foreground">Only the Pitch Owner can modify Operating Hours.</p>
-      </div>
+      <Alert>
+        <AlertDescription>Only the Pitch Owner can change Operating Hours.</AlertDescription>
+      </Alert>
     );
   }
 
@@ -106,160 +108,164 @@ export function OperatingHoursEditor({ pitchId, canEdit }: { pitchId: string; ca
     .sort((a, b) => a.rule.dayOfWeek - b.rule.dayOfWeek || a.rule.startMinute - b.rule.startMinute);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col justify-between gap-4 border-b border-border pb-5 sm:flex-row sm:items-center">
-        <div>
-          <h2 className="flex flex-wrap items-center gap-2 font-heading text-lg font-bold tracking-wider text-foreground uppercase">
-            Recurring Weekly Operating Hours
-            <span className="rounded-full border border-success/20 bg-success/10 px-2.5 py-0.5 font-sans text-xs font-medium tracking-normal text-success normal-case">
-              Africa/Algiers (UTC+1)
-            </span>
-          </h2>
-          <p className="mt-1 text-xs text-muted-foreground">
-            Set the standard open windows for each day on the half-hour. Bookable Slots come only from these hours.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            type="button"
-            variant="outline"
-            className="min-h-11"
-            disabled={saveMutation.isPending || edited === null}
-            onClick={() => {
-              setEdited(null);
-              setConfirmingIndex(null);
-              message.clear();
-            }}
-          >
-            Reset
-          </Button>
-          <Button type="button" className="min-h-11" disabled={saveMutation.isPending || edited === null} onClick={onSave}>
-            {saveMutation.isPending ? "Saving Hours..." : "Save Operating Hours"}
-          </Button>
-        </div>
-      </div>
-
-      <FormBanner kind="success" message={message.success} />
-      <FormBanner kind="error" message={message.error ? `Cannot save Operating Hours: ${message.error}` : null} />
-
-      <div className="space-y-3">
-        <h3 className={SECTION_TITLE_CLASS}>Configured Weekly Windows ({rules.length})</h3>
-
-        {rules.length === 0 ? (
-          <div className="space-y-2 rounded-xl border-2 border-dashed border-border p-8 text-center">
-            <div className="text-3xl" aria-hidden="true">
-              ⏰
-            </div>
-            <h4 className="text-sm font-semibold text-foreground">No Operating Hours configured</h4>
-            <p className="mx-auto max-w-sm text-xs text-muted-foreground">Add weekly windows below to make this Pitch bookable by Teams.</p>
-          </div>
-        ) : (
-          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {sorted.map(({ rule, index }) => (
-              <li
-                key={rule.id ?? `${rule.dayOfWeek}-${rule.startMinute}-${rule.endMinute}-${index}`}
-                className={cn("flex flex-col justify-between gap-3 rounded-xl border border-border bg-card p-4", !rule.isActive && "opacity-60")}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-extrabold tracking-wider text-success uppercase">{DAYS_OF_WEEK[rule.dayOfWeek]}</span>
-                    <div className="mt-0.5 font-mono text-base font-bold text-foreground">{formatTimeRange(rule.startMinute, rule.endMinute)}</div>
-                    <span className="text-[10px] text-muted-foreground">{rule.endMinute - rule.startMinute} min</span>
-                  </div>
-                  <span
-                    className={cn(
-                      "rounded-full border px-2 py-0.5 text-[10px] font-semibold",
-                      rule.isActive ? "border-success/20 bg-success/10 text-success" : "border-border bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {rule.isActive ? "Active" : "Inactive"}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border pt-2.5">
-                  <label className="flex min-h-11 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
-                    <input
-                      type="checkbox"
-                      checked={rule.isActive}
-                      onChange={() => edit(rules.map((r, i) => (i === index ? { ...r, isActive: !r.isActive } : r)))}
-                      className="size-4"
-                    />
-                    <span>Active</span>
-                  </label>
-
-                  {confirmingIndex === index ? (
-                    <div className="flex items-center gap-1.5 rounded-lg border border-destructive/30 bg-destructive/10 p-1">
-                      <span className="px-1 text-[10px] font-bold text-destructive">Remove window?</span>
-                      <Button
-                        type="button"
-                        variant="destructive"
-                        className="min-h-11"
-                        aria-label="Confirm remove Operating Hours window"
-                        onClick={() => {
-                          edit(rules.filter((_, i) => i !== index));
-                          setConfirmingIndex(null);
-                        }}
-                      >
-                        Yes
-                      </Button>
-                      <Button type="button" variant="outline" className="min-h-11" aria-label="Cancel removing window" onClick={() => setConfirmingIndex(null)}>
-                        No
-                      </Button>
-                    </div>
-                  ) : (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      className="min-h-11 text-destructive"
-                      aria-label={`Remove window for ${DAYS_OF_WEEK[rule.dayOfWeek]} ${formatTimeRange(rule.startMinute, rule.endMinute)}`}
-                      onClick={() => setConfirmingIndex(index)}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <form onSubmit={onAdd} className={SECTION_CLASS}>
-        <h3 className={SECTION_TITLE_CLASS}>+ Add Operating Hours Window</h3>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+    <div className="flex max-w-4xl flex-col gap-8">
+      <section aria-labelledby="hours-heading" className="flex flex-col gap-3">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
           <div>
-            <label htmlFor="hours-day" className={FIELD_LABEL_CLASS}>
-              Day of Week
-            </label>
-            <select id="hours-day" value={dayOfWeek} onChange={(e) => setDayOfWeek(Number(e.target.value))} className={SELECT_CLASS}>
-              {DAYS_OF_WEEK.map((day, i) => (
-                <option key={day} value={i}>
-                  {day}
-                </option>
-              ))}
-            </select>
+            <h2 id="hours-heading" className="text-base font-semibold text-foreground">
+              Weekly Operating Hours
+            </h2>
+            <p className="text-sm text-muted-foreground">Algiers time, on the half-hour. Players can book only inside these hours.</p>
           </div>
-          <div>
-            <label htmlFor="hours-start" className={FIELD_LABEL_CLASS}>
-              Start Time (Algiers)
-            </label>
-            <Input id="hours-start" type="time" step={1800} required value={startTime} onChange={(e) => setStartTime(e.target.value)} className="h-11 font-mono" />
-          </div>
-          <div>
-            <label htmlFor="hours-end" className={FIELD_LABEL_CLASS}>
-              End Time (Algiers)
-            </label>
-            <Input id="hours-end" type="time" step={1800} required value={endTime} onChange={(e) => setEndTime(e.target.value)} className="h-11 font-mono" />
-          </div>
-          <div className="flex flex-col justify-end gap-2">
-            <label htmlFor="hours-active" className="flex cursor-pointer items-center gap-2 text-xs font-medium text-muted-foreground">
-              <input id="hours-active" type="checkbox" checked={isActive} onChange={(e) => setIsActive(e.target.checked)} className="size-4" />
-              Enabled
-            </label>
-            <Button type="submit" variant="outline" className="min-h-11">
-              Add to Schedule
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="h-9"
+              disabled={saveMutation.isPending || edited === null}
+              onClick={() => {
+                setEdited(null);
+                setConfirmingIndex(null);
+                setSaveProblem(null);
+              }}
+            >
+              Reset
+            </Button>
+            <Button type="button" className="h-9" disabled={saveMutation.isPending || edited === null} onClick={onSave}>
+              {saveMutation.isPending ? "Saving" : "Save Operating Hours"}
             </Button>
           </div>
+        </div>
+
+        {edited !== null && !saveProblem && <p className="text-sm text-warning">You have changes that are not saved yet.</p>}
+        {saveProblem && (
+          <Alert variant="destructive">
+            <AlertDescription>{saveProblem}</AlertDescription>
+          </Alert>
+        )}
+
+        {rules.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No Operating Hours yet. Add hours below so Teams can book this Pitch.
+          </p>
+        ) : (
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {sorted.map(({ rule, index }) => {
+              const label = `${DAYS_OF_WEEK[rule.dayOfWeek]} ${formatTimeRange(rule.startMinute, rule.endMinute)}`;
+              const activeId = `hours-rule-active-${index}`;
+              return (
+                <li
+                  key={rule.id ?? `${rule.dayOfWeek}-${rule.startMinute}-${rule.endMinute}-${index}`}
+                  className={cn("flex flex-col gap-3 rounded-xl border border-border p-4", !rule.isActive && "opacity-70")}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="text-sm font-medium text-foreground">{DAYS_OF_WEEK[rule.dayOfWeek]}</span>
+                      <div className="text-base text-foreground tabular-nums">{formatTimeRange(rule.startMinute, rule.endMinute)}</div>
+                    </div>
+                    <Badge variant="outline" className={rule.isActive ? "text-success" : "text-muted-foreground"}>
+                      {rule.isActive ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-border pt-2">
+                    <Field orientation="horizontal" className="w-auto">
+                      <Checkbox
+                        id={activeId}
+                        checked={rule.isActive}
+                        onCheckedChange={() => edit(rules.map((r, i) => (i === index ? { ...r, isActive: !r.isActive } : r)))}
+                      />
+                      <FieldLabel htmlFor={activeId} className="font-normal">
+                        Active
+                      </FieldLabel>
+                    </Field>
+
+                    {confirmingIndex === index ? (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-sm text-destructive">Remove?</span>
+                        <Button
+                          type="button"
+                          variant="destructive"
+                          className="h-8"
+                          aria-label={`Remove ${label}`}
+                          onClick={() => {
+                            edit(rules.filter((_, i) => i !== index));
+                            setConfirmingIndex(null);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                        <Button type="button" variant="outline" className="h-8" aria-label={`Keep ${label}`} onClick={() => setConfirmingIndex(null)}>
+                          Keep
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button type="button" variant="ghost" className="h-8 text-destructive" aria-label={`Remove ${label}`} onClick={() => setConfirmingIndex(index)}>
+                        Remove
+                      </Button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <form onSubmit={onAdd} noValidate className="rounded-xl border border-border p-4">
+        <FieldSet>
+          <FieldLegend>Add hours</FieldLegend>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4 sm:items-end">
+            <Field>
+              <FieldLabel htmlFor="hours-day">Day</FieldLabel>
+              <NativeSelect id="hours-day" className="w-full" value={dayOfWeek} onChange={(e) => setDayOfWeek(Number(e.target.value))}>
+                {DAYS_OF_WEEK.map((day, i) => (
+                  <NativeSelectOption key={day} value={i}>
+                    {day}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
+            </Field>
+            <Field data-invalid={!!addProblem}>
+              <FieldLabel htmlFor="hours-start">Opens at</FieldLabel>
+              <Input
+                id="hours-start"
+                type="time"
+                step={1800}
+                value={startTime}
+                onChange={(e) => setStartTime(e.target.value)}
+                aria-invalid={!!addProblem}
+                aria-describedby={addProblem ? "hours-add-error" : undefined}
+                className="tabular-nums"
+              />
+            </Field>
+            <Field data-invalid={!!addProblem}>
+              <FieldLabel htmlFor="hours-end">Closes at</FieldLabel>
+              <Input
+                id="hours-end"
+                type="time"
+                step={1800}
+                value={endTime}
+                onChange={(e) => setEndTime(e.target.value)}
+                aria-invalid={!!addProblem}
+                aria-describedby={addProblem ? "hours-add-error" : undefined}
+                className="tabular-nums"
+              />
+            </Field>
+            <Field orientation="horizontal" className="h-9">
+              <Checkbox id="hours-active" checked={isActive} onCheckedChange={(checked) => setIsActive(checked)} />
+              <FieldLabel htmlFor="hours-active" className="font-normal">
+                Active
+              </FieldLabel>
+            </Field>
+          </div>
+          {addProblem && <FieldError id="hours-add-error">{addProblem}</FieldError>}
+        </FieldSet>
+        <div className="mt-4 flex justify-end">
+          <Button type="submit" variant="outline" className="h-9">
+            <Plus aria-hidden />
+            Add hours
+          </Button>
         </div>
       </form>
     </div>
