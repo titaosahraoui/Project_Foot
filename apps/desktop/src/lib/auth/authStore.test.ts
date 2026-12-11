@@ -104,3 +104,41 @@ describe("auth store", () => {
     expect(store.user?.mustChangePassword).toBe(false);
   });
 });
+
+describe("the temporary password", () => {
+  const newOwner = { ...owner, mustChangePassword: true } as AuthUser;
+  const signInNewOwner = async () => {
+    const { store } = setup({ signIn: { status: "signedIn", user: newOwner } });
+    await store.signIn({ email: "new.owner@footconnect.local", password: "Temp-1234" });
+    return store;
+  };
+
+  it("keeps the password of a must-change sign-in in memory", async () => {
+    expect((await signInNewOwner()).temporaryPassword).toBe("Temp-1234");
+  });
+
+  it("never keeps the password of a normal sign-in", async () => {
+    const { store } = setup({});
+    await store.signIn({ email: "owner@footconnect.local", password: "password123" });
+    expect(store.temporaryPassword).toBeNull();
+  });
+
+  it("forgets the temporary password once the password is changed", async () => {
+    const store = await signInNewOwner();
+    store.setUser(owner);
+    expect(store.temporaryPassword).toBeNull();
+  });
+
+  it("forgets the temporary password when a renewal signs the owner out", async () => {
+    const { store } = setup({ signIn: { status: "signedIn", user: newOwner }, renew: { status: "signedOut", notice: "Your session ended." } });
+    await store.signIn({ email: "new.owner@footconnect.local", password: "Temp-1234" });
+    await store.renew();
+    expect(store.temporaryPassword).toBeNull();
+  });
+
+  it("forgets the temporary password on sign-out", async () => {
+    const store = await signInNewOwner();
+    await store.signOut();
+    expect(store.temporaryPassword).toBeNull();
+  });
+});

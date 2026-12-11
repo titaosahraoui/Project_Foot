@@ -1,23 +1,41 @@
-import { PASSWORD_MIN_LENGTH, changePasswordSchema } from "@footconnect/shared";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, changePasswordSchema, type ChangePasswordDto } from "@footconnect/shared";
+import type { FieldProblem, FormCheck } from "../formProblems";
 
-/** The first problem with the change-password form, in words a Pitch Owner can act on, or null. */
-export function passwordChangeProblem({
-  currentPassword,
-  newPassword,
-  confirmPassword,
-}: {
+/** Which password the owner replaces: the temporary one an Admin gave them, or their own. */
+export type CurrentPasswordKind = "temporary" | "current";
+
+/** The two rules shown under "New password", ticked as the owner types. */
+export function passwordRules(newPassword: string, oldPassword: string): { longEnough: boolean; differs: boolean } {
+  return { longEnough: newPassword.length >= PASSWORD_MIN_LENGTH, differs: newPassword !== oldPassword };
+}
+
+/** The change-password form, checked before it goes to the API. */
+export function checkPasswordChange(v: {
   currentPassword: string;
   newPassword: string;
   confirmPassword: string;
-}): string | null {
-  if (currentPassword.length === 0) return "Enter your current password.";
-  if (newPassword.length < PASSWORD_MIN_LENGTH) {
-    return `Use at least ${PASSWORD_MIN_LENGTH} characters for the new password.`;
+  current: CurrentPasswordKind;
+}): FormCheck<ChangePasswordDto> {
+  const problems: FieldProblem[] = [];
+  if (!v.currentPassword) {
+    problems.push({ field: "current-password", message: `Enter your ${v.current === "temporary" ? "temporary" : "current"} password.` });
   }
-  if (newPassword === currentPassword) return "Choose a password that is different from the current one.";
-  if (!changePasswordSchema.safeParse({ currentPassword, newPassword }).success) {
-    return "Check the passwords and try again.";
+  if (v.newPassword.length < PASSWORD_MIN_LENGTH) {
+    problems.push({ field: "new-password", message: `Use at least ${PASSWORD_MIN_LENGTH} characters.` });
+  } else if (v.newPassword.length > PASSWORD_MAX_LENGTH) {
+    problems.push({ field: "new-password", message: `Use at most ${PASSWORD_MAX_LENGTH} characters.` });
+  } else if (v.newPassword === v.currentPassword) {
+    problems.push({
+      field: "new-password",
+      message:
+        v.current === "temporary"
+          ? "Choose a password that is different from your temporary password."
+          : "Choose a password that is different from your current one.",
+    });
   }
-  if (newPassword !== confirmPassword) return "The new passwords do not match.";
-  return null;
+  if (v.confirmPassword !== v.newPassword) {
+    problems.push({ field: "confirm-password", message: "The two passwords don't match." });
+  }
+  if (problems.length > 0) return { ok: false, problems };
+  return { ok: true, input: changePasswordSchema.parse({ currentPassword: v.currentPassword, newPassword: v.newPassword }) };
 }

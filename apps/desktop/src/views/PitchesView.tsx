@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { Plus } from "lucide-react";
 import type { Pitch } from "@footconnect/shared";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -27,7 +28,8 @@ export function PitchesView() {
         <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <p className="text-sm text-muted-foreground">Manage your Pitches, Game Options, Operating Hours and Booking settings.</p>
           <Link to="/pitches/new" className={PRIMARY_LINK_CLASS}>
-            + Add New Pitch
+            <Plus aria-hidden />
+            New Pitch
           </Link>
         </div>
 

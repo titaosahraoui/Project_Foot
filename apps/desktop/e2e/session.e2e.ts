@@ -9,7 +9,7 @@ test("a Pitch Owner signs in and the session is stored in Credential Manager", a
 
   await signIn(page, accounts.pitchOwner.email);
 
-  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expectSignedInAs(page, accounts.pitchOwner.name);
   expect(testSession.isStored()).toBe(true);
 });
@@ -71,16 +71,19 @@ test("an account with a temporary password must choose its own before anything e
 
   await signIn(page, email, temporaryPassword);
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
-  await expect(page.getByText("Your account was opened with a temporary password.")).toBeVisible();
+  await expect(page.getByText("You signed in with a temporary password.")).toBeVisible();
+  // Just signed in: the app remembers the temporary password, so it doesn't ask for it again.
+  await expect(page.getByLabel("Temporary password", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "TODAY" })).toHaveCount(0);
 
+  // A reload forgets it, so the field comes back.
   await openPath(page, "/");
   await expect(page.getByRole("heading", { name: "Choose a new password" })).toBeVisible();
 
-  await page.getByLabel("Current password").fill(temporaryPassword);
+  await page.getByLabel("Temporary password", { exact: true }).fill(temporaryPassword);
   await page.getByLabel("New password", { exact: true }).fill("a-new-password-1");
-  await page.getByLabel("Confirm new password").fill("a-new-password-1");
-  await page.getByRole("button", { name: "Save password" }).click();
+  await page.getByLabel("Type it again").fill("a-new-password-1");
+  await page.getByRole("button", { name: "Save and continue" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expectSignedInAs(page, "Lina Hamidi");

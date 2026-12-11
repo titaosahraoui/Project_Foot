@@ -1,47 +1,69 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
+import { Plus, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import type { CreatePitchInput, MatchFormat } from "@footconnect/shared";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { DiscardChangesDialog } from "@/components/forms/DiscardChangesDialog";
+import { FormErrorSummary } from "@/components/forms/FormErrorSummary";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { api } from "@/lib/api";
-import { DURATION_OPTIONS, FORMAT_OPTIONS, buildCreatePitchInput, type GameOptionRow, type NewPitchForm as NewPitchFormValues } from "@/lib/pitchForm";
+import { getFormatBadge } from "@/lib/formatPitch";
+import { problemFor } from "@/lib/formProblems";
+import {
+  checkNewPitch,
+  DURATION_OPTIONS,
+  durationLabel,
+  FORMAT_OPTIONS,
+  nextGameOptionRow,
+  type GameOptionRow,
+  type NewPitchForm as NewPitchFormValues,
+} from "@/lib/pitchForm";
 import { invalidatePitchQueries } from "@/lib/pitchQueries";
-import { cn } from "@/lib/utils";
 import { BookingRuleFields } from "./BookingRuleFields";
-import { FormBanner } from "./FormBanner";
 import { PitchInfoFields } from "./PitchInfoFields";
-import { FIELD_LABEL_CLASS, SECTION_CLASS, SECTION_TITLE_CLASS, SELECT_CLASS } from "./pitchFieldStyles";
 
-const INITIAL_FORM: NewPitchFormValues = {
+export const INITIAL_NEW_PITCH: NewPitchFormValues = {
   name: "",
   description: "",
   address: "",
   city: "Algiers",
-  lat: "36.7538",
-  lng: "3.0588",
+  mapPosition: "",
   surface: "ARTIFICIAL_TURF",
-  amenities: ["SHOWERS", "LIGHTING", "PARKING"],
+  amenities: [],
   bufferMinutes: 0,
   leadTimeMinutes: 120,
-  gameOptions: [{ key: "1", format: "SEVEN_A_SIDE", durationMinutes: 60, priceDzd: "4000" }],
+  gameOptions: [{ key: "1", format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "" }],
 };
 
-/** The New Pitch form: the Pitch's details, its Booking rules and one or more Game Options; on success, the Pitch page. */
-export function NewPitchForm() {
+interface NewPitchFormProps {
+  form: NewPitchFormValues;
+  onChange: (next: NewPitchFormValues | ((prev: NewPitchFormValues) => NewPitchFormValues)) => void;
+}
+
+/** The New Pitch form: what and where the Pitch is, its Booking rules and its Game Options. */
+export function NewPitchForm({ form, onChange: setForm }: NewPitchFormProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [form, setForm] = useState<NewPitchFormValues>(INITIAL_FORM);
-  const [error, setError] = useState<string | null>(null);
+  const [attempted, setAttempted] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const nextRowKey = useRef(2);
+  const summaryRef = useRef<HTMLDivElement>(null);
+
+  const check = checkNewPitch(form);
+  const problems = attempted && !check.ok ? check.problems : [];
 
   const createMutation = useMutation({
     mutationFn: (input: CreatePitchInput) => api.createPitch(input),
     onSuccess: async (pitch) => {
       await invalidatePitchQueries(queryClient, pitch.id);
-      await navigate({ to: "/pitches/$id", params: { id: pitch.id } });
+      toast.success(`${pitch.name} is created. Set its Operating Hours so Players can book it.`);
+      await navigate({ to: "/pitches/$id", params: { id: pitch.id }, search: { tab: "operating-hours-closures" } });
     },
-    onError: (err) => setError(err instanceof Error ? err.message : "Failed to create Pitch."),
   });
 
   function update(patch: Partial<NewPitchFormValues>) {
@@ -54,141 +76,172 @@ export function NewPitchForm() {
 
   function addRow() {
     const key = String(nextRowKey.current++);
-    setForm((prev) => ({ ...prev, gameOptions: [...prev.gameOptions, { key, format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3000" }] }));
+    setForm((prev) => ({ ...prev, gameOptions: [...prev.gameOptions, nextGameOptionRow(prev.gameOptions, key)] }));
+    requestAnimationFrame(() => document.getElementById(`option-price-${key}`)?.focus());
   }
 
   function removeRow(key: string) {
-    setForm((prev) => (prev.gameOptions.length <= 1 ? prev : { ...prev, gameOptions: prev.gameOptions.filter((row) => row.key !== key) }));
+    setForm((prev) => ({ ...prev, gameOptions: prev.gameOptions.filter((row) => row.key !== key) }));
   }
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    const result = buildCreatePitchInput(form);
-    if (!result.ok) {
-      setError(result.error);
+    setAttempted(true);
+    createMutation.reset();
+    if (!check.ok) {
+      if (check.problems.length > 1) requestAnimationFrame(() => summaryRef.current?.focus());
+      else document.getElementById(check.problems[0]?.field ?? "")?.focus();
       return;
     }
-    createMutation.mutate(result.input);
+    createMutation.mutate(check.input);
   }
 
+  function onCancel() {
+    if (JSON.stringify(form) === JSON.stringify(INITIAL_NEW_PITCH)) void navigate({ to: "/pitches" });
+    else setConfirmDiscard(true);
+  }
+
+  const formats = [...new Set(form.gameOptions.map((row) => row.format))].map((f) => getFormatBadge(f));
+  const addProblem = problemFor(problems, "add-option");
+
   return (
-    <>
-      <FormBanner kind="error" message={error} />
+    <form onSubmit={onSubmit} noValidate className="flex flex-col gap-8">
+      <FormErrorSummary ref={summaryRef} problems={problems} action="create this Pitch" />
 
-      <form onSubmit={onSubmit} className="space-y-6">
-        <section className={SECTION_CLASS} aria-labelledby="new-pitch-details-title">
-          <h3 id="new-pitch-details-title" className={`${SECTION_TITLE_CLASS} border-b border-border pb-2`}>
-            1. Pitch Details
-          </h3>
-          <PitchInfoFields value={form} onChange={update} idPrefix="new-pitch" />
-        </section>
+      <PitchInfoFields value={form} onChange={update} idPrefix="new-pitch" problems={problems} />
 
-        <section className={SECTION_CLASS} aria-labelledby="new-pitch-rules-title">
-          <h3 id="new-pitch-rules-title" className={`${SECTION_TITLE_CLASS} border-b border-border pb-2`}>
-            2. Booking Settings (Buffer &amp; Lead Time)
-          </h3>
-          <BookingRuleFields
-            idPrefix="new-pitch"
-            bufferMinutes={form.bufferMinutes}
-            leadTimeMinutes={form.leadTimeMinutes}
-            onBufferChange={(bufferMinutes) => update({ bufferMinutes })}
-            onLeadTimeChange={(leadTimeMinutes) => update({ leadTimeMinutes })}
-          />
-        </section>
+      <FieldSet>
+        <FieldLegend>Booking rules</FieldLegend>
+        <BookingRuleFields
+          idPrefix="new-pitch"
+          bufferMinutes={form.bufferMinutes}
+          leadTimeMinutes={form.leadTimeMinutes}
+          onBufferChange={(bufferMinutes) => update({ bufferMinutes })}
+          onLeadTimeChange={(leadTimeMinutes) => update({ leadTimeMinutes })}
+        />
+      </FieldSet>
 
-        <section className={SECTION_CLASS} aria-labelledby="new-pitch-options-title">
-          <div className="flex items-center justify-between gap-4 border-b border-border pb-2">
-            <div>
-              <h3 id="new-pitch-options-title" className={SECTION_TITLE_CLASS}>
-                3. Game Options
-              </h3>
-              <p className="mt-0.5 text-xs text-muted-foreground">
-                Each Pitch needs at least one Game Option to be visible to Players. You can add more now or later.
-              </p>
-            </div>
-            <Button type="button" variant="outline" onClick={addRow}>
-              + Add Option
-            </Button>
-          </div>
-
-          <div className="space-y-3">
-            {form.gameOptions.map((row, index) => (
-              <fieldset key={row.key} className="space-y-3 rounded-lg border border-border bg-muted/20 p-3.5">
-                <div className="flex items-center justify-between">
-                  <legend className="font-mono text-xs font-bold tracking-wider text-foreground uppercase">Option {index + 1}</legend>
+      <FieldSet>
+        <FieldLegend>Game Options</FieldLegend>
+        <FieldDescription>What Teams can book: a Format, a length and a fixed price, paid at the venue.</FieldDescription>
+        <ol className="flex flex-col gap-3">
+          {form.gameOptions.map((row, index) => {
+            const formatProblem = problemFor(problems, `option-format-${row.key}`);
+            const priceProblem = problemFor(problems, `option-price-${row.key}`);
+            return (
+              <li key={row.key} className="flex flex-col gap-2 rounded-lg border border-border p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-medium text-foreground">Game Option {index + 1}</span>
                   {form.gameOptions.length > 1 && (
-                    <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => removeRow(row.key)}>
-                      Remove ✕
+                    <Button type="button" variant="ghost" size="icon" aria-label={`Remove Game Option ${index + 1}`} onClick={() => removeRow(row.key)}>
+                      <Trash2 aria-hidden />
                     </Button>
                   )}
                 </div>
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  <div>
-                    <label htmlFor={`option-format-${row.key}`} className={FIELD_LABEL_CLASS}>
-                      Format *
-                    </label>
-                    <select
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Field data-invalid={!!formatProblem}>
+                    <FieldLabel htmlFor={`option-format-${row.key}`}>Format</FieldLabel>
+                    <NativeSelect
                       id={`option-format-${row.key}`}
+                      className="w-full"
                       value={row.format}
                       onChange={(e) => updateRow(row.key, { format: e.target.value as MatchFormat })}
-                      className={SELECT_CLASS}
+                      aria-invalid={!!formatProblem}
+                      aria-describedby={formatProblem ? `option-format-${row.key}-error` : undefined}
                     >
                       {FORMAT_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
+                        <NativeSelectOption key={option.value} value={option.value}>
                           {option.label}
-                        </option>
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor={`option-duration-${row.key}`} className={FIELD_LABEL_CLASS}>
-                      Duration *
-                    </label>
-                    <select
+                    </NativeSelect>
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor={`option-duration-${row.key}`}>Length</FieldLabel>
+                    <NativeSelect
                       id={`option-duration-${row.key}`}
+                      className="w-full"
                       value={row.durationMinutes}
                       onChange={(e) => updateRow(row.key, { durationMinutes: Number(e.target.value) })}
-                      className={SELECT_CLASS}
                     >
                       {DURATION_OPTIONS.map((minutes) => (
-                        <option key={minutes} value={minutes}>
-                          {minutes} min
-                        </option>
+                        <NativeSelectOption key={minutes} value={minutes}>
+                          {durationLabel(minutes)}
+                        </NativeSelectOption>
                       ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor={`option-price-${row.key}`} className={FIELD_LABEL_CLASS}>
-                      Price (DZD) *
-                    </label>
-                    <Input
-                      id={`option-price-${row.key}`}
-                      type="number"
-                      min="0"
-                      step="100"
-                      required
-                      placeholder="4000"
-                      value={row.priceDzd}
-                      onChange={(e) => updateRow(row.key, { priceDzd: e.target.value })}
-                      className="h-11 font-mono"
-                    />
-                  </div>
+                    </NativeSelect>
+                  </Field>
+                  <Field data-invalid={!!priceProblem}>
+                    <FieldLabel htmlFor={`option-price-${row.key}`}>Price</FieldLabel>
+                    <InputGroup>
+                      <InputGroupInput
+                        id={`option-price-${row.key}`}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        value={row.priceDzd}
+                        onChange={(e) => updateRow(row.key, { priceDzd: e.target.value })}
+                        aria-invalid={!!priceProblem}
+                        aria-describedby={priceProblem ? `option-price-${row.key}-error` : undefined}
+                        className="tabular-nums"
+                      />
+                      <InputGroupAddon align="inline-end">
+                        <InputGroupText>DZD</InputGroupText>
+                      </InputGroupAddon>
+                    </InputGroup>
+                  </Field>
                 </div>
-              </fieldset>
-            ))}
-          </div>
-        </section>
+                {formatProblem && <FieldError id={`option-format-${row.key}-error`}>{formatProblem}</FieldError>}
+                {priceProblem && <FieldError id={`option-price-${row.key}-error`}>{priceProblem}</FieldError>}
+              </li>
+            );
+          })}
+        </ol>
+        <div className="flex flex-col items-start gap-2">
+          <Button
+            id="add-option"
+            type="button"
+            variant="outline"
+            onClick={addRow}
+            aria-invalid={!!addProblem}
+            aria-describedby={addProblem ? "add-option-error" : undefined}
+          >
+            <Plus aria-hidden />
+            Add Game Option
+          </Button>
+          {addProblem && <FieldError id="add-option-error">{addProblem}</FieldError>}
+          {formats.length > 0 && <p className="text-sm text-muted-foreground">This Pitch will host {formats.join(", ")}.</p>}
+        </div>
+      </FieldSet>
 
+      {createMutation.isError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {createMutation.error instanceof Error && createMutation.error.message ? createMutation.error.message : "The Pitch could not be created. Try again."}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex flex-col gap-3 border-t border-border pt-5">
+        <p className="text-sm text-muted-foreground">Next, you set Operating Hours. Players can't book until you do.</p>
         <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Link to="/pitches" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "min-h-11")}>
+          <Button type="button" variant="outline" className="h-10" onClick={onCancel}>
             Cancel
-          </Link>
-          <Button type="submit" size="lg" className="min-h-11" disabled={createMutation.isPending}>
-            {createMutation.isPending ? "Creating Pitch..." : "Create Pitch"}
+          </Button>
+          <Button type="submit" className="h-10" disabled={createMutation.isPending}>
+            {createMutation.isPending ? "Creating Pitch" : "Create Pitch"}
           </Button>
         </div>
-      </form>
-    </>
+      </div>
+
+      <DiscardChangesDialog
+        open={confirmDiscard}
+        title="Discard this new Pitch?"
+        onKeepEditing={() => setConfirmDiscard(false)}
+        onDiscard={() => {
+          setConfirmDiscard(false);
+          void navigate({ to: "/pitches" });
+        }}
+      />
+    </form>
   );
 }

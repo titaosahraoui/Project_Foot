@@ -1,161 +1,144 @@
 import type { PitchSurface } from "@footconnect/shared";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { AMENITY_OPTIONS, SURFACE_OPTIONS, type PitchInfoForm } from "@/lib/pitchForm";
-import { cn } from "@/lib/utils";
-import { FIELD_LABEL_CLASS, SELECT_CLASS } from "./pitchFieldStyles";
+import { problemFor, type FieldProblem } from "@/lib/formProblems";
+import { AMENITY_LABELS, AMENITY_OPTIONS, parseMapPosition, SURFACE_OPTIONS, type PitchInfoForm } from "@/lib/pitchForm";
 
 interface PitchInfoFieldsProps {
   value: PitchInfoForm;
   onChange: (patch: Partial<PitchInfoForm>) => void;
-  /** Prefixes the field ids, so each form's labels point at its own inputs. */
+  /** Prefixes the field ids ("new-pitch", "pitch-details"), so each form's labels and problems point at its own inputs. */
   idPrefix: string;
+  /** Shown only once the owner has tried to submit. */
+  problems: readonly FieldProblem[];
 }
 
-/** Name, description, address, city, coordinates, surface and amenities: shared by New Pitch and the Details tab. */
-export function PitchInfoFields({ value, onChange, idPrefix }: PitchInfoFieldsProps) {
-  const id = (field: string) => `${idPrefix}-${field}`;
+/** aria-describedby for a field: its help text, then its problem when it has one. */
+function describedBy(...ids: (string | false | undefined)[]): string | undefined {
+  return ids.filter(Boolean).join(" ") || undefined;
+}
 
-  function toggleAmenity(amenity: string) {
-    onChange({
-      amenities: value.amenities.includes(amenity) ? value.amenities.filter((a) => a !== amenity) : [...value.amenities, amenity],
-    });
+/** What the Pitch is and where it is: shared by New Pitch and the Details tab. */
+export function PitchInfoFields({ value, onChange, idPrefix, problems }: PitchInfoFieldsProps) {
+  const id = (field: string) => `${idPrefix}-${field}`;
+  const problem = (field: string) => problemFor(problems, id(field));
+  const position = parseMapPosition(value.mapPosition);
+
+  function toggleAmenity(amenity: string, checked: boolean) {
+    onChange({ amenities: checked ? [...value.amenities, amenity] : value.amenities.filter((a) => a !== amenity) });
   }
+
+  const text = (field: "name" | "address" | "city", label: string, autoComplete?: string) => (
+    <Field data-invalid={!!problem(field)}>
+      <FieldLabel htmlFor={id(field)}>{label}</FieldLabel>
+      <Input
+        id={id(field)}
+        value={value[field]}
+        autoComplete={autoComplete ?? "off"}
+        onChange={(e) => onChange({ [field]: e.target.value })}
+        aria-invalid={!!problem(field)}
+        aria-describedby={describedBy(problem(field) && `${id(field)}-error`)}
+      />
+      {problem(field) && <FieldError id={`${id(field)}-error`}>{problem(field)}</FieldError>}
+    </Field>
+  );
 
   return (
     <>
-      <div>
-        <label htmlFor={id("name")} className={FIELD_LABEL_CLASS}>
-          Pitch Name *
-        </label>
-        <Input
-          id={id("name")}
-          required
-          placeholder="e.g. Stade El Biar (Algiers)"
-          value={value.name}
-          onChange={(e) => onChange({ name: e.target.value })}
-          className="h-11"
-        />
-      </div>
+      <FieldSet>
+        <FieldLegend>About the Pitch</FieldLegend>
+        <FieldGroup>
+          {text("name", "Name")}
 
-      <div>
-        <label htmlFor={id("description")} className={FIELD_LABEL_CLASS}>
-          Description
-        </label>
-        <Textarea
-          id={id("description")}
-          rows={3}
-          placeholder="Turf quality, floodlights, changeover notes..."
-          value={value.description}
-          onChange={(e) => onChange({ description: e.target.value })}
-        />
-      </div>
+          <Field>
+            <FieldLabel htmlFor={id("surface")}>Ground</FieldLabel>
+            <NativeSelect
+              id={id("surface")}
+              className="w-full"
+              value={value.surface}
+              onChange={(e) => onChange({ surface: e.target.value as PitchSurface })}
+            >
+              {SURFACE_OPTIONS.map((option) => (
+                <NativeSelectOption key={option.value} value={option.value}>
+                  {option.label}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
+          </Field>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label htmlFor={id("address")} className={FIELD_LABEL_CLASS}>
-            Address *
-          </label>
-          <Input
-            id={id("address")}
-            required
-            placeholder="e.g. Route de Chéraga"
-            value={value.address}
-            onChange={(e) => onChange({ address: e.target.value })}
-            className="h-11"
-          />
-        </div>
-        <div>
-          <label htmlFor={id("city")} className={FIELD_LABEL_CLASS}>
-            City *
-          </label>
-          <Input
-            id={id("city")}
-            required
-            placeholder="e.g. Algiers"
-            value={value.city}
-            onChange={(e) => onChange({ city: e.target.value })}
-            className="h-11"
-          />
-        </div>
-      </div>
+          <Field data-invalid={!!problem("description")}>
+            <div className="flex items-baseline justify-between gap-2">
+              <FieldLabel htmlFor={id("description")}>Description</FieldLabel>
+              <span className="text-xs text-muted-foreground">Optional</span>
+            </div>
+            <Textarea
+              id={id("description")}
+              rows={3}
+              value={value.description}
+              onChange={(e) => onChange({ description: e.target.value })}
+              aria-invalid={!!problem("description")}
+              aria-describedby={describedBy(`${id("description")}-count`, problem("description") && `${id("description")}-error`)}
+            />
+            <FieldDescription id={`${id("description")}-count`} className="text-right tabular-nums">
+              {value.description.length} / 1000
+            </FieldDescription>
+            {problem("description") && <FieldError id={`${id("description")}-error`}>{problem("description")}</FieldError>}
+          </Field>
 
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div>
-          <label htmlFor={id("lat")} className={FIELD_LABEL_CLASS}>
-            Latitude *
-          </label>
-          <Input
-            id={id("lat")}
-            type="number"
-            step="any"
-            required
-            value={value.lat}
-            onChange={(e) => onChange({ lat: e.target.value })}
-            className="h-11"
-          />
-        </div>
-        <div>
-          <label htmlFor={id("lng")} className={FIELD_LABEL_CLASS}>
-            Longitude *
-          </label>
-          <Input
-            id={id("lng")}
-            type="number"
-            step="any"
-            required
-            value={value.lng}
-            onChange={(e) => onChange({ lng: e.target.value })}
-            className="h-11"
-          />
-        </div>
-        <div>
-          <label htmlFor={id("surface")} className={FIELD_LABEL_CLASS}>
-            Surface *
-          </label>
-          <select
-            id={id("surface")}
-            value={value.surface}
-            onChange={(e) => onChange({ surface: e.target.value as PitchSurface })}
-            className={SELECT_CLASS}
-          >
-            {SURFACE_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
+          <FieldSet>
+            <FieldLegend variant="label">On site</FieldLegend>
+            <div className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+              {AMENITY_OPTIONS.map((amenity) => (
+                <Field key={amenity} orientation="horizontal">
+                  <Checkbox
+                    id={id(`amenity-${amenity.toLowerCase()}`)}
+                    checked={value.amenities.includes(amenity)}
+                    onCheckedChange={(checked) => toggleAmenity(amenity, checked)}
+                  />
+                  <FieldLabel htmlFor={id(`amenity-${amenity.toLowerCase()}`)} className="font-normal">
+                    {AMENITY_LABELS[amenity]}
+                  </FieldLabel>
+                </Field>
+              ))}
+            </div>
+          </FieldSet>
+        </FieldGroup>
+      </FieldSet>
 
-      <div>
-        <span className={cn(FIELD_LABEL_CLASS, "mb-2")}>Amenities</span>
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Amenities">
-          {AMENITY_OPTIONS.map((amenity) => {
-            const isSelected = value.amenities.includes(amenity);
-            return (
-              <button
-                type="button"
-                key={amenity}
-                role="checkbox"
-                aria-checked={isSelected}
-                onClick={() => toggleAmenity(amenity)}
-                className={cn(
-                  "flex min-h-11 items-center justify-center rounded-lg border px-3.5 py-2 font-heading text-xs font-semibold tracking-wider uppercase transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  isSelected
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-muted/40 text-muted-foreground hover:border-ring/40 hover:text-foreground",
-                )}
-              >
-                <span aria-hidden="true" className="mr-1.5">
-                  {isSelected ? "✓" : "+"}
-                </span>
-                {amenity.replace(/_/g, " ")}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <FieldSet>
+        <FieldLegend>Where it is</FieldLegend>
+        <FieldGroup>
+          {text("address", "Street address", "street-address")}
+          {text("city", "City", "address-level2")}
+
+          <Field data-invalid={!!problem("map-position")}>
+            <FieldLabel htmlFor={id("map-position")}>Map position</FieldLabel>
+            <Input
+              id={id("map-position")}
+              inputMode="decimal"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="36.7538, 3.0588"
+              value={value.mapPosition}
+              onChange={(e) => onChange({ mapPosition: e.target.value })}
+              aria-invalid={!!problem("map-position")}
+              aria-describedby={describedBy(`${id("map-position")}-help`, problem("map-position") && `${id("map-position")}-error`)}
+            />
+            <FieldDescription id={`${id("map-position")}-help`}>
+              In Google Maps, right-click the Pitch and click the two numbers at the top of the menu to copy them, then paste them here.
+            </FieldDescription>
+            {position && !problem("map-position") && (
+              <p className="text-sm text-muted-foreground tabular-nums">
+                Latitude {position.lat}, longitude {position.lng}
+              </p>
+            )}
+            {problem("map-position") && <FieldError id={`${id("map-position")}-error`}>{problem("map-position")}</FieldError>}
+          </Field>
+        </FieldGroup>
+      </FieldSet>
     </>
   );
 }

@@ -23,6 +23,11 @@ export function createAuthStore({
   clearCache: () => void;
 }) {
   let snapshot: AuthSnapshot = { status: "loading", user: null, notice: null };
+  /**
+   * The password an owner just signed in with, kept in memory only while they must replace it, so the
+   * new-password screen need not ask for it again. Never stored; a reload or restart forgets it.
+   */
+  let temporaryPassword: string | null = null;
   const listeners = new Set<() => void>();
 
   function set(next: AuthSnapshot) {
@@ -31,6 +36,7 @@ export function createAuthStore({
   }
 
   function settle(state: SessionState) {
+    if (state.status !== "signedIn") temporaryPassword = null;
     if (state.status === "signedIn") {
       set({ status: "signedIn", user: state.user, notice: null });
     } else if (state.status === "signedOut") {
@@ -46,6 +52,9 @@ export function createAuthStore({
     get user(): AuthUser | null {
       return snapshot.user;
     },
+    get temporaryPassword(): string | null {
+      return temporaryPassword;
+    },
     getSnapshot: (): AuthSnapshot => snapshot,
     subscribe(listener: () => void): () => void {
       listeners.add(listener);
@@ -53,6 +62,7 @@ export function createAuthStore({
     },
 
     async restore(): Promise<void> {
+      temporaryPassword = null;
       settle(await session.restore());
     },
     async renew(): Promise<void> {
@@ -60,14 +70,18 @@ export function createAuthStore({
     },
     /** Errors reach the sign-in form. */
     async signIn(input: LoginInput): Promise<void> {
-      settle(await session.signIn(input));
+      const state = await session.signIn(input);
+      temporaryPassword = state.status === "signedIn" && state.user.mustChangePassword ? input.password : null;
+      settle(state);
     },
     async signOut(): Promise<void> {
+      temporaryPassword = null;
       await session.signOut();
       set({ status: "signedOut", user: null, notice: null });
       clearCache();
     },
     setUser(user: AuthUser): void {
+      if (!user.mustChangePassword) temporaryPassword = null;
       if (snapshot.status === "signedIn") set({ status: "signedIn", user, notice: null });
     },
   };

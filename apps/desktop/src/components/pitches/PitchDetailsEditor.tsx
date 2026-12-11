@@ -1,15 +1,16 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import type { PitchDetail, UpdatePitchInput } from "@footconnect/shared";
+import { FormErrorSummary } from "@/components/forms/FormErrorSummary";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
-import { buildPitchDetailsUpdate, type PitchDetailsForm } from "@/lib/pitchForm";
+import { checkPitchDetails, formatMapPosition, type PitchDetailsForm } from "@/lib/pitchForm";
 import { invalidatePitchQueries } from "@/lib/pitchQueries";
-import { FormBanner } from "./FormBanner";
 import { PitchInfoFields } from "./PitchInfoFields";
-import { SECTION_CLASS } from "./pitchFieldStyles";
-import { useSaveMessage } from "./useSaveMessage";
 
 function formFromPitch(pitch: PitchDetail): PitchDetailsForm {
   return {
@@ -17,27 +18,29 @@ function formFromPitch(pitch: PitchDetail): PitchDetailsForm {
     description: pitch.description ?? "",
     address: pitch.address,
     city: pitch.city,
-    lat: String(pitch.lat),
-    lng: String(pitch.lng),
+    mapPosition: formatMapPosition(pitch.lat, pitch.lng),
     surface: pitch.surface,
     amenities: pitch.amenities ?? [],
     isActive: pitch.isActive,
   };
 }
 
-/** The Details tab: the Pitch's public information, location and active flag. */
+/** The Details tab: what and where the Pitch is, and whether it is open to Players. */
 export function PitchDetailsEditor({ pitch }: { pitch: PitchDetail }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<PitchDetailsForm>(() => formFromPitch(pitch));
-  const message = useSaveMessage();
+  const [attempted, setAttempted] = useState(false);
+  const summaryRef = useRef<HTMLDivElement>(null);
+
+  const check = checkPitchDetails(form);
+  const problems = attempted && !check.ok ? check.problems : [];
 
   const updateMutation = useMutation({
     mutationFn: (input: UpdatePitchInput) => api.updatePitch(pitch.id, input),
     onSuccess: async () => {
-      message.succeed("Pitch details updated successfully.");
+      toast.success("Pitch details saved.");
       await invalidatePitchQueries(queryClient, pitch.id);
     },
-    onError: (err) => message.fail(err instanceof Error && err.message ? err.message : "Failed to update pitch details."),
   });
 
   function update(patch: Partial<PitchDetailsForm>) {
@@ -46,58 +49,50 @@ export function PitchDetailsEditor({ pitch }: { pitch: PitchDetail }) {
 
   function onSubmit(e: FormEvent) {
     e.preventDefault();
-    message.clear();
-    const result = buildPitchDetailsUpdate(form);
-    if (!result.ok) {
-      message.fail(result.error);
+    setAttempted(true);
+    updateMutation.reset();
+    if (!check.ok) {
+      if (check.problems.length > 1) requestAnimationFrame(() => summaryRef.current?.focus());
+      else document.getElementById(check.problems[0]?.field ?? "")?.focus();
       return;
     }
-    updateMutation.mutate(result.input);
+    updateMutation.mutate(check.input);
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="font-heading text-lg font-bold tracking-wider text-foreground uppercase">Pitch Information &amp; Location</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Update the public description, surface, coordinates, and details of this Pitch.</p>
+    <form onSubmit={onSubmit} noValidate className="flex max-w-3xl flex-col gap-8">
+      <FormErrorSummary ref={summaryRef} problems={problems} action="save the Pitch details" />
+
+      <Field orientation="horizontal" className="rounded-lg border border-border p-4">
+        <FieldContent>
+          <FieldLabel htmlFor="pitch-details-active">Open to Players</FieldLabel>
+          <FieldDescription id="pitch-details-active-help">When off, the Pitch is hidden and no one can book it.</FieldDescription>
+        </FieldContent>
+        <Switch
+          id="pitch-details-active"
+          checked={form.isActive}
+          onCheckedChange={(isActive) => update({ isActive })}
+          aria-describedby="pitch-details-active-help"
+        />
+      </Field>
+
+      <PitchInfoFields value={form} onChange={update} idPrefix="pitch-details" problems={problems} />
+
+      {updateMutation.isError && (
+        <Alert variant="destructive">
+          <AlertDescription>
+            {updateMutation.error instanceof Error && updateMutation.error.message
+              ? updateMutation.error.message
+              : "The Pitch details could not be saved. Try again."}
+          </AlertDescription>
+        </Alert>
+      )}
+
+      <div className="flex justify-end">
+        <Button type="submit" className="h-10" disabled={updateMutation.isPending}>
+          {updateMutation.isPending ? "Saving" : "Save Pitch details"}
+        </Button>
       </div>
-
-      <FormBanner kind="success" message={message.success} />
-      <FormBanner kind="error" message={message.error} />
-
-      <form onSubmit={onSubmit} className="space-y-5">
-        <div className={SECTION_CLASS}>
-          <div className="flex items-center justify-between gap-4 border-b border-border pb-4">
-            <div>
-              <label htmlFor="pitch-edit-active" className="block font-heading text-sm font-bold tracking-wide text-foreground uppercase">
-                Pitch Status
-              </label>
-              <p id="pitch-edit-active-help" className="mt-0.5 text-xs text-muted-foreground">
-                When inactive, this Pitch is closed and hidden from all Players regardless of Game Options.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              <Switch
-                id="pitch-edit-active"
-                checked={form.isActive}
-                onCheckedChange={(isActive) => update({ isActive })}
-                aria-describedby="pitch-edit-active-help"
-              />
-              <span className="w-16 font-mono text-xs font-bold text-foreground" aria-hidden="true">
-                {form.isActive ? "ACTIVE" : "INACTIVE"}
-              </span>
-            </div>
-          </div>
-
-          <PitchInfoFields value={form} onChange={update} idPrefix="pitch-edit" />
-        </div>
-
-        <div className="flex justify-end">
-          <Button type="submit" size="lg" className="min-h-11" disabled={updateMutation.isPending}>
-            {updateMutation.isPending ? "Saving Changes..." : "Save Pitch Details"}
-          </Button>
-        </div>
-      </form>
-    </div>
+    </form>
   );
 }

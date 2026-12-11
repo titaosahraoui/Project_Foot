@@ -1,30 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { passwordChangeProblem } from "./passwordChange";
+import { checkPasswordChange, passwordRules } from "./passwordChange";
 
-describe("passwordChangeProblem", () => {
-  const ok = { currentPassword: "temporary1", newPassword: "my-new-pass", confirmPassword: "my-new-pass" };
-
-  it("accepts a valid change", () => {
-    expect(passwordChangeProblem(ok)).toBeNull();
+describe("choosing a new password", () => {
+  it("ticks the two rules as the owner types", () => {
+    expect(passwordRules("abc", "Temp-1234")).toEqual({ longEnough: false, differs: true });
+    expect(passwordRules("Temp-1234", "Temp-1234")).toEqual({ longEnough: true, differs: false });
   });
 
-  it("names the first problem, in the order the form reads", () => {
-    expect(passwordChangeProblem({ ...ok, currentPassword: "" })).toBe("Enter your current password.");
-    expect(passwordChangeProblem({ ...ok, newPassword: "short", confirmPassword: "short" })).toBe(
-      "Use at least 8 characters for the new password.",
-    );
+  it("names every problem next to its field", () => {
+    expect(checkPasswordChange({ currentPassword: "", newPassword: "short", confirmPassword: "other", current: "temporary" })).toEqual({
+      ok: false,
+      problems: [
+        { field: "current-password", message: "Enter your temporary password." },
+        { field: "new-password", message: "Use at least 8 characters." },
+        { field: "confirm-password", message: "The two passwords don't match." },
+      ],
+    });
     expect(
-      passwordChangeProblem({ ...ok, newPassword: "temporary1", confirmPassword: "temporary1" }),
-    ).toBe("Choose a password that is different from the current one.");
-    expect(passwordChangeProblem({ ...ok, confirmPassword: "something-else" })).toBe(
-      "The new passwords do not match.",
-    );
+      checkPasswordChange({ currentPassword: "Temp-1234", newPassword: "Temp-1234", confirmPassword: "Temp-1234", current: "temporary" }),
+    ).toEqual({
+      ok: false,
+      problems: [{ field: "new-password", message: "Choose a password that is different from your temporary password." }],
+    });
+    expect(
+      checkPasswordChange({ currentPassword: "", newPassword: "a-new-password-1", confirmPassword: "a-new-password-1", current: "current" }),
+    ).toEqual({ ok: false, problems: [{ field: "current-password", message: "Enter your current password." }] });
   });
 
-  it("refuses a password longer than the account rules allow", () => {
+  it("says when a password is too long, and when it repeats the current one", () => {
     const long = "x".repeat(101);
-    expect(passwordChangeProblem({ ...ok, newPassword: long, confirmPassword: long })).toBe(
-      "Check the passwords and try again.",
-    );
+    expect(checkPasswordChange({ currentPassword: "old-password", newPassword: long, confirmPassword: long, current: "current" })).toEqual({
+      ok: false,
+      problems: [{ field: "new-password", message: "Use at most 100 characters." }],
+    });
+    expect(
+      checkPasswordChange({ currentPassword: "old-password", newPassword: "old-password", confirmPassword: "old-password", current: "current" }),
+    ).toEqual({ ok: false, problems: [{ field: "new-password", message: "Choose a password that is different from your current one." }] });
+  });
+
+  it("builds the change-password body", () => {
+    expect(
+      checkPasswordChange({ currentPassword: "Temp-1234", newPassword: "a-new-password-1", confirmPassword: "a-new-password-1", current: "temporary" }),
+    ).toEqual({ ok: true, input: { currentPassword: "Temp-1234", newPassword: "a-new-password-1" } });
   });
 });

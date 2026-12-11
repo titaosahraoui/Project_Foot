@@ -19,12 +19,14 @@ export function AuthProvider({ store, children }: { store: AuthStore; children: 
   return <AuthStoreContext.Provider value={store}>{children}</AuthStoreContext.Provider>;
 }
 
-export function useAuth(): AuthSnapshot & Pick<AuthStore, "signIn" | "signOut" | "setUser" | "restore"> {
+export function useAuth(): AuthSnapshot & Pick<AuthStore, "signIn" | "signOut" | "setUser" | "restore" | "temporaryPassword"> {
   const store = useContext(AuthStoreContext);
   if (!store) throw new Error("useAuth must be used within an AuthProvider");
   const snapshot = useSyncExternalStore(store.subscribe, store.getSnapshot);
   return {
     ...snapshot,
+    // Read with the snapshot: it changes only on sign-in, setUser, sign-out and restore, which all set a new snapshot.
+    temporaryPassword: store.temporaryPassword,
     signIn: store.signIn,
     signOut: store.signOut,
     setUser: store.setUser,

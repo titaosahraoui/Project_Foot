@@ -1,116 +1,235 @@
 import { describe, expect, it } from "vitest";
-import { buildCreatePitchInput, buildPitchDetailsUpdate, type GameOptionRow, type NewPitchForm, type PitchDetailsForm } from "./pitchForm";
+import {
+  AMENITY_LABELS,
+  AMENITY_OPTIONS,
+  BUFFER_OPTIONS,
+  checkNewPitch,
+  checkPitchDetails,
+  durationLabel,
+  formatMapPosition,
+  FORMAT_OPTIONS,
+  LEAD_TIME_OPTIONS,
+  nextGameOptionRow,
+  parseMapPosition,
+  parsePriceDzd,
+  SURFACE_OPTIONS,
+  type NewPitchForm,
+  type PitchDetailsForm,
+} from "./pitchForm";
 
-const sevenASide: GameOptionRow = { key: "a", format: "SEVEN_A_SIDE", durationMinutes: 60, priceDzd: "4000" };
-const fiveASide: GameOptionRow = { key: "b", format: "FIVE_A_SIDE", durationMinutes: 90, priceDzd: "3500.5" };
-
-const form: NewPitchForm = {
-  name: "  Stade El Biar ",
-  description: "  ",
-  address: " Route de Chéraga ",
-  city: " Algiers ",
-  lat: "36.7538",
-  lng: "3.0588",
+const valid: NewPitchForm = {
+  name: "Stade E2E",
+  description: "",
+  address: "Route de Ben Aknoun",
+  city: "Algiers",
+  mapPosition: "36.7576, 3.0122",
   surface: "ARTIFICIAL_TURF",
-  amenities: ["LIGHTING", "PARKING"],
-  bufferMinutes: 10,
+  amenities: [],
+  bufferMinutes: 0,
   leadTimeMinutes: 120,
-  gameOptions: [sevenASide, fiveASide],
+  gameOptions: [{ key: "1", format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3000" }],
 };
 
-describe("buildCreatePitchInput", () => {
-  it("trims the text, parses the coordinates and sends prices in DZD minor units", () => {
-    expect(buildCreatePitchInput(form)).toEqual({
+describe("the New Pitch form", () => {
+  it("reads the map position in the forms Google Maps copies", () => {
+    for (const text of ["36.7538, 3.0588", "36.7538,3.0588", "  36.7538 ,  3.0588 ", "(36.7538, 3.0588)", "36.7538 3.0588"]) {
+      expect(parseMapPosition(text)).toEqual({ lat: 36.7538, lng: 3.0588 });
+    }
+    for (const text of ["", "36.7538", "36,7538, 3,0588", "abc, def", "36.7538, 3.0588, 12"]) {
+      expect(parseMapPosition(text)).toBeNull();
+    }
+  });
+
+  it("explains an impossible position", () => {
+    expect(checkNewPitch({ ...valid, mapPosition: "136.7, 3.05" })).toEqual({
+      ok: false,
+      problems: [
+        {
+          field: "new-pitch-map-position",
+          message: "Latitude goes from -90 to 90 and longitude from -180 to 180. Check the order of the two numbers.",
+        },
+      ],
+    });
+  });
+
+  it("reads a price in whole dinars", () => {
+    expect(parsePriceDzd("8500")).toBe(8500);
+    expect(parsePriceDzd(" 8 500 ")).toBe(8500);
+    for (const text of ["", "8,500", "85.5", "-5", "abc"]) expect(parsePriceDzd(text)).toBeNull();
+  });
+
+  it("builds the createPitch body from a valid form", () => {
+    expect(checkNewPitch(valid)).toEqual({
       ok: true,
       input: {
-        name: "Stade El Biar",
+        name: "Stade E2E",
         description: undefined,
-        address: "Route de Chéraga",
+        address: "Route de Ben Aknoun",
         city: "Algiers",
-        lat: 36.7538,
-        lng: 3.0588,
+        lat: 36.7576,
+        lng: 3.0122,
         surface: "ARTIFICIAL_TURF",
-        amenities: ["LIGHTING", "PARKING"],
-        bufferMinutes: 10,
+        amenities: [],
+        bufferMinutes: 0,
         leadTimeMinutes: 120,
-        gameOptions: [
-          { format: "SEVEN_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } },
-          { format: "FIVE_A_SIDE", durationMinutes: 90, price: { amountMinor: 350050, currency: "DZD" } },
-        ],
         photos: [],
+        gameOptions: [{ format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 300_000, currency: "DZD" } }],
       },
     });
   });
 
-  it("refuses coordinates that are not numbers, including empty and half-typed ones", () => {
-    const invalid = { ok: false, error: "Latitude and Longitude must be valid numbers." };
-    expect(buildCreatePitchInput({ ...form, lat: "" })).toEqual(invalid);
-    expect(buildCreatePitchInput({ ...form, lng: "abc" })).toEqual(invalid);
-    expect(buildCreatePitchInput({ ...form, lat: "36.7x" })).toEqual(invalid);
+  it("trims what the owner typed", () => {
+    const result = checkNewPitch({ ...valid, name: "  Stade El Biar ", description: "  ", address: " Route de Chéraga ", city: " Algiers " });
+    expect(result).toMatchObject({ ok: true, input: { name: "Stade El Biar", description: undefined, address: "Route de Chéraga", city: "Algiers" } });
   });
 
-  it("needs at least one Game Option", () => {
-    expect(buildCreatePitchInput({ ...form, gameOptions: [] })).toEqual({
+  it("returns every problem, in field order", () => {
+    expect(
+      checkNewPitch({ ...valid, name: "S", mapPosition: "36.7576", gameOptions: [{ key: "1", format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "" }] }),
+    ).toEqual({
       ok: false,
-      error: "A Pitch needs at least one Game Option.",
+      problems: [
+        { field: "new-pitch-name", message: "Enter a name of at least 2 characters." },
+        { field: "new-pitch-map-position", message: "Paste both numbers with a comma between them, like 36.7538, 3.0588." },
+        { field: "option-price-1", message: "Game Option 1: enter a price above 0, in whole dinars." },
+      ],
     });
   });
 
-  it("refuses a Game Option price that is zero, negative, empty or not a number", () => {
-    const invalid = { ok: false, error: "All Game Option prices must be greater than zero." };
-    for (const priceDzd of ["0", "-100", "", "abc"]) {
-      const gameOptions = [sevenASide, { ...fiveASide, priceDzd }];
-      expect(buildCreatePitchInput({ ...form, gameOptions })).toEqual(invalid);
-    }
+  it("names each length limit", () => {
+    expect(
+      checkNewPitch({ ...valid, name: "x".repeat(101), description: "x".repeat(1001), address: "Rue", city: "A" }),
+    ).toEqual({
+      ok: false,
+      problems: [
+        { field: "new-pitch-name", message: "Keep the name to 100 characters or fewer." },
+        { field: "new-pitch-description", message: "Keep the description to 1,000 characters or fewer." },
+        { field: "new-pitch-address", message: "Enter the street address, at least 5 characters." },
+        { field: "new-pitch-city", message: "Enter the city." },
+      ],
+    });
+    expect(checkNewPitch({ ...valid, address: "x".repeat(201), city: "x".repeat(101) })).toEqual({
+      ok: false,
+      problems: [
+        { field: "new-pitch-address", message: "Keep the address to 200 characters or fewer." },
+        { field: "new-pitch-city", message: "Keep the city to 100 characters or fewer." },
+      ],
+    });
+  });
+
+  it("refuses two Game Options with the same Format and length", () => {
+    const rows = [
+      { key: "1", format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3000" },
+      { key: "2", format: "SEVEN_A_SIDE", durationMinutes: 90, priceDzd: "8000" },
+      { key: "3", format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3500" },
+    ] as const;
+    expect(checkNewPitch({ ...valid, gameOptions: [...rows] })).toEqual({
+      ok: false,
+      problems: [{ field: "option-format-3", message: "Game Option 3 repeats Game Option 1. Change its Format or length." }],
+    });
+  });
+
+  it("asks for a Game Option when none is left", () => {
+    expect(checkNewPitch({ ...valid, gameOptions: [] })).toEqual({
+      ok: false,
+      problems: [{ field: "add-option", message: "Add at least one Game Option." }],
+    });
+  });
+
+  it("suggests an unused Format and length for a new row", () => {
+    expect(nextGameOptionRow([{ key: "1", format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3000" }], "2")).toEqual({
+      key: "2",
+      format: "FIVE_A_SIDE",
+      durationMinutes: 90,
+      priceDzd: "",
+    });
   });
 });
 
-const details: PitchDetailsForm = {
-  name: " Stade El Biar ",
-  description: " Floodlights until midnight ",
-  address: " Route de Chéraga ",
-  city: " Algiers ",
-  lat: "36.75",
-  lng: "-3.05",
-  surface: "NATURAL_GRASS",
-  amenities: ["SHOWERS"],
-  isActive: false,
-};
+describe("the Details tab", () => {
+  const details: PitchDetailsForm = {
+    name: " Hydra Arena ",
+    description: "  ",
+    address: "Rue de Hydra 12",
+    city: "Algiers",
+    mapPosition: formatMapPosition(36.7538, 3.0588),
+    surface: "NATURAL_GRASS",
+    amenities: ["LIGHTING"],
+    isActive: true,
+  };
 
-describe("buildPitchDetailsUpdate", () => {
-  it("trims the text and parses the coordinates", () => {
-    expect(buildPitchDetailsUpdate(details)).toEqual({
+  it("writes a map position the way the form reads it", () => {
+    expect(formatMapPosition(36.7538, 3.0588)).toBe("36.7538, 3.0588");
+    expect(parseMapPosition(formatMapPosition(-33.9, 151.2))).toEqual({ lat: -33.9, lng: 151.2 });
+  });
+
+  it("sends an emptied description, so the owner can clear it", () => {
+    expect(checkPitchDetails(details)).toEqual({
       ok: true,
       input: {
-        name: "Stade El Biar",
-        description: "Floodlights until midnight",
-        address: "Route de Chéraga",
+        name: "Hydra Arena",
+        description: "",
+        address: "Rue de Hydra 12",
         city: "Algiers",
-        lat: 36.75,
-        lng: -3.05,
+        lat: 36.7538,
+        lng: 3.0588,
         surface: "NATURAL_GRASS",
-        amenities: ["SHOWERS"],
-        isActive: false,
+        amenities: ["LIGHTING"],
+        isActive: true,
       },
     });
   });
 
-  it("sends an emptied description, so the owner can clear it", () => {
-    const result = buildPitchDetailsUpdate({ ...details, description: "   " });
-    expect(result.ok && result.input.description).toBe("");
+  it("uses the same rules with its own field ids", () => {
+    expect(checkPitchDetails({ ...details, name: "", mapPosition: "3.05, 236.7" })).toEqual({
+      ok: false,
+      problems: [
+        { field: "pitch-details-name", message: "Enter a name of at least 2 characters." },
+        {
+          field: "pitch-details-map-position",
+          message: "Latitude goes from -90 to 90 and longitude from -180 to 180. Check the order of the two numbers.",
+        },
+      ],
+    });
   });
+});
 
-  it("refuses a latitude outside -90 to 90, or one that is not a number", () => {
-    const invalid = { ok: false, error: "Latitude must be between -90 and 90." };
-    expect(buildPitchDetailsUpdate({ ...details, lat: "90.1" })).toEqual(invalid);
-    expect(buildPitchDetailsUpdate({ ...details, lat: "" })).toEqual(invalid);
-    expect(buildPitchDetailsUpdate({ ...details, lat: "-90" }).ok).toBe(true);
-  });
-
-  it("refuses a longitude outside -180 to 180, or one that is not a number", () => {
-    const invalid = { ok: false, error: "Longitude must be between -180 and 180." };
-    expect(buildPitchDetailsUpdate({ ...details, lng: "-180.5" })).toEqual(invalid);
-    expect(buildPitchDetailsUpdate({ ...details, lng: "east" })).toEqual(invalid);
-    expect(buildPitchDetailsUpdate({ ...details, lng: "180" }).ok).toBe(true);
+describe("the option labels", () => {
+  it("names each choice in the owner's words", () => {
+    expect(SURFACE_OPTIONS.map((o) => o.label)).toEqual(["Artificial turf", "Natural grass", "Indoor parquet", "Concrete"]);
+    expect(FORMAT_OPTIONS.map((o) => o.label)).toEqual(["5v5", "7v7", "11v11"]);
+    expect(BUFFER_OPTIONS.map((o) => o.label)).toEqual([
+      "None",
+      "5 minutes",
+      "10 minutes",
+      "15 minutes",
+      "20 minutes",
+      "25 minutes",
+      "30 minutes",
+      "45 minutes",
+      "1 hour",
+    ]);
+    expect(LEAD_TIME_OPTIONS.map((o) => [o.value, o.label])).toEqual([
+      [0, "Up to kick-off"],
+      [30, "30 minutes before"],
+      [60, "1 hour before"],
+      [120, "2 hours before"],
+      [180, "3 hours before"],
+      [240, "4 hours before"],
+      [360, "6 hours before"],
+      [720, "12 hours before"],
+      [1440, "24 hours before"],
+      [2880, "48 hours before"],
+    ]);
+    expect(AMENITY_OPTIONS.map((a) => AMENITY_LABELS[a])).toEqual([
+      "Floodlights",
+      "Changing rooms",
+      "Showers",
+      "Lockers",
+      "Parking",
+      "Café",
+      "Wi-Fi",
+    ]);
+    expect(durationLabel(60)).toBe("60 min");
   });
 });
