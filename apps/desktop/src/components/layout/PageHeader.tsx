@@ -19,8 +19,8 @@ import { useCommandMenu } from "./CommandMenu";
 /** One step of a page's breadcrumb. The last step is the current page and has no link. */
 export interface BreadcrumbStep {
   label: string;
-  to?: NavPath;
-  params?: Record<string, string>;
+  /** A page without path parameters, so its link needs none. */
+  to?: Exclude<NavPath, "/pitches/$id">;
 }
 
 interface PageHeaderProps {
@@ -51,7 +51,7 @@ export function PageHeader({ title, context, breadcrumb }: PageHeaderProps) {
                   {index > 0 && <BreadcrumbSeparator />}
                   <BreadcrumbItem>
                     {step.to ? (
-                      <BreadcrumbLink render={<Link to={step.to} params={step.params as never} />}>{step.label}</BreadcrumbLink>
+                      <BreadcrumbLink render={<Link to={step.to} />}>{step.label}</BreadcrumbLink>
                     ) : (
                       <BreadcrumbPage>{step.label}</BreadcrumbPage>
                     )}

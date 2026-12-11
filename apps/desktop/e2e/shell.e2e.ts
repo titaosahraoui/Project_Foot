@@ -26,6 +26,21 @@ test("a Pitch Owner moves between the owner pages from the sidebar", async ({ de
   }
 });
 
+test("the sidebar stays collapsed after the owner collapsed it and changed page", async ({ desktop }) => {
+  const { page } = await desktop.launch();
+  await signIn(page, accounts.pitchOwner.email);
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+
+  const sidebar = page.locator('[data-slot="sidebar"][data-state]');
+  await page.getByRole("button", { name: "Toggle Sidebar" }).first().click();
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Pitches" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pitches" })).toBeVisible();
+  await expect(sidebar).toHaveAttribute("data-state", "collapsed");
+});
+
 test("an Admin sees the Admin section and the Admin Role in the account menu", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.admin.email);

@@ -34,6 +34,8 @@ export function UpdateBanner({ variant = "banner" }: UpdateBannerProps) {
 
   return (
     <Alert
+      // The card remounts with each page's sidebar; a polite status is not re-announced as an alert.
+      role={card && state.status !== "failed" ? "status" : "alert"}
       variant={state.status === "failed" ? "destructive" : "default"}
       className={cn(card ? "group-data-[collapsible=icon]:hidden" : "rounded-none border-x-0 border-t-0")}
     >
