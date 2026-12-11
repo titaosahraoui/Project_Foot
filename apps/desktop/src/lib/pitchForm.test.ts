@@ -4,6 +4,7 @@ import {
   AMENITY_OPTIONS,
   BUFFER_OPTIONS,
   checkGameOptionDraft,
+  checkGameOptionPrice,
   checkNewPitch,
   checkPitchDetails,
   durationLabel,
@@ -254,6 +255,23 @@ describe("the Game Options tab", () => {
 
   it("asks for a price in whole dinars", () => {
     expect(checkGameOptionDraft({ format: "SEVEN_A_SIDE", durationMinutes: 90, priceDzd: "8,5" }, active)).toEqual({
+      ok: false,
+      problems: [{ field: "game-option-price", message: "Enter a price above 0, in whole dinars." }],
+    });
+  });
+});
+
+describe("a Game Option's new price", () => {
+  const active = [{ id: "g1", format: "FIVE_A_SIDE", durationMinutes: 60 }] as const;
+
+  it("can change on an inactive Game Option while an active one has the same Format and length", () => {
+    const inactive = { id: "g2", format: "FIVE_A_SIDE", durationMinutes: 60, isActive: false } as const;
+    expect(checkGameOptionPrice(inactive, "4000", active)).toEqual({ ok: true, input: { amountMinor: 400_000, currency: "DZD" } });
+  });
+
+  it("asks for a price in whole dinars", () => {
+    const option = { id: "g1", format: "FIVE_A_SIDE", durationMinutes: 60, isActive: true } as const;
+    expect(checkGameOptionPrice(option, "0", active)).toEqual({
       ok: false,
       problems: [{ field: "game-option-price", message: "Enter a price above 0, in whole dinars." }],
     });

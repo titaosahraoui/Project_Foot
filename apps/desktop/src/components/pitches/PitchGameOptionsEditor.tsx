@@ -15,7 +15,7 @@ import { api } from "@/lib/api";
 import { formatMoney } from "@/lib/formatMoney";
 import { gameOptionLabel } from "@/lib/formatPitch";
 import { problemFor, type FieldProblem } from "@/lib/formProblems";
-import { checkGameOptionDraft, DURATION_OPTIONS, durationLabel, FORMAT_OPTIONS } from "@/lib/pitchForm";
+import { checkGameOptionDraft, checkGameOptionPrice, DURATION_OPTIONS, durationLabel, FORMAT_OPTIONS } from "@/lib/pitchForm";
 import { invalidateGameOptionQueries } from "@/lib/pitchQueries";
 import { queryKeys } from "@/lib/queryKeys";
 
@@ -99,14 +99,14 @@ export function PitchGameOptionsEditor({ pitch }: { pitch: PitchDetail }) {
   }
 
   function savePrice(option: GameOption) {
-    const check = checkGameOptionDraft({ format: option.format, durationMinutes: option.durationMinutes, priceDzd: editPriceDzd }, active, option.id);
+    const check = checkGameOptionPrice(option, editPriceDzd, active);
     if (!check.ok) {
       setEditProblem(problemFor(check.problems, "game-option-price") ?? check.problems[0]?.message ?? null);
       document.getElementById(`game-option-edit-price-${option.id}`)?.focus();
       return;
     }
     setEditProblem(null);
-    updateMutation.mutate({ optionId: option.id, input: { price: check.input.price } });
+    updateMutation.mutate({ optionId: option.id, input: { price: check.input } });
   }
 
   const isLastActive = pendingDeactivation !== null && pendingDeactivation.isActive && active.length === 1;

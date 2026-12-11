@@ -253,3 +253,17 @@ export function checkGameOptionDraft(
   if (problems.length > 0 || price === null) return { ok: false, problems };
   return { ok: true, input: { format: draft.format, durationMinutes: draft.durationMinutes, price: { amountMinor: price * 100, currency: "DZD" } } };
 }
+
+/**
+ * A new price for a Game Option on the Game Options tab. A price edit never changes which Game Options
+ * are active, so only an active option is held to the one-per-Format-and-length rule.
+ */
+export function checkGameOptionPrice(
+  option: { id: string; format: MatchFormat; durationMinutes: number; isActive: boolean },
+  priceDzd: string,
+  active: readonly { id: string; format: MatchFormat; durationMinutes: number }[],
+): FormCheck<CreateGameOptionInput["price"]> {
+  const draft = { format: option.format, durationMinutes: option.durationMinutes, priceDzd };
+  const check = checkGameOptionDraft(draft, option.isActive ? active : [], option.id);
+  return check.ok ? { ok: true, input: check.input.price } : check;
+}
