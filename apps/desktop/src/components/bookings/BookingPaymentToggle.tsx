@@ -29,7 +29,7 @@ export function BookingPaymentToggle({ value, disabled, onChange }: BookingPayme
         }}
       >
         {ORDER.map((status) => (
-          <ToggleGroupItem key={status} value={status} className="h-8 px-3">
+          <ToggleGroupItem key={status} value={status} className="h-8 px-3 aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-foreground">
             {PAYMENT_LABELS[status]}
           </ToggleGroupItem>
         ))}

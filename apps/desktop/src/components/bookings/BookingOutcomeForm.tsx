@@ -81,7 +81,7 @@ function OutcomeChoices({
                 }}
               >
                 {plan.choices.map((choice) => (
-                  <ToggleGroupItem key={choice.value} value={choice.value} className="h-8 px-3">
+                  <ToggleGroupItem key={choice.value} value={choice.value} className="h-8 px-3 aria-pressed:border-primary aria-pressed:bg-primary/15 aria-pressed:text-foreground">
                     {choice.label}
                   </ToggleGroupItem>
                 ))}

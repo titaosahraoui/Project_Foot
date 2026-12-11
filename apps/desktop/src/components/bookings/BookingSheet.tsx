@@ -79,7 +79,7 @@ export function BookingSheet({ bookingId, initialBooking, open, onClose, initial
       }}
       disablePointerDismissal={isProcessing}
     >
-      <SheetContent side="right" className="w-full gap-0 p-0 sm:max-w-[440px]">
+      <SheetContent side="right" className="w-full gap-0 p-0 data-[side=right]:sm:max-w-[440px]">
         <BookingSheetHeader booking={booking} now={now} expired={actions.expired} />
 
         <div className="flex-1 space-y-6 overflow-y-auto p-6">

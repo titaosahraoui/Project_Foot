@@ -70,7 +70,7 @@ export function BookingSheetHeader({ booking, now, expired }: BookingSheetHeader
       <div>
         <BookingStatusBadge {...status} />
       </div>
-      <SheetTitle className="text-xl font-semibold">
+      <SheetTitle className="font-sans text-lg font-semibold">
         {challenger} v {opponent}
       </SheetTitle>
       <SheetDescription className="tabular-nums">
