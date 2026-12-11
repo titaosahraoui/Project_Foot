@@ -1,23 +1,33 @@
-import type { ReactNode } from "react";
-import { cn } from "cn";
-import { OwnerNavigation } from "./OwnerNavigation";
+import { useState, type ReactNode } from "react";
+import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
+import { readSidebarOpen, writeSidebarOpen } from "@/lib/sidebarState";
+import { AppSidebar } from "./AppSidebar";
+import { CommandMenuProvider } from "./CommandMenu";
 
 interface OwnerShellProps {
   children: ReactNode;
-  /** Layout classes for <main>; the navigation offset (md:pl-64) is always applied. */
+  /** Layout classes for <main>. */
   mainClassName?: string;
   /** Marks the page as loading for assistive technology (aria-busy). */
   busy?: boolean;
 }
 
-/** The dashboard frame: the owner navigation beside the page's main content. Every owner page wraps itself in it. */
-export function OwnerShell({ children, mainClassName = "flex min-h-screen flex-col pb-20 md:pb-8", busy }: OwnerShellProps) {
+/** The dashboard frame: the sidebar beside the page's main content. Every owner page wraps itself in it. */
+export function OwnerShell({ children, mainClassName = "flex flex-col pb-8", busy }: OwnerShellProps) {
+  const [sidebarOpen, setSidebarOpen] = useState(() => readSidebarOpen(window.localStorage));
+  function changeSidebarOpen(open: boolean) {
+    setSidebarOpen(open);
+    writeSidebarOpen(window.localStorage, open);
+  }
+
   return (
-    <div className="flex min-h-screen">
-      <OwnerNavigation />
-      <main id="main-content" className={cn("flex-1 md:pl-64", mainClassName)} aria-busy={busy || undefined}>
-        {children}
-      </main>
-    </div>
+    <SidebarProvider open={sidebarOpen} onOpenChange={changeSidebarOpen}>
+      <CommandMenuProvider>
+        <AppSidebar />
+        <SidebarInset id="main-content" className={mainClassName} aria-busy={busy || undefined}>
+          {children}
+        </SidebarInset>
+      </CommandMenuProvider>
+    </SidebarProvider>
   );
 }

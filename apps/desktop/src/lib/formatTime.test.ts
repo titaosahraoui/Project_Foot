@@ -4,11 +4,13 @@ import {
   formatAlgiersDate,
   formatAlgiersDateTime,
   formatAlgiersDeadline,
+  formatAlgiersLongDate,
   formatAlgiersMediumDate,
   formatAlgiersTime,
   getTodayBoundaries,
   formatTimeRange,
   getWeekBoundaries,
+  msUntilNextMinute,
   utcIsoToAlgiersLocal,
 } from "./formatTime";
 
@@ -114,5 +116,22 @@ describe("utcIsoToAlgiersLocal", () => {
 describe("formatTimeRange", () => {
   it("joins two minutes-of-day as times", () => {
     expect(formatTimeRange(540, 1320)).toBe("09:00 – 22:00");
+  });
+});
+
+describe("formatAlgiersLongDate", () => {
+  it("names the Algiers day in full", () => {
+    expect(formatAlgiersLongDate("2026-12-10T11:00:00Z")).toBe("Thursday 10 December");
+  });
+  it("uses the Algiers date, not the PC's", () => {
+    // 00:30 in Algiers
+    expect(formatAlgiersLongDate("2026-12-10T23:30:00Z")).toBe("Friday 11 December");
+  });
+});
+
+describe("msUntilNextMinute", () => {
+  it("waits until the next whole minute", () => {
+    expect(msUntilNextMinute(new Date("2026-12-10T17:40:15.250Z"))).toBe(44_750);
+    expect(msUntilNextMinute(new Date("2026-12-10T17:40:00.000Z"))).toBe(60_000);
   });
 });

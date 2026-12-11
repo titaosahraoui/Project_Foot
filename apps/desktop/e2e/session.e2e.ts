@@ -1,8 +1,6 @@
-import { accounts, expect, openPath, signIn, test, testApi, testSession } from "./fixtures";
+import { accounts, expect, expectSignedInAs, openPath, signIn, signOut, test, testApi, testSession } from "./fixtures";
 
 /** The session model of #110, end to end: Credential Manager, the route gates and the API. */
-
-const today = (name: string) => ({ heading: "Today", text: `Signed in as ${name}` });
 
 test("a Pitch Owner signs in and the session is stored in Credential Manager", async ({ desktop }) => {
   const { page } = await desktop.launch();
@@ -11,9 +9,8 @@ test("a Pitch Owner signs in and the session is stored in Credential Manager", a
 
   await signIn(page, accounts.pitchOwner.email);
 
-  const home = today(accounts.pitchOwner.name);
-  await expect(page.getByRole("heading", { name: home.heading })).toBeVisible();
-  await expect(page.getByText(home.text)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Today" })).toBeVisible();
+  await expectSignedInAs(page, accounts.pitchOwner.name);
   expect(testSession.isStored()).toBe(true);
 });
 
@@ -25,7 +22,7 @@ test("the session survives an app restart", async ({ desktop }) => {
 
   const { page } = await desktop.launch();
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  await expect(page.getByText(today(accounts.pitchOwner.name).text)).toBeVisible();
+  await expectSignedInAs(page, accounts.pitchOwner.name);
   await expect(page.getByRole("heading", { name: "Sign In" })).toHaveCount(0);
 });
 
@@ -86,7 +83,7 @@ test("an account with a temporary password must choose its own before anything e
   await page.getByRole("button", { name: "Save password" }).click();
 
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  await expect(page.getByText(today("Lina Hamidi").text)).toBeVisible();
+  await expectSignedInAs(page, "Lina Hamidi");
 });
 
 test("signing out deletes the stored session", async ({ desktop }) => {
@@ -95,7 +92,7 @@ test("signing out deletes the stored session", async ({ desktop }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   expect(testSession.isStored()).toBe(true);
 
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  await signOut(page, accounts.pitchOwner.name);
 
   await expect(page.getByRole("heading", { name: "Sign In" })).toBeVisible();
   expect(testSession.isStored()).toBe(false);

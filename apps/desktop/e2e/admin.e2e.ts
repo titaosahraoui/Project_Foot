@@ -1,4 +1,4 @@
-import { accounts, expect, openPath, signIn, test } from "./fixtures";
+import { accounts, expect, expectSignedInAs, openPath, signIn, signOut, test } from "./fixtures";
 
 /** Admin layout, Pitch Owners list, password reset, and Create Pitch Owner (#127). */
 
@@ -7,16 +7,15 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
   await signIn(page, accounts.admin.email);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
 
-  // /admin redirects to /admin/pitch-owners inside the Admin Center layout.
+  // /admin redirects to /admin/pitch-owners inside the Admin layout.
   await openPath(page, "/admin");
   await expect(page.getByRole("heading", { level: 1, name: "Pitch Owners" })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/admin/pitch-owners");
 
-  await expect(page.getByText("Admin Center")).toBeVisible();
-  await expect(page.getByText(`Signed in as ${accounts.admin.name}`)).toContainText("ADMIN");
-  const adminTabs = page.getByRole("navigation", { name: "Admin sections" });
-  await expect(adminTabs.getByRole("link", { name: "PITCH OWNERS" })).toHaveAttribute("aria-current", "page");
-  await expect(adminTabs.getByRole("link", { name: "DISPUTES" })).toBeVisible();
+  await expectSignedInAs(page, accounts.admin.name);
+  const mainNav = page.getByRole("navigation", { name: "Main navigation" });
+  await expect(mainNav.getByRole("link", { name: "Pitch Owners" })).toHaveAttribute("aria-current", "page");
+  await expect(mainNav.getByRole("link", { name: "Disputes" })).toBeVisible();
 
   // Seeded Pitch Owner appears in the list.
   await expect(page.getByText(accounts.pitchOwner.email)).toBeVisible();
@@ -24,7 +23,7 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
   // Navigate to Create Pitch Owner and verify validation before creating.
   await page.getByRole("link", { name: "Create Pitch Owner" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Create Pitch Owner" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Pitch Owners › Create");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Pitch Owners" })).toBeVisible();
 
   await page.getByRole("button", { name: "Create Pitch Owner" }).click();
   await expect(page.getByRole("alert")).toHaveText("Enter a valid email address and a display name.");
@@ -74,8 +73,8 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
   await page.getByRole("button", { name: "Back to Pitch Owners" }).click();
   await expect(page.getByText(email)).toBeVisible();
 
-  // Sign out via the Admin Center header and sign in as the new Pitch Owner with the temporary password.
-  await page.getByRole("button", { name: "Sign Out" }).click();
+  // Sign out from the account menu and sign in as the new Pitch Owner with the temporary password.
+  await signOut(page, accounts.admin.name);
   await expect(page.getByRole("heading", { level: 1, name: "Sign In" })).toBeVisible();
 
   await signIn(page, email, resetPassword);

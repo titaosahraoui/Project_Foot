@@ -135,6 +135,22 @@ export async function signIn(page: Page, email: string, password = SEED_PASSWORD
   await page.getByRole("button", { name: "Sign In" }).click();
 }
 
+/** Opens the account menu at the foot of the sidebar. Its button's name holds the display name and the email. */
+export async function openAccountMenu(page: Page, name: string): Promise<void> {
+  await page.getByRole("button", { name }).click();
+}
+
+/** Signs out from the account menu. */
+export async function signOut(page: Page, name: string): Promise<void> {
+  await openAccountMenu(page, name);
+  await page.getByRole("menuitem", { name: "Sign out" }).click();
+}
+
+/** The account menu shows who is signed in. */
+export async function expectSignedInAs(page: Page, name: string): Promise<void> {
+  await expect(page.getByRole("button", { name })).toBeVisible();
+}
+
 /** Opens a path inside the app the way a reload would: the session is restored from Credential Manager. */
 export async function openPath(page: Page, path: string): Promise<void> {
   await page.goto(new URL(path, page.url()).href);

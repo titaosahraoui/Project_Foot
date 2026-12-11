@@ -22,7 +22,7 @@ export function PitchesView() {
 
   return (
     <OwnerShell busy={pitchesQuery.isLoading}>
-      <PageHeader title="My Pitches" shortTitle="Pitches" />
+      <PageHeader title="Pitches" />
       <div className="mx-auto w-full max-w-7xl space-y-8 p-4 md:p-8">
         <div className="flex flex-col gap-4 border-b border-border pb-4 sm:flex-row sm:items-end sm:justify-between">
           <p className="text-sm text-muted-foreground">Manage your Pitches, Game Options, Operating Hours and Booking settings.</p>

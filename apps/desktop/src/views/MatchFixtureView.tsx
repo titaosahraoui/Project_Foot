@@ -76,7 +76,7 @@ export function MatchFixtureView() {
   if (matchQuery.isLoading) {
     return (
       <OwnerShell busy mainClassName="flex flex-col">
-        <PageHeader title="Match Fixture" />
+        <PageHeader title="Match fixture" />
         <div className="flex flex-1 flex-col items-center justify-center gap-1 p-12 text-center">
           <h2 className="text-xl font-bold tracking-wide">LOADING MATCH FIXTURE…</h2>
           <p className="font-mono text-xs text-muted-foreground">Synchronizing tactical lineups and pitch booking details</p>
@@ -89,7 +89,7 @@ export function MatchFixtureView() {
     const forbidden = isForbiddenError(matchQuery.error);
     return (
       <OwnerShell mainClassName="flex flex-col">
-        <PageHeader title="Match Fixture" />
+        <PageHeader title="Match fixture" />
         <div className="flex flex-1 items-center justify-center p-6">
           <div role="alert" className="w-full max-w-lg space-y-4 rounded-2xl border border-destructive/30 bg-card p-8 text-center">
             <h2 className="text-2xl font-bold text-destructive">{forbidden ? "ACCESS RESTRICTED (403)" : "FIXTURE NOT FOUND"}</h2>
@@ -114,7 +114,7 @@ export function MatchFixtureView() {
 
   return (
     <OwnerShell>
-      <PageHeader title="Match Fixture" />
+      <PageHeader title="Match fixture" />
       <div className="flex items-center justify-between gap-4 border-b border-border px-6 py-3">
         <div className="flex items-center gap-4">
           <Link to="/" className="text-xs font-bold text-muted-foreground uppercase transition-colors hover:text-primary">

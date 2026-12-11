@@ -7,11 +7,13 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { NeedsActionStrip } from "@/components/today/NeedsActionStrip";
 import { TodayTimeline } from "@/components/today/TodayTimeline";
 import { api } from "@/lib/api";
-import { getTodayBoundaries } from "@/lib/formatTime";
+import { formatAlgiersLongDate, getTodayBoundaries } from "@/lib/formatTime";
 import { queryKeys } from "@/lib/queryKeys";
+import { useNow } from "@/lib/useNow";
 
 /** Today: what needs the Pitch Owner's action, then today's Bookings in Algiers time. */
 export function HomeView() {
+  const now = useNow();
   const queryClient = useQueryClient();
   const [selectedPitchId, setSelectedPitchId] = useState<string | null>(null);
   const [selected, setSelected] = useState<BookingDetailDto | null>(null);
@@ -44,7 +46,7 @@ export function HomeView() {
 
   return (
     <OwnerShell>
-      <PageHeader title="Today's Pitch Operations" shortTitle="Today" />
+      <PageHeader title="Today" context={formatAlgiersLongDate(now)} />
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
         {openError && (
           <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">

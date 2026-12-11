@@ -28,7 +28,14 @@
     "plugins": [
       "expo-secure-store",
       "expo-font",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 120,
+          "backgroundColor": "#0A0F0A"
+        }
+      ],
       "expo-status-bar"
     ],
     "extra": {

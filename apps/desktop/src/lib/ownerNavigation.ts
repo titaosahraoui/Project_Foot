@@ -4,10 +4,13 @@ import type { LinkProps } from "@tanstack/react-router";
 /** A path the router knows, so a renamed route breaks the typecheck rather than a link. */
 export type NavPath = NonNullable<LinkProps["to"]>;
 
+/** Which icon a navigation item shows; `AppSidebar` maps each key to a lucide icon. */
+export type NavIcon = "today" | "requests" | "schedule" | "pitches" | "pitch-owners" | "disputes";
+
 export interface NavItem {
   label: string;
   to: NavPath;
-  icon: string;
+  icon: NavIcon;
 }
 
 /** The Admin area is for Admins only (ADR 0002). The API's role checks are the real refusal. */
@@ -17,32 +20,38 @@ export function canAccessAdmin(roles?: readonly UserRole[]): boolean {
 
 export function getOwnerNavItems(): NavItem[] {
   return [
-    { label: "TODAY", to: "/", icon: "⚡" },
-    { label: "REQUESTS", to: "/requests", icon: "📋" },
-    { label: "SCHEDULE", to: "/schedule", icon: "📅" },
-    { label: "PITCHES", to: "/pitches", icon: "🏟️" },
+    { label: "Today", to: "/", icon: "today" },
+    { label: "Requests", to: "/requests", icon: "requests" },
+    { label: "Schedule", to: "/schedule", icon: "schedule" },
+    { label: "Pitches", to: "/pitches", icon: "pitches" },
   ];
 }
 
 export function getAdminNavItems(roles?: readonly UserRole[]): NavItem[] {
   if (!canAccessAdmin(roles)) return [];
   return [
-    { label: "PITCH OWNERS", to: "/admin/pitch-owners", icon: "👥" },
-    { label: "DISPUTES", to: "/admin/disputes", icon: "⚖️" },
+    { label: "Pitch Owners", to: "/admin/pitch-owners", icon: "pitch-owners" },
+    { label: "Disputes", to: "/admin/disputes", icon: "disputes" },
   ];
 }
 
-/** The bottom bar has room for one Admin item: it opens Pitch Owners and covers the whole Admin area. */
-export function getAdminBarItem(roles?: readonly UserRole[]): NavItem | null {
-  return canAccessAdmin(roles) ? { label: "ADMIN", to: "/admin/pitch-owners", icon: "🛡️" } : null;
+/** The Role the account menu names. Each account holds exactly one (ADR 0002). */
+export function roleLabel(roles?: readonly UserRole[]): "Admin" | "Pitch Owner" | null {
+  if (roles?.includes("ADMIN")) return "Admin";
+  if (roles?.includes("PITCH_OWNER")) return "Pitch Owner";
+  return null;
 }
 
-export function isAdminArea(currentPathname: string): boolean {
-  return currentPathname.startsWith("/admin");
+/** The account menu's avatar letters: the first letters of the first and last names, upper case. */
+export function accountInitials(displayName: string): string {
+  const words = displayName.trim().split(/\s+/).filter(Boolean);
+  const first = words[0]?.[0] ?? "";
+  const last = words.length > 1 ? (words[words.length - 1]?.[0] ?? "") : "";
+  return (first + last).toUpperCase();
 }
 
 /**
- * Whether a navigation item is the current page. Today matches only itself; DISPUTES also covers
+ * Whether a navigation item is the current page. Today matches only itself; Disputes also covers
  * match result disputes; everything else matches its own path and the pages under it.
  */
 export function isRouteActive(itemPath: string, currentPathname: string): boolean {
@@ -53,7 +62,7 @@ export function isRouteActive(itemPath: string, currentPathname: string): boolea
   return currentPathname.startsWith(itemPath);
 }
 
-/** The number on the REQUESTS item: Booking requests waiting for the Pitch Owner to confirm. */
+/** The number on the Requests item: Booking requests waiting for the Pitch Owner to confirm. */
 export function requestsBadgeCount(queue: ViewerActionQueueResponse | undefined): number {
   if (!queue) return 0;
   return (

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AdminBookingOutcomeDispute } from "@footconnect/shared";
 import { BookingOutcomeDisputeDetail } from "@/components/admin/disputes/BookingOutcomeDisputeDetail";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { DisputeQueueHeader } from "@/components/admin/disputes/DisputeQueueHeader";
 import { DisputeSplitLayout } from "@/components/admin/disputes/DisputeSplitLayout";
 import { DisputeStatusBadge } from "@/components/admin/disputes/DisputeStatusBadge";
@@ -38,11 +39,11 @@ export function AdminDisputesView() {
   const selectedDispute = queue.pickSelected(disputes);
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 p-4 md:p-8">
+    <>
+      <PageHeader title="Booking outcome dispute queue" context="Objective outcome review & reliability adjudication panel" />
+      <div className="mx-auto w-full max-w-7xl space-y-8 p-4 md:p-8">
       <DisputeQueueHeader
         activeTab="booking"
-        title="BOOKING OUTCOME DISPUTE QUEUE"
-        subtitle="Objective outcome review & reliability adjudication panel"
         aside={<DisputeStatusFilter value={queue.statusFilter} onChange={queue.selectFilter} />}
       />
 
@@ -170,6 +171,7 @@ export function AdminDisputesView() {
         }
         emptyDetailMessage="Select a dispute case from the left queue to review and adjudicate."
       />
-    </div>
+      </div>
+    </>
   );
 }
