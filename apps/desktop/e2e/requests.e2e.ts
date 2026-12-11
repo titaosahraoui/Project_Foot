@@ -16,6 +16,17 @@ test("a Pitch Owner confirms a pending Booking request", async ({ desktop }) => 
   const request = page.getByRole("listitem").filter({ hasText: "Hydra Arena" });
   await expect(request).toContainText("Casbah United");
   await expect(request).toContainText("Bab El Oued FC");
+
+  // A decline needs a reason, and saying so reaches a screen reader. Back out without declining.
+  await request.getByRole("button", { name: "Decline", exact: true }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("button", { name: "Decline request" }).click();
+  await expect(panel.getByRole("alert").filter({ hasText: "Tell the Organizer why you're declining." })).toBeVisible();
+  await expect(panel.getByLabel("Reason for the Organizer")).toBeFocused();
+  await panel.getByRole("button", { name: "Back" }).click();
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
+
   await request.getByRole("button", { name: "Confirm", exact: true }).click();
 
   await expect(page.getByText("Booking confirmed. Both Captains get a notification.")).toBeVisible();

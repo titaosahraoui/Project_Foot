@@ -90,6 +90,24 @@ describe("Booking presentation in the owner's words", () => {
     expect(bookingActions({ ...confirmed, viewerPermissions: undefined }, new Date("2026-12-10T17:40:00Z"))).toMatchObject({ cancel: false, markPayment: false });
   });
 
+  it("says less than a minute is left when the deadline falls mid-minute", () => {
+    const midMinute = "2026-12-10T17:59:37Z"; // 18:59:37 Algiers
+    expect(answerBy(midMinute, new Date("2026-12-10T17:59:00Z"))).toBe("Answer by 18:59, in less than a minute.");
+    expect(answerBy(midMinute, new Date("2026-12-10T17:58:30Z"))).toBe("Answer by 18:59, in 1 minute.");
+  });
+
+  it("calls a pending request expired once its deadline passes, before the API sweeps it", () => {
+    const pending = { status: "PENDING_OWNER_CONFIRMATION" as const, startAt: start, endAt: end, ownerResponseDeadline: deadline };
+    expect(bookingStatus(pending, new Date("2026-12-10T17:59:59Z"))).toEqual({ label: "Waiting for your answer", tone: "waiting" });
+    expect(bookingStatus(pending, new Date(deadline))).toEqual({ label: "Expired", tone: "closed" });
+  });
+
+  it("stops offering the outcome report once the API's 24-hour window closes", () => {
+    const played = { status: "CONFIRMED" as const, endAt: end, ownerResponseDeadline: deadline, outcomeReport: null, viewerPermissions: { ...allowed, canReportOutcome: true } };
+    expect(bookingActions(played, new Date("2026-12-11T21:00:00Z")).reportOutcome).toBe(true);
+    expect(bookingActions(played, new Date("2026-12-11T21:00:01Z")).reportOutcome).toBe(false);
+  });
+
   it("offers the outcome report only after the match ends, and only once", () => {
     const played = { status: "CONFIRMED" as const, endAt: end, ownerResponseDeadline: deadline, outcomeReport: null, viewerPermissions: { ...allowed, canReportOutcome: true } };
     expect(bookingActions(played, new Date("2026-12-10T20:30:00Z")).reportOutcome).toBe(false);

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { BookingDetailDto, BookingTeamOutcomeType, OfflinePaymentStatus } from "@footconnect/shared";
@@ -24,6 +24,11 @@ interface CommandSpec {
   conflict?: string;
   failure: string;
   invalidate: Invalidation;
+  /**
+   * Where a failure is shown: in the panel's error (`state`), or in a toast for a command started from a
+   * toast, such as Undo, whose panel may already be closed.
+   */
+  failureIn?: "state" | "toast";
 }
 
 /**
@@ -35,10 +40,14 @@ export function useBookingCommands() {
   const { keyFor, settle } = useCommandKeys();
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Read by a toast's Undo, which can fire after a re-render or once the panel is closed.
+  const running = useRef(false);
 
   async function run(spec: CommandSpec): Promise<boolean> {
+    const showFailure = (message: string) => (spec.failureIn === "toast" ? toast.error(message) : setError(message));
+    running.current = true;
     setIsProcessing(true);
-    setError(null);
+    if (spec.failureIn !== "toast") setError(null);
     try {
       await spec.call(spec.command ? keyFor(spec.command) : "");
       if (spec.command) settle(spec.command);
@@ -48,13 +57,14 @@ export function useBookingCommands() {
     } catch (err: unknown) {
       if (isStateConflict(err)) {
         if (spec.command) settle(spec.command);
-        setError(spec.conflict ?? STATE_CHANGED_MESSAGE);
+        showFailure(spec.conflict ?? STATE_CHANGED_MESSAGE);
         await invalidateOwnerBookingQueries(queryClient, spec.invalidate);
       } else {
-        setError(err instanceof Error ? err.message : spec.failure);
+        showFailure(err instanceof Error ? err.message : spec.failure);
       }
       return false;
     } finally {
+      running.current = false;
       setIsProcessing(false);
     }
   }
@@ -126,14 +136,26 @@ export function useBookingCommands() {
   };
 
   /** Records the payment; the toast's Undo puts back `previous`. */
-  function updatePayment(bookingId: string, next: OfflinePaymentStatus, previous: OfflinePaymentStatus): Promise<boolean> {
+  function updatePayment(
+    bookingId: string,
+    next: OfflinePaymentStatus,
+    previous: OfflinePaymentStatus,
+    failureIn: CommandSpec["failureIn"] = "state",
+  ): Promise<boolean> {
     return run({
       command: null,
       call: () => api.updateBookingPaymentStatus(bookingId, { paymentStatus: next }),
       success: `Marked as ${PAYMENT_LABELS[next].toLowerCase()}.`,
-      undo: () => void updatePayment(bookingId, previous, next),
+      undo: () => {
+        if (running.current) {
+          toast.error("Another change is still saving. Try Undo again in a moment.");
+          return;
+        }
+        void updatePayment(bookingId, previous, next, "toast");
+      },
       failure: "The payment could not be saved. Try again.",
       invalidate: { bookingId },
+      failureIn,
     });
   }
 }

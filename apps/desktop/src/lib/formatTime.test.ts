@@ -11,6 +11,7 @@ import {
   formatTimeRange,
   getWeekBoundaries,
   msUntilNextMinute,
+  msUntilNextTick,
   utcIsoToAlgiersLocal,
 } from "./formatTime";
 
@@ -133,5 +134,17 @@ describe("msUntilNextMinute", () => {
   it("waits until the next whole minute", () => {
     expect(msUntilNextMinute(new Date("2026-12-10T17:40:15.250Z"))).toBe(44_750);
     expect(msUntilNextMinute(new Date("2026-12-10T17:40:00.000Z"))).toBe(60_000);
+  });
+});
+
+describe("msUntilNextTick", () => {
+  const now = new Date("2026-12-10T17:40:15.250Z");
+  it("wakes at a mid-minute deadline before the next whole minute", () => {
+    expect(msUntilNextTick(now, "2026-12-10T17:40:37.000Z")).toBe(21_750);
+  });
+  it("waits for the next whole minute when the deadline is later or past", () => {
+    expect(msUntilNextTick(now, "2026-12-10T18:00:00.000Z")).toBe(44_750);
+    expect(msUntilNextTick(now, "2026-12-10T17:00:00.000Z")).toBe(44_750);
+    expect(msUntilNextTick(now, null)).toBe(44_750);
   });
 });

@@ -29,7 +29,6 @@ interface BookingSheetProps {
 /** One Booking in a panel at the right, with every command the Pitch Owner can send on it. */
 export function BookingSheet({ bookingId, initialBooking, open, onClose, initialDeclineOpen = false }: BookingSheetProps) {
   const commands = useBookingCommands();
-  const now = useNow();
   const [reasonFor, setReasonFor] = useState<"decline" | "cancel" | null>(initialDeclineOpen ? "decline" : null);
 
   const { data: detail } = useQuery<BookingDetailDto>({
@@ -38,6 +37,8 @@ export function BookingSheet({ bookingId, initialBooking, open, onClose, initial
     enabled: open && !!bookingId,
   });
   const booking = detail ?? (initialBooking as BookingDetailDto | undefined);
+  // Wake at the response deadline itself, so Confirm and Decline go the moment it passes.
+  const now = useNow(booking?.status === "PENDING_OWNER_CONFIRMATION" ? booking.ownerResponseDeadline : null);
 
   const { data: matchState } = useQuery<MatchResultViewerState>({
     queryKey: queryKeys.matchResultStatus(booking?.matchId),

@@ -1,5 +1,6 @@
 import {
   BOOKING_MESSAGE_MAX_LENGTH,
+  BOOKING_OUTCOME_REPORT_WINDOW_HOURS,
   type BookingDetailDto,
   type BookingDto,
   type BookingStatus,
@@ -45,12 +46,18 @@ const CLOSED_LABELS: Record<Exclude<BookingStatus, "PENDING_OWNER_CONFIRMATION" 
   EXPIRED: "Expired",
 };
 
-/** A Booking's state in the owner's words. A confirmed Booking reads as playing, then played, by the clock. */
+/**
+ * A Booking's state in the owner's words. A confirmed Booking reads as playing, then played, by the clock;
+ * a request past its response deadline reads as expired before the API's sweep marks it so.
+ */
 export function bookingStatus(
-  b: Pick<BookingDto, "status" | "startAt" | "endAt">,
+  b: Pick<BookingDto, "status" | "startAt" | "endAt"> & { ownerResponseDeadline?: string },
   now: Date,
 ): { label: string; tone: BookingTone } {
-  if (b.status === "PENDING_OWNER_CONFIRMATION") return { label: "Waiting for your answer", tone: "waiting" };
+  if (b.status === "PENDING_OWNER_CONFIRMATION") {
+    const lapsed = !!b.ownerResponseDeadline && now.getTime() >= new Date(b.ownerResponseDeadline).getTime();
+    return lapsed ? { label: CLOSED_LABELS.EXPIRED, tone: "closed" } : { label: "Waiting for your answer", tone: "waiting" };
+  }
   if (b.status === "CONFIRMED") {
     const t = now.getTime();
     if (t >= new Date(b.endAt).getTime()) return { label: "Played", tone: "played" };
@@ -98,8 +105,12 @@ export function bookingActions(
     decline: pending && !expired && !!can?.canDecline,
     cancel: confirmed && !!can?.canCancel,
     markPayment: confirmed && !!can?.canMarkPayment,
-    // The API refuses a report before the scheduled end; canReportOutcome does not check the time.
-    reportOutcome: !!can?.canReportOutcome && t >= new Date(b.endAt).getTime() && !b.outcomeReport,
+    // The API takes a report from the scheduled end until its window closes; canReportOutcome checks neither.
+    reportOutcome:
+      !!can?.canReportOutcome &&
+      t >= new Date(b.endAt).getTime() &&
+      t <= new Date(b.endAt).getTime() + BOOKING_OUTCOME_REPORT_WINDOW_HOURS * 3_600_000 &&
+      !b.outcomeReport,
     expired,
   };
 }
@@ -122,6 +133,7 @@ export function answerBy(deadlineIso: string, now: Date): string {
   const totalMinutes = Math.floor(diffMs / 60_000);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
+  if (totalMinutes === 0) return `Answer by ${time}, in less than a minute.`;
   const left = hours === 0 ? plural(minutes, "minute") : minutes === 0 ? plural(hours, "hour") : `${plural(hours, "hour")} ${plural(minutes, "minute")}`;
   return `Answer by ${time}, in ${left}.`;
 }
