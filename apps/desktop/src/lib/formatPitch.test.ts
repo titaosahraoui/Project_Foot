@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromPriceLabel, gameOptionLabel, getFormatBadge, getSurfaceLabel } from "./formatPitch";
+import { fromPriceLabel, gameOptionLabel, getFormatBadge, getSurfaceLabel, pitchLaneDetail } from "./formatPitch";
 
 describe("formatPitch", () => {
   it("shortens formats", () => {
@@ -25,5 +25,13 @@ describe("fromPriceLabel", () => {
   });
   it("says so when the Pitch has no active Game Option", () => {
     expect(fromPriceLabel(undefined)).toBe("No Game Options");
+  });
+});
+
+describe("pitchLaneDetail", () => {
+  it("lists a Pitch's Formats and its ground in a line", () => {
+    expect(pitchLaneDetail({ supportedFormats: ["FIVE_A_SIDE", "SEVEN_A_SIDE"], surface: "ARTIFICIAL_TURF" })).toBe("5v5, 7v7, artificial turf");
+    expect(pitchLaneDetail({ supportedFormats: [], surface: "INDOOR_PARQUET" })).toBe("indoor parquet");
+    expect(pitchLaneDetail({ supportedFormats: ["ELEVEN_A_SIDE"], surface: "NATURAL_GRASS" })).toBe("11v11, natural grass");
   });
 });

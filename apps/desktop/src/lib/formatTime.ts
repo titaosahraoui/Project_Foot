@@ -186,6 +186,13 @@ export function msUntilNextTick(now: Date, wakeAt?: Date | string | null): numbe
   return untilWake > 0 && untilWake < minute ? untilWake : minute;
 }
 
+/** Time left until the next Algiers midnight (fixed UTC+1, so 23:00 UTC): when "today" changes. */
+export function msUntilNextAlgiersDay(now: Date): number {
+  const day = 86_400_000;
+  const sinceMidnight = (now.getTime() + 3_600_000) % day;
+  return day - sinceMidnight;
+}
+
 export function msUntilNextMinute(now: Date): number {
   return 60_000 - (now.getTime() % 60_000);
 }

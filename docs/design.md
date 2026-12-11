@@ -253,7 +253,7 @@ The mobile app shares the dashboard's **Stadium-at-Night** visual language. Ever
 
 The dashboard is organised around the owner's day. There's no public sign-up, and the sign-in page explains how to get an account.
 
-1. **Today** (home): one timeline of today's Bookings across all the owner's Pitches. A "needs action" strip at the top lists pending requests with time left, outcomes to report and scores to submit.
+1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, outcomes and scores by deadline.
 2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability.
 3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, and pending and confirmed Bookings.
 4. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.

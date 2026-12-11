@@ -41,3 +41,16 @@ export function gameOptionLabel(format: string | null | undefined, durationMinut
   const badge = getFormatBadge(format);
   return durationMinutes ? `${badge}, ${durationMinutes} min` : badge;
 }
+
+const GROUND: Record<string, string> = {
+  NATURAL_GRASS: "natural grass",
+  ARTIFICIAL_TURF: "artificial turf",
+  INDOOR_PARQUET: "indoor parquet",
+  CONCRETE: "concrete",
+};
+
+/** A Pitch's Formats and ground in one line, for a board lane: "5v5, 7v7, artificial turf". */
+export function pitchLaneDetail(pitch: { supportedFormats?: readonly string[] | null; surface?: string | null }): string {
+  const ground = pitch.surface ? (GROUND[pitch.surface] ?? pitch.surface.replace(/_/g, " ").toLowerCase()) : null;
+  return [...(pitch.supportedFormats ?? []).map((f) => getFormatBadge(f)), ground].filter(Boolean).join(", ");
+}

@@ -1,36 +1,51 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 import type { BookingDetailDto } from "@footconnect/shared";
 import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
-import { NeedsActionStrip } from "@/components/today/NeedsActionStrip";
-import { TodayTimeline } from "@/components/today/TodayTimeline";
+import { NeedsActionPanel } from "@/components/today/NeedsActionPanel";
+import { PitchBoard } from "@/components/today/PitchBoard";
+import { TodayNumbers } from "@/components/today/TodayNumbers";
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { formatAlgiersLongDate, getTodayBoundaries } from "@/lib/formatTime";
+import { formatAlgiersLongDate } from "@/lib/formatTime";
+import { summarizeNeedsAction } from "@/lib/needsAction";
 import { queryKeys } from "@/lib/queryKeys";
-import { useNow } from "@/lib/useNow";
+import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
-/** Today: what needs the Pitch Owner's action, then today's Bookings in Algiers time. */
+/**
+ * Today: the day's numbers, the Pitch board and what needs the Pitch Owner.
+ * The page changes with the day only; the parts that show the time each follow the minute themselves.
+ */
 export function HomeView() {
-  const now = useNow();
+  const today = useAlgiersDay();
   const queryClient = useQueryClient();
-  const [selectedPitchId, setSelectedPitchId] = useState<string | null>(null);
   const [selected, setSelected] = useState<BookingDetailDto | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
-  const today = getTodayBoundaries();
 
-  const { data: pitches } = useQuery({
-    queryKey: queryKeys.myPitches(),
-    queryFn: () => api.getMyPitches(),
+  const pitchesQuery = useQuery({ queryKey: queryKeys.myPitches(), queryFn: () => api.getMyPitches() });
+  const pitches = pitchesQuery.data ?? [];
+
+  // Each Pitch's Operating Hours, for its lane.
+  const pitchDetails = useQueries({
+    queries: pitches.map((pitch) => ({ queryKey: queryKeys.pitch(pitch.id), queryFn: () => api.getPitch(pitch.id) })),
   });
 
-  const { data: actionQueue, isLoading: actionQueueLoading } = useQuery({
-    queryKey: queryKeys.viewerActionQueue(),
-    queryFn: () => api.getViewerActionQueue(),
+  const bookingsQuery = useQuery({
+    queryKey: queryKeys.ownerTodayBookings(null, today.from, today.to),
+    queryFn: () => api.getOwnerBookings({ page: 1, pageSize: 100, from: today.from, to: today.to }),
   });
+  const bookings = (bookingsQuery.data?.items ?? []) as BookingDetailDto[];
 
-  // "Report Outcome →" only has the Booking id: load the Booking (into the modal's cache) first.
+  const actionQueue = useQuery({ queryKey: queryKeys.viewerActionQueue(), queryFn: () => api.getViewerActionQueue() });
+  const needs = actionQueue.data ? summarizeNeedsAction(actionQueue.data) : null;
+
+  // Requests and outcomes carry only the Booking id: load the Booking (into the panel's cache) first.
   async function openBookingById(bookingId: string) {
     setOpenError(null);
     try {
@@ -44,29 +59,112 @@ export function HomeView() {
     }
   }
 
+  const detailsLoading = pitchDetails.some((q) => q.isLoading);
+  const detailsError = pitchDetails.some((q) => q.isError);
+  // A Pitch whose details failed keeps its lane, unshaded, with the error above the board.
+  const rules = pitches.map((_, i) => pitchDetails[i]?.data?.availabilityRules ?? null);
+
   return (
     <OwnerShell>
-      <PageHeader title="Today" context={formatAlgiersLongDate(now)} />
-      <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
-        {openError && (
-          <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
-            {openError}
-          </div>
+      <PageHeader title="Today" context={formatAlgiersLongDate(new Date(`${today.dateStr}T12:00:00+01:00`))} />
+      <div className="flex w-full flex-col gap-6 p-4 md:p-6">
+        {openError && <AreaError message={openError} actionLabel="Dismiss" onAction={() => setOpenError(null)} />}
+
+        {pitchesQuery.isLoading ? (
+          <TodaySkeleton />
+        ) : pitchesQuery.isError ? (
+          <AreaError message="Your Pitches could not be loaded." onAction={() => void pitchesQuery.refetch()} />
+        ) : pitches.length === 0 ? (
+          <Empty className="border border-border">
+            <EmptyHeader>
+              <EmptyTitle>Create your first Pitch</EmptyTitle>
+              <EmptyDescription>Players book Pitches you create here.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>
+              <Link to="/pitches/new" className={buttonVariants()}>
+                New Pitch
+              </Link>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <>
+            {/* The numbers and the board share one Bookings request, so they share its one error. */}
+            {bookingsQuery.isError ? (
+              <AreaError message="Today's Bookings could not be loaded." onAction={() => void bookingsQuery.refetch()} />
+            ) : bookingsQuery.isLoading ? (
+              <NumbersSkeleton />
+            ) : (
+              <TodayNumbers bookings={bookings} dateStr={today.dateStr} needs={needs} needsFailed={actionQueue.isError} />
+            )}
+
+            <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+              {bookingsQuery.isError ? (
+                <div aria-hidden />
+              ) : bookingsQuery.isLoading || detailsLoading ? (
+                <Skeleton className="h-[480px] rounded-xl" />
+              ) : (
+                <div className="flex min-w-0 flex-col gap-3">
+                  {detailsError && (
+                    <AreaError
+                      message="Some Operating Hours could not be loaded. Those Pitches are shown open all day."
+                      onAction={() => void Promise.all(pitchDetails.filter((q) => q.isError).map((q) => q.refetch()))}
+                    />
+                  )}
+                  <PitchBoard dateStr={today.dateStr} pitches={pitches} rules={rules} bookings={bookings} onOpen={setSelected} />
+                </div>
+              )}
+
+              {actionQueue.isError ? (
+                <AreaError message="What needs your action could not be loaded." onAction={() => void actionQueue.refetch()} />
+              ) : !needs ? (
+                <Skeleton className="h-64 rounded-xl" />
+              ) : (
+                <NeedsActionPanel needs={needs} onOpenBooking={(id) => void openBookingById(id)} />
+              )}
+            </div>
+          </>
         )}
-        <NeedsActionStrip actionQueue={actionQueue} isLoading={actionQueueLoading} onReportOutcome={(id) => void openBookingById(id)} />
-        <TodayTimeline
-          today={today}
-          pitches={pitches ?? []}
-          selectedPitchId={selectedPitchId}
-          onSelectPitch={setSelectedPitchId}
-          onOpenBooking={setSelected}
-          hasPendingActions={(actionQueue?.items.length ?? 0) > 0}
-        />
       </div>
 
       {selected && (
         <BookingSheet key={selected.id} bookingId={selected.id} initialBooking={selected} open onClose={() => setSelected(null)} />
       )}
     </OwnerShell>
+  );
+}
+
+/** An area that failed to load, with Retry (or Dismiss). */
+function AreaError({ message, onAction, actionLabel = "Retry" }: { message: string; onAction: () => void; actionLabel?: string }) {
+  return (
+    <Alert variant="destructive">
+      <AlertDescription>{message}</AlertDescription>
+      <AlertAction>
+        <Button type="button" size="sm" variant="outline" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      </AlertAction>
+    </Alert>
+  );
+}
+
+function NumbersSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-hidden>
+      {Array.from({ length: 4 }, (_, i) => (
+        <Skeleton key={i} className="h-28 rounded-xl" />
+      ))}
+    </div>
+  );
+}
+
+function TodaySkeleton() {
+  return (
+    <div className="flex flex-col gap-6" aria-busy>
+      <NumbersSkeleton />
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]" aria-hidden>
+        <Skeleton className="h-[480px] rounded-xl" />
+        <Skeleton className="h-64 rounded-xl" />
+      </div>
+    </div>
   );
 }
