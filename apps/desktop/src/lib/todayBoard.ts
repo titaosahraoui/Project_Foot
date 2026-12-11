@@ -26,6 +26,8 @@ export interface BoardLane {
   pitchId: string;
   /** Today's Operating Hours, sorted. Empty when the Pitch has none today: the whole lane is shaded. */
   open: { startMinute: number; endMinute: number }[];
+  /** The Operating Hours could not be loaded: the lane is left unshaded rather than shown closed. */
+  hoursUnknown: boolean;
   blocks: BoardBlock[];
 }
 
@@ -38,6 +40,11 @@ export interface TodayBoard {
 
 const DAY_MINUTES = 1440;
 const BLOCKING = new Set<BookingDto["status"]>(["PENDING_OWNER_CONFIRMATION", "CONFIRMED"]);
+
+/** The Bookings the board draws, and so the ones its list view shows: waiting or confirmed. */
+export function boardBookings<T extends Pick<BookingDto, "status">>(bookings: readonly T[]): T[] {
+  return bookings.filter((b) => BLOCKING.has(b.status));
+}
 
 /** Minutes since Algiers midnight (fixed UTC+1) at the start of `dateStr`; below 0 or past 1440 on other days. */
 export function algiersMinuteOfDay(iso: string, dateStr: string): number {
@@ -54,7 +61,8 @@ export function buildTodayBoard(input: {
   now: Date;
   pitches: readonly {
     id: string;
-    rules: readonly Pick<PitchAvailabilityRule, "dayOfWeek" | "startMinute" | "endMinute" | "isActive">[];
+    /** Null when the Pitch's Operating Hours could not be loaded. */
+    rules: readonly Pick<PitchAvailabilityRule, "dayOfWeek" | "startMinute" | "endMinute" | "isActive">[] | null;
   }[];
   bookings: readonly Pick<BookingDto, "id" | "pitchId" | "status" | "startAt" | "endAt">[];
 }): TodayBoard {
@@ -62,7 +70,8 @@ export function buildTodayBoard(input: {
 
   const raw = input.pitches.map((pitch) => ({
     pitchId: pitch.id,
-    open: pitch.rules
+    hoursUnknown: pitch.rules === null,
+    open: (pitch.rules ?? [])
       .filter((r) => r.isActive && r.dayOfWeek === weekday)
       .map((r) => ({ startMinute: r.startMinute, endMinute: r.endMinute }))
       .sort((a, b) => a.startMinute - b.startMinute),
@@ -84,7 +93,9 @@ export function buildTodayBoard(input: {
 
   const lanes: BoardLane[] = raw.map((lane) => ({
     pitchId: lane.pitchId,
-    open: lane.open,
+    // Unknown hours are drawn as open all day, so nothing is shown closed that may not be.
+    open: lane.hoursUnknown ? [{ ...window }] : lane.open,
+    hoursUnknown: lane.hoursUnknown,
     blocks: lane.blocks.map((b) => ({
       bookingId: b.bookingId,
       startMinute: Math.max(b.startMinute, window.startMinute),

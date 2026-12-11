@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  msUntilNextAlgiersDay,
   ALGIERS_TIMEZONE,
   formatAlgiersDate,
   formatAlgiersDateTime,
@@ -146,5 +147,13 @@ describe("msUntilNextTick", () => {
     expect(msUntilNextTick(now, "2026-12-10T18:00:00.000Z")).toBe(44_750);
     expect(msUntilNextTick(now, "2026-12-10T17:00:00.000Z")).toBe(44_750);
     expect(msUntilNextTick(now, null)).toBe(44_750);
+  });
+});
+
+describe("msUntilNextAlgiersDay", () => {
+  it("counts to the next Algiers midnight, which is 23:00 UTC", () => {
+    expect(msUntilNextAlgiersDay(new Date("2026-12-10T22:59:00Z"))).toBe(60_000);
+    expect(msUntilNextAlgiersDay(new Date("2026-12-10T23:00:00Z"))).toBe(24 * 3_600_000);
+    expect(msUntilNextAlgiersDay(new Date("2026-12-10T12:00:00Z"))).toBe(11 * 3_600_000);
   });
 });

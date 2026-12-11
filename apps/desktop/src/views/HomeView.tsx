@@ -13,20 +13,20 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { formatAlgiersLongDate, getTodayBoundaries } from "@/lib/formatTime";
+import { formatAlgiersLongDate } from "@/lib/formatTime";
 import { summarizeNeedsAction } from "@/lib/needsAction";
 import { queryKeys } from "@/lib/queryKeys";
-import { buildTodayBoard } from "@/lib/todayBoard";
-import { summarizeToday } from "@/lib/todaySummary";
-import { useNow } from "@/lib/useNow";
+import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
-/** Today: the day's numbers, the Pitch board and what needs the Pitch Owner. */
+/**
+ * Today: the day's numbers, the Pitch board and what needs the Pitch Owner.
+ * The page changes with the day only; the parts that show the time each follow the minute themselves.
+ */
 export function HomeView() {
-  const now = useNow();
+  const today = useAlgiersDay();
   const queryClient = useQueryClient();
   const [selected, setSelected] = useState<BookingDetailDto | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
-  const today = getTodayBoundaries(now);
 
   const pitchesQuery = useQuery({ queryKey: queryKeys.myPitches(), queryFn: () => api.getMyPitches() });
   const pitches = pitchesQuery.data ?? [];
@@ -43,7 +43,7 @@ export function HomeView() {
   const bookings = (bookingsQuery.data?.items ?? []) as BookingDetailDto[];
 
   const actionQueue = useQuery({ queryKey: queryKeys.viewerActionQueue(), queryFn: () => api.getViewerActionQueue() });
-  const needs = summarizeNeedsAction(actionQueue.data);
+  const needs = actionQueue.data ? summarizeNeedsAction(actionQueue.data) : null;
 
   // Requests and outcomes carry only the Booking id: load the Booking (into the panel's cache) first.
   async function openBookingById(bookingId: string) {
@@ -61,16 +61,12 @@ export function HomeView() {
 
   const detailsLoading = pitchDetails.some((q) => q.isLoading);
   const detailsError = pitchDetails.some((q) => q.isError);
-  const board = buildTodayBoard({
-    dateStr: today.dateStr,
-    now,
-    pitches: pitches.map((pitch, i) => ({ id: pitch.id, rules: pitchDetails[i]?.data?.availabilityRules ?? [] })),
-    bookings,
-  });
+  // A Pitch whose details failed keeps its lane, unshaded, with the error above the board.
+  const rules = pitches.map((_, i) => pitchDetails[i]?.data?.availabilityRules ?? null);
 
   return (
     <OwnerShell>
-      <PageHeader title="Today" context={formatAlgiersLongDate(now)} />
+      <PageHeader title="Today" context={formatAlgiersLongDate(new Date(`${today.dateStr}T12:00:00+01:00`))} />
       <div className="flex w-full flex-col gap-6 p-4 md:p-6">
         {openError && <AreaError message={openError} actionLabel="Dismiss" onAction={() => setOpenError(null)} />}
 
@@ -92,37 +88,38 @@ export function HomeView() {
           </Empty>
         ) : (
           <>
-            {bookingsQuery.isError || actionQueue.isError ? (
-              <AreaError
-                message="Today's numbers could not be loaded."
-                onAction={() => void Promise.all([bookingsQuery.refetch(), actionQueue.refetch()])}
-              />
-            ) : bookingsQuery.isLoading || actionQueue.isLoading ? (
+            {/* The numbers and the board share one Bookings request, so they share its one error. */}
+            {bookingsQuery.isError ? (
+              <AreaError message="Today's Bookings could not be loaded." onAction={() => void bookingsQuery.refetch()} />
+            ) : bookingsQuery.isLoading ? (
               <NumbersSkeleton />
             ) : (
-              <TodayNumbers summary={summarizeToday(bookings, now)} needs={needs} now={now} />
+              <TodayNumbers bookings={bookings} dateStr={today.dateStr} needs={needs} needsFailed={actionQueue.isError} />
             )}
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
               {bookingsQuery.isError ? (
-                <AreaError message="Today's Bookings could not be loaded." onAction={() => void bookingsQuery.refetch()} />
-              ) : detailsError ? (
-                <AreaError
-                  message="Operating Hours could not be loaded."
-                  onAction={() => void Promise.all(pitchDetails.filter((q) => q.isError).map((q) => q.refetch()))}
-                />
+                <div aria-hidden />
               ) : bookingsQuery.isLoading || detailsLoading ? (
                 <Skeleton className="h-[480px] rounded-xl" />
               ) : (
-                <PitchBoard board={board} pitches={pitches} bookings={bookings} now={now} onOpen={setSelected} />
+                <div className="flex min-w-0 flex-col gap-3">
+                  {detailsError && (
+                    <AreaError
+                      message="Some Operating Hours could not be loaded. Those Pitches are shown open all day."
+                      onAction={() => void Promise.all(pitchDetails.filter((q) => q.isError).map((q) => q.refetch()))}
+                    />
+                  )}
+                  <PitchBoard dateStr={today.dateStr} pitches={pitches} rules={rules} bookings={bookings} onOpen={setSelected} />
+                </div>
               )}
 
               {actionQueue.isError ? (
                 <AreaError message="What needs your action could not be loaded." onAction={() => void actionQueue.refetch()} />
-              ) : actionQueue.isLoading ? (
+              ) : !needs ? (
                 <Skeleton className="h-64 rounded-xl" />
               ) : (
-                <NeedsActionPanel needs={needs} now={now} onOpenBooking={(id) => void openBookingById(id)} />
+                <NeedsActionPanel needs={needs} onOpenBooking={(id) => void openBookingById(id)} />
               )}
             </div>
           </>

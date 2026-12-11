@@ -22,7 +22,7 @@ const day = [
 
 describe("summarizeToday", () => {
   it("counts the day's Blocking Bookings and the money due at the venue", () => {
-    expect(summarizeToday(day, now)).toEqual({
+    expect(summarizeToday(day, "2026-12-10", now)).toEqual({
       bookings: 7,
       confirmed: 5,
       waiting: 2,
@@ -34,19 +34,28 @@ describe("summarizeToday", () => {
 
   it("leaves a waived Booking out of the money expected", () => {
     const waived = b("w1", "CONFIRMED", "2026-12-10T21:00:00Z", 4000, "WAIVED", casbah);
-    expect(summarizeToday([...day, waived], now)).toMatchObject({ confirmed: 6, expectedMinor: 3_650_000 });
+    expect(summarizeToday([...day, waived], "2026-12-10", now)).toMatchObject({ confirmed: 6, expectedMinor: 3_650_000 });
   });
 
   it("has no next kick-off once every confirmed Booking has started", () => {
-    expect(summarizeToday(day, new Date("2026-12-10T20:30:00Z")).nextKickoff).toBeNull();
+    expect(summarizeToday(day, "2026-12-10", new Date("2026-12-10T20:30:00Z")).nextKickoff).toBeNull();
   });
 
   it("names the next kick-off's Pitch even when the Booking carries none", () => {
     const noPitch = { ...b("n1", "CONFIRMED", "2026-12-10T18:10:00Z", 5000, "UNPAID", hydra), pitch: undefined } as TodayBooking;
-    expect(summarizeToday([noPitch], now).nextKickoff).toEqual({ startAt: "2026-12-10T18:10:00Z", pitchName: "a Pitch" });
+    expect(summarizeToday([noPitch], "2026-12-10", now).nextKickoff).toEqual({ startAt: "2026-12-10T18:10:00Z", pitchName: "a Pitch" });
   });
 
   it("is all zeros on a day with no Bookings", () => {
-    expect(summarizeToday([], now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
+    expect(summarizeToday([], "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
+  });
+});
+
+describe("summarizeToday, the day's edges", () => {
+  it("leaves out a Booking that started yesterday and runs past midnight", () => {
+    // 23:00 on the 9th to 00:30 on the 10th, Algiers: the API returns it for the 10th because it overlaps.
+    const late = b("late", "CONFIRMED", "2026-12-09T22:00:00Z", 5_000, "PAID_AT_VENUE", hydra);
+    expect(summarizeToday([late], "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
+    expect(summarizeToday([late], "2026-12-09", new Date("2026-12-09T12:00:00Z"))).toMatchObject({ bookings: 1, paidMinor: 500_000 });
   });
 });

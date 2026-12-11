@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { BookingDetailDto, Pitch } from "@footconnect/shared";
+import type { BookingDetailDto, Pitch, PitchAvailabilityRule } from "@footconnect/shared";
 import { BOOKING_TONES } from "@/components/bookings/BookingSheetHeader";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { BookingTone } from "@/lib/bookingPresentation";
 import { pitchLaneDetail } from "@/lib/formatPitch";
-import { BOARD_PX_PER_HOUR, boardOffset, type BoardWindow, type TodayBoard } from "@/lib/todayBoard";
+import { BOARD_PX_PER_HOUR, boardBookings, boardOffset, buildTodayBoard, type BoardWindow } from "@/lib/todayBoard";
+import { useNow } from "@/lib/useNow";
 import { BoardBlockButton } from "./BoardBlockButton";
 import { TodayList } from "./TodayList";
 
@@ -36,15 +37,19 @@ function closedSpans(open: readonly { startMinute: number; endMinute: number }[]
 const HATCH = "bg-[repeating-linear-gradient(135deg,var(--color-muted)_0_6px,transparent_6px_12px)]";
 
 interface PitchBoardProps {
-  board: TodayBoard;
+  dateStr: string;
   pitches: readonly Pick<Pitch, "id" | "name" | "supportedFormats" | "surface">[];
+  /** Each Pitch's Operating Hours, in `pitches` order; null for a Pitch whose hours failed to load. */
+  rules: readonly (readonly PitchAvailabilityRule[] | null)[];
   bookings: readonly BookingDetailDto[];
-  now: Date;
   onOpen: (booking: BookingDetailDto) => void;
 }
 
 /** Today's Bookings on one lane per Pitch over its Operating Hours, with a list view. */
-export function PitchBoard({ board, pitches, bookings, now, onOpen }: PitchBoardProps) {
+export function PitchBoard({ dateStr, pitches, rules, bookings, onOpen }: PitchBoardProps) {
+  const now = useNow();
+  const board = buildTodayBoard({ dateStr, now, pitches: pitches.map((p, i) => ({ id: p.id, rules: rules[i] ?? null })), bookings });
+  const listed = boardBookings(bookings);
   const [view, setView] = useState<"board" | "list">("board");
   const scroller = useRef<HTMLDivElement>(null);
   const { window } = board;
@@ -105,7 +110,7 @@ export function PitchBoard({ board, pitches, bookings, now, onOpen }: PitchBoard
       {!blocking && <p className="text-sm text-muted-foreground">No Bookings today</p>}
 
       {view === "list" ? (
-        blocking && <TodayList bookings={bookings} now={now} onOpen={onOpen} />
+        blocking && <TodayList bookings={listed} now={now} onOpen={onOpen} />
       ) : (
         <div ref={scroller} className="max-h-[480px] overflow-auto rounded-lg border border-border">
           <div className="relative flex min-w-max w-full">
@@ -124,13 +129,13 @@ export function PitchBoard({ board, pitches, bookings, now, onOpen }: PitchBoard
             {board.lanes.map((lane) => {
               const pitch = pitches.find((p) => p.id === lane.pitchId);
               const closedToday = lane.open.length === 0;
-              const hoursText = closedToday ? "Closed today" : lane.open.map((s) => `Open ${hhmm(s.startMinute)} to ${hhmm(s.endMinute)}`).join(", ");
+              const hoursText = lane.hoursUnknown ? "Operating Hours not loaded" : closedToday ? "Closed today" : lane.open.map((s) => `Open ${hhmm(s.startMinute)} to ${hhmm(s.endMinute)}`).join(", ");
               return (
                 <div key={lane.pitchId} className="min-w-44 flex-1 border-r border-border last:border-r-0">
                   <div className="sticky top-0 z-10 flex h-14 flex-col justify-center border-b border-border bg-card px-2">
                     <span className="truncate text-sm font-medium text-foreground">{pitch?.name ?? "Pitch"}</span>
                     <span className="truncate text-xs text-muted-foreground">{pitch ? pitchLaneDetail(pitch) : ""}</span>
-                    <span className="sr-only">{hoursText}</span>
+                    {lane.hoursUnknown ? <span className="truncate text-xs text-warning">{hoursText}</span> : <span className="sr-only">{hoursText}</span>}
                   </div>
                   <div className="relative" style={{ height }}>
                     {hours.slice(1, -1).map((minute) => (

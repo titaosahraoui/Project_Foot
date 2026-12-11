@@ -1,4 +1,5 @@
 import type { BookingDetailDto } from "@footconnect/shared";
+import { algiersMinuteOfDay } from "./todayBoard";
 
 /** What Today's numbers need from one of the day's Bookings. */
 export type TodayBooking = Pick<BookingDetailDto, "id" | "status" | "startAt" | "priceAmountMinor" | "paymentStatus" | "pitch">;
@@ -17,10 +18,14 @@ export interface TodaySummary {
   paidMinor: number;
 }
 
-/** Summarises the Bookings that start today in Algiers; the caller picks the day. */
-export function summarizeToday(bookings: readonly TodayBooking[], now: Date): TodaySummary {
-  const confirmed = bookings.filter((b) => b.status === "CONFIRMED");
-  const waiting = bookings.filter((b) => b.status === "PENDING_OWNER_CONFIRMATION");
+/**
+ * Summarises the Bookings that start on `dateStr` in Algiers. The API returns every Booking that overlaps
+ * the day, so one from last night that runs past midnight is left out: it belongs to yesterday's numbers.
+ */
+export function summarizeToday(bookings: readonly TodayBooking[], dateStr: string, now: Date): TodaySummary {
+  const today = bookings.filter((b) => algiersMinuteOfDay(b.startAt, dateStr) >= 0);
+  const confirmed = today.filter((b) => b.status === "CONFIRMED");
+  const waiting = today.filter((b) => b.status === "PENDING_OWNER_CONFIRMATION");
 
   const next = confirmed
     .filter((b) => new Date(b.startAt).getTime() > now.getTime())

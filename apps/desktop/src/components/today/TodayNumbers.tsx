@@ -2,13 +2,16 @@ import type { ReactNode } from "react";
 import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersTime } from "@/lib/formatTime";
 import { dueLabel, type NeedsActionSummary } from "@/lib/needsAction";
-import type { TodaySummary } from "@/lib/todaySummary";
+import { summarizeToday, type TodayBooking } from "@/lib/todaySummary";
+import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
 interface TodayNumbersProps {
-  summary: TodaySummary;
-  needs: NeedsActionSummary;
-  now: Date;
+  bookings: readonly TodayBooking[];
+  dateStr: string;
+  /** Null while the action queue loads or when it failed: its tile says so, the others still show. */
+  needs: NeedsActionSummary | null;
+  needsFailed: boolean;
 }
 
 function Tile({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
@@ -22,9 +25,11 @@ function Tile({ label, value, children }: { label: string; value: ReactNode; chi
 }
 
 /** The day at a glance: Bookings, the next kick-off, money taken at the venue and what needs the owner. */
-export function TodayNumbers({ summary, needs, now }: TodayNumbersProps) {
+export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNumbersProps) {
+  const now = useNow();
+  const summary = summarizeToday(bookings, dateStr, now);
   const paidPercent = summary.expectedMinor > 0 ? Math.round((summary.paidMinor / summary.expectedMinor) * 100) : 0;
-  const first = needs.items.find((item) => item.deadline);
+  const first = needs?.items.find((item) => item.deadline);
   const firstDue = first?.deadline ? dueLabel(first.deadline, now) : null;
 
   return (
@@ -56,9 +61,15 @@ export function TodayNumbers({ summary, needs, now }: TodayNumbersProps) {
         <span className="text-xs text-muted-foreground tabular-nums">of {formatDzd(summary.expectedMinor)} expected</span>
       </Tile>
 
-      <Tile label="Needs your action" value={needs.total}>
+      <Tile label="Needs your action" value={needs ? needs.total : needsFailed ? "Unavailable" : "Loading"}>
         <span className={cn("text-xs", firstDue?.urgent ? "text-destructive" : "text-muted-foreground")}>
-          {firstDue ? `First: ${firstDue.text.charAt(0).toLowerCase()}${firstDue.text.slice(1)}` : "Nothing due"}
+          {!needs
+            ? needsFailed
+              ? "See the panel to retry"
+              : "Checking what is due"
+            : firstDue
+              ? `First: ${firstDue.text.charAt(0).toLowerCase()}${firstDue.text.slice(1)}`
+              : "Nothing due"}
         </span>
       </Tile>
     </section>

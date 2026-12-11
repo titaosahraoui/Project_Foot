@@ -1,17 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { actionCopy, dueLabel, type NeedsActionSummary, type OwnerActionItem } from "@/lib/needsAction";
+import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
 interface NeedsActionPanelProps {
   needs: NeedsActionSummary;
-  now: Date;
   /** Opens the Booking panel on a request or an outcome to report. */
   onOpenBooking: (bookingId: string) => void;
 }
 
 /** Requests to answer, outcomes to report and scores to submit, by deadline. */
-export function NeedsActionPanel({ needs, now, onOpenBooking }: NeedsActionPanelProps) {
+export function NeedsActionPanel({ needs, onOpenBooking }: NeedsActionPanelProps) {
+  const now = useNow();
   return (
     <section aria-labelledby="needs-action-heading" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <h2 id="needs-action-heading" className="text-base font-semibold text-foreground">

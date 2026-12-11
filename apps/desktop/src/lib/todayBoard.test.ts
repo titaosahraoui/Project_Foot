@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingStatus } from "@footconnect/shared";
-import { algiersMinuteOfDay, boardOffset, buildTodayBoard, DEFAULT_BOARD_WINDOW } from "./todayBoard";
+import { algiersMinuteOfDay, boardBookings, boardOffset, buildTodayBoard, DEFAULT_BOARD_WINDOW } from "./todayBoard";
 
 // 2026-12-10 is a Thursday, dayOfWeek 4.
 const dateStr = "2026-12-10";
@@ -23,6 +23,7 @@ describe("buildTodayBoard", () => {
     expect(board.lanes[0]).toEqual({
       pitchId: "hydra",
       open: [{ startMinute: 540, endMinute: 1380 }],
+      hoursUnknown: false,
       blocks: [{ bookingId: "b2", startMinute: 1140, endMinute: 1230, clippedStart: false, clippedEnd: false }],
     });
     expect(board.lanes[1]?.open).toEqual([{ startMinute: 1080, endMinute: 1380 }]);
@@ -101,5 +102,29 @@ describe("algiersMinuteOfDay", () => {
     expect(algiersMinuteOfDay("2026-12-10T17:40:00Z", dateStr)).toBe(1120);
     expect(algiersMinuteOfDay("2026-12-10T23:30:00Z", dateStr)).toBe(1470);
     expect(algiersMinuteOfDay("2026-12-09T22:30:00Z", dateStr)).toBe(-30);
+  });
+});
+
+describe("the board's Bookings", () => {
+  it("lists only the Bookings the board draws: waiting or confirmed", () => {
+    const day = [
+      booking("c", "p1", "CONFIRMED", "2026-12-10T18:00:00Z", "2026-12-10T19:00:00Z"),
+      booking("w", "p1", "PENDING_OWNER_CONFIRMATION", "2026-12-10T19:00:00Z", "2026-12-10T20:00:00Z"),
+      booking("x", "p1", "CANCELLED_BY_TEAM", "2026-12-10T20:00:00Z", "2026-12-10T21:00:00Z"),
+      booking("d", "p1", "DECLINED", "2026-12-10T21:00:00Z", "2026-12-10T22:00:00Z"),
+    ];
+    expect(boardBookings(day).map((b) => b.id)).toEqual(["c", "w"]);
+  });
+
+  it("leaves a lane unshaded when its Operating Hours could not be loaded, and still shows its Bookings", () => {
+    const board = buildTodayBoard({
+      dateStr,
+      now,
+      pitches: [{ id: "p1", rules: null }],
+      bookings: [booking("c", "p1", "CONFIRMED", "2026-12-10T18:00:00Z", "2026-12-10T19:00:00Z")],
+    });
+    expect(board.lanes[0]?.hoursUnknown).toBe(true);
+    expect(board.lanes[0]?.open).toEqual([{ startMinute: board.window.startMinute, endMinute: board.window.endMinute }]);
+    expect(board.lanes[0]?.blocks).toHaveLength(1);
   });
 });

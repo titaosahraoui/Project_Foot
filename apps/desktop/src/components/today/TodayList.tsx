@@ -28,16 +28,16 @@ export function TodayList({ bookings, now, onOpen }: TodayListProps) {
       <TableBody>
         {rows.map((booking) => (
           <TableRow key={booking.id}>
-            <TableCell className="tabular-nums">
+            <TableCell className="whitespace-normal tabular-nums">
               {formatAlgiersTime(booking.startAt)} to {formatAlgiersTime(booking.endAt)}
             </TableCell>
-            <TableCell>
-              <Button type="button" variant="link" className="h-8 px-0" onClick={() => onOpen(booking)}>
+            <TableCell className="whitespace-normal">
+              <Button type="button" variant="link" className="h-auto min-h-8 px-0 text-left whitespace-normal" onClick={() => onOpen(booking)}>
                 {booking.challengerTeam?.name ?? "Challenger Team"} v {booking.opponentTeam?.name ?? "Opponent Team"}
               </Button>
             </TableCell>
-            <TableCell>{booking.pitch?.name ?? "Pitch"}</TableCell>
-            <TableCell>{PAYMENT_LABELS[booking.paymentStatus]}</TableCell>
+            <TableCell className="whitespace-normal">{booking.pitch?.name ?? "Pitch"}</TableCell>
+            <TableCell className="whitespace-normal">{PAYMENT_LABELS[booking.paymentStatus]}</TableCell>
             <TableCell>
               <BookingStatusBadge {...bookingStatus(booking, now)} />
             </TableCell>
