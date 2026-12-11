@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
-import { NEEDS_ACTION_CARD_LIMIT, actionCopy, countLabel, dueLabel, summarizeNeedsAction, type OwnerActionItem } from "./needsAction";
+import { actionCopy, dueLabel, summarizeNeedsAction, type OwnerActionItem } from "./needsAction";
 
 const item = (id: string, type: ViewerActionQueueItem["type"]): ViewerActionQueueItem => ({
   id,
@@ -36,25 +36,14 @@ describe("summarizeNeedsAction", () => {
     );
     expect(summary.counts).toEqual({ confirmations: 2, reports: 0, scores: 1 });
   });
-  it("shows at most six cards and says how many more there are", () => {
+  it("lists every item, however many", () => {
     const many = Array.from({ length: 8 }, (_, n) => item(`i${n}`, "OWNER_REPORT"));
     const summary = summarizeNeedsAction(queue(many));
-    expect(NEEDS_ACTION_CARD_LIMIT).toBe(6);
-    expect(summary.cards).toHaveLength(6);
+    expect(summary.items).toHaveLength(8);
     expect(summary.total).toBe(8);
-    expect(summary.hasMore).toBe(true);
   });
   it("is empty without a queue", () => {
-    expect(summarizeNeedsAction(undefined)).toMatchObject({ total: 0, cards: [], hasMore: false });
-  });
-});
-
-describe("countLabel", () => {
-  it("pluralises the noun, not the suffix", () => {
-    expect(countLabel(1, "Pending Booking")).toBe("1 Pending Booking");
-    expect(countLabel(2, "Pending Booking")).toBe("2 Pending Bookings");
-    expect(countLabel(1, "Outcome", "Due")).toBe("1 Outcome Due");
-    expect(countLabel(3, "Score", "Due")).toBe("3 Scores Due");
+    expect(summarizeNeedsAction(undefined)).toEqual({ items: [], total: 0, counts: { confirmations: 0, reports: 0, scores: 0 } });
   });
 });
 

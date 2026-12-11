@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BookingDetailDto } from "@footconnect/shared";
 import {
   answerBy,
+  boardBlockStatus,
   bookingActions,
   bookingStatus,
   OUTCOME_LABELS,
@@ -136,5 +137,30 @@ describe("Booking presentation in the owner's words", () => {
     expect(reasonProblem("x".repeat(281), "cancel")).toBe("Keep the reason to 280 characters or fewer.");
     expect(reasonProblem("x".repeat(280), "cancel")).toBeNull();
     expect(reasonProblem("Pitch flooded", "decline")).toBeNull();
+  });
+});
+
+describe("boardBlockStatus", () => {
+  const start = "2026-12-10T20:00:00Z"; // 21:00 Algiers
+  const end = "2026-12-10T21:00:00Z";
+  const deadline = "2026-12-10T18:00:00Z"; // 19:00 Algiers
+  const before = new Date("2026-12-10T17:40:00Z");
+  const block = (status: "PENDING_OWNER_CONFIRMATION" | "CONFIRMED", paymentStatus: "UNPAID" | "PAID_AT_VENUE" | "WAIVED") => ({
+    status,
+    startAt: start,
+    endAt: end,
+    ownerResponseDeadline: deadline,
+    paymentStatus,
+  });
+
+  it("adds what the owner still has to do to a block's status", () => {
+    expect(boardBlockStatus(block("PENDING_OWNER_CONFIRMATION", "UNPAID"), before)).toEqual({ label: "Waiting, answer by 19:00", tone: "waiting" });
+    expect(boardBlockStatus(block("CONFIRMED", "UNPAID"), before)).toEqual({ label: "Confirmed, not paid yet", tone: "confirmed" });
+    expect(boardBlockStatus(block("CONFIRMED", "PAID_AT_VENUE"), before)).toEqual({ label: "Confirmed", tone: "confirmed" });
+  });
+
+  it("keeps the plain status once the match starts or the request lapses", () => {
+    expect(boardBlockStatus(block("CONFIRMED", "UNPAID"), new Date("2026-12-10T20:30:00Z"))).toEqual({ label: "Playing now", tone: "playing" });
+    expect(boardBlockStatus(block("PENDING_OWNER_CONFIRMATION", "UNPAID"), new Date(deadline))).toEqual({ label: "Expired", tone: "closed" });
   });
 });

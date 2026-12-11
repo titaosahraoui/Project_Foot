@@ -177,3 +177,14 @@ export function reasonProblem(reason: string, kind: "decline" | "cancel"): strin
   if (reason.length > BOOKING_MESSAGE_MAX_LENGTH) return `Keep the reason to ${BOOKING_MESSAGE_MAX_LENGTH} characters or fewer.`;
   return null;
 }
+
+/** A board block's status line: the status, plus what the owner still has to do before kick-off. */
+export function boardBlockStatus(
+  b: Pick<BookingDto, "status" | "startAt" | "endAt" | "ownerResponseDeadline" | "paymentStatus">,
+  now: Date,
+): { label: string; tone: BookingTone } {
+  const status = bookingStatus(b, now);
+  if (status.tone === "waiting") return { label: `Waiting, answer by ${formatAlgiersTime(b.ownerResponseDeadline)}`, tone: "waiting" };
+  if (status.tone === "confirmed" && b.paymentStatus === "UNPAID") return { label: "Confirmed, not paid yet", tone: "confirmed" };
+  return status;
+}
