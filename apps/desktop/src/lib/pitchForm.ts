@@ -7,6 +7,7 @@ import type {
   PitchSurface,
   UpdatePitchInput,
 } from "@footconnect/shared";
+import { gameOptionLabel } from "./formatPitch";
 import type { FieldProblem, FormCheck } from "./formProblems";
 
 /** The amenities a Pitch Owner can tick on a Pitch, in display order. */
@@ -228,4 +229,27 @@ export function checkPitchDetails(form: PitchDetailsForm): FormCheck<UpdatePitch
       isActive: form.isActive,
     },
   };
+}
+
+/**
+ * A Game Option added on the Game Options tab, or one whose price is edited (`editingId`): one active
+ * Game Option per Format and length, and a price above 0 in whole dinars.
+ */
+export function checkGameOptionDraft(
+  draft: { format: MatchFormat; durationMinutes: number; priceDzd: string },
+  active: readonly { id: string; format: MatchFormat; durationMinutes: number }[],
+  editingId?: string,
+): FormCheck<CreateGameOptionInput> {
+  const problems: FieldProblem[] = [];
+  const taken = active.some((o) => o.id !== editingId && o.format === draft.format && o.durationMinutes === draft.durationMinutes);
+  if (taken) {
+    problems.push({
+      field: "game-option-format",
+      message: `This Pitch already has an active ${gameOptionLabel(draft.format, draft.durationMinutes)} Game Option.`,
+    });
+  }
+  const price = parsePriceDzd(draft.priceDzd);
+  if (price === null || price <= 0) problems.push({ field: "game-option-price", message: "Enter a price above 0, in whole dinars." });
+  if (problems.length > 0 || price === null) return { ok: false, problems };
+  return { ok: true, input: { format: draft.format, durationMinutes: draft.durationMinutes, price: { amountMinor: price * 100, currency: "DZD" } } };
 }

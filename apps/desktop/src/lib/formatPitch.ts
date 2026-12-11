@@ -36,7 +36,7 @@ export function getSurfaceLabel(surface?: string | null): string {
   }
 }
 
-/** A Game Option's label: "5v5 · 60 min". */
+/** A Game Option's label: "5v5, 60 min". */
 export function gameOptionLabel(format: string | null | undefined, durationMinutes?: number | null): string {
   const badge = getFormatBadge(format);
   return durationMinutes ? `${badge}, ${durationMinutes} min` : badge;

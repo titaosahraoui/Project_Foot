@@ -3,6 +3,7 @@ import {
   AMENITY_LABELS,
   AMENITY_OPTIONS,
   BUFFER_OPTIONS,
+  checkGameOptionDraft,
   checkNewPitch,
   checkPitchDetails,
   durationLabel,
@@ -231,5 +232,30 @@ describe("the option labels", () => {
       "Wi-Fi",
     ]);
     expect(durationLabel(60)).toBe("60 min");
+  });
+});
+
+describe("the Game Options tab", () => {
+  const active = [{ id: "g1", format: "FIVE_A_SIDE", durationMinutes: 60 }] as const;
+
+  it("refuses a second active Game Option with the same Format and length", () => {
+    expect(checkGameOptionDraft({ format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3000" }, active)).toEqual({
+      ok: false,
+      problems: [{ field: "game-option-format", message: "This Pitch already has an active 5v5, 60 min Game Option." }],
+    });
+  });
+
+  it("lets an edited Game Option keep its own Format and length", () => {
+    expect(checkGameOptionDraft({ format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: "3500" }, active, "g1")).toEqual({
+      ok: true,
+      input: { format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 350_000, currency: "DZD" } },
+    });
+  });
+
+  it("asks for a price in whole dinars", () => {
+    expect(checkGameOptionDraft({ format: "SEVEN_A_SIDE", durationMinutes: 90, priceDzd: "8,5" }, active)).toEqual({
+      ok: false,
+      problems: [{ field: "game-option-price", message: "Enter a price above 0, in whole dinars." }],
+    });
   });
 });
