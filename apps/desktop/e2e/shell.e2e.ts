@@ -1,4 +1,4 @@
-import { accounts, expect, signIn, test } from "./fixtures";
+import { accounts, expect, openAccountMenu, signIn, test } from "./fixtures";
 
 /** The dashboard frame (#120): the sidebar, the Requests badge, the Admin section and the page header. */
 
@@ -26,11 +26,13 @@ test("a Pitch Owner moves between the owner pages from the sidebar", async ({ de
   }
 });
 
-test("an Admin sees the Admin section and the ADMIN chip", async ({ desktop }) => {
+test("an Admin sees the Admin section and the Admin Role in the account menu", async ({ desktop }) => {
   const { page } = await desktop.launch();
   await signIn(page, accounts.admin.email);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-  await expect(page.getByText(`Signed in as ${accounts.admin.name}`)).toContainText("ADMIN");
+  await openAccountMenu(page, accounts.admin.name);
+  await expect(page.getByRole("menu")).toContainText("Admin");
+  await page.keyboard.press("Escape");
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await nav.getByRole("link", { name: "DISPUTES" }).click();

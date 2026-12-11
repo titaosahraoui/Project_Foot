@@ -4,10 +4,10 @@ import {
   canAccessAdmin,
   getOwnerNavItems,
   getAdminNavItems,
-  getAdminBarItem,
-  isAdminArea,
   isRouteActive,
   requestsBadgeCount,
+  roleLabel,
+  accountInitials,
 } from "./ownerNavigation";
 
 describe("owner navigation items and admin access", () => {
@@ -28,13 +28,12 @@ describe("owner navigation items and admin access", () => {
   });
 
   describe("getOwnerNavItems", () => {
-    it("returns the 4 core owner dashboard navigation items", () => {
-      const items = getOwnerNavItems();
-      expect(items).toEqual([
-        { label: "TODAY", to: "/", icon: "⚡" },
-        { label: "REQUESTS", to: "/requests", icon: "📋" },
-        { label: "SCHEDULE", to: "/schedule", icon: "📅" },
-        { label: "PITCHES", to: "/pitches", icon: "🏟️" },
+    it("names the owner pages in sentence case, with icon keys", () => {
+      expect(getOwnerNavItems()).toEqual([
+        { label: "Today", to: "/", icon: "today" },
+        { label: "Requests", to: "/requests", icon: "requests" },
+        { label: "Schedule", to: "/schedule", icon: "schedule" },
+        { label: "Pitches", to: "/pitches", icon: "pitches" },
       ]);
     });
   });
@@ -46,32 +45,30 @@ describe("owner navigation items and admin access", () => {
       expect(getAdminNavItems(["PLAYER"] as UserRole[])).toEqual([]);
     });
 
-    it("returns Pitch Owners and Disputes for Admins", () => {
-      const adminItems = getAdminNavItems(["ADMIN"] as UserRole[]);
-      expect(adminItems).toEqual([
-        { label: "PITCH OWNERS", to: "/admin/pitch-owners", icon: "👥" },
-        { label: "DISPUTES", to: "/admin/disputes", icon: "⚖️" },
+    it("gives Admins Pitch Owners and Disputes", () => {
+      expect(getAdminNavItems(["ADMIN"])).toEqual([
+        { label: "Pitch Owners", to: "/admin/pitch-owners", icon: "pitch-owners" },
+        { label: "Disputes", to: "/admin/disputes", icon: "disputes" },
       ]);
     });
   });
 
-  describe("getAdminBarItem", () => {
-    it("gives Admins one ADMIN item in the bottom bar, opening Pitch Owners", () => {
-      expect(getAdminBarItem(["ADMIN"] as UserRole[])).toEqual({ label: "ADMIN", to: "/admin/pitch-owners", icon: "🛡️" });
-    });
-
-    it("gives everyone else nothing", () => {
-      expect(getAdminBarItem(undefined)).toBeNull();
-      expect(getAdminBarItem(["PITCH_OWNER"] as UserRole[])).toBeNull();
+  describe("roleLabel", () => {
+    it("names the Role the account menu shows", () => {
+      expect(roleLabel(["ADMIN"])).toBe("Admin");
+      expect(roleLabel(["PITCH_OWNER"])).toBe("Pitch Owner");
+      expect(roleLabel(undefined)).toBeNull();
     });
   });
 
-  describe("isAdminArea", () => {
-    it("is true on every Admin page, so the ADMIN item stays active across them", () => {
-      expect(isAdminArea("/admin/pitch-owners")).toBe(true);
-      expect(isAdminArea("/admin/match-disputes")).toBe(true);
-      expect(isAdminArea("/pitches")).toBe(false);
-      expect(isAdminArea("/")).toBe(false);
+  describe("accountInitials", () => {
+    it("takes the first letters of the first and last names", () => {
+      expect(accountInitials("Karim Haddad")).toBe("KH");
+      expect(accountInitials("  nadia   el benali ")).toBe("NB");
+    });
+    it("takes one letter for a one-word name, and none for an empty one", () => {
+      expect(accountInitials("Karim")).toBe("K");
+      expect(accountInitials("")).toBe("");
     });
   });
 
