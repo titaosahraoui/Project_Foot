@@ -42,8 +42,8 @@ test("a Pitch Owner creates a Pitch, then edits it", async ({ desktop }) => {
   await page.getByRole("tab", { name: "Booking Settings" }).click();
   await expect.poll(() => new URL(page.url()).searchParams.get("tab")).toBe("booking-settings");
   await page.getByLabel("Latest booking before kick-off").selectOption("240");
-  await page.getByRole("button", { name: "Save Booking Settings" }).click();
-  await expect(page.getByRole("status")).toHaveText("✓ Booking settings saved successfully.");
+  await page.getByRole("button", { name: "Save booking rules" }).click();
+  await expect(page.getByText("Booking rules saved.")).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("tab", { name: "Booking Settings" })).toHaveAttribute("aria-selected", "true");
