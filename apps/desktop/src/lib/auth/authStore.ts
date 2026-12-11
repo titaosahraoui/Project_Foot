@@ -36,6 +36,7 @@ export function createAuthStore({
   }
 
   function settle(state: SessionState) {
+    if (state.status !== "signedIn") temporaryPassword = null;
     if (state.status === "signedIn") {
       set({ status: "signedIn", user: state.user, notice: null });
     } else if (state.status === "signedOut") {

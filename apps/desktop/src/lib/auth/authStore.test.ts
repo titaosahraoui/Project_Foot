@@ -129,6 +129,13 @@ describe("the temporary password", () => {
     expect(store.temporaryPassword).toBeNull();
   });
 
+  it("forgets the temporary password when a renewal signs the owner out", async () => {
+    const { store } = setup({ signIn: { status: "signedIn", user: newOwner }, renew: { status: "signedOut", notice: "Your session ended." } });
+    await store.signIn({ email: "new.owner@footconnect.local", password: "Temp-1234" });
+    await store.renew();
+    expect(store.temporaryPassword).toBeNull();
+  });
+
   it("forgets the temporary password on sign-out", async () => {
     const store = await signInNewOwner();
     await store.signOut();

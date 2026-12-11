@@ -18,9 +18,11 @@ import { cn } from "@/lib/utils";
 export function ChangePasswordView() {
   const navigate = useNavigate();
   const { user, setUser, signOut, temporaryPassword } = useAuth();
-  const current = user?.mustChangePassword ? "temporary" : "current";
+  // Fixed when the screen opens: a successful save clears mustChangePassword and the remembered password
+  // before the app leaves this page, and the form must not switch to the other mode (and its errors) meanwhile.
+  const [current] = useState<"temporary" | "current">(() => (user?.mustChangePassword ? "temporary" : "current"));
   // Just after signing in with a temporary password the app remembers it, so the owner isn't asked twice.
-  const remembered = current === "temporary" ? temporaryPassword : null;
+  const [remembered] = useState(() => (current === "temporary" ? temporaryPassword : null));
 
   const [typedCurrent, setTypedCurrent] = useState("");
   const [newPassword, setNewPassword] = useState("");

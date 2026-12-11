@@ -13,4 +13,8 @@ describe("apiStatusLine", () => {
     });
     expect(apiStatusLine({ status: "down" } as HealthStatus, false)).toEqual({ label: "Server unavailable", tone: "error" });
   });
+
+  it("says unreachable when a later check fails, even after an earlier one succeeded", () => {
+    expect(apiStatusLine({ status: "ok" } as HealthStatus, true)).toEqual({ label: "Server unreachable", tone: "error" });
+  });
 });
