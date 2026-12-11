@@ -164,3 +164,20 @@ export function utcIsoToAlgiersLocal(iso: string): { dateStr: string; timeStr: s
   const date = new Date(iso);
   return { dateStr: algiersDateString(date), timeStr: formatAlgiersTime(date) };
 }
+
+const longDateFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: ALGIERS_TIMEZONE,
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
+
+/** The Algiers day in full: "Thursday 10 December". */
+export function formatAlgiersLongDate(dateOrIso: Date | string): string {
+  return longDateFormat.format(toDate(dateOrIso));
+}
+
+/** Milliseconds until the next whole minute; a full minute when `now` is exactly on one. */
+export function msUntilNextMinute(now: Date): number {
+  return 60_000 - (now.getTime() % 60_000);
+}
