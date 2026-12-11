@@ -39,9 +39,12 @@ apps/desktop/
 │   │       ├── change-password.tsx       (no navigation)
 │   │       └── admin/route.tsx           Admin gate, renders <Outlet/>; /admin opens /admin/pitch-owners
 │   ├── views/              page bodies (<Name>View.tsx)
+│   ├── hooks/              CLI-generated with the shadcn primitives (use-mobile), never edited
 │   ├── components/
 │   │   ├── ui/             shadcn primitives (CLI only)
-│   │   ├── layout/         OwnerShell (frame + <main id="main-content">), OwnerNavigation, PageHeader
+│   │   ├── brand/          LogoLockup (the kick-off mark and wordmark)
+│   │   ├── layout/         OwnerShell (SidebarProvider + <main id="main-content">), AppSidebar, AccountMenu,
+│   │   │                   PageHeader, CommandMenu (Ctrl+K), AlgiersClock
 │   │   └── <feature>/      feature components
 │   └── lib/                api, auth/, credentials, queryKeys, themeVars, pure helpers + tests
 ├── e2e/                    end-to-end smoke suite (see below)
@@ -58,7 +61,7 @@ apps/desktop/
     └── tauri.conf.json
 ```
 
-**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>` (time zone chip, who is signed in, Sign Out). Navigation items live in `lib/ownerNavigation.ts` as typed paths; the active item follows its `isRouteActive`, because DISPUTES also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; the bottom bar below `md` is kept from the dashboard this app replaced.
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the sidebar toggle, the title, the breadcrumb or a context line such as Today's date, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
 
 Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
 

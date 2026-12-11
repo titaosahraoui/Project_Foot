@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
+import { CommandMenuProvider } from "./CommandMenu";
 
 interface OwnerShellProps {
   children: ReactNode;
@@ -14,10 +15,12 @@ interface OwnerShellProps {
 export function OwnerShell({ children, mainClassName = "flex flex-col pb-8", busy }: OwnerShellProps) {
   return (
     <SidebarProvider>
-      <AppSidebar />
-      <SidebarInset id="main-content" className={mainClassName} aria-busy={busy || undefined}>
-        {children}
-      </SidebarInset>
+      <CommandMenuProvider>
+        <AppSidebar />
+        <SidebarInset id="main-content" className={mainClassName} aria-busy={busy || undefined}>
+          {children}
+        </SidebarInset>
+      </CommandMenuProvider>
     </SidebarProvider>
   );
 }

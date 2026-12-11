@@ -12,7 +12,7 @@ test("a Pitch Owner moves between the owner pages from the sidebar", async ({ de
   // The seeded Pitch Owner has one Booking request to answer.
   await expect(nav.getByTestId("requests-badge")).toHaveText("1");
   await expect(nav.getByText("Admin", { exact: true })).toHaveCount(0);
-  await expect(page.locator("header").getByText("Africa/Algiers (UTC+1)")).toBeVisible();
+  await expect(page.getByText(/^\d{2}:\d{2} in Algiers$/)).toBeVisible();
 
   for (const [label, heading] of [
     ["REQUESTS", "Booking Requests"],

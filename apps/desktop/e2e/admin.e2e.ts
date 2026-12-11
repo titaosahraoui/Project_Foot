@@ -23,7 +23,7 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
   // Navigate to Create Pitch Owner and verify validation before creating.
   await page.getByRole("link", { name: "Create Pitch Owner" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Create Pitch Owner" })).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Pitch Owners › Create");
+  await expect(page.getByRole("navigation", { name: "Breadcrumb" }).getByRole("link", { name: "Pitch Owners" })).toBeVisible();
 
   await page.getByRole("button", { name: "Create Pitch Owner" }).click();
   await expect(page.getByRole("alert")).toHaveText("Enter a valid email address and a display name.");

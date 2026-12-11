@@ -6,7 +6,7 @@ import { PendingBookingsQueue } from "@/components/bookings/PendingBookingsQueue
 export function RequestsView() {
   return (
     <OwnerShell>
-      <PageHeader title="Booking Requests" shortTitle="Requests" />
+      <PageHeader title="Booking requests" />
       <PendingBookingsQueue />
     </OwnerShell>
   );

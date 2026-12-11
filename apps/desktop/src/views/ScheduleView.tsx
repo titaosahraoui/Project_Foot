@@ -66,7 +66,7 @@ export function ScheduleView() {
 
   return (
     <OwnerShell>
-      <PageHeader title="Pitch Schedule" shortTitle="Schedule" />
+      <PageHeader title="Pitch schedule" />
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
         {pitchesQuery.isLoading ? (
           <div className="flex flex-col items-center justify-center py-24 text-center" aria-busy="true">

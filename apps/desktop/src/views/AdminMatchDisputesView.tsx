@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { AdminMatchResultDispute } from "@footconnect/shared";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { DisputeQueueHeader } from "@/components/admin/disputes/DisputeQueueHeader";
 import { DisputeSplitLayout } from "@/components/admin/disputes/DisputeSplitLayout";
 import { DisputeStatusBadge } from "@/components/admin/disputes/DisputeStatusBadge";
@@ -36,12 +37,10 @@ export function AdminMatchDisputesView() {
   const pendingCount = countOpenDisputes(disputes);
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-8 p-4 md:p-8">
-      <DisputeQueueHeader
-        activeTab="match"
-        title="MATCH RESULT DISPUTE QUEUE"
-        subtitle="Three-party score consensus adjudication & administrative resolution panel"
-      />
+    <>
+      <PageHeader title="Match result dispute queue" context="Three-party score consensus adjudication & administrative resolution panel" />
+      <div className="mx-auto w-full max-w-7xl space-y-8 p-4 md:p-8">
+      <DisputeQueueHeader activeTab="match" />
 
       <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-3">
@@ -176,6 +175,7 @@ export function AdminMatchDisputesView() {
         emptyDetailDashed
         emptyDetailMessage="Select a disputed fixture from the list to review submissions and adjudicate."
       />
-    </div>
+      </div>
+    </>
   );
 }
