@@ -14,7 +14,7 @@ describe("formatPitch", () => {
     expect(getSurfaceLabel(undefined)).toBe("Pitch");
   });
   it("labels a Game Option with its format and duration", () => {
-    expect(gameOptionLabel("FIVE_A_SIDE", 60)).toBe("5v5 · 60 min");
+    expect(gameOptionLabel("FIVE_A_SIDE", 60)).toBe("5v5, 60 min");
     expect(gameOptionLabel("FIVE_A_SIDE", null)).toBe("5v5");
   });
 });
