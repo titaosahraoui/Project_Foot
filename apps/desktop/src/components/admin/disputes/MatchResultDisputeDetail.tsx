@@ -230,13 +230,11 @@ export function MatchResultDisputeDetail({
 
             <DisputeReasonField
               id="match-dispute-reason"
-              label="Resolution Rationale & Audit Reason (1 - 500 characters)*"
-              labelClassName="font-heading tracking-wider text-foreground"
-              placeholder="Document your review findings (e.g., verified with pitch security footage, both captains confirmed verbally, etc.)…"
+              label="Reason for the resolution"
+              placeholder="What you checked, for example the venue's footage or a call with both Captains"
               value={resolutionReason}
               onChange={setResolutionReason}
               disabled={resolution.isPending}
-              showCounter
             />
 
             <div className="flex items-center justify-end gap-3 pt-2">

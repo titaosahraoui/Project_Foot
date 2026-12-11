@@ -7,7 +7,8 @@ import type {
 } from "@footconnect/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import {
   ADMIN_OUTCOME_OPTIONS,
   getResolvedOutcomeLabel,
@@ -22,8 +23,6 @@ import { DisputeReasonField } from "./DisputeReasonField";
 import { DisputeStatusBadge } from "./DisputeStatusBadge";
 import { useDisputeResolution } from "./useDisputeResolution";
 
-const SELECT_CLASS =
-  "min-h-11 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none";
 
 interface BookingOutcomeDisputeDetailProps {
   dispute: AdminBookingOutcomeDispute;
@@ -216,32 +215,27 @@ export function BookingOutcomeDisputeDetail({
             </Alert>
           )}
 
-          <div className="space-y-1.5">
-            <Label
-              htmlFor="booking-dispute-outcome"
-              className="font-mono text-xs text-muted-foreground uppercase"
-            >
-              Final Adjudicated Outcome:
-            </Label>
-            <select
+          <Field>
+            <FieldLabel htmlFor="booking-dispute-outcome">Final Adjudicated Outcome:</FieldLabel>
+            <NativeSelect
               id="booking-dispute-outcome"
+              className="w-full"
               value={selectedOutcome}
               onChange={(e) => setSelectedOutcome(e.target.value as BookingTeamOutcomeType)}
               disabled={resolution.isPending}
-              className={SELECT_CLASS}
             >
               {ADMIN_OUTCOME_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
+                <NativeSelectOption key={option.value} value={option.value}>
                   {option.label}
-                </option>
+                </NativeSelectOption>
               ))}
-            </select>
-          </div>
+            </NativeSelect>
+          </Field>
 
           <DisputeReasonField
             id="booking-dispute-reason"
-            label="Resolution Reason (1-500 characters, required):"
-            placeholder="State clear rationale for outcome resolution, evidence reviewed, referee statements..."
+            label="Reason for the resolution"
+            placeholder="What you checked, for example the venue's account or a call with both Captains"
             value={resolutionReason}
             onChange={setResolutionReason}
             disabled={resolution.isPending}

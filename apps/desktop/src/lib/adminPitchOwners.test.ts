@@ -1,23 +1,33 @@
 import { ApiError } from "@footconnect/api-client";
 import { describe, expect, it } from "vitest";
-import {
-  createPitchOwnerErrorMessage,
-  parseCreatePitchOwnerInput,
-} from "./adminPitchOwners";
+import { checkCreatePitchOwner, createPitchOwnerErrorMessage } from "./adminPitchOwners";
 
-describe("parseCreatePitchOwnerInput", () => {
-  it("normalizes and returns valid email and display name", () => {
-    expect(parseCreatePitchOwnerInput({ email: "  Nadia.Owner@Pitches.DZ ", displayName: "  Nadia Owner  " })).toEqual({
-      ok: true,
-      input: { email: "nadia.owner@pitches.dz", displayName: "Nadia Owner" },
+describe("checkCreatePitchOwner", () => {
+  it("asks for an email address and a display name", () => {
+    expect(checkCreatePitchOwner({ email: "", displayName: " " })).toEqual({
+      ok: false,
+      problems: [
+        { field: "owner-email", message: "Enter the Pitch Owner's email address." },
+        { field: "owner-display-name", message: "Enter the Pitch Owner's display name." },
+      ],
     });
   });
 
-  it("refuses invalid emails, blank display names, and display names over 50 characters", () => {
-    const invalid = { ok: false, error: "Enter a valid email address and a display name." };
-    expect(parseCreatePitchOwnerInput({ email: "not-an-email", displayName: "Nadia Owner" })).toEqual(invalid);
-    expect(parseCreatePitchOwnerInput({ email: "nadia@pitches.dz", displayName: "   " })).toEqual(invalid);
-    expect(parseCreatePitchOwnerInput({ email: "nadia@pitches.dz", displayName: "x".repeat(51) })).toEqual(invalid);
+  it("explains an email address it can't read and a name that is too long", () => {
+    expect(checkCreatePitchOwner({ email: "lina@", displayName: "x".repeat(51) })).toEqual({
+      ok: false,
+      problems: [
+        { field: "owner-email", message: "Enter an email address like name@example.com." },
+        { field: "owner-display-name", message: "Keep the display name to 50 characters or fewer." },
+      ],
+    });
+  });
+
+  it("builds the create body with trimmed values", () => {
+    expect(checkCreatePitchOwner({ email: " Lina@FootConnect.local ", displayName: " Lina Hamidi " })).toEqual({
+      ok: true,
+      input: { email: "lina@footconnect.local", displayName: "Lina Hamidi" },
+    });
   });
 });
 
