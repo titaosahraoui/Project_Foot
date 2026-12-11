@@ -18,7 +18,9 @@ test("the Schedule shows a Pitch's week and opens a Booking", async ({ desktop }
 
   // Tonight's match (Kouba Stars v Cheraga United) falls in the current week.
   await page.getByRole("button", { name: /Kouba Stars/ }).click();
-  const modal = page.getByRole("dialog");
-  await expect(modal.getByRole("heading", { name: "Casbah Indoor Five" })).toBeVisible();
-  await expect(modal).toContainText("Cheraga United");
+  const panel = page.getByRole("dialog");
+  await expect(panel).toContainText("Casbah Indoor Five");
+  await expect(panel).toContainText("Cheraga United");
+  await panel.getByRole("button", { name: "Close" }).click();
+  await expect(panel).toHaveCount(0);
 });

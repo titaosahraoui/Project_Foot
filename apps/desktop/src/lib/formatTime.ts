@@ -178,6 +178,14 @@ export function formatAlgiersLongDate(dateOrIso: Date | string): string {
 }
 
 /** Milliseconds until the next whole minute; a full minute when `now` is exactly on one. */
+/** Until the next whole minute, or until `wakeAt` when it comes sooner (a deadline that falls mid-minute). */
+export function msUntilNextTick(now: Date, wakeAt?: Date | string | null): number {
+  const minute = msUntilNextMinute(now);
+  if (!wakeAt) return minute;
+  const untilWake = new Date(wakeAt).getTime() - now.getTime();
+  return untilWake > 0 && untilWake < minute ? untilWake : minute;
+}
+
 export function msUntilNextMinute(now: Date): number {
   return 60_000 - (now.getTime() % 60_000);
 }

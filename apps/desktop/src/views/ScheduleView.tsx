@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { BookingDetailDto, Pitch } from "@footconnect/shared";
-import { BookingDetailModal } from "@/components/bookings/BookingDetailModal";
+import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ScheduleDayColumn } from "@/components/schedule/ScheduleDayColumn";
@@ -129,7 +129,7 @@ export function ScheduleView() {
       </div>
 
       {selected && (
-        <BookingDetailModal key={selected.id} bookingId={selected.id} initialBooking={selected} open onClose={() => setSelected(null)} />
+        <BookingSheet key={selected.id} bookingId={selected.id} initialBooking={selected} open onClose={() => setSelected(null)} />
       )}
     </OwnerShell>
   );

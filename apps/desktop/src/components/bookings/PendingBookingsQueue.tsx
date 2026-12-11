@@ -10,7 +10,7 @@ import { getFormatBadge, getSurfaceLabel } from "@/lib/formatPitch";
 import { formatAlgiersDate, formatAlgiersTime } from "@/lib/formatTime";
 import { queryKeys } from "@/lib/queryKeys";
 import { TeamReliabilityBadge } from "@/components/teams/TeamReliabilityBadge";
-import { BookingDetailModal } from "./BookingDetailModal";
+import { BookingSheet } from "./BookingSheet";
 import { useBookingCommands } from "./useBookingCommands";
 
 type QueueBooking = BookingDto | BookingDetailDto;
@@ -46,14 +46,6 @@ export function PendingBookingsQueue() {
         <p className="mt-0.5 text-xs text-muted-foreground">Review incoming match challenge requests ordered by confirmation deadline.</p>
       </div>
 
-      {commands.success && (
-        <div role="status" className="flex items-center justify-between rounded-lg border border-success/30 bg-success/10 p-3 text-xs text-success">
-          <span>{commands.success}</span>
-          <Button type="button" variant="ghost" size="xs" aria-label="Dismiss message" onClick={commands.clearMessages}>
-            ✕
-          </Button>
-        </div>
-      )}
       {commands.error && (
         <div role="alert" className="flex items-center justify-between rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
           <span>{commands.error}</span>
@@ -172,7 +164,7 @@ export function PendingBookingsQueue() {
       )}
 
       {selected && (
-        <BookingDetailModal
+        <BookingSheet
           key={selected.booking.id}
           bookingId={selected.booking.id}
           initialBooking={selected.booking}
