@@ -2,6 +2,7 @@
 // Lets Metro resolve the workspace packages (@footconnect/*) from the repo root.
 // See: https://docs.expo.dev/guides/monorepos/
 const { getDefaultConfig } = require("expo/metro-config");
+const { withUniwindConfig } = require("uniwind/metro");
 const path = require("path");
 
 const projectRoot = __dirname;
@@ -18,4 +19,8 @@ config.resolver.nodeModulesPaths = [
 // hierarchical lookup enabled to resolve a package's nested dependencies
 // (e.g. expo -> expo-modules-core). Do NOT set disableHierarchicalLookup here.
 
-module.exports = config;
+// Uniwind must be the outermost wrapper. Both paths are relative to this folder.
+module.exports = withUniwindConfig(config, {
+  cssEntryFile: "./global.css",
+  dtsFile: "./uniwind-types.d.ts",
+});

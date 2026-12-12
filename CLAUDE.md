@@ -108,7 +108,7 @@ The dashboard (desktop) and the mobile app call the API only through `@footconne
 
 - `screens/<Name>Screen.tsx`: one file per screen, flat. Navigators are wired in `App.tsx` and param types live in `navigation.ts`.
 - `components/<feature>/`: feature components (`matchmaking/`, `pitch/`, `team/`, …) with an `index.ts` barrel.
-- `components/ui/`: shared primitives (Button, Card, Text, …). Use `theme/` tokens for styling, not ad-hoc values.
+- `components/ui/`: React Native Reusables components, added with `pnpm --filter @footconnect/mobile ui:add` and `ui:fonts`, never edited by hand. Styles are Tailwind classes from the theme in `global.css`, which `src/lib/theme-css.ts` generates from `@footconnect/ui`.
 - `lib/`: API client, auth, pure helpers with unit tests next to them.
 
 **Marketing site (`apps/landing/src`)**
