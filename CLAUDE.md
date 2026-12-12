@@ -20,15 +20,16 @@ Payment happens at the venue. Online payments, the social feed and chat are out 
 
 The core competitive loop is built end to end: matchmaking, challenges, bookings, matches, three-party results, Elo, reliability, notifications, admin disputes and lifecycle workers. The current work is tracked as spec issues on GitHub:
 
-| Spec | Issue | Topic                                                                                |
-| ---- | ----- | ------------------------------------------------------------------------------------ |
-| 1/5  | #10   | Single-Role accounts, app-surface enforcement, Admin-provisioned owners              |
-| 2/5  | #11   | Fixed-price Game Options, Supported Formats, Slots with Buffer and Lead Time         |
-| 3/5  | #12   | Owner dashboard organised around the day (Today, Requests, Schedule, Pitches, Admin) |
-| 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                          |
-| 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design              |
-| 8    | #92   | Marketing site for Players and Pitch Owners (`apps/landing`)                         |
-| 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms       |
+| Spec | Issue | Topic                                                                                     |
+| ---- | ----- | ----------------------------------------------------------------------------------------- |
+| 1/5  | #10   | Single-Role accounts, app-surface enforcement, Admin-provisioned owners                   |
+| 2/5  | #11   | Fixed-price Game Options, Supported Formats, Slots with Buffer and Lead Time              |
+| 3/5  | #12   | Owner dashboard organised around the day (Today, Requests, Schedule, Pitches, Admin)      |
+| 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                               |
+| 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design                   |
+| 8    | #92   | Marketing site for Players and Pitch Owners (`apps/landing`)                              |
+| 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms            |
+| 15   | #179  | Mobile revamp: kit, shell, Home, Play, Booking flow, match page and the remaining screens |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
