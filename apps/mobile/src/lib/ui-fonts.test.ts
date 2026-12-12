@@ -24,9 +24,7 @@ describe("generated components in src/components/ui", () => {
   });
   it.skipIf(noUi)("sets Inter on the components that render text without a weight", () => {
     for (const file of ["text.tsx", "input.tsx", "textarea.tsx"]) {
-      if (existsSync(join(uiDir, file))) {
-        expect(uiSource(file), file).toMatch(/\bfont-sans\b(?!-)/);
-      }
+      expect(uiSource(file), file).toMatch(/\bfont-sans\b(?!-)/);
     }
   });
   it.skipIf(noUi)("sets Inter on the Select and dialog text that doesn't go through text.tsx", () => {
