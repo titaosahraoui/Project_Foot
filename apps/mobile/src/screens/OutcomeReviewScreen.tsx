@@ -18,7 +18,7 @@ import type {
   TeamReliabilitySummary,
 } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Text } from "../components/ui";
+import { Badge, Button, Card, Icon, Text } from "../components/legacy";
 import { api } from "../lib/api";
 import { formatAlgiersDateTime } from "../lib/algiers-time";
 import type { PlayStackParamList } from "../navigation";

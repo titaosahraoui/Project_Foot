@@ -3,8 +3,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Circle, Line, Path, Rect } from "react-native-svg";
 import type { FormatCode, PlayerCard } from "@footconnect/shared";
 import { colors, radii, shadows, spacing } from "@footconnect/ui";
-import { Avatar } from "../ui/Avatar";
-import { Text } from "../ui/Text";
+import { Avatar } from "../legacy/Avatar";
+import { Text } from "../legacy/Text";
 
 export interface TacticalPosition {
   code: string;

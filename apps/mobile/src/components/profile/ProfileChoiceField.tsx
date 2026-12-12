@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, View } from "react-native";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Text } from "../ui";
+import { Text } from "../legacy";
 
 interface Choice<T extends string> {
   label: string;

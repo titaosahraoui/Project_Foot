@@ -1,7 +1,7 @@
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import type { MatchChallengeSummary } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Avatar, Badge, Card, Icon, Text } from "../ui";
+import { Avatar, Badge, Card, Icon, Text } from "../legacy";
 import {
   formatAlgiersTimeRange,
   getChallengeDeadlineInfo,

@@ -15,7 +15,7 @@ import type {
   TeamAvailability,
 } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Button, Card, Icon, Text } from "../components/ui";
+import { Button, Card, Icon, Text } from "../components/legacy";
 import {
   EmptyOpponentsState,
   OpponentCard,

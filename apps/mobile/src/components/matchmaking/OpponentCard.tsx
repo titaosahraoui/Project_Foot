@@ -2,7 +2,7 @@ import { useState } from "react";
 import { StyleSheet, TouchableOpacity, View } from "react-native";
 import type { OpponentRecommendation } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Avatar, Badge, Button, Card, Icon, Text, TrustSignalRing } from "../ui";
+import { Avatar, Badge, Button, Card, Icon, Text, TrustSignalRing } from "../legacy";
 import { formatAlgiersTimeRange } from "../../lib/algiers-time";
 import { fontFamily } from "../../theme/fonts";
 

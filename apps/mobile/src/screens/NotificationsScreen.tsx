@@ -15,7 +15,7 @@ import { useNavigation } from "@react-navigation/native";
 import { focusManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NotificationDto, PaginatedNotifications } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Icon, Text } from "../components/ui";
+import { Icon, Text } from "../components/legacy";
 import { NotificationRow } from "../components/notifications/NotificationRow";
 import { fontFamily } from "../theme/fonts";
 import { api } from "../lib/api";

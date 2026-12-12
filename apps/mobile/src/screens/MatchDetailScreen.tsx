@@ -23,7 +23,7 @@ import type {
   TeamDetail,
 } from "@footconnect/shared";
 import { colors, radii, shadows, spacing } from "@footconnect/ui";
-import { Avatar, Badge, Button, Card, Icon, PlayerCard, Text } from "../components/ui";
+import { Avatar, Badge, Button, Card, Icon, PlayerCard, Text } from "../components/legacy";
 import { MatchResultSection } from "../components/match/MatchResultSection";
 import {
   FORMATION_CONFIGS,

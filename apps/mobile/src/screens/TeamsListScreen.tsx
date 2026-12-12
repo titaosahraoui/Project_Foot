@@ -5,7 +5,7 @@ import { colors, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { countPendingInvitations, summarizeTeamForList } from "../lib/team-summary";
-import { Avatar, Badge, Button, Card, Icon, Text } from "../components/ui";
+import { Avatar, Badge, Button, Card, Icon, Text } from "../components/legacy";
 import { TeamListSkeleton } from "../components/team";
 import type { TeamsStackParamList } from "../navigation";
 

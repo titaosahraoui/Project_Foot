@@ -51,7 +51,7 @@ import {
   Card,
   Icon,
   Text,
-} from "../components/ui";
+} from "../components/legacy";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "ChoosePitch">;
 

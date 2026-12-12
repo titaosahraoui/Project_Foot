@@ -25,7 +25,7 @@ import {
   Icon,
   Input,
   Text,
-} from "../components/ui";
+} from "../components/legacy";
 import {
   formatRatingMovement,
   formatVerificationMethod,

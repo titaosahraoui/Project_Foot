@@ -11,7 +11,7 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap, fontFamily } from "./src/theme/fonts";
-import { Icon, type IconName } from "./src/components/ui";
+import { Icon, type IconName } from "./src/components/legacy";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
 import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";

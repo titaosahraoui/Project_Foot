@@ -11,7 +11,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { AvailableSlot, Pitch } from "@footconnect/shared";
 import { formatPitchPrice } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Text } from "../ui";
+import { Badge, Button, Card, Icon, Text } from "../legacy";
 import { api } from "../../lib/api";
 import { calculateDistanceKm, formatDistance } from "../../lib/geo";
 import {

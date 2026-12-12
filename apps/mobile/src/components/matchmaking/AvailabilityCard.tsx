@@ -9,7 +9,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Text } from "../ui";
+import { Badge, Button, Card, Icon, Text } from "../legacy";
 import {
   formatAlgiersTimeRange,
   getAvailabilityCountdown,

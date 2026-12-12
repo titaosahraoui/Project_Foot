@@ -24,7 +24,7 @@ import {
   Icon,
   Text,
   TrustSignalRing,
-} from "../components/ui";
+} from "../components/legacy";
 import { fontFamily } from "../theme/fonts";
 import {
   formatRatingMovement,

@@ -1,6 +1,6 @@
 import { StyleSheet, View, type ViewStyle } from "react-native";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Card, Icon, Text } from "../ui";
+import { Card, Icon, Text } from "../legacy";
 
 export interface CaptainOnlyNoticeProps {
   style?: ViewStyle;

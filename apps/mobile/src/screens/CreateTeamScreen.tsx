@@ -5,7 +5,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { createTeamSchema } from "@footconnect/shared";
 import { colors, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
-import { Button, Input, Text } from "../components/ui";
+import { Button, Input, Text } from "../components/legacy";
 import type { TeamsStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<TeamsStackParamList, "CreateTeam">;

@@ -14,7 +14,7 @@ import type {
   ResultVerificationMethod,
 } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Text } from "../ui";
+import { Badge, Button, Card, Icon, Text } from "../legacy";
 import { useAuth } from "../../lib/auth-context";
 import { api } from "../../lib/api";
 import { useIdempotencyKey } from "../../lib/idempotency";

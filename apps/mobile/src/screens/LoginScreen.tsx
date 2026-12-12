@@ -7,7 +7,7 @@ import { getLoginErrorMessage, loginSchema } from "@footconnect/shared";
 import { colors, gradients, spacing } from "@footconnect/ui";
 import { useAuth } from "../lib/auth-context";
 import { apiBaseUrl } from "../lib/api";
-import { Button, Input, Logo, Text } from "../components/ui";
+import { Button, Input, Logo, Text } from "../components/legacy";
 import type { AuthStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;

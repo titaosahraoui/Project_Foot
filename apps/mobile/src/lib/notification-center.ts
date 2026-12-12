@@ -1,6 +1,6 @@
 import type { NotificationDto } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import type { IconName } from "../components/ui";
+import type { IconName } from "../components/legacy";
 import { formatAlgiersDateTime } from "./algiers-time";
 
 export interface NotificationMeta {
