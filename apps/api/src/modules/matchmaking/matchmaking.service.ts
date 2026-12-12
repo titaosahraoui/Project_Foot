@@ -1395,16 +1395,30 @@ export async function cancelChallenge(
 
 /**
  * Expires challenges whose response or booking deadline has passed.
- * Does not change unrelated rows.
+ * An accepted challenge whose Booking is waiting for the Pitch Owner or
+ * confirmed does not expire. Does not change unrelated rows.
  */
 export async function expireDueChallenges(
   now: Date = new Date(),
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
-  const execute = async (client?: RepositoryContext) => {
+  const execute = async (client: RepositoryContext) => {
     const due = await repo.findDueChallenges(now, client);
-    const result = await repo.expireDueChallenges(now, client);
-    for (const c of (Array.isArray(due) ? due : [])) {
+    const acceptedIds = due.filter((c) => c.status === "ACCEPTED").map((c) => c.id);
+    const withBooking = await bookingsService.getChallengeIdsWithBlockingBooking(
+      acceptedIds,
+      client,
+    );
+    const toExpire = due.filter((c) => !withBooking.has(c.id));
+    const expiredIds = new Set(
+      await repo.expireChallengesByIds(
+        toExpire.map((c) => c.id),
+        now,
+        client,
+      ),
+    );
+    for (const c of toExpire) {
+      if (!expiredIds.has(c.id)) continue;
       await notificationsService.recordOutboxEvent(
         `challenge:expired:${c.id}`,
         "challenge.expired",
@@ -1417,10 +1431,10 @@ export async function expireDueChallenges(
         client,
       );
     }
-    return result;
+    return { count: expiredIds.size };
   };
 
-  return execute(tx);
+  return tx ? execute(tx) : withTransaction(execute);
 }
 
 export function computeChallengeAvailableActions(

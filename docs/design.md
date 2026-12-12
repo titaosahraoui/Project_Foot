@@ -182,7 +182,7 @@ Format and availability are hard eligibility rules, not score padding. Each resu
 9. The Pitch Owner confirms or declines before the response deadline.
 10. Confirmation atomically creates one scheduled match and its participant snapshots.
 11. After a decline, expiry or owner cancellation, the Organizer gets a one-tap **Book again** that keeps the challenge's Format and window, until the booking deadline passes.
-12. If the booking deadline passes first, no match is created and the challenge can no longer be booked.
+12. If the booking deadline passes first, no match is created and the challenge can no longer be booked. An accepted challenge whose Booking is waiting for the Pitch Owner or confirmed doesn't expire.
 
 When a Slot is taken mid-flow, the app refreshes the Slots and keeps the chosen option. When the option is deactivated, it returns to the options list. When the Pitch no longer fits, it returns to the Pitch list. The opposing Captain sees the same Booking status, without the actions.
 

@@ -218,6 +218,22 @@ export function findActiveBookingByChallengeId(
   });
 }
 
+export async function findChallengeIdsWithBlockingBooking(
+  challengeIds: readonly string[],
+  db: RepositoryContext = prisma,
+): Promise<string[]> {
+  if (challengeIds.length === 0) return [];
+  const rows = await db.booking.findMany({
+    where: {
+      challengeId: { in: [...challengeIds] },
+      status: { in: ["PENDING_OWNER_CONFIRMATION", "CONFIRMED"] },
+    },
+    select: { challengeId: true },
+    distinct: ["challengeId"],
+  });
+  return rows.map((row) => row.challengeId);
+}
+
 export function findConflictingBooking(
   pitchId: string,
   startAt: Date,

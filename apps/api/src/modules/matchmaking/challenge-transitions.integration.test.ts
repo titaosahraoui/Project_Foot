@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import type { BookingStatus } from "@prisma/client";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "../../lib/prisma";
+import { withTransaction } from "../../lib/transaction";
 import {
   calculateChallengeBookingDeadline,
   calculateChallengeResponseDeadline,
@@ -716,6 +718,149 @@ describe("challenge transitions (integration)", () => {
       ]);
       expect(pendingAt?.status).toBe("EXPIRED");
       expect(acceptedAt?.status).toBe("EXPIRED");
+    });
+  });
+
+  describe("expiring due challenges", () => {
+    let ownerId = "";
+    let pitchId = "";
+
+    beforeAll(async () => {
+      const owner = await prisma.user.create({
+        data: {
+          email: uniqueEmail(`expiryOwner_${runId}`),
+          passwordHash: password,
+          displayName: "Expiry Pitch Owner",
+          roles: ["PITCH_OWNER"],
+        },
+      });
+      ownerId = owner.id;
+      const pitch = await prisma.pitch.create({
+        data: {
+          ownerId,
+          name: `Expiry Pitch ${runId}`,
+          address: "1 Rue Test",
+          city: "Algiers",
+          lat: 36.75,
+          lng: 3.05,
+          surface: "ARTIFICIAL_TURF",
+          currency: "DZD",
+          isActive: true,
+        },
+      });
+      pitchId = pitch.id;
+    });
+
+    afterAll(async () => {
+      await prisma.user.deleteMany({ where: { id: ownerId } });
+    });
+
+    function addMinutes(at: Date, minutes: number): Date {
+      return new Date(at.getTime() + minutes * 60_000);
+    }
+
+    async function pendingChallenge() {
+      const [cAvail, oAvail] = await Promise.all([
+        createTestAvailability(challengerTeamId, challengerCaptainId),
+        createTestAvailability(opponentTeamId, opponentCaptainId),
+      ]);
+      return createTestChallenge(
+        challengerTeamId,
+        opponentTeamId,
+        cAvail.id,
+        oAvail.id,
+        challengerCaptainId,
+        "PENDING",
+      );
+    }
+
+    async function acceptedChallengeWithBooking(
+      status: BookingStatus | null,
+    ): Promise<{ id: string; startAt: Date; bookingDeadline: Date }> {
+      const [cAvail, oAvail] = await Promise.all([
+        createTestAvailability(challengerTeamId, challengerCaptainId),
+        createTestAvailability(opponentTeamId, opponentCaptainId),
+      ]);
+      const bookingDeadline = addMinutes(matchStart, -120);
+      const challenge = await createTestChallenge(
+        challengerTeamId,
+        opponentTeamId,
+        cAvail.id,
+        oAvail.id,
+        challengerCaptainId,
+        "ACCEPTED",
+        { respondedAt: addMinutes(baseNow, 60), bookingDeadline },
+      );
+      if (status !== null) {
+        await prisma.booking.create({
+          data: {
+            pitchId,
+            challengeId: challenge.id,
+            organizerUserId: challengerCaptainId,
+            challengerTeamId,
+            opponentTeamId,
+            startAt: challenge.startAt,
+            endAt: challenge.endAt,
+            priceAmountMinor: 800000,
+            status,
+            ownerResponseDeadline: addMinutes(baseNow, 240),
+          },
+        });
+      }
+      return { id: challenge.id, startAt: challenge.startAt, bookingDeadline };
+    }
+
+    async function statusOf(id: string) {
+      const row = await prisma.matchChallenge.findUniqueOrThrow({ where: { id } });
+      return row.status;
+    }
+
+    function expiredEventsFor(id: string) {
+      return prisma.notificationOutbox.findMany({
+        where: { eventKey: `challenge:expired:${id}` },
+      });
+    }
+
+    it("keeps an accepted challenge whose Booking is still waiting at the booking deadline", async () => {
+      const challenge = await acceptedChallengeWithBooking("PENDING_OWNER_CONFIRMATION");
+      await expireDueChallenges(addMinutes(challenge.bookingDeadline, 1));
+      expect(await statusOf(challenge.id)).toBe("ACCEPTED");
+      expect(await expiredEventsFor(challenge.id)).toHaveLength(0);
+    });
+    it("keeps an accepted challenge with a confirmed Booking after its start time", async () => {
+      const challenge = await acceptedChallengeWithBooking("CONFIRMED");
+      await expireDueChallenges(addMinutes(challenge.startAt, 1));
+      expect(await statusOf(challenge.id)).toBe("ACCEPTED");
+    });
+    it("expires an accepted challenge with no Booking at its booking deadline", async () => {
+      const challenge = await acceptedChallengeWithBooking(null);
+      await expireDueChallenges(addMinutes(challenge.bookingDeadline, 1));
+      expect(await statusOf(challenge.id)).toBe("EXPIRED");
+      expect(await expiredEventsFor(challenge.id)).toHaveLength(1);
+    });
+    it("expires an accepted challenge whose Booking was declined, at the booking deadline", async () => {
+      const challenge = await acceptedChallengeWithBooking("DECLINED");
+      await expireDueChallenges(addMinutes(challenge.bookingDeadline, 1));
+      expect(await statusOf(challenge.id)).toBe("EXPIRED");
+    });
+    it("still expires a pending challenge at its response deadline", async () => {
+      const challenge = await pendingChallenge();
+      await expireDueChallenges(addMinutes(challenge.responseDeadline, 1));
+      expect(await statusOf(challenge.id)).toBe("EXPIRED");
+      expect(await expiredEventsFor(challenge.id)).toHaveLength(1);
+    });
+    it("expires inside the caller's transaction, and rolls back with it", async () => {
+      const challenge = await acceptedChallengeWithBooking(null);
+      const due = addMinutes(challenge.bookingDeadline, 1);
+      await expect(
+        withTransaction(async (tx) => {
+          await expireDueChallenges(due, tx);
+          throw new Error("caller rolls back");
+        }),
+      ).rejects.toThrow("caller rolls back");
+      expect(await statusOf(challenge.id)).toBe("ACCEPTED");
+      await withTransaction((tx) => expireDueChallenges(due, tx));
+      expect(await statusOf(challenge.id)).toBe("EXPIRED");
     });
   });
 });
