@@ -12,6 +12,7 @@ import {
   cancelChallenge,
   declineChallenge,
   expireDueChallenges,
+  getChallengeForBooking,
 } from "./matchmaking.service";
 import { uniqueEmail } from "../../test/integration-helpers";
 
@@ -861,6 +862,43 @@ describe("challenge transitions (integration)", () => {
       expect(await statusOf(challenge.id)).toBe("ACCEPTED");
       await withTransaction((tx) => expireDueChallenges(due, tx));
       expect(await statusOf(challenge.id)).toBe("EXPIRED");
+    });
+    it("keeps a challenge whose Booking is being created when the sweep runs at its deadline", async () => {
+      const challenge = await acceptedChallengeWithBooking(null);
+      const due = addMinutes(challenge.bookingDeadline, 1);
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let locked!: () => void;
+      const holderLocked = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      const holder = withTransaction(async (tx) => {
+        await getChallengeForBooking(challenge.id, tx);
+        await tx.booking.create({
+          data: {
+            pitchId,
+            challengeId: challenge.id,
+            organizerUserId: challengerCaptainId,
+            challengerTeamId,
+            opponentTeamId,
+            startAt: challenge.startAt,
+            endAt: addMinutes(challenge.startAt, 120),
+            priceAmountMinor: 800000,
+            status: "PENDING_OWNER_CONFIRMATION",
+            ownerResponseDeadline: addMinutes(baseNow, 240),
+          },
+        });
+        locked();
+        await released;
+      });
+      await holderLocked;
+      const sweep = expireDueChallenges(due);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      release();
+      await Promise.all([holder, sweep]);
+      expect(await statusOf(challenge.id)).toBe("ACCEPTED");
     });
   });
 });

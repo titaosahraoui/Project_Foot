@@ -636,6 +636,7 @@ describe("Challenge Transitions (table-driven transition tests)", () => {
         due("kept", "ACCEPTED"),
         due("bare", "ACCEPTED"),
       ]);
+      vi.mocked(repo.lockAcceptedChallengeIdsSkipLocked).mockResolvedValue(["kept", "bare"]);
       vi.mocked(bookingsService.getChallengeIdsWithBlockingBooking).mockResolvedValue(
         new Set(["kept"]),
       );

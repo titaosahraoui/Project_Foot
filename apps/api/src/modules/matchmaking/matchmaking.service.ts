@@ -1403,10 +1403,18 @@ export async function expireDueChallenges(
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
   const execute = async (client: RepositoryContext) => {
-    const due = await repo.findDueChallenges(now, client);
-    const acceptedIds = due.filter((c) => c.status === "ACCEPTED").map((c) => c.id);
+    const found = await repo.findDueChallenges(now, client);
+    // Lock the accepted rows before asking bookings, so a Booking being created
+    // can't commit after the check. Rows it holds are caught by the next sweep.
+    const locked = new Set(
+      await repo.lockAcceptedChallengeIdsSkipLocked(
+        found.filter((c) => c.status === "ACCEPTED").map((c) => c.id),
+        client,
+      ),
+    );
+    const due = found.filter((c) => c.status !== "ACCEPTED" || locked.has(c.id));
     const withBooking = await bookingsService.getChallengeIdsWithBlockingBooking(
-      acceptedIds,
+      [...locked],
       client,
     );
     const toExpire = due.filter((c) => !withBooking.has(c.id));

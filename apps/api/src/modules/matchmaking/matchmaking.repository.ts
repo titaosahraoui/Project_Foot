@@ -386,6 +386,24 @@ export function findDueChallenges(
 }
 
 /**
+ * Locks the given ACCEPTED challenges and returns the ids it locked. Rows held
+ * by another transaction (a Booking being created) are skipped, so the sweep
+ * never waits on them and catches them on its next run.
+ */
+export async function lockAcceptedChallengeIdsSkipLocked(
+  ids: readonly string[],
+  db: RepositoryContext,
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM match_challenges
+    WHERE id = ANY(${[...ids]}::text[]) AND status = 'ACCEPTED'
+    FOR UPDATE SKIP LOCKED
+  `;
+  return rows.map((row) => row.id);
+}
+
+/**
  * Expires the given challenges that are still due (PENDING past a deadline or
  * start, ACCEPTED past the booking deadline or start) and returns the ids it
  * changed.
