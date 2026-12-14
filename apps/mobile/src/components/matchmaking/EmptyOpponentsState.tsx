@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Button, Card, Icon, Text } from "../ui";
+import { Button, Card, Icon, Text } from "../legacy";
 
 export interface EmptyOpponentsStateProps {
   onEditAvailability: () => void;

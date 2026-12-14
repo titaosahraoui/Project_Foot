@@ -1,7 +1,7 @@
 import { StyleSheet, View } from "react-native";
 import type { OpponentRecommendation } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Card, Icon, Text, TrustSignalRing } from "../ui";
+import { Badge, Card, Icon, Text, TrustSignalRing } from "../legacy";
 import { fontFamily } from "../../theme/fonts";
 
 export interface RecommendationCardProps {

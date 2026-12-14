@@ -7,7 +7,7 @@ import {
 } from "react-native";
 import type { NotificationDto } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Icon, Text } from "../ui";
+import { Icon, Text } from "../legacy";
 import { fontFamily } from "../../theme/fonts";
 import {
   formatRelativeTime,

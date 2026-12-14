@@ -2,7 +2,7 @@ import { StyleSheet, TouchableOpacity, View } from "react-native";
 import type { Pitch } from "@footconnect/shared";
 import { formatPitchPrice } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Card, Icon, Text } from "../ui";
+import { Badge, Card, Icon, Text } from "../legacy";
 import { calculateDistanceKm, formatDistance } from "../../lib/geo";
 import { formatPitchFormat, formatPitchSurface } from "../../lib/format-pitch";
 

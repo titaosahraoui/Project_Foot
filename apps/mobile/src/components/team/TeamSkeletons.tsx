@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Card, SkeletonBar, Text } from "../ui";
+import { Card, SkeletonBar, Text } from "../legacy";
 
 function Copy({ message }: { message: string }) {
   return (

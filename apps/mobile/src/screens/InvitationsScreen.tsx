@@ -2,7 +2,7 @@ import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { colors, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
-import { Button, Card, Text } from "../components/ui";
+import { Button, Card, Text } from "../components/legacy";
 
 export function InvitationsScreen() {
   const queryClient = useQueryClient();

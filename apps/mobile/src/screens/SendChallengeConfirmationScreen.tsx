@@ -16,7 +16,7 @@ import {
   type TeamAvailability,
 } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Avatar, Badge, Button, Card, Icon, Text } from "../components/ui";
+import { Avatar, Badge, Button, Card, Icon, Text } from "../components/legacy";
 import { api } from "../lib/api";
 import {
   formatAlgiersDateTime,

@@ -27,6 +27,7 @@ import {
   ArchivoNarrow_500Medium,
   ArchivoNarrow_700Bold,
 } from "@expo-google-fonts/archivo-narrow";
+import { FONT } from "./font-names";
 
 /** Passed to useFonts() in App.tsx. Keys double as the fontFamily strings in styles. */
 export const fontMap = {
@@ -64,26 +65,26 @@ export const fontMap = {
 export const fontFamily = {
   // Headlines (Barlow Condensed)
   display: "BarlowCondensed_800ExtraBold",
-  headline: "BarlowCondensed_700Bold",
+  headline: FONT.heading,
   headlineItalic: "BarlowCondensed_700Bold_Italic",
   headlineSemi: "BarlowCondensed_600SemiBold",
 
   // Body (Inter)
-  body: "Inter_400Regular",
-  bodyMedium: "Inter_500Medium",
-  bodySemiBold: "Inter_600SemiBold",
-  bodyBold: "Inter_700Bold",
-  label: "Inter_600SemiBold",
+  body: FONT.sans,
+  bodyMedium: FONT.sansMedium,
+  bodySemiBold: FONT.sansSemibold,
+  bodyBold: FONT.sansBold,
+  label: FONT.sansSemibold,
 
   // Stats / Data (JetBrains Mono)
   stats: "JetBrainsMono_700Bold",
   statsRegular: "JetBrainsMono_400Regular",
 
   // Legacy mappings for existing screens
-  sans: "Inter_400Regular",
-  sansMedium: "Inter_500Medium",
-  sansSemibold: "Inter_600SemiBold",
-  sansBold: "Inter_700Bold",
-  condensed: "BarlowCondensed_700Bold",
+  sans: FONT.sans,
+  sansMedium: FONT.sansMedium,
+  sansSemibold: FONT.sansSemibold,
+  sansBold: FONT.sansBold,
+  condensed: FONT.heading,
   condensedBold: "BarlowCondensed_800ExtraBold",
 } as const;

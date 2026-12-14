@@ -17,7 +17,7 @@ import type {
   TeamDetail,
 } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Input, Text } from "../components/ui";
+import { Badge, Button, Card, Icon, Input, Text } from "../components/legacy";
 import {
   CaptainOnlyNotice,
   RecommendationCard,

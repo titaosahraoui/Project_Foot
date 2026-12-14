@@ -2,7 +2,7 @@ import { StyleSheet, View } from "react-native";
 import type { AvailableSlot } from "@footconnect/shared";
 import { formatPitchPrice } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Icon, Text } from "../ui";
+import { Icon, Text } from "../legacy";
 import { formatAlgiersTime } from "../../lib/format-pitch";
 
 export interface PitchSlotCardProps {

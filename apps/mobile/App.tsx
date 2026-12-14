@@ -1,5 +1,9 @@
+import "./global.css";
+
 import { useCallback } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { PortalHost } from "@rn-primitives/portal";
+import { Uniwind } from "uniwind";
 import { StatusBar } from "expo-status-bar";
 import { NavigationContainer, type Theme as NavTheme } from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
@@ -11,7 +15,7 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap, fontFamily } from "./src/theme/fonts";
-import { Icon, type IconName } from "./src/components/ui";
+import { Icon, type IconName } from "./src/components/legacy";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
 import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
@@ -37,6 +41,9 @@ import { InvitationsScreen } from "./src/screens/InvitationsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
+
+// The app has one theme. RNR's components use dark: classes, so force dark before the first render.
+Uniwind.setTheme("dark");
 
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
@@ -302,6 +309,7 @@ export default function App() {
         <AuthProvider>
           <StatusBar style="light" />
           <NavigationRoot />
+          <PortalHost />
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

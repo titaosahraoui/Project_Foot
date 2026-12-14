@@ -17,12 +17,12 @@ import type {
 } from "@footconnect/shared";
 import { colors, radii, shadows, spacing } from "@footconnect/ui";
 import { api } from "../../lib/api";
-import { Avatar } from "../ui/Avatar";
-import { Badge } from "../ui/Badge";
-import { Button } from "../ui/Button";
-import { Card } from "../ui/Card";
-import { Icon } from "../ui/Icon";
-import { Text } from "../ui/Text";
+import { Avatar } from "../legacy/Avatar";
+import { Badge } from "../legacy/Badge";
+import { Button } from "../legacy/Button";
+import { Card } from "../legacy/Card";
+import { Icon } from "../legacy/Icon";
+import { Text } from "../legacy/Text";
 import {
   FORMATION_CONFIGS,
   FormationBoard,

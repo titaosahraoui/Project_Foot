@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { TeamAvailability, TeamDetail } from "@footconnect/shared";
 import { colors, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Text } from "../components/ui";
+import { Badge, Button, Card, Icon, Text } from "../components/legacy";
 import {
   AvailabilityCard,
   CaptainOnlyNotice,

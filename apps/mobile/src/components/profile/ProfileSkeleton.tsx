@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Card, SkeletonBar as Bar, Text } from "../ui";
+import { Card, SkeletonBar as Bar, Text } from "../legacy";
 
 /** Placeholder cards with a line of copy, shown while the Profile loads. */
 export function ProfileSkeleton({ message = "Loading your profile…" }: { message?: string }) {

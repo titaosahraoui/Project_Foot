@@ -13,7 +13,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { MatchChallengeDetail } from "@footconnect/shared";
 import { formatPitchPrice } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
-import { Avatar, Badge, Button, Card, Icon, Text } from "../components/ui";
+import { Avatar, Badge, Button, Card, Icon, Text } from "../components/legacy";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import {

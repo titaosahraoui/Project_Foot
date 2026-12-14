@@ -21,7 +21,7 @@ import { colors, radii, spacing } from "@footconnect/ui";
 import { ProfileChoiceField } from "../components/profile/ProfileChoiceField";
 import { ProfileSkeleton } from "../components/profile/ProfileSkeleton";
 import { ProfileLocationFields } from "../components/profile/ProfileLocationFields";
-import { Avatar, Badge, Button, Card, Input, Text } from "../components/ui";
+import { Avatar, Badge, Button, Card, Input, Text } from "../components/legacy";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { describeLocation } from "../lib/profile-location";

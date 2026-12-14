@@ -12,7 +12,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import type { LeaderboardEntry } from "@footconnect/shared";
 import { colors, radii, spacing } from "@footconnect/ui";
 import { api } from "../lib/api";
-import { Badge, Button, Card, Icon, Text } from "../components/ui";
+import { Badge, Button, Card, Icon, Text } from "../components/legacy";
 import { fontFamily } from "../theme/fonts";
 import { getReliabilityBadgeInfo } from "../lib/competition-ui";
 

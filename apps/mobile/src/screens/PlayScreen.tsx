@@ -28,7 +28,7 @@ import {
   Icon,
   Text,
   TrustSignalRing,
-} from "../components/ui";
+} from "../components/legacy";
 import { PitchCard, PitchDetailModal } from "../components/pitch";
 import { useAuth } from "../lib/auth-context";
 import { api } from "../lib/api";

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from "react-native";
 import { spacing } from "@footconnect/ui";
-import { Input } from "../ui";
+import { Input } from "../legacy";
 
 interface ProfileLocationFieldsProps {
   latitude: string;
