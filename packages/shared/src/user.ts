@@ -11,7 +11,8 @@ export type SkillLevel = z.infer<typeof skillLevelSchema>;
 export const playerPositionSchema = z.enum(["GK", "DEF", "MID", "FWD", "FLEX"]);
 export type PlayerPosition = z.infer<typeof playerPositionSchema>;
 
-export const displayNameSchema = z.string().trim().min(1).max(50);
+export const DISPLAY_NAME_MAX_LENGTH = 50;
+export const displayNameSchema = z.string().trim().min(1).max(DISPLAY_NAME_MAX_LENGTH);
 
 export const avatarUrlSchema = z
   .string()

@@ -54,9 +54,9 @@ export function LoginScreen({ navigation }: Props) {
       const first = check.problems[0]?.field;
       if (first === "email") emailRef.current?.focus();
       else passwordRef.current?.focus();
-      // Android reads the error text's live region. iOS needs an explicit announcement,
-      // queued behind VoiceOver's speech for the field that took focus.
-      if (Platform.OS === "ios") {
+      // Each error text is a live region, which reads the message but not the count.
+      // Announce the count on both phones, queued behind the speech for the focused field.
+      if (Platform.OS !== "web") {
         AccessibilityInfo.announceForAccessibilityWithOptions(
           problemCountAnnouncement(check.problems.length),
           { queue: true },

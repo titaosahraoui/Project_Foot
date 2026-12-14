@@ -1,4 +1,5 @@
 import {
+  DISPLAY_NAME_MAX_LENGTH,
   emailSchema,
   loginSchema,
   PASSWORD_MAX_LENGTH,
@@ -8,8 +9,6 @@ import {
   type RegisterInput,
 } from "@footconnect/shared";
 import type { FieldProblem, FormCheck } from "./form-problems";
-
-const DISPLAY_NAME_MAX_LENGTH = 50;
 
 function emailProblem(email: string): FieldProblem | undefined {
   if (!email.trim()) return { field: "email", message: "Enter your email address." };
