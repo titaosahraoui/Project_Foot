@@ -832,6 +832,7 @@ describe("challenge transitions (integration)", () => {
       const challenge = await acceptedChallengeWithBooking("CONFIRMED");
       await expireDueChallenges(addMinutes(challenge.startAt, 1));
       expect(await statusOf(challenge.id)).toBe("ACCEPTED");
+      expect(await expiredEventsFor(challenge.id)).toHaveLength(0);
     });
     it("expires an accepted challenge with no Booking at its booking deadline", async () => {
       const challenge = await acceptedChallengeWithBooking(null);
@@ -894,11 +895,19 @@ describe("challenge transitions (integration)", () => {
         await released;
       });
       await holderLocked;
+      // The holder still has the challenge's lock and its uncommitted Booking.
+      // The sweep must skip the row, not wait on it.
       const sweep = expireDueChallenges(due);
-      await new Promise((resolve) => setTimeout(resolve, 300));
+      const outcome = await Promise.race([
+        sweep,
+        new Promise<"timeout">((resolve) => setTimeout(() => resolve("timeout"), 5000)),
+      ]);
       release();
       await Promise.all([holder, sweep]);
+      expect(outcome).not.toBe("timeout");
+      expect(outcome).toEqual({ count: 0 });
       expect(await statusOf(challenge.id)).toBe("ACCEPTED");
+      expect(await expiredEventsFor(challenge.id)).toHaveLength(0);
     });
   });
 });

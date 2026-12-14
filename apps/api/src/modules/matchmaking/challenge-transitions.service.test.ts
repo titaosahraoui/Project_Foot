@@ -630,27 +630,72 @@ describe("Challenge Transitions (table-driven transition tests)", () => {
       organizerUserId: challengerCaptainId,
     });
 
+    const eventKeys = () =>
+      vi.mocked(notificationsService.recordOutboxEvent).mock.calls.map((call) => call[0]);
+
+    beforeEach(() => {
+      vi.mocked(notificationsService.recordOutboxEvent).mockClear();
+      vi.mocked(bookingsService.getChallengeIdsWithBlockingBooking).mockReset();
+    });
+
     it("expires due challenges without a Blocking Booking and returns the count", async () => {
       vi.mocked(repo.findDueChallenges).mockResolvedValue([
         due("pending", "PENDING"),
         due("kept", "ACCEPTED"),
         due("bare", "ACCEPTED"),
       ]);
-      vi.mocked(repo.lockAcceptedChallengeIdsSkipLocked).mockResolvedValue(["kept", "bare"]);
-      vi.mocked(bookingsService.getChallengeIdsWithBlockingBooking).mockResolvedValue(
-        new Set(["kept"]),
-      );
+      vi.mocked(bookingsService.getChallengeIdsWithBlockingBooking)
+        .mockResolvedValueOnce(new Set(["kept"]))
+        .mockResolvedValueOnce(new Set());
+      vi.mocked(repo.lockAcceptedChallengeIdsSkipLocked).mockResolvedValue(["bare"]);
       vi.mocked(repo.expireChallengesByIds).mockResolvedValue(["pending", "bare"]);
 
       const result = await expireDueChallenges(now);
 
       expect(result).toEqual({ count: 2 });
-      expect(bookingsService.getChallengeIdsWithBlockingBooking).toHaveBeenCalledWith(
+      expect(bookingsService.getChallengeIdsWithBlockingBooking).toHaveBeenNthCalledWith(
+        1,
         ["kept", "bare"],
         {},
       );
+      expect(repo.lockAcceptedChallengeIdsSkipLocked).toHaveBeenCalledWith(["bare"], {});
+      expect(bookingsService.getChallengeIdsWithBlockingBooking).toHaveBeenNthCalledWith(
+        2,
+        ["bare"],
+        {},
+      );
       expect(repo.expireChallengesByIds).toHaveBeenCalledWith(["pending", "bare"], now, {});
-      expect(notificationsService.recordOutboxEvent).toHaveBeenCalledTimes(2);
+      expect(eventKeys()).toEqual(["challenge:expired:pending", "challenge:expired:bare"]);
+    });
+
+    it("writes events only for the ids the repository changed", async () => {
+      vi.mocked(repo.findDueChallenges).mockResolvedValue([
+        due("one", "PENDING"),
+        due("two", "PENDING"),
+      ]);
+      vi.mocked(repo.lockAcceptedChallengeIdsSkipLocked).mockResolvedValue([]);
+      vi.mocked(repo.expireChallengesByIds).mockResolvedValue(["two"]);
+
+      const result = await expireDueChallenges(now);
+
+      expect(repo.expireChallengesByIds).toHaveBeenCalledWith(["one", "two"], now, {});
+      expect(result).toEqual({ count: 1 });
+      expect(eventKeys()).toEqual(["challenge:expired:two"]);
+    });
+
+    it("leaves out an accepted challenge whose Booking appears after the lock", async () => {
+      vi.mocked(repo.findDueChallenges).mockResolvedValue([due("late", "ACCEPTED")]);
+      vi.mocked(bookingsService.getChallengeIdsWithBlockingBooking)
+        .mockResolvedValueOnce(new Set())
+        .mockResolvedValueOnce(new Set(["late"]));
+      vi.mocked(repo.lockAcceptedChallengeIdsSkipLocked).mockResolvedValue(["late"]);
+      vi.mocked(repo.expireChallengesByIds).mockResolvedValue([]);
+
+      const result = await expireDueChallenges(now);
+
+      expect(repo.expireChallengesByIds).toHaveBeenCalledWith([], now, {});
+      expect(result).toEqual({ count: 0 });
+      expect(eventKeys()).toEqual([]);
     });
   });
 });

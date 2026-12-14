@@ -1404,20 +1404,28 @@ export async function expireDueChallenges(
 ): Promise<{ count: number }> {
   const execute = async (client: RepositoryContext) => {
     const found = await repo.findDueChallenges(now, client);
-    // Lock the accepted rows before asking bookings, so a Booking being created
-    // can't commit after the check. Rows it holds are caught by the next sweep.
+    const acceptedIds = found.filter((c) => c.status === "ACCEPTED").map((c) => c.id);
+    // Ask without a lock first, so challenges kept by a Booking are never locked.
+    const booked = await bookingsService.getChallengeIdsWithBlockingBooking(
+      acceptedIds,
+      client,
+    );
+    // Lock the candidates, then ask again under the lock: a Booking being created
+    // holds its row (skipped, caught by the next sweep), and one that committed
+    // since the first read shows up now.
     const locked = new Set(
       await repo.lockAcceptedChallengeIdsSkipLocked(
-        found.filter((c) => c.status === "ACCEPTED").map((c) => c.id),
+        acceptedIds.filter((id) => !booked.has(id)),
         client,
       ),
     );
-    const due = found.filter((c) => c.status !== "ACCEPTED" || locked.has(c.id));
-    const withBooking = await bookingsService.getChallengeIdsWithBlockingBooking(
-      [...locked],
-      client,
+    const bookedNow =
+      locked.size > 0
+        ? await bookingsService.getChallengeIdsWithBlockingBooking([...locked], client)
+        : new Set<string>();
+    const toExpire = found.filter(
+      (c) => c.status !== "ACCEPTED" || (locked.has(c.id) && !bookedNow.has(c.id)),
     );
-    const toExpire = due.filter((c) => !withBooking.has(c.id));
     const expiredIds = new Set(
       await repo.expireChallengesByIds(
         toExpire.map((c) => c.id),
