@@ -26,6 +26,15 @@ export function isCaptainMember(m: RosterMember): boolean {
   return (m.teamRole ?? m.role) === "CAPTAIN";
 }
 
+/** The Teams the viewer captains, in the order given. */
+export function teamsCaptainedBy<T extends { members: readonly RosterMember[] }>(
+  teams: readonly T[],
+  userId: string | undefined,
+): T[] {
+  if (!userId) return [];
+  return teams.filter((t) => t.members.some((m) => m.userId === userId && isCaptainMember(m)));
+}
+
 /** Captain first, then the remaining members by position, then name. */
 export function orderTeamMembers<T extends RosterMember>(members: readonly T[]): T[] {
   return [...members].sort((a, b) => {
