@@ -1,93 +1,193 @@
-import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, View } from "react-native";
+import { useRef, useState } from "react";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  TextInput,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { LinearGradient } from "expo-linear-gradient";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { getLoginErrorMessage, loginSchema } from "@footconnect/shared";
-import { colors, gradients, spacing } from "@footconnect/ui";
+import { CircleAlert, Info } from "lucide-react-native";
+import { getLoginErrorMessage, getWrongAppMessage } from "@footconnect/shared";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Text } from "@/components/ui/text";
+import { LogoLockup } from "../components/brand";
+import { FormField } from "../components/forms";
+import { checkSignIn } from "../lib/auth-forms";
+import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { useAuth } from "../lib/auth-context";
 import { apiBaseUrl } from "../lib/api";
-import { Button, Input, Logo, Text } from "../components/legacy";
 import type { AuthStackParamList } from "../navigation";
 
+// The Input kit component types its ref as both TextInput types RN 0.88 exposes.
+type InputRef = TextInput & React.ComponentRef<typeof TextInput>;
+
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
+
+type ApiProblem = { message: string; wrongApp: boolean };
 
 export function LoginScreen({ navigation }: Props) {
   const { login, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [showPassword, setShowPassword] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [apiProblem, setApiProblem] = useState<ApiProblem | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const emailRef = useRef<InputRef>(null);
+  const passwordRef = useRef<InputRef>(null);
+
+  const check = checkSignIn({ email, password });
+  const problems = attempted && !check.ok ? check.problems : [];
+  const emailError = problemFor(problems, "email");
+  const passwordError = problemFor(problems, "password");
 
   async function onSubmit() {
-    setError(null);
-    const parsed = loginSchema.safeParse({ email, password });
-    if (!parsed.success) {
-      setError("Enter a valid email and password.");
+    if (submitting) return;
+    setAttempted(true);
+    setApiProblem(null);
+    if (!check.ok) {
+      const first = check.problems[0]?.field;
+      if (first === "email") emailRef.current?.focus();
+      else passwordRef.current?.focus();
+      // Android reads the error text's live region. iOS needs an explicit announcement.
+      if (Platform.OS === "ios") {
+        AccessibilityInfo.announceForAccessibility(problemCountAnnouncement(check.problems.length));
+      }
       return;
     }
     setSubmitting(true);
     try {
-      await login(parsed.data);
+      await login(check.input);
     } catch (loginError) {
-      setError(getLoginErrorMessage(loginError, apiBaseUrl));
+      const wrongApp = getWrongAppMessage(loginError);
+      setApiProblem(
+        wrongApp
+          ? { message: wrongApp, wrongApp: true }
+          : { message: getLoginErrorMessage(loginError, apiBaseUrl), wrongApp: false },
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <LinearGradient colors={gradients.hero as unknown as readonly [string, string]} style={styles.flex}>
-      <SafeAreaView style={styles.flex}>
-        <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-          <View style={styles.container}>
-            <Logo size={56} />
-            <Text variant="displayM" style={styles.title}>
-              WELCOME{"\n"}BACK
+    <SafeAreaView style={{ flex: 1 }} className="bg-background">
+      <KeyboardAvoidingView
+        className="bg-background flex-1"
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerClassName="grow justify-center gap-6 px-6 py-8"
+        >
+          <View className="gap-6">
+            <LogoLockup size={48} />
+            <Text
+              accessibilityRole="header"
+              className="font-heading text-foreground text-[32px] leading-10"
+            >
+              Sign in
             </Text>
-            <Text variant="bodySmall" style={styles.sub}>
-              Book. Play. Rank up.
-            </Text>
+          </View>
 
-            <View style={styles.form}>
+          <View className="gap-4">
+            <FormField label="Email" nativeID="sign-in-email" error={emailError}>
               <Input
-                label="Email"
+                ref={emailRef}
+                aria-labelledby="sign-in-email"
+                aria-invalid={emailError ? true : undefined}
+                className="h-12"
                 placeholder="you@example.com"
+                placeholderTextColorClassName="accent-muted-foreground"
                 autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
                 keyboardType="email-address"
+                textContentType="emailAddress"
+                returnKeyType="next"
+                submitBehavior="submit"
                 value={email}
                 onChangeText={setEmail}
+                onSubmitEditing={() => passwordRef.current?.focus()}
               />
-              <Input label="Password" placeholder="••••••••" secureTextEntry value={password} onChangeText={setPassword} />
-              {notice && !error ? <Text color={colors.warning}>{notice}</Text> : null}
-              {error ? <Text color={colors.danger}>{error}</Text> : null}
-              <Button label="Sign in" loading={submitting} onPress={onSubmit} size="lg" />
-            </View>
+            </FormField>
 
-            <Pressable onPress={() => navigation.navigate("Register")} style={styles.link}>
-              <Text variant="bodySmall" color={colors.textSecondary}>
-                No account? <Text color={colors.brand}>Create one</Text>
-              </Text>
-            </Pressable>
-
-            {__DEV__ ? (
-              <Text variant="caption" color={colors.textMuted} style={styles.devApi}>
-                API: {apiBaseUrl}
-              </Text>
-            ) : null}
+            <FormField label="Password" nativeID="sign-in-password" error={passwordError}>
+              <View>
+                <Input
+                  ref={passwordRef}
+                  aria-labelledby="sign-in-password"
+                  aria-invalid={passwordError ? true : undefined}
+                  className="h-12 pr-20"
+                  placeholder="Your password"
+                  placeholderTextColorClassName="accent-muted-foreground"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="current-password"
+                  textContentType="password"
+                  secureTextEntry={!showPassword}
+                  returnKeyType="done"
+                  value={password}
+                  onChangeText={setPassword}
+                  onSubmitEditing={onSubmit}
+                />
+                <Button
+                  variant="ghost"
+                  className="absolute right-1 top-0.5 h-11 px-3"
+                  accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                  onPress={() => setShowPassword((shown) => !shown)}
+                >
+                  <Text>{showPassword ? "Hide" : "Show"}</Text>
+                </Button>
+              </View>
+            </FormField>
           </View>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    </LinearGradient>
+
+          {apiProblem ? (
+            <Alert variant="destructive" icon={CircleAlert}>
+              {apiProblem.wrongApp ? (
+                <AlertTitle>This account uses the FootConnect dashboard</AlertTitle>
+              ) : null}
+              <AlertDescription>{apiProblem.message}</AlertDescription>
+            </Alert>
+          ) : notice ? (
+            <Alert icon={Info}>
+              <AlertDescription>{notice}</AlertDescription>
+            </Alert>
+          ) : null}
+
+          <Button
+            className="h-12 w-full"
+            disabled={submitting}
+            accessibilityState={{ disabled: submitting, busy: submitting }}
+            onPress={onSubmit}
+          >
+            {submitting ? <ActivityIndicator colorClassName="accent-primary-foreground" /> : null}
+            <Text>Sign in</Text>
+          </Button>
+
+          <Button
+            variant="link"
+            role="link"
+            className="h-11 self-center"
+            onPress={() => navigation.navigate("Register")}
+          >
+            <Text className="text-muted-foreground">
+              No account? <Text className="text-primary font-sans-medium">Create one</Text>
+            </Text>
+          </Button>
+
+          {__DEV__ ? (
+            <Text className="text-muted-foreground text-center text-xs">API: {apiBaseUrl}</Text>
+          ) : null}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  container: { flex: 1, justifyContent: "center", paddingHorizontal: spacing.gutter, gap: spacing.sm },
-  title: { marginTop: spacing.lg },
-  sub: { marginBottom: spacing.lg },
-  form: { gap: spacing.md, marginBottom: spacing.lg },
-  link: { alignItems: "center" },
-  devApi: { textAlign: "center", marginTop: spacing.sm },
-});

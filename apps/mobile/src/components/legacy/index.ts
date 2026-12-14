@@ -8,7 +8,6 @@ export { Badge } from "./Badge";
 export { SkeletonBar } from "./SkeletonBar";
 export { Icon } from "./Icon";
 export type { IconName } from "./Icon";
-export { Logo } from "./Logo";
 export { TierBadge } from "./TierBadge";
 export { EloStat } from "./EloStat";
 export { PlayerCard } from "./PlayerCard";
