@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -12,7 +12,7 @@ import {
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { usePreventRemove } from "@react-navigation/native";
+import { usePreventRemove, type NavigationAction } from "@react-navigation/native";
 import type {
   AvailableSlot,
   GameOption,
@@ -111,10 +111,20 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
 
   // The native back button steps back inside the screen while a Pitch is chosen,
   // so the screen has one back button and never a second one in its content.
-  usePreventRemove(selectedPitch !== null, () => {
-    if (selectedOption) setSelectedOption(null);
-    else setSelectedPitch(null);
+  // Only a back press steps back. Any other way out (a tab press, a notification) leaves the
+  // screen: the selection is dropped, which stops the prevention, then the action runs.
+  const [leaveAction, setLeaveAction] = useState<NavigationAction | null>(null);
+  usePreventRemove(selectedPitch !== null && leaveAction === null, ({ data }) => {
+    if (data.action.type === "GO_BACK" || data.action.type === "POP") {
+      if (selectedOption) setSelectedOption(null);
+      else setSelectedPitch(null);
+      return;
+    }
+    setLeaveAction(data.action);
   });
+  useEffect(() => {
+    if (leaveAction) navigation.dispatch(leaveAction);
+  }, [leaveAction, navigation]);
   const isSubmitting = actionInProgress !== null;
   const isConfirmModalOpen = !!selectedSlot;
 

@@ -8,8 +8,13 @@ export type StatusIconName =
   | "triangle-alert"
   | "circle-x";
 export type StatusTone = "warning" | "success" | "destructive" | "muted";
+export interface StatusStyle {
+  icon: StatusIconName;
+  tone: StatusTone;
+  label: string;
+}
 
-const STATUS_STYLES: Record<StatusKind, { icon: StatusIconName; tone: StatusTone; label: string }> = {
+const STATUS_STYLES: Record<StatusKind, StatusStyle> = {
   waiting: { icon: "clock", tone: "warning", label: "Waiting" },
   confirmed: { icon: "circle-check", tone: "success", label: "Confirmed" },
   "score-due": { icon: "pen-line", tone: "warning", label: "Score due" },
@@ -19,6 +24,6 @@ const STATUS_STYLES: Record<StatusKind, { icon: StatusIconName; tone: StatusTone
 };
 
 /** A status's icon, tone and default word. `StatusBadge` is the only place that shows one. */
-export function statusStyle(kind: StatusKind): { icon: StatusIconName; tone: StatusTone; label: string } {
+export function statusStyle(kind: StatusKind): StatusStyle {
   return STATUS_STYLES[kind];
 }

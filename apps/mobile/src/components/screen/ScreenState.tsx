@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import * as React from "react";
-import { View } from "react-native";
+import { AccessibilityInfo, Platform, View } from "react-native";
 
 const ERROR_MESSAGE = "Couldn't load this. Check your connection and try again.";
 
@@ -25,6 +25,14 @@ function ScreenState({
   action?: { label: string; onPress: () => void };
   onRetry?: () => void;
 }) {
+  const errorText = message ?? ERROR_MESSAGE;
+  // Android reads the live region below. iOS needs an explicit announcement.
+  React.useEffect(() => {
+    if (state === "error" && Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibilityWithOptions(errorText, { queue: true });
+    }
+  }, [state, errorText]);
+
   if (state === "loading") {
     return (
       <View accessibilityLabel="Loading" accessibilityState={{ busy: true }} className="gap-3">
@@ -42,7 +50,7 @@ function ScreenState({
   if (state === "error") {
     return (
       <View accessibilityLiveRegion="polite" className="items-start gap-3 py-4">
-        <Text className="text-foreground text-base">{message ?? ERROR_MESSAGE}</Text>
+        <Text className="text-foreground text-base">{errorText}</Text>
         {onRetry ? (
           <Button variant="outline" className="h-auto min-h-11" onPress={onRetry}>
             <Text>Retry</Text>

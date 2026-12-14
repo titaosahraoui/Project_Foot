@@ -19,7 +19,7 @@ import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { FONT } from "./src/theme/font-names";
-import { badgeText } from "./src/lib/tab-badge";
+import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
 import { queryKeys } from "./src/lib/query-keys";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
@@ -187,12 +187,6 @@ const tabBadgeStyle = {
   fontFamily: FONT.sansSemibold,
   fontSize: 11,
 };
-
-/** A tab's accessible name: its full label, plus its badge in words when it has one. */
-function tabAccessibilityLabel(label: string, count: number, noun: string): string {
-  const badge = badgeText(count);
-  return badge ? `${label}, ${badge} ${noun}` : label;
-}
 
 function MainTabs() {
   const { data: invitations } = useQuery({
