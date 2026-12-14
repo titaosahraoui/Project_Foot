@@ -15,7 +15,12 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap, fontFamily } from "./src/theme/fonts";
-import { Icon, type IconName } from "./src/components/legacy";
+import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
+import { Icon } from "@/components/ui/icon";
+import { Text } from "@/components/ui/text";
+import { FONT } from "./src/theme/font-names";
+import { badgeText } from "./src/lib/tab-badge";
+import { queryKeys } from "./src/lib/query-keys";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
 import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
@@ -72,24 +77,21 @@ const navTheme: NavTheme = {
 };
 
 const stackScreenOptions = {
-  headerStyle: { backgroundColor: colors.surfaceContainerHigh },
-  headerTintColor: colors.onSurface,
-  headerTitleStyle: {
-    fontFamily: fontFamily.headline,
-    fontSize: 18,
-    color: colors.onSurface,
-  },
+  headerStyle: { backgroundColor: colors.bgBase },
+  headerTintColor: colors.textPrimary,
+  headerTitleStyle: { fontFamily: FONT.sansSemibold, fontSize: 17 },
   headerShadowVisible: false,
-};
+  headerBackButtonDisplayMode: "minimal",
+} as const;
 
 function TeamNavigator() {
   return (
     <TeamStack.Navigator screenOptions={stackScreenOptions}>
       <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Teams" }} />
       <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
-      <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team Tactical" }} />
+      <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
-      <TeamStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Algiers Leaderboard" }} />
+      <TeamStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />
     </TeamStack.Navigator>
   );
 }
@@ -105,89 +107,102 @@ function PlayNavigator() {
       <PlayStack.Screen
         name="UpcomingMatches"
         component={UpcomingMatchesScreen}
-        options={{ title: "Upcoming Matches" }}
+        options={{ title: "Matches" }}
       />
       <PlayStack.Screen
         name="MatchDetail"
         component={MatchDetailScreen}
-        options={{ title: "Match Fixture" }}
+        options={{ title: "Match" }}
       />
       <PlayStack.Screen
         name="LookingForMatchList"
         component={LookingForMatchListScreen}
-        options={{ title: "Match Availability" }}
+        options={{ title: "Availability" }}
       />
       <PlayStack.Screen
         name="LookingForMatchEditor"
         component={LookingForMatchEditorScreen}
-        options={{ title: "Set Availability" }}
+        options={{ title: "New window" }}
       />
       <PlayStack.Screen
         name="RecommendedOpponents"
         component={RecommendedOpponentsScreen}
-        options={{ title: "Matching Opponents" }}
+        options={{ title: "Opponents" }}
       />
       <PlayStack.Screen
         name="SendChallengeConfirmation"
         component={SendChallengeConfirmationScreen}
-        options={{ title: "Confirm Challenge" }}
+        options={{ title: "Send challenge" }}
       />
       <PlayStack.Screen
         name="ChallengeInbox"
         component={ChallengeInboxScreen}
-        options={{ title: "Challenge Inbox" }}
+        options={{ title: "Challenges" }}
       />
       <PlayStack.Screen
         name="ChallengeOutbox"
         component={ChallengeOutboxScreen}
-        options={{ title: "Sent Challenges" }}
+        options={{ title: "Challenges" }}
       />
       <PlayStack.Screen
         name="ChallengeDetail"
         component={ChallengeDetailScreen}
-        options={{ title: "Match Challenge" }}
+        options={{ title: "Challenge" }}
       />
       <PlayStack.Screen
         name="ChoosePitch"
         component={ChoosePitchScreen}
-        options={{ title: "Choose a Pitch" }}
+        options={{ title: "Book a Pitch" }}
       />
       <PlayStack.Screen
         name="TeamDetail"
         component={TeamDetailScreen as any}
-        options={{ title: "Team Tactical" }}
+        options={{ title: "Team" }}
       />
       <PlayStack.Screen
         name="OutcomeReview"
         component={OutcomeReviewScreen}
-        options={{ title: "Match Outcome Review" }}
+        options={{ title: "Booking outcome" }}
       />
       <PlayStack.Screen
         name="Leaderboard"
         component={LeaderboardScreen}
-        options={{ title: "Algiers Leaderboard" }}
+        options={{ title: "Leaderboard" }}
       />
     </PlayStack.Navigator>
   );
 }
 
-const tabIcon: Record<keyof TabParamList, IconName> = {
-  Home: "zap",
-  Teams: "users",
-  Play: "trophy",
-  Notifications: "bell",
-  Profile: "user",
+const tabIcon: Record<keyof TabParamList, LucideIcon> = {
+  Home: House,
+  Teams: Users,
+  Play: Trophy,
+  Notifications: Bell,
+  Profile: CircleUser,
 };
+
+const tabBadgeStyle = {
+  backgroundColor: colors.brand,
+  color: colors.textOnLime,
+  fontFamily: FONT.sansSemibold,
+  fontSize: 11,
+};
+
+/** A tab's accessible name: its full label, plus its badge in words when it has one. */
+function tabAccessibilityLabel(label: string, count: number, noun: string): string {
+  const badge = badgeText(count);
+  return badge ? `${label}, ${badge} ${noun}` : label;
+}
 
 function MainTabs() {
   const { data: invitations } = useQuery({
-    queryKey: ["invitations"],
+    queryKey: queryKeys.invitations,
     queryFn: () => api.getInvitations(),
     refetchInterval: 15000,
   });
 
   const { data: notificationsData } = useQuery({
-    queryKey: ["notifications", "badge"],
+    queryKey: queryKeys.notificationsBadge,
     queryFn: () => api.getNotifications({ page: 1, pageSize: 1, unread: true }),
     refetchInterval: 15000,
   });
@@ -200,24 +215,28 @@ function MainTabs() {
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: colors.surfaceContainerLowest,
+          backgroundColor: colors.bgBase,
           borderTopColor: colors.borderSubtle,
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 10,
-          paddingTop: 8,
         },
-        tabBarActiveTintColor: colors.primaryContainer,
-        tabBarInactiveTintColor: colors.onSurfaceVariant,
-        tabBarLabelStyle: {
-          fontFamily: fontFamily.headline,
-          fontSize: 10,
-          letterSpacing: 0.5,
-        },
-        tabBarIcon: ({ color, size }) => {
-          const iconName = tabIcon[route.name] ?? "zap";
-          return <Icon name={iconName} size={size} color={color} />;
-        },
+        tabBarActiveTintColor: colors.brand,
+        tabBarInactiveTintColor: colors.textMuted,
+        // Labels never clip: one line, shrinking to fit, and they stop growing at 1.3x text size.
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            maxFontSizeMultiplier={1.3}
+            className="font-sans-medium text-xs"
+            style={{ color }}
+          >
+            {children}
+          </Text>
+        ),
+        tabBarIcon: ({ color, size }) => (
+          <Icon as={tabIcon[route.name]} aria-hidden color={color} size={size} />
+        ),
+        tabBarBadgeStyle: tabBadgeStyle,
       })}
     >
       <Tab.Screen name="Home" component={HomeScreen} />
@@ -225,13 +244,8 @@ function MainTabs() {
         name="Teams"
         component={TeamNavigator}
         options={{
-          tabBarBadge: pendingCount > 0 ? pendingCount : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: colors.primaryContainer,
-            color: colors.onPrimary,
-            fontSize: 10,
-            fontFamily: fontFamily.headline,
-          },
+          tabBarBadge: badgeText(pendingCount),
+          tabBarAccessibilityLabel: tabAccessibilityLabel("Teams", pendingCount, "invitations"),
         }}
       />
       <Tab.Screen name="Play" component={PlayNavigator} />
@@ -239,18 +253,12 @@ function MainTabs() {
         name="Notifications"
         component={NotificationsScreen}
         options={{
-          tabBarBadge:
-            unreadNotificationsCount > 0
-              ? unreadNotificationsCount > 99
-                ? "99+"
-                : unreadNotificationsCount
-              : undefined,
-          tabBarBadgeStyle: {
-            backgroundColor: colors.primaryContainer,
-            color: colors.onPrimary,
-            fontSize: 10,
-            fontFamily: fontFamily.headline,
-          },
+          tabBarBadge: badgeText(unreadNotificationsCount),
+          tabBarAccessibilityLabel: tabAccessibilityLabel(
+            "Notifications",
+            unreadNotificationsCount,
+            "unread",
+          ),
         }}
       />
       <Tab.Screen name="Profile" component={ProfileScreen} />

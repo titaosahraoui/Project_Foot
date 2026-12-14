@@ -12,6 +12,7 @@ import {
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { usePreventRemove } from "@react-navigation/native";
 import type {
   AvailableSlot,
   GameOption,
@@ -107,6 +108,13 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
   const [, setLastAction] = useState<"book" | null>(null);
   const [, setActionError] = useState<string | null>(null);
   const [conflictError, setConflictError] = useState<string | null>(null);
+
+  // The native back button steps back inside the screen while a Pitch is chosen,
+  // so the screen has one back button and never a second one in its content.
+  usePreventRemove(selectedPitch !== null, () => {
+    if (selectedOption) setSelectedOption(null);
+    else setSelectedPitch(null);
+  });
   const isSubmitting = actionInProgress !== null;
   const isConfirmModalOpen = !!selectedSlot;
 
@@ -144,6 +152,9 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
     if (outcome.status === "COMPLETED") {
       resetKey();
       setSelectedSlot(null);
+      // Leaving for the challenge: clear the chosen Pitch so the back handler lets the screen go.
+      setSelectedOption(null);
+      setSelectedPitch(null);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["challenge-bookings", challenge.id] }),
         queryClient.invalidateQueries({ queryKey: ["challenge-detail", challenge.id] }),
@@ -183,6 +194,8 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       setConflictError(message);
       void refetchPitches();
     } else {
+      setSelectedOption(null);
+      setSelectedPitch(null);
       void queryClient.invalidateQueries({ queryKey: ["challenge-detail", challenge.id] });
       Alert.alert("Booking stopped", message, [
         {
@@ -329,10 +342,6 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
             option={selectedOption}
             onSelectOption={setSelectedOption}
             onSelectSlot={setSelectedSlot}
-            onBack={() => {
-              if (selectedOption) setSelectedOption(null);
-              else setSelectedPitch(null);
-            }}
           />
         ) : (
         <>
@@ -585,7 +594,6 @@ interface PitchStepsProps {
   option: GameOption | null;
   onSelectOption: (option: GameOption) => void;
   onSelectSlot: (slot: AvailableSlot) => void;
-  onBack: () => void;
 }
 
 /** Steps 2 and 3: the pitch's Game Options in the challenge Format, then Slots for the chosen option. */
@@ -595,7 +603,6 @@ function PitchSteps({
   option,
   onSelectOption,
   onSelectSlot,
-  onBack,
 }: PitchStepsProps) {
   const { data: detail, isLoading: detailLoading } = useQuery({
     queryKey: ["pitch-detail", pitch.id],
@@ -637,12 +644,6 @@ function PitchSteps({
             {pitch.address ?? pitch.city}
           </Text>
         </View>
-        <Button
-          label="Back"
-          size="sm"
-          variant="secondary"
-          onPress={onBack}
-        />
       </View>
 
       {detailLoading ? (

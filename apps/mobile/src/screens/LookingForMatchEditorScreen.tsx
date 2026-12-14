@@ -376,12 +376,6 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
               }
               style={{ marginTop: spacing.sm }}
             />
-            <Button
-              label="Back to Availability List"
-              variant="secondary"
-              onPress={() => navigation.navigate("LookingForMatchList")}
-              style={{ marginTop: spacing.xs }}
-            />
           </Card>
 
           {/* Recommended Opponents Preview (No challenge actions) */}
