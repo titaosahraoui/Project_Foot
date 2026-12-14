@@ -102,7 +102,7 @@ function PlayNavigator() {
       <PlayStack.Screen
         name="PlayHome"
         component={PlayScreen}
-        options={{ headerShown: false }}
+        options={{ title: "Play", headerShown: false }}
       />
       <PlayStack.Screen
         name="UpcomingMatches"
@@ -208,24 +208,33 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
+        // "auto" lets the bar grow with its labels instead of the navigator's fixed 49 pt;
+        // the navigator still adds the safe area below.
         tabBarStyle: {
+          height: "auto",
+          paddingTop: 6,
           backgroundColor: colors.bgBase,
           borderTopColor: colors.borderSubtle,
           borderTopWidth: 1,
         },
+        tabBarItemStyle: { paddingBottom: 6 },
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.textMuted,
         // Labels never clip: one line, shrinking to fit, and they stop growing at 1.3x text size.
+        // The negative margin reaches into the tab button's own padding, so "Notifications"
+        // fits whole on a 390 pt screen.
         tabBarLabel: ({ color, children }) => (
-          <Text
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            maxFontSizeMultiplier={1.3}
-            className="font-sans-medium text-xs"
-            style={{ color }}
-          >
-            {children}
-          </Text>
+          <View className="-mx-1 items-center self-stretch">
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              maxFontSizeMultiplier={1.3}
+              className="font-sans-medium text-xs"
+              style={{ color }}
+            >
+              {children}
+            </Text>
+          </View>
         ),
         tabBarIcon: ({ color, size }) => (
           <Icon as={tabIcon[route.name]} aria-hidden color={color} size={size} />
