@@ -5,7 +5,6 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -16,18 +15,18 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
 import { LogoLockup } from "../components/brand";
-import { FormField } from "../components/forms";
+import { FormField, PasswordField, type InputRef } from "../components/forms";
 import { checkSignIn } from "../lib/auth-forms";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { useAuth } from "../lib/auth-context";
 import { apiBaseUrl } from "../lib/api";
 import type { AuthStackParamList } from "../navigation";
 
-// The Input kit component types its ref as both TextInput types RN 0.88 exposes.
-type InputRef = TextInput & React.ComponentRef<typeof TextInput>;
-
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
+
+const WRONG_APP_TITLE = "This app is for Players";
 
 type ApiProblem = { message: string; wrongApp: boolean };
 
@@ -35,7 +34,6 @@ export function LoginScreen({ navigation }: Props) {
   const { login, notice } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [apiProblem, setApiProblem] = useState<ApiProblem | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -46,6 +44,7 @@ export function LoginScreen({ navigation }: Props) {
   const problems = attempted && !check.ok ? check.problems : [];
   const emailError = problemFor(problems, "email");
   const passwordError = problemFor(problems, "password");
+  const alertShown = apiProblem !== null || (notice !== null && notice !== "");
 
   async function onSubmit() {
     if (submitting) return;
@@ -55,9 +54,13 @@ export function LoginScreen({ navigation }: Props) {
       const first = check.problems[0]?.field;
       if (first === "email") emailRef.current?.focus();
       else passwordRef.current?.focus();
-      // Android reads the error text's live region. iOS needs an explicit announcement.
+      // Android reads the error text's live region. iOS needs an explicit announcement,
+      // queued behind VoiceOver's speech for the field that took focus.
       if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibility(problemCountAnnouncement(check.problems.length));
+        AccessibilityInfo.announceForAccessibilityWithOptions(
+          problemCountAnnouncement(check.problems.length),
+          { queue: true },
+        );
       }
       return;
     }
@@ -68,10 +71,12 @@ export function LoginScreen({ navigation }: Props) {
       const wrongApp = getWrongAppMessage(loginError);
       const message = wrongApp ?? getLoginErrorMessage(loginError, apiBaseUrl);
       setApiProblem({ message, wrongApp: wrongApp !== null });
-      // Android reads the Alert's role="alert". iOS needs an explicit announcement, once per failed attempt.
+      // Android reads the live region that holds the Alert. iOS needs an explicit announcement,
+      // once per failed attempt.
       if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibility(
-          wrongApp ? `This account uses the FootConnect dashboard. ${message}` : message,
+        AccessibilityInfo.announceForAccessibilityWithOptions(
+          wrongApp ? `${WRONG_APP_TITLE}. ${message}` : message,
+          { queue: true },
         );
       }
     } finally {
@@ -80,7 +85,7 @@ export function LoginScreen({ navigation }: Props) {
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }} className="bg-background">
+    <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         className="bg-background flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -104,8 +109,9 @@ export function LoginScreen({ navigation }: Props) {
               <Input
                 ref={emailRef}
                 aria-labelledby="sign-in-email"
+                accessibilityLabel={Platform.OS === "ios" ? "Email" : undefined}
                 aria-invalid={emailError ? true : undefined}
-                className="h-12"
+                className={cn("h-auto min-h-12", emailError && "border-destructive")}
                 placeholder="you@example.com"
                 placeholderTextColorClassName="accent-muted-foreground"
                 autoCapitalize="none"
@@ -121,52 +127,41 @@ export function LoginScreen({ navigation }: Props) {
               />
             </FormField>
 
-            <FormField label="Password" nativeID="sign-in-password" error={passwordError}>
-              <View>
-                <Input
-                  ref={passwordRef}
-                  aria-labelledby="sign-in-password"
-                  aria-invalid={passwordError ? true : undefined}
-                  className="h-12 pr-20"
-                  placeholder="Your password"
-                  placeholderTextColorClassName="accent-muted-foreground"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="current-password"
-                  textContentType="password"
-                  secureTextEntry={!showPassword}
-                  returnKeyType="done"
-                  value={password}
-                  onChangeText={setPassword}
-                  onSubmitEditing={onSubmit}
-                />
-                <Button
-                  variant="ghost"
-                  className="absolute right-1 top-0.5 h-11 px-3"
-                  accessibilityLabel={showPassword ? "Hide password" : "Show password"}
-                  onPress={() => setShowPassword((shown) => !shown)}
-                >
-                  <Text>{showPassword ? "Hide" : "Show"}</Text>
-                </Button>
-              </View>
-            </FormField>
+            <PasswordField
+              nativeID="sign-in-password"
+              inputRef={passwordRef}
+              value={password}
+              onChangeText={setPassword}
+              error={passwordError}
+              placeholder="Your password"
+              autoComplete="current-password"
+              textContentType="password"
+              onSubmitEditing={onSubmit}
+            />
           </View>
 
-          {apiProblem ? (
-            <Alert variant="destructive" icon={CircleAlert}>
-              {apiProblem.wrongApp ? (
-                <AlertTitle>This account uses the FootConnect dashboard</AlertTitle>
-              ) : null}
-              <AlertDescription>{apiProblem.message}</AlertDescription>
-            </Alert>
-          ) : notice ? (
-            <Alert icon={Info}>
-              <AlertDescription>{notice}</AlertDescription>
-            </Alert>
-          ) : null}
+          {/* The live region stays mounted so Android announces what appears in it. */}
+          <View
+            accessibilityLiveRegion="polite"
+            collapsable={false}
+            className={cn(!alertShown && "-mt-6")}
+          >
+            {apiProblem ? (
+              <Alert variant="destructive" icon={CircleAlert}>
+                {apiProblem.wrongApp ? (
+                  <AlertTitle className="leading-snug">{WRONG_APP_TITLE}</AlertTitle>
+                ) : null}
+                <AlertDescription>{apiProblem.message}</AlertDescription>
+              </Alert>
+            ) : notice ? (
+              <Alert icon={Info}>
+                <AlertDescription>{notice}</AlertDescription>
+              </Alert>
+            ) : null}
+          </View>
 
           <Button
-            className="h-12 w-full"
+            className="h-auto min-h-12 w-full"
             disabled={submitting}
             accessibilityState={{ disabled: submitting, busy: submitting }}
             onPress={onSubmit}
@@ -178,7 +173,7 @@ export function LoginScreen({ navigation }: Props) {
           <Button
             variant="link"
             role="link"
-            className="h-11 self-center"
+            className="min-h-11 min-w-11 self-center"
             onPress={() => navigation.navigate("Register")}
           >
             <Text className="text-muted-foreground">

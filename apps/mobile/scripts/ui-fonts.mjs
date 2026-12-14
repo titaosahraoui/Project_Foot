@@ -51,16 +51,18 @@ function rewriteWeights(source) {
     );
   }
   const dropped = DROPPED.join("|");
+  // A dropped weight takes its variant prefixes with it ("md:font-normal"), so none is left behind.
+  const prefixes = "(?:[\\w\\[\\]-]+:)*";
   out = out.replace(
     new RegExp(
-      `\\s+${NOT_CLASS_START}font-(?:${dropped})${NOT_CLASS_CHAR}`,
+      `\\s+${NOT_CLASS_START}${prefixes}font-(?:${dropped})${NOT_CLASS_CHAR}`,
       "g",
     ),
     "",
   );
   out = out.replace(
     new RegExp(
-      `${NOT_CLASS_START}font-(?:${dropped})${NOT_CLASS_CHAR}\\s*`,
+      `(?<![\\w:-])${prefixes}font-(?:${dropped})${NOT_CLASS_CHAR}\\s*`,
       "g",
     ),
     "",

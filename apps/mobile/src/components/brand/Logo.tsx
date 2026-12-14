@@ -22,6 +22,7 @@ export function Logo({ size = 64, mono = false }: { size?: number; mono?: boolea
       xml={mono ? KICKOFF_MARK_MONO : KICKOFF_MARK}
       width={size}
       height={size}
+      accessible
       accessibilityRole="image"
       accessibilityLabel="FootConnect"
     />

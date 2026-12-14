@@ -1,4 +1,6 @@
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -15,7 +17,6 @@ function uiSources(): [string, string][] {
     .map((file) => [file, uiSource(file)]);
 }
 
-// Waits for Task 4, which adds the first generated components.
 describe("generated components in src/components/ui", () => {
   it.skipIf(noUi)("uses Inter's family classes instead of weight classes", () => {
     for (const [file, source] of uiSources()) {
@@ -35,5 +36,26 @@ describe("generated components in src/components/ui", () => {
         expect(uiSource(file).match(/\bfont-sans\b(?!-)/g) ?? [], file).toHaveLength(count);
       }
     }
+  });
+});
+
+describe("scripts/ui-fonts.mjs", () => {
+  function rewrite(classes: string): string {
+    const dir = mkdtempSync(join(tmpdir(), "ui-fonts-"));
+    writeFileSync(join(dir, "sample.tsx"), `const c = '${classes}';\n`);
+    execFileSync("node", [join(__dirname, "../../scripts/ui-fonts.mjs"), dir]);
+    return readFileSync(join(dir, "sample.tsx"), "utf8").match(/'(.*)'/)![1];
+  }
+  it("turns weights into Inter's family classes", () => {
+    expect(rewrite("text-sm font-medium md:font-bold")).toBe("text-sm font-sans-medium md:font-sans-bold");
+  });
+  it("drops thin, light and normal weights", () => {
+    expect(rewrite("font-normal text-sm")).toBe("text-sm");
+    expect(rewrite("text-sm font-light")).toBe("text-sm");
+  });
+  it("takes a variant prefix with a dropped weight", () => {
+    expect(rewrite("text-sm md:font-normal text-muted-foreground")).toBe("text-sm text-muted-foreground");
+    expect(rewrite("md:font-normal text-sm")).toBe("text-sm");
+    expect(rewrite("text-sm sm:hover:font-light")).toBe("text-sm");
   });
 });

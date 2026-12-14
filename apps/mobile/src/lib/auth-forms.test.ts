@@ -48,9 +48,29 @@ describe("checkRegister", () => {
   });
 });
 
+describe("checkRegister password length", () => {
+  it("keeps passwords to 100 characters", () => {
+    const check = checkRegister({ displayName: "Yacine", email: "y@example.com", password: "x".repeat(101) });
+    expect(check.ok === false && check.problems).toEqual([
+      { field: "password", message: "Use 100 characters or fewer." },
+    ]);
+  });
+  it("accepts 100 characters", () => {
+    expect(checkRegister({ displayName: "Yacine", email: "y@example.com", password: "x".repeat(100) }).ok).toBe(true);
+  });
+});
+
 describe("displayNameProblem", () => {
   it("accepts a name of 1 to 50 characters once trimmed", () => {
     expect(displayNameProblem(" Yacine ")).toBeUndefined();
     expect(displayNameProblem("x".repeat(50))).toBeUndefined();
+    expect(displayNameProblem(" " + "x".repeat(50))).toBeUndefined();
+  });
+  it("asks for a name when it is empty or only spaces", () => {
+    expect(displayNameProblem("")).toBe("Enter your name.");
+    expect(displayNameProblem("   ")).toBe("Enter your name.");
+  });
+  it("rejects 51 characters", () => {
+    expect(displayNameProblem("x".repeat(51))).toBe("Use 50 characters or fewer.");
   });
 });

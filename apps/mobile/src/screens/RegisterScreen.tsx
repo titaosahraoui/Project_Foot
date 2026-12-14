@@ -5,12 +5,11 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  TextInput,
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { Check, CircleAlert } from "lucide-react-native";
+import { Check, Circle, CircleAlert } from "lucide-react-native";
 import { getRegistrationErrorMessage, PASSWORD_MIN_LENGTH } from "@footconnect/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -19,15 +18,12 @@ import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import { LogoLockup } from "../components/brand";
-import { FormField } from "../components/forms";
+import { FormField, PasswordField, type InputRef } from "../components/forms";
 import { checkRegister } from "../lib/auth-forms";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { useAuth } from "../lib/auth-context";
 import { apiBaseUrl } from "../lib/api";
 import type { AuthStackParamList } from "../navigation";
-
-// The Input kit component types its ref as both TextInput types RN 0.88 exposes.
-type InputRef = TextInput & React.ComponentRef<typeof TextInput>;
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Register">;
 
@@ -36,7 +32,6 @@ export function RegisterScreen({ navigation }: Props) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -61,9 +56,13 @@ export function RegisterScreen({ navigation }: Props) {
       if (first === "displayName") nameRef.current?.focus();
       else if (first === "email") emailRef.current?.focus();
       else passwordRef.current?.focus();
-      // Android reads the error text's live region. iOS needs an explicit announcement.
+      // Android reads the error text's live region. iOS needs an explicit announcement,
+      // queued behind VoiceOver's speech for the field that took focus.
       if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibility(problemCountAnnouncement(check.problems.length));
+        AccessibilityInfo.announceForAccessibilityWithOptions(
+          problemCountAnnouncement(check.problems.length),
+          { queue: true },
+        );
       }
       return;
     }
@@ -73,15 +72,18 @@ export function RegisterScreen({ navigation }: Props) {
     } catch (registrationError) {
       const message = getRegistrationErrorMessage(registrationError, apiBaseUrl);
       setApiError(message);
-      // Android reads the Alert's role="alert". iOS needs an explicit announcement, once per failed attempt.
-      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(message);
+      // Android reads the live region that holds the Alert. iOS needs an explicit announcement,
+      // once per failed attempt.
+      if (Platform.OS === "ios") {
+        AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+      }
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <SafeAreaView style={{ flex: 1 }} className="bg-background">
+    <SafeAreaView style={{ flex: 1 }}>
       <KeyboardAvoidingView
         className="bg-background flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -105,8 +107,9 @@ export function RegisterScreen({ navigation }: Props) {
               <Input
                 ref={nameRef}
                 aria-labelledby="register-name"
+                accessibilityLabel={Platform.OS === "ios" ? "Name" : undefined}
                 aria-invalid={nameError ? true : undefined}
-                className="h-12"
+                className={cn("h-auto min-h-12", nameError && "border-destructive")}
                 placeholder="Your name"
                 placeholderTextColorClassName="accent-muted-foreground"
                 autoCapitalize="words"
@@ -124,8 +127,9 @@ export function RegisterScreen({ navigation }: Props) {
               <Input
                 ref={emailRef}
                 aria-labelledby="register-email"
+                accessibilityLabel={Platform.OS === "ios" ? "Email" : undefined}
                 aria-invalid={emailError ? true : undefined}
-                className="h-12"
+                className={cn("h-auto min-h-12", emailError && "border-destructive")}
                 placeholder="you@example.com"
                 placeholderTextColorClassName="accent-muted-foreground"
                 autoCapitalize="none"
@@ -141,37 +145,20 @@ export function RegisterScreen({ navigation }: Props) {
               />
             </FormField>
 
-            <FormField label="Password" nativeID="register-password" error={passwordError}>
-              <View>
-                <Input
-                  ref={passwordRef}
-                  aria-labelledby="register-password"
-                  aria-invalid={passwordError ? true : undefined}
-                  className="h-12 pr-20"
-                  placeholder="Choose a password"
-                  placeholderTextColorClassName="accent-muted-foreground"
-                  autoCapitalize="none"
-                  autoCorrect={false}
-                  autoComplete="new-password"
-                  textContentType="newPassword"
-                  secureTextEntry={!showPassword}
-                  returnKeyType="done"
-                  value={password}
-                  onChangeText={setPassword}
-                  onSubmitEditing={onSubmit}
-                />
-                <Button
-                  variant="ghost"
-                  className="absolute right-1 top-0.5 h-11 px-3"
-                  accessibilityLabel={showPassword ? "Hide password" : "Show password"}
-                  onPress={() => setShowPassword((shown) => !shown)}
-                >
-                  <Text>{showPassword ? "Hide" : "Show"}</Text>
-                </Button>
-              </View>
+            <PasswordField
+              nativeID="register-password"
+              inputRef={passwordRef}
+              value={password}
+              onChangeText={setPassword}
+              error={passwordError}
+              placeholder="Choose a password"
+              autoComplete="new-password"
+              textContentType="newPassword"
+              onSubmitEditing={onSubmit}
+            >
               <View className="flex-row items-center gap-2">
                 <Icon
-                  as={Check}
+                  as={ruleMet ? Check : Circle}
                   aria-hidden
                   importantForAccessibility="no"
                   className={cn("size-4", ruleMet ? "text-success" : "text-muted-foreground")}
@@ -183,17 +170,24 @@ export function RegisterScreen({ navigation }: Props) {
                   {ruleText}
                 </Text>
               </View>
-            </FormField>
+            </PasswordField>
           </View>
 
-          {apiError ? (
-            <Alert variant="destructive" icon={CircleAlert}>
-              <AlertDescription>{apiError}</AlertDescription>
-            </Alert>
-          ) : null}
+          {/* The live region stays mounted so Android announces what appears in it. */}
+          <View
+            accessibilityLiveRegion="polite"
+            collapsable={false}
+            className={cn(!apiError && "-mt-6")}
+          >
+            {apiError ? (
+              <Alert variant="destructive" icon={CircleAlert}>
+                <AlertDescription>{apiError}</AlertDescription>
+              </Alert>
+            ) : null}
+          </View>
 
           <Button
-            className="h-12 w-full"
+            className="h-auto min-h-12 w-full"
             disabled={submitting}
             accessibilityState={{ disabled: submitting, busy: submitting }}
             onPress={onSubmit}
@@ -205,7 +199,7 @@ export function RegisterScreen({ navigation }: Props) {
           <Button
             variant="link"
             role="link"
-            className="h-11 self-center"
+            className="min-h-11 min-w-11 self-center"
             onPress={() => navigation.navigate("Login")}
           >
             <Text className="text-muted-foreground">
