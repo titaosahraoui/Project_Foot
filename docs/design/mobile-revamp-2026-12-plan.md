@@ -72,6 +72,7 @@
   - A step that needs its context (the Booking review, the score, a dispute) opens as a native stack form sheet.
   - A destructive confirmation uses `AlertDialog`.
   - `<PortalHost />` is the last child inside `AuthProvider`, which sits inside `QueryClientProvider` (Task 3). A dialog's or a select's content renders at the host, so it can call `useQuery` and `useAuth`.
+  - Inside a native-stack modal or form sheet, a dialog or select needs a named `PortalHost` inside that sheet (passed as `portalHost`), because the root host renders behind the modal.
 - **Type:**
   - `font-sans` and its weights (`font-sans-medium`, `font-sans-semibold`, `font-sans-bold`) for everything a Player reads or types.
   - `font-heading` only for a tab's large title (32) and the wordmark.
