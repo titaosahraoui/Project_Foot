@@ -71,7 +71,10 @@ export function RegisterScreen({ navigation }: Props) {
     try {
       await register(check.input);
     } catch (registrationError) {
-      setApiError(getRegistrationErrorMessage(registrationError, apiBaseUrl));
+      const message = getRegistrationErrorMessage(registrationError, apiBaseUrl);
+      setApiError(message);
+      // Android reads the Alert's role="alert". iOS needs an explicit announcement, once per failed attempt.
+      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(message);
     } finally {
       setSubmitting(false);
     }

@@ -66,11 +66,14 @@ export function LoginScreen({ navigation }: Props) {
       await login(check.input);
     } catch (loginError) {
       const wrongApp = getWrongAppMessage(loginError);
-      setApiProblem(
-        wrongApp
-          ? { message: wrongApp, wrongApp: true }
-          : { message: getLoginErrorMessage(loginError, apiBaseUrl), wrongApp: false },
-      );
+      const message = wrongApp ?? getLoginErrorMessage(loginError, apiBaseUrl);
+      setApiProblem({ message, wrongApp: wrongApp !== null });
+      // Android reads the Alert's role="alert". iOS needs an explicit announcement, once per failed attempt.
+      if (Platform.OS === "ios") {
+        AccessibilityInfo.announceForAccessibility(
+          wrongApp ? `This account uses the FootConnect dashboard. ${message}` : message,
+        );
+      }
     } finally {
       setSubmitting(false);
     }
