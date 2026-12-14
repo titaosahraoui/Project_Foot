@@ -1,0 +1,33 @@
+/**
+ * Every query key in the app. Each key keeps today's literal as its prefix, so screens that
+ * have not moved to this file yet still invalidate the same queries. A key for one page of a
+ * list ends with the request's parameters, so two page sizes never share a cache entry, and
+ * invalidating the shorter key still refreshes every page.
+ */
+export const queryKeys = {
+  myTeams: ["myTeams"] as const,
+  invitations: ["invitations"] as const,
+  notificationsBadge: ["notifications", "badge"] as const,
+  actionQueue: ["viewer-action-queue"] as const,
+  myMatches: (state?: "upcoming" | "past", params?: { pageSize: number }): readonly unknown[] => {
+    if (state === undefined) return ["my-matches"] as const;
+    if (params === undefined) return ["my-matches", state] as const;
+    return ["my-matches", state, params] as const;
+  },
+  match: (id: string) => ["match", id] as const,
+  myAvailability: ["myAvailability"] as const,
+  recommendations: (
+    availabilityId: string,
+    params?: { page: number; pageSize: number },
+  ): readonly unknown[] =>
+    params === undefined
+      ? (["recommendations", availabilityId] as const)
+      : (["recommendations", availabilityId, params] as const),
+  leaderboard: (area: string, params?: { pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["leaderboard", area] as const) : (["leaderboard", area, params] as const),
+  teamRatingHistory: (teamId: string, params?: { pageSize: number }): readonly unknown[] =>
+    params === undefined
+      ? (["teamRatingHistory", teamId] as const)
+      : (["teamRatingHistory", teamId, params] as const),
+  teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
+};
