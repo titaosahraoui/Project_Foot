@@ -2046,6 +2046,86 @@ function scoreSubmissionDeadline(m: {
   return m.consensusWindow?.closesAt ?? new Date(m.endAt.getTime() + RESULT_SUBMISSION_WINDOW_MS);
 }
 
+/** Booking statuses after which the Organizer books the challenge's Pitch again. */
+const BOOK_AGAIN_STATUSES = new Set(["DECLINED", "EXPIRED", "CANCELLED_BY_OWNER"]);
+
+type CaptainQueueType = "CAPTAIN_ANSWER" | "CAPTAIN_BOOK" | "CAPTAIN_BOOK_AGAIN" | "CAPTAIN_SCORE" | "CAPTAIN_MAJORITY";
+
+const CAPTAIN_QUEUE_TITLES: Record<CaptainQueueType, string> = {
+  CAPTAIN_ANSWER: "Answer a challenge",
+  CAPTAIN_BOOK: "Book a Pitch",
+  CAPTAIN_BOOK_AGAIN: "Book again",
+  CAPTAIN_SCORE: "Submit the score",
+  CAPTAIN_MAJORITY: "Review the agreed score",
+};
+
+function captainQueueItem(
+  type: CaptainQueueType,
+  key: string,
+  a: {
+    teamId: string;
+    teamName: string;
+    opponentTeamId: string;
+    opponentTeamName: string;
+    deadline: Date;
+    createdAt: Date;
+  },
+  ids: { challengeId?: string; bookingId?: string; matchId?: string },
+): ViewerActionQueueItem {
+  return {
+    id: `${type.toLowerCase()}_${key}`,
+    type,
+    ...ids,
+    title: CAPTAIN_QUEUE_TITLES[type],
+    description: `${a.teamName} v ${a.opponentTeamName}`,
+    teamId: a.teamId,
+    teamName: a.teamName,
+    opponentTeamId: a.opponentTeamId,
+    opponentTeamName: a.opponentTeamName,
+    deadline: a.deadline.toISOString(),
+    canAct: true,
+    createdAt: a.createdAt.toISOString(),
+  };
+}
+
+/**
+ * The viewer's items as a Captain. A challenge whose latest Booking is waiting
+ * or confirmed needs nothing; one whose latest Booking was declined, expired
+ * or cancelled by the Pitch Owner is booked again.
+ */
+async function getCaptainQueueItems(userId: string, now: Date): Promise<ViewerActionQueueItem[]> {
+  const [challengeActions, resultActions] = await Promise.all([
+    matchmakingService.getCaptainChallengeActions(userId, now),
+    matchesService.getCaptainResultActions(userId, now),
+  ]);
+
+  const toBook = challengeActions.filter((a) => a.kind === "book").map((a) => a.challengeId);
+  const latestBooking = new Map<string, { id: string; status: string }>();
+  for (const b of await repo.findBookingsByChallengeIds(toBook)) {
+    if (!latestBooking.has(b.challengeId)) latestBooking.set(b.challengeId, b);
+  }
+
+  const items: ViewerActionQueueItem[] = [];
+  for (const a of challengeActions) {
+    const ids = { challengeId: a.challengeId };
+    if (a.kind === "answer") {
+      items.push(captainQueueItem("CAPTAIN_ANSWER", a.challengeId, a, ids));
+      continue;
+    }
+    const latest = latestBooking.get(a.challengeId);
+    if (!latest || latest.status === "CANCELLED_BY_TEAM") {
+      items.push(captainQueueItem("CAPTAIN_BOOK", a.challengeId, a, ids));
+    } else if (BOOK_AGAIN_STATUSES.has(latest.status)) {
+      items.push(captainQueueItem("CAPTAIN_BOOK_AGAIN", a.challengeId, a, { ...ids, bookingId: latest.id }));
+    }
+  }
+  for (const a of resultActions) {
+    const type = a.kind === "score" ? "CAPTAIN_SCORE" : "CAPTAIN_MAJORITY";
+    items.push(captainQueueItem(type, `${a.matchId}_${a.teamId}`, a, { matchId: a.matchId, bookingId: a.bookingId }));
+  }
+  return items;
+}
+
 export async function getViewerActionQueue(
   userId: string,
   userRoles: string[] = [],
@@ -2141,6 +2221,10 @@ export async function getViewerActionQueue(
     captainReviewsPending.push({
       id: `captain_review_${outcome.id}`,
       bookingId: outcome.bookingId,
+      challengerTeamId: outcome.booking.challengerTeamId,
+      challengerTeamName: outcome.booking.challengerTeam.name,
+      opponentTeamId: outcome.booking.opponentTeamId,
+      opponentTeamName: outcome.booking.opponentTeam.name,
       type: "CAPTAIN_REVIEW",
       title: `Review Outcome for ${teamName}`,
       description: `Owner reported ${outcome.type}. Review and accept or dispute before deadline.`,
@@ -2187,12 +2271,16 @@ export async function getViewerActionQueue(
     }
   }
 
+  // 6. A Captain's challenge and score actions. They go in `items` only.
+  const captainItems = await getCaptainQueueItems(userId, now);
+
   const items = [
     ...ownerConfirmationsPending,
     ...ownerReportsPending,
     ...ownerScoresPending,
     ...captainReviewsPending,
     ...adminDisputesPending,
+    ...captainItems,
   ];
 
   // Sorted by deadline (earliest deadline first)

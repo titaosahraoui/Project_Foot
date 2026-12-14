@@ -460,6 +460,34 @@ export async function findOutboxChallenges(
   return { items, total };
 }
 
+/**
+ * Challenges a Captain may still have to act on: PENDING ones sent to the Teams
+ * they captain, and ACCEPTED ones they organize, both before their deadline.
+ */
+export function findCaptainActionChallenges(
+  filter: { answerTeamIds: string[]; organizerUserId: string; now: Date },
+  db: RepositoryContext = prisma,
+) {
+  const { answerTeamIds, organizerUserId, now } = filter;
+  return db.matchChallenge.findMany({
+    where: {
+      startAt: { gt: now },
+      OR: [
+        { status: "PENDING", opponentTeamId: { in: answerTeamIds }, responseDeadline: { gt: now } },
+        {
+          status: "ACCEPTED",
+          organizerUserId,
+          OR: [{ bookingDeadline: null }, { bookingDeadline: { gt: now } }],
+        },
+      ],
+    },
+    include: {
+      challengerTeam: { select: { id: true, name: true } },
+      opponentTeam: { select: { id: true, name: true } },
+    },
+  });
+}
+
 // ---------------------------------------------------------------------------
 // Reconciliation Queries (M13-T03)
 // ---------------------------------------------------------------------------

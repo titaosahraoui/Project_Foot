@@ -563,6 +563,8 @@ describe("matches fixtures API (integration - M09-T01)", () => {
       expect(m.pitch.name).toContain("Stade Baraki Arena");
       expect(m.pitch.city).toBe("Algiers");
       expect(m.pitch.surface).toBe("ARTIFICIAL_TURF");
+      expect(m.pitch.latitude).toBe(36.68);
+      expect(m.pitch.longitude).toBe(3.09);
 
       // Schedule & Algiers label data
       expect(m.startAt).toBeDefined();

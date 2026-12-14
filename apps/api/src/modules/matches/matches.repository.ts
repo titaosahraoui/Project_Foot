@@ -68,6 +68,8 @@ export const matchDetailInclude = {
           address: true,
           city: true,
           surface: true,
+          lat: true,
+          lng: true,
         },
       },
     },
@@ -811,6 +813,28 @@ export async function findPendingOwnerScoreMatches(
       m.consensusWindow?.closesAt ??
       new Date(m.endAt.getTime() + 48 * 3600 * 1000);
     return now.getTime() <= deadline.getTime();
+  });
+}
+
+/**
+ * Matches past their scheduled end, still without a verified result, where the
+ * viewer is the home or away Captain. The service decides which still need the
+ * viewer's score or their answer to the agreed score.
+ */
+export async function findCaptainResultMatches(
+  captainId: string,
+  now: Date = new Date(),
+  db: RepositoryContext = prisma,
+): Promise<OwnerScoreMatchWithRelations[]> {
+  return db.match.findMany({
+    where: {
+      OR: [{ homeCaptainId: captainId }, { awayCaptainId: captainId }],
+      status: { in: ["SCHEDULED", "AWAITING_RESULTS", "CONSENSUS_PENDING"] },
+      result: null,
+      endAt: { lte: now },
+    },
+    include: ownerScoreMatchInclude,
+    orderBy: { endAt: "asc" },
   });
 }
 

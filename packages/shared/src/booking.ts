@@ -491,13 +491,20 @@ export type TeamReliabilitySummary = z.infer<
 export const viewerActionQueueItemSchema = z
   .object({
     id: z.string(),
-    bookingId: z.string().uuid(),
+    /** Absent on a Captain's challenge items (CAPTAIN_ANSWER, CAPTAIN_BOOK). */
+    bookingId: z.string().uuid().optional(),
+    challengeId: z.string().uuid().optional(),
     type: z.enum([
       "OWNER_CONFIRMATION",
       "OWNER_REPORT",
       "OWNER_SCORE",
       "CAPTAIN_REVIEW",
       "ADMIN_DISPUTE",
+      "CAPTAIN_ANSWER",
+      "CAPTAIN_BOOK",
+      "CAPTAIN_BOOK_AGAIN",
+      "CAPTAIN_SCORE",
+      "CAPTAIN_MAJORITY",
     ]),
     title: z.string(),
     description: z.string().optional(),
