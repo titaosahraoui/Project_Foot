@@ -110,6 +110,9 @@ export function HomeScreen() {
     }
   };
 
+  // Your Team reads its rank, reliability and last change together, so it waits for all three.
+  const teamStanding = [leaderboardQuery, reliabilityQuery, historyQuery];
+
   const actions = isCaptain
     ? presentActions(actionQuery.data?.items ?? [], { now, captainTeamCount: captainTeams.length })
     : [];
@@ -172,8 +175,10 @@ export function HomeScreen() {
   const findOpponentInCard = isCaptain && actions.length > 0;
 
   return (
-    <SafeAreaView edges={["top"]} className="bg-background flex-1">
+    // SafeAreaView ignores className on native, so it takes style; the ScrollView carries the theme.
+    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
       <ScrollView
+        className="bg-background flex-1"
         contentContainerClassName="gap-8 px-4 pb-10 pt-4"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
@@ -252,12 +257,15 @@ export function HomeScreen() {
               />
             )}
 
-            {reliabilityQuery.isError ? (
+            {teamStanding.some((q) => q.isError) ? (
               <View className="gap-3">
                 <SectionTitle>Your Team</SectionTitle>
-                <ScreenState state="error" onRetry={() => void reliabilityQuery.refetch()} />
+                <ScreenState
+                  state="error"
+                  onRetry={() => teamStanding.filter((q) => q.isError).forEach((q) => void q.refetch())}
+                />
               </View>
-            ) : reliabilityQuery.isPending ? (
+            ) : teamStanding.some((q) => q.isPending) ? (
               <ScreenState state="loading" skeleton={cardSkeleton} />
             ) : (
               <TeamCard
