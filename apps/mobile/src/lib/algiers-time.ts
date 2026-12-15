@@ -11,9 +11,6 @@
 
 export const ALGIERS_UTC_OFFSET_HOURS = 1;
 export const ALGIERS_OFFSET_MS = ALGIERS_UTC_OFFSET_HOURS * 60 * 60 * 1000;
-export const MIN_LEAD_TIME_HOURS = 6;
-export const MIN_DURATION_MINUTES = 60;
-export const MAX_DURATION_MINUTES = 240;
 
 function pad(num: number): string {
   return num.toString().padStart(2, "0");
@@ -243,90 +240,6 @@ export function getAvailabilityCountdown(
     headline: "Window In Progress",
     detail: `${remMinutes}m remaining until window ends`,
     isExpired: false,
-  };
-}
-
-/**
- * Validates match availability inputs according to M06 rules.
- */
-export function validateAvailabilityInput(
-  params: {
-    teamId: string;
-    isCaptain: boolean;
-    dateStr: string; // YYYY-MM-DD in Algiers time
-    timeStr: string; // HH:mm in Algiers time
-    durationMinutes: number;
-    radiusKm: number;
-    eloTolerance: number;
-    message?: string;
-    initialStartUtcIso?: string;
-  },
-  now: Date = new Date(),
-): {
-  valid: boolean;
-  errors: Record<string, string>;
-  startUtcIso?: string;
-  endUtcIso?: string;
-} {
-  const errors: Record<string, string> = {};
-
-  if (!params.teamId) {
-    errors.teamId = "Please select a team";
-  } else if (!params.isCaptain) {
-    errors.teamId = "Only the active team captain can set availability";
-  }
-
-  // Date and Time parsing
-  let startUtcIso: string | undefined;
-  let endUtcIso: string | undefined;
-
-  try {
-    startUtcIso = algiersToUtcIso(params.dateStr, params.timeStr);
-    const startMs = new Date(startUtcIso).getTime();
-    const isUnchangedStart =
-      params.initialStartUtcIso && startUtcIso === params.initialStartUtcIso;
-
-    if (isUnchangedStart) {
-      if (startMs <= now.getTime()) {
-        errors.startAt = "Match window has already started or expired";
-      }
-    } else {
-      const minStartMs = now.getTime() + MIN_LEAD_TIME_HOURS * 60 * 60 * 1000;
-      if (startMs < minStartMs) {
-        errors.startAt = `Must start at least ${MIN_LEAD_TIME_HOURS} hours in advance (Algiers time)`;
-      }
-    }
-
-    if (
-      params.durationMinutes < MIN_DURATION_MINUTES ||
-      params.durationMinutes > MAX_DURATION_MINUTES
-    ) {
-      errors.durationMinutes = `Duration must be between ${MIN_DURATION_MINUTES} and ${MAX_DURATION_MINUTES} minutes`;
-    } else {
-      const endMs = startMs + params.durationMinutes * 60 * 1000;
-      endUtcIso = new Date(endMs).toISOString();
-    }
-  } catch {
-    errors.startAt = "Invalid date or time format";
-  }
-
-  if (params.radiusKm < 1 || params.radiusKm > 50) {
-    errors.radiusKm = "Search radius must be between 1 and 50 km";
-  }
-
-  if (params.eloTolerance < 50 || params.eloTolerance > 500) {
-    errors.eloTolerance = "Elo tolerance must be between 50 and 500";
-  }
-
-  if (params.message && params.message.length > 280) {
-    errors.message = "Message must not exceed 280 characters";
-  }
-
-  return {
-    valid: Object.keys(errors).length === 0,
-    errors,
-    startUtcIso,
-    endUtcIso,
   };
 }
 

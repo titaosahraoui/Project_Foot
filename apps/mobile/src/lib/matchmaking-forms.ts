@@ -14,7 +14,8 @@ import {
   type TeamAvailability,
   type UpdateTeamAvailabilityInput,
 } from "@footconnect/shared";
-import { algiersToUtcIso } from "./algiers-time";
+import { ALGIERS_OFFSET_MS, algiersToUtcIso } from "./algiers-time";
+import { formatDay } from "./time-words";
 import type { FieldProblem, FormCheck } from "./form-problems";
 
 /** New window's fields, as the form holds them. Day and time are in Algiers. */
@@ -114,4 +115,40 @@ export function checkChallengeMessage(message: string): FormCheck<{ message?: st
     return { ok: false, problems: [{ field: "message", message: MESSAGE_TOO_LONG }] };
   }
   return { ok: true, input: trimmed ? { message: trimmed } : {} };
+}
+
+/** One choice in a select or a toggle group. */
+export interface Choice {
+  value: string;
+  label: string;
+}
+
+const DAY_MS = 24 * HOUR_MS;
+
+/** The Algiers calendar day of a moment, as YYYY-MM-DD. */
+function algiersDay(ms: number): string {
+  return new Date(ms + ALGIERS_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** New window's days: today in Algiers and the 13 after it, as "Today", "Tomorrow", "Sun 13 Dec". */
+export function dayChoices(now: Date, count = 14): Choice[] {
+  return Array.from({ length: count }, (_, i) => {
+    const value = algiersDay(now.getTime() + i * DAY_MS);
+    return { value, label: formatDay(algiersToUtcIso(value, "12:00"), now) };
+  });
+}
+
+/** Every half hour of the day, on a 24-hour clock. */
+export function timeChoices(): Choice[] {
+  return Array.from({ length: 48 }, (_, i) => {
+    const value = `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 === 0 ? "00" : "30"}`;
+    return { value, label: value };
+  });
+}
+
+/** A new window's start: the first whole Algiers hour at least 7 h from now, clear of the 6 h lead time. */
+export function windowDefaults(now: Date): { day: string; time: string } {
+  const startMs = Math.ceil((now.getTime() + 7 * HOUR_MS) / HOUR_MS) * HOUR_MS;
+  const wall = new Date(startMs + ALGIERS_OFFSET_MS);
+  return { day: algiersDay(startMs), time: `${String(wall.getUTCHours()).padStart(2, "0")}:00` };
 }

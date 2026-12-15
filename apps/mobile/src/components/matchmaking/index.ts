@@ -1,7 +1,4 @@
-export { AvailabilityCard } from "./AvailabilityCard";
-export type { AvailabilityCardProps } from "./AvailabilityCard";
-export { CaptainOnlyNotice } from "./CaptainOnlyNotice";
-export type { CaptainOnlyNoticeProps } from "./CaptainOnlyNotice";
+export { CaptainOnlyAlert } from "./CaptainOnlyAlert";
 export { RecommendationCard } from "./RecommendationCard";
 export type { RecommendationCardProps } from "./RecommendationCard";
 export { OpponentCard } from "./OpponentCard";
@@ -10,3 +7,4 @@ export { EmptyOpponentsState } from "./EmptyOpponentsState";
 export type { EmptyOpponentsStateProps } from "./EmptyOpponentsState";
 export { ChallengeCard } from "./ChallengeCard";
 export type { ChallengeCardProps } from "./ChallengeCard";
+export { WindowRow } from "./WindowRow";

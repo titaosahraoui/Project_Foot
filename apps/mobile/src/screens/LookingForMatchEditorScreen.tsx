@@ -1,816 +1,275 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  ScrollView,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ScreenState } from "@/components/screen";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { Textarea } from "@/components/ui/textarea";
+import { AVAILABILITY_MESSAGE_MAX_LENGTH, type MatchFormat, type TeamAvailability } from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type {
-  MatchFormat,
-  OpponentRecommendation,
-  PaginatedRecommendations,
-  TeamAvailability,
-  TeamDetail,
-} from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
-import { Badge, Button, Card, Icon, Input, Text } from "../components/legacy";
-import {
-  CaptainOnlyNotice,
-  RecommendationCard,
-} from "../components/matchmaking";
-import {
-  ALGIERS_OFFSET_MS,
-  MIN_LEAD_TIME_HOURS,
-  algiersToUtcIso,
-  formatAlgiersTimeRange,
-  getAlgiersNow,
-  utcToAlgiersComponents,
-  validateAvailabilityInput,
-} from "../lib/algiers-time";
-import { useAuth } from "../lib/auth-context";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert } from "lucide-react-native";
+import * as React from "react";
+import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
+import { ChoiceSelect, ChoiceToggle, FormField } from "../components/forms";
+import { CaptainOnlyAlert } from "../components/matchmaking";
+import { utcToAlgiersComponents } from "../lib/algiers-time";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth-context";
+import { FORMAT_LABEL } from "../lib/booking-flow";
+import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
+import {
+  checkWindow,
+  dayChoices,
+  timeChoices,
+  windowDefaults,
+  type Choice,
+  type WindowValues,
+} from "../lib/matchmaking-forms";
+import { queryKeys } from "../lib/query-keys";
+import { teamsCaptainedBy } from "../lib/team-summary";
+import { cn } from "../lib/utils";
 import type { PlayStackParamList } from "../navigation";
-import { fontFamily } from "../theme/fonts";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "LookingForMatchEditor">;
 
-const FORMAT_OPTIONS: { label: string; value: MatchFormat }[] = [
-  { label: "5v5", value: "FIVE_A_SIDE" },
-  { label: "7v7", value: "SEVEN_A_SIDE" },
-  { label: "11v11", value: "ELEVEN_A_SIDE" },
-];
+// The same choices as the editor this screen replaces.
+const FORMATS: MatchFormat[] = ["FIVE_A_SIDE", "SEVEN_A_SIDE", "ELEVEN_A_SIDE"];
+const DURATIONS = [60, 90, 120, 180, 240];
+const RADII = [5, 10, 15, 25, 50];
+const ELO_TOLERANCES = [50, 100, 150, 200, 300];
+// The Team's position, else the Player's, else central Algiers.
+const ALGIERS_CENTRE = { lat: 36.7538, lng: 3.0588 };
 
-const DURATION_OPTIONS = [60, 90, 120, 180, 240];
-const RADIUS_OPTIONS = [5, 10, 15, 25, 50];
-const ELO_TOLERANCE_OPTIONS = [50, 100, 150, 200, 300];
+const formatChoices: Choice[] = FORMATS.map((f) => ({ value: f, label: FORMAT_LABEL[f] }));
+const durationChoices: Choice[] = DURATIONS.map((m) => ({ value: String(m), label: `${m} min` }));
+const radiusChoices: Choice[] = RADII.map((km) => ({ value: String(km), label: `${km} km` }));
+const eloChoices: Choice[] = ELO_TOLERANCES.map((n) => ({ value: String(n), label: `Within ${n} Elo` }));
 
+/** Adds the current value to a list of choices when the list doesn't offer it, so an edit keeps it. */
+function withValue(choices: Choice[], value: string, label = value): Choice[] {
+  return choices.some((c) => c.value === value) ? choices : [{ value, label }, ...choices];
+}
+
+function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now: Date): WindowValues {
+  if (!existing) {
+    return {
+      teamId,
+      format: "FIVE_A_SIDE",
+      ...windowDefaults(now),
+      durationMinutes: 90,
+      radiusKm: 10,
+      eloTolerance: 150,
+      message: "",
+    };
+  }
+  const start = utcToAlgiersComponents(existing.startAt);
+  return {
+    teamId: existing.teamId,
+    format: existing.format,
+    day: start.dateStr,
+    time: start.timeStr,
+    durationMinutes: Math.round((Date.parse(existing.endAt) - Date.parse(existing.startAt)) / 60_000),
+    radiusKm: existing.radiusKm,
+    eloTolerance: existing.eloTolerance,
+    message: existing.message ?? "",
+  };
+}
+
+/** New window, and Edit window when given one to edit. */
 export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const editId = route.params?.editAvailabilityId;
+  const existing = route.params?.existingAvailability;
+  const [now] = React.useState(() => new Date());
 
-  const editAvailabilityId = route.params?.editAvailabilityId;
-  const initialExisting = route.params?.existingAvailability;
+  const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const captainTeams = teamsCaptainedBy(teamsQuery.data ?? [], user?.id);
 
-  // 1. Fetch user's teams
-  const { data: myTeams, isLoading: teamsLoading } = useQuery<TeamDetail[]>({
-    queryKey: ["myTeams"],
-    queryFn: () => api.getMyTeams(),
-  });
+  const [values, setValues] = React.useState<WindowValues>(() =>
+    valuesFrom(existing, route.params?.teamId ?? "", now),
+  );
+  const [attempted, setAttempted] = React.useState(false);
+  const [apiProblem, setApiProblem] = React.useState<string | null>(null);
 
-  // Query my availability if editing and existingAvailability wasn't passed directly
-  const { data: myAvailabilities } = useQuery<TeamAvailability[]>({
-    queryKey: ["myAvailability"],
-    queryFn: () => api.getMyAvailability(),
-    enabled: Boolean(editAvailabilityId && !initialExisting),
-  });
+  React.useEffect(() => {
+    if (editId) navigation.setOptions({ title: "Edit window" });
+  }, [editId, navigation]);
 
-  const activeAvailability =
-    initialExisting ??
-    myAvailabilities?.find((a) => a.id === editAvailabilityId);
-  const isEditMode = Boolean(editAvailabilityId || activeAvailability);
+  // The Team defaults to the first one the viewer captains, once the Teams load.
+  const teamId = values.teamId || captainTeams[0]?.id || "";
+  const team = captainTeams.find((t) => t.id === teamId);
+  const origin =
+    team?.lat != null && team?.lng != null
+      ? { lat: team.lat, lng: team.lng }
+      : user?.lat != null && user?.lng != null
+        ? { lat: user.lat, lng: user.lng }
+        : ALGIERS_CENTRE;
 
-  // Filter to active teams where user is captain
-  const captainTeams = useMemo(() => {
-    return (myTeams ?? []).filter((t) => {
-      const m = t.members.find((member) => member.userId === user?.id);
-      return (
-        t.status === "ACTIVE" &&
-        (m?.teamRole === "CAPTAIN" || m?.role === "CAPTAIN")
-      );
-    });
-  }, [myTeams, user?.id]);
+  const current = { ...values, teamId };
+  const check =
+    editId && existing ? checkWindow(current, { origin, now: new Date() }, existing) : checkWindow(current, { origin, now: new Date() });
+  const problems = attempted && !check.ok ? check.problems : [];
 
-  const isCaptain = captainTeams.length > 0;
-
-  // Selected Team ID (default to route param, active availability, or first captained team)
-  const [selectedTeamId, setSelectedTeamId] = useState<string>(() => {
-    return (
-      activeAvailability?.teamId ??
-      route.params?.teamId ??
-      captainTeams[0]?.id ??
-      ""
-    );
-  });
-
-  // If captainTeams loads and selectedTeamId is empty, initialize it
-  if (!selectedTeamId && (activeAvailability?.teamId || captainTeams.length > 0)) {
-    setSelectedTeamId(activeAvailability?.teamId ?? captainTeams[0]?.id ?? "");
-  }
-
-  const selectedTeam =
-    captainTeams.find((t) => t.id === selectedTeamId) ??
-    myTeams?.find((t) => t.id === selectedTeamId);
-
-  // Form State in Algiers Local Time (UTC+1)
-  const defaultStart = useMemo(() => {
-    if (activeAvailability) {
-      try {
-        const algiers = utcToAlgiersComponents(activeAvailability.startAt);
-        return {
-          dateStr: algiers.dateStr,
-          timeStr: algiers.timeStr,
-        };
-      } catch {
-        // fallback
-      }
-    }
-    // Current Algiers time + 7 hours (guarantees >= 6h lead time)
-    const algiersFutureMs = Date.now() + ALGIERS_OFFSET_MS + 7 * 60 * 60 * 1000;
-    const d = new Date(algiersFutureMs);
-    const year = d.getUTCFullYear();
-    const month = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(d.getUTCDate()).padStart(2, "0");
-    const hours = String(d.getUTCHours()).padStart(2, "0");
-    return {
-      dateStr: `${year}-${month}-${day}`,
-      timeStr: `${hours}:00`,
-    };
-  }, [activeAvailability]);
-
-  const [format, setFormat] = useState<MatchFormat>(() => {
-    return activeAvailability?.format ?? "FIVE_A_SIDE";
-  });
-  const [dateStr, setDateStr] = useState<string>(defaultStart.dateStr);
-  const [timeStr, setTimeStr] = useState<string>(defaultStart.timeStr);
-  const [durationMinutes, setDurationMinutes] = useState<number>(() => {
-    if (activeAvailability) {
-      const dur = Math.round(
-        (new Date(activeAvailability.endAt).getTime() -
-          new Date(activeAvailability.startAt).getTime()) /
-          60000,
-      );
-      if (dur >= 60 && dur <= 240) return dur;
-    }
-    return 90;
-  });
-  const [radiusKm, setRadiusKm] = useState<number>(() => {
-    return activeAvailability?.radiusKm ?? 10;
-  });
-  const [eloTolerance, setEloTolerance] = useState<number>(() => {
-    return activeAvailability?.eloTolerance ?? 150;
-  });
-  const [message, setMessage] = useState<string>(() => {
-    return activeAvailability?.message ?? "";
-  });
-
-  // Track if we pre-filled once from activeAvailability (if loaded asynchronously)
-  const [hasHydratedEdit, setHasHydratedEdit] = useState(Boolean(initialExisting));
-  useEffect(() => {
-    if (activeAvailability && !hasHydratedEdit) {
-      setSelectedTeamId(activeAvailability.teamId);
-      setFormat(activeAvailability.format);
-      setRadiusKm(activeAvailability.radiusKm);
-      setEloTolerance(activeAvailability.eloTolerance);
-      setMessage(activeAvailability.message ?? "");
-      try {
-        const algiers = utcToAlgiersComponents(activeAvailability.startAt);
-        setDateStr(algiers.dateStr);
-        setTimeStr(algiers.timeStr);
-        const dur = Math.round(
-          (new Date(activeAvailability.endAt).getTime() -
-            new Date(activeAvailability.startAt).getTime()) /
-            60000,
-        );
-        if (dur >= 60 && dur <= 240) {
-          setDurationMinutes(dur);
-        }
-      } catch {
-        // fallback
-      }
-      setHasHydratedEdit(true);
-    }
-  }, [activeAvailability, hasHydratedEdit]);
-
-  // Validation & Error states
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [submitError, setSubmitError] = useState<string | null>(null);
-
-  // Success state with newly created or updated availability and recommendations
-  const [createdAvailability, setCreatedAvailability] =
-    useState<TeamAvailability | null>(null);
-  const [createdRecs, setCreatedRecs] = useState<OpponentRecommendation[]>([]);
-  const [loadingRecs, setLoadingRecs] = useState(false);
-
-  // Computed preview times
-  const previewTimes = useMemo(() => {
-    try {
-      const startUtc = algiersToUtcIso(dateStr, timeStr);
-      const endUtc = new Date(
-        new Date(startUtc).getTime() + durationMinutes * 60 * 1000,
-      ).toISOString();
-      return {
-        valid: true,
-        startUtc,
-        endUtc,
-        algiersRange: formatAlgiersTimeRange(startUtc, endUtc),
-      };
-    } catch {
-      return { valid: false };
-    }
-  }, [dateStr, timeStr, durationMinutes]);
-
-  // Submit Availability Mutation (Create or Update)
-  const submitMutation = useMutation({
+  const save = useMutation({
     mutationFn: async () => {
-      setSubmitError(null);
-
-      // Validate inputs
-      const validation = validateAvailabilityInput({
-        teamId: selectedTeamId,
-        isCaptain: isCaptain && !!selectedTeam,
-        dateStr,
-        timeStr,
-        durationMinutes,
-        radiusKm,
-        eloTolerance,
-        message: message.trim() || undefined,
-        initialStartUtcIso: activeAvailability?.startAt,
-      });
-
-      if (!validation.valid) {
-        setFieldErrors(validation.errors);
-        throw new Error("Please correct the form errors before submitting");
+      const ctx = { origin, now: new Date() };
+      if (editId && existing) {
+        const edit = checkWindow(current, ctx, existing);
+        if (!edit.ok) throw new Error(edit.problems[0]?.message);
+        return api.updateAvailability(editId, edit.input);
       }
-      setFieldErrors({});
-
-      // Origin coordinates: Team location > User location > Algiers Center
-      const originLat = selectedTeam?.lat ?? user?.lat ?? 36.7538;
-      const originLng = selectedTeam?.lng ?? user?.lng ?? 3.0588;
-
-      if (isEditMode && (editAvailabilityId || activeAvailability?.id)) {
-        const targetId = (editAvailabilityId ?? activeAvailability?.id)!;
-        const updated = await api.updateAvailability(targetId, {
-          format,
-          startAt: validation.startUtcIso,
-          endAt: validation.endUtcIso,
-          origin: { lat: originLat, lng: originLng },
-          radiusKm,
-          eloTolerance,
-          message: message.trim() || undefined,
-        });
-        return updated;
-      } else {
-        const created = await api.createAvailability({
-          teamId: selectedTeamId,
-          format,
-          startAt: validation.startUtcIso!,
-          endAt: validation.endUtcIso!,
-          origin: { lat: originLat, lng: originLng },
-          radiusKm,
-          eloTolerance,
-          message: message.trim() || undefined,
-        });
-        return created;
-      }
+      const created = checkWindow(current, ctx);
+      if (!created.ok) throw new Error(created.problems[0]?.message);
+      return api.createAvailability(created.input);
     },
-    onSuccess: async (result) => {
-      void queryClient.invalidateQueries({ queryKey: ["myAvailability"] });
-      void queryClient.invalidateQueries({
-        queryKey: ["recommendations", result.id],
-      });
-      setCreatedAvailability(result);
-
-      // Fetch recommendations preview
-      setLoadingRecs(true);
-      try {
-        const recs: PaginatedRecommendations = await api.getRecommendations(
-          result.id,
-        );
-        setCreatedRecs(recs.items);
-      } catch (err: any) {
-        setCreatedRecs([]);
-      } finally {
-        setLoadingRecs(false);
+    onSuccess: (saved) => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.recommendations(saved.id) });
+      if (editId) {
+        navigation.goBack();
+        return;
       }
+      navigation.replace("RecommendedOpponents", { availabilityId: saved.id, teamId: saved.teamId, availability: saved });
     },
-    onError: (err: any) => {
-      setSubmitError(
-        err?.message ??
-          (isEditMode
-            ? "Failed to update match availability. Please try again."
-            : "Failed to create match availability. Please try again."),
-      );
+    onError: (err) => {
+      const message = err instanceof Error && err.message ? err.message : "Couldn't save the window. Try again.";
+      setApiProblem(message);
+      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
     },
   });
 
-  // Handle Quick Date Chips
-  const setQuickDate = (daysAhead: number) => {
-    const algiersEpoch =
-      Date.now() + ALGIERS_OFFSET_MS + daysAhead * 24 * 60 * 60 * 1000;
-    const d = new Date(algiersEpoch);
-    const y = d.getUTCFullYear();
-    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
-    const day = String(d.getUTCDate()).padStart(2, "0");
-    setDateStr(`${y}-${m}-${day}`);
-    setFieldErrors((prev) => ({ ...prev, startAt: "" }));
+  const set = <K extends keyof WindowValues>(key: K, value: WindowValues[K]) =>
+    setValues((v) => ({ ...v, [key]: value }));
+
+  const submit = () => {
+    if (save.isPending) return;
+    setAttempted(true);
+    setApiProblem(null);
+    if (!check.ok) {
+      if (Platform.OS !== "web") {
+        AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(check.problems.length), {
+          queue: true,
+        });
+      }
+      return;
+    }
+    save.mutate();
   };
 
-  // If user is not captain of any team, display read-only Captain notice
-  if (!teamsLoading && !isCaptain) {
+  if (teamsQuery.isPending) return <ScreenState state="loading" />;
+  if (teamsQuery.isError) return <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />;
+  if (captainTeams.length === 0) {
     return (
-      <View style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <CaptainOnlyNotice style={{ marginBottom: spacing.md }} />
-          <Card style={styles.card}>
-            <Text variant="titleS" color={colors.primary}>
-              Team Member Access
-            </Text>
-            <Text variant="body" color={colors.textSecondary} style={{ marginTop: 4 }}>
-              Only team captains can schedule or publish looking-for-match availability. You can view all team match windows from the match list.
-            </Text>
-            <Button
-              label="View Team Availabilities"
-              onPress={() => navigation.navigate("LookingForMatchList")}
-              style={{ marginTop: spacing.md }}
-            />
-          </Card>
-        </ScrollView>
+      <View className="bg-background flex-1 px-4 pt-4">
+        <CaptainOnlyAlert />
       </View>
     );
   }
 
-  // Success view once availability is created
-  if (createdAvailability) {
-    return (
-      <View style={styles.screen}>
-        <ScrollView contentContainerStyle={styles.scroll}>
-          <Card style={styles.successCard}>
-            <Icon name="check" size={40} color={colors.primaryContainer} />
-            <Text variant="headlineMd" color={colors.primary}>
-              {isEditMode ? "MATCH WINDOW UPDATED" : "MATCH WINDOW PUBLISHED"}
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-              {isEditMode
-                ? "Your match availability adjustments have been saved."
-                : "Your availability is now live. Other teams in Algiers can match with you."}
-            </Text>
-
-            <View style={styles.previewBox}>
-              <Text variant="labelSm" color={colors.primary}>
-                {selectedTeam?.name} · {format === "FIVE_A_SIDE" ? "5v5" : format === "SEVEN_A_SIDE" ? "7v7" : "11v11"}
-              </Text>
-              <Text variant="caption" color={colors.onSurfaceVariant}>
-                {formatAlgiersTimeRange(
-                  createdAvailability.startAt,
-                  createdAvailability.endAt,
-                )}
-              </Text>
-              <Text variant="caption" color={colors.outline}>
-                Radius: {createdAvailability.radiusKm} km · ELO ±{createdAvailability.eloTolerance}
-              </Text>
-            </View>
-
-            <Button
-              label="Explore Matching Opponents"
-              onPress={() =>
-                navigation.navigate("RecommendedOpponents", {
-                  availabilityId: createdAvailability.id,
-                  teamName: selectedTeam?.name,
-                  teamId: selectedTeamId,
-                  availability: createdAvailability,
-                })
-              }
-              style={{ marginTop: spacing.sm }}
-            />
-          </Card>
-
-          {/* Recommended Opponents Preview (No challenge actions) */}
-          <View style={styles.recsSection}>
-            <Text variant="titleS" color={colors.primary}>
-              MATCHING OPPONENTS
-            </Text>
-
-            {loadingRecs ? (
-              <View style={styles.loadingBox}>
-                <ActivityIndicator color={colors.primaryContainer} size="small" />
-                <Text variant="caption" color={colors.textSecondary}>
-                  Finding matching opponents...
-                </Text>
-              </View>
-            ) : createdRecs.length > 0 ? (
-              createdRecs.map((rec) => (
-                <RecommendationCard
-                  key={rec.availabilityId}
-                  recommendation={rec}
-                />
-              ))
-            ) : (
-              <Card style={{ padding: spacing.md, alignItems: "center" }}>
-                <Text variant="caption" color={colors.textSecondary} style={{ textAlign: "center" }}>
-                  No matching opponents currently found within your criteria. You will be matched when an opponent becomes available.
-                </Text>
-              </Card>
-            )}
-          </View>
-        </ScrollView>
-      </View>
-    );
-  }
+  const days = withValue(dayChoices(now), values.day);
+  const times = withValue(timeChoices(), values.time);
+  const durations = withValue(durationChoices, String(values.durationMinutes), `${values.durationMinutes} min`);
+  const radii = withValue(radiusChoices, String(values.radiusKm), `${values.radiusKm} km`);
+  const elos = withValue(eloChoices, String(values.eloTolerance), `Within ${values.eloTolerance} Elo`);
+  const timeError = problemFor(problems, "time");
+  const messageError = problemFor(problems, "message");
 
   return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.scroll}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Error banner with retry if submission failed */}
-        {submitError ? (
-          <Card style={styles.errorBanner}>
-            <Icon name="alert-triangle" size={18} color={colors.danger} />
-            <View style={{ flex: 1 }}>
-              <Text variant="labelSm" color={colors.danger}>
-                {submitError}
-              </Text>
-            </View>
-            <Button
-              label="Retry"
-              size="sm"
-              variant="ghost"
-              onPress={() => submitMutation.mutate()}
-            />
-          </Card>
+    <KeyboardAvoidingView className="bg-background flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 px-4 pb-10 pt-4">
+        {apiProblem ? (
+          <View accessibilityLiveRegion="polite">
+            <Alert variant="destructive" icon={CircleAlert}>
+              <AlertTitle>Couldn't save the window</AlertTitle>
+              <AlertDescription>{apiProblem}</AlertDescription>
+            </Alert>
+          </View>
         ) : null}
 
-        {/* 1. Team Selector */}
-        <Card style={styles.card}>
-          <Text variant="labelSm" color={colors.onSurfaceVariant}>
-            {isEditMode ? "TEAM" : "SELECT TEAM (CAPTAIN ONLY)"}
-          </Text>
-          {isEditMode ? (
-            <View style={{ paddingVertical: 4 }}>
-              <Text variant="titleS" color={colors.primary}>
-                {selectedTeam?.name ?? "Selected Team"}
-              </Text>
-              <Text variant="caption" color={colors.textSecondary}>
-                Editing existing match availability window
-              </Text>
-            </View>
-          ) : (
-            <View style={styles.chipRow}>
-              {captainTeams.map((t) => (
-                <TouchableOpacity
-                  key={t.id}
-                  style={[
-                    styles.chip,
-                    selectedTeamId === t.id && styles.chipActive,
-                  ]}
-                  onPress={() => {
-                    setSelectedTeamId(t.id);
-                    setFieldErrors((prev) => ({ ...prev, teamId: "" }));
-                  }}
-                  activeOpacity={0.7}
-                >
-                  <Text
-                    style={[
-                      styles.chipText,
-                      selectedTeamId === t.id && styles.chipTextActive,
-                    ]}
-                  >
-                    {t.name}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          )}
-          {fieldErrors.teamId ? (
-            <Text variant="caption" color={colors.danger}>
-              {fieldErrors.teamId}
-            </Text>
-          ) : null}
-        </Card>
+        {captainTeams.length > 1 && !editId ? (
+          <FormField label="Team" nativeID="window-team">
+            <ChoiceSelect
+              nativeID="window-team"
+              label="Team"
+              choices={captainTeams.map((t) => ({ value: t.id, label: t.name }))}
+              value={teamId}
+              onChange={(id) => set("teamId", id)}
+            />
+          </FormField>
+        ) : null}
 
-        {/* 2. Format Selector */}
-        <Card style={styles.card}>
-          <Text variant="labelSm" color={colors.onSurfaceVariant}>
-            MATCH FORMAT
-          </Text>
-          <View style={styles.chipRow}>
-            {FORMAT_OPTIONS.map((f) => (
-              <TouchableOpacity
-                key={f.value}
-                style={[styles.chip, format === f.value && styles.chipActive]}
-                onPress={() => setFormat(f.value)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    format === f.value && styles.chipTextActive,
-                  ]}
-                >
-                  {f.label}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-        </Card>
-
-        {/* 3. Local Algiers Date & Time */}
-        <Card style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text variant="labelSm" color={colors.onSurfaceVariant}>
-              LOCAL ALGIERS TIME (UTC+1)
-            </Text>
-            <Badge label={`MIN ${MIN_LEAD_TIME_HOURS}H LEAD TIME`} tone="neutral" />
-          </View>
-
-          {/* Quick Date Chips */}
-          <View style={styles.quickDateRow}>
-            <TouchableOpacity
-              style={styles.quickDateBtn}
-              onPress={() => setQuickDate(0)}
-            >
-              <Text style={styles.quickDateText}>Today</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickDateBtn}
-              onPress={() => setQuickDate(1)}
-            >
-              <Text style={styles.quickDateText}>Tomorrow</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.quickDateBtn}
-              onPress={() => setQuickDate(2)}
-            >
-              <Text style={styles.quickDateText}>In 2 Days</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Date & Start Time Inputs */}
-          <View style={styles.inputRow}>
-            <View style={{ flex: 1 }}>
-              <Input
-                label="Date (YYYY-MM-DD)"
-                value={dateStr}
-                onChangeText={(val) => {
-                  setDateStr(val);
-                  setFieldErrors((prev) => ({ ...prev, startAt: "" }));
-                }}
-                placeholder="2026-10-05"
-                error={fieldErrors.startAt}
-              />
-            </View>
-            <View style={{ width: 130 }}>
-              <Input
-                label="Start Time (HH:mm)"
-                value={timeStr}
-                onChangeText={(val) => {
-                  setTimeStr(val);
-                  setFieldErrors((prev) => ({ ...prev, startAt: "" }));
-                }}
-                placeholder="19:00"
-              />
-            </View>
-          </View>
-
-          {/* Duration Chips */}
-          <Text variant="labelXs" color={colors.onSurfaceVariant} style={{ marginTop: 4 }}>
-            DURATION:
-          </Text>
-          <View style={styles.chipRow}>
-            {DURATION_OPTIONS.map((d) => (
-              <TouchableOpacity
-                key={d}
-                style={[styles.chip, durationMinutes === d && styles.chipActive]}
-                onPress={() => setDurationMinutes(d)}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    durationMinutes === d && styles.chipTextActive,
-                  ]}
-                >
-                  {d}m
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {fieldErrors.durationMinutes ? (
-            <Text variant="caption" color={colors.danger}>
-              {fieldErrors.durationMinutes}
-            </Text>
-          ) : null}
-
-          {/* Real-time Algiers & UTC Confirmation */}
-          {previewTimes.valid ? (
-            <View style={styles.previewBox}>
-              <View style={styles.timePreviewRow}>
-                <Icon name="clock" size={14} color={colors.primaryContainer} />
-                <Text variant="labelSm" color={colors.primaryContainer}>
-                  {previewTimes.algiersRange}
-                </Text>
-              </View>
-              <Text variant="caption" color={colors.onSurfaceVariant}>
-                Stored in UTC: {new Date(previewTimes.startUtc!).toISOString().slice(11, 16)} – {new Date(previewTimes.endUtc!).toISOString().slice(11, 16)} UTC
-              </Text>
-            </View>
-          ) : null}
-        </Card>
-
-        {/* 4. Radius & Elo Tolerance */}
-        <Card style={styles.card}>
-          <Text variant="labelSm" color={colors.onSurfaceVariant}>
-            SEARCH RADIUS (KM)
-          </Text>
-          <View style={styles.chipRow}>
-            {RADIUS_OPTIONS.map((r) => (
-              <TouchableOpacity
-                key={r}
-                style={[styles.chip, radiusKm === r && styles.chipActive]}
-                onPress={() => {
-                  setRadiusKm(r);
-                  setFieldErrors((prev) => ({ ...prev, radiusKm: "" }));
-                }}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    radiusKm === r && styles.chipTextActive,
-                  ]}
-                >
-                  {r} km
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {fieldErrors.radiusKm ? (
-            <Text variant="caption" color={colors.danger}>
-              {fieldErrors.radiusKm}
-            </Text>
-          ) : null}
-
-          <Text variant="labelSm" color={colors.onSurfaceVariant} style={{ marginTop: 8 }}>
-            ELO TOLERANCE
-          </Text>
-          <View style={styles.chipRow}>
-            {ELO_TOLERANCE_OPTIONS.map((t) => (
-              <TouchableOpacity
-                key={t}
-                style={[styles.chip, eloTolerance === t && styles.chipActive]}
-                onPress={() => {
-                  setEloTolerance(t);
-                  setFieldErrors((prev) => ({ ...prev, eloTolerance: "" }));
-                }}
-                activeOpacity={0.7}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    eloTolerance === t && styles.chipTextActive,
-                  ]}
-                >
-                  ±{t}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-          {fieldErrors.eloTolerance ? (
-            <Text variant="caption" color={colors.danger}>
-              {fieldErrors.eloTolerance}
-            </Text>
-          ) : null}
-        </Card>
-
-        {/* 5. Message Note */}
-        <Card style={styles.card}>
-          <View style={styles.sectionHeader}>
-            <Text variant="labelSm" color={colors.onSurfaceVariant}>
-              MATCH NOTE / MESSAGE (OPTIONAL)
-            </Text>
-            <Text variant="caption" color={message.length > 280 ? colors.danger : colors.outline}>
-              {message.length} / 280
-            </Text>
-          </View>
-          <Input
-            value={message}
-            onChangeText={(val) => {
-              setMessage(val);
-              setFieldErrors((prev) => ({ ...prev, message: "" }));
-            }}
-            placeholder="e.g. Competitive friendly, turf pitch, referee provided"
-            multiline
-            style={{ height: 70 }}
-            error={fieldErrors.message}
+        <FormField label="Day" nativeID="window-day">
+          <ChoiceSelect nativeID="window-day" label="Day" choices={days} value={values.day} onChange={(d) => set("day", d)} />
+        </FormField>
+        <FormField
+          label="Time"
+          nativeID="window-time"
+          description="Algiers time. A new window starts at least 6 h from now."
+          error={timeError}
+        >
+          <ChoiceSelect
+            nativeID="window-time"
+            label="Time"
+            choices={times}
+            value={values.time}
+            onChange={(t) => set("time", t)}
+            invalid={Boolean(timeError)}
           />
-        </Card>
+        </FormField>
+        <FormField label="Duration" nativeID="window-duration" error={problemFor(problems, "durationMinutes")}>
+          <ChoiceToggle
+            nativeID="window-duration"
+            label="Duration"
+            choices={durations}
+            value={String(values.durationMinutes)}
+            onChange={(m) => set("durationMinutes", Number(m))}
+          />
+        </FormField>
+        <FormField label="Format" nativeID="window-format">
+          <ChoiceToggle
+            nativeID="window-format"
+            label="Format"
+            choices={formatChoices}
+            value={values.format}
+            onChange={(f) => set("format", f as MatchFormat)}
+          />
+        </FormField>
+        <FormField label="Radius" nativeID="window-radius" error={problemFor(problems, "radiusKm")}>
+          <ChoiceSelect
+            nativeID="window-radius"
+            label="Radius"
+            choices={radii}
+            value={String(values.radiusKm)}
+            onChange={(km) => set("radiusKm", Number(km))}
+          />
+        </FormField>
+        <FormField label="Elo tolerance" nativeID="window-elo" error={problemFor(problems, "eloTolerance")}>
+          <ChoiceSelect
+            nativeID="window-elo"
+            label="Elo tolerance"
+            choices={elos}
+            value={String(values.eloTolerance)}
+            onChange={(n) => set("eloTolerance", Number(n))}
+          />
+        </FormField>
+        <FormField label="Message" nativeID="window-message" optional error={messageError}>
+          <Textarea
+            aria-labelledby="window-message"
+            accessibilityLabel={Platform.OS === "ios" ? "Message, optional" : undefined}
+            aria-invalid={messageError ? true : undefined}
+            className={cn(messageError && "border-destructive")}
+            placeholder="A note for the Teams that see your window"
+            placeholderTextColorClassName="accent-muted-foreground"
+            maxLength={AVAILABILITY_MESSAGE_MAX_LENGTH + 20}
+            value={values.message}
+            onChangeText={(m) => set("message", m)}
+          />
+        </FormField>
 
-        {/* Submit Button */}
-        <Button
-          label={isEditMode ? "Save Adjustments" : "Publish Availability Window"}
-          loading={submitMutation.isPending}
-          onPress={() => submitMutation.mutate()}
-          style={{ marginTop: spacing.sm, marginBottom: spacing.xl }}
-        />
+        <Button className="h-auto min-h-12 w-full" disabled={save.isPending} onPress={submit}>
+          <Text>{editId ? "Save changes" : "Publish window"}</Text>
+        </Button>
       </ScrollView>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bgBase,
-  },
-  scroll: {
-    padding: spacing.gutter,
-    gap: spacing.md,
-  },
-  card: {
-    gap: spacing.sm,
-    backgroundColor: colors.surfaceContainer,
-  },
-  sectionHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  chipRow: {
-    flexDirection: "row",
-    gap: 8,
-    flexWrap: "wrap",
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: radii.sm,
-    backgroundColor: colors.surfaceContainerHigh,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  chipActive: {
-    borderColor: colors.primaryContainer,
-    backgroundColor: "rgba(195, 244, 0, 0.12)",
-  },
-  chipText: {
-    fontFamily: fontFamily.label,
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-  },
-  chipTextActive: {
-    color: colors.primaryContainer,
-    fontWeight: "700",
-  },
-  quickDateRow: {
-    flexDirection: "row",
-    gap: 8,
-  },
-  quickDateBtn: {
-    backgroundColor: colors.layer0,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radii.sm,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-  },
-  quickDateText: {
-    fontSize: 11,
-    color: colors.onSurface,
-  },
-  inputRow: {
-    flexDirection: "row",
-    gap: spacing.sm,
-    alignItems: "flex-start",
-  },
-  previewBox: {
-    backgroundColor: colors.layer0,
-    padding: spacing.sm,
-    borderRadius: radii.sm,
-    gap: 4,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primaryContainer,
-  },
-  timePreviewRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-  },
-  errorBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    backgroundColor: "rgba(255, 68, 68, 0.08)",
-  },
-  successCard: {
-    alignItems: "center",
-    gap: spacing.sm,
-    padding: spacing.lg,
-  },
-  recsSection: {
-    gap: spacing.sm,
-    marginTop: spacing.sm,
-  },
-  loadingBox: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    padding: spacing.md,
-  },
-});

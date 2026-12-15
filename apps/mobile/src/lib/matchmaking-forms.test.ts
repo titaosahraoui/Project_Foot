@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkChallengeMessage, checkWindow, type WindowValues } from "./matchmaking-forms";
+import { checkChallengeMessage, checkWindow, dayChoices, timeChoices, windowDefaults, type WindowValues } from "./matchmaking-forms";
 
 const now = new Date("2026-12-11T20:00:00Z");
 
@@ -84,5 +84,33 @@ describe("checkChallengeMessage", () => {
       ok: false,
       problems: [{ field: "message", message: "Use 280 characters or fewer." }],
     });
+  });
+});
+
+describe("New window's choices", () => {
+  it("offers fourteen days from today, named as the app names days", () => {
+    const days = dayChoices(now);
+    expect(days).toHaveLength(14);
+    expect(days.slice(0, 3)).toEqual([
+      { value: "2026-12-11", label: "Today" },
+      { value: "2026-12-12", label: "Tomorrow" },
+      { value: "2026-12-13", label: "Sun 13 Dec" },
+    ]);
+  });
+
+  it("follows the Algiers day after midnight there", () => {
+    expect(dayChoices(new Date("2026-12-11T23:30:00Z"))[0]).toEqual({ value: "2026-12-12", label: "Today" });
+  });
+
+  it("offers every half hour of the day", () => {
+    const times = timeChoices();
+    expect(times).toHaveLength(48);
+    expect(times[0]).toEqual({ value: "00:00", label: "00:00" });
+    expect(times[39]).toEqual({ value: "19:30", label: "19:30" });
+  });
+
+  it("starts a new window on the first whole hour at least 7 h away", () => {
+    expect(windowDefaults(now)).toEqual({ day: "2026-12-12", time: "04:00" });
+    expect(windowDefaults(new Date("2026-12-11T09:00:00Z"))).toEqual({ day: "2026-12-11", time: "17:00" });
   });
 });
