@@ -30,4 +30,5 @@ export const queryKeys = {
       ? (["teamRatingHistory", teamId] as const)
       : (["teamRatingHistory", teamId, params] as const),
   teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
+  team: (id: string) => ["team", id] as const,
 };

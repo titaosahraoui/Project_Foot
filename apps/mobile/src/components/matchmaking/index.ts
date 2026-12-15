@@ -1,10 +1,5 @@
 export { CaptainOnlyAlert } from "./CaptainOnlyAlert";
-export { RecommendationCard } from "./RecommendationCard";
-export type { RecommendationCardProps } from "./RecommendationCard";
-export { OpponentCard } from "./OpponentCard";
-export type { OpponentCardProps } from "./OpponentCard";
-export { EmptyOpponentsState } from "./EmptyOpponentsState";
-export type { EmptyOpponentsStateProps } from "./EmptyOpponentsState";
 export { ChallengeCard } from "./ChallengeCard";
 export type { ChallengeCardProps } from "./ChallengeCard";
+export { OpponentRow } from "./OpponentRow";
 export { WindowRow } from "./WindowRow";

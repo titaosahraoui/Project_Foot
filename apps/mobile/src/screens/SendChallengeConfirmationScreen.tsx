@@ -1,441 +1,142 @@
-import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  TextInput,
-  View,
-} from "react-native";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { TeamPair } from "@/components/screen";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
+import { Textarea } from "@/components/ui/textarea";
+import { AVAILABILITY_MESSAGE_MAX_LENGTH } from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import {
-  calculateChallengeResponseDeadline,
-  type TeamAvailability,
-} from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
-import { Avatar, Badge, Button, Card, Icon, Text } from "../components/legacy";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { CircleAlert } from "lucide-react-native";
+import * as React from "react";
+import { AccessibilityInfo, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
+import { FormField } from "../components/forms";
 import { api } from "../lib/api";
-import {
-  formatAlgiersDateTime,
-  formatAlgiersTimeRange,
-} from "../lib/algiers-time";
+import { FORMAT_LABEL } from "../lib/booking-flow";
+import { problemFor } from "../lib/form-problems";
 import { useIdempotencyKey } from "../lib/idempotency";
-import { formatApproximateArea } from "../lib/approximate-area";
+import { checkChallengeMessage } from "../lib/matchmaking-forms";
+import { mapsUrl, radiusWords } from "../lib/place-words";
+import { queryKeys } from "../lib/query-keys";
+import { getRatingDisplay } from "../lib/rating-display";
+import { formatWhenRange } from "../lib/time-words";
+import { cn } from "../lib/utils";
 import type { PlayStackParamList } from "../navigation";
-import { fontFamily } from "../theme/fonts";
 
-type Props = NativeStackScreenProps<
-  PlayStackParamList,
-  "SendChallengeConfirmation"
->;
+type Props = NativeStackScreenProps<PlayStackParamList, "SendChallengeConfirmation">;
 
+function mapsPlatform(): "ios" | "android" | "web" {
+  return Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "web";
+}
+
+/** Send challenge: who, when, where, an optional message, and the one lime button. */
 export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
-  const { challengerAvailability, recommendation } = route.params;
+  const { challengerAvailability: window, recommendation } = route.params;
   const queryClient = useQueryClient();
-
-  const [message, setMessage] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Retain the idempotency key across network retries for this user intent
   const { idempotencyKey } = useIdempotencyKey();
+  const [message, setMessage] = React.useState("");
+  const [attempted, setAttempted] = React.useState(false);
+  const now = new Date();
 
-  // Load challenger team info for header display
-  const { data: challengerTeam } = useQuery({
-    queryKey: ["team", challengerAvailability.teamId],
-    queryFn: () => api.getTeam(challengerAvailability.teamId),
-    enabled: Boolean(challengerAvailability.teamId),
-  });
+  const teamQuery = useQuery({ queryKey: queryKeys.team(window.teamId), queryFn: () => api.getTeam(window.teamId) });
+  const myRating = getRatingDisplay(teamQuery.data?.competitive);
+  const check = checkChallengeMessage(message);
+  const messageError = attempted && !check.ok ? problemFor(check.problems, "message") : undefined;
+  const area = window.approximateArea;
 
-  const { team: opponentTeam, format, overlappingWindow, distanceKm } =
-    recommendation;
-
-  const formatLabel =
-    format === "FIVE_A_SIDE"
-      ? "5v5"
-      : format === "SEVEN_A_SIDE"
-        ? "7v7"
-        : "11v11";
-
-  // Calculate response deadline
-  const responseDeadline = useMemo(() => {
-    return calculateChallengeResponseDeadline(
-      new Date(),
-      new Date(overlappingWindow.startAt),
-    );
-  }, [overlappingWindow.startAt]);
-
-  const responseDeadlineFormatted = formatAlgiersDateTime(
-    responseDeadline.toISOString(),
-  );
-
-  const approxArea = formatApproximateArea(
-    challengerAvailability.approximateArea,
-  );
-
-  const handleSendChallenge = async () => {
-    // Prevent double taps
-    if (isSubmitting) return;
-
-    setIsSubmitting(true);
-    setErrorMessage(null);
-
-    try {
-      const challenge = await api.createChallenge(
+  const send = useMutation({
+    mutationFn: (input: { message?: string }) =>
+      api.createChallenge(
         {
-          challengerAvailabilityId: challengerAvailability.id,
+          challengerAvailabilityId: window.id,
           opponentAvailabilityId: recommendation.availabilityId,
-          challengerTeamId: challengerAvailability.teamId,
-          opponentTeamId: opponentTeam.id,
-          message: message.trim() || undefined,
+          challengerTeamId: window.teamId,
+          opponentTeamId: recommendation.team.id,
+          ...input,
         },
         idempotencyKey,
-      );
-
-      // Invalidate matchmaking, availability, and challenge queries
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
-        queryClient.invalidateQueries({ queryKey: ["myAvailability"] }),
-        queryClient.invalidateQueries({ queryKey: ["challengeOutbox"] }),
-        queryClient.invalidateQueries({ queryKey: ["challengeInbox"] }),
-      ]);
-
-      // Navigate to challenge detail screen (replace to prevent duplicate back submit)
+      ),
+    onSuccess: (challenge) => {
+      void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability });
+      void queryClient.invalidateQueries({ queryKey: ["challengeOutbox"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.actionQueue });
       navigation.replace("ChallengeDetail", { challengeId: challenge.id });
-    } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : "Failed to send challenge. Please check your connection and retry.";
-      setErrorMessage(msg);
-    } finally {
-      setIsSubmitting(false);
-    }
+    },
+    onError: (err) => {
+      if (Platform.OS === "ios") {
+        const text = err instanceof Error && err.message ? err.message : "Couldn't send the challenge.";
+        AccessibilityInfo.announceForAccessibilityWithOptions(text, { queue: true });
+      }
+    },
+  });
+
+  const submit = () => {
+    if (send.isPending) return;
+    setAttempted(true);
+    if (!check.ok) return;
+    send.mutate(check.input);
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.keyboardContainer}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      <ScrollView
-        style={styles.screen}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Matchup Header: Both Teams */}
-        <Card style={styles.matchupCard}>
-          <Text variant="overline" color={colors.primaryContainer}>
-            PROPOSED MATCHUP
-          </Text>
-
-          <View style={styles.teamsRow}>
-            {/* Challenger Team */}
-            <View style={styles.teamCol}>
-              <Avatar
-                name={challengerTeam?.name ?? "Your Team"}
-                size={52}
-              />
-              <Text
-                variant="titleS"
-                color={colors.primary}
-                style={styles.teamName}
-                numberOfLines={2}
-              >
-                {challengerTeam?.name ?? "Your Team"}
-              </Text>
-              <Badge label="ORGANIZER" tone="brand" />
-            </View>
-
-            {/* VS Badge */}
-            <View style={styles.vsBox}>
-              <Text style={styles.vsText}>VS</Text>
-              <Badge label={formatLabel} tone="neutral" />
-            </View>
-
-            {/* Opponent Team */}
-            <View style={styles.teamCol}>
-              <Avatar name={opponentTeam.name} size={52} />
-              <Text
-                variant="titleS"
-                color={colors.primary}
-                style={styles.teamName}
-                numberOfLines={2}
-              >
-                {opponentTeam.name}
-              </Text>
-              <Badge label={`${opponentTeam.elo} ELO`} tone="neutral" />
-            </View>
+    <KeyboardAvoidingView className="bg-background flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 px-4 pb-10 pt-4">
+        {send.isError ? (
+          <View accessibilityLiveRegion="polite">
+            <Alert variant="destructive" icon={CircleAlert}>
+              <AlertTitle>Couldn't send the challenge</AlertTitle>
+              <AlertDescription>
+                {send.error instanceof Error && send.error.message
+                  ? send.error.message
+                  : "Check your connection and try again."}
+              </AlertDescription>
+            </Alert>
           </View>
-        </Card>
-
-        {/* Agreed Conditions Summary */}
-        <Card style={styles.conditionsCard}>
-          <Text variant="overline" color={colors.primaryContainer}>
-            AGREED MATCH CONDITIONS
-          </Text>
-
-          {/* Time Window */}
-          <View style={styles.conditionRow}>
-            <View style={styles.iconCircle}>
-              <Icon name="clock" size={16} color={colors.primaryContainer} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                MATCH WINDOW (ALGIERS TIME)
-              </Text>
-              <Text variant="body" color={colors.primary}>
-                {formatAlgiersTimeRange(
-                  overlappingWindow.startAt,
-                  overlappingWindow.endAt,
-                )}
-              </Text>
-            </View>
-          </View>
-
-          {/* Area & Radius */}
-          <View style={styles.conditionRow}>
-            <View style={styles.iconCircle}>
-              <Icon name="map-pin" size={16} color={colors.primaryContainer} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                AREA & SEARCH RADIUS
-              </Text>
-              <Text variant="body" color={colors.primary}>
-                {approxArea} · {challengerAvailability.radiusKm} km radius
-              </Text>
-              <Text variant="caption" color={colors.onSurfaceVariant}>
-                {distanceKm} km proximity between teams
-              </Text>
-            </View>
-          </View>
-
-          {/* Response Deadline */}
-          <View style={styles.conditionRow}>
-            <View style={styles.iconCircle}>
-              <Icon name="calendar" size={16} color={colors.primaryContainer} />
-            </View>
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="labelSm" color={colors.onSurfaceVariant}>
-                RESPONSE DEADLINE
-              </Text>
-              <Text variant="body" color={colors.primary}>
-                {responseDeadlineFormatted}
-              </Text>
-              <Text variant="caption" color={colors.onSurfaceVariant}>
-                Opponent captain must respond within 24h (or 4h before match start).
-              </Text>
-            </View>
-          </View>
-        </Card>
-
-        {/* Organizer Responsibility Notice */}
-        <Card style={styles.organizerNoticeCard}>
-          <View style={styles.organizerNoticeHeader}>
-            <Icon name="shield-check" size={20} color={colors.primaryContainer} />
-            <Text variant="titleS" color={colors.primaryContainer}>
-              ORGANIZER RESPONSIBILITY
-            </Text>
-          </View>
-          <Text
-            variant="bodySm"
-            color={colors.textSecondary}
-            style={styles.organizerNoticeBody}
-          >
-            As the challenging team, your captain becomes the designated Match
-            Organizer. Once the opponent captain accepts, you are responsible for
-            selecting and booking the pitch before the booking deadline.
-          </Text>
-        </Card>
-
-        {/* Tactical Message Input */}
-        <Card style={styles.messageCard}>
-          <View style={styles.messageHeaderRow}>
-            <Text variant="overline" color={colors.primaryContainer}>
-              MESSAGE TO OPPONENT CAPTAIN
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant}>
-              {message.length} / 280
-            </Text>
-          </View>
-          <TextInput
-            placeholder="Add an optional message, team pitch preference, or tactical note..."
-            placeholderTextColor={colors.textMuted}
-            value={message}
-            onChangeText={setMessage}
-            maxLength={280}
-            multiline
-            numberOfLines={3}
-            style={styles.messageInput}
-          />
-        </Card>
-
-        {/* Error / Offline Retry Callout */}
-        {errorMessage ? (
-          <Card style={styles.errorCard}>
-            <Icon name="alert-triangle" size={20} color={colors.danger} />
-            <View style={{ flex: 1, gap: 2 }}>
-              <Text variant="titleS" color={colors.danger}>
-                Could Not Send Challenge
-              </Text>
-              <Text variant="caption" color={colors.onSurfaceVariant}>
-                {errorMessage}
-              </Text>
-            </View>
-            <Button
-              label="Retry"
-              size="sm"
-              variant="secondary"
-              onPress={handleSendChallenge}
-              disabled={isSubmitting}
-              style={{ width: 80 }}
-            />
-          </Card>
         ) : null}
 
-        {/* Send Action */}
-        <View style={styles.actionSection}>
-          <Button
-            label={isSubmitting ? "Sending Challenge..." : "Confirm & Send Challenge"}
-            loading={isSubmitting}
-            disabled={isSubmitting}
-            onPress={handleSendChallenge}
-            icon={
-              !isSubmitting ? (
-                <Icon name="arrow-right" size={16} color={colors.onPrimary} />
-              ) : undefined
-            }
-          />
-          <Button
-            label="Cancel"
-            variant="ghost"
-            size="sm"
-            disabled={isSubmitting}
-            onPress={() => navigation.goBack()}
-            style={{ marginTop: spacing.xs }}
-          />
+        <TeamPair
+          home={{
+            name: teamQuery.data?.name ?? "Your Team",
+            detail: myRating.isRated ? `${myRating.label} Elo` : myRating.label,
+          }}
+          away={{ name: recommendation.team.name, detail: `${Math.round(recommendation.team.elo)} Elo` }}
+        />
+
+        <View className="gap-1">
+          <Text className="font-sans-semibold text-foreground text-base tabular-nums">
+            {formatWhenRange(recommendation.overlappingWindow.startAt, recommendation.overlappingWindow.endAt, now)}
+          </Text>
+          <Text className="text-muted-foreground text-sm">{FORMAT_LABEL[recommendation.format]}</Text>
         </View>
+
+        <View className="flex-row items-center justify-between gap-3">
+          <Text className="text-foreground text-base">{radiusWords(window.radiusKm)}</Text>
+          <Button
+            variant="link"
+            className="h-auto min-h-11 px-0"
+            onPress={() => void Linking.openURL(mapsUrl({ label: "Agreed area", lat: area.lat, lng: area.lng }, mapsPlatform()))}
+          >
+            <Text>Open in Maps</Text>
+          </Button>
+        </View>
+
+        <FormField label="Message" nativeID="challenge-message" optional error={messageError}>
+          <Textarea
+            aria-labelledby="challenge-message"
+            accessibilityLabel={Platform.OS === "ios" ? "Message, optional" : undefined}
+            aria-invalid={messageError ? true : undefined}
+            className={cn(messageError && "border-destructive")}
+            placeholder={`A note for ${recommendation.team.name}`}
+            placeholderTextColorClassName="accent-muted-foreground"
+            maxLength={AVAILABILITY_MESSAGE_MAX_LENGTH + 20}
+            value={message}
+            onChangeText={setMessage}
+          />
+        </FormField>
+
+        <Button className="h-auto min-h-12 w-full" disabled={send.isPending} onPress={submit}>
+          <Text>Send challenge</Text>
+        </Button>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
-
-const styles = StyleSheet.create({
-  keyboardContainer: {
-    flex: 1,
-    backgroundColor: colors.bgBase,
-  },
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bgBase,
-  },
-  scrollContent: {
-    padding: spacing.md,
-    gap: spacing.md,
-    paddingBottom: spacing.xl,
-  },
-  matchupCard: {
-    gap: spacing.md,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.08)",
-  },
-  teamsRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
-  teamCol: {
-    flex: 1,
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  teamName: {
-    textAlign: "center",
-    maxWidth: 110,
-  },
-  vsBox: {
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 4,
-    paddingHorizontal: spacing.xs,
-  },
-  vsText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 22,
-    color: colors.primaryContainer,
-  },
-  conditionsCard: {
-    gap: spacing.md,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.06)",
-  },
-  conditionRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: spacing.sm,
-  },
-  iconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: radii.pill,
-    backgroundColor: colors.layer0,
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 2,
-  },
-  organizerNoticeCard: {
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceContainerHigh,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.primaryContainer,
-    borderWidth: 1,
-    borderColor: "rgba(195, 244, 0, 0.2)",
-  },
-  organizerNoticeHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-  },
-  organizerNoticeBody: {
-    lineHeight: 20,
-  },
-  messageCard: {
-    gap: spacing.xs,
-    backgroundColor: colors.surfaceContainer,
-  },
-  messageHeaderRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  messageInput: {
-    backgroundColor: colors.layer0,
-    color: colors.textPrimary,
-    borderWidth: 1,
-    borderColor: colors.borderDefault,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-    minHeight: 80,
-    fontFamily: "Archivo_500Medium",
-    fontSize: 14,
-    textAlignVertical: "top",
-  },
-  errorCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.surfaceContainerHigh,
-    borderLeftWidth: 3,
-    borderLeftColor: colors.danger,
-  },
-  actionSection: {
-    marginTop: spacing.xs,
-    gap: spacing.xs,
-  },
-});
