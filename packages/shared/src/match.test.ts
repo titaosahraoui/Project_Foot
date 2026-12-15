@@ -166,6 +166,8 @@ describe("match schemas", () => {
         city: "Algiers",
         surface: "ARTIFICIAL_TURF",
         format: "FIVE_A_SIDE",
+        latitude: 36.75,
+        longitude: 3.05,
       },
       homeCaptain: {
         id: "e1e1e1e1-b2b2-c3c3-d4d4-e5e5e5e5e5e5",

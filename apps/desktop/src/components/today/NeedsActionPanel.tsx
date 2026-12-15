@@ -42,11 +42,14 @@ function ActionRow({ item, now, onOpenBooking }: { item: OwnerActionItem; now: D
         <Link to="/matches/$id" params={{ id: item.matchId }} className={cn(buttonVariants({ variant: "link" }), verbClass)}>
           {verb}
         </Link>
-      ) : (
+      ) : item.bookingId ? (
         // A score without a match id still opens its Booking, whose panel holds the score form.
-        <Button type="button" variant="link" className={verbClass} onClick={() => onOpenBooking(item.bookingId)}>
+        <Button type="button" variant="link" className={verbClass} onClick={() => onOpenBooking(item.bookingId!)}>
           {verb}
         </Button>
+      ) : (
+        // Owner and Admin items always carry a Booking; a Captain's challenge items don't reach the dashboard.
+        <span className="px-2 text-sm font-medium text-foreground">{verb}</span>
       )}
       <span className="px-2 text-sm text-foreground">{detail}</span>
       {due && <span className={cn("px-2 text-xs tabular-nums", due.urgent ? "text-destructive" : "text-muted-foreground")}>{due.text}</span>}

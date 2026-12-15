@@ -40,6 +40,8 @@ describe("match-helpers", () => {
       city: "Dely Ibrahim",
       surface: "ARTIFICIAL_TURF",
       format: "FIVE_A_SIDE",
+      latitude: 36.75,
+      longitude: 3.05,
     },
     homeCaptain: {
       id: "hc-1",

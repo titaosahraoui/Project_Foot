@@ -244,6 +244,19 @@ export function findBookingsByChallengeId(
   });
 }
 
+/** Every challenge's Bookings, newest first, for several challenges at once. */
+export function findBookingsByChallengeIds(
+  challengeIds: string[],
+  db: RepositoryContext = prisma,
+): Promise<Pick<Booking, "id" | "challengeId" | "status" | "createdAt">[]> {
+  if (challengeIds.length === 0) return Promise.resolve([]);
+  return db.booking.findMany({
+    where: { challengeId: { in: challengeIds } },
+    select: { id: true, challengeId: true, status: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+  });
+}
+
 export async function findBlockingBookingRanges(
   filter: FindBlockingBookingRangesFilter,
   db: RepositoryContext = prisma,

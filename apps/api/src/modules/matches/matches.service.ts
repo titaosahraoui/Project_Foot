@@ -16,6 +16,7 @@ import type {
   SubmitMatchLineupInput,
 } from "@footconnect/shared";
 import {
+  MATCH_RESULT_SUBMISSION_WINDOW_HOURS,
   formatMatchAlgiersLabels,
   formatMatchResultViewerState,
   submitMatchResultInputSchema,
@@ -134,6 +135,8 @@ export function toMatchSummary(m: MatchWithDetail): MatchSummary {
       city: m.booking.pitch.city,
       surface: m.booking.pitch.surface,
       format: m.booking.format ?? m.format,
+      latitude: m.booking.pitch.lat,
+      longitude: m.booking.pitch.lng,
     },
     homeCaptain: {
       id: m.homeCaptain.id,
@@ -2046,6 +2049,68 @@ export async function getPendingOwnerScoreMatches(
   tx?: RepositoryContext,
 ): Promise<repo.OwnerScoreMatchWithRelations[]> {
   return repo.findPendingOwnerScoreMatches(ownerId, now, tx);
+}
+
+export interface CaptainResultAction {
+  kind: "score" | "majority";
+  matchId: string;
+  bookingId: string;
+  teamId: string;
+  teamName: string;
+  opponentTeamId: string;
+  opponentTeamName: string;
+  deadline: Date;
+  /** When the action became due: the match's scheduled end. */
+  createdAt: Date;
+}
+
+/**
+ * The score actions a Captain has on matches past their scheduled end:
+ * - "score" while their side hasn't submitted, until the consensus window
+ *   closes (or 48 h after the end when no window is open);
+ * - "majority" while a consensus window is open and their side is the one
+ *   that dissented, until it closes.
+ */
+export async function getCaptainResultActions(
+  userId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<CaptainResultAction[]> {
+  const matches = await repo.findCaptainResultMatches(userId, now, tx);
+  const actions: CaptainResultAction[] = [];
+  for (const m of matches) {
+    const sides = [
+      { role: "HOME_CAPTAIN", captainId: m.homeCaptainId, team: m.homeTeam, other: m.awayTeam },
+      { role: "AWAY_CAPTAIN", captainId: m.awayCaptainId, team: m.awayTeam, other: m.homeTeam },
+    ] as const;
+    for (const side of sides) {
+      if (side.captainId !== userId) continue;
+      const base = {
+        matchId: m.id,
+        bookingId: m.bookingId,
+        teamId: side.team.id,
+        teamName: side.team.name,
+        opponentTeamId: side.other.id,
+        opponentTeamName: side.other.name,
+        createdAt: m.endAt,
+      };
+      const window = m.consensusWindow;
+      if (window?.status === "OPEN" && window.dissentingRole === side.role) {
+        if (now.getTime() < window.closesAt.getTime()) {
+          actions.push({ ...base, kind: "majority", deadline: window.closesAt });
+        }
+        continue;
+      }
+      const submitted = m.resultSubmissions.some((s) => s.role === side.role);
+      if (submitted) continue;
+      const deadline = window?.closesAt ??
+        new Date(m.endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000);
+      if (now.getTime() < deadline.getTime()) {
+        actions.push({ ...base, kind: "score", deadline });
+      }
+    }
+  }
+  return actions;
 }
 
 export async function getOpenMatchResultDisputesForOwner(

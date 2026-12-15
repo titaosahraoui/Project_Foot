@@ -240,7 +240,7 @@ Both changes are calculated from the pre-match ratings and applied in one transa
 
 Tabs: **Home, Teams, Play, Notifications, Profile.**
 
-- **Home:** active Team, real Elo or Unranked, Algiers leaderboard position, reliability, next match, pending actions and recommended opponents. It never shows a rating gain that didn't happen.
+- **Home:** active Team, real Elo or Unranked, Algiers leaderboard position, reliability, next match, Needs your action (answer a challenge, book a Pitch or book again, submit or review the score, and review a Booking outcome, from the viewer action queue) and recommended opponents. It never shows a rating gain that didn't happen.
 - **Teams:** Team list and Team detail, with the most important information first (name, rating, reliability, next match), Captain-first roster, grouped Captain-only actions, and lineup and formation editor. _(restyle: spec #14)_
 - **Play:** publish availability, review recommendations, manage challenges, book after acceptance, follow Booking status. Pitches show their Game Options and Supported Formats.
 - **Notifications:** challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.

@@ -21,6 +21,8 @@ import { Text } from "@/components/ui/text";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
 import { queryKeys } from "./src/lib/query-keys";
+import { presentActions } from "./src/lib/home-actions";
+import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
 import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
@@ -201,6 +203,21 @@ function MainTabs() {
     refetchInterval: 15000,
   });
 
+  // The Home badge counts what Home's "Needs your action" lists, so only for a Captain.
+  const { user } = useAuth();
+  const { data: myTeams } = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const captainTeamCount = teamsCaptainedBy(myTeams ?? [], user?.id).length;
+  const { data: actionQueue } = useQuery({
+    queryKey: queryKeys.actionQueue,
+    queryFn: () => api.getViewerActionQueue(),
+    enabled: captainTeamCount > 0,
+    refetchInterval: 15000,
+  });
+  const actionsDue =
+    captainTeamCount > 0
+      ? presentActions(actionQueue?.items ?? [], { now: new Date(), captainTeamCount }).length
+      : 0;
+
   const pendingCount = invitations?.length ?? 0;
   const unreadNotificationsCount = notificationsData?.unreadCount ?? 0;
 
@@ -242,7 +259,18 @@ function MainTabs() {
         tabBarBadgeStyle: tabBadgeStyle,
       })}
     >
-      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen
+        name="Home"
+        component={HomeScreen}
+        options={{
+          tabBarBadge: badgeText(actionsDue),
+          tabBarAccessibilityLabel: tabAccessibilityLabel(
+            "Home",
+            actionsDue,
+            actionsDue === 1 ? "action due" : "actions due",
+          ),
+        }}
+      />
       <Tab.Screen
         name="Teams"
         component={TeamNavigator}

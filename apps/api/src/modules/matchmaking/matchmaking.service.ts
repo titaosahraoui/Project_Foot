@@ -1842,6 +1842,64 @@ export async function getChallengeForBooking(
   return repo.findChallengeById(challengeId, tx);
 }
 
+export interface CaptainChallengeAction {
+  kind: "answer" | "book";
+  challengeId: string;
+  teamId: string;
+  teamName: string;
+  opponentTeamId: string;
+  opponentTeamName: string;
+  deadline: Date;
+  /** When the action became due: the challenge's creation, or its acceptance. */
+  createdAt: Date;
+}
+
+/**
+ * A Captain's challenge actions, before each one's deadline:
+ * - "answer": a PENDING challenge sent to a Team the viewer captains;
+ * - "book": an ACCEPTED challenge the viewer organizes. The bookings module
+ *   decides from its latest Booking whether it still needs a Pitch.
+ */
+export async function getCaptainChallengeActions(
+  userId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<CaptainChallengeAction[]> {
+  const myTeams = await teamsService.getMyTeams(userId);
+  const captainOf = await Promise.all(
+    myTeams.map(async (t) => ((await teamsService.isTeamCaptain(t.id, userId, tx)) ? t.id : null)),
+  );
+  const answerTeamIds = captainOf.filter((id): id is string => id !== null);
+
+  const challenges = await repo.findCaptainActionChallenges(
+    { answerTeamIds, organizerUserId: userId, now },
+    tx,
+  );
+  return challenges.map((c) =>
+    c.status === "PENDING"
+      ? {
+          kind: "answer" as const,
+          challengeId: c.id,
+          teamId: c.opponentTeam.id,
+          teamName: c.opponentTeam.name,
+          opponentTeamId: c.challengerTeam.id,
+          opponentTeamName: c.challengerTeam.name,
+          deadline: c.responseDeadline,
+          createdAt: c.createdAt,
+        }
+      : {
+          kind: "book" as const,
+          challengeId: c.id,
+          teamId: c.challengerTeam.id,
+          teamName: c.challengerTeam.name,
+          opponentTeamId: c.opponentTeam.id,
+          opponentTeamName: c.opponentTeam.name,
+          deadline: c.bookingDeadline ?? c.startAt,
+          createdAt: c.respondedAt ?? c.createdAt,
+        },
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Reconciliation Service Functions (M13-T03)
 // ---------------------------------------------------------------------------

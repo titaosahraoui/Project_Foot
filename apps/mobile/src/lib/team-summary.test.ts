@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { countPendingInvitations, orderTeamMembers, summarizeTeamDetail, summarizeTeamForList } from "./team-summary";
+import {
+  countPendingInvitations,
+  orderTeamMembers,
+  summarizeTeamDetail,
+  summarizeTeamForList,
+  teamsCaptainedBy,
+} from "./team-summary";
 
 const member = (userId: string, displayName: string, teamRole: "CAPTAIN" | "MEMBER", joinedAt: string) => ({
   userId,
@@ -124,5 +130,19 @@ describe("summarizeTeamDetail", () => {
     const s = summarizeTeamDetail(detail("ARCHIVED"), "c");
     expect(s.canEditLineup).toBe(false);
     expect(s.canManage).toBe(true);
+  });
+});
+
+describe("teamsCaptainedBy", () => {
+  const team = (id: string, members: { userId: string; teamRole: "CAPTAIN" | "MEMBER" }[]) => ({
+    id,
+    members: members.map((m) => ({ ...m, displayName: m.userId })),
+  });
+  it("keeps the Teams the viewer captains, in order", () => {
+    const a = team("a", [{ userId: "me", teamRole: "CAPTAIN" }]);
+    const b = team("b", [{ userId: "me", teamRole: "MEMBER" }, { userId: "you", teamRole: "CAPTAIN" }]);
+    const c = team("c", [{ userId: "me", teamRole: "CAPTAIN" }]);
+    expect(teamsCaptainedBy([a, b, c], "me")).toEqual([a, c]);
+    expect(teamsCaptainedBy([a, b, c], undefined)).toEqual([]);
   });
 });

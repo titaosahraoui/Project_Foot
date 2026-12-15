@@ -85,6 +85,8 @@ export const matchPitchSummarySchema = z.object({
   city: z.string(),
   surface: z.string(),
   format: z.string().optional(),
+  latitude: z.number(),
+  longitude: z.number(),
 });
 export type MatchPitchSummary = z.infer<typeof matchPitchSummarySchema>;
 
