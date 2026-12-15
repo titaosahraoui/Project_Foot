@@ -1,7 +1,7 @@
 import type { BookingDetailDto, MatchChallengeSummary } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import { presentBookingArea } from "./booking-flow";
-import { bookStepFor, bookingSectionWords, challengeHeading, challengeSide, challengeStatus, whoBooks } from "./challenge-words";
+import { bookStepFor, bookingSectionWords, bookingViewerFor, otherTeamName, challengeHeading, challengeSide, challengeStatus, whoBooks } from "./challenge-words";
 
 const now = new Date("2026-12-11T20:00:00Z");
 const organizerId = "0b8e4f2a-3c1d-4e5f-8a9b-1c2d3e4f5a6b";
@@ -171,5 +171,19 @@ describe("bookStepFor", () => {
     expect(bookStepFor([item("CAPTAIN_BOOK", "c1", "2026-12-12T10:00:00Z")], "c2")).toBeUndefined();
     expect(bookStepFor([item("CAPTAIN_BOOK", "c2")], "c2")).toBeUndefined();
     expect(bookStepFor(undefined, "c2")).toBeUndefined();
+  });
+});
+
+describe("otherTeamName and bookingViewerFor", () => {
+  it("names the Team on the other side", () => {
+    expect(otherTeamName(fromKouba, "received")).toBe("Kouba Stars");
+    expect(otherTeamName(toElBiar, "sent")).toBe("El Biar Sporting");
+  });
+
+  it("says whether the viewer books, captains the other Team, or only plays", () => {
+    expect(bookingViewerFor(accepted, organizerId, new Set())).toBe("organizer");
+    expect(bookingViewerFor(accepted, "someone-else", new Set([accepted.opponentTeamId]))).toBe("opposing-captain");
+    expect(bookingViewerFor(accepted, "someone-else", new Set([accepted.challengerTeamId]))).toBe("member");
+    expect(bookingViewerFor(accepted, "someone-else", new Set())).toBe("member");
   });
 });

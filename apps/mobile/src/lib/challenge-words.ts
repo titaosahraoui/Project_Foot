@@ -1,5 +1,5 @@
 import type { BookingDetailDto, MatchChallengeSummary, ViewerActionQueueItem } from "@footconnect/shared";
-import type { BookingAreaView } from "./booking-flow";
+import type { BookingAreaView, BookingViewer } from "./booking-flow";
 import type { StatusKind } from "./status-words";
 import { formatWhen } from "./time-words";
 
@@ -17,9 +17,30 @@ export function challengeSide(c: MatchChallengeSummary, myTeamIds: ReadonlySet<s
   return myTeamIds.has(c.opponentTeamId) && !myTeamIds.has(c.challengerTeamId) ? "received" : "sent";
 }
 
+/** The Organizer's next step on an accepted challenge and its deadline, from the action queue. */
+export interface BookStep {
+  verb: string;
+  deadline: string;
+}
+
+/** The Team on the other side of the challenge from the viewer. */
+export function otherTeamName(c: MatchChallengeSummary, side: ChallengeSide): string {
+  return side === "received" ? c.challengerTeam.name : c.opponentTeam.name;
+}
+
+/** Who the viewer is to the challenge's Booking: the Organizer, the other Team's Captain, or a Player. */
+export function bookingViewerFor(
+  c: MatchChallengeSummary,
+  viewerUserId: string | undefined,
+  captainTeamIds: ReadonlySet<string>,
+): BookingViewer {
+  if (viewerUserId !== undefined && viewerUserId === c.organizerUserId) return "organizer";
+  return captainTeamIds.has(c.opponentTeamId) ? "opposing-captain" : "member";
+}
+
 /** "Challenge from Kouba Stars" or "Challenge to El Biar Sporting". */
 export function challengeHeading(c: MatchChallengeSummary, side: ChallengeSide): string {
-  return side === "received" ? `Challenge from ${c.challengerTeam.name}` : `Challenge to ${c.opponentTeam.name}`;
+  return side === "received" ? `Challenge from ${otherTeamName(c, side)}` : `Challenge to ${otherTeamName(c, side)}`;
 }
 
 /**
@@ -30,9 +51,9 @@ export function challengeStatus(
   c: MatchChallengeSummary,
   side: ChallengeSide,
   now: Date,
-  book?: { verb: string; deadline: string },
+  book?: BookStep,
 ): StatusWords {
-  const other = side === "received" ? c.challengerTeam.name : c.opponentTeam.name;
+  const other = otherTeamName(c, side);
   switch (c.status) {
     case "PENDING": {
       if (Date.parse(c.responseDeadline) <= now.getTime()) {
@@ -145,7 +166,7 @@ export function bookingSectionWords(
 export function bookStepFor(
   items: readonly ViewerActionQueueItem[] | undefined,
   challengeId: string,
-): { verb: string; deadline: string } | undefined {
+): BookStep | undefined {
   const step = items?.find(
     (i) => i.challengeId === challengeId && (i.type === "CAPTAIN_BOOK" || i.type === "CAPTAIN_BOOK_AGAIN"),
   );

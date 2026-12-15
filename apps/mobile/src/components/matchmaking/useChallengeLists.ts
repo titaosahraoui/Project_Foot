@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { api } from "./api";
-import { queryKeys } from "./query-keys";
+import { api } from "../../lib/api";
+import { queryKeys } from "../../lib/query-keys";
 
 /** One page of Received and one of Sent, for a Team or for all the viewer's Teams. */
 export function useChallengeLists(opts: { teamId?: string; page?: { received: number; sent: number }; pageSize: number }) {

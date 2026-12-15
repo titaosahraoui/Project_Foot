@@ -17,11 +17,11 @@ function ChallengeTabs({
   const label = (word: string, n?: number) => (n === undefined ? word : `${word}, ${n}`);
   return (
     <Tabs value={value} onValueChange={(v) => onChange(v as ChallengeSide)}>
-      <TabsList className="h-11 w-full">
-        <TabsTrigger value="received" className="min-h-10 flex-1">
+      <TabsList className="h-auto min-h-12 w-full">
+        <TabsTrigger value="received" className="min-h-11 flex-1">
           <Text>{label("Received", received)}</Text>
         </TabsTrigger>
-        <TabsTrigger value="sent" className="min-h-10 flex-1">
+        <TabsTrigger value="sent" className="min-h-11 flex-1">
           <Text>{label("Sent", sent)}</Text>
         </TabsTrigger>
       </TabsList>

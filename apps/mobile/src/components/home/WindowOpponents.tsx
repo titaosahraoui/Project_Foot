@@ -6,13 +6,10 @@ import { Text } from "@/components/ui/text";
 import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
+import { distanceWords } from "../../lib/place-words";
 import { reliabilityWords } from "../../lib/team-words";
 import { formatWhenRange } from "../../lib/time-words";
 import { SectionTitle } from "./SectionTitle";
-
-function distanceWords(km: number): string {
-  return `${km < 10 ? km.toFixed(1) : Math.round(km)} km away`;
-}
 
 /**
  * The next open window and its first three opponents, or the step that gets some.

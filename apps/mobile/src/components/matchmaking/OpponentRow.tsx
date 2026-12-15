@@ -2,11 +2,8 @@ import { Text } from "@/components/ui/text";
 import type { OpponentRecommendation } from "@footconnect/shared";
 import { Pressable, View } from "react-native";
 import { describeFit } from "../../lib/fit-words";
+import { distanceWords } from "../../lib/place-words";
 import { reliabilityWords } from "../../lib/team-words";
-
-function distanceWords(km: number): string {
-  return km < 1 ? "under 1 km away" : `${Math.round(km)} km away`;
-}
 
 /**
  * One opponent for a window, and one tap target that opens Send challenge. The fit in words

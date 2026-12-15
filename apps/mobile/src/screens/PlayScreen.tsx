@@ -8,7 +8,15 @@ import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { CaptainOnlyAlert, ChallengeRow, ChallengeTabs, WindowRow } from "../components/matchmaking";
+import {
+  CaptainOnlyAlert,
+  ChallengeRow,
+  ChallengesEmpty,
+  ChallengeTabs,
+  useChallengeLists,
+  useOpponentCounts,
+  WindowRow,
+} from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { FORMAT_LABEL } from "../lib/booking-flow";
@@ -17,7 +25,6 @@ import { nextScheduledMatches } from "../lib/next-match";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
 import { formatWhenRange } from "../lib/time-words";
-import { useChallengeLists } from "../lib/use-challenge-lists";
 import { orderWindows } from "../lib/window-list";
 import type { PlayStackParamList } from "../navigation";
 
@@ -54,6 +61,7 @@ export function PlayScreen({ navigation }: Props) {
   const isCaptain = teamsCaptainedBy(teamsQuery.data ?? [], user?.id).length > 0;
   const { open, past } = orderWindows(windowsQuery.data ?? [], now);
   const nextWindow = open[0];
+  const counts = useOpponentCounts(open);
   const current = tab === "received" ? lists.received : lists.sent;
 
   const refresh = async () => {
@@ -81,10 +89,16 @@ export function PlayScreen({ navigation }: Props) {
     if (windowsQuery.isError) return <ScreenState state="error" onRetry={() => void windowsQuery.refetch()} />;
     return (
       <View>
-        {open.length === 0 ? <Text className="text-muted-foreground py-3 text-base">No open window.</Text> : null}
+        {open.length === 0 ? (
+          <ScreenState
+            state="empty"
+            title="No open window"
+            message={isCaptain ? "Publish a window to get opponents." : "Your Captain publishes the Team's windows."}
+          />
+        ) : null}
         {open.map((w) => (
           <View key={w.id}>
-            <WindowRow window={w} now={now} onPress={() => openWindow(w)} />
+            <WindowRow window={w} now={now} opponentCount={counts.get(w.id)} onPress={() => openWindow(w)} />
             <Separator />
           </View>
         ))}
@@ -110,11 +124,7 @@ export function PlayScreen({ navigation }: Props) {
     if (current.isError) return <ScreenState state="error" onRetry={() => void current.refetch()} />;
     return (
       <View>
-        {current.data.items.length === 0 ? (
-          <Text className="text-muted-foreground py-3 text-base">
-            {tab === "received" ? "No challenge received yet." : "No challenge sent yet."}
-          </Text>
-        ) : null}
+        {current.data.items.length === 0 ? <ChallengesEmpty side={tab} /> : null}
         {current.data.items.map((c) => (
           <View key={c.id}>
             <ChallengeRow
@@ -138,7 +148,13 @@ export function PlayScreen({ navigation }: Props) {
     const next = nextScheduledMatches(matchesQuery.data.items, 2);
     return (
       <View>
-        {next.length === 0 ? <Text className="text-muted-foreground py-3 text-base">No match scheduled.</Text> : null}
+        {next.length === 0 ? (
+          <ScreenState
+            state="empty"
+            title="No match scheduled"
+            message="A match appears here once the Pitch Owner confirms its Booking."
+          />
+        ) : null}
         {next.map((m) => (
           <View key={m.id}>
             <ListRow

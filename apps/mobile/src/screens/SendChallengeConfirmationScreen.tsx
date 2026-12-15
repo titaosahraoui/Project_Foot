@@ -52,9 +52,9 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
         idempotencyKey,
       ),
     onSuccess: (challenge) => {
-      void queryClient.invalidateQueries({ queryKey: ["recommendations"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.allRecommendations });
       void queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability });
-      void queryClient.invalidateQueries({ queryKey: ["challengeOutbox"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.challengeOutbox() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.actionQueue });
       navigation.replace("ChallengeDetail", { challengeId: challenge.id });
     },

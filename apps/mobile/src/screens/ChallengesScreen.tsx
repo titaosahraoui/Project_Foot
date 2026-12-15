@@ -1,5 +1,4 @@
-import { ScreenState } from "@/components/screen";
-import { Button } from "@/components/ui/button";
+import { Pager, ScreenState } from "@/components/screen";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import { colors } from "@footconnect/ui";
@@ -7,11 +6,10 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { ChallengeRow, ChallengeTabs } from "../components/matchmaking";
+import { ChallengeRow, ChallengesEmpty, ChallengeTabs, useChallengeLists } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { bookStepFor, type ChallengeSide } from "../lib/challenge-words";
 import { queryKeys } from "../lib/query-keys";
-import { useChallengeLists } from "../lib/use-challenge-lists";
 import type { PlayStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "Challenges">;
@@ -44,11 +42,7 @@ export function ChallengesScreen({ route, navigation }: Props) {
     if (current.isError) return <ScreenState state="error" onRetry={() => void current.refetch()} />;
     const { items, total } = current.data;
     if (items.length === 0) {
-      return (
-        <Text className="text-muted-foreground py-3 text-base">
-          {tab === "received" ? "No challenge received yet." : "No challenge sent yet."}
-        </Text>
-      );
+      return <ChallengesEmpty side={tab} />;
     }
     const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     const p = page[tab];
@@ -67,19 +61,7 @@ export function ChallengesScreen({ route, navigation }: Props) {
             <Separator />
           </View>
         ))}
-        {pages > 1 ? (
-          <View className="flex-row items-center gap-3 pt-3">
-            <Button variant="outline" className="h-auto min-h-11 flex-1" disabled={p <= 1} onPress={() => go(p - 1)}>
-              <Text>Previous</Text>
-            </Button>
-            <Text className="text-muted-foreground text-sm tabular-nums">
-              {p} of {pages}
-            </Text>
-            <Button variant="outline" className="h-auto min-h-11 flex-1" disabled={p >= pages} onPress={() => go(p + 1)}>
-              <Text>Next</Text>
-            </Button>
-          </View>
-        ) : null}
+        <Pager page={p} pages={pages} onChange={go} />
       </View>
     );
   })();

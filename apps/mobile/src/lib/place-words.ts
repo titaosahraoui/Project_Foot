@@ -28,3 +28,8 @@ export function mapsUrl(place: MapsPlace, platform: "ios" | "android" | "web"): 
   if (platform === "android") return `geo:0,0?q=${query}`;
   return `https://www.google.com/maps/search/?api=1&query=${query}`;
 }
+
+/** "3 km away", or "under 1 km away". */
+export function distanceWords(km: number): string {
+  return km < 1 ? "under 1 km away" : `${Math.round(km)} km away`;
+}

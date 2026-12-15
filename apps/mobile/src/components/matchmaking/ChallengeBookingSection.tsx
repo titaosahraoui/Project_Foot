@@ -6,6 +6,7 @@ import * as React from "react";
 import { View } from "react-native";
 import type { BookingAreaView } from "../../lib/booking-flow";
 import { bookingSectionWords } from "../../lib/challenge-words";
+import { formatDzd } from "../../lib/money";
 import { formatWhenRange } from "../../lib/time-words";
 
 /**
@@ -46,9 +47,13 @@ function ChallengeBookingSection({
       </View>
       <Text className="text-foreground text-base">{words.line}</Text>
       {details && (view.status === "waiting-for-owner" || view.status === "confirmed") ? (
-        <Text className="text-muted-foreground text-sm tabular-nums">
-          {[details.pitchName, formatWhenRange(details.startAt, details.endAt, now)].filter(Boolean).join(" · ")}
-        </Text>
+        <View className="gap-1">
+          {details.pitchName ? <Text className="font-sans-medium text-foreground text-base">{details.pitchName}</Text> : null}
+          {details.address ? <Text className="text-muted-foreground text-sm">{details.address}</Text> : null}
+          <Text className="text-muted-foreground text-sm tabular-nums">
+            {[formatWhenRange(details.startAt, details.endAt, now), `${formatDzd(details.priceAmountMinor)}, paid at the Pitch`].join(" · ")}
+          </Text>
+        </View>
       ) : null}
       {canBook ? (
         <Button className="h-auto min-h-12 w-full" onPress={onBook}>

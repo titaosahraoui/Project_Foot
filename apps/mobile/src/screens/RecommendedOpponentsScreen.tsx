@@ -1,4 +1,4 @@
-import { ConfirmDialog, ScreenState } from "@/components/screen";
+import { ConfirmDialog, Pager, ScreenState } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -88,9 +88,11 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
     const items = opponentsQuery.data.items;
     if (items.length === 0) {
       return (
-        <Text className="text-muted-foreground py-3 text-base">
-          No opponents for this window yet. New ones appear as Teams publish windows.
-        </Text>
+        <ScreenState
+          state="empty"
+          title="No opponents yet"
+          message="No opponents for this window yet. New ones appear as Teams publish windows."
+        />
       );
     }
     return (
@@ -110,29 +112,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
             <Separator />
           </View>
         ))}
-        {pages > 1 ? (
-          <View className="flex-row items-center gap-3 pt-3">
-            <Button
-              variant="outline"
-              className="h-auto min-h-11 flex-1"
-              disabled={page <= 1}
-              onPress={() => setPage((p) => Math.max(1, p - 1))}
-            >
-              <Text>Previous</Text>
-            </Button>
-            <Text className="text-muted-foreground text-sm tabular-nums">
-              {page} of {pages}
-            </Text>
-            <Button
-              variant="outline"
-              className="h-auto min-h-11 flex-1"
-              disabled={page >= pages}
-              onPress={() => setPage((p) => Math.min(pages, p + 1))}
-            >
-              <Text>Next</Text>
-            </Button>
-          </View>
-        ) : null}
+        <Pager page={page} pages={pages} onChange={setPage} />
       </View>
     );
   })();

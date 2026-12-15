@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapsUrl, radiusWords } from "./place-words";
+import { distanceWords, mapsUrl, radiusWords } from "./place-words";
 
 describe("radiusWords", () => {
   it("writes the radius", () => {
@@ -42,5 +42,12 @@ describe("mapsUrl", () => {
     expect(mapsUrl({ label: "Null Island", lat: 0, lng: 0 }, "web")).toBe(
       "https://www.google.com/maps/search/?api=1&query=0%2C0",
     );
+  });
+});
+
+describe("distanceWords", () => {
+  it("rounds to whole kilometres and says under 1 km below one", () => {
+    expect(distanceWords(0.4)).toBe("under 1 km away");
+    expect(distanceWords(2.6)).toBe("3 km away");
   });
 });

@@ -12,8 +12,16 @@ import { AccessibilityInfo, Platform, RefreshControl, ScrollView, View } from "r
 import { AgreedArea, ChallengeBookingSection } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { FORMAT_LABEL, presentBookingArea, type BookingViewer } from "../lib/booking-flow";
-import { bookStepFor, challengeHeading, challengeSide, challengeStatus, whoBooks } from "../lib/challenge-words";
+import { FORMAT_LABEL, presentBookingArea } from "../lib/booking-flow";
+import {
+  bookingViewerFor,
+  bookStepFor,
+  challengeHeading,
+  challengeSide,
+  challengeStatus,
+  otherTeamName,
+  whoBooks,
+} from "../lib/challenge-words";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
@@ -90,7 +98,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
       queryClient.invalidateQueries({ queryKey: queryKeys.challengeOutbox() }),
       queryClient.invalidateQueries({ queryKey: queryKeys.actionQueue }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability }),
-      queryClient.invalidateQueries({ queryKey: ["recommendations"] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.allRecommendations }),
     ]);
   };
 
@@ -114,7 +122,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     mutationFn: (bookingId: string) => api.cancelBooking(bookingId),
     onSettled: () => {
       void refreshAll();
-      void queryClient.invalidateQueries({ queryKey: ["my-bookings"] });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myBookings });
     },
     onError: (err) => announce(FAILED.cancelBooking, err),
   });
@@ -140,19 +148,16 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
   const accepted = challenge.status === "ACCEPTED";
 
   const captained = new Set(teamsCaptainedBy(teamsQuery.data ?? [], user?.id).map((t) => t.id));
-  const viewer: BookingViewer =
-    user?.id === challenge.organizerUserId
-      ? "organizer"
-      : captained.has(challenge.challengerTeamId) || captained.has(challenge.opponentTeamId)
-        ? "opposing-captain"
-        : "member";
+  const viewer = bookingViewerFor(challenge, user?.id, captained);
   const booking = currentBooking(bookingsQuery.data?.items);
   const bookingView = presentBookingArea({ booking, viewer, bookingDeadline: challenge.bookingDeadline, now });
 
   const teamDetail = (elo: number, r: typeof challengerReliability.data) =>
     [`${Math.round(elo)} Elo`, r ? reliabilityWords(r).headline : undefined].filter(Boolean).join(" · ");
   const failed = command.isError ? FAILED[command.variables] : null;
-  const other = side === "received" ? challenge.challengerTeam.name : challenge.opponentTeam.name;
+  const other = otherTeamName(challenge, side);
+  // Who books matters until a Booking is waiting for the Pitch Owner or confirmed.
+  const bookingUnderway = bookingView.status === "waiting-for-owner" || bookingView.status === "confirmed";
 
   return (
     <ScrollView
@@ -237,7 +242,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
 
       {accepted && user ? (
         <View className="gap-3">
-          <Text className="text-foreground text-base">{whoBooks(challenge, user.id, now)}</Text>
+          {bookingUnderway ? null : <Text className="text-foreground text-base">{whoBooks(challenge, user.id, now)}</Text>}
           {bookingsQuery.isPending ? null : (
             <ChallengeBookingSection
               view={bookingView}

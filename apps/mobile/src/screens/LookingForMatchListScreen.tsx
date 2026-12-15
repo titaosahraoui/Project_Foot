@@ -6,7 +6,7 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { CaptainOnlyAlert, WindowRow } from "../components/matchmaking";
+import { CaptainOnlyAlert, useOpponentCounts, WindowRow } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { queryKeys } from "../lib/query-keys";
@@ -27,6 +27,7 @@ export function LookingForMatchListScreen({ navigation }: Props) {
   const captainTeams = teamsCaptainedBy(teamsQuery.data ?? [], user?.id);
   const isCaptain = captainTeams.length > 0;
   const { open, past } = orderWindows(windowsQuery.data ?? [], now);
+  const counts = useOpponentCounts(open);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -46,13 +47,18 @@ export function LookingForMatchListScreen({ navigation }: Props) {
       <>
         <View>
           {open.length === 0 ? (
-            <Text className="text-muted-foreground py-3 text-base">No open window.</Text>
+            <ScreenState
+              state="empty"
+              title="No open window"
+              message={isCaptain ? "Publish a window to get opponents." : "Your Captain publishes the Team's windows."}
+            />
           ) : (
             open.map((w) => (
               <View key={w.id}>
                 <WindowRow
                   window={w}
                   now={now}
+                  opponentCount={counts.get(w.id)}
                   onPress={() =>
                     navigation.navigate("RecommendedOpponents", {
                       availabilityId: w.id,
