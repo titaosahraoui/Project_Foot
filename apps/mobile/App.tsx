@@ -36,8 +36,7 @@ import { LookingForMatchListScreen } from "./src/screens/LookingForMatchListScre
 import { LookingForMatchEditorScreen } from "./src/screens/LookingForMatchEditorScreen";
 import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsScreen";
 import { SendChallengeConfirmationScreen } from "./src/screens/SendChallengeConfirmationScreen";
-import { ChallengeInboxScreen } from "./src/screens/ChallengeInboxScreen";
-import { ChallengeOutboxScreen } from "./src/screens/ChallengeOutboxScreen";
+import { ChallengesScreen } from "./src/screens/ChallengesScreen";
 import { ChallengeDetailScreen } from "./src/screens/ChallengeDetailScreen";
 import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
@@ -137,13 +136,8 @@ function PlayNavigator() {
         options={{ title: "Send challenge" }}
       />
       <PlayStack.Screen
-        name="ChallengeInbox"
-        component={ChallengeInboxScreen}
-        options={{ title: "Challenges" }}
-      />
-      <PlayStack.Screen
-        name="ChallengeOutbox"
-        component={ChallengeOutboxScreen}
+        name="Challenges"
+        component={ChallengesScreen}
         options={{ title: "Challenges" }}
       />
       <PlayStack.Screen

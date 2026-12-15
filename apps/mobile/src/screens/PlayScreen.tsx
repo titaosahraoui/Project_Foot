@@ -216,13 +216,13 @@ export function PlayScreen() {
               label="Received"
               size="sm"
               variant="secondary"
-              onPress={() => navigation.navigate("ChallengeInbox")}
+              onPress={() => navigation.navigate("Challenges", { tab: "received" })}
               style={styles.challengeInboxAction}
             />
             <Button
               label="Sent"
               size="sm"
-              onPress={() => navigation.navigate("ChallengeOutbox")}
+              onPress={() => navigation.navigate("Challenges", { tab: "sent" })}
               style={styles.challengeInboxAction}
             />
           </View>

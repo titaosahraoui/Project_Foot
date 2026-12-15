@@ -8,14 +8,14 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react-native";
 import * as React from "react";
-import { AccessibilityInfo, KeyboardAvoidingView, Linking, Platform, ScrollView, View } from "react-native";
+import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { FormField } from "../components/forms";
+import { AgreedArea } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { FORMAT_LABEL } from "../lib/booking-flow";
 import { problemFor } from "../lib/form-problems";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { checkChallengeMessage } from "../lib/matchmaking-forms";
-import { mapsUrl, radiusWords } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
 import { getRatingDisplay } from "../lib/rating-display";
 import { formatWhenRange } from "../lib/time-words";
@@ -23,10 +23,6 @@ import { cn } from "../lib/utils";
 import type { PlayStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "SendChallengeConfirmation">;
-
-function mapsPlatform(): "ios" | "android" | "web" {
-  return Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "web";
-}
 
 /** Send challenge: who, when, where, an optional message, and the one lime button. */
 export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
@@ -108,16 +104,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
           <Text className="text-muted-foreground text-sm">{FORMAT_LABEL[recommendation.format]}</Text>
         </View>
 
-        <View className="flex-row items-center justify-between gap-3">
-          <Text className="text-foreground text-base">{radiusWords(window.radiusKm)}</Text>
-          <Button
-            variant="link"
-            className="h-auto min-h-11 px-0"
-            onPress={() => void Linking.openURL(mapsUrl({ label: "Agreed area", lat: area.lat, lng: area.lng }, mapsPlatform()))}
-          >
-            <Text>Open in Maps</Text>
-          </Button>
-        </View>
+        <AgreedArea radiusKm={window.radiusKm} area={area} />
 
         <FormField label="Message" nativeID="challenge-message" optional error={messageError}>
           <Textarea

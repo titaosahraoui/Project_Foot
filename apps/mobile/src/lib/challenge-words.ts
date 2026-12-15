@@ -1,4 +1,4 @@
-import type { BookingDetailDto, MatchChallengeSummary } from "@footconnect/shared";
+import type { BookingDetailDto, MatchChallengeSummary, ViewerActionQueueItem } from "@footconnect/shared";
 import type { BookingAreaView } from "./booking-flow";
 import type { StatusKind } from "./status-words";
 import { formatWhen } from "./time-words";
@@ -139,4 +139,16 @@ export function bookingSectionWords(
         line: bookingDeadline ? `No Pitch was booked by ${formatWhen(bookingDeadline, now)}.` : "No Pitch was booked in time.",
       };
   }
+}
+
+/** The Organizer's booking step for one challenge, from the action queue: what `challengeStatus` adds to Accepted. */
+export function bookStepFor(
+  items: readonly ViewerActionQueueItem[] | undefined,
+  challengeId: string,
+): { verb: string; deadline: string } | undefined {
+  const step = items?.find(
+    (i) => i.challengeId === challengeId && (i.type === "CAPTAIN_BOOK" || i.type === "CAPTAIN_BOOK_AGAIN"),
+  );
+  if (!step?.deadline) return undefined;
+  return { verb: step.type === "CAPTAIN_BOOK" ? "Book a Pitch" : "Book again", deadline: step.deadline };
 }

@@ -1,7 +1,7 @@
 import type { BookingDetailDto, MatchChallengeSummary } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import { presentBookingArea } from "./booking-flow";
-import { bookingSectionWords, challengeHeading, challengeSide, challengeStatus, whoBooks } from "./challenge-words";
+import { bookStepFor, bookingSectionWords, challengeHeading, challengeSide, challengeStatus, whoBooks } from "./challenge-words";
 
 const now = new Date("2026-12-11T20:00:00Z");
 const organizerId = "0b8e4f2a-3c1d-4e5f-8a9b-1c2d3e4f5a6b";
@@ -146,5 +146,30 @@ describe("challenge words", () => {
       label: "Deadline passed",
       line: "No Pitch was booked by Today, 20:00.",
     });
+  });
+});
+
+describe("bookStepFor", () => {
+  const item = (type: "CAPTAIN_BOOK" | "CAPTAIN_BOOK_AGAIN" | "CAPTAIN_ANSWER", challengeId: string, deadline?: string) => ({
+    id: `${type}:${challengeId}`,
+    type,
+    challengeId,
+    title: "",
+    deadline,
+    canAct: true,
+    createdAt: "2026-12-10T10:00:00Z",
+  });
+
+  it("finds the Book a Pitch or Book again step for this challenge", () => {
+    const items = [item("CAPTAIN_ANSWER", "c1", "2026-12-12T10:00:00Z"), item("CAPTAIN_BOOK", "c2", "2026-12-14T19:27:00Z")];
+    expect(bookStepFor(items, "c2")).toEqual({ verb: "Book a Pitch", deadline: "2026-12-14T19:27:00Z" });
+    expect(bookStepFor([item("CAPTAIN_BOOK_AGAIN", "c2", "2026-12-14T19:27:00Z")], "c2")?.verb).toBe("Book again");
+  });
+
+  it("has nothing to add for an answer, another challenge, or a step without a deadline", () => {
+    expect(bookStepFor([item("CAPTAIN_ANSWER", "c2", "2026-12-12T10:00:00Z")], "c2")).toBeUndefined();
+    expect(bookStepFor([item("CAPTAIN_BOOK", "c1", "2026-12-12T10:00:00Z")], "c2")).toBeUndefined();
+    expect(bookStepFor([item("CAPTAIN_BOOK", "c2")], "c2")).toBeUndefined();
+    expect(bookStepFor(undefined, "c2")).toBeUndefined();
   });
 });
