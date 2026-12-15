@@ -40,7 +40,8 @@ const ELO_TOLERANCES = [50, 100, 150, 200, 300];
 const ALGIERS_CENTRE = { lat: 36.7538, lng: 3.0588 };
 
 const formatChoices: Choice[] = FORMATS.map((f) => ({ value: f, label: FORMAT_LABEL[f] }));
-const durationChoices: Choice[] = DURATIONS.map((m) => ({ value: String(m), label: `${m} min` }));
+// Minutes alone, so five choices fit one row at 390 pt; the field says the unit.
+const durationChoices: Choice[] = DURATIONS.map((m) => ({ value: String(m), label: String(m) }));
 const radiusChoices: Choice[] = RADII.map((km) => ({ value: String(km), label: `${km} km` }));
 const eloChoices: Choice[] = ELO_TOLERANCES.map((n) => ({ value: String(n), label: `Within ${n} Elo` }));
 
@@ -168,7 +169,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
 
   const days = withValue(dayChoices(now), values.day);
   const times = withValue(timeChoices(), values.time);
-  const durations = withValue(durationChoices, String(values.durationMinutes), `${values.durationMinutes} min`);
+  const durations = withValue(durationChoices, String(values.durationMinutes));
   const radii = withValue(radiusChoices, String(values.radiusKm), `${values.radiusKm} km`);
   const elos = withValue(eloChoices, String(values.eloTolerance), `Within ${values.eloTolerance} Elo`);
   const timeError = problemFor(problems, "time");
@@ -216,10 +217,15 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
             invalid={Boolean(timeError)}
           />
         </FormField>
-        <FormField label="Duration" nativeID="window-duration" error={problemFor(problems, "durationMinutes")}>
+        <FormField
+          label="Duration"
+          nativeID="window-duration"
+          description="In minutes."
+          error={problemFor(problems, "durationMinutes")}
+        >
           <ChoiceToggle
             nativeID="window-duration"
-            label="Duration"
+            label="Duration, in minutes"
             choices={durations}
             value={String(values.durationMinutes)}
             onChange={(m) => set("durationMinutes", Number(m))}
