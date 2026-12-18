@@ -13,6 +13,9 @@ out/
 # Turbo
 .turbo/
 
+# TanStack Router temp files
+.tanstack/
+
 # Local Git worktrees
 .worktrees/
 
