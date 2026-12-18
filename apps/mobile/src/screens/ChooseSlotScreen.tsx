@@ -2,21 +2,19 @@ import { Button } from "@/components/ui/button";
 import { Text } from "@/components/ui/text";
 import type { AvailableSlot } from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  gameOptionWords,
   SlotChip,
   StepHeader,
   useBookingChallenge,
+  useBookingPitch,
+  useBookingSlots,
 } from "../components/booking";
 import { ScreenState } from "../components/screen";
-import { api } from "../lib/api";
-import { groupSlotsByAlgiersDay } from "../lib/booking-flow";
+import { gameOptionWords, groupSlotsByAlgiersDay } from "../lib/booking-flow";
 import { formatAlgiersTime } from "../lib/format-pitch";
-import { queryKeys } from "../lib/query-keys";
 import { formatWhenRange } from "../lib/time-words";
 import type { PlayStackParamList } from "../navigation";
 
@@ -40,31 +38,15 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const now = new Date();
   const { query: challengeQuery, challenge } = useBookingChallenge(challengeId);
-  const pitchQuery = useQuery({
-    queryKey: queryKeys.pitch(pitchId),
-    queryFn: () => api.getPitch(pitchId),
-  });
-  const slotParams = challenge
-    ? { from: challenge.startAt, to: challenge.endAt, gameOptionId }
-    : undefined;
-  const slotsQuery = useQuery({
-    queryKey: queryKeys.pitchSlots(pitchId, slotParams),
-    queryFn: () => api.getAvailableSlots(pitchId, slotParams!),
-    enabled: !!slotParams,
-  });
-  const [chosen, setChosen] = React.useState<AvailableSlot | undefined>(
-    undefined,
-  );
+  const pitchQuery = useBookingPitch(pitchId);
+  const slotsQuery = useBookingSlots(pitchId, gameOptionId, challenge);
+  const [chosen, setChosen] = React.useState<AvailableSlot | undefined>(undefined);
 
   const pitch = pitchQuery.data;
   const option = pitch?.gameOptions.find((o) => o.id === gameOptionId);
   const days =
-    challenge && slotsQuery.data
-      ? groupSlotsByAlgiersDay(slotsQuery.data, challenge, now)
-      : [];
-  const selected = days.some((d) =>
-    d.slots.some((s) => s.startAt === chosen?.startAt),
-  )
+    challenge && slotsQuery.data ? groupSlotsByAlgiersDay(slotsQuery.data, challenge, now) : [];
+  const selected = days.some((d) => d.slots.some((s) => s.startAt === chosen?.startAt))
     ? chosen
     : undefined;
 
@@ -75,18 +57,9 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
   };
 
   let body: React.ReactNode;
-  if (
-    challengeQuery.isLoading ||
-    pitchQuery.isLoading ||
-    slotsQuery.isLoading
-  ) {
+  if (challengeQuery.isLoading || pitchQuery.isLoading || slotsQuery.isLoading) {
     body = <ScreenState state="loading" />;
-  } else if (
-    challengeQuery.isError ||
-    pitchQuery.isError ||
-    slotsQuery.isError ||
-    !challenge
-  ) {
+  } else if (challengeQuery.isError || pitchQuery.isError || slotsQuery.isError || !challenge) {
     body = <ScreenState state="error" onRetry={refresh} />;
   } else if (days.length === 0) {
     body = (
@@ -99,10 +72,7 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
   } else {
     body = days.map((day) => (
       <View key={day.dateStr} className="gap-2">
-        <Text
-          accessibilityRole="header"
-          className="font-sans-semibold text-foreground text-base"
-        >
+        <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-base">
           {day.label}
         </Text>
         {inRows(day.slots).map((row, i) => (
@@ -130,19 +100,11 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
     <View className="bg-background flex-1">
       <ScrollView
         contentContainerClassName="gap-5 px-4 pb-6 pt-4"
-        refreshControl={
-          <RefreshControl
-            refreshing={slotsQuery.isRefetching}
-            onRefresh={refresh}
-          />
-        }
+        refreshControl={<RefreshControl refreshing={slotsQuery.isRefetching} onRefresh={refresh} />}
       >
         <StepHeader step={3} />
         <View className="gap-1">
-          <Text
-            accessibilityRole="header"
-            className="font-sans-semibold text-foreground text-xl"
-          >
+          <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
             Choose a Slot
           </Text>
           {pitch ? (

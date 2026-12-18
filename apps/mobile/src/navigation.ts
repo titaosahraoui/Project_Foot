@@ -1,8 +1,5 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import type {
-  MatchChallengeDetail,
-  TeamAvailability,
-} from "@footconnect/shared";
+import type { MatchChallengeDetail, TeamAvailability } from "@footconnect/shared";
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -48,12 +45,7 @@ export type PlayStackParamList = {
   };
   ChooseGameOption: { challengeId: string; pitchId: string };
   ChooseSlot: { challengeId: string; pitchId: string; gameOptionId: string };
-  BookingReview: {
-    challengeId: string;
-    pitchId: string;
-    gameOptionId: string;
-    slotStartAt: string;
-  };
+  BookingReview: { challengeId: string; pitchId: string; gameOptionId: string; slotStartAt: string };
   TeamDetail: { teamId: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
   Leaderboard: { area?: string } | undefined;

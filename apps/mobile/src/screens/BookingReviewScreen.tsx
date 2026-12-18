@@ -3,17 +3,17 @@ import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useBookingChallenge } from "../components/booking";
+import { useBookingChallenge, useBookingPitch, useBookingSlots } from "../components/booking";
 import { ScreenState } from "../components/screen";
 import { api } from "../lib/api";
 import {
   bookingSentRoutes,
-  FORMAT_LABEL,
+  gameOptionWords,
   recoverFromBookingError,
   type BookingRecovery,
   type BookingRecoveryState,
@@ -21,7 +21,7 @@ import {
 import { useIdempotencyKey } from "../lib/idempotency";
 import { formatDzd } from "../lib/money";
 import { queryKeys } from "../lib/query-keys";
-import { formatDuration, formatWhenRange } from "../lib/time-words";
+import { formatWhenRange } from "../lib/time-words";
 import type { PlayStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "BookingReview">;
@@ -36,15 +36,9 @@ const NEXT_STEP: Record<Exclude<BookingRecovery, "retry">, string> = {
 
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <View
-      className="gap-0.5 py-3"
-      accessible
-      accessibilityLabel={`${label}, ${value}`}
-    >
+    <View className="gap-0.5 py-3" accessible accessibilityLabel={`${label}, ${value}`}>
       <Text className="text-text-secondary text-sm">{label}</Text>
-      <Text className="font-sans-medium text-foreground text-base tabular-nums">
-        {value}
-      </Text>
+      <Text className="font-sans-medium text-foreground text-base tabular-nums">{value}</Text>
     </View>
   );
 }
@@ -59,24 +53,12 @@ export function BookingReviewScreen({ route, navigation }: Props) {
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
   const { idempotencyKey, resetKey } = useIdempotencyKey();
-  const [failure, setFailure] = React.useState<
-    BookingRecoveryState | undefined
-  >(undefined);
+  const [failure, setFailure] = React.useState<BookingRecoveryState | undefined>(undefined);
   const now = new Date();
 
   const { query: challengeQuery, challenge } = useBookingChallenge(challengeId);
-  const pitchQuery = useQuery({
-    queryKey: queryKeys.pitch(pitchId),
-    queryFn: () => api.getPitch(pitchId),
-  });
-  const slotParams = challenge
-    ? { from: challenge.startAt, to: challenge.endAt, gameOptionId }
-    : undefined;
-  const slotsQuery = useQuery({
-    queryKey: queryKeys.pitchSlots(pitchId, slotParams),
-    queryFn: () => api.getAvailableSlots(pitchId, slotParams!),
-    enabled: !!slotParams,
-  });
+  const pitchQuery = useBookingPitch(pitchId);
+  const slotsQuery = useBookingSlots(pitchId, gameOptionId, challenge);
 
   const pitch = pitchQuery.data;
   const option = pitch?.gameOptions.find((o) => o.id === gameOptionId);
@@ -121,7 +103,7 @@ export function BookingReviewScreen({ route, navigation }: Props) {
         });
       if (state.recovery === "back-to-pitches")
         void queryClient.invalidateQueries({
-          queryKey: ["pitches-for-challenge"],
+          queryKey: queryKeys.pitchesForChallenge(),
         });
       if (state.recovery === "back-to-challenge")
         void queryClient.invalidateQueries({
@@ -140,16 +122,11 @@ export function BookingReviewScreen({ route, navigation }: Props) {
       navigation.popTo("ChooseSlot", { challengeId, pitchId, gameOptionId });
     else if (recovery === "reload-pitch")
       navigation.popTo("ChooseGameOption", { challengeId, pitchId });
-    else if (recovery === "back-to-pitches")
-      navigation.popTo("ChoosePitch", { challengeId });
+    else if (recovery === "back-to-pitches") navigation.popTo("ChoosePitch", { challengeId });
     else leaveForChallenge();
   };
 
-  if (
-    challengeQuery.isLoading ||
-    pitchQuery.isLoading ||
-    slotsQuery.isLoading
-  ) {
+  if (challengeQuery.isLoading || pitchQuery.isLoading || slotsQuery.isLoading) {
     return (
       <View className="bg-background px-4 py-6">
         <ScreenState state="loading" />
@@ -184,8 +161,7 @@ export function BookingReviewScreen({ route, navigation }: Props) {
   }
 
   const failed = failure && !send.isPending ? failure : undefined;
-  const nextStep =
-    failed && failed.recovery !== "retry" ? failed.recovery : undefined;
+  const nextStep = failed && failed.recovery !== "retry" ? failed.recovery : undefined;
 
   return (
     <ScrollView
@@ -193,10 +169,7 @@ export function BookingReviewScreen({ route, navigation }: Props) {
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
     >
       <View className="gap-4 px-4 pt-6">
-        <Text
-          accessibilityRole="header"
-          className="font-sans-semibold text-foreground text-xl"
-        >
+        <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
           Review your Booking
         </Text>
 
@@ -212,30 +185,20 @@ export function BookingReviewScreen({ route, navigation }: Props) {
         <View>
           <ReviewRow label="Pitch" value={`${pitch.name} · ${pitch.address}`} />
           <Separator />
-          <ReviewRow
-            label="Slot"
-            value={formatWhenRange(slot.startAt, slot.endAt, now)}
-          />
+          <ReviewRow label="Slot" value={formatWhenRange(slot.startAt, slot.endAt, now)} />
           <Separator />
-          <ReviewRow
-            label="Game Option"
-            value={`${FORMAT_LABEL[option.format]} · ${formatDuration(option.durationMinutes)}`}
-          />
+          <ReviewRow label="Game Option" value={gameOptionWords(option, { price: false })} />
           <Separator />
           <ReviewRow label="Price" value={formatDzd(slot.price.amountMinor)} />
         </View>
 
         <Text className="text-text-secondary text-sm">
-          You pay at the Pitch. The Pitch Owner confirms or declines, and you
-          get a notification.
+          You pay at the Pitch. The Pitch Owner confirms or declines, and you get a notification.
         </Text>
 
         <View className="gap-2 pt-2">
           {nextStep ? (
-            <Button
-              className="h-auto min-h-12 w-full"
-              onPress={() => moveOn(nextStep)}
-            >
+            <Button className="h-auto min-h-12 w-full" onPress={() => moveOn(nextStep)}>
               <Text>{NEXT_STEP[nextStep]}</Text>
             </Button>
           ) : (
@@ -244,9 +207,7 @@ export function BookingReviewScreen({ route, navigation }: Props) {
               disabled={send.isPending}
               onPress={() => send.mutate()}
             >
-              <Text>
-                {send.isPending ? "Sending…" : "Send Booking request"}
-              </Text>
+              <Text>{send.isPending ? "Sending…" : "Send Booking request"}</Text>
             </Button>
           )}
           <Button

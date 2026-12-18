@@ -3,18 +3,7 @@ import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import type { GameOption } from "@footconnect/shared";
 import { Pressable, View } from "react-native";
-import { FORMAT_LABEL } from "../../lib/booking-flow";
-import { formatDzd } from "../../lib/money";
-import { formatDuration } from "../../lib/time-words";
-
-/** "5v5 · 60 min · 4,000 DZD". */
-function gameOptionWords(option: GameOption): string {
-  return [
-    FORMAT_LABEL[option.format],
-    formatDuration(option.durationMinutes),
-    formatDzd(option.price.amountMinor),
-  ].join(" · ");
-}
+import { gameOptionWords } from "../../lib/booking-flow";
 
 /**
  * One Game Option in a RadioGroup. The whole row selects it. A row that is too long for the
@@ -63,9 +52,7 @@ function GameOptionRow({
         />
       </View>
       <View className="flex-1 gap-1">
-        <Text className="font-sans-medium text-foreground text-base tabular-nums">
-          {words}
-        </Text>
+        <Text className="font-sans-medium text-foreground text-base tabular-nums">{words}</Text>
         {disabledReason ? (
           <Text className="text-text-secondary text-sm">{disabledReason}</Text>
         ) : null}
@@ -74,4 +61,4 @@ function GameOptionRow({
   );
 }
 
-export { GameOptionRow, gameOptionWords };
+export { GameOptionRow };

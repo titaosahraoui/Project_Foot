@@ -5,18 +5,10 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import {
-  PitchChoiceCard,
-  StepHeader,
-  useBookingChallenge,
-} from "../components/booking";
+import { PitchChoiceCard, StepHeader, useBookingChallenge } from "../components/booking";
 import { ScreenState } from "../components/screen";
 import { api } from "../lib/api";
-import {
-  FORMAT_LABEL,
-  gameOptionsForWindow,
-  orderPitches,
-} from "../lib/booking-flow";
+import { FORMAT_LABEL, gameOptionsForWindow, orderPitches } from "../lib/booking-flow";
 import { calculateDistanceKm } from "../lib/geo";
 import { distanceWords, radiusWords } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
@@ -51,9 +43,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       }
     : undefined;
   const pitchesQuery = useQuery({
-    queryKey: params
-      ? queryKeys.pitchesForChallenge(params)
-      : ["pitches-for-challenge"],
+    queryKey: queryKeys.pitchesForChallenge(params),
     queryFn: () => api.getPitches(params!),
     enabled: !!params,
   });
@@ -67,12 +57,12 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
     })),
   });
   const optionsByPitch = new Map(
-    details.flatMap((d) =>
-      d.data ? [[d.data.id, d.data.gameOptions] as const] : [],
-    ),
+    details.flatMap((d) => (d.data ? [[d.data.id, d.data.gameOptions] as const] : [])),
   );
   const detailsLoading = details.some((d) => d.isLoading);
-  const detailsError = details.some((d) => d.isError);
+  // A Pitch whose details failed stays listed, disabled, so the others can still be chosen.
+  const failedIds = new Set(pitches.filter((_, i) => details[i]?.isError).map((p) => p.id));
+  const allDetailsFailed = pitches.length > 0 && failedIds.size === pitches.length;
 
   const refresh = () => {
     void challengeQuery.refetch();
@@ -82,11 +72,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
 
   const choose = (pitch: PitchDetail | undefined, pitchId: string) => {
     if (!challenge) return;
-    const fit = gameOptionsForWindow(
-      pitch?.gameOptions ?? [],
-      challenge.format,
-      windowMinutes,
-    );
+    const fit = gameOptionsForWindow(pitch?.gameOptions ?? [], challenge.format, windowMinutes);
     const only = fit.skipStep ? fit.fitting[0] : undefined;
     if (only)
       navigation.navigate("ChooseSlot", {
@@ -100,12 +86,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
   let body: React.ReactNode;
   if (challengeQuery.isLoading || pitchesQuery.isLoading || detailsLoading) {
     body = <ScreenState state="loading" skeleton={cardSkeleton} />;
-  } else if (
-    challengeQuery.isError ||
-    pitchesQuery.isError ||
-    detailsError ||
-    !challenge
-  ) {
+  } else if (challengeQuery.isError || pitchesQuery.isError || allDetailsFailed || !challenge) {
     body = <ScreenState state="error" onRetry={refresh} />;
   } else if (pitches.length === 0) {
     body = (
@@ -116,11 +97,15 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       />
     );
   } else {
-    const rows = orderPitches(
-      pitches,
-      optionsByPitch,
-      challenge.format,
-      windowMinutes,
+    const rows = orderPitches(pitches, optionsByPitch, challenge.format, windowMinutes).map(
+      (row) =>
+        failedIds.has(row.pitch.id)
+          ? {
+              pitch: row.pitch,
+              fromPriceMinor: undefined,
+              disabledReason: "Couldn't load its Game Options. Pull down to try again.",
+            }
+          : row,
     );
     body = (
       <View className="gap-4">
@@ -138,12 +123,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
             )}
             fromPriceMinor={fromPriceMinor}
             disabledReason={disabledReason}
-            onPress={() =>
-              choose(
-                details.find((d) => d.data?.id === pitch.id)?.data,
-                pitch.id,
-              )
-            }
+            onPress={() => choose(details.find((d) => d.data?.id === pitch.id)?.data, pitch.id)}
           />
         ))}
       </View>
@@ -154,19 +134,11 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
     <ScrollView
       className="bg-background flex-1"
       contentContainerClassName="gap-5 px-4 pb-10 pt-4"
-      refreshControl={
-        <RefreshControl
-          refreshing={pitchesQuery.isRefetching}
-          onRefresh={refresh}
-        />
-      }
+      refreshControl={<RefreshControl refreshing={pitchesQuery.isRefetching} onRefresh={refresh} />}
     >
       <StepHeader step={1} />
       <View className="gap-1">
-        <Text
-          accessibilityRole="header"
-          className="font-sans-semibold text-foreground text-xl"
-        >
+        <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
           Choose a Pitch
         </Text>
         {challenge ? (

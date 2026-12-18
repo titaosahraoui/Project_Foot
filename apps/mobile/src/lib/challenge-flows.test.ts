@@ -323,7 +323,8 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
 
     it("verifies 'Choose a pitch' button is disabled with Milestone 08 copy", () => {
       const pitchButtonDisabled = true;
-      const milestone08Copy = "Pitch Booking will be unlocked in Milestone 08";
+      const milestone08Copy =
+        "Pitch Booking will be unlocked in Milestone 08";
 
       expect(pitchButtonDisabled).toBe(true);
       expect(milestone08Copy).toContain("Milestone 08");
@@ -373,9 +374,7 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
         nearMatchStart,
       );
       // 2h before match start is 2026-10-10T16:00:00.000Z
-      expect(nearBookingDeadline.toISOString()).toBe(
-        "2026-10-10T16:00:00.000Z",
-      );
+      expect(nearBookingDeadline.toISOString()).toBe("2026-10-10T16:00:00.000Z");
     });
 
     it("simulates stale acceptance handling", () => {

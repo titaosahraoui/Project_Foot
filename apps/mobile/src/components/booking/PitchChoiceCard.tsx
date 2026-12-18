@@ -30,17 +30,8 @@ function PitchChoiceCard({
     pitch.supportedFormats.map((f) => FORMAT_LABEL[f]).join(", "),
     formatPitchSurface(pitch.surface),
   ].filter(Boolean);
-  const price =
-    fromPriceMinor !== undefined
-      ? `From ${formatDzd(fromPriceMinor)}`
-      : undefined;
-  const label = [
-    pitch.name,
-    pitch.address,
-    distance,
-    ...details,
-    price ?? disabledReason,
-  ]
+  const price = fromPriceMinor !== undefined ? `From ${formatDzd(fromPriceMinor)}` : undefined;
+  const label = [pitch.name, pitch.address, distance, ...details, price ?? disabledReason]
     .filter((part): part is string => Boolean(part))
     .join(", ");
 
@@ -65,27 +56,20 @@ function PitchChoiceCard({
         />
       ) : null}
       <View className="gap-1 p-4">
-        <Text
-          numberOfLines={2}
-          className="font-sans-semibold text-foreground text-base"
-        >
+        <Text numberOfLines={2} className="font-sans-semibold text-foreground text-base">
           {pitch.name}
         </Text>
         <Text className="text-text-secondary text-sm">
           {[pitch.address, distance].filter(Boolean).join(" · ")}
         </Text>
-        <Text className="text-text-secondary text-sm">
-          {details.join(" · ")}
-        </Text>
+        <Text className="text-text-secondary text-sm">{details.join(" · ")}</Text>
         {price ? (
           <Text className="font-sans-semibold text-foreground pt-1 text-base tabular-nums">
             {price}
           </Text>
         ) : null}
         {disabledReason ? (
-          <Text className="text-text-secondary pt-1 text-sm">
-            {disabledReason}
-          </Text>
+          <Text className="text-text-secondary pt-1 text-sm">{disabledReason}</Text>
         ) : null}
       </View>
     </Pressable>

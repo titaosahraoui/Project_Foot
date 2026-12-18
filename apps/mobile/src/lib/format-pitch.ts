@@ -67,10 +67,7 @@ export function formatAlgiersDate(dateOrIso: Date | string): string {
  * Calculate UTC ISO boundaries (from, to) for a single calendar day in Africa/Algiers.
  * Africa/Algiers is UTC+1 (offset +1 hour, 3,600,000 ms, no daylight saving time).
  */
-export function getAlgiersDayBoundariesUtc(date: Date): {
-  from: string;
-  to: string;
-} {
+export function getAlgiersDayBoundariesUtc(date: Date): { from: string; to: string } {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: ALGIERS_TIMEZONE,
     year: "numeric",
@@ -103,10 +100,7 @@ export interface DayOption {
 /**
  * Generate a sequence of upcoming days in Africa/Algiers timezone for the date selector.
  */
-export function getUpcomingDays(
-  count = 7,
-  referenceDate = new Date(),
-): DayOption[] {
+export function getUpcomingDays(count = 7, referenceDate = new Date()): DayOption[] {
   const options: DayOption[] = [];
 
   for (let i = 0; i < count; i++) {

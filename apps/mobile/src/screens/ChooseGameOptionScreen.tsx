@@ -2,19 +2,17 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { Text } from "@/components/ui/text";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
-import { ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   GameOptionRow,
   StepHeader,
   useBookingChallenge,
+  useBookingPitch,
 } from "../components/booking";
 import { ScreenState } from "../components/screen";
-import { api } from "../lib/api";
 import { gameOptionsForWindow } from "../lib/booking-flow";
-import { queryKeys } from "../lib/query-keys";
 import type { PlayStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "ChooseGameOption">;
@@ -23,15 +21,8 @@ type Props = NativeStackScreenProps<PlayStackParamList, "ChooseGameOption">;
 export function ChooseGameOptionScreen({ route, navigation }: Props) {
   const { challengeId, pitchId } = route.params;
   const insets = useSafeAreaInsets();
-  const {
-    query: challengeQuery,
-    challenge,
-    windowMinutes,
-  } = useBookingChallenge(challengeId);
-  const pitchQuery = useQuery({
-    queryKey: queryKeys.pitch(pitchId),
-    queryFn: () => api.getPitch(pitchId),
-  });
+  const { query: challengeQuery, challenge, windowMinutes } = useBookingChallenge(challengeId);
+  const pitchQuery = useBookingPitch(pitchId);
   const [chosen, setChosen] = React.useState<string | undefined>(undefined);
 
   const pitch = pitchQuery.data;
@@ -39,9 +30,7 @@ export function ChooseGameOptionScreen({ route, navigation }: Props) {
     challenge && pitch
       ? gameOptionsForWindow(pitch.gameOptions, challenge.format, windowMinutes)
       : undefined;
-  const selected = fit?.fitting.some((o) => o.id === chosen)
-    ? chosen
-    : undefined;
+  const selected = fit?.fitting.some((o) => o.id === chosen) ? chosen : undefined;
 
   let body: React.ReactNode;
   if (challengeQuery.isLoading || pitchQuery.isLoading) {
@@ -94,13 +83,21 @@ export function ChooseGameOptionScreen({ route, navigation }: Props) {
 
   return (
     <View className="bg-background flex-1">
-      <ScrollView contentContainerClassName="gap-5 px-4 pb-6 pt-4">
+      <ScrollView
+        contentContainerClassName="gap-5 px-4 pb-6 pt-4"
+        refreshControl={
+          <RefreshControl
+            refreshing={pitchQuery.isRefetching}
+            onRefresh={() => {
+              void challengeQuery.refetch();
+              void pitchQuery.refetch();
+            }}
+          />
+        }
+      >
         <StepHeader step={2} />
         <View className="gap-1">
-          <Text
-            accessibilityRole="header"
-            className="font-sans-semibold text-foreground text-xl"
-          >
+          <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
             Choose a Game Option
           </Text>
           {pitch ? (

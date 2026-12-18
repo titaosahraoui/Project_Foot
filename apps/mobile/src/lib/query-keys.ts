@@ -11,10 +11,7 @@ export const queryKeys = {
   invitations: ["invitations"] as const,
   notificationsBadge: ["notifications", "badge"] as const,
   actionQueue: ["viewer-action-queue"] as const,
-  myMatches: (
-    state?: "upcoming" | "past",
-    params?: { pageSize: number },
-  ): readonly unknown[] => {
+  myMatches: (state?: "upcoming" | "past", params?: { pageSize: number }): readonly unknown[] => {
     if (state === undefined) return ["my-matches"] as const;
     if (params === undefined) return ["my-matches", state] as const;
     return ["my-matches", state, params] as const;
@@ -28,17 +25,9 @@ export const queryKeys = {
     params === undefined
       ? (["recommendations", availabilityId] as const)
       : (["recommendations", availabilityId, params] as const),
-  leaderboard: (
-    area: string,
-    params?: { pageSize: number },
-  ): readonly unknown[] =>
-    params === undefined
-      ? (["leaderboard", area] as const)
-      : (["leaderboard", area, params] as const),
-  teamRatingHistory: (
-    teamId: string,
-    params?: { pageSize: number },
-  ): readonly unknown[] =>
+  leaderboard: (area: string, params?: { pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["leaderboard", area] as const) : (["leaderboard", area, params] as const),
+  teamRatingHistory: (teamId: string, params?: { pageSize: number }): readonly unknown[] =>
     params === undefined
       ? (["teamRatingHistory", teamId] as const)
       : (["teamRatingHistory", teamId, params] as const),
@@ -49,33 +38,17 @@ export const queryKeys = {
   myBookings: ["my-bookings"] as const,
   challenge: (id: string) => ["challenge", id] as const,
   challengeBookings: (id: string) => ["challenge-bookings", id] as const,
-  pitchesForChallenge: (params: {
-    format: MatchFormat;
-    lat: number;
-    lng: number;
-    radiusKm: number;
-  }): readonly unknown[] => ["pitches-for-challenge", params] as const,
+  /** Pitches for a challenge; without params, every challenge's list. */
+  pitchesForChallenge: (params?: { format: MatchFormat; lat: number; lng: number; radiusKm: number }): readonly unknown[] =>
+    params === undefined ? (["pitches-for-challenge"] as const) : (["pitches-for-challenge", params] as const),
   /** A Pitch with its Game Options. */
   pitch: (id: string) => ["pitch-detail", id] as const,
-  pitchSlots: (
-    pitchId: string,
-    params?: { from: string; to: string; gameOptionId: string },
-  ): readonly unknown[] =>
+  pitchSlots: (pitchId: string, params?: { from: string; to: string; gameOptionId: string }): readonly unknown[] =>
     params === undefined
       ? (["pitch-slots-for-challenge", pitchId] as const)
       : (["pitch-slots-for-challenge", pitchId, params] as const),
-  challengeInbox: (
-    teamId?: string,
-    params?: { page: number; pageSize: number },
-  ): readonly unknown[] =>
-    params === undefined
-      ? (["challengeInbox"] as const)
-      : (["challengeInbox", teamId ?? "all", params] as const),
-  challengeOutbox: (
-    teamId?: string,
-    params?: { page: number; pageSize: number },
-  ): readonly unknown[] =>
-    params === undefined
-      ? (["challengeOutbox"] as const)
-      : (["challengeOutbox", teamId ?? "all", params] as const),
+  challengeInbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["challengeInbox"] as const) : (["challengeInbox", teamId ?? "all", params] as const),
+  challengeOutbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["challengeOutbox"] as const) : (["challengeOutbox", teamId ?? "all", params] as const),
 };
