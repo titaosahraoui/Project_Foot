@@ -1,13 +1,18 @@
 import type { NotificationDto } from "@footconnect/shared";
-import { colors } from "@footconnect/ui";
-import type { IconName } from "../components/legacy";
-import { formatAlgiersDateTime } from "./algiers-time";
+import { formatDay } from "./time-words";
+
+/** A lucide icon per kind of notification. The screen maps each name to its component. */
+export type NotificationIconName =
+  | "swords"
+  | "calendar"
+  | "calendar-clock"
+  | "shield-check"
+  | "trending-up"
+  | "users"
+  | "bell";
 
 export interface NotificationMeta {
-  icon: IconName;
-  badgeLabel: string;
-  badgeColor: string;
-  badgeBg: string;
+  icon: NotificationIconName;
 }
 
 export interface NotificationDeepLink {
@@ -17,113 +22,37 @@ export interface NotificationDeepLink {
   requiresPreflight: boolean;
 }
 
-/**
- * Returns icon, tag label, and color styling for a given notification type.
- */
+const MATCH_KINDS = ["MATCH_", "SCORE_", "RESULT_", "MAJORITY_"];
+
+/** The icon for a kind of notification. Kinds the app doesn't know yet get the bell. */
 export function getNotificationMeta(type: string): NotificationMeta {
-  if (type.startsWith("CHALLENGE_")) {
-    return {
-      icon: "trophy",
-      badgeLabel: "CHALLENGE",
-      badgeColor: colors.primaryContainer,
-      badgeBg: "rgba(195, 244, 0, 0.12)",
-    };
-  }
-  if (type.startsWith("BOOKING_")) {
-    return {
-      icon: "calendar",
-      badgeLabel: "BOOKING",
-      badgeColor: colors.info,
-      badgeBg: "rgba(52, 183, 255, 0.12)",
-    };
-  }
-  if (type.startsWith("OUTCOME_")) {
-    return {
-      icon: "shield-check",
-      badgeLabel: "OUTCOME",
-      badgeColor: colors.win,
-      badgeBg: colors.winBg,
-    };
-  }
-  if (type === "SCORE_SUBMITTED" || type === "SCORE_REQUESTED") {
-    return {
-      icon: "award",
-      badgeLabel: "SCORE",
-      badgeColor: colors.warning,
-      badgeBg: colors.drawBg,
-    };
-  }
-  if (type === "MAJORITY_PENDING") {
-    return {
-      icon: "clock",
-      badgeLabel: "CONSENSUS",
-      badgeColor: colors.warning,
-      badgeBg: colors.drawBg,
-    };
-  }
-  if (type === "RESULT_DISPUTED") {
-    return {
-      icon: "shield-alert",
-      badgeLabel: "DISPUTED",
-      badgeColor: colors.loss,
-      badgeBg: colors.lossBg,
-    };
-  }
-  if (type === "RESULT_RESOLVED") {
-    return {
-      icon: "check",
-      badgeLabel: "RESOLVED",
-      badgeColor: colors.win,
-      badgeBg: colors.winBg,
-    };
-  }
-  if (type === "ELO_APPLIED") {
-    return {
-      icon: "trending-up",
-      badgeLabel: "ELO RATING",
-      badgeColor: colors.primaryContainer,
-      badgeBg: "rgba(195, 244, 0, 0.12)",
-    };
-  }
-  if (type === "MATCH_REMINDER") {
-    return {
-      icon: "bell",
-      badgeLabel: "REMINDER",
-      badgeColor: colors.warning,
-      badgeBg: colors.drawBg,
-    };
-  }
-  return {
-    icon: "bell",
-    badgeLabel: "NOTIFICATION",
-    badgeColor: colors.primaryContainer,
-    badgeBg: "rgba(195, 244, 0, 0.12)",
-  };
+  if (type.startsWith("CHALLENGE_")) return { icon: "swords" };
+  if (type.startsWith("BOOKING_")) return { icon: "calendar" };
+  if (MATCH_KINDS.some((prefix) => type.startsWith(prefix))) return { icon: "calendar-clock" };
+  if (type.startsWith("OUTCOME_")) return { icon: "shield-check" };
+  if (type.startsWith("ELO_") || type.includes("RATING")) return { icon: "trending-up" };
+  if (type.startsWith("TEAM_")) return { icon: "users" };
+  return { icon: "bell" };
 }
 
-/**
- * Formats relative time from a timestamp.
- */
-export function formatRelativeTime(
-  dateInput: string | Date,
-  now: Date = new Date(),
-): string {
-  const date = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
-  const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
+export type DayGroupTitle = "Today" | "Yesterday" | "Earlier";
 
-  if (isNaN(diffSec) || diffSec < 0) return "Just now";
-  if (diffSec < 60) return "Just now";
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m ago`;
-  const diffHour = Math.floor(diffMin / 60);
-  if (diffHour < 24) return `${diffHour}h ago`;
-  const diffDay = Math.floor(diffHour / 24);
-  if (diffDay < 7) return `${diffDay}d ago`;
-  try {
-    return formatAlgiersDateTime(date.toISOString());
-  } catch {
-    return date.toLocaleDateString();
+/**
+ * Notifications grouped by Algiers day: Today, Yesterday and Earlier, in that order, each
+ * keeping the list's order. Empty groups are left out.
+ */
+export function groupByDay<T extends { createdAt: string | Date }>(
+  items: readonly T[],
+  now: Date,
+): { title: DayGroupTitle; items: T[] }[] {
+  const groups: Record<DayGroupTitle, T[]> = { Today: [], Yesterday: [], Earlier: [] };
+  for (const item of items) {
+    const day = formatDay(new Date(item.createdAt).toISOString(), now);
+    groups[day === "Today" || day === "Yesterday" ? day : "Earlier"].push(item);
   }
+  return (["Today", "Yesterday", "Earlier"] as const)
+    .filter((title) => groups[title].length > 0)
+    .map((title) => ({ title, items: groups[title] }));
 }
 
 /**

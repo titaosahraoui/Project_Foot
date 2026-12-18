@@ -9,6 +9,9 @@ import type { MatchFormat } from "@footconnect/shared";
 export const queryKeys = {
   myTeams: ["myTeams"] as const,
   invitations: ["invitations"] as const,
+  /** Every notifications query: the list and the badge. "Mark all as read" invalidates it. */
+  notifications: ["notifications"] as const,
+  notificationsList: ["notifications", "list"] as const,
   notificationsBadge: ["notifications", "badge"] as const,
   actionQueue: ["viewer-action-queue"] as const,
   myMatches: (state?: "upcoming" | "past", params?: { pageSize: number }): readonly unknown[] => {
