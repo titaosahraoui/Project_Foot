@@ -8,6 +8,8 @@ import type { MatchFormat } from "@footconnect/shared";
  */
 export const queryKeys = {
   myTeams: ["myTeams"] as const,
+  /** The signed-in Player's profile. */
+  me: (userId: string) => ["me", userId] as const,
   invitations: ["invitations"] as const,
   /** Every notifications query: the list and the badge. "Mark all as read" invalidates it. */
   notifications: ["notifications"] as const,
@@ -39,6 +41,8 @@ export const queryKeys = {
       ? (["teamRatingHistory", teamId] as const)
       : (["teamRatingHistory", teamId, params] as const),
   teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
+  /** A Booking outcome, for a Captain to review. */
+  teamOutcome: (id: string) => ["team-outcome", id] as const,
   team: (id: string) => ["team", id] as const,
   /** A Team's default lineup for each format. */
   teamLineups: (teamId: string) => ["teamLineups", teamId] as const,
