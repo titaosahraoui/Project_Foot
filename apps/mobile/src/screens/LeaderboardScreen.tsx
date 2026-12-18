@@ -1,324 +1,193 @@
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useInfiniteQuery } from "@tanstack/react-query";
-import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type { LeaderboardEntry } from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
+import { ScreenState } from "@/components/screen";
+import { Icon } from "@/components/ui/icon";
+import { Separator } from "@/components/ui/separator";
+import { Text } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
+import type { LeaderboardEntry, TeamCompetitiveSummary } from "@footconnect/shared";
+import { colors } from "@footconnect/ui";
+import { useNavigation } from "@react-navigation/native";
+import { useQuery } from "@tanstack/react-query";
+import { Medal } from "lucide-react-native";
+import * as React from "react";
+import { FlatList, Pressable, RefreshControl, View, type ListViewToken } from "react-native";
 import { api } from "../lib/api";
-import { Badge, Button, Card, Icon, Text } from "../components/legacy";
-import { fontFamily } from "../theme/fonts";
-import { getReliabilityBadgeInfo } from "../lib/competition-ui";
+import { useAuth } from "../lib/auth-context";
+import { leaderboardView } from "../lib/leaderboard-view";
+import { queryKeys } from "../lib/query-keys";
+import { teamsCaptainedBy } from "../lib/team-summary";
+import { recordWords } from "../lib/team-words";
 
-type Props = NativeStackScreenProps<any, "Leaderboard">;
+const AREA = "algiers";
+const PAGE_SIZE = 100;
 
-export function LeaderboardScreen({ navigation }: Props) {
-  const [area, setArea] = useState("algiers");
-  const pageSize = 20;
+type Row = LeaderboardEntry & { isViewer: boolean };
 
-  const {
-    data,
-    isLoading,
-    isRefetching,
-    error,
-    refetch,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-  } = useInfiniteQuery({
-    queryKey: ["leaderboard", area, pageSize],
-    initialPageParam: 1,
-    queryFn: ({ pageParam }) => api.getLeaderboard({ area, page: pageParam, pageSize }),
-    getNextPageParam: (lastPage) => lastPage.page * lastPage.pageSize < lastPage.total ? lastPage.page + 1 : undefined,
-  });
-
-  const items = data?.pages.flatMap((page) => page.items) ?? [];
-  const hasMore = hasNextPage;
-
-  const renderRankBadge = (rank: number) => {
-    let bg: string = colors.surfaceContainerHighest;
-    let fg: string = colors.onSurface;
-    if (rank === 1) {
-      bg = "rgba(195, 244, 0, 0.2)";
-      fg = colors.primaryContainer;
-    } else if (rank === 2) {
-      bg = "rgba(0, 253, 147, 0.15)";
-      fg = colors.secondaryContainer;
-    } else if (rank === 3) {
-      bg = "rgba(255, 178, 0, 0.15)";
-      fg = colors.draw;
-    }
-
-    return (
-      <View style={[styles.rankBadge, { backgroundColor: bg }]}>
-        <Text style={[styles.rankText, { color: fg }]}>#{rank}</Text>
-      </View>
-    );
-  };
-
-  const renderItem = ({ item }: { item: LeaderboardEntry }) => {
-    const reliabilityInfo = getReliabilityBadgeInfo(item.reliability);
-    const emblemLetters = item.team.name.slice(0, 2).toUpperCase();
-
-    return (
-      <TouchableOpacity
-        activeOpacity={0.8}
-        onPress={() => navigation.navigate("TeamDetail", { teamId: item.team.id })}
-      >
-        <Card style={styles.entryCard}>
-          <View style={styles.entryRow}>
-            {/* Rank Badge */}
-            {renderRankBadge(item.rank)}
-
-            {/* Team Emblem */}
-            <View style={styles.teamEmblem}>
-              <Text style={styles.teamEmblemText}>{emblemLetters}</Text>
-            </View>
-
-            {/* Team Info (Long name handling) */}
-            <View style={styles.teamInfoCol}>
-              <Text variant="titleS" color={colors.primary} numberOfLines={1}>
-                {item.team.name}
-              </Text>
-              <Text variant="caption" color={colors.onSurfaceVariant} style={{ marginTop: 2 }}>
-                {item.wins}W · {item.draws}D · {item.losses}L ({item.matchesPlayed} matches)
-              </Text>
-            </View>
-
-            {/* Elo & Reliability Column */}
-            <View style={styles.statsCol}>
-              <Text style={styles.eloText}>{item.rating} ELO</Text>
-              <View style={styles.badgeWrap}>
-                <Badge label={reliabilityInfo.label} tone={reliabilityInfo.tone} />
-              </View>
-            </View>
-
-            <Icon name="chevron-right" size={16} color={colors.textMuted} />
-          </View>
-        </Card>
-      </TouchableOpacity>
-    );
-  };
-
+/** One Team's line: rank, name (wrapping), Elo and record. The viewer's Team has a lime ring. */
+function LeaderboardRow({
+  rank,
+  name,
+  detail,
+  detailLabel,
+  isViewer,
+  onPress,
+}: {
+  rank: number | null;
+  name: string;
+  /** The Elo and record on screen, or "Unranked · No verified match yet". */
+  detail: string;
+  detailLabel: string;
+  isViewer: boolean;
+  onPress?: () => void;
+}) {
+  const label = [isViewer ? "Your Team" : undefined, rank === null ? undefined : `No. ${rank}`, name, detailLabel]
+    .filter((part): part is string => Boolean(part))
+    .join(", ");
   return (
-    <View style={styles.screen}>
-      {/* Header Info Banner */}
-      <View style={styles.bannerHeader}>
-        <View style={styles.bannerRow}>
-          <Icon name="trophy" size={20} color={colors.primaryContainer} />
-          <View style={{ flex: 1 }}>
-            <Text variant="labelSm" color={colors.primaryContainer} style={{ fontWeight: "700" }}>
-              ALGIERS OFFICIAL STANDINGS
-            </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant}>
-              Only active teams with verified matches are ranked. Base Elo is 1000.
-            </Text>
-          </View>
-        </View>
-
-        {/* Area Tabs */}
-        <View style={styles.areaFilterRow}>
-          <TouchableOpacity
-            style={[styles.areaChip, area === "algiers" && styles.areaChipActive]}
-            onPress={() => setArea("algiers")}
-            activeOpacity={0.7}
-          >
-            <Text
-              style={[
-                styles.areaChipText,
-                area === "algiers" ? styles.areaChipTextActive : styles.areaChipTextInactive,
-              ]}
-            >
-              ALGIERS CENTRAL
-            </Text>
-          </TouchableOpacity>
-        </View>
-      </View>
-
-      {/* Main List */}
-      {isLoading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={colors.primaryContainer} />
-          <Text variant="bodySmall" color={colors.onSurfaceVariant} style={{ marginTop: 12 }}>
-            Loading Algiers leaderboard.
-          </Text>
-        </View>
-      ) : error && !data ? (
-        <View style={styles.centerContainer}>
-          <Icon name="alert-triangle" size={32} color={colors.danger} />
-          <Text variant="titleS" color={colors.danger} style={{ marginTop: 10 }}>
-            Failed to Load Standings
-          </Text>
-          <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center", marginTop: 4 }}>
-            {error instanceof Error ? error.message : "Network error"}
-          </Text>
-          <Button
-            label="RETRY"
-            size="sm"
-            onPress={() => void refetch()}
-            style={{ marginTop: 16 }}
-          />
-        </View>
-      ) : items.length === 0 ? (
-        <View style={styles.centerContainer}>
-          <Icon name="trophy" size={36} color={colors.textMuted} />
-          <Text variant="titleS" color={colors.onSurface} style={{ marginTop: 12 }}>
-            NO RANKED TEAMS YET
-          </Text>
-          <Text
-            variant="caption"
-            color={colors.onSurfaceVariant}
-            style={{ textAlign: "center", marginTop: 6, maxWidth: 280 }}
-          >
-            Teams must complete at least 1 verified competitive match to enter the Algiers leaderboard.
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => item.team.id}
-          renderItem={renderItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching && !isFetchingNextPage}
-              onRefresh={() => void refetch()}
-              tintColor={colors.primaryContainer}
-            />
-          }
-          ListFooterComponent={
-            hasMore ? (
-              <Button
-                label="LOAD MORE TEAMS"
-                variant="secondary"
-                size="sm"
-                onPress={() => void fetchNextPage()}
-                loading={isFetchingNextPage}
-                style={{ marginTop: spacing.md }}
-              />
-            ) : (
-              <View style={{ height: 24 }} />
-            )
-          }
-        />
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole={onPress ? "button" : undefined}
+      accessibilityLabel={label}
+      className={cn(
+        "min-h-14 flex-row items-center gap-3 rounded-lg px-3 py-3",
+        isViewer && "border-primary border-2",
+        onPress && "active:opacity-70",
       )}
-    </View>
+    >
+      <Text className="font-sans-semibold text-muted-foreground w-9 text-base tabular-nums">
+        {rank === null ? "" : rank}
+      </Text>
+      <View className="flex-1 gap-1">
+        <Text className="font-sans-medium text-foreground text-base">{name}</Text>
+        <Text className="text-muted-foreground text-sm tabular-nums">{detail}</Text>
+      </View>
+    </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bgBase,
-  },
-  bannerHeader: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-    backgroundColor: colors.surfaceContainerLow,
-  },
-  bannerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  areaFilterRow: {
-    flexDirection: "row",
-    gap: spacing.xs,
-    marginTop: spacing.xs,
-  },
-  areaChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: radii.sm,
-    backgroundColor: colors.surfaceContainerHigh,
-  },
-  areaChipActive: {
-    backgroundColor: colors.primaryContainer,
-  },
-  areaChipText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 10,
-    letterSpacing: 0.5,
-  },
-  areaChipTextActive: {
-    color: colors.onPrimary,
-  },
-  areaChipTextInactive: {
-    color: colors.onSurfaceVariant,
-  },
-  listContent: {
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  entryCard: {
-    padding: spacing.sm,
-    borderRadius: radii.md,
-  },
-  entryRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  rankBadge: {
-    minWidth: 34,
-    paddingHorizontal: 6,
-    paddingVertical: 4,
-    borderRadius: radii.sm,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  rankText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-  teamEmblem: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.md,
-    backgroundColor: colors.surfaceContainerHighest,
-    borderWidth: 1,
-    borderColor: colors.borderSubtle,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  teamEmblemText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 12,
-    color: colors.primaryContainer,
-    fontWeight: "700",
-  },
-  teamInfoCol: {
-    flex: 1,
-    marginRight: spacing.xs,
-  },
-  statsCol: {
-    alignItems: "flex-end",
-    gap: 2,
-  },
-  eloText: {
-    fontFamily: fontFamily.stats,
-    fontSize: 14,
-    color: colors.primary,
-    fontWeight: "700",
-  },
-  badgeWrap: {
-    marginTop: 2,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-  },
-});
+function entryDetail(e: { rating: number; wins: number; draws: number; losses: number }) {
+  const record = recordWords(e);
+  return { detail: `${e.rating} Elo · ${record.text}`, detailLabel: `${e.rating} Elo, ${record.label}` };
+}
+
+/**
+ * The Algiers leaderboard: one list of ranked Teams. The viewer's Team is marked, and pinned
+ * at the bottom when it's off screen; an Unranked Team is explained.
+ */
+export function LeaderboardScreen() {
+  const navigation = useNavigation<any>();
+  const { user } = useAuth();
+  const [refreshing, setRefreshing] = React.useState(false);
+  const [viewerVisible, setViewerVisible] = React.useState(false);
+
+  const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const board = useQuery({
+    queryKey: queryKeys.leaderboard(AREA, { pageSize: PAGE_SIZE }),
+    queryFn: () => api.getLeaderboard({ area: AREA, page: 1, pageSize: PAGE_SIZE }),
+  });
+
+  const teams = teamsQuery.data ?? [];
+  // The active Team is Home's: the first one the viewer captains, otherwise the first Team.
+  const activeTeam = teamsCaptainedBy(teams, user?.id)[0] ?? teams[0];
+  const view = leaderboardView(
+    board.data?.items ?? [],
+    new Set(teams.map((t) => t.id)),
+    activeTeam ? activeTeam.competitive : null,
+  );
+
+  const viewerIndexRef = React.useRef(view.viewerIndex);
+  viewerIndexRef.current = view.viewerIndex;
+  // FlatList needs the same callback on every render.
+  const onViewableItemsChanged = React.useRef(({ viewableItems }: { viewableItems: ListViewToken[] }) => {
+    setViewerVisible(viewableItems.some((v) => v.index === viewerIndexRef.current));
+  }).current;
+
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([board.refetch(), teamsQuery.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
+  const openTeam = (teamId: string) => navigation.navigate("TeamDetail", { teamId });
+
+  if (board.isPending) {
+    return (
+      <View className="bg-background flex-1 px-4 py-4">
+        <ScreenState state="loading" />
+      </View>
+    );
+  }
+  if (board.isError) {
+    return (
+      <View className="bg-background flex-1 px-4 py-4">
+        <ScreenState state="error" onRetry={() => void board.refetch()} />
+      </View>
+    );
+  }
+
+  const pinned = (() => {
+    if (view.viewerIndex !== null) {
+      if (viewerVisible) return null;
+      const row = view.rows[view.viewerIndex]!;
+      return <LeaderboardRow rank={row.rank} name={row.team.name} isViewer {...entryDetail(row)} onPress={() => openTeam(row.team.id)} />;
+    }
+    if (!activeTeam) return null;
+    if (view.viewerUnranked) {
+      return (
+        <LeaderboardRow
+          rank={null}
+          name={activeTeam.name}
+          isViewer
+          detail="Unranked · No verified match yet"
+          detailLabel="Unranked, no verified match yet"
+          onPress={() => openTeam(activeTeam.id)}
+        />
+      );
+    }
+    // Ranked, but below the rows loaded: its own numbers, with no rank.
+    const c: TeamCompetitiveSummary = activeTeam.competitive;
+    return <LeaderboardRow rank={null} name={activeTeam.name} isViewer {...entryDetail(c)} onPress={() => openTeam(activeTeam.id)} />;
+  })();
+
+  return (
+    <View className="bg-background flex-1">
+      <FlatList
+        data={view.rows}
+        keyExtractor={(row) => row.team.id}
+        contentContainerClassName="px-4 pb-6 pt-4"
+        ItemSeparatorComponent={() => <Separator />}
+        onViewableItemsChanged={onViewableItemsChanged}
+        viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
+        }
+        ListHeaderComponent={
+          <View className="flex-row items-center gap-2 pb-3">
+            <Icon as={Medal} aria-hidden className="text-muted-foreground size-5" />
+            <Text className="text-text-secondary text-base">Algiers</Text>
+          </View>
+        }
+        ListEmptyComponent={
+          <ScreenState
+            state="empty"
+            title="No ranked Teams yet"
+            message="A Team is ranked after its first verified match."
+          />
+        }
+        renderItem={({ item }) => (
+          <LeaderboardRow
+            rank={item.rank}
+            name={item.team.name}
+            isViewer={item.isViewer}
+            {...entryDetail(item)}
+            onPress={() => openTeam(item.team.id)}
+          />
+        )}
+      />
+      {pinned ? <View className="border-border bg-background border-t px-4 py-2">{pinned}</View> : null}
+    </View>
+  );
+}
