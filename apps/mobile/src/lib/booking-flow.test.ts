@@ -7,7 +7,6 @@ import {
   orderPitches,
   presentBookingArea,
   recoverFromBookingError,
-  selectableGameOptions,
 } from "./booking-flow";
 
 const opt = (o: Partial<GameOption> & { id: string }): GameOption =>
@@ -78,33 +77,6 @@ it("puts a Pitch with no fitting Game Option last, with the reason", () => {
     ["casbah", 400000, undefined],
     ["hydra", undefined, "No Game Option fits your 60-min window"],
   ]);
-});
-
-describe("selectableGameOptions", () => {
-  it("filters inactive and other-Format, sorts by Duration then Price", () => {
-    const r = selectableGameOptions(
-      [
-        opt({ id: "a", durationMinutes: 90 }),
-        opt({ id: "b", price: { amountMinor: 7000, currency: "DZD" } }),
-        opt({ id: "c" }),
-        opt({ id: "d", isActive: false }),
-        opt({ id: "e", format: "FIVE_A_SIDE" }),
-      ],
-      "SEVEN_A_SIDE",
-    );
-    expect(r.options.map((o) => o.id)).toEqual(["c", "b", "a"]);
-    expect(r.skipStep).toBe(false);
-  });
-
-  it("skips only when exactly one remains", () => {
-    expect(
-      selectableGameOptions([opt({ id: "a" })], "SEVEN_A_SIDE").skipStep,
-    ).toBe(true);
-    expect(selectableGameOptions([], "SEVEN_A_SIDE")).toEqual({
-      options: [],
-      skipStep: false,
-    });
-  });
 });
 
 describe("groupSlotsByAlgiersDay", () => {

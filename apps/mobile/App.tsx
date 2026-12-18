@@ -5,17 +5,31 @@ import { ActivityIndicator, View } from "react-native";
 import { PortalHost } from "@rn-primitives/portal";
 import { Uniwind } from "uniwind";
 import { StatusBar } from "expo-status-bar";
-import { NavigationContainer, type Theme as NavTheme } from "@react-navigation/native";
+import {
+  NavigationContainer,
+  type Theme as NavTheme,
+} from "@react-navigation/native";
 import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap, fontFamily } from "./src/theme/fonts";
-import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
+import {
+  Bell,
+  CircleUser,
+  House,
+  Trophy,
+  Users,
+  type LucideIcon,
+} from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
 import { FONT } from "./src/theme/font-names";
@@ -25,7 +39,12 @@ import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
-import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
+import type {
+  AuthStackParamList,
+  PlayStackParamList,
+  TeamsStackParamList,
+  TabParamList,
+} from "./src/navigation";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -38,7 +57,10 @@ import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsSc
 import { SendChallengeConfirmationScreen } from "./src/screens/SendChallengeConfirmationScreen";
 import { ChallengesScreen } from "./src/screens/ChallengesScreen";
 import { ChallengeDetailScreen } from "./src/screens/ChallengeDetailScreen";
+import { BookingReviewScreen } from "./src/screens/BookingReviewScreen";
+import { ChooseGameOptionScreen } from "./src/screens/ChooseGameOptionScreen";
 import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
+import { ChooseSlotScreen } from "./src/screens/ChooseSlotScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
@@ -88,11 +110,31 @@ const stackScreenOptions = {
 function TeamNavigator() {
   return (
     <TeamStack.Navigator screenOptions={stackScreenOptions}>
-      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Teams" }} />
-      <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
-      <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />
-      <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
-      <TeamStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />
+      <TeamStack.Screen
+        name="TeamsList"
+        component={TeamsListScreen}
+        options={{ title: "Teams" }}
+      />
+      <TeamStack.Screen
+        name="CreateTeam"
+        component={CreateTeamScreen}
+        options={{ title: "New Team" }}
+      />
+      <TeamStack.Screen
+        name="TeamDetail"
+        component={TeamDetailScreen}
+        options={{ title: "Team" }}
+      />
+      <TeamStack.Screen
+        name="Invitations"
+        component={InvitationsScreen}
+        options={{ title: "Invitations" }}
+      />
+      <TeamStack.Screen
+        name="Leaderboard"
+        component={LeaderboardScreen}
+        options={{ title: "Leaderboard" }}
+      />
     </TeamStack.Navigator>
   );
 }
@@ -151,6 +193,27 @@ function PlayNavigator() {
         options={{ title: "Book a Pitch" }}
       />
       <PlayStack.Screen
+        name="ChooseGameOption"
+        component={ChooseGameOptionScreen}
+        options={{ title: "Book a Pitch" }}
+      />
+      <PlayStack.Screen
+        name="ChooseSlot"
+        component={ChooseSlotScreen}
+        options={{ title: "Book a Pitch" }}
+      />
+      <PlayStack.Screen
+        name="BookingReview"
+        component={BookingReviewScreen}
+        options={{
+          title: "Book a Pitch",
+          presentation: "formSheet",
+          sheetAllowedDetents: "fitToContents",
+          sheetGrabberVisible: true,
+          headerShown: false,
+        }}
+      />
+      <PlayStack.Screen
         name="TeamDetail"
         component={TeamDetailScreen as any}
         options={{ title: "Team" }}
@@ -199,7 +262,10 @@ function MainTabs() {
 
   // The Home badge counts what Home's "Needs your action" lists, so only for a Captain.
   const { user } = useAuth();
-  const { data: myTeams } = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const { data: myTeams } = useQuery({
+    queryKey: queryKeys.myTeams,
+    queryFn: () => api.getMyTeams(),
+  });
   const captainTeamCount = teamsCaptainedBy(myTeams ?? [], user?.id).length;
   const { data: actionQueue } = useQuery({
     queryKey: queryKeys.actionQueue,
@@ -209,7 +275,10 @@ function MainTabs() {
   });
   const actionsDue =
     captainTeamCount > 0
-      ? presentActions(actionQueue?.items ?? [], { now: new Date(), captainTeamCount }).length
+      ? presentActions(actionQueue?.items ?? [], {
+          now: new Date(),
+          captainTeamCount,
+        }).length
       : 0;
 
   const pendingCount = invitations?.length ?? 0;
@@ -248,7 +317,12 @@ function MainTabs() {
           </View>
         ),
         tabBarIcon: ({ color, size }) => (
-          <Icon as={tabIcon[route.name]} aria-hidden color={color} size={size} />
+          <Icon
+            as={tabIcon[route.name]}
+            aria-hidden
+            color={color}
+            size={size}
+          />
         ),
         tabBarBadgeStyle: tabBadgeStyle,
       })}
@@ -270,7 +344,11 @@ function MainTabs() {
         component={TeamNavigator}
         options={{
           tabBarBadge: badgeText(pendingCount),
-          tabBarAccessibilityLabel: tabAccessibilityLabel("Teams", pendingCount, "invitations"),
+          tabBarAccessibilityLabel: tabAccessibilityLabel(
+            "Teams",
+            pendingCount,
+            "invitations",
+          ),
         }}
       />
       <Tab.Screen name="Play" component={PlayNavigator} />

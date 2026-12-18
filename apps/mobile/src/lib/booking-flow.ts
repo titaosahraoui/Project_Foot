@@ -8,20 +8,6 @@ import {
 import { utcToAlgiersComponents } from "./algiers-time";
 import { formatDay } from "./time-words";
 
-export function selectableGameOptions(
-  options: readonly GameOption[],
-  format: MatchFormat,
-): { options: GameOption[]; skipStep: boolean } {
-  const filtered = options
-    .filter((o) => o.isActive && o.format === format)
-    .sort(
-      (a, b) =>
-        a.durationMinutes - b.durationMinutes ||
-        a.price.amountMinor - b.price.amountMinor,
-    );
-  return { options: filtered, skipStep: filtered.length === 1 };
-}
-
 function byDurationThenPrice(a: GameOption, b: GameOption): number {
   return (
     a.durationMinutes - b.durationMinutes ||
@@ -330,8 +316,8 @@ export const BOOKING_AREA_LABEL: Record<BookingAreaStatus, string> = {
 
 export const PAYMENT_LABEL: Record<BookingDetailDto["paymentStatus"], string> =
   {
-    UNPAID: "Payment at the venue",
-    PAID_AT_VENUE: "Paid at the venue",
+    UNPAID: "Pay at the Pitch",
+    PAID_AT_VENUE: "Paid at the Pitch",
     WAIVED: "Payment waived",
   };
 
