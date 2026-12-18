@@ -1,0 +1,228 @@
+import type { BookingDetailDto, MatchDetail, MatchResultViewerState } from "@footconnect/shared";
+import type { StatusKind } from "./status-words";
+import { formatDue, formatWhen } from "./time-words";
+
+export type MatchPageState =
+  | "upcoming"
+  | "playing"
+  | "score-due"
+  | "waiting"
+  | "majority"
+  | "verified"
+  | "disputed"
+  | "cancelled"
+  | "no-show";
+
+export interface MatchPageView {
+  state: MatchPageState;
+  status: { kind: StatusKind; label: string };
+  line: string;
+  primary?: { label: string; action: "lineup" | "score" | "dispute" | "challenge" };
+}
+
+type Side = "home" | "away";
+
+/** The three parties who submit a score: both Captains and the Pitch Owner. */
+const SCORE_PARTIES = 3;
+const CAPTAIN_ROLE: Record<Side, string> = { home: "HOME_CAPTAIN", away: "AWAY_CAPTAIN" };
+
+/** A score in the header's order, home first, with an en dash: "2–1". */
+export function scoreWords(home: number, away: number): string {
+  return `${home}–${away}`;
+}
+
+/** "+12 Elo", "−9 Elo" with a minus sign, "±0 Elo". */
+export function eloChangeWords(change: number): string {
+  if (change > 0) return `+${change} Elo`;
+  if (change < 0) return `−${Math.abs(change)} Elo`;
+  return "±0 Elo";
+}
+
+function clockOf(iso: string, now: Date): string {
+  return formatWhen(iso, now).split(", ").pop()!;
+}
+
+function toIso(value: string | Date): string {
+  return typeof value === "string" ? value : value.toISOString();
+}
+
+/** A match status as a word for lists, where the viewer's own part isn't known. */
+export function matchStatusWords(status: MatchDetail["status"]): {
+  kind: StatusKind;
+  label: string;
+} {
+  switch (status) {
+    case "SCHEDULED":
+      return { kind: "confirmed", label: "Confirmed" };
+    case "AWAITING_RESULTS":
+    case "CONSENSUS_PENDING":
+      return { kind: "waiting", label: "Waiting for scores" };
+    case "VERIFIED":
+      return { kind: "verified", label: "Verified" };
+    case "DISPUTED":
+      return { kind: "disputed", label: "Disputed" };
+    case "CANCELLED":
+      return { kind: "closed", label: "Cancelled" };
+    case "NO_SHOW":
+      return { kind: "closed", label: "No-show" };
+  }
+}
+
+const WAITING = { kind: "waiting", label: "Waiting for scores" } as const;
+
+/**
+ * What the match page says and offers, from the match's state and the viewer's side.
+ * The others' scores stay hidden until the window closes: only the viewer's own
+ * submission and the agreed score are ever shown.
+ */
+export function presentMatchPage(input: {
+  match: MatchDetail;
+  result: MatchResultViewerState | null;
+  viewerSide: Side | null;
+  ratingEntry?: { ratingChange: number; ratingAfter: number } | null;
+  booking?: Pick<
+    BookingDetailDto,
+    "cancelledAt" | "cancelledByUserId" | "cancellationReason"
+  > | null;
+  now: Date;
+}): MatchPageView {
+  const { match, result, viewerSide, ratingEntry, booking, now } = input;
+  const actions = match.viewerActions;
+  const nowMs = now.getTime();
+
+  switch (match.status) {
+    case "CANCELLED":
+      return {
+        state: "cancelled",
+        status: { kind: "closed", label: "Cancelled" },
+        line: cancelledLine(match, booking, now),
+        primary: { label: "Open the challenge", action: "challenge" },
+      };
+    case "NO_SHOW":
+      return {
+        state: "no-show",
+        status: { kind: "closed", label: "No-show" },
+        line: "Recorded as a no-show.",
+      };
+    case "DISPUTED":
+      return {
+        state: "disputed",
+        status: { kind: "disputed", label: "Disputed" },
+        line: "An Admin is reviewing this result.",
+      };
+    case "VERIFIED":
+      return {
+        state: "verified",
+        status: { kind: "verified", label: "Verified" },
+        line: verifiedLine(result, viewerSide, ratingEntry),
+      };
+  }
+
+  if (match.status === "SCHEDULED" && nowMs < Date.parse(match.startAt)) {
+    return {
+      state: "upcoming",
+      status: { kind: "confirmed", label: "Confirmed" },
+      line: `Kick-off ${formatWhen(match.startAt, now)}`,
+      ...(actions.canSubmitLineup
+        ? { primary: { label: "Set lineup", action: "lineup" as const } }
+        : {}),
+    };
+  }
+  if (match.status === "SCHEDULED" && nowMs < Date.parse(match.endAt)) {
+    return {
+      state: "playing",
+      status: { kind: "confirmed", label: "Playing now" },
+      line: `Playing now, until ${clockOf(match.endAt, now)}`,
+    };
+  }
+
+  const window = result?.consensusWindow;
+  if (window?.status === "OPEN" && nowMs < Date.parse(toIso(window.closesAt))) {
+    const agreed = scoreWords(window.proposedHomeScore, window.proposedAwayScore);
+    const until = formatWhen(toIso(window.closesAt), now);
+    if (viewerSide && window.dissentingRole === CAPTAIN_ROLE[viewerSide]) {
+      return {
+        state: "majority",
+        status: { kind: "disputed", label: "Others agreed" },
+        line: `The others agreed on ${agreed}. You can dispute until ${until}.`,
+        ...(actions.canDispute
+          ? { primary: { label: "Dispute", action: "dispute" as const } }
+          : {}),
+      };
+    }
+    const dissenter =
+      window.dissentingRole === "HOME_CAPTAIN"
+        ? match.homeTeam.name
+        : window.dissentingRole === "AWAY_CAPTAIN"
+          ? match.awayTeam.name
+          : "The Pitch Owner";
+    return {
+      state: "waiting",
+      status: WAITING,
+      line: `Agreed on ${agreed}. ${dissenter} can dispute until ${until}.`,
+    };
+  }
+
+  const submitted = result?.hasViewerSubmitted ?? false;
+  const deadline = actions.resultDeadline ?? null;
+  const due = deadline ? formatDue(deadline, now) : null;
+
+  if (actions.canSubmitResult && !submitted && due && !due.passed) {
+    return {
+      state: "score-due",
+      status: { kind: "score-due", label: "Score due" },
+      line: `Submit the score by ${formatWhen(deadline!, now)}`,
+      primary: { label: "Submit the score", action: "score" },
+    };
+  }
+
+  const left = Math.max(0, SCORE_PARTIES - (result?.submittedRoleCount ?? 0));
+  const waitingFor = `Waiting for ${left} more ${left === 1 ? "score" : "scores"}.`;
+  const mine = result?.mySubmission;
+  if (submitted && mine) {
+    return {
+      state: "waiting",
+      status: WAITING,
+      line: `You submitted ${scoreWords(mine.homeScore, mine.awayScore)}. ${waitingFor}`,
+    };
+  }
+  if (due?.passed) return { state: "waiting", status: WAITING, line: due.text };
+  return { state: "waiting", status: WAITING, line: waitingFor };
+}
+
+function verifiedLine(
+  result: MatchResultViewerState | null,
+  side: Side | null,
+  rating: { ratingChange: number; ratingAfter: number } | null | undefined,
+): string {
+  const final = result?.result;
+  if (!final) return "Verified";
+  const score = scoreWords(final.homeScore, final.awayScore);
+  if (!side) return score;
+  const mine = side === "home" ? final.homeScore : final.awayScore;
+  const theirs = side === "home" ? final.awayScore : final.homeScore;
+  const outcome = mine > theirs ? "Win" : mine < theirs ? "Loss" : "Draw";
+  const parts = [outcome, score];
+  if (rating) parts.push(`${eloChangeWords(rating.ratingChange)}, now ${rating.ratingAfter}`);
+  return parts.join(" · ");
+}
+
+function cancelledLine(
+  match: MatchDetail,
+  booking:
+    | Pick<BookingDetailDto, "cancelledAt" | "cancelledByUserId" | "cancellationReason">
+    | null
+    | undefined,
+  now: Date,
+): string {
+  if (!booking?.cancelledAt) return "Cancelled";
+  const by =
+    booking.cancelledByUserId === match.homeCaptainId
+      ? match.homeTeam.name
+      : booking.cancelledByUserId === match.awayCaptainId
+        ? match.awayTeam.name
+        : "the Pitch Owner";
+  const parts = [`Cancelled by ${by}`, formatWhen(toIso(booking.cancelledAt), now)];
+  if (booking.cancellationReason) parts.push(booking.cancellationReason);
+  return parts.join(" · ");
+}
