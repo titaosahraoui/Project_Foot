@@ -9,7 +9,7 @@ import { CircleAlert } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, ScrollView, View } from "react-native";
 import { api } from "../lib/api";
-import { problemCountAnnouncement, problemFor, type FieldProblem } from "../lib/form-problems";
+import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { queryKeys } from "../lib/query-keys";
 import { checkTeamName } from "../lib/team-forms";
 import type { TeamsStackParamList } from "../navigation";
@@ -24,7 +24,7 @@ function errorText(err: unknown): string {
 export function CreateTeamScreen({ navigation }: Props) {
   const queryClient = useQueryClient();
   const [name, setName] = React.useState("");
-  const [problems, setProblems] = React.useState<FieldProblem[]>([]);
+  const [attempted, setAttempted] = React.useState(false);
   const nameRef = React.useRef<InputRef>(null);
 
   const create = useMutation({
@@ -35,19 +35,21 @@ export function CreateTeamScreen({ navigation }: Props) {
     },
   });
 
+  // Problems appear after the first submit, then update as the Player types.
+  const checked = checkTeamName(name);
+  const problems = attempted && !checked.ok ? checked.problems : [];
+
   const submit = () => {
-    const checked = checkTeamName(name);
+    setAttempted(true);
     if (!checked.ok) {
-      setProblems(checked.problems);
       nameRef.current?.focus();
-      if (Platform.OS === "ios") {
+      if (Platform.OS !== "web") {
         AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(checked.problems.length), {
           queue: true,
         });
       }
       return;
     }
-    setProblems([]);
     create.mutate(checked.input);
   };
   const nameError = problemFor(problems, "name");

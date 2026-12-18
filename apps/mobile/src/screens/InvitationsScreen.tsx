@@ -47,6 +47,7 @@ export function InvitationsScreen() {
         </View>
         <View className="flex-row gap-3">
           <Button
+            variant="outline"
             className="h-auto min-h-11 flex-1"
             disabled={busy}
             onPress={() => accept.mutate(inv.id)}
@@ -55,7 +56,7 @@ export function InvitationsScreen() {
             <Text>Join</Text>
           </Button>
           <Button
-            variant="outline"
+            variant="ghost"
             className="h-auto min-h-11 flex-1"
             disabled={busy}
             onPress={() => decline.mutate(inv.id)}

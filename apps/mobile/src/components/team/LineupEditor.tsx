@@ -10,6 +10,7 @@ import * as React from "react";
 import { View } from "react-native";
 import { api } from "../../lib/api";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
+import { lineupProgress } from "../../lib/lineup-words";
 import { queryKeys } from "../../lib/query-keys";
 import { FORMATION_CONFIGS, FormationBoard } from "./FormationBoard";
 import { LineupPlayerList } from "./LineupPlayerList";
@@ -21,16 +22,6 @@ export interface LineupEditorProps {
 }
 
 const FORMATS: FormatCode[] = ["FIVE_A_SIDE", "SEVEN_A_SIDE", "ELEVEN_A_SIDE"];
-
-/** Where the lineup stands: what's missing before it can be saved, or that it's complete. */
-function lineupProgress(filled: number, needed: number, hasGoalkeeper: boolean, rosterSize: number) {
-  if (rosterSize < needed) {
-    return { ready: false, text: `The Team has ${rosterSize} Players. This format needs ${needed}.` };
-  }
-  if (filled < needed) return { ready: false, text: `${filled} of ${needed} positions chosen.` };
-  if (!hasGoalkeeper) return { ready: false, text: "Choose a goalkeeper." };
-  return { ready: true, text: `All ${needed} positions chosen.` };
-}
 
 /**
  * The Team's default lineup for each format. The Captain taps a position to choose a Player;
@@ -57,7 +48,12 @@ export function LineupEditor({ teamId, members, isCaptain }: LineupEditorProps) 
   }, [savedLineup, format]);
 
   const config = FORMATION_CONFIGS[format];
-  const progress = lineupProgress(draft.size, config.playerCount, draft.has("GK"), members.length);
+  const progress = lineupProgress({
+    filled: draft.size,
+    needed: config.playerCount,
+    hasGoalkeeper: draft.has("GK"),
+    rosterSize: members.length,
+  });
 
   const save = useMutation({
     mutationFn: () => {

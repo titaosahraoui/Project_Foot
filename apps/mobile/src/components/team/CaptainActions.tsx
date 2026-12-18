@@ -9,7 +9,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
 import { api } from "../../lib/api";
-import { problemFor, type FieldProblem } from "../../lib/form-problems";
+import { problemCountAnnouncement, problemFor } from "../../lib/form-problems";
 import { queryKeys } from "../../lib/query-keys";
 import { checkInvite } from "../../lib/team-forms";
 
@@ -17,8 +17,11 @@ function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Check your connection and try again.";
 }
 
-function announce(message: string) {
-  if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+/** Announces how many problems a failed submit found; each field's own message is a live region. */
+function announceProblems(count: number) {
+  if (Platform.OS !== "web") {
+    AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(count), { queue: true });
+  }
 }
 
 /** A heading for one group of the Captain's actions. */
@@ -42,25 +45,27 @@ function Outcome({ error, success }: { error?: string; success?: string }) {
 
 function InviteForm({ teamId }: { teamId: string }) {
   const [email, setEmail] = React.useState("");
-  const [problems, setProblems] = React.useState<FieldProblem[]>([]);
+  const [attempted, setAttempted] = React.useState(false);
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const ref = React.useRef<InputRef>(null);
   const invite = useMutation({
     mutationFn: (to: string) => api.inviteToTeam(teamId, to),
     onSuccess: (_data, to) => {
       setEmail("");
+      setAttempted(false);
       setSentTo(to);
     },
   });
+  // Problems appear after the first submit, then update as the Captain types.
+  const checked = checkInvite(email);
+  const problems = attempted && !checked.ok ? checked.problems : [];
   const send = () => {
-    const checked = checkInvite(email);
+    setAttempted(true);
     if (!checked.ok) {
-      setProblems(checked.problems);
       ref.current?.focus();
-      announce(checked.problems[0]!.message);
+      announceProblems(checked.problems.length);
       return;
     }
-    setProblems([]);
     setSentTo(null);
     invite.mutate(checked.input.email);
   };
@@ -116,7 +121,7 @@ function MemberActionForm({
   successText: (p: PlayerCard) => string;
 }) {
   const [userId, setUserId] = React.useState("");
-  const [problem, setProblem] = React.useState<string | undefined>();
+  const [attempted, setAttempted] = React.useState(false);
   const [asking, setAsking] = React.useState(false);
   const [done, setDone] = React.useState<string | null>(null);
   const player = others.find((p) => p.userId === userId);
@@ -125,15 +130,16 @@ function MemberActionForm({
     onSuccess: (_d, p) => {
       setDone(successText(p));
       setUserId("");
+      setAttempted(false);
     },
   });
+  const problem = attempted && !player ? "Choose a Player." : undefined;
   const start = () => {
+    setAttempted(true);
     if (!player) {
-      setProblem("Choose a Player.");
-      announce("Choose a Player.");
+      announceProblems(1);
       return;
     }
-    setProblem(undefined);
     setDone(null);
     setAsking(true);
   };

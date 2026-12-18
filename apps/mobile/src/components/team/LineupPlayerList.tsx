@@ -6,14 +6,9 @@ import type { PlayerCard } from "@footconnect/shared";
 import { Check } from "lucide-react-native";
 import * as React from "react";
 import { Pressable, View } from "react-native";
+import { appearancesWords } from "../../lib/lineup-words";
 import { isCaptainMember } from "../../lib/team-summary";
 import { PlayerAvatar } from "./PlayerAvatar";
-
-/** "4 matches", or "No matches yet" for a Player with no verified appearance. */
-function appearancesWords(n: number | undefined): string {
-  if (!n) return "No matches yet";
-  return `${n} ${n === 1 ? "match" : "matches"}`;
-}
 
 /**
  * The Players to choose from for one position. Each row is one button. A Player already in
@@ -82,4 +77,4 @@ function LineupPlayerList({
   );
 }
 
-export { appearancesWords, LineupPlayerList };
+export { LineupPlayerList };

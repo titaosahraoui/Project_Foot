@@ -78,7 +78,8 @@ export function LeaderboardScreen() {
   const navigation = useNavigation<any>();
   const { user } = useAuth();
   const [refreshing, setRefreshing] = React.useState(false);
-  const [viewerVisible, setViewerVisible] = React.useState(false);
+  // Assume the row is in view until the list reports otherwise, so the pin never flashes.
+  const [viewerVisible, setViewerVisible] = React.useState(true);
 
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
   const board = useQuery({
@@ -91,7 +92,7 @@ export function LeaderboardScreen() {
   const activeTeam = teamsCaptainedBy(teams, user?.id)[0] ?? teams[0];
   const view = leaderboardView(
     board.data?.items ?? [],
-    new Set(teams.map((t) => t.id)),
+    new Set(activeTeam ? [activeTeam.id] : []),
     activeTeam ? activeTeam.competitive : null,
   );
 

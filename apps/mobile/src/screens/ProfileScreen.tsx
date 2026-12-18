@@ -21,7 +21,7 @@ import { ProfileChoiceField, ProfileLocationFields, ProfileSkeleton } from "../c
 import { PlayerAvatar } from "../components/team";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { problemCountAnnouncement, problemFor, type FieldProblem } from "../lib/form-problems";
+import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { checkProfile } from "../lib/profile-form";
 import { describeLocation } from "../lib/profile-location";
 import { queryKeys } from "../lib/query-keys";
@@ -72,7 +72,7 @@ function ProfileForm({ profile, onDone, onSaved }: { profile: AuthUser; onDone: 
   const [avatarUrl, setAvatarUrl] = React.useState(profile.avatarUrl ?? "");
   const [latitude, setLatitude] = React.useState(profile.lat?.toString() ?? "");
   const [longitude, setLongitude] = React.useState(profile.lng?.toString() ?? "");
-  const [problems, setProblems] = React.useState<FieldProblem[]>([]);
+  const [attempted, setAttempted] = React.useState(false);
   const refs = {
     displayName: React.useRef<InputRef>(null),
     bio: React.useRef<InputRef>(null),
@@ -90,19 +90,21 @@ function ProfileForm({ profile, onDone, onSaved }: { profile: AuthUser; onDone: 
     },
   });
 
+  // Problems appear after the first submit, then update as the Player types.
+  const checked = checkProfile({ displayName, bio, position, skillLevel, avatarUrl, latitude, longitude });
+  const problems = attempted && !checked.ok ? checked.problems : [];
+
   const submit = () => {
-    const checked = checkProfile({ displayName, bio, position, skillLevel, avatarUrl, latitude, longitude });
+    setAttempted(true);
     if (!checked.ok) {
-      setProblems(checked.problems);
       refs[checked.problems[0]!.field as keyof typeof refs]?.current?.focus();
-      if (Platform.OS === "ios") {
+      if (Platform.OS !== "web") {
         AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(checked.problems.length), {
           queue: true,
         });
       }
       return;
     }
-    setProblems([]);
     save.mutate(checked.input);
   };
   const error = (field: string) => problemFor(problems, field);

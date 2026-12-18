@@ -1,3 +1,5 @@
+import type { BookingTeamOutcomeState, BookingTeamOutcomeType } from "@footconnect/shared";
+
 /** The statuses a Player sees, each shown as a word plus an icon, never colour alone. */
 export type StatusKind = "waiting" | "confirmed" | "score-due" | "verified" | "disputed" | "closed";
 export type StatusIconName =
@@ -28,8 +30,8 @@ export function statusStyle(kind: StatusKind): StatusStyle {
   return STATUS_STYLES[kind];
 }
 
-type OutcomeType = "COMPLETED" | "LATE_CANCELLATION" | "NO_SHOW" | "EXCLUDED_OWNER_CANCELLATION";
-type OutcomeState = "PENDING_RESPONSE" | "ACCEPTED" | "DISPUTED" | "RESOLVED";
+type OutcomeType = BookingTeamOutcomeType;
+type OutcomeState = BookingTeamOutcomeState;
 
 const OUTCOME_WORDS: Record<OutcomeType, { headline: string; effect: string }> = {
   COMPLETED: {

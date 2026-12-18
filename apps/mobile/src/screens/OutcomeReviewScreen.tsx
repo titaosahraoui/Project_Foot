@@ -13,7 +13,7 @@ import { CircleAlert } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, View } from "react-native";
 import { api } from "../lib/api";
-import { problemFor, type FieldProblem } from "../lib/form-problems";
+import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { checkDispute } from "../lib/match-forms";
 import { queryKeys } from "../lib/query-keys";
 import { outcomeStatus, outcomeWords } from "../lib/status-words";
@@ -45,7 +45,7 @@ export function OutcomeReviewScreen({ route }: Props) {
   const queryClient = useQueryClient();
   const [disputing, setDisputing] = React.useState(false);
   const [reason, setReason] = React.useState("");
-  const [problems, setProblems] = React.useState<FieldProblem[]>([]);
+  const [attempted, setAttempted] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
   const reasonRef = React.useRef<InputRef>(null);
 
@@ -106,17 +106,20 @@ export function OutcomeReviewScreen({ route }: Props) {
   const canAnswer = outcome.state === "PENDING_RESPONSE" && !due.passed;
   const trust = reliabilityWords(reliabilityQuery.data);
 
+  // Problems appear after the first submit, then update as the Player types.
+  const checked = checkDispute(reason);
+  const problems = attempted && !checked.ok ? checked.problems : [];
   const sendDispute = () => {
-    const checked = checkDispute(reason);
+    setAttempted(true);
     if (!checked.ok) {
-      setProblems(checked.problems);
       reasonRef.current?.focus();
-      if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibilityWithOptions(checked.problems[0]!.message, { queue: true });
+      if (Platform.OS !== "web") {
+        AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(checked.problems.length), {
+          queue: true,
+        });
       }
       return;
     }
-    setProblems([]);
     dispute.mutate(checked.input);
   };
   const reasonError = problemFor(problems, "reason");
