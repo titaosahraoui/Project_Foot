@@ -37,8 +37,7 @@ export type PlayStackParamList = {
     challengerAvailability: TeamAvailability;
     recommendation: import("@footconnect/shared").OpponentRecommendation;
   };
-  ChallengeInbox: { teamId?: string } | undefined;
-  ChallengeOutbox: { teamId?: string } | undefined;
+  Challenges: { tab?: "received" | "sent"; teamId?: string } | undefined;
   ChallengeDetail: { challengeId: string };
   ChoosePitch: {
     challengeId: string;

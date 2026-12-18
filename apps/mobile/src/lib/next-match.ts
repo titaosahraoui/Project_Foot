@@ -7,3 +7,11 @@ export function nextScheduledMatch<T extends { status: string; startAt: string }
   }
   return next;
 }
+
+/** The earliest SCHEDULED matches, soonest first, up to `count`. */
+export function nextScheduledMatches<T extends { status: string; startAt: string }>(matches: readonly T[], count: number): T[] {
+  return matches
+    .filter((m) => m.status === "SCHEDULED")
+    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
+    .slice(0, count);
+}

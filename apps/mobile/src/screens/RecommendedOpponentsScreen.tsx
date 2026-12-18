@@ -1,341 +1,169 @@
-import { useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  RefreshControl,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { ConfirmDialog, Pager, ScreenState } from "@/components/screen";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Text } from "@/components/ui/text";
+import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import type {
-  OpponentRecommendation,
-  PaginatedRecommendations,
-  TeamAvailability,
-} from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
-import { Button, Card, Icon, Text } from "../components/legacy";
-import {
-  EmptyOpponentsState,
-  OpponentCard,
-} from "../components/matchmaking";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
+import { OpponentRow } from "../components/matchmaking";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth-context";
+import { FORMAT_LABEL } from "../lib/booking-flow";
+import { queryKeys } from "../lib/query-keys";
+import { teamsCaptainedBy } from "../lib/team-summary";
+import { formatWhenRange } from "../lib/time-words";
 import type { PlayStackParamList } from "../navigation";
-import { fontFamily } from "../theme/fonts";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "RecommendedOpponents">;
 
 const PAGE_SIZE = 10;
 
+/** A window's opponents, each explained in words, with the window's Edit and Close above them. */
 export function RecommendedOpponentsScreen({ route, navigation }: Props) {
-  const { availabilityId, teamName, teamId, isExpired, availability: initialAvailability } =
-    route.params;
-  const [page, setPage] = useState(1);
+  const { availabilityId, availability: passed } = route.params;
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [page, setPage] = React.useState(1);
+  const [confirmClose, setConfirmClose] = React.useState(false);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const now = new Date();
 
-  // Fetch my availability to resolve current window data if not passed in route
-  const { data: myAvailabilities } = useQuery<TeamAvailability[]>({
-    queryKey: ["myAvailability"],
-    queryFn: () => api.getMyAvailability(),
+  const windowsQuery = useQuery({ queryKey: queryKeys.myAvailability, queryFn: () => api.getMyAvailability() });
+  const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const window = windowsQuery.data?.find((w) => w.id === availabilityId) ?? passed;
+  const isOpen = window?.status === "OPEN" && Date.parse(window.endAt) > now.getTime();
+  const isCaptain = teamsCaptainedBy(teamsQuery.data ?? [], user?.id).some((t) => t.id === window?.teamId);
+
+  const opponentsQuery = useQuery({
+    queryKey: queryKeys.recommendations(availabilityId, { page, pageSize: PAGE_SIZE }),
+    queryFn: () => api.getRecommendations(availabilityId, { page, pageSize: PAGE_SIZE }),
+    enabled: isOpen,
   });
 
-  const currentAvailability =
-    initialAvailability ??
-    myAvailabilities?.find((a) => a.id === availabilityId);
-  const effectiveTeamId = teamId ?? currentAvailability?.teamId;
-
-  // TanStack Query with availabilityId in the query key
-  const {
-    data,
-    isLoading,
-    isRefetching,
-    error,
-    refetch,
-  } = useQuery<PaginatedRecommendations>({
-    queryKey: ["recommendations", availabilityId, page, PAGE_SIZE],
-    queryFn: () =>
-      api.getRecommendations(availabilityId, {
-        page,
-        pageSize: PAGE_SIZE,
-      }),
-    enabled: !isExpired,
+  const close = useMutation({
+    mutationFn: () => api.cancelAvailability(availabilityId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability });
+      navigation.navigate("LookingForMatchList");
+    },
   });
 
-  const items = data?.items ?? [];
-  const total = data?.total ?? 0;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([windowsQuery.refetch(), isOpen ? opponentsQuery.refetch() : undefined]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
-  // Handle Expired Availability State
-  if (isExpired) {
-    return (
-      <View style={styles.screen}>
-        <View style={styles.expiredContainer}>
-          <Card style={styles.expiredCard}>
-            <View style={styles.expiredIconWrap}>
-              <Icon name="clock" size={32} color={colors.loss} />
-            </View>
-            <Text variant="headlineMd" color={colors.primary} style={{ textAlign: "center" }}>
-              MATCH WINDOW EXPIRED
-            </Text>
-            <Text
-              variant="body"
-              color={colors.textSecondary}
-              style={{ textAlign: "center", lineHeight: 20 }}
-            >
-              This availability window has ended. Create a fresh match window with your team to discover active opponents across Algiers.
-            </Text>
-            <Button
-              label="Create New Window"
-              onPress={() =>
-                navigation.navigate("LookingForMatchEditor", { teamId: effectiveTeamId })
-              }
-              style={{ marginTop: spacing.sm, width: "100%" }}
-            />
-          </Card>
-        </View>
-      </View>
-    );
+  if (!window) {
+    if (windowsQuery.isPending) return <ScreenState state="loading" />;
+    return <ScreenState state="error" onRetry={() => void windowsQuery.refetch()} />;
   }
 
-  return (
-    <View style={styles.screen}>
-      {/* Top Context Header */}
-      <View style={styles.headerBar}>
-        <View style={{ flex: 1 }}>
-          <Text variant="titleS" color={colors.primary}>
-            {teamName ? `${teamName.toUpperCase()} · OPPONENTS` : "MATCHING OPPONENTS"}
-          </Text>
-          <Text variant="caption" color={colors.onSurfaceVariant}>
-            {total > 0
-              ? `${total} compatible ${total === 1 ? "team" : "teams"} found`
-              : "Discovering opponents in Algiers"}
-          </Text>
-        </View>
+  const windowMinutes = Math.round((Date.parse(window.endAt) - Date.parse(window.startAt)) / 60_000);
+  const total = opponentsQuery.data?.total ?? 0;
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-        <TouchableOpacity
-          style={styles.editBtn}
-          onPress={() =>
-            navigation.navigate("LookingForMatchEditor", {
-              teamId: effectiveTeamId,
-              editAvailabilityId: availabilityId,
-              existingAvailability: currentAvailability,
-            })
-          }
-          activeOpacity={0.7}
-        >
-          <Icon name="sliders" size={14} color={colors.primaryContainer} />
-          <Text variant="labelXs" color={colors.primaryContainer}>
-            Edit Window
-          </Text>
-        </TouchableOpacity>
-      </View>
-
-      {/* Error state with Retry */}
-      {error ? (
-        <Card style={styles.errorCard}>
-          <Icon name="alert-triangle" size={24} color={colors.danger} />
-          <Text variant="titleS" color={colors.danger}>
-            Failed to Load Opponents
-          </Text>
-          <Text variant="caption" color={colors.onSurfaceVariant} style={{ textAlign: "center" }}>
-            {error instanceof Error
-              ? error.message
-              : "Could not retrieve recommendations. Please check your network connection."}
-          </Text>
-          <Button
-            label="Retry"
-            size="sm"
-            variant="secondary"
-            onPress={() => refetch()}
-            style={{ marginTop: 4, width: 140 }}
-          />
-        </Card>
-      ) : null}
-
-      {/* Main Content */}
-      {isLoading ? (
-        <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={colors.primaryContainer} />
-          <Text variant="caption" color={colors.textSecondary} style={{ marginTop: 12 }}>
-            Calculating Elo match and proximity...
-          </Text>
-        </View>
-      ) : (
-        <FlatList
-          data={items}
-          keyExtractor={(item) => `${item.availabilityId}-${item.team.id}`}
-          contentContainerStyle={styles.listContent}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefetching}
-              onRefresh={() => void refetch()}
-              tintColor={colors.primaryContainer}
-            />
-          }
-          ListEmptyComponent={
-            <EmptyOpponentsState
-              onEditAvailability={() =>
-                navigation.navigate("LookingForMatchEditor", {
-                  teamId: effectiveTeamId,
-                  editAvailabilityId: availabilityId,
-                  existingAvailability: currentAvailability,
-                })
-              }
-              onRefresh={() => refetch()}
-              isRefreshing={isRefetching}
-            />
-          }
-          renderItem={({ item }) => (
-            <OpponentCard
-              recommendation={item}
-              onViewTeam={(tId) => navigation.navigate("TeamDetail", { teamId: tId })}
-              onChallenge={(rec) => {
-                if (currentAvailability) {
-                  navigation.navigate("SendChallengeConfirmation", {
-                    challengerAvailability: currentAvailability,
-                    recommendation: rec,
-                  });
-                }
-              }}
-            />
-          )}
-          ListFooterComponent={
-            total > PAGE_SIZE ? (
-              <View style={styles.paginationRow}>
-                <TouchableOpacity
-                  style={[styles.pageBtn, page <= 1 && styles.pageBtnDisabled]}
-                  disabled={page <= 1}
-                  onPress={() => setPage((p) => Math.max(1, p - 1))}
-                >
-                  <Icon
-                    name="chevron-left"
-                    size={16}
-                    color={page <= 1 ? colors.outline : colors.onSurface}
-                  />
-                  <Text
-                    variant="labelSm"
-                    color={page <= 1 ? colors.outline : colors.onSurface}
-                  >
-                    Previous
-                  </Text>
-                </TouchableOpacity>
-
-                <Text style={styles.pageInfoText}>
-                  Page {page} of {totalPages}
-                </Text>
-
-                <TouchableOpacity
-                  style={[
-                    styles.pageBtn,
-                    page >= totalPages && styles.pageBtnDisabled,
-                  ]}
-                  disabled={page >= totalPages}
-                  onPress={() => setPage((p) => Math.min(totalPages, p + 1))}
-                >
-                  <Text
-                    variant="labelSm"
-                    color={page >= totalPages ? colors.outline : colors.onSurface}
-                  >
-                    Next
-                  </Text>
-                  <Icon
-                    name="chevron-right"
-                    size={16}
-                    color={page >= totalPages ? colors.outline : colors.onSurface}
-                  />
-                </TouchableOpacity>
-              </View>
-            ) : undefined
+  const list = (() => {
+    if (!isOpen) {
+      return (
+        <ScreenState
+          state="empty"
+          title="This window has ended"
+          message="Publish a new window to get opponents."
+          action={
+            isCaptain
+              ? { label: "New window", onPress: () => navigation.navigate("LookingForMatchEditor", { teamId: window.teamId }) }
+              : undefined
           }
         />
-      )}
-    </View>
+      );
+    }
+    if (opponentsQuery.isPending) return <ScreenState state="loading" />;
+    if (opponentsQuery.isError) return <ScreenState state="error" onRetry={() => void opponentsQuery.refetch()} />;
+    const items = opponentsQuery.data.items;
+    if (items.length === 0) {
+      return (
+        <ScreenState
+          state="empty"
+          title="No opponents yet"
+          message="No opponents for this window yet. New ones appear as Teams publish windows."
+        />
+      );
+    }
+    return (
+      <View>
+        {items.map((opponent) => (
+          <View key={opponent.availabilityId}>
+            <OpponentRow
+              opponent={opponent}
+              windowMinutes={windowMinutes}
+              onPress={() =>
+                navigation.navigate("SendChallengeConfirmation", {
+                  challengerAvailability: window,
+                  recommendation: opponent,
+                })
+              }
+            />
+            <Separator />
+          </View>
+        ))}
+        <Pager page={page} pages={pages} onChange={setPage} />
+      </View>
+    );
+  })();
+
+  return (
+    <ScrollView
+      className="bg-background flex-1"
+      contentContainerClassName="gap-5 px-4 pb-10 pt-4"
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
+      }
+    >
+      <View className="gap-3">
+        <Text className="font-sans-semibold text-foreground text-lg tabular-nums">
+          {[formatWhenRange(window.startAt, window.endAt, now), FORMAT_LABEL[window.format]].join(" · ")}
+        </Text>
+        {isCaptain && isOpen ? (
+          <View className="flex-row gap-3">
+            <Button
+              variant="outline"
+              className="h-auto min-h-11 flex-1"
+              onPress={() =>
+                navigation.navigate("LookingForMatchEditor", {
+                  teamId: window.teamId,
+                  editAvailabilityId: window.id,
+                  existingAvailability: window,
+                })
+              }
+            >
+              <Text>Edit window</Text>
+            </Button>
+            <Button variant="outline" className="h-auto min-h-11 flex-1" onPress={() => setConfirmClose(true)}>
+              <Text>Close window</Text>
+            </Button>
+          </View>
+        ) : null}
+        {close.isError ? (
+          <Text accessibilityLiveRegion="polite" className="text-destructive text-sm">
+            Couldn't close the window. Try again.
+          </Text>
+        ) : null}
+      </View>
+      {list}
+      <ConfirmDialog
+        open={confirmClose}
+        onOpenChange={setConfirmClose}
+        title="Close this window?"
+        description="Opponents stop seeing it."
+        confirmLabel="Close window"
+        onConfirm={() => close.mutate()}
+      />
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: colors.bgBase,
-  },
-  headerBar: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: spacing.gutter,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.layer0,
-    borderBottomWidth: 1,
-    borderBottomColor: "rgba(255, 255, 255, 0.05)",
-  },
-  editBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    backgroundColor: "rgba(195, 244, 0, 0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(195, 244, 0, 0.2)",
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: radii.sm,
-  },
-  listContent: {
-    padding: spacing.gutter,
-    gap: spacing.md,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  errorCard: {
-    margin: spacing.gutter,
-    alignItems: "center",
-    gap: spacing.xs,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    padding: spacing.md,
-  },
-  expiredContainer: {
-    flex: 1,
-    padding: spacing.gutter,
-    justifyContent: "center",
-  },
-  expiredCard: {
-    padding: spacing.xl,
-    alignItems: "center",
-    gap: spacing.md,
-  },
-  expiredIconWrap: {
-    width: 60,
-    height: 60,
-    borderRadius: radii.pill,
-    backgroundColor: "rgba(255, 68, 68, 0.1)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  paginationRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingVertical: spacing.sm,
-    marginTop: spacing.xs,
-  },
-  pageBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    borderRadius: radii.sm,
-    backgroundColor: colors.surfaceContainerHigh,
-  },
-  pageBtnDisabled: {
-    opacity: 0.5,
-  },
-  pageInfoText: {
-    fontFamily: fontFamily.stats,
-    fontSize: 12,
-    color: colors.onSurfaceVariant,
-  },
-});

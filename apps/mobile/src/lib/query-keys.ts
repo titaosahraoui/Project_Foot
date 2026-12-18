@@ -30,4 +30,14 @@ export const queryKeys = {
       ? (["teamRatingHistory", teamId] as const)
       : (["teamRatingHistory", teamId, params] as const),
   teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
+  team: (id: string) => ["team", id] as const,
+  /** Every window's opponents, after something changes who can be challenged. */
+  allRecommendations: ["recommendations"] as const,
+  myBookings: ["my-bookings"] as const,
+  challenge: (id: string) => ["challenge", id] as const,
+  challengeBookings: (id: string) => ["challenge-bookings", id] as const,
+  challengeInbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["challengeInbox"] as const) : (["challengeInbox", teamId ?? "all", params] as const),
+  challengeOutbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["challengeOutbox"] as const) : (["challengeOutbox", teamId ?? "all", params] as const),
 };
