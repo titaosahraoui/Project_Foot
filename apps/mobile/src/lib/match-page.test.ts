@@ -1,6 +1,12 @@
 import type { MatchDetail, MatchResultViewerState } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
-import { matchStatusWords, presentMatchPage } from "./match-page";
+import {
+  matchStatusWords,
+  matchTermsWords,
+  matchTimeline,
+  presentMatchPage,
+  viewerSideOf,
+} from "./match-page";
 
 const casbahCaptainId = "00000000-0000-4000-8000-0000000000c2";
 const atlasCaptainId = "00000000-0000-4000-8000-0000000000c1";
@@ -299,4 +305,80 @@ it("names each match status in words", () => {
   expect(matchStatusWords("DISPUTED")).toEqual({ kind: "disputed", label: "Disputed" });
   expect(matchStatusWords("CANCELLED")).toEqual({ kind: "closed", label: "Cancelled" });
   expect(matchStatusWords("NO_SHOW")).toEqual({ kind: "closed", label: "No-show" });
+});
+
+it("gives the Game Option and its price, with how it is paid", () => {
+  expect(matchTermsWords(match())).toBe("5v5 · 60 min · 4,000 DZD, pay at the Pitch");
+  expect(matchTermsWords(match({ paymentStatus: "PAID_AT_VENUE" }))).toBe(
+    "5v5 · 60 min · 4,000 DZD, paid at the Pitch",
+  );
+});
+
+describe("matchTimeline", () => {
+  const booking = {
+    createdAt: "2026-12-10T09:00:00Z",
+    confirmedAt: "2026-12-10T12:00:00Z",
+    cancelledAt: null,
+  };
+
+  it("marks what has happened, with its day", () => {
+    expect(
+      matchTimeline({
+        match: match({ status: "AWAITING_RESULTS" }),
+        booking,
+        result: result({ submittedRoleCount: 2 }),
+        now: at("2026-12-12T20:00:00Z"),
+      }),
+    ).toEqual([
+      { label: "Booking requested", when: "Thu 10 Dec, 10:00", done: true },
+      { label: "Pitch Owner confirmed", when: "Thu 10 Dec, 13:00", done: true },
+      { label: "Kick-off", when: "Today, 19:00", done: true },
+      { label: "Scores", when: "2 of 3 in", done: false },
+      { label: "Verified", done: false },
+    ]);
+  });
+
+  it("ends at the cancellation for a cancelled match", () => {
+    expect(
+      matchTimeline({
+        match: match({ status: "CANCELLED" }),
+        booking: { ...booking, cancelledAt: "2026-12-11T09:00:00Z" },
+        result: null,
+        now: at("2026-12-12T20:00:00Z"),
+      }),
+    ).toEqual([
+      { label: "Booking requested", when: "Thu 10 Dec, 10:00", done: true },
+      { label: "Pitch Owner confirmed", when: "Thu 10 Dec, 13:00", done: true },
+      { label: "Cancelled", when: "Yesterday, 10:00", done: true },
+    ]);
+  });
+
+  it("leaves out the Booking's steps until it loads", () => {
+    expect(
+      matchTimeline({
+        match: match({ status: "VERIFIED" }),
+        booking: null,
+        result: result({
+          submittedRoleCount: 3,
+          result: {
+            homeScore: 2,
+            awayScore: 1,
+            verifiedAt: "2026-12-13T09:00:00Z",
+          } as MatchResultViewerState["result"],
+        }),
+        now: at("2026-12-13T10:00:00Z"),
+      }),
+    ).toEqual([
+      { label: "Kick-off", when: "Yesterday, 19:00", done: true },
+      { label: "Scores", when: "3 of 3 in", done: true },
+      { label: "Verified", when: "Today, 10:00", done: true },
+    ]);
+  });
+});
+
+it("finds the viewer's side from their role in the match", () => {
+  expect(viewerSideOf("HOME_CAPTAIN")).toBe("home");
+  expect(viewerSideOf("AWAY_PLAYER")).toBe("away");
+  expect(viewerSideOf("PITCH_OWNER")).toBeNull();
+  expect(viewerSideOf("ADMIN")).toBeNull();
 });

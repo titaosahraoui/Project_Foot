@@ -1,6 +1,8 @@
 import type { BookingDetailDto, MatchDetail, MatchResultViewerState } from "@footconnect/shared";
+import { FORMAT_LABEL } from "./booking-flow";
+import { formatDzd } from "./money";
 import type { StatusKind } from "./status-words";
-import { formatDue, formatWhen } from "./time-words";
+import { formatDue, formatDuration, formatWhen } from "./time-words";
 
 export type MatchPageState =
   | "upcoming"
@@ -225,4 +227,84 @@ function cancelledLine(
   const parts = [`Cancelled by ${by}`, formatWhen(toIso(booking.cancelledAt), now)];
   if (booking.cancellationReason) parts.push(booking.cancellationReason);
   return parts.join(" · ");
+}
+
+/** The header's terms: "5v5 · 60 min · 4,000 DZD, paid at the Pitch". */
+export function matchTermsWords(
+  match: Pick<MatchDetail, "format" | "startAt" | "endAt" | "priceAmountMinor" | "paymentStatus">,
+): string {
+  const minutes = Math.round((Date.parse(match.endAt) - Date.parse(match.startAt)) / 60000);
+  const paid = match.paymentStatus === "UNPAID" ? "pay at the Pitch" : "paid at the Pitch";
+  return [
+    FORMAT_LABEL[match.format],
+    formatDuration(minutes),
+    `${formatDzd(match.priceAmountMinor)}, ${paid}`,
+  ].join(" · ");
+}
+
+export interface TimelineStep {
+  label: string;
+  when?: string;
+  done: boolean;
+}
+
+/**
+ * The match's short story: requested, confirmed, kick-off, scores and verified, or the
+ * cancellation. The Booking's steps wait for the Booking to load.
+ */
+export function matchTimeline(input: {
+  match: Pick<MatchDetail, "status" | "startAt">;
+  booking: Pick<BookingDetailDto, "createdAt" | "confirmedAt" | "cancelledAt"> | null | undefined;
+  result: MatchResultViewerState | null;
+  now: Date;
+}): TimelineStep[] {
+  const { match, booking, result, now } = input;
+  const steps: TimelineStep[] = [];
+  if (booking) {
+    steps.push({
+      label: "Booking requested",
+      when: formatWhen(booking.createdAt, now),
+      done: true,
+    });
+    if (booking.confirmedAt) {
+      steps.push({
+        label: "Pitch Owner confirmed",
+        when: formatWhen(booking.confirmedAt, now),
+        done: true,
+      });
+    }
+  }
+  if (match.status === "CANCELLED") {
+    steps.push({
+      label: "Cancelled",
+      ...(booking?.cancelledAt ? { when: formatWhen(booking.cancelledAt, now) } : {}),
+      done: true,
+    });
+    return steps;
+  }
+  steps.push({
+    label: "Kick-off",
+    when: formatWhen(match.startAt, now),
+    done: now.getTime() >= Date.parse(match.startAt),
+  });
+  const count = result?.submittedRoleCount ?? 0;
+  const verifiedAt = result?.result?.verifiedAt;
+  steps.push({
+    label: "Scores",
+    when: `${count} of ${SCORE_PARTIES} in`,
+    done: count >= SCORE_PARTIES || !!verifiedAt,
+  });
+  steps.push({
+    label: "Verified",
+    ...(verifiedAt ? { when: formatWhen(toIso(verifiedAt), now) } : {}),
+    done: !!verifiedAt,
+  });
+  return steps;
+}
+
+/** The viewer's side from their role in the match: home or away for a Team's Players and Captain. */
+export function viewerSideOf(role: string): Side | null {
+  if (role.startsWith("HOME_")) return "home";
+  if (role.startsWith("AWAY_")) return "away";
+  return null;
 }

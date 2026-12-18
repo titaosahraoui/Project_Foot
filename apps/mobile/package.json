@@ -32,6 +32,7 @@
     "@react-navigation/native-stack": "^7.17.5",
     "@rn-primitives/alert-dialog": "^1.5.2",
     "@rn-primitives/avatar": "^1.5.2",
+    "@rn-primitives/collapsible": "^1.5.2",
     "@rn-primitives/label": "^1.5.2",
     "@rn-primitives/portal": "^1.5.3",
     "@rn-primitives/progress": "^1.5.2",
