@@ -1395,16 +1395,46 @@ export async function cancelChallenge(
 
 /**
  * Expires challenges whose response or booking deadline has passed.
- * Does not change unrelated rows.
+ * An accepted challenge whose Booking is waiting for the Pitch Owner or
+ * confirmed does not expire. Does not change unrelated rows.
  */
 export async function expireDueChallenges(
   now: Date = new Date(),
   tx?: RepositoryContext,
 ): Promise<{ count: number }> {
-  const execute = async (client?: RepositoryContext) => {
-    const due = await repo.findDueChallenges(now, client);
-    const result = await repo.expireDueChallenges(now, client);
-    for (const c of (Array.isArray(due) ? due : [])) {
+  const execute = async (client: RepositoryContext) => {
+    const found = await repo.findDueChallenges(now, client);
+    const acceptedIds = found.filter((c) => c.status === "ACCEPTED").map((c) => c.id);
+    // Ask without a lock first, so challenges kept by a Booking are never locked.
+    const booked = await bookingsService.getChallengeIdsWithBlockingBooking(
+      acceptedIds,
+      client,
+    );
+    // Lock the candidates, then ask again under the lock: a Booking being created
+    // holds its row (skipped, caught by the next sweep), and one that committed
+    // since the first read shows up now.
+    const locked = new Set(
+      await repo.lockAcceptedChallengeIdsSkipLocked(
+        acceptedIds.filter((id) => !booked.has(id)),
+        client,
+      ),
+    );
+    const bookedNow =
+      locked.size > 0
+        ? await bookingsService.getChallengeIdsWithBlockingBooking([...locked], client)
+        : new Set<string>();
+    const toExpire = found.filter(
+      (c) => c.status !== "ACCEPTED" || (locked.has(c.id) && !bookedNow.has(c.id)),
+    );
+    const expiredIds = new Set(
+      await repo.expireChallengesByIds(
+        toExpire.map((c) => c.id),
+        now,
+        client,
+      ),
+    );
+    for (const c of toExpire) {
+      if (!expiredIds.has(c.id)) continue;
       await notificationsService.recordOutboxEvent(
         `challenge:expired:${c.id}`,
         "challenge.expired",
@@ -1417,10 +1447,10 @@ export async function expireDueChallenges(
         client,
       );
     }
-    return result;
+    return { count: expiredIds.size };
   };
 
-  return execute(tx);
+  return tx ? execute(tx) : withTransaction(execute);
 }
 
 export function computeChallengeAvailableActions(

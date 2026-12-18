@@ -347,7 +347,15 @@ export function expireOtherPendingChallenges(
 export function findDueChallenges(
   now: Date,
   db: RepositoryContext = prisma,
-): Promise<Array<{ id: string; challengerTeamId: string; opponentTeamId: string; organizerUserId: string }>> {
+): Promise<
+  Array<{
+    id: string;
+    status: ChallengeStatus;
+    challengerTeamId: string;
+    opponentTeamId: string;
+    organizerUserId: string;
+  }>
+> {
   return db.matchChallenge.findMany({
     where: {
       OR: [
@@ -369,6 +377,7 @@ export function findDueChallenges(
     },
     select: {
       id: true,
+      status: true,
       challengerTeamId: true,
       opponentTeamId: true,
       organizerUserId: true,
@@ -376,33 +385,53 @@ export function findDueChallenges(
   });
 }
 
-export function expireDueChallenges(
+/**
+ * Locks the given ACCEPTED challenges and returns the ids it locked. Rows held
+ * by another transaction (a Booking being created) are skipped, so the sweep
+ * never waits on them and catches them on its next run.
+ */
+export async function lockAcceptedChallengeIdsSkipLocked(
+  ids: readonly string[],
+  db: RepositoryContext,
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM match_challenges
+    WHERE id = ANY(${[...ids]}::text[]) AND status = 'ACCEPTED'
+    FOR UPDATE SKIP LOCKED
+  `;
+  return rows.map((row) => row.id);
+}
+
+/**
+ * Expires the given challenges that are still due (PENDING past a deadline or
+ * start, ACCEPTED past the booking deadline or start) and returns the ids it
+ * changed.
+ */
+export async function expireChallengesByIds(
+  ids: readonly string[],
   now: Date,
-  db: RepositoryContext = prisma,
-): Promise<{ count: number }> {
-  return db.matchChallenge.updateMany({
+  db: RepositoryContext,
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db.matchChallenge.updateManyAndReturn({
     where: {
+      id: { in: [...ids] },
       OR: [
         {
           status: "PENDING",
-          OR: [
-            { responseDeadline: { lte: now } },
-            { startAt: { lte: now } },
-          ],
+          OR: [{ responseDeadline: { lte: now } }, { startAt: { lte: now } }],
         },
         {
           status: "ACCEPTED",
-          OR: [
-            { bookingDeadline: { lte: now } },
-            { startAt: { lte: now } },
-          ],
+          OR: [{ bookingDeadline: { lte: now } }, { startAt: { lte: now } }],
         },
       ],
     },
-    data: {
-      status: "EXPIRED",
-    },
+    data: { status: "EXPIRED" },
+    select: { id: true },
   });
+  return rows.map((row) => row.id);
 }
 
 export interface ListChallengesFilter {

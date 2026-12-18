@@ -1173,6 +1173,17 @@ export async function cancelBooking(
 }
 
 /**
+ * Of the given challenges, the ids that have a Blocking Booking: one waiting
+ * for the Pitch Owner or confirmed.
+ */
+export async function getChallengeIdsWithBlockingBooking(
+  challengeIds: readonly string[],
+  db?: RepositoryContext,
+): Promise<Set<string>> {
+  return new Set(await repo.findChallengeIdsWithBlockingBooking(challengeIds, db));
+}
+
+/**
  * Evaluates pending bookings past ownerResponseDeadline and marks them EXPIRED.
  */
 export async function expireDueBookings(
