@@ -32,6 +32,8 @@ import { HomeScreen } from "./src/screens/HomeScreen";
 import { PlayScreen } from "./src/screens/PlayScreen";
 import { UpcomingMatchesScreen } from "./src/screens/UpcomingMatchesScreen";
 import { MatchDetailScreen } from "./src/screens/MatchDetailScreen";
+import { SubmitScoreScreen } from "./src/screens/SubmitScoreScreen";
+import { DisputeScoreScreen } from "./src/screens/DisputeScoreScreen";
 import { LookingForMatchListScreen } from "./src/screens/LookingForMatchListScreen";
 import { LookingForMatchEditorScreen } from "./src/screens/LookingForMatchEditorScreen";
 import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsScreen";
@@ -117,6 +119,28 @@ function PlayNavigator() {
         name="MatchDetail"
         component={MatchDetailScreen}
         options={{ title: "Match" }}
+      />
+      <PlayStack.Screen
+        name="SubmitScore"
+        component={SubmitScoreScreen}
+        options={{
+          title: "Submit the score",
+          presentation: "formSheet",
+          sheetAllowedDetents: "fitToContents",
+          sheetGrabberVisible: true,
+          headerShown: false,
+        }}
+      />
+      <PlayStack.Screen
+        name="DisputeScore"
+        component={DisputeScoreScreen}
+        options={{
+          title: "Dispute the score",
+          presentation: "formSheet",
+          sheetAllowedDetents: "fitToContents",
+          sheetGrabberVisible: true,
+          headerShown: false,
+        }}
       />
       <PlayStack.Screen
         name="LookingForMatchList"

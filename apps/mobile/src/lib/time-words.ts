@@ -57,6 +57,11 @@ export function formatWhenRange(startIso: string, endIso: string, now: Date): st
   return `${formatWhen(startIso, now)} – ${formatWhen(endIso, now)}`;
 }
 
+/** The Algiers time alone, on a 24-hour clock: "20:00". */
+export function formatClock(iso: string): string {
+  return clock(Date.parse(iso));
+}
+
 /** A duration in minutes: "60 min". */
 export function formatDuration(minutes: number): string {
   return `${minutes} min`;

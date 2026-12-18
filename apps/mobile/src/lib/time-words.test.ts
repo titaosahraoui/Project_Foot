@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatClock,
   formatDay,
   formatDue,
   formatDuration,
@@ -93,4 +94,9 @@ describe("formatDue", () => {
 it("writes durations in minutes", () => {
   expect(formatDuration(60)).toBe("60 min");
   expect(formatDuration(90)).toBe("90 min");
+});
+
+it("gives the Algiers time alone, on a 24-hour clock", () => {
+  expect(formatClock("2026-12-12T19:00:00Z")).toBe("20:00");
+  expect(formatClock("2026-12-12T23:30:00Z")).toBe("00:30");
 });

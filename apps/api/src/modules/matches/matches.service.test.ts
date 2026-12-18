@@ -815,3 +815,89 @@ describe("hasFutureConfirmedMatch (M09-T05 unit)", () => {
     expect(res).toBe(false);
   });
 });
+
+describe("toMatchDetail score actions", () => {
+  const homeCaptainId = "00000000-0000-4000-8000-000000000001";
+  const awayCaptainId = "00000000-0000-4000-8000-000000000002";
+  const ownerId = "00000000-0000-4000-8000-000000000003";
+
+  function detailAt(
+    now: string,
+    overrides: Partial<{
+      status: string;
+      consensusWindow: { status: string; closesAt: Date } | null;
+    }> = {},
+  ) {
+    const team = (id: string, name: string) => ({
+      id,
+      name,
+      logoUrl: null,
+      rating: { rating: 1000 },
+    });
+    const match = {
+      id: "00000000-0000-4000-8000-000000000010",
+      bookingId: "00000000-0000-4000-8000-000000000011",
+      homeTeamId: "00000000-0000-4000-8000-000000000020",
+      awayTeamId: "00000000-0000-4000-8000-000000000021",
+      homeCaptainId,
+      awayCaptainId,
+      pitchOwnerId: ownerId,
+      startAt: new Date("2026-12-12T18:00:00Z"),
+      endAt: new Date("2026-12-12T19:00:00Z"),
+      format: "FIVE_A_SIDE",
+      status: "SCHEDULED",
+      createdAt: new Date("2026-12-01T10:00:00Z"),
+      updatedAt: new Date("2026-12-01T10:00:00Z"),
+      homeTeam: team("00000000-0000-4000-8000-000000000020", "Atlas Hydra FC"),
+      awayTeam: team("00000000-0000-4000-8000-000000000021", "Casbah United"),
+      homeCaptain: { id: homeCaptainId, displayName: "Yacine" },
+      awayCaptain: { id: awayCaptainId, displayName: "Mehdi" },
+      pitchOwner: { id: ownerId, displayName: "Owner" },
+      booking: {
+        format: "FIVE_A_SIDE",
+        priceAmountMinor: 400000,
+        currency: "DZD",
+        paymentStatus: "UNPAID",
+        pitchId: "00000000-0000-4000-8000-000000000030",
+        pitch: {
+          id: "00000000-0000-4000-8000-000000000030",
+          name: "Hydra Arena",
+          address: "12 Rue Djamel Cherif, Hydra",
+          city: "Algiers",
+          surface: "ARTIFICIAL_TURF",
+          lat: 36.74,
+          lng: 3.03,
+        },
+      },
+      participants: [],
+      consensusWindow: null,
+      ...overrides,
+    } as unknown as repo.MatchWithDetail;
+    return matchesService.toMatchDetail(match, homeCaptainId, ["PLAYER"], "HOME_CAPTAIN", new Date(now));
+  }
+
+  it("opens the score at the scheduled end, not at kick-off", () => {
+    expect(detailAt("2026-12-12T18:30:00Z").viewerActions.canSubmitResult).toBe(false);
+    expect(detailAt("2026-12-12T19:00:00Z").viewerActions.canSubmitResult).toBe(true);
+  });
+
+  it("sends the score deadline", () => {
+    expect(detailAt("2026-12-12T19:00:00Z").viewerActions.resultDeadline).toBe(
+      "2026-12-14T19:00:00.000Z",
+    );
+  });
+
+  it("closes the score with the consensus window", () => {
+    const closed = detailAt("2026-12-13T19:00:00Z", {
+      status: "CONSENSUS_PENDING",
+      consensusWindow: { status: "OPEN", closesAt: new Date("2026-12-13T18:00:00Z") },
+    });
+    expect(closed.viewerActions.canSubmitResult).toBe(false);
+  });
+
+  it("sends no score deadline once the match is verified", () => {
+    expect(
+      detailAt("2026-12-13T19:00:00Z", { status: "VERIFIED" }).viewerActions.resultDeadline,
+    ).toBeNull();
+  });
+});

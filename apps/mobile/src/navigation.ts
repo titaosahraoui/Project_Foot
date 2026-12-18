@@ -18,6 +18,8 @@ export type PlayStackParamList = {
   PlayHome: undefined;
   UpcomingMatches: undefined;
   MatchDetail: { matchId: string };
+  SubmitScore: { matchId: string };
+  DisputeScore: { matchId: string };
   LookingForMatchList: undefined;
   LookingForMatchEditor:
     | {
