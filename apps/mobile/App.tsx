@@ -38,7 +38,10 @@ import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsSc
 import { SendChallengeConfirmationScreen } from "./src/screens/SendChallengeConfirmationScreen";
 import { ChallengesScreen } from "./src/screens/ChallengesScreen";
 import { ChallengeDetailScreen } from "./src/screens/ChallengeDetailScreen";
+import { BookingReviewScreen } from "./src/screens/BookingReviewScreen";
+import { ChooseGameOptionScreen } from "./src/screens/ChooseGameOptionScreen";
 import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
+import { ChooseSlotScreen } from "./src/screens/ChooseSlotScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
@@ -149,6 +152,27 @@ function PlayNavigator() {
         name="ChoosePitch"
         component={ChoosePitchScreen}
         options={{ title: "Book a Pitch" }}
+      />
+      <PlayStack.Screen
+        name="ChooseGameOption"
+        component={ChooseGameOptionScreen}
+        options={{ title: "Book a Pitch" }}
+      />
+      <PlayStack.Screen
+        name="ChooseSlot"
+        component={ChooseSlotScreen}
+        options={{ title: "Book a Pitch" }}
+      />
+      <PlayStack.Screen
+        name="BookingReview"
+        component={BookingReviewScreen}
+        options={{
+          title: "Book a Pitch",
+          presentation: "formSheet",
+          sheetAllowedDetents: "fitToContents",
+          sheetGrabberVisible: true,
+          headerShown: false,
+        }}
       />
       <PlayStack.Screen
         name="TeamDetail"

@@ -43,6 +43,9 @@ export type PlayStackParamList = {
     challengeId: string;
     challenge?: MatchChallengeDetail;
   };
+  ChooseGameOption: { challengeId: string; pitchId: string };
+  ChooseSlot: { challengeId: string; pitchId: string; gameOptionId: string };
+  BookingReview: { challengeId: string; pitchId: string; gameOptionId: string; slotStartAt: string };
   TeamDetail: { teamId: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
   Leaderboard: { area?: string } | undefined;

@@ -1,3 +1,5 @@
+import type { MatchFormat } from "@footconnect/shared";
+
 /**
  * Every query key in the app. Each key keeps today's literal as its prefix, so screens that
  * have not moved to this file yet still invalidate the same queries. A key for one page of a
@@ -36,6 +38,15 @@ export const queryKeys = {
   myBookings: ["my-bookings"] as const,
   challenge: (id: string) => ["challenge", id] as const,
   challengeBookings: (id: string) => ["challenge-bookings", id] as const,
+  /** Pitches for a challenge; without params, every challenge's list. */
+  pitchesForChallenge: (params?: { format: MatchFormat; lat: number; lng: number; radiusKm: number }): readonly unknown[] =>
+    params === undefined ? (["pitches-for-challenge"] as const) : (["pitches-for-challenge", params] as const),
+  /** A Pitch with its Game Options. */
+  pitch: (id: string) => ["pitch-detail", id] as const,
+  pitchSlots: (pitchId: string, params?: { from: string; to: string; gameOptionId: string }): readonly unknown[] =>
+    params === undefined
+      ? (["pitch-slots-for-challenge", pitchId] as const)
+      : (["pitch-slots-for-challenge", pitchId, params] as const),
   challengeInbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>
     params === undefined ? (["challengeInbox"] as const) : (["challengeInbox", teamId ?? "all", params] as const),
   challengeOutbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>

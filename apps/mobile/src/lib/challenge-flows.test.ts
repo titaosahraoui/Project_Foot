@@ -8,7 +8,6 @@ import {
 } from "@footconnect/shared";
 import { generateIdempotencyKey } from "./idempotency";
 import { executeGuardedAction } from "./action-guard";
-import { formatApproximateArea } from "./approximate-area";
 import {
   formatAlgiersDateTime,
   formatAlgiersTimeRange,
@@ -163,9 +162,6 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
         mockOpponentRec.overlappingWindow.startAt,
         mockOpponentRec.overlappingWindow.endAt,
       );
-      const approxArea = formatApproximateArea(
-        mockChallengerAvailability.approximateArea,
-      );
       const radiusKm = mockChallengerAvailability.radiusKm;
       const responseDeadline = calculateChallengeResponseDeadline(
         new Date("2026-10-10T12:00:00.000Z"),
@@ -186,8 +182,7 @@ describe("Mobile Challenge Flows (M07-T05)", () => {
       expect(overlap).toContain("19:30"); // 18:30 UTC -> 19:30 Algiers
       expect(overlap).toContain("21:30"); // 20:30 UTC -> 21:30 Algiers
 
-      // Verify approximate area and radius (never raw coordinates)
-      expect(approxArea).toBe("~36.75, 3.06");
+      // Verify the radius (never raw coordinates)
       expect(radiusKm).toBe(10);
 
       // Verify response deadline

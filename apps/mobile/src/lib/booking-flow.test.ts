@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import type { AvailableSlot, GameOption } from "@footconnect/shared";
 import {
+  bookingSentRoutes,
+  gameOptionsForWindow,
+  gameOptionWords,
   groupSlotsByAlgiersDay,
+  orderPitches,
   presentBookingArea,
   recoverFromBookingError,
-  selectableGameOptions,
 } from "./booking-flow";
 
 const opt = (o: Partial<GameOption> & { id: string }): GameOption =>
@@ -19,26 +22,43 @@ const opt = (o: Partial<GameOption> & { id: string }): GameOption =>
     ...o,
   }) as GameOption;
 
-describe("selectableGameOptions", () => {
-  it("filters inactive and other-Format, sorts by Duration then Price", () => {
-    const r = selectableGameOptions(
-      [
-        opt({ id: "a", durationMinutes: 90 }),
-        opt({ id: "b", price: { amountMinor: 7000, currency: "DZD" } }),
-        opt({ id: "c" }),
-        opt({ id: "d", isActive: false }),
-        opt({ id: "e", format: "FIVE_A_SIDE" }),
-      ],
-      "SEVEN_A_SIDE",
-    );
-    expect(r.options.map((o) => o.id)).toEqual(["c", "b", "a"]);
-    expect(r.skipStep).toBe(false);
-  });
+const sixty = opt({ id: "sixty", format: "FIVE_A_SIDE", durationMinutes: 60, price: { amountMinor: 400000, currency: "DZD" } });
+const ninety = opt({ id: "ninety", format: "FIVE_A_SIDE", durationMinutes: 90, price: { amountMinor: 550000, currency: "DZD" } });
+const sevenASide = opt({ id: "seven", format: "SEVEN_A_SIDE" });
 
-  it("skips only when exactly one remains", () => {
-    expect(selectableGameOptions([opt({ id: "a" })], "SEVEN_A_SIDE").skipStep).toBe(true);
-    expect(selectableGameOptions([], "SEVEN_A_SIDE")).toEqual({ options: [], skipStep: false });
+describe("gameOptionsForWindow", () => {
+  it("disables a Game Option longer than the window, with the reason", () => {
+    expect(gameOptionsForWindow([ninety, sixty], "FIVE_A_SIDE", 60)).toEqual({
+      fitting: [sixty],
+      tooLong: [{ option: ninety, reason: "Longer than your 60-min window" }],
+      skipStep: true,
+    });
   });
+  it("counts only fitting options when deciding to skip the step", () => {
+    expect(gameOptionsForWindow([ninety, sixty], "FIVE_A_SIDE", 120).skipStep).toBe(false);
+  });
+  it("leaves out other Formats and inactive options", () => {
+    expect(gameOptionsForWindow([sevenASide, { ...sixty, isActive: false }], "FIVE_A_SIDE", 60).fitting).toEqual([]);
+  });
+});
+
+describe("gameOptionWords", () => {
+  it("reads Format, duration and price", () => {
+    expect(gameOptionWords(sixty)).toBe("5v5 · 60 min · 4,000 DZD");
+  });
+  it("leaves the price out when it's shown on its own", () => {
+    expect(gameOptionWords(sixty, { price: false })).toBe("5v5 · 60 min");
+  });
+});
+
+it("puts a Pitch with no fitting Game Option last, with the reason", () => {
+  const hydra = { id: "hydra" };
+  const casbah = { id: "casbah" };
+  const rows = orderPitches([hydra, casbah], new Map([["hydra", [ninety]], ["casbah", [sixty]]]), "FIVE_A_SIDE", 60);
+  expect(rows.map((r) => [r.pitch.id, r.fromPriceMinor, r.disabledReason])).toEqual([
+    ["casbah", 400000, undefined],
+    ["hydra", undefined, "No Game Option fits your 60-min window"],
+  ]);
 });
 
 describe("groupSlotsByAlgiersDay", () => {
@@ -57,13 +77,24 @@ describe("groupSlotsByAlgiersDay", () => {
         slot("2026-11-10T18:00:00.000Z", "2026-11-10T19:00:00.000Z"),
       ],
       window,
+      new Date("2026-11-01T10:00:00Z"),
     );
     expect(g.map((d) => d.dateStr)).toEqual(["2026-11-10", "2026-11-11"]);
     expect(g[0]!.slots.map((s) => s.startAt)).toEqual([
       "2026-11-10T18:00:00.000Z",
       "2026-11-10T22:30:00.000Z",
     ]);
-    expect(g[0]!.label).toBe("Tue, Nov 10");
+    expect(g[0]!.label).toBe("Tue 10 Nov");
+  });
+
+  it("groups Slots under Algiers day names", () => {
+    const dec = { startAt: "2026-12-12T08:00:00.000Z", endAt: "2026-12-13T22:00:00.000Z" };
+    const slots: AvailableSlot[] = [
+      slot("2026-12-12T18:00:00.000Z", "2026-12-12T19:00:00.000Z"), // Sat 12 Dec, 19:00
+      slot("2026-12-13T18:00:00.000Z", "2026-12-13T19:00:00.000Z"), // Sun 13 Dec, 19:00
+    ];
+    const today = new Date("2026-12-11T20:00:00Z");
+    expect(groupSlotsByAlgiersDay(slots, dec, today).map((g) => g.label)).toEqual(["Tomorrow", "Sun 13 Dec"]);
   });
 
   it("drops Slots outside the window", () => {
@@ -175,5 +206,34 @@ describe("presentBookingArea", () => {
     expect(a.status).toBe("cancelled-by-team");
     expect(a.actions).toMatchObject({ book: true, bookAgain: false });
     expect(present(mk("CANCELLED_BY_TEAM"), "organizer", past).actions.book).toBe(false);
+  });
+});
+
+describe("bookingSentRoutes", () => {
+  const flow = ["ChoosePitch", "ChooseGameOption", "ChooseSlot", "BookingReview"].map((name) => ({
+    name,
+  }));
+  const playHome = { name: "PlayHome" };
+  const challengePage = (challengeId: string) => ({
+    name: "ChallengeDetail",
+    params: { challengeId },
+  });
+  it("returns to the challenge page the flow started from", () => {
+    expect(bookingSentRoutes([playHome, challengePage("c1"), ...flow], "c1")).toEqual([
+      playHome,
+      challengePage("c1"),
+    ]);
+  });
+  it("ends on the challenge page when Home opened the flow", () => {
+    expect(bookingSentRoutes([playHome, ...flow], "c1")).toEqual([playHome, challengePage("c1")]);
+  });
+  it("ends on the challenge page when the flow is the whole stack", () => {
+    expect(bookingSentRoutes(flow, "c1")).toEqual([challengePage("c1")]);
+  });
+  it("opens this challenge's page when another challenge's page sits below the flow", () => {
+    expect(bookingSentRoutes([challengePage("c0"), ...flow], "c1")).toEqual([
+      challengePage("c0"),
+      challengePage("c1"),
+    ]);
   });
 });

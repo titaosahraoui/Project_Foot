@@ -20,16 +20,16 @@ export function formatPitchFormat(format: string): string {
 }
 
 /**
- * Format pitch surface into human-friendly label: "Turf", "Natural Grass", etc.
+ * Format pitch surface into human-friendly label: "Turf", "Natural grass", etc.
  */
 export function formatPitchSurface(surface: string): string {
   switch (surface) {
     case "ARTIFICIAL_TURF":
       return "Turf";
     case "NATURAL_GRASS":
-      return "Natural Grass";
+      return "Natural grass";
     case "INDOOR_PARQUET":
-      return "Indoor";
+      return "Indoor parquet";
     case "CONCRETE":
       return "Concrete";
     default:
