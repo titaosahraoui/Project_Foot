@@ -1,50 +1,40 @@
-import { useState } from "react";
-import {
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  StyleSheet,
-  View,
-} from "react-native";
-import { useNavigation } from "@react-navigation/native";
+import { FormField, type InputRef } from "@/components/forms";
+import { ConfirmDialog, LargeTitle, ListRow, ScreenState } from "@/components/screen";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { Text } from "@/components/ui/text";
+import { Textarea } from "@/components/ui/textarea";
+import type { AuthUser, PlayerPosition, SkillLevel } from "@footconnect/shared";
+import { colors } from "@footconnect/ui";
 import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useNavigation } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  updateProfileSchema,
-  type AuthUser,
-  type PlayerPosition,
-  type SkillLevel,
-  type UpdateProfileInput,
-} from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
-import { ProfileChoiceField } from "../components/profile/ProfileChoiceField";
-import { ProfileSkeleton } from "../components/profile/ProfileSkeleton";
-import { ProfileLocationFields } from "../components/profile/ProfileLocationFields";
-import { Avatar, Badge, Button, Card, Input, Text } from "../components/legacy";
+import { CircleAlert, MapPin } from "lucide-react-native";
+import * as React from "react";
+import { AccessibilityInfo, Platform, RefreshControl, ScrollView, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { SectionTitle } from "../components/home";
+import { ProfileChoiceField, ProfileLocationFields, ProfileSkeleton } from "../components/profile";
+import { PlayerAvatar } from "../components/team";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
+import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
+import { checkProfile } from "../lib/profile-form";
 import { describeLocation } from "../lib/profile-location";
-import type { TabParamList } from "../navigation";
-import { getProfileCompleteness } from "../lib/profile-completeness";
+import { queryKeys } from "../lib/query-keys";
 import { summarizeTeamForList } from "../lib/team-summary";
+import type { TabParamList } from "../navigation";
 
-const POSITION_CHOICES = [
-  { label: "Not set", value: null },
-  { label: "GK", value: "GK" },
-  { label: "DEF", value: "DEF" },
-  { label: "MID", value: "MID" },
-  { label: "FWD", value: "FWD" },
-  { label: "FLEX", value: "FLEX" },
-] as const satisfies ReadonlyArray<{ label: string; value: PlayerPosition | null }>;
-
-const SKILL_CHOICES = [
-  { label: "Not set", value: null },
-  { label: "Beginner", value: "BEGINNER" },
-  { label: "Intermediate", value: "INTERMEDIATE" },
-  { label: "Advanced", value: "ADVANCED" },
-  { label: "Pro", value: "PRO" },
-] as const satisfies ReadonlyArray<{ label: string; value: SkillLevel | null }>;
+const POSITION_LABEL: Record<PlayerPosition, string> = {
+  GK: "Goalkeeper",
+  DEF: "Defender",
+  MID: "Midfielder",
+  FWD: "Forward",
+  FLEX: "Any position",
+};
 
 const SKILL_LABEL: Record<SkillLevel, string> = {
   BEGINNER: "Beginner",
@@ -53,170 +43,155 @@ const SKILL_LABEL: Record<SkillLevel, string> = {
   PRO: "Pro",
 };
 
-const POSITION_LABEL: Record<PlayerPosition, string> = {
-  GK: "Goalkeeper",
-  DEF: "Defender",
-  MID: "Midfielder",
-  FWD: "Forward",
-  FLEX: "Flexible",
-};
+const POSITION_CHOICES = [
+  { label: "Not set", value: null },
+  ...(Object.keys(POSITION_LABEL) as PlayerPosition[]).map((value) => ({ label: POSITION_LABEL[value], value })),
+];
+const SKILL_CHOICES = [
+  { label: "Not set", value: null },
+  ...(Object.keys(SKILL_LABEL) as SkillLevel[]).map((value) => ({ label: SKILL_LABEL[value], value })),
+];
 
-type ProfileField = keyof UpdateProfileInput;
-type FieldErrors = Partial<Record<ProfileField, string>>;
-
-function numberField(value: string): number | undefined {
-  return value.trim() === "" ? undefined : Number(value);
-}
-
-function validateProfile(input: {
-  displayName: string;
-  position: PlayerPosition | null;
-  skillLevel: SkillLevel | null;
-  bio: string;
-  avatarUrl: string;
-  latitude: string;
-  longitude: string;
-}): { data?: UpdateProfileInput; errors: FieldErrors } {
-  const latitude = numberField(input.latitude);
-  const longitude = numberField(input.longitude);
-  const coordinates =
-    latitude === undefined && longitude === undefined
-      ? { lat: null, lng: null }
-      : {
-          ...(latitude === undefined ? {} : { lat: latitude }),
-          ...(longitude === undefined ? {} : { lng: longitude }),
-        };
-  const result = updateProfileSchema.safeParse({
-    displayName: input.displayName,
-    position: input.position,
-    skillLevel: input.skillLevel,
-    bio: input.bio.trim() === "" ? null : input.bio,
-    avatarUrl: input.avatarUrl.trim() === "" ? null : input.avatarUrl.trim(),
-    ...coordinates,
-  });
-
-  if (result.success) return { data: result.data, errors: {} };
-
-  const errors: FieldErrors = {};
-  for (const issue of result.error.issues) {
-    const field = issue.path[0];
-    if (typeof field === "string" && !(field in errors)) {
-      errors[field as ProfileField] = issue.message;
-    }
-  }
-  return { errors };
+/** One line of the player card: its label, then its value or "Not set". */
+function Fact({ label, value }: { label: string; value: string | null }) {
+  return (
+    <View accessible accessibilityLabel={`${label}, ${value ?? "Not set"}`} className="gap-0.5">
+      <Text className="text-muted-foreground text-sm">{label}</Text>
+      <Text className={value ? "text-foreground text-base" : "text-muted-foreground text-base"}>{value ?? "Not set"}</Text>
+    </View>
+  );
 }
 
 function ProfileForm({ profile, onDone, onSaved }: { profile: AuthUser; onDone: () => void; onSaved: () => void }) {
   const { setUser } = useAuth();
   const queryClient = useQueryClient();
-  const [displayName, setDisplayName] = useState(profile.displayName);
-  const [position, setPosition] = useState<PlayerPosition | null>(profile.position);
-  const [skillLevel, setSkillLevel] = useState<SkillLevel | null>(profile.skillLevel);
-  const [bio, setBio] = useState(profile.bio ?? "");
-  const [avatarUrl, setAvatarUrl] = useState(profile.avatarUrl ?? "");
-  const [latitude, setLatitude] = useState(profile.lat?.toString() ?? "");
-  const [longitude, setLongitude] = useState(profile.lng?.toString() ?? "");
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [displayName, setDisplayName] = React.useState(profile.displayName);
+  const [position, setPosition] = React.useState<PlayerPosition | null>(profile.position);
+  const [skillLevel, setSkillLevel] = React.useState<SkillLevel | null>(profile.skillLevel);
+  const [bio, setBio] = React.useState(profile.bio ?? "");
+  const [avatarUrl, setAvatarUrl] = React.useState(profile.avatarUrl ?? "");
+  const [latitude, setLatitude] = React.useState(profile.lat?.toString() ?? "");
+  const [longitude, setLongitude] = React.useState(profile.lng?.toString() ?? "");
+  const [attempted, setAttempted] = React.useState(false);
+  const refs = {
+    displayName: React.useRef<InputRef>(null),
+    bio: React.useRef<InputRef>(null),
+    avatarUrl: React.useRef<InputRef>(null),
+    latitude: React.useRef<InputRef>(null),
+    longitude: React.useRef<InputRef>(null),
+  };
 
-  const mutation = useMutation({
-    mutationFn: (input: UpdateProfileInput) => api.updateMyProfile(input),
+  const save = useMutation({
+    mutationFn: (input: Parameters<typeof api.updateMyProfile>[0]) => api.updateMyProfile(input),
     onSuccess: (updated) => {
-      queryClient.setQueryData(["me", updated.id], updated);
+      queryClient.setQueryData(queryKeys.me(updated.id), updated);
       setUser(updated);
       onSaved();
     },
   });
 
-  function saveProfile() {
-    const result = validateProfile({
-      displayName,
-      position,
-      skillLevel,
-      bio,
-      avatarUrl,
-      latitude,
-      longitude,
-    });
-    setFieldErrors(result.errors);
-    if (result.data) mutation.mutate(result.data);
-  }
+  // Problems appear after the first submit, then update as the Player types.
+  const checked = checkProfile({ displayName, bio, position, skillLevel, avatarUrl, latitude, longitude });
+  const problems = attempted && !checked.ok ? checked.problems : [];
+
+  const submit = () => {
+    setAttempted(true);
+    if (!checked.ok) {
+      refs[checked.problems[0]!.field as keyof typeof refs]?.current?.focus();
+      if (Platform.OS !== "web") {
+        AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(checked.problems.length), {
+          queue: true,
+        });
+      }
+      return;
+    }
+    save.mutate(checked.input);
+  };
+  const error = (field: string) => problemFor(problems, field);
 
   return (
-    <>
-      <Text variant="overline" style={styles.sectionHeading}>
-        Edit profile
-      </Text>
-      <Input
-        label="Display name"
-        value={displayName}
-        error={fieldErrors.displayName}
-        onChangeText={setDisplayName}
-      />
+    <View className="gap-5">
+      <SectionTitle>Edit profile</SectionTitle>
+      <View accessibilityLiveRegion="polite" collapsable={false}>
+        {save.isError ? (
+          <Alert variant="destructive" icon={CircleAlert}>
+            <AlertTitle>Couldn't save your profile</AlertTitle>
+            <AlertDescription>Your changes are still here. Try again.</AlertDescription>
+          </Alert>
+        ) : null}
+      </View>
+      <FormField label="Name" nativeID="profile-name" error={error("displayName")}>
+        <Input
+          ref={refs.displayName}
+          value={displayName}
+          onChangeText={setDisplayName}
+          aria-labelledby="profile-name"
+          accessibilityLabel="Name"
+          aria-invalid={Boolean(error("displayName"))}
+          className={error("displayName") ? "border-destructive" : undefined}
+          autoComplete="name"
+        />
+      </FormField>
       <ProfileChoiceField
-        label="Preferred position"
+        label="Position"
+        nativeID="profile-position"
         value={position}
         choices={POSITION_CHOICES}
-        error={fieldErrors.position}
         onChange={setPosition}
       />
       <ProfileChoiceField
-        label="Self-assessed skill level"
+        label="Skill level"
+        nativeID="profile-skill"
         value={skillLevel}
         choices={SKILL_CHOICES}
-        error={fieldErrors.skillLevel}
         onChange={setSkillLevel}
       />
-      <Input
-        label="Player bio"
-        placeholder="Playstyle, preferred foot, local pitch..."
-        value={bio}
-        error={fieldErrors.bio}
-        onChangeText={setBio}
-        multiline
-        style={styles.bio}
-      />
-      <Input
-        label="Avatar HTTPS URL"
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
-        value={avatarUrl}
-        error={fieldErrors.avatarUrl}
-        onChangeText={setAvatarUrl}
-      />
-      <ProfileLocationFields
-        latitude={latitude}
-        longitude={longitude}
-        latitudeError={fieldErrors.lat}
-        longitudeError={fieldErrors.lng}
-        onLatitudeChange={setLatitude}
-        onLongitudeChange={setLongitude}
-      />
-
-      {mutation.isError ? (
-        <Text color={colors.danger}>
-          Could not save your profile. Your changes are still here; retry when ready.
-        </Text>
-      ) : null}
-
-      <View style={styles.formActions}>
-        <Button label="Cancel" variant="secondary" disabled={mutation.isPending} onPress={onDone} style={styles.flex} />
-        <Button label="Save" loading={mutation.isPending} onPress={saveProfile} style={styles.flex} />
+      <FormField label="About you" nativeID="profile-bio" optional description="Up to 500 characters." error={error("bio")}>
+        <Textarea
+          ref={refs.bio}
+          value={bio}
+          onChangeText={setBio}
+          aria-labelledby="profile-bio"
+          accessibilityLabel="About you"
+          aria-invalid={Boolean(error("bio"))}
+          className={error("bio") ? "border-destructive" : undefined}
+        />
+      </FormField>
+      <FormField label="Picture link" nativeID="profile-avatar" optional description="A link that starts with https://." error={error("avatarUrl")}>
+        <Input
+          ref={refs.avatarUrl}
+          value={avatarUrl}
+          onChangeText={setAvatarUrl}
+          aria-labelledby="profile-avatar"
+          accessibilityLabel="Picture link"
+          aria-invalid={Boolean(error("avatarUrl"))}
+          className={error("avatarUrl") ? "border-destructive" : undefined}
+          autoCapitalize="none"
+          autoCorrect={false}
+          keyboardType="url"
+        />
+      </FormField>
+      <View className="gap-2">
+        <Text className="text-text-secondary text-sm">Your area. Opponents are matched by distance.</Text>
+        <ProfileLocationFields
+          latitude={latitude}
+          longitude={longitude}
+          latitudeError={error("latitude")}
+          longitudeError={error("longitude")}
+          latitudeRef={refs.latitude}
+          longitudeRef={refs.longitude}
+          onLatitudeChange={setLatitude}
+          onLongitudeChange={setLongitude}
+        />
       </View>
-    </>
-  );
-}
-
-function Fact({ label, value }: { label: string; value: string | null }) {
-  return (
-    <View style={styles.fact} accessible accessibilityLabel={`${label}: ${value ?? "Not set"}`}>
-      <Text variant="overline" color={colors.textSecondary}>
-        {label}
-      </Text>
-      <Text variant="bodyMd" color={value ? colors.textPrimary : colors.textSecondary}>
-        {value ?? "Not set"}
-      </Text>
+      <View className="gap-2 pt-2">
+        <Button className="h-auto min-h-12 w-full" disabled={save.isPending} onPress={submit}>
+          <Text>{save.isPending ? "Saving…" : "Save"}</Text>
+        </Button>
+        <Button variant="ghost" className="h-auto min-h-12 w-full" disabled={save.isPending} onPress={onDone}>
+          <Text>Cancel</Text>
+        </Button>
+      </View>
     </View>
   );
 }
@@ -224,226 +199,153 @@ function Fact({ label, value }: { label: string; value: string | null }) {
 function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boolean; onEdit: () => void }) {
   const { user, logout } = useAuth();
   const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
-  const [confirmingSignOut, setConfirmingSignOut] = useState(false);
-  const completeness = getProfileCompleteness(profile);
-  const teams = useQuery({ queryKey: ["myTeams"], queryFn: () => api.getMyTeams() });
+  const [askSignOut, setAskSignOut] = React.useState(false);
+  const teams = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const area = describeLocation(profile.lat, profile.lng);
 
   return (
-    <>
-      <View style={styles.header}>
-        <Avatar name={profile.displayName} uri={profile.avatarUrl} size={72} ring />
-        <View style={styles.flex}>
-          <Text variant="titleM" numberOfLines={2}>
-            {profile.displayName}
-          </Text>
-          <Text variant="caption" color={colors.textSecondary}>
-            {profile.email}
-          </Text>
+    <View className="gap-6">
+      <View className="flex-row items-center gap-4">
+        <PlayerAvatar name={profile.displayName} uri={profile.avatarUrl} className="size-16" />
+        <View className="flex-1 gap-0.5">
+          <Text className="font-sans-semibold text-foreground text-xl">{profile.displayName}</Text>
+          <Text className="text-text-secondary text-sm">{profile.email}</Text>
         </View>
       </View>
 
-      {saved ? (
-        <Text color={colors.success} accessibilityRole="alert">
-          Profile updated.
-        </Text>
+      <View accessibilityLiveRegion="polite" collapsable={false}>
+        {saved ? <Text className="text-success text-sm">Profile saved.</Text> : null}
+      </View>
+
+      {area === null ? (
+        <Alert icon={MapPin}>
+          <AlertTitle>Add your area. Opponents are matched by distance.</AlertTitle>
+          <AlertDescription>
+            <Button variant="link" className="h-auto min-h-11 px-0" onPress={onEdit}>
+              <Text>Add your area</Text>
+            </Button>
+          </AlertDescription>
+        </Alert>
       ) : null}
 
-      {completeness.message ? (
-        <Card accent accessibilityRole="alert">
-          <Text variant="titleS">Profile {completeness.percent}% complete</Text>
-          <View style={styles.barTrack}>
-            <View style={[styles.barFill, { width: `${completeness.percent}%` }]} />
-          </View>
-          <Text variant="bodyMd" color={colors.textSecondary}>
-            {completeness.message}
-          </Text>
-          <Button label="Complete profile" size="sm" onPress={onEdit} style={styles.inlineButton} />
-        </Card>
-      ) : null}
-
-      <Card>
-        <Fact label="Skill level" value={profile.skillLevel ? SKILL_LABEL[profile.skillLevel] : null} />
-        <Fact label="Position" value={profile.position ? POSITION_LABEL[profile.position] : null} />
-        <Fact
-          label="Location"
-          value={describeLocation(profile.lat, profile.lng)}
-        />
-        <Fact label="Bio" value={profile.bio?.trim() || null} />
-        <Button label="Edit profile" variant="secondary" onPress={onEdit} />
+      <Card className="py-4">
+        <CardContent className="gap-4 px-4">
+          <Fact label="Position" value={profile.position ? POSITION_LABEL[profile.position] : null} />
+          <Fact label="Skill level" value={profile.skillLevel ? SKILL_LABEL[profile.skillLevel] : null} />
+          <Fact label="Area" value={area} />
+          <Fact label="About you" value={profile.bio?.trim() || null} />
+          <Button variant="outline" className="h-auto min-h-11 w-full" onPress={onEdit}>
+            <Text>Edit profile</Text>
+          </Button>
+        </CardContent>
       </Card>
 
-      <Text variant="overline" style={styles.sectionHeading}>
-        My teams
-      </Text>
-      {teams.isLoading ? (
-        <ProfileSkeleton message="Loading your teams…" />
-      ) : teams.isError ? (
-        <Card>
-          <Text color={colors.danger}>Could not load your teams.</Text>
-          <Button
-            label="Try again"
-            size="sm"
-            onPress={() => void teams.refetch()}
-            style={styles.inlineButton}
-          />
-        </Card>
-      ) : teams.data && teams.data.length > 0 ? (
-        teams.data.map((t) => {
-          const s = summarizeTeamForList(t, user?.id);
-          return (
-            <Pressable
-              key={t.id}
-              style={styles.teamRow}
-              onPress={() =>
-                navigation.navigate("Teams", { screen: "TeamDetail", params: { teamId: t.id } })
-              }
-              accessibilityRole="button"
-              accessibilityLabel={`${t.name}, ${s.positionLabel}, ${s.rating.isRated ? `rating ${s.rating.label}` : "Unranked"}. Open team.`}
-            >
-              <Avatar name={t.name} uri={t.logoUrl} size={40} />
-              <Text variant="titleS" numberOfLines={2} style={styles.flex}>
-                {t.name}
-              </Text>
-              <View style={styles.teamBadges}>
-                <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
-                <Badge
-                  label={s.rating.isRated ? `${s.rating.label} Elo` : s.rating.label}
-                  tone={s.rating.isRated ? "win" : "unranked"}
+      <View className="gap-2">
+        <SectionTitle>Your Teams</SectionTitle>
+        {teams.isPending ? (
+          <ScreenState state="loading" />
+        ) : teams.isError ? (
+          <ScreenState state="error" onRetry={() => void teams.refetch()} />
+        ) : teams.data.length === 0 ? (
+          <Text className="text-text-secondary text-base">
+            You're not in a Team yet. Create one or answer an invitation in Teams.
+          </Text>
+        ) : (
+          teams.data.map((t, i) => {
+            const s = summarizeTeamForList(t, user?.id);
+            return (
+              <View key={t.id}>
+                {i > 0 ? <Separator /> : null}
+                <ListRow
+                  title={t.name}
+                  leading={<PlayerAvatar name={t.name} uri={t.logoUrl} />}
+                  meta={[s.positionLabel, s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"]}
+                  onPress={() => navigation.navigate("Teams", { screen: "TeamDetail", params: { teamId: t.id } })}
                 />
               </View>
-            </Pressable>
-          );
-        })
-      ) : (
-        <Text variant="bodyMd" color={colors.textSecondary}>
-          You are not in a team yet. Create one or accept an invitation from the Teams tab.
-        </Text>
-      )}
-
-      <View style={styles.signOut}>
-        {confirmingSignOut ? (
-          <>
-            <Text variant="bodyMd" style={styles.centerText}>
-              Sign out of FootConnect?
-            </Text>
-            <View style={styles.formActions}>
-              <Button
-                label="Cancel"
-                variant="secondary"
-                onPress={() => setConfirmingSignOut(false)}
-                style={styles.flex}
-              />
-              <Button label="Sign out" variant="danger" onPress={() => void logout()} style={styles.flex} />
-            </View>
-          </>
-        ) : (
-          <Button label="Sign out" variant="ghost" onPress={() => setConfirmingSignOut(true)} />
+            );
+          })
         )}
       </View>
-    </>
+
+      <Button variant="outline" className="h-auto min-h-11 w-full" onPress={() => setAskSignOut(true)}>
+        <Text>Sign out</Text>
+      </Button>
+      <ConfirmDialog
+        open={askSignOut}
+        onOpenChange={setAskSignOut}
+        title="Sign out?"
+        description="You'll need your email and password to sign in again."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        onConfirm={() => void logout()}
+      />
+    </View>
   );
 }
 
-function ProfileBody({
-  profile,
-  refreshing,
-  onRefresh,
-}: {
-  profile: AuthUser;
-  refreshing: boolean;
-  onRefresh: () => void;
-}) {
-  const [editing, setEditing] = useState(false);
-  const [saved, setSaved] = useState(false);
-  return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.brand} />
-      }
-    >
-      {editing ? (
-        <ProfileForm
-          profile={profile}
-          onDone={() => setEditing(false)}
-          onSaved={() => {
-            setSaved(true);
-            setEditing(false);
-          }}
-        />
-      ) : (
-        <ProfileView
-          profile={profile}
-          saved={saved}
-          onEdit={() => {
-            setSaved(false);
-            setEditing(true);
-          }}
-        />
-      )}
-    </ScrollView>
-  );
-}
-
+/** Profile: who you are, your player card, your Teams, and Sign out. */
 export function ProfileScreen() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const { data, isLoading, isError, refetch, isRefetching } = useQuery({
-    queryKey: ["me", user?.id],
+  const [editing, setEditing] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const me = useQuery({
+    queryKey: queryKeys.me(user?.id ?? ""),
     queryFn: () => api.getMyProfile(),
     initialData: user ?? undefined,
     enabled: Boolean(user),
   });
 
-  if (isError && !data) {
-    return (
-      <SafeAreaView style={[styles.safe, styles.center]} edges={["top"]}>
-        <Text color={colors.danger}>Could not load your profile.</Text>
-        <Button label="Try again" size="sm" onPress={() => void refetch()} style={styles.inlineButton} />
-      </SafeAreaView>
-    );
-  }
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([me.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.myTeams })]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
-  if (isLoading || !data) {
-    return (
-      <SafeAreaView style={styles.safe} edges={["top"]}>
-        <ProfileSkeleton />
-      </SafeAreaView>
-    );
-  }
-
-  return (
-    <SafeAreaView style={styles.safe} edges={["top"]}>
-      <ProfileBody
-        key={data.id}
-        profile={data}
-        refreshing={isRefetching}
-        onRefresh={() => {
-          void refetch();
-          void queryClient.invalidateQueries({ queryKey: ["myTeams"] });
+  const body = (() => {
+    if (me.isError && !me.data) return <ScreenState state="error" onRetry={() => void me.refetch()} />;
+    if (!me.data) return <ScreenState state="loading" skeleton={<ProfileSkeleton />} />;
+    return editing ? (
+      <ProfileForm
+        key={me.data.id}
+        profile={me.data}
+        onDone={() => setEditing(false)}
+        onSaved={() => {
+          setSaved(true);
+          setEditing(false);
         }}
       />
+    ) : (
+      <ProfileView
+        profile={me.data}
+        saved={saved}
+        onEdit={() => {
+          setSaved(false);
+          setEditing(true);
+        }}
+      />
+    );
+  })();
+
+  return (
+    // SafeAreaView ignores className on native, so it takes style; the ScrollView carries the theme.
+    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+      <ScrollView
+        className="bg-background flex-1"
+        contentContainerClassName="gap-6 px-4 pb-10 pt-4"
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
+        }
+      >
+        <LargeTitle title="Profile" />
+        {body}
+      </ScrollView>
     </SafeAreaView>
   );
 }
-
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bgBase },
-  center: { justifyContent: "center", alignItems: "center" },
-  content: { padding: spacing.gutter, paddingBottom: spacing.xxl, gap: spacing.sm },
-  flex: { flex: 1 },
-  header: { flexDirection: "row", alignItems: "center", gap: spacing.md },
-  fact: { marginBottom: spacing.sm },
-  inlineButton: { marginTop: spacing.sm, alignSelf: "flex-start" },
-  formActions: { flexDirection: "row", gap: spacing.sm },
-  teamRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
-  barTrack: { height: 6, borderRadius: radii.pill, backgroundColor: colors.borderSubtle, marginVertical: spacing.xs },
-  barFill: { height: 6, borderRadius: radii.pill, backgroundColor: colors.brand },
-  teamBadges: { alignItems: "flex-end", gap: spacing.xs },
-  signOut: { marginTop: spacing.lg, gap: spacing.sm },
-  bio: { height: 96, paddingTop: spacing.sm, textAlignVertical: "top" },
-  centerText: { textAlign: "center" },
-  sectionHeading: { marginTop: spacing.sm },
-});

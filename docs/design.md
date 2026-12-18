@@ -245,7 +245,7 @@ Tabs: **Home, Teams, Play, Notifications, Profile.**
 - **Play:** publish availability, review recommendations, manage challenges, book after acceptance, follow Booking status. Pitches show their Game Options and Supported Formats.
 - **Notifications:** challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.
 - **Profile:** identity, player card and a prompt for missing fields, explaining that location is needed for matchmaking. _(restyle: spec #14)_
-- **Leaderboard:** ranked Teams by Format, with the viewer's Team highlighted and Unranked Teams explained. _(design: spec #14)_
+- **Leaderboard:** one list of ranked Teams in Algiers, with the viewer's Team marked and Unranked Teams explained. _(design: spec #179)_
 
 The mobile app shares the dashboard's **Stadium-at-Night** visual language. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.
 
