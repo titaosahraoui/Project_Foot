@@ -28,7 +28,14 @@ import {
 } from "../components/match";
 import { api } from "../lib/api";
 import { FORMAT_LABEL, PAYMENT_LABEL } from "../lib/booking-flow";
-import { matchTimeline, presentMatchPage, viewerSideOf } from "../lib/match-page";
+import {
+  matchMinutes,
+  matchPlaceWords,
+  matchTimeline,
+  presentMatchPage,
+  viewerSideOf,
+} from "../lib/match-page";
+import { useIdempotencyKey } from "../lib/idempotency";
 import { formatDzd } from "../lib/money";
 import { mapsUrl } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
@@ -41,9 +48,17 @@ function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Check your connection and try again.";
 }
 
-/** A titled section that opens and closes, closed until tapped. */
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  const [open, setOpen] = React.useState(false);
+/** A titled section that opens and closes on tap. */
+function Section({
+  title,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(defaultOpen);
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
       <CollapsibleTrigger asChild>
@@ -68,7 +83,11 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
-    <View className="gap-0.5" accessible accessibilityLabel={`${label}, ${value}`}>
+    <View
+      className="gap-0.5"
+      accessible
+      accessibilityLabel={`${label}, ${value.split(" · ").join(", ")}`}
+    >
       <Text className="text-text-secondary text-sm">{label}</Text>
       <Text className="text-foreground text-base tabular-nums">{value}</Text>
     </View>
@@ -85,6 +104,8 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const [refreshing, setRefreshing] = React.useState(false);
   const [lineupOpen, setLineupOpen] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
+  // A retry of the same cancel keeps its key, so it can't apply twice.
+  const { idempotencyKey: cancelKey } = useIdempotencyKey();
   const now = new Date();
 
   const matchQuery = useMatch(matchId);
@@ -111,7 +132,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   });
 
   const cancelBooking = useMutation({
-    mutationFn: () => api.cancelBooking(match!.bookingId),
+    mutationFn: () => api.cancelBooking(match!.bookingId, undefined, cancelKey),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) });
       void queryClient.invalidateQueries({ queryKey: queryKeys.booking(match!.bookingId) });
@@ -174,8 +195,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
     now,
   });
 
-  const isCaptainOf =
-    side === "home" || side === "away" ? match.viewerActions.role.endsWith("_CAPTAIN") : false;
+  const viewerIsCaptain = side !== null && match.viewerActions.role.endsWith("_CAPTAIN");
   const captainTeamId = side === "home" ? match.homeTeamId : match.awayTeamId;
   const captainTeamName = side === "home" ? match.homeTeam.name : match.awayTeam.name;
   const captainSnapshot =
@@ -247,7 +267,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
 
       <View>
         <Separator />
-        <Section title="Lineup">
+        <Section title="Lineup" defaultOpen={view.state === "upcoming"}>
           {lineupsQuery.isError ? (
             <ScreenState state="error" onRetry={() => void lineupsQuery.refetch()} />
           ) : (
@@ -264,17 +284,12 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           )}
         </Section>
         <Separator />
-        <Section title="Booking">
-          <DetailRow
-            label="Pitch"
-            value={[match.pitch.name, match.pitch.address].filter(Boolean).join(" · ")}
-          />
+        <Section title="Booking" defaultOpen={view.state === "upcoming"}>
+          <DetailRow label="Pitch" value={matchPlaceWords(match.pitch)} />
           <DetailRow label="Slot" value={formatWhenRange(match.startAt, match.endAt, now)} />
           <DetailRow
             label="Game Option"
-            value={`${FORMAT_LABEL[match.format]} · ${formatDuration(
-              Math.round((Date.parse(match.endAt) - Date.parse(match.startAt)) / 60000),
-            )}`}
+            value={`${FORMAT_LABEL[match.format]} · ${formatDuration(matchMinutes(match))}`}
           />
           <DetailRow
             label="Price"
@@ -300,7 +315,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
         <Separator />
       </View>
 
-      {isCaptainOf ? (
+      {viewerIsCaptain ? (
         <MatchLineupEditor
           match={match}
           open={lineupOpen}

@@ -2,7 +2,7 @@ import type { BookingDetailDto, MatchDetail, MatchResultViewerState } from "@foo
 import { FORMAT_LABEL } from "./booking-flow";
 import { formatDzd } from "./money";
 import type { StatusKind } from "./status-words";
-import { formatDue, formatDuration, formatWhen } from "./time-words";
+import { formatClock, formatDue, formatDuration, formatWhen } from "./time-words";
 
 export type MatchPageState =
   | "upcoming"
@@ -38,10 +38,6 @@ export function eloChangeWords(change: number): string {
   if (change > 0) return `+${change} Elo`;
   if (change < 0) return `−${Math.abs(change)} Elo`;
   return "±0 Elo";
-}
-
-function clockOf(iso: string, now: Date): string {
-  return formatWhen(iso, now).split(", ").pop()!;
 }
 
 function toIso(value: string | Date): string {
@@ -134,7 +130,7 @@ export function presentMatchPage(input: {
     return {
       state: "playing",
       status: { kind: "confirmed", label: "Playing now" },
-      line: `Playing now, until ${clockOf(match.endAt, now)}`,
+      line: `Playing now, until ${formatClock(match.endAt)}`,
     };
   }
 
@@ -233,7 +229,7 @@ function cancelledLine(
 export function matchTermsWords(
   match: Pick<MatchDetail, "format" | "startAt" | "endAt" | "priceAmountMinor" | "paymentStatus">,
 ): string {
-  const minutes = Math.round((Date.parse(match.endAt) - Date.parse(match.startAt)) / 60000);
+  const minutes = matchMinutes(match);
   const paid = match.paymentStatus === "UNPAID" ? "pay at the Pitch" : "paid at the Pitch";
   return [
     FORMAT_LABEL[match.format],
@@ -307,4 +303,14 @@ export function viewerSideOf(role: string): Side | null {
   if (role.startsWith("HOME_")) return "home";
   if (role.startsWith("AWAY_")) return "away";
   return null;
+}
+
+/** The match's length in minutes, from its scheduled times. */
+export function matchMinutes(match: Pick<MatchDetail, "startAt" | "endAt">): number {
+  return Math.round((Date.parse(match.endAt) - Date.parse(match.startAt)) / 60000);
+}
+
+/** The Pitch named with its address: "Hydra Arena · 12 Rue Djamel Cherif, Hydra". */
+export function matchPlaceWords(pitch: { name: string; address?: string | null }): string {
+  return [pitch.name, pitch.address].filter(Boolean).join(" · ");
 }

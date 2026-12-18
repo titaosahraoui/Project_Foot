@@ -4,7 +4,7 @@ import { Text } from "@/components/ui/text";
 import type { MatchDetail } from "@footconnect/shared";
 import { View } from "react-native";
 import type { MatchPageView } from "../../lib/match-page";
-import { matchTermsWords } from "../../lib/match-page";
+import { matchPlaceWords, matchTermsWords } from "../../lib/match-page";
 import { formatWhenRange } from "../../lib/time-words";
 
 /**
@@ -22,7 +22,7 @@ function MatchHeader({
   now: Date;
   onDirections: () => void;
 }) {
-  const place = [match.pitch.name, match.pitch.address].filter(Boolean).join(" · ");
+  const place = matchPlaceWords(match.pitch);
   return (
     <View className="gap-3">
       <View className="flex-row">

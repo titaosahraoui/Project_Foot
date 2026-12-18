@@ -1,6 +1,7 @@
 import type { MatchDetail, MatchResultViewerState } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import {
+  matchPlaceWords,
   matchStatusWords,
   matchTermsWords,
   matchTimeline,
@@ -381,4 +382,9 @@ it("finds the viewer's side from their role in the match", () => {
   expect(viewerSideOf("AWAY_PLAYER")).toBe("away");
   expect(viewerSideOf("PITCH_OWNER")).toBeNull();
   expect(viewerSideOf("ADMIN")).toBeNull();
+});
+
+it("names the Pitch with its address", () => {
+  expect(matchPlaceWords(match().pitch)).toBe("Hydra Arena · 12 Rue Djamel Cherif, Hydra");
+  expect(matchPlaceWords({ name: "Hydra Arena", address: null })).toBe("Hydra Arena");
 });

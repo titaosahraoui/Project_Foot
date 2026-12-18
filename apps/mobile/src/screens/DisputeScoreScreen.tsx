@@ -129,7 +129,7 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
             accessibilityLabel="What happened?"
             aria-invalid={Boolean(reasonError)}
             className={reasonError ? "border-destructive" : undefined}
-            maxLength={600}
+            maxLength={500}
           />
         </FormField>
 
