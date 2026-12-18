@@ -14,7 +14,7 @@ import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
-import { fontMap, fontFamily } from "./src/theme/fonts";
+import { fontMap } from "./src/theme/fonts";
 import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import { Text } from "@/components/ui/text";
@@ -75,10 +75,10 @@ const navTheme: NavTheme = {
     notification: colors.primaryContainer,
   },
   fonts: {
-    regular: { fontFamily: fontFamily.body, fontWeight: "400" },
-    medium: { fontFamily: fontFamily.bodyMedium, fontWeight: "500" },
-    bold: { fontFamily: fontFamily.headline, fontWeight: "700" },
-    heavy: { fontFamily: fontFamily.display, fontWeight: "800" },
+    regular: { fontFamily: FONT.sans, fontWeight: "400" },
+    medium: { fontFamily: FONT.sansMedium, fontWeight: "500" },
+    bold: { fontFamily: FONT.sansSemibold, fontWeight: "600" },
+    heavy: { fontFamily: FONT.sansBold, fontWeight: "700" },
   },
 };
 
