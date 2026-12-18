@@ -20,16 +20,16 @@ export function formatPitchFormat(format: string): string {
 }
 
 /**
- * Format pitch surface into human-friendly label: "Turf", "Natural Grass", etc.
+ * Format pitch surface into human-friendly label: "Turf", "Natural grass", etc.
  */
 export function formatPitchSurface(surface: string): string {
   switch (surface) {
     case "ARTIFICIAL_TURF":
       return "Turf";
     case "NATURAL_GRASS":
-      return "Natural Grass";
+      return "Natural grass";
     case "INDOOR_PARQUET":
-      return "Indoor";
+      return "Indoor parquet";
     case "CONCRETE":
       return "Concrete";
     default:
@@ -67,7 +67,10 @@ export function formatAlgiersDate(dateOrIso: Date | string): string {
  * Calculate UTC ISO boundaries (from, to) for a single calendar day in Africa/Algiers.
  * Africa/Algiers is UTC+1 (offset +1 hour, 3,600,000 ms, no daylight saving time).
  */
-export function getAlgiersDayBoundariesUtc(date: Date): { from: string; to: string } {
+export function getAlgiersDayBoundariesUtc(date: Date): {
+  from: string;
+  to: string;
+} {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: ALGIERS_TIMEZONE,
     year: "numeric",
@@ -100,7 +103,10 @@ export interface DayOption {
 /**
  * Generate a sequence of upcoming days in Africa/Algiers timezone for the date selector.
  */
-export function getUpcomingDays(count = 7, referenceDate = new Date()): DayOption[] {
+export function getUpcomingDays(
+  count = 7,
+  referenceDate = new Date(),
+): DayOption[] {
   const options: DayOption[] = [];
 
   for (let i = 0; i < count; i++) {

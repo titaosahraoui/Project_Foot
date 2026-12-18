@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AvailableSlot, GameOption } from "@footconnect/shared";
 import {
+  gameOptionsForWindow,
   groupSlotsByAlgiersDay,
+  bookingSentRoutes,
+  orderPitches,
   presentBookingArea,
   recoverFromBookingError,
   selectableGameOptions,
@@ -18,6 +21,64 @@ const opt = (o: Partial<GameOption> & { id: string }): GameOption =>
     updatedAt: "",
     ...o,
   }) as GameOption;
+
+const sixty = opt({
+  id: "sixty",
+  format: "FIVE_A_SIDE",
+  durationMinutes: 60,
+  price: { amountMinor: 400000, currency: "DZD" },
+});
+const ninety = opt({
+  id: "ninety",
+  format: "FIVE_A_SIDE",
+  durationMinutes: 90,
+  price: { amountMinor: 550000, currency: "DZD" },
+});
+const sevenASide = opt({ id: "seven", format: "SEVEN_A_SIDE" });
+
+describe("gameOptionsForWindow", () => {
+  it("disables a Game Option longer than the window, with the reason", () => {
+    expect(gameOptionsForWindow([ninety, sixty], "FIVE_A_SIDE", 60)).toEqual({
+      fitting: [sixty],
+      tooLong: [{ option: ninety, reason: "Longer than your 60-min window" }],
+      skipStep: true,
+    });
+  });
+  it("counts only fitting options when deciding to skip the step", () => {
+    expect(
+      gameOptionsForWindow([ninety, sixty], "FIVE_A_SIDE", 120).skipStep,
+    ).toBe(false);
+  });
+  it("leaves out other Formats and inactive options", () => {
+    expect(
+      gameOptionsForWindow(
+        [sevenASide, { ...sixty, isActive: false }],
+        "FIVE_A_SIDE",
+        60,
+      ).fitting,
+    ).toEqual([]);
+  });
+});
+
+it("puts a Pitch with no fitting Game Option last, with the reason", () => {
+  const hydra = { id: "hydra" };
+  const casbah = { id: "casbah" };
+  const rows = orderPitches(
+    [hydra, casbah],
+    new Map([
+      ["hydra", [ninety]],
+      ["casbah", [sixty]],
+    ]),
+    "FIVE_A_SIDE",
+    60,
+  );
+  expect(
+    rows.map((r) => [r.pitch.id, r.fromPriceMinor, r.disabledReason]),
+  ).toEqual([
+    ["casbah", 400000, undefined],
+    ["hydra", undefined, "No Game Option fits your 60-min window"],
+  ]);
+});
 
 describe("selectableGameOptions", () => {
   it("filters inactive and other-Format, sorts by Duration then Price", () => {
@@ -36,8 +97,13 @@ describe("selectableGameOptions", () => {
   });
 
   it("skips only when exactly one remains", () => {
-    expect(selectableGameOptions([opt({ id: "a" })], "SEVEN_A_SIDE").skipStep).toBe(true);
-    expect(selectableGameOptions([], "SEVEN_A_SIDE")).toEqual({ options: [], skipStep: false });
+    expect(
+      selectableGameOptions([opt({ id: "a" })], "SEVEN_A_SIDE").skipStep,
+    ).toBe(true);
+    expect(selectableGameOptions([], "SEVEN_A_SIDE")).toEqual({
+      options: [],
+      skipStep: false,
+    });
   });
 });
 
@@ -47,7 +113,10 @@ describe("groupSlotsByAlgiersDay", () => {
     endAt,
     price: { amountMinor: 1, currency: "DZD" },
   });
-  const window = { startAt: "2026-11-10T12:00:00.000Z", endAt: "2026-11-11T12:00:00.000Z" };
+  const window = {
+    startAt: "2026-11-10T12:00:00.000Z",
+    endAt: "2026-11-11T12:00:00.000Z",
+  };
 
   it("puts UTC-evening Slots on the next Algiers day and keeps order", () => {
     const g = groupSlotsByAlgiersDay(
@@ -57,13 +126,29 @@ describe("groupSlotsByAlgiersDay", () => {
         slot("2026-11-10T18:00:00.000Z", "2026-11-10T19:00:00.000Z"),
       ],
       window,
+      new Date("2026-11-01T10:00:00Z"),
     );
     expect(g.map((d) => d.dateStr)).toEqual(["2026-11-10", "2026-11-11"]);
     expect(g[0]!.slots.map((s) => s.startAt)).toEqual([
       "2026-11-10T18:00:00.000Z",
       "2026-11-10T22:30:00.000Z",
     ]);
-    expect(g[0]!.label).toBe("Tue, Nov 10");
+    expect(g[0]!.label).toBe("Tue 10 Nov");
+  });
+
+  it("groups Slots under Algiers day names", () => {
+    const dec = {
+      startAt: "2026-12-12T08:00:00.000Z",
+      endAt: "2026-12-13T22:00:00.000Z",
+    };
+    const slots: AvailableSlot[] = [
+      slot("2026-12-12T18:00:00.000Z", "2026-12-12T19:00:00.000Z"), // Sat 12 Dec, 19:00
+      slot("2026-12-13T18:00:00.000Z", "2026-12-13T19:00:00.000Z"), // Sun 13 Dec, 19:00
+    ];
+    const today = new Date("2026-12-11T20:00:00Z");
+    expect(
+      groupSlotsByAlgiersDay(slots, dec, today).map((g) => g.label),
+    ).toEqual(["Tomorrow", "Sun 13 Dec"]);
   });
 
   it("drops Slots outside the window", () => {
@@ -80,27 +165,66 @@ describe("groupSlotsByAlgiersDay", () => {
 });
 
 describe("recoverFromBookingError", () => {
-  const err = (code: string, message: string) => ({ status: 409, body: { code, message } });
+  const err = (code: string, message: string) => ({
+    status: 409,
+    body: { code, message },
+  });
   const cases: [string, string, string][] = [
-    ["INVENTORY_CONFLICT", "Selected slot is no longer available in pitch inventory", "refresh-slots"],
-    ["INVENTORY_CONFLICT", "overlaps with an existing booking", "refresh-slots"],
+    [
+      "INVENTORY_CONFLICT",
+      "Selected slot is no longer available in pitch inventory",
+      "refresh-slots",
+    ],
+    [
+      "INVENTORY_CONFLICT",
+      "overlaps with an existing booking",
+      "refresh-slots",
+    ],
     ["CONDITIONS_VIOLATION", "Game Option is no longer active", "reload-pitch"],
     ["NOT_FOUND", "Game Option not found for this Pitch", "reload-pitch"],
-    ["CONDITIONS_VIOLATION", "Game Option format (A) does not match agreed challenge format (B)", "back-to-pitches"],
+    [
+      "CONDITIONS_VIOLATION",
+      "Game Option format (A) does not match agreed challenge format (B)",
+      "back-to-pitches",
+    ],
     ["CONDITIONS_VIOLATION", "Selected pitch is not active", "back-to-pitches"],
-    ["CONDITIONS_VIOLATION", "Requested booking window must be entirely within the accepted challenge window", "back-to-pitches"],
-    ["CONDITIONS_VIOLATION", "Pitch distance (9 km) exceeds accepted radius (5 km)", "back-to-pitches"],
-    ["STATE_CONFLICT", "Challenge booking deadline has passed", "back-to-challenge"],
-    ["STATE_CONFLICT", "Challenge is not in ACCEPTED status (current: EXPIRED)", "back-to-challenge"],
-    ["STATE_CONFLICT", "An active booking request already exists for this challenge", "back-to-challenge"],
+    [
+      "CONDITIONS_VIOLATION",
+      "Requested booking window must be entirely within the accepted challenge window",
+      "back-to-pitches",
+    ],
+    [
+      "CONDITIONS_VIOLATION",
+      "Pitch distance (9 km) exceeds accepted radius (5 km)",
+      "back-to-pitches",
+    ],
+    [
+      "STATE_CONFLICT",
+      "Challenge booking deadline has passed",
+      "back-to-challenge",
+    ],
+    [
+      "STATE_CONFLICT",
+      "Challenge is not in ACCEPTED status (current: EXPIRED)",
+      "back-to-challenge",
+    ],
+    [
+      "STATE_CONFLICT",
+      "An active booking request already exists for this challenge",
+      "back-to-challenge",
+    ],
   ];
   it.each(cases)("%s / %s → %s", (code, message, expected) => {
     expect(recoverFromBookingError(err(code, message)).recovery).toBe(expected);
   });
 
   it("maps network and unknown errors to retry", () => {
-    expect(recoverFromBookingError(new TypeError("Network request failed")).recovery).toBe("retry");
-    expect(recoverFromBookingError(err("INTERNAL_ERROR", "boom")).recovery).toBe("retry");
+    expect(
+      recoverFromBookingError(new TypeError("Network request failed")).recovery,
+    ).toBe("retry");
+    expect(
+      recoverFromBookingError(err("INTERNAL_ERROR", "boom")).recovery,
+    ).toBe("retry");
     expect(recoverFromBookingError(null).recovery).toBe("retry");
   });
 });
@@ -123,11 +247,23 @@ describe("presentBookingArea", () => {
       ...extra,
     }) as never;
   const viewers = ["organizer", "opposing-captain", "member"] as const;
-  const present = (booking: unknown, viewer: (typeof viewers)[number], bookingDeadline = future) =>
-    presentBookingArea({ booking: booking as never, viewer, bookingDeadline, now });
+  const present = (
+    booking: unknown,
+    viewer: (typeof viewers)[number],
+    bookingDeadline = future,
+  ) =>
+    presentBookingArea({
+      booking: booking as never,
+      viewer,
+      bookingDeadline,
+      now,
+    });
 
   it("no booking: book for organizer only, deadline-passed after deadline", () => {
-    expect(present(null, "organizer")).toMatchObject({ status: "book", actions: { book: true } });
+    expect(present(null, "organizer")).toMatchObject({
+      status: "book",
+      actions: { book: true },
+    });
     expect(present(null, "opposing-captain").actions.book).toBe(false);
     expect(present(null, "member").status).toBe("book");
     const late = present(null, "organizer", past);
@@ -141,16 +277,27 @@ describe("presentBookingArea", () => {
     expect(o.timeLeftMs).toBe(2 * 3600_000);
     expect(o.actions.cancel).toBe(true);
     for (const v of ["opposing-captain", "member"] as const) {
-      expect(present(mk("PENDING_OWNER_CONFIRMATION"), v).actions.cancel).toBe(false);
+      expect(present(mk("PENDING_OWNER_CONFIRMATION"), v).actions.cancel).toBe(
+        false,
+      );
     }
   });
 
   it("confirmed shows details and flags late cancellation within 6h", () => {
     const early = present(mk("CONFIRMED"), "organizer");
     expect(early.status).toBe("confirmed");
-    expect(early.details).toMatchObject({ address: "A", paymentStatus: "UNPAID" });
-    expect(early.actions).toMatchObject({ cancel: true, lateCancellationWarning: false });
-    const soon = present(mk("CONFIRMED", { startAt: "2026-06-01T14:00:00Z" }), "organizer");
+    expect(early.details).toMatchObject({
+      address: "A",
+      paymentStatus: "UNPAID",
+    });
+    expect(early.actions).toMatchObject({
+      cancel: true,
+      lateCancellationWarning: false,
+    });
+    const soon = present(
+      mk("CONFIRMED", { startAt: "2026-06-01T14:00:00Z" }),
+      "organizer",
+    );
     expect(soon.actions.lateCancellationWarning).toBe(true);
     expect(present(mk("CONFIRMED"), "member").actions.cancel).toBe(false);
   });
@@ -161,7 +308,11 @@ describe("presentBookingArea", () => {
     ["CANCELLED_BY_OWNER", "cancelled-by-owner"],
   ])("%s: Book again gated by deadline and role", (api, status) => {
     const o = present(mk(api), "organizer");
-    expect(o).toMatchObject({ status, reason: "Pitch closed", actions: { bookAgain: true } });
+    expect(o).toMatchObject({
+      status,
+      reason: "Pitch closed",
+      actions: { bookAgain: true },
+    });
     expect(present(mk(api), "organizer", past).actions.bookAgain).toBe(false);
     expect(present(mk(api), "organizer", past).status).toBe(status);
     for (const v of ["opposing-captain", "member"] as const) {
@@ -174,6 +325,42 @@ describe("presentBookingArea", () => {
     const a = present(mk("CANCELLED_BY_TEAM"), "organizer");
     expect(a.status).toBe("cancelled-by-team");
     expect(a.actions).toMatchObject({ book: true, bookAgain: false });
-    expect(present(mk("CANCELLED_BY_TEAM"), "organizer", past).actions.book).toBe(false);
+    expect(
+      present(mk("CANCELLED_BY_TEAM"), "organizer", past).actions.book,
+    ).toBe(false);
+  });
+});
+
+describe("bookingSentRoutes", () => {
+  const flow = [
+    "ChoosePitch",
+    "ChooseGameOption",
+    "ChooseSlot",
+    "BookingReview",
+  ].map((name) => ({ name }));
+  const playHome = { name: "PlayHome" };
+  const challengePage = (challengeId: string) => ({
+    name: "ChallengeDetail",
+    params: { challengeId },
+  });
+  it("returns to the challenge page the flow started from", () => {
+    expect(
+      bookingSentRoutes([playHome, challengePage("c1"), ...flow], "c1"),
+    ).toEqual([playHome, challengePage("c1")]);
+  });
+  it("ends on the challenge page when Home opened the flow", () => {
+    expect(bookingSentRoutes([playHome, ...flow], "c1")).toEqual([
+      playHome,
+      challengePage("c1"),
+    ]);
+  });
+  it("ends on the challenge page when the flow is the whole stack", () => {
+    expect(bookingSentRoutes(flow, "c1")).toEqual([challengePage("c1")]);
+  });
+  it("opens this challenge's page when another challenge's page sits below the flow", () => {
+    expect(bookingSentRoutes([challengePage("c0"), ...flow], "c1")).toEqual([
+      challengePage("c0"),
+      challengePage("c1"),
+    ]);
   });
 });
