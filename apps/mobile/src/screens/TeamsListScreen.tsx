@@ -1,164 +1,101 @@
-import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { ListRow, ScreenState } from "@/components/screen";
+import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
+import { Text } from "@/components/ui/text";
+import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
-import { colors, spacing } from "@footconnect/ui";
+import { useQuery } from "@tanstack/react-query";
+import * as React from "react";
+import { RefreshControl, ScrollView, View } from "react-native";
+import { SectionTitle } from "../components/home";
+import { PlayerAvatar, TeamListSkeleton } from "../components/team";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
+import { queryKeys } from "../lib/query-keys";
 import { countPendingInvitations, summarizeTeamForList } from "../lib/team-summary";
-import { Avatar, Badge, Button, Card, Icon, Text } from "../components/legacy";
-import { TeamListSkeleton } from "../components/team";
 import type { TeamsStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<TeamsStackParamList, "TeamsList">;
 
+/** The viewer's Teams, their invitations, and the leaderboard one tap away. */
 export function TeamsListScreen({ navigation }: Props) {
   const { user } = useAuth();
-  const { data, isLoading, isRefetching, error, refetch } = useQuery({
-    queryKey: ["myTeams"],
-    queryFn: () => api.getMyTeams(),
-  });
-  const { data: invitations } = useQuery({
-    queryKey: ["invitations"],
-    queryFn: () => api.getInvitations(),
-  });
-  const pendingCount = countPendingInvitations(invitations);
+  const [refreshing, setRefreshing] = React.useState(false);
+  const teams = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const invitations = useQuery({ queryKey: queryKeys.invitations, queryFn: () => api.getInvitations() });
+  const pending = countPendingInvitations(invitations.data);
 
-  return (
-    <View style={styles.screen}>
-      <ScrollView
-        contentContainerStyle={styles.content}
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={isRefetching}
-            onRefresh={() => void refetch()}
-            tintColor={colors.brand}
-            colors={[colors.brand]}
-          />
-        }
-      >
-        <Pressable
-          onPress={() => navigation.navigate("Invitations")}
-          accessibilityRole="button"
-          accessibilityLabel={
-            pendingCount > 0
-              ? `${pendingCount} pending team ${pendingCount === 1 ? "invitation" : "invitations"}. Open invitations`
-              : "Team invitations. None pending"
-          }
-        >
-          <Card glow={pendingCount > 0} style={styles.row}>
-            <Icon name="bell" color={pendingCount > 0 ? colors.brand : colors.textSecondary} />
-            <Text variant="titleS" style={styles.flex}>
-              {pendingCount > 0
-                ? `${pendingCount} pending ${pendingCount === 1 ? "invitation" : "invitations"}`
-                : "Invitations"}
-            </Text>
-            <Icon name="chevron-right" color={colors.textSecondary} />
-          </Card>
-        </Pressable>
+  const refresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([teams.refetch(), invitations.refetch()]);
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
-        <Text variant="overline" color={colors.textSecondary} style={{ marginTop: spacing.xs }}>
-          Your teams
-        </Text>
-
-        {isLoading ? (
-          <TeamListSkeleton />
-        ) : error ? (
-          <Card style={styles.centerBox}>
-            <Icon name="alert-triangle" size={24} color={colors.danger} />
-            <Text variant="titleS" color={colors.danger} style={{ marginTop: spacing.xs }}>
-              Could not load your teams
-            </Text>
-            <Text variant="caption" color={colors.textSecondary} style={styles.centerText}>
-              {error instanceof Error ? error.message : "Network error"}
-            </Text>
-            <Button label="Try again" size="sm" onPress={() => void refetch()} style={{ marginTop: spacing.sm }} />
-          </Card>
-        ) : data && data.length > 0 ? (
-          data.map((t) => {
-            const s = summarizeTeamForList(t, user?.id);
-            return (
-              <Pressable
-                key={t.id}
+  const list = (() => {
+    if (teams.isPending) return <TeamListSkeleton />;
+    if (teams.isError) return <ScreenState state="error" onRetry={() => void teams.refetch()} />;
+    if (teams.data.length === 0) {
+      return (
+        <ScreenState
+          state="empty"
+          title="You're not in a Team yet"
+          message="Create a Team to play other Teams, or ask a Captain to invite you by email."
+        />
+      );
+    }
+    return (
+      <View>
+        {teams.data.map((t, i) => {
+          const s = summarizeTeamForList(t, user?.id);
+          return (
+            <View key={t.id}>
+              {i > 0 ? <Separator /> : null}
+              <ListRow
+                title={t.name}
+                leading={<PlayerAvatar name={t.name} uri={t.logoUrl} />}
+                meta={[s.positionLabel, s.playersLabel, s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"]}
                 onPress={() => navigation.navigate("TeamDetail", { teamId: t.id })}
-                accessibilityRole="button"
-                accessibilityLabel={`${t.name}. You are ${s.viewerIsCaptain ? "the Captain" : "a member"}. ${s.playersLabel}. ${
-                  s.rating.isRated ? `Rating ${s.rating.label}` : "Unranked"
-                }.`}
-              >
-                <Card style={styles.row}>
-                  <Avatar name={t.name} uri={t.logoUrl} size={48} ring={s.viewerIsCaptain} />
-                  <View style={styles.flex}>
-                    <Text variant="titleS" numberOfLines={2}>
-                      {t.name}
-                    </Text>
-                    <Text variant="caption" color={colors.textSecondary}>
-                      {s.playersLabel} · {s.record}
-                    </Text>
-                    <View style={styles.chips}>
-                      <Badge label={s.positionLabel} tone={s.viewerIsCaptain ? "brand" : "neutral"} />
-                      {s.rating.isRated ? (
-                        <Badge label={`${s.rating.label} Elo`} tone="win" />
-                      ) : (
-                        <Badge label={s.rating.label} tone="unranked" />
-                      )}
-                    </View>
-                  </View>
-                  <Icon name="chevron-right" color={colors.textSecondary} />
-                </Card>
-              </Pressable>
-            );
-          })
-        ) : (
-          <Card style={styles.centerBox}>
-            <Icon name="users" size={28} color={colors.textSecondary} />
-            <Text variant="titleS" style={{ marginTop: spacing.xs }}>
-              You are not in a team yet
-            </Text>
-            <Text variant="body" color={colors.textSecondary} style={styles.centerText}>
-              Create a team to start challenging others, or ask a Captain to invite you by email.
-            </Text>
-            <View style={styles.emptyActions}>
-              <Button label="Create a team" onPress={() => navigation.navigate("CreateTeam")} />
-              <Button
-                label="Check invitations"
-                variant="secondary"
-                onPress={() => navigation.navigate("Invitations")}
               />
             </View>
-          </Card>
-        )}
-
-        <Pressable
-          onPress={() => navigation.navigate("Leaderboard")}
-          accessibilityRole="button"
-          accessibilityLabel="Algiers Leaderboard"
-        >
-          <Card style={styles.row}>
-            <Icon name="trophy" color={colors.primaryContainer} />
-            <Text variant="titleS" style={styles.flex}>
-              Algiers Leaderboard
-            </Text>
-            <Icon name="chevron-right" color={colors.textSecondary} />
-          </Card>
-        </Pressable>
-      </ScrollView>
-
-      <View style={styles.footer}>
-        <Button label="Create team" onPress={() => navigation.navigate("CreateTeam")} />
+          );
+        })}
       </View>
-    </View>
+    );
+  })();
+
+  return (
+    <ScrollView
+      className="bg-background flex-1"
+      contentContainerClassName="gap-6 px-4 pb-10 pt-4"
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
+      }
+    >
+      <View className="gap-2">
+        <SectionTitle>Your Teams</SectionTitle>
+        {list}
+      </View>
+
+      <Button className="h-auto min-h-12 w-full" onPress={() => navigation.navigate("CreateTeam")}>
+        <Text>New Team</Text>
+      </Button>
+
+      <View>
+        <ListRow
+          title="Invitations"
+          meta={[pending > 0 ? `${pending} waiting for your answer` : "None waiting"]}
+          onPress={() => navigation.navigate("Invitations")}
+        />
+        <Separator />
+        <ListRow
+          title="Leaderboard"
+          meta={["Teams in Algiers, by Elo"]}
+          onPress={() => navigation.navigate("Leaderboard")}
+        />
+      </View>
+    </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  emptyActions: { alignSelf: "stretch", gap: spacing.xs, marginTop: spacing.sm },
-  screen: { flex: 1, backgroundColor: colors.bgBase },
-  content: { padding: spacing.gutter, gap: spacing.sm },
-  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, minHeight: 56 },
-  flex: { flex: 1, gap: spacing.base },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs, marginTop: spacing.base },
-  centerBox: { alignItems: "center", paddingVertical: spacing.md },
-  centerText: { textAlign: "center", marginTop: spacing.base },
-  footer: { padding: spacing.gutter, borderTopWidth: 1, borderTopColor: colors.borderSubtle },
-});

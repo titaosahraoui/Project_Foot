@@ -1,19 +1,18 @@
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Text } from "@/components/ui/text";
 import { useEffect, useState } from "react";
-import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Modal, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { FormatCode, MatchDetail, MatchLineupSnapshot, TeamDetail } from "@footconnect/shared";
-import { colors, radii, spacing } from "@footconnect/ui";
-import { Avatar, Button, Card, Icon, Text } from "../legacy";
+import { CircleAlert } from "lucide-react-native";
 import { FORMATION_CONFIGS, FormationBoard } from "../team/FormationBoard";
+import { LineupPlayerList } from "../team/LineupPlayerList";
 import { api } from "../../lib/api";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
 import { queryKeys } from "../../lib/query-keys";
-import { fontFamily } from "../../theme/fonts";
 
-/**
- * The Captain's lineup for one match, moved here from the old match page. It keeps today's
- * editor; slice 15.7 moves the lineup editors onto the kit.
- */
+/** The Captain's lineup for one match, in a sheet: tap a position, then choose its Player. */
 export function MatchLineupEditor({
   match,
   open,
@@ -124,239 +123,89 @@ export function MatchLineupEditor({
     setSelectedPosition(null);
   };
 
-  const handleClearSlot = (posCode: string) => {
+  const handleClearSlot = () => {
+    if (!selectedPosition) return;
     setDraftSlots((prev) => {
       const next = new Map(prev);
-      next.delete(posCode);
+      next.delete(selectedPosition);
       return next;
     });
   };
 
   const filledCount = draftSlots.size;
   const isLineupReady = filledCount === formationConfig.playerCount && draftSlots.has("GK");
+  const positionConfig = formationConfig.positions.find((p) => p.code === selectedPosition);
 
   return (
-    <Modal
-      visible={open}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={onClose}
-    >
-      <View style={styles.modalScreen}>
-        {/* Modal Header */}
-        <View style={styles.modalHeader}>
-          <View>
-            <Text variant="headlineMd" color={colors.primaryContainer}>
+    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+      <View className="bg-background flex-1">
+        <View className="border-border flex-row items-center gap-3 border-b px-4 py-3">
+          <View className="flex-1 gap-0.5">
+            <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
               Set lineup
             </Text>
-            <Text variant="caption" color={colors.onSurfaceVariant}>
-              {captainTeamName} · {FORMAT_LABEL[match.format]} · {formationConfig.formationCode}
+            <Text className="text-text-secondary text-sm">
+              {captainTeamName} · {FORMAT_LABEL[match.format] ?? match.format}
             </Text>
           </View>
-          <TouchableOpacity
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            style={styles.modalCloseBtn}
-          >
-            <Icon name="x" size={20} color={colors.onSurface} />
-          </TouchableOpacity>
+          <Button variant="ghost" className="h-auto min-h-11" onPress={onClose}>
+            <Text>Close</Text>
+          </Button>
         </View>
 
-        <ScrollView contentContainerStyle={styles.modalScrollContent}>
-          {lineupError && (
-            <View style={styles.modalError}>
-              <Icon name="alert-triangle" size={16} color={colors.danger} />
-              <Text variant="caption" color={colors.danger} style={{ flex: 1 }}>
-                {lineupError}
-              </Text>
-            </View>
-          )}
-
-          {/* Instruction strip */}
-          <View style={styles.instructionBanner}>
-            <Icon name="info" size={16} color={colors.primaryContainer} />
-            <Text variant="caption" color={colors.onSurfaceVariant} style={{ flex: 1 }}>
-              Tap a position to choose a Player.
-              {` ${filledCount} of ${formationConfig.playerCount} chosen.`}
-            </Text>
+        <ScrollView contentContainerClassName="gap-4 px-4 pb-10 pt-4">
+          <View accessibilityLiveRegion="polite" collapsable={false}>
+            {lineupError ? (
+              <Alert variant="destructive" icon={CircleAlert}>
+                <AlertTitle>Couldn't save the lineup</AlertTitle>
+                <AlertDescription>{lineupError}</AlertDescription>
+              </Alert>
+            ) : null}
           </View>
 
-          {/* Interactive Pitch Board */}
-          <View style={styles.modalPitchWrap}>
-            <FormationBoard
-              format={formatCode}
-              slots={Array.from(draftSlots.entries()).map(([pos, uId], idx) => ({
-                positionCode: pos,
-                userId: uId,
-                sortOrder: idx,
-              }))}
+          <Text className="text-text-secondary text-base tabular-nums">
+            Tap a position to choose a Player. {filledCount} of {formationConfig.playerCount} chosen.
+          </Text>
+
+          <FormationBoard
+            format={formatCode}
+            slots={Array.from(draftSlots.entries()).map(([pos, uId], idx) => ({
+              positionCode: pos,
+              userId: uId,
+              sortOrder: idx,
+            }))}
+            members={captainTeam?.members ?? []}
+            selectedPositionCode={selectedPosition}
+            onSlotPress={(pos) => setSelectedPosition((old) => (old === pos ? null : pos))}
+            interactive
+          />
+
+          {selectedPosition && positionConfig ? (
+            <LineupPlayerList
+              positionLabel={`${positionConfig.label} (${positionConfig.code})`}
               members={captainTeam?.members ?? []}
-              selectedPositionCode={selectedPosition}
-              onSlotPress={(pos) => setSelectedPosition(pos)}
-              interactive
+              slots={draftSlots}
+              positionCode={selectedPosition}
+              onPick={handleAssignPlayer}
+              onClear={handleClearSlot}
             />
-          </View>
+          ) : null}
 
-          {/* Selected Position / Player Assignment Picker */}
-          {selectedPosition && (
-            <Card elite padded style={styles.pickerCard}>
-              <View style={styles.pickerHeader}>
-                <Text variant="labelSm" color={colors.primaryContainer}>
-                  Position {selectedPosition}
-                </Text>
-                {draftSlots.has(selectedPosition) && (
-                  <TouchableOpacity
-                    onPress={() => handleClearSlot(selectedPosition)}
-                    style={styles.clearSlotBtn}
-                  >
-                    <Text style={styles.clearSlotText}>Clear</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              <View style={styles.playerPickerList}>
-                {captainTeam?.members?.map((member) => {
-                  const isAlreadyAssigned = Array.from(draftSlots.values()).includes(member.userId);
-                  const isAssignedHere = draftSlots.get(selectedPosition) === member.userId;
-
-                  return (
-                    <TouchableOpacity
-                      key={member.userId}
-                      style={[
-                        styles.playerPickerItem,
-                        isAssignedHere && styles.playerPickerItemActive,
-                      ]}
-                      onPress={() => handleAssignPlayer(member.userId)}
-                      activeOpacity={0.7}
-                    >
-                      <Avatar name={member.displayName} size={32} />
-                      <View style={{ flex: 1 }}>
-                        <Text variant="labelSm" color={colors.onSurface}>
-                          {member.displayName}
-                        </Text>
-                        <Text variant="caption" color={colors.onSurfaceVariant}>
-                          {member.primaryPosition ?? "Any position"}
-                        </Text>
-                      </View>
-                      {isAssignedHere ? (
-                        <Icon name="check" size={18} color={colors.primaryContainer} />
-                      ) : isAlreadyAssigned ? (
-                        <Text variant="caption" color={colors.onSurfaceVariant}>
-                          Assigned
-                        </Text>
-                      ) : null}
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </Card>
-          )}
-
-          {/* Submit CTA */}
           <Button
-            label={
-              submitLineupMutation.isPending
-                ? "Saving lineup…"
-                : isLineupReady
-                  ? "Save lineup"
-                  : `Choose all ${formationConfig.playerCount} positions`
-            }
-            size="lg"
-            glow={isLineupReady}
+            className="h-auto min-h-12 w-full"
             disabled={!isLineupReady || submitLineupMutation.isPending}
             onPress={() => submitLineupMutation.mutate()}
-            style={{ marginTop: spacing.md }}
-          />
+          >
+            <Text>
+              {submitLineupMutation.isPending
+                ? "Saving…"
+                : isLineupReady
+                  ? "Save lineup"
+                  : `Choose all ${formationConfig.playerCount} positions`}
+            </Text>
+          </Button>
         </ScrollView>
       </View>
     </Modal>
   );
 }
-
-const styles = StyleSheet.create({
-  modalScreen: {
-    flex: 1,
-    backgroundColor: colors.bgBase,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    padding: spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.borderSubtle,
-  },
-  modalCloseBtn: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: colors.surfaceContainerHigh,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalScrollContent: {
-    padding: spacing.md,
-    gap: spacing.md,
-    paddingBottom: 40,
-  },
-  modalError: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: "rgba(255, 84, 73, 0.12)",
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: radii.sm,
-    padding: spacing.sm,
-  },
-  instructionBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.surfaceContainerHigh,
-    padding: spacing.sm,
-    borderRadius: radii.sm,
-  },
-  modalPitchWrap: {
-    backgroundColor: colors.surfaceContainerHigh,
-    borderRadius: radii.md,
-    padding: spacing.sm,
-  },
-  pickerCard: {
-    padding: spacing.sm,
-  },
-  pickerHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: spacing.xs,
-  },
-  clearSlotBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    backgroundColor: colors.surfaceContainerHighest,
-    borderRadius: radii.sm,
-  },
-  clearSlotText: {
-    fontFamily: fontFamily.headline,
-    fontSize: 10,
-    color: colors.danger,
-  },
-  playerPickerList: {
-    gap: 6,
-    marginTop: 6,
-  },
-  playerPickerItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    backgroundColor: colors.surfaceContainerHigh,
-    padding: 8,
-    borderRadius: radii.sm,
-  },
-  playerPickerItemActive: {
-    borderWidth: 1,
-    borderColor: colors.primaryContainer,
-  },
-});

@@ -40,6 +40,8 @@ export const queryKeys = {
       : (["teamRatingHistory", teamId, params] as const),
   teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
   team: (id: string) => ["team", id] as const,
+  /** A Team's default lineup for each format. */
+  teamLineups: (teamId: string) => ["teamLineups", teamId] as const,
   /** Every window's opponents, after something changes who can be challenged. */
   allRecommendations: ["recommendations"] as const,
   myBookings: ["my-bookings"] as const,
