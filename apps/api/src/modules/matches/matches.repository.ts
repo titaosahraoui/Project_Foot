@@ -75,6 +75,9 @@ export const matchDetailInclude = {
     },
   },
   participants: true,
+  consensusWindow: {
+    select: { status: true, closesAt: true },
+  },
 } satisfies Prisma.MatchInclude;
 
 export type MatchWithDetail = Prisma.MatchGetPayload<{

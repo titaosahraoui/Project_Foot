@@ -101,6 +101,8 @@ export const matchViewerActionsSchema = z.object({
   lineupDeadline: z.string().datetime({ offset: true }).nullable().optional(),
   canCancel: z.boolean().default(false),
   canSubmitResult: z.boolean().default(false),
+  /** When the score closes: the consensus window's end, otherwise the scheduled end plus the submission window. Null once the match can't take a score. */
+  resultDeadline: z.string().datetime({ offset: true }).nullable().optional(),
   canDispute: z.boolean().default(false),
   role: z.string().default("NONE"),
   allowedActions: z.array(z.string()).default([]),

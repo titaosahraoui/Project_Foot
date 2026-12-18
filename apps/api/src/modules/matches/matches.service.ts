@@ -180,7 +180,20 @@ export function toMatchDetail(
   const lineupDeadline = startAtDate.toISOString();
 
   const canCancel = isScheduled && beforeEnd && (isHomeCaptain || isAwayCaptain || isPitchOwner || isAdmin);
-  const canSubmitResult = !beforeStart && (isCaptain || isAdmin);
+  // The score follows the submit rule: open from the scheduled end until the
+  // consensus window closes, or the submission window ends when there is none.
+  const window = m.consensusWindow;
+  const takesScore =
+    isScheduled ||
+    m.status === "AWAITING_RESULTS" ||
+    (m.status === "CONSENSUS_PENDING" && window?.status === "OPEN");
+  const resultDeadlineDate = !takesScore
+    ? null
+    : (window?.status === "OPEN" ? window.closesAt : null) ??
+      new Date(endAtDate.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000);
+  const windowStillOpen =
+    m.status !== "CONSENSUS_PENDING" || (!!window && now.getTime() < window.closesAt.getTime());
+  const canSubmitResult = !beforeEnd && takesScore && windowStillOpen && isCaptain;
   const canDispute = !beforeStart && (isCaptain || isAdmin);
 
   const allowedActions: string[] = [];
@@ -208,6 +221,7 @@ export function toMatchDetail(
       lineupDeadline,
       canCancel,
       canSubmitResult,
+      resultDeadline: resultDeadlineDate ? resultDeadlineDate.toISOString() : null,
       canDispute,
       role: userRoleInMatch,
       allowedActions,
