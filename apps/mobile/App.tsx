@@ -17,7 +17,6 @@ import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
 import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
-import { Text } from "@/components/ui/text";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
 import { queryKeys } from "./src/lib/query-keys";
@@ -267,34 +266,20 @@ function MainTabs() {
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        // "auto" lets the bar grow with its labels instead of the navigator's fixed 49 pt;
-        // the navigator still adds the safe area below.
+        // The navigator sizes the bar like the system tab bar: 49 pt plus the home indicator's safe
+        // area. Its labels are 10 pt, in Inter Medium from the navigation theme, and "Notifications"
+        // fits a fifth of a 360 pt screen at that size. Like the system tab bar, labels don't grow
+        // with text size; at the largest sizes, a long press shows the label in the large content
+        // viewer. Never shrink-to-fit: on a 3x iPhone it can drop text to 4 pt
+        // (react/react-native#52642), and Expo web doesn't show it.
         tabBarStyle: {
-          height: "auto",
-          paddingTop: 6,
           backgroundColor: colors.bgBase,
           borderTopColor: colors.borderSubtle,
           borderTopWidth: 1,
         },
-        tabBarItemStyle: { paddingBottom: 6 },
+        tabBarAllowFontScaling: false,
         tabBarActiveTintColor: colors.brand,
         tabBarInactiveTintColor: colors.textMuted,
-        // Labels never clip: one line, shrinking to fit, and they stop growing at 1.3x text size.
-        // The negative margin reaches into the tab button's own padding, so "Notifications"
-        // fits whole on a 390 pt screen.
-        tabBarLabel: ({ color, children }) => (
-          <View className="-mx-1 items-center self-stretch">
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              maxFontSizeMultiplier={1.3}
-              className="font-sans-medium text-xs"
-              style={{ color }}
-            >
-              {children}
-            </Text>
-          </View>
-        ),
         tabBarIcon: ({ color, size }) => (
           <Icon as={tabIcon[route.name]} aria-hidden color={color} size={size} />
         ),
