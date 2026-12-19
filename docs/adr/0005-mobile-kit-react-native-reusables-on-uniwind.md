@@ -1,6 +1,6 @@
 # The mobile kit is React Native Reusables on Uniwind
 
-> **Status:** accepted for Spec 15 (#179), slice 15.1. The phone results below are pending the owner's check.
+> **Status:** accepted for Spec 15 (#179), slice 15.1. Amended on 19 December 2026 in #209, for Spec 16: the kit keeps the form and system parts, and the app draws the Stadium surfaces itself (see [Amendment for Spec 16](#amendment-for-spec-16)). iOS: pass. Android and TalkBack: not yet checked.
 
 shadcn/ui is web only, so the Player app (`apps/mobile`) can't use the components the dashboard uses. The mobile revamp needs one component kit with the same copy-the-source model: components that live in the repo, are themed from tokens, and carry accessible roles and names.
 
@@ -34,3 +34,33 @@ A throwaway spike (Task 1, branch `spike/mobile-15-1-kit`) built six components 
 - Some generated components have web defects that Uniwind or @rn-primitives cause (the Input placeholder colour, the Select placeholder, toggle roles). Features fix them at the call site, not in the generated files.
 - `src/kit-env.d.ts` declares the types the kit needs and no committed file declares, so `tsc` passes in a clean checkout.
 - `components/legacy/` holds today's primitives until the screens move to the kit.
+
+## Amendment for Spec 16
+
+> Decided on 19 December 2026 in #209, after four prototypes ran in Expo Go on the owner's iPhone (#201, #204, #205, #207).
+
+The owner chose the **Stadium** direction (#201): glass bars, scoreboards, cards with depth, crests and player cards, with springs, bounces and haptics. The prototypes took only `Icon`, `Input` and `Textarea` from the kit and drew everything else themselves, with `react-native-reanimated`, `react-native-svg`, `expo-glass-effect`, `expo-linear-gradient` and `expo-haptics`. The kit's variants carry no motion or haptics, and restyling every one of them at each call site would hide the design. So the kit stays for the parts it does well, and the app owns the rest.
+
+### The split
+
+- **The kit (`src/components/ui/`, RNR on Uniwind, unchanged rules):** form and system parts. These are `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog` and `Skeleton`. They are still added with `ui:add`, still get `ui:fonts`, and are never edited by hand.
+- **The Stadium (`src/components/stadium/`, with an `index.ts` barrel):** the surfaces the app draws itself. These are the tab bar (ADR 0006), the top bar, the backdrop, scoreboards, cards and tiles, crests, player cards, sheet layouts and motion helpers. They also include **every button**: lime, outline, the grey "what's missing" state and plain. They use the same tokens from `global.css` as the kit, never ad-hoc colours. Feature components in `src/components/<feature>/` compose both.
+- **Leaving the screens:** the kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` drop out as each Spec 16 slice restyles its screens. There is one button family, not two.
+
+### Sheets and portals
+
+- A sheet is a native form sheet: a React Navigation screen with `presentation: "formSheet"`, or a page-sheet `Modal`. It is never the kit's Dialog.
+- On a phone, a portal inside a form sheet renders behind it. Any kit part that portals inside a sheet, such as a `Select`, passes a named `portalHost` that has a `<PortalHost name=… />` inside the sheet. Otherwise the sheet uses tiles instead, as Profile's Position and Skill level do (#207).
+
+### Call-site fixes
+
+- `AvatarFallback` is grey (`bg-muted`). Where a fallback takes a crest or Player colour, the call site sets it with `className`. This is the same rule as the web defects above, and the generated file is not touched.
+
+### Phone results
+
+- **iOS (iPhone 15 Pro, Expo Go): pass.** Inter weights, Barlow Condensed, the forced dark theme, safe areas and the kit parts the prototypes used all render correctly (#199 and the four prototypes).
+- **Android and TalkBack: not yet checked.** No Android phone or emulator is in reach (an emulator is ruled out for this effort). Spec 16 doesn't wait for it. The first time the app runs on an Android phone, check the items above again. If the kit's parts fail there, Approach B covers them as well.
+
+### What changed in Considered Options
+
+Approach B, the app's own components, is now partly the chosen path: it covers the Stadium surfaces, while the kit keeps the form and system parts.
