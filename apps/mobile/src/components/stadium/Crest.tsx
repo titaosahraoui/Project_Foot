@@ -1,4 +1,4 @@
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Path, Stop } from "react-native-svg";
@@ -26,7 +26,7 @@ export function Crest({ teamId, name, size = 40 }: { teamId: string; name: strin
         <Path
           d="M20 1.5 L37 7 V21 C37 32 29.5 39.5 20 43.5 C10.5 39.5 3 32 3 21 V7 Z"
           fill={`url(#${gid})`}
-          stroke="rgba(255,255,255,0.22)"
+          stroke={stadium.crestStroke}
           strokeWidth={1.2}
         />
       </Svg>

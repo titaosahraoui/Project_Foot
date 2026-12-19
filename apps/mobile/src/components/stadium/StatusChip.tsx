@@ -1,5 +1,5 @@
 import { Icon } from "@/components/ui/icon";
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { FONT } from "../../theme/font-names";
@@ -7,11 +7,11 @@ import { FONT } from "../../theme/font-names";
 export type ChipTone = "neutral" | "good" | "warn" | "bad" | "info";
 
 const TONES: Record<ChipTone, { fg: string; bg: string }> = {
-  neutral: { fg: colors.textSecondary, bg: "rgba(255,255,255,0.08)" },
+  neutral: { fg: colors.textSecondary, bg: stadium.fillChip },
   good: { fg: colors.win, bg: colors.winBg },
   warn: { fg: colors.draw, bg: colors.drawBg },
   bad: { fg: colors.loss, bg: colors.lossBg },
-  info: { fg: colors.info, bg: "rgba(52,183,255,0.14)" },
+  info: { fg: colors.info, bg: stadium.infoBg },
 };
 
 /** A status as a word plus an icon, so colour is never the only cue. It reads as one item. */

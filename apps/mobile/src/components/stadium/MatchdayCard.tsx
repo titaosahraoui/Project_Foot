@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { FONT } from "../../theme/font-names";
 import { Crest } from "./Crest";
 import { PressBounce } from "./motion";
+import { raisedSurface } from "./raised";
 
 export interface TeamRef {
   id: string;
@@ -46,18 +47,7 @@ export function MatchdayCard({
       {status ? <View style={{ alignItems: "center" }}>{status}</View> : null}
     </>
   );
-  const style = {
-    borderRadius: 20,
-    padding: 16,
-    gap: 12,
-    backgroundColor: colors.surfacePanel,
-    borderWidth: 1,
-    borderColor: colors.borderDefault,
-    shadowColor: "#000",
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 10 },
-  } as const;
+  const style = [raisedSurface, { padding: 16, gap: 12 }];
   const label = `${home.name} versus ${away.name}, ${when}${where ? `, ${where}` : ""}`;
   if (!onPress) {
     return (

@@ -129,7 +129,7 @@ export function LoginScreen({ navigation }: Props) {
       <ApiProblem title={apiProblem ? (apiProblem.wrongApp ? WRONG_APP_TITLE : "Couldn't sign you in") : undefined} message={apiProblem?.message} />
       {!apiProblem ? <Notice message={notice || null} /> : null}
 
-      <Button variant="lime" label="Sign in" busy={submitting} onPress={onSubmit} />
+      <Button variant="lime" haptic="none" label="Sign in" busy={submitting} onPress={onSubmit} />
     </FloodlitPage>
   );
 }

@@ -7,16 +7,11 @@ import Animated, {
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
-import { countUpFrom, countUpValue, entranceDelayMs, pressScale, shouldAnimate, springTarget } from "../../lib/motion-rules";
-
-/** True when the phone's Reduce Motion setting is on. */
-export function useReduceMotion(): boolean {
-  return useReducedMotion();
-}
+import { countUpFrom, countUpValue, entranceDelayMs, pressScale, springTarget } from "../../lib/motion-rules";
 
 /** Moves a shared value to `value`: a spring normally, a jump with Reduce Motion. */
 export function useSpringValue(value: number, config = { damping: 16, stiffness: 180, mass: 0.8 }) {
-  const reduce = useReduceMotion();
+  const reduce = useReducedMotion();
   const shared = useSharedValue(value);
   React.useEffect(() => {
     const target = springTarget(value, reduce);
@@ -37,12 +32,12 @@ export function PressBounce({
   onPressOut,
   ...rest
 }: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; scaleTo?: number }) {
-  const reduce = useReduceMotion();
+  const reduce = useReducedMotion();
   const scale = useSharedValue(1);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const move = (pressed: boolean) => {
     const to = pressScale({ pressed, reduceMotion: reduce, scaleTo });
-    scale.value = shouldAnimate(reduce) ? withSpring(to, { damping: 14, stiffness: 360 }) : to;
+    scale.value = reduce ? to : withSpring(to, { damping: 14, stiffness: 360 });
   };
   return (
     <AnimatedPressable
@@ -67,7 +62,7 @@ export function useCountUp(
   to: number | null,
   { from, durationMs = 900 }: { from?: number; durationMs?: number } = {},
 ): number | null {
-  const reduce = useReduceMotion();
+  const reduce = useReducedMotion();
   const [value, setValue] = React.useState<number | null>(to);
   React.useEffect(() => {
     if (to === null) {
@@ -75,7 +70,7 @@ export function useCountUp(
       return;
     }
     const start = from ?? countUpFrom(to);
-    if (!shouldAnimate(reduce) || start === to) {
+    if (reduce || start === to) {
       setValue(to);
       return;
     }
@@ -83,7 +78,7 @@ export function useCountUp(
     const t0 = Date.now();
     const step = () => {
       const elapsedMs = Date.now() - t0;
-      setValue(countUpValue({ from: start, to, elapsedMs, durationMs, reduceMotion: false }));
+      setValue(countUpValue({ from: start, to, elapsedMs, durationMs, reduceMotion: reduce }));
       if (elapsedMs < durationMs) frame = requestAnimationFrame(step);
     };
     frame = requestAnimationFrame(step);
@@ -102,10 +97,10 @@ export function Entrance({
   style?: StyleProp<ViewStyle>;
   children: React.ReactNode;
 }) {
-  const reduce = useReduceMotion();
+  const reduce = useReducedMotion();
   return (
     <Animated.View
-      entering={shouldAnimate(reduce) ? FadeInDown.duration(320).delay(entranceDelayMs(index, reduce)) : undefined}
+      entering={reduce ? undefined : FadeInDown.duration(320).delay(entranceDelayMs(index, reduce))}
       style={style}
     >
       {children}

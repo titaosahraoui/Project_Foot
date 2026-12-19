@@ -16,13 +16,13 @@ export function ApiProblem({ title, message }: { title?: string; message?: strin
       {message ? (
         <View
           accessible
-          accessibilityLabel={`${title}. ${message}`}
+          accessibilityLabel={title ? `${title}. ${message}` : message}
           className="flex-row gap-3 rounded-xl border p-3.5"
           style={{ borderColor: colors.loss, backgroundColor: colors.lossBg }}
         >
           <Icon as={CircleAlert} aria-hidden color={colors.loss} size={20} />
           <View className="flex-1 gap-0.5">
-            <Text className="font-sans-semibold text-foreground text-base">{title}</Text>
+            {title ? <Text className="font-sans-semibold text-foreground text-base">{title}</Text> : null}
             <Text className="text-muted-foreground text-sm">{message}</Text>
           </View>
         </View>

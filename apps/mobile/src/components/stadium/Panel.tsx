@@ -2,6 +2,7 @@ import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { FONT } from "../../theme/font-names";
+import { raisedSurface } from "./raised";
 
 /** A raised card: the surface under a form or a group of rows. With a title, it is a header for screen readers. */
 export function Panel({
@@ -15,21 +16,7 @@ export function Panel({
 }) {
   return (
     <View
-      style={[
-        {
-          borderRadius: 20,
-          padding: 18,
-          gap: 14,
-          backgroundColor: colors.surfacePanel,
-          borderWidth: 1,
-          borderColor: colors.borderDefault,
-          shadowColor: "#000",
-          shadowOpacity: 0.5,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 10 },
-        },
-        style,
-      ]}
+      style={[raisedSurface, { padding: 18, gap: 14 }, style]}
     >
       {title ? (
         <Text

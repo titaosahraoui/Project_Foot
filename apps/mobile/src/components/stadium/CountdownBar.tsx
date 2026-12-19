@@ -1,4 +1,4 @@
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -17,7 +17,7 @@ export function CountdownBar({ remainingMs, totalMs, label }: { remainingMs: num
   const tint = urgent ? colors.warning : colors.textSecondary;
   return (
     <View accessible accessibilityLabel={label} style={{ gap: 6 }}>
-      <View aria-hidden style={{ height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: "rgba(255,255,255,0.1)" }}>
+      <View aria-hidden style={{ height: 6, borderRadius: 3, overflow: "hidden", backgroundColor: stadium.fillTrack }}>
         <Animated.View style={[{ height: 6, borderRadius: 3, backgroundColor: urgent ? colors.warning : colors.textSecondary }, style]} />
       </View>
       <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: tint }}>{label}</Text>

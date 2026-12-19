@@ -1,17 +1,16 @@
 import { Icon } from "@/components/ui/icon";
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import type { NativeStackHeaderProps } from "@react-navigation/native-stack";
 import { Bell, ChevronLeft } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
-import Animated, { ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { badgeText } from "../../lib/tab-badge";
 import { bellAccessibilityLabel } from "../../lib/tab-bar";
 import { FONT } from "../../theme/font-names";
 import { GlassSurface } from "./glass";
-import * as haptics from "./haptics";
-import { PressBounce, useReduceMotion } from "./motion";
+import { Badge } from "./Badge";
+import { PressBounce } from "./motion";
 
 /** A round 44 pt button for a top bar: glass-edged, with its icon hidden from screen readers. */
 function BarButton({
@@ -35,7 +34,7 @@ function BarButton({
         borderRadius: 22,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "rgba(255,255,255,0.06)",
+        backgroundColor: stadium.fillSoft,
         borderWidth: 1,
         borderColor: colors.borderDefault,
       }}
@@ -47,42 +46,10 @@ function BarButton({
 
 /** Home's one action: the bell. Its unread count is part of its accessible name, and it pops when the count changes. */
 export function BellButton({ unread, onPress }: { unread: number; onPress: () => void }) {
-  const reduce = useReduceMotion();
-  const count = badgeText(unread);
   return (
-    <BarButton
-      label={bellAccessibilityLabel(unread)}
-      onPress={() => {
-        haptics.tick();
-        onPress();
-      }}
-    >
+    <BarButton label={bellAccessibilityLabel(unread)} onPress={onPress}>
       <Icon as={Bell} aria-hidden color={colors.textPrimary} size={20} />
-      {count ? (
-        <Animated.View
-          key={count}
-          entering={reduce ? undefined : ZoomIn.springify().damping(9)}
-          aria-hidden
-          style={{
-            position: "absolute",
-            top: -3,
-            right: -3,
-            minWidth: 18,
-            height: 18,
-            borderRadius: 9,
-            paddingHorizontal: 4,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: colors.brand,
-            borderWidth: 2,
-            borderColor: colors.bgBase,
-          }}
-        >
-          <Text allowFontScaling={false} style={{ fontFamily: FONT.sansBold, fontSize: 10, color: colors.textOnLime }}>
-            {count}
-          </Text>
-        </Animated.View>
-      ) : null}
+      <Badge text={badgeText(unread)} top={-3} right={-3} />
     </BarButton>
   );
 }

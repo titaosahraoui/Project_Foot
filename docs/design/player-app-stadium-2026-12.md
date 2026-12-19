@@ -13,9 +13,9 @@ The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadi
 - Dark only. Inter and Barlow Condensed.
 - Lime for the one primary action on a screen, plus the active tab. Team crests are never lime.
 - A status is a word plus an icon, never colour alone.
-- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup and Sign in. Reduce Motion does not silence them; it turns off every spring, bounce, count-up, pulse and entrance animation.
+- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup and Sign in. With Reduce Motion on, haptics do nothing, and every spring, bounce, count-up, pulse and entrance animation is off.
 - Layouts leave room for French strings about 30% longer, and nothing clips one step above the default text size.
-- Tokens come from `global.css` (generated from `@footconnect/ui`), never ad-hoc colours.
+- Colours come from `@footconnect/ui` (`colors`, `stadium`, `crestPalette`) and `global.css`, never literals in a component.
 - Sheets are native form sheets, never the kit's Dialog. A kit part that portals inside a sheet needs a named `PortalHost` inside it. One sheet at a time.
 
 ## The kit split
@@ -42,7 +42,7 @@ Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm --filter 
 3. **Keyboard:** it never covers the field being typed in, and the screen still scrolls with it open.
 4. **Sheets:** they open as native form sheets and close by swiping down.
 5. **Haptics:** they fire where the design calls for them and nowhere else.
-6. **Reduce Motion:** springs, bounces, count-ups, pulses and entrance animations are off.
+6. **Reduce Motion:** springs, bounces, count-ups, pulses, entrance animations and haptics are off.
 7. **VoiceOver:** each new Stadium part (crests, chips, cards, countdowns) reads as one item that makes sense.
 8. **Larger Text, one step above the default:** nothing is clipped.
 

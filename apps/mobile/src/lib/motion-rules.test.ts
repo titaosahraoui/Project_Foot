@@ -4,14 +4,17 @@ import {
   countUpValue,
   entranceDelayMs,
   pressScale,
-  shouldAnimate,
+  runHaptic,
   springTarget,
 } from "./motion-rules";
 
 describe("Reduce Motion", () => {
-  it("turns every animation off", () => {
-    expect(shouldAnimate(true)).toBe(false);
-    expect(shouldAnimate(false)).toBe(true);
+  it("does nothing for a haptic", () => {
+    let fired = 0;
+    expect(runHaptic(true, () => (fired += 1))).toBe(false);
+    expect(fired).toBe(0);
+    expect(runHaptic(false, () => (fired += 1))).toBe(true);
+    expect(fired).toBe(1);
   });
 
   it("makes a press bounce stay at full size", () => {

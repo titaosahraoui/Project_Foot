@@ -3,6 +3,7 @@ import * as React from "react";
 import { Text, View } from "react-native";
 import { FONT } from "../../theme/font-names";
 import { useCountUp } from "./motion";
+import { raisedSurface } from "./raised";
 
 export interface ScoreCell {
   label: string;
@@ -35,18 +36,7 @@ function deltaWords(delta: number): string {
 export function Scoreboard({ cells }: { cells: readonly ScoreCell[] }) {
   return (
     <View
-      style={{
-        flexDirection: "row",
-        borderRadius: 20,
-        backgroundColor: colors.surfacePanel,
-        borderWidth: 1,
-        borderColor: colors.borderDefault,
-        paddingVertical: 14,
-        shadowColor: "#000",
-        shadowOpacity: 0.5,
-        shadowRadius: 16,
-        shadowOffset: { width: 0, height: 10 },
-      }}
+      style={[raisedSurface, { flexDirection: "row", paddingVertical: 14 }]}
     >
       {cells.map((cell, i) => (
         <View

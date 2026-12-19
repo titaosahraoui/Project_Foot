@@ -1,5 +1,5 @@
 import { Icon } from "@/components/ui/icon";
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { ActivityIndicator, Text, type StyleProp, type ViewStyle } from "react-native";
 import { FONT } from "../../theme/font-names";
@@ -33,7 +33,7 @@ const SURFACE: Record<ButtonVariant, ViewStyle> = {
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 4 },
   },
-  outline: { backgroundColor: "rgba(255,255,255,0.04)", borderWidth: 1, borderColor: colors.borderStrong },
+  outline: { backgroundColor: stadium.fillFaint, borderWidth: 1, borderColor: colors.borderStrong },
   missing: { backgroundColor: colors.surfaceContainerHigh, borderWidth: 1, borderColor: colors.borderDefault },
   plain: { backgroundColor: "transparent", minHeight: 44, paddingHorizontal: 10 },
 };

@@ -1,11 +1,12 @@
 export { Backdrop } from "./Backdrop";
+export { Badge } from "./Badge";
 export { Button, type ButtonVariant } from "./Button";
 export { Crest } from "./Crest";
 export { CountdownBar } from "./CountdownBar";
 export { glassAvailable, GlassSurface } from "./glass";
 export * as haptics from "./haptics";
 export { MatchdayCard, type TeamRef } from "./MatchdayCard";
-export { Entrance, PressBounce, useCountUp, useReduceMotion, useSpringValue } from "./motion";
+export { Entrance, PressBounce, useCountUp, useSpringValue } from "./motion";
 export { Panel } from "./Panel";
 export { Scoreboard, type ScoreCell } from "./Scoreboard";
 export { StatusChip, type ChipTone } from "./StatusChip";

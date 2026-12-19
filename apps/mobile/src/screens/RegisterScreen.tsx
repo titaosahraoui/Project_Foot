@@ -157,7 +157,7 @@ export function RegisterScreen({ navigation }: Props) {
 
       <ApiProblem title={apiError ? "Couldn't create your account" : undefined} message={apiError ?? undefined} />
 
-      <Button variant="lime" label="Create account" busy={submitting} onPress={onSubmit} />
+      <Button variant="lime" haptic="none" label="Create account" busy={submitting} onPress={onSubmit} />
     </FloodlitPage>
   );
 }

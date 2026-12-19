@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bellAccessibilityLabel, floatingBarInset, TABS } from "./tab-bar";
+import { bellAccessibilityLabel, floatingBarBottom, floatingBarInset, HOME_INDICATOR_OFFSET, tabFor, TABS } from "./tab-bar";
 
 describe("TABS", () => {
   it("has four tabs, in order, with Notifications behind a bell instead of a tab", () => {
@@ -22,5 +22,23 @@ describe("bellAccessibilityLabel", () => {
     expect(bellAccessibilityLabel(1)).toBe("Notifications, 1 unread");
     expect(bellAccessibilityLabel(7)).toBe("Notifications, 7 unread");
     expect(bellAccessibilityLabel(120)).toBe("Notifications, 99+ unread");
+  });
+});
+
+describe("tabFor", () => {
+  it("finds a tab by its route name, whatever the order", () => {
+    expect(tabFor("Team")?.label).toBe("Team");
+    expect(tabFor("Profile")?.icon).toBe("circle-user");
+    expect(tabFor("Notifications")).toBeUndefined();
+  });
+});
+
+describe("floatingBarBottom", () => {
+  it("sits the capsule HOME_INDICATOR_OFFSET below the safe area, with a gap on a phone without one", () => {
+    expect(floatingBarBottom(34)).toBe(34 - HOME_INDICATOR_OFFSET + 12);
+    expect(floatingBarBottom(0)).toBe(12);
+  });
+  it("is what the inset adds to the bar's height", () => {
+    expect(floatingBarInset(34)).toBe(64 + floatingBarBottom(34));
   });
 });

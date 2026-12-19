@@ -12,7 +12,7 @@ import {
   type NavigationProp,
   type Theme as NavTheme,
 } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
@@ -24,6 +24,7 @@ import { fontMap } from "./src/theme/fonts";
 import { BellButton, Backdrop, stadiumHeader, TabBar } from "@/components/stadium";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
+import { SHARED_PAGES, type SharedPage } from "./src/lib/shared-pages";
 import { floatingBarInset } from "./src/lib/tab-bar";
 import { queryKeys } from "./src/lib/query-keys";
 import { presentActions } from "./src/lib/home-actions";
@@ -129,28 +130,37 @@ function ScreenLayout({
   );
 }
 
+/** A shared page's screen and options. The record's type makes the compiler list every page in SHARED_PAGES. */
+const SHARED_SCREENS: Record<
+  SharedPage,
+  { component: React.ComponentType<any>; options: NativeStackNavigationOptions }
+> = {
+  UpcomingMatches: { component: UpcomingMatchesScreen, options: { title: "Matches" } },
+  MatchDetail: { component: MatchDetailScreen, options: { title: "Match" } },
+  SubmitScore: { component: SubmitScoreScreen, options: { title: "Submit the score", ...sheetOptions } },
+  DisputeScore: { component: DisputeScoreScreen, options: { title: "Dispute the score", ...sheetOptions } },
+  ChallengeDetail: { component: ChallengeDetailScreen, options: { title: "Challenge" } },
+  TeamDetail: { component: TeamDetailScreen, options: { title: "Team" } },
+  Leaderboard: { component: LeaderboardScreen, options: { title: "Leaderboard" } },
+  ChoosePitch: { component: ChoosePitchScreen, options: { title: "Book a Pitch" } },
+  ChooseGameOption: { component: ChooseGameOptionScreen, options: { title: "Book a Pitch" } },
+  ChooseSlot: { component: ChooseSlotScreen, options: { title: "Book a Pitch" } },
+  BookingReview: { component: BookingReviewScreen, options: { title: "Book a Pitch", ...sheetOptions } },
+  OutcomeReview: { component: OutcomeReviewScreen, options: { title: "Booking outcome" } },
+};
+
 /**
  * The pages every tab's stack holds (SHARED_PAGES): a page opens in the tab you're in, Back
- * returns to where you were, and the tab bar stays. Returns an array so each tab's navigator gets
- * its own screens; the navigator needs them as direct children.
+ * returns to where you were, and the tab bar stays. Built from SHARED_PAGES, so the list and the
+ * stacks can't drift apart. Returns an array because a navigator needs its screens as direct
+ * children; the param list of each tab's stack extends `SharedPagesParamList`.
  */
 function sharedPages(navigator: { Screen: unknown }) {
-  // Each tab's stack has its own param list, so the shared screens are registered untyped.
+  // Each stack has its own param list, so the shared screens are registered through this loose type.
   const Stack = navigator as { Screen: React.ComponentType<Record<string, unknown>> };
-  return [
-    <Stack.Screen key="UpcomingMatches" name="UpcomingMatches" component={UpcomingMatchesScreen} options={{ title: "Matches" }} />,
-    <Stack.Screen key="MatchDetail" name="MatchDetail" component={MatchDetailScreen} options={{ title: "Match" }} />,
-    <Stack.Screen key="SubmitScore" name="SubmitScore" component={SubmitScoreScreen} options={{ title: "Submit the score", ...sheetOptions }} />,
-    <Stack.Screen key="DisputeScore" name="DisputeScore" component={DisputeScoreScreen} options={{ title: "Dispute the score", ...sheetOptions }} />,
-    <Stack.Screen key="ChallengeDetail" name="ChallengeDetail" component={ChallengeDetailScreen} options={{ title: "Challenge" }} />,
-    <Stack.Screen key="TeamDetail" name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />,
-    <Stack.Screen key="Leaderboard" name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />,
-    <Stack.Screen key="ChoosePitch" name="ChoosePitch" component={ChoosePitchScreen} options={{ title: "Book a Pitch" }} />,
-    <Stack.Screen key="ChooseGameOption" name="ChooseGameOption" component={ChooseGameOptionScreen} options={{ title: "Book a Pitch" }} />,
-    <Stack.Screen key="ChooseSlot" name="ChooseSlot" component={ChooseSlotScreen} options={{ title: "Book a Pitch" }} />,
-    <Stack.Screen key="BookingReview" name="BookingReview" component={BookingReviewScreen} options={{ title: "Book a Pitch", ...sheetOptions }} />,
-    <Stack.Screen key="OutcomeReview" name="OutcomeReview" component={OutcomeReviewScreen} options={{ title: "Booking outcome" }} />,
-  ];
+  return SHARED_PAGES.map((name) => (
+    <Stack.Screen key={name} name={name} component={SHARED_SCREENS[name].component} options={SHARED_SCREENS[name].options} />
+  ));
 }
 
 /** Home's bell: Notifications leaves the tab bar and opens in Home's stack, with the unread count in its name. */

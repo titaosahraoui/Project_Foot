@@ -1,20 +1,13 @@
+import { crestPalette } from "@footconnect/ui";
+
 /**
  * A Team's crest: initials on a shield coloured from the Team's id. The API sends no Team colours
  * or logos yet, so the colour is worked out here. A later logo replaces the initials inside the
  * same shape.
  */
 
-/** Top and bottom of each crest's gradient. None is lime: lime is kept for the one primary action. */
-export const CREST_COLORS = [
-  ["#2b5f8a", "#173550"],
-  ["#8a2b3c", "#4d1622"],
-  ["#5e3f8f", "#33214f"],
-  ["#2b7a6a", "#16443b"],
-  ["#946022", "#4f3311"],
-  ["#3f4f63", "#222c38"],
-  ["#7a2b74", "#431640"],
-  ["#2c6b38", "#173c1f"],
-] as const;
+/** Top and bottom of each crest's gradient, from the design tokens. None is lime. */
+export const CREST_COLORS = crestPalette;
 
 function hash(text: string): number {
   let h = 0;

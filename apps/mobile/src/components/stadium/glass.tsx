@@ -1,4 +1,4 @@
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import { GlassView, isGlassEffectAPIAvailable, isLiquidGlassAvailable } from "expo-glass-effect";
 import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 
@@ -20,7 +20,7 @@ export function GlassSurface({ radius = 0, style }: { radius?: number; style?: S
         pointerEvents="none"
         glassEffectStyle="regular"
         colorScheme="dark"
-        tintColor="rgba(10,15,10,0.35)"
+        tintColor={stadium.glassTint}
         style={[StyleSheet.absoluteFill, { borderRadius: radius }, style]}
       />
     );
@@ -32,7 +32,7 @@ export function GlassSurface({ radius = 0, style }: { radius?: number; style?: S
         StyleSheet.absoluteFill,
         {
           borderRadius: radius,
-          backgroundColor: "rgba(22,28,23,0.92)",
+          backgroundColor: stadium.barSurface,
           borderWidth: StyleSheet.hairlineWidth,
           borderColor: colors.borderDefault,
         },

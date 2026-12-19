@@ -1,5 +1,5 @@
 import { ScreenState } from "@/components/screen";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/stadium";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import type { NotificationDto, PaginatedNotifications } from "@footconnect/shared";
@@ -156,13 +156,11 @@ export function NotificationsScreen() {
         {unreadCount > 0 ? (
           <View className="flex-row justify-end">
             <Button
-              variant="ghost"
-              className="h-auto min-h-11"
+              variant="plain"
+              label="Mark all as read"
               disabled={markAllRead.isPending}
               onPress={() => markAllRead.mutate()}
-            >
-              <Text>Mark all as read</Text>
-            </Button>
+            />
           </View>
         ) : null}
         {body}

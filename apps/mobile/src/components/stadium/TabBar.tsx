@@ -1,17 +1,18 @@
 import { Icon } from "@/components/ui/icon";
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
 import * as React from "react";
 import { Pressable, Text, View, type LayoutChangeEvent } from "react-native";
-import Animated, { useAnimatedStyle, ZoomIn } from "react-native-reanimated";
-import { FLOATING_BAR_GAP, FLOATING_BAR_HEIGHT, TABS } from "../../lib/tab-bar";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { FLOATING_BAR_HEIGHT, floatingBarBottom, tabFor, type TabIcon } from "../../lib/tab-bar";
 import { FONT } from "../../theme/font-names";
+import { Badge } from "./Badge";
 import { GlassSurface } from "./glass";
 import * as haptics from "./haptics";
-import { useReduceMotion, useSpringValue } from "./motion";
+import { useSpringValue } from "./motion";
 
-const ICONS: Record<(typeof TABS)[number]["icon"], LucideIcon> = {
+const ICONS: Record<TabIcon, LucideIcon> = {
   house: House,
   trophy: Trophy,
   users: Users,
@@ -19,39 +20,6 @@ const ICONS: Record<(typeof TABS)[number]["icon"], LucideIcon> = {
 };
 
 const PADDING = 6;
-
-function Badge({ text, onLime }: { text?: string | number; onLime: boolean }) {
-  const reduce = useReduceMotion();
-  if (text === undefined || text === null) return null;
-  return (
-    <Animated.View
-      key={String(text)}
-      entering={reduce ? undefined : ZoomIn.springify().damping(9)}
-      aria-hidden
-      style={{
-        position: "absolute",
-        top: -5,
-        right: -11,
-        minWidth: 18,
-        height: 18,
-        borderRadius: 9,
-        paddingHorizontal: 4,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: onLime ? colors.bgBase : colors.brand,
-        borderWidth: 2,
-        borderColor: onLime ? colors.brand : colors.bgBase,
-      }}
-    >
-      <Text
-        allowFontScaling={false}
-        style={{ fontFamily: FONT.sansBold, fontSize: 10, color: onLime ? colors.brand : colors.textOnLime }}
-      >
-        {text}
-      </Text>
-    </Animated.View>
-  );
-}
 
 /**
  * The floating glass capsule (ADR 0006). A lime pill springs across to the selected tab, badges
@@ -86,7 +54,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
         position: "absolute",
         left: 16,
         right: 16,
-        bottom: Math.max(insets.bottom - 10, 0) + FLOATING_BAR_GAP,
+        bottom: floatingBarBottom(insets.bottom),
         height: FLOATING_BAR_HEIGHT,
       }}
     >
@@ -94,7 +62,7 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
         style={{
           flex: 1,
           borderRadius: 32,
-          shadowColor: "#000",
+          shadowColor: stadium.shadow,
           shadowOpacity: 0.5,
           shadowRadius: 18,
           shadowOffset: { width: 0, height: 8 },
@@ -123,7 +91,8 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
             />
           ) : null}
           {state.routes.map((route, index) => {
-            const tab = TABS[index]!;
+            const tab = tabFor(route.name);
+            if (!tab) return null;
             const options = descriptors[route.key]!.options;
             const focused = state.index === index;
             const tint = focused ? colors.textOnLime : colors.textSecondary;
@@ -135,6 +104,10 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
                 accessibilityLabel={options.tabBarAccessibilityLabel ?? tab.label}
                 onPress={() => press(index)}
                 onLongPress={() => navigation.emit({ type: "tabLongPress", target: route.key })}
+                // Larger Text can't grow the bar's labels without covering the page, so a long press
+                // shows the tab in the system's large content viewer.
+                accessibilityShowsLargeContentViewer
+                accessibilityLargeContentTitle={tab.label}
                 style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 2 }}
               >
                 <View>
@@ -143,7 +116,8 @@ export function TabBar({ state, descriptors, navigation, insets }: BottomTabBarP
                 </View>
                 <Text
                   aria-hidden
-                  allowFontScaling={false}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
                   style={{ fontFamily: focused ? FONT.sansBold : FONT.sansMedium, fontSize: 10.5, color: tint }}
                 >
                   {tab.label}

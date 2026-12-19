@@ -1,4 +1,4 @@
-import { colors } from "@footconnect/ui";
+import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
@@ -16,16 +16,16 @@ export function Backdrop() {
       <Svg width="100%" height="100%">
         <Defs>
           <RadialGradient id={`${id}-l`} cx="12%" cy="-4%" rx="70%" ry="38%">
-            <Stop offset="0" stopColor="#d9ffd0" stopOpacity="0.16" />
-            <Stop offset="0.45" stopColor="#9fd18a" stopOpacity="0.05" />
+            <Stop offset="0" stopColor={stadium.floodlightLeft} stopOpacity="0.16" />
+            <Stop offset="0.45" stopColor={stadium.floodlightLeftSoft} stopOpacity="0.05" />
             <Stop offset="1" stopColor={colors.bgBase} stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id={`${id}-r`} cx="92%" cy="-6%" rx="60%" ry="32%">
-            <Stop offset="0" stopColor="#e8fff0" stopOpacity="0.12" />
+            <Stop offset="0" stopColor={stadium.floodlightRight} stopOpacity="0.12" />
             <Stop offset="1" stopColor={colors.bgBase} stopOpacity="0" />
           </RadialGradient>
           <RadialGradient id={`${id}-t`} cx="50%" cy="110%" rx="90%" ry="40%">
-            <Stop offset="0" stopColor="#1f3a12" stopOpacity="0.35" />
+            <Stop offset="0" stopColor={stadium.turf} stopOpacity="0.35" />
             <Stop offset="1" stopColor={colors.bgBase} stopOpacity="0" />
           </RadialGradient>
         </Defs>

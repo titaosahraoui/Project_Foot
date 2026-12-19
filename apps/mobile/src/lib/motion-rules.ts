@@ -1,13 +1,8 @@
 /**
- * The rules behind Stadium's motion. Every spring, bounce, count-up, pulse and entrance animation
+ * The rules behind Stadium's motion and haptics. Every spring, bounce, count-up, pulse and entrance animation
  * goes through one of these, so Reduce Motion turns them all off in one place. The components in
  * `components/stadium/motion.tsx` read the system setting and pass it in.
  */
-
-/** Whether anything may move. */
-export function shouldAnimate(reduceMotion: boolean): boolean {
-  return !reduceMotion;
-}
 
 /** How big a pressed thing is: a small bounce down, or full size with Reduce Motion. */
 export function pressScale({
@@ -19,12 +14,12 @@ export function pressScale({
   reduceMotion: boolean;
   scaleTo: number;
 }): number {
-  return pressed && shouldAnimate(reduceMotion) ? scaleTo : 1;
+  return pressed && !reduceMotion ? scaleTo : 1;
 }
 
 /** Where a spring goes, and whether it springs there or jumps. */
 export function springTarget(value: number, reduceMotion: boolean): { value: number; animated: boolean } {
-  return { value, animated: shouldAnimate(reduceMotion) };
+  return { value, animated: !reduceMotion };
 }
 
 /** Where a number that counts up starts when its screen gives no start: a few percent below the end. */
@@ -47,7 +42,7 @@ export function countUpValue({
   durationMs: number;
   reduceMotion: boolean;
 }): number {
-  if (!shouldAnimate(reduceMotion) || durationMs <= 0 || elapsedMs >= durationMs) return to;
+  if (reduceMotion || durationMs <= 0 || elapsedMs >= durationMs) return to;
   const progress = Math.max(0, elapsedMs) / durationMs;
   const eased = 1 - Math.pow(1 - progress, 3);
   return Math.round(from + (to - from) * eased);
@@ -58,6 +53,13 @@ const ENTRANCE_MAX_MS = 360;
 
 /** How long item `index` of a list waits before it slides in. No wait with Reduce Motion. */
 export function entranceDelayMs(index: number, reduceMotion: boolean): number {
-  if (!shouldAnimate(reduceMotion)) return 0;
+  if (reduceMotion) return 0;
   return Math.min(Math.max(0, index) * ENTRANCE_STEP_MS, ENTRANCE_MAX_MS);
+}
+
+/** Runs a haptic unless Reduce Motion is on: with it on, haptics do nothing too. Returns whether it ran. */
+export function runHaptic(reduceMotion: boolean, fire: () => void): boolean {
+  if (reduceMotion) return false;
+  fire();
+  return true;
 }
