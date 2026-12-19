@@ -112,7 +112,8 @@ export function useHomeData() {
   const history = historyQuery.data?.items ?? [];
   const opponents = opponentsQuery.data?.items ?? [];
 
-  const toPlay = (screen: string, params?: object) => nav.navigate("Play", { screen, params, initial: false });
+  // PROTOTYPE (#205): pages open in the tab you're in, so Home's links push onto Home's own stack.
+  const toPlay = (screen: string, params?: object) => nav.navigate(screen, params);
   const go = {
     action: (action: HomeAction) => {
       const t = action.target;
@@ -150,7 +151,7 @@ export function useHomeData() {
         : toPlay("LookingForMatchEditor", { teamId: activeTeam?.id }),
     /** Another Team opens as the Team card sheet, in Home's stack. */
     teamCard: (opponent: OpponentRecommendation) =>
-      nav.navigate("TeamCardSheet", { recommendation: opponent, availability: openWindow }),
+      nav.navigate("TeamCard", { recommendation: opponent, availability: openWindow }),
     actionsSheet: () => nav.navigate("ActionsSheet"),
     notifications: () => nav.navigate("Notifications"),
     leaderboard: () => nav.navigate("Teams", { screen: "Leaderboard" }),

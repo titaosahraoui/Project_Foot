@@ -51,18 +51,19 @@ export type PlayStackParamList = {
   TeamDetail: { teamId: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
   Leaderboard: { area?: string } | undefined;
+  /** PROTOTYPE (#205): the Team card sheet, which sends the challenge. */
+  TeamCard: {
+    recommendation: import("@footconnect/shared").OpponentRecommendation;
+    availability?: TeamAvailability;
+  };
 };
 
 /** PROTOTYPE (Spec 16): Home gets a stack for the bell's Notifications and Home's sheets. */
 export type HomeStackParamList = {
   HomeMain: undefined;
   Notifications: undefined;
-  TeamCardSheet: {
-    recommendation: import("@footconnect/shared").OpponentRecommendation;
-    availability?: TeamAvailability;
-  };
   ActionsSheet: undefined;
-};
+} & Omit<PlayStackParamList, "PlayHome">; // PROTOTYPE (#205): the loop's pages open in Home's stack too.
 
 /** Spec 16 tabs: Home, Play, Team, Profile. The Team tab keeps its route name "Teams" in the prototype. */
 export type TabParamList = {

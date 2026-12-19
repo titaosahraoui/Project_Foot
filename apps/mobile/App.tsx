@@ -32,26 +32,29 @@ import {
   FLOATING_BAR_GAP,
   FLOATING_BAR_HEIGHT,
   HubBar,
-  TeamCardSheet,
   useShellVariant,
   VariantProvider,
 } from "./src/components/prototype-shell";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TeamTabScreen, TeamVariantProvider } from "./src/components/prototype-team";
+import {
+  PlayVariantProvider,
+  PrototypeChallenge,
+  PrototypeMatch,
+  PrototypePlay,
+  PrototypeScoreSheet,
+  TeamCardSendSheet,
+} from "./src/components/prototype-play";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
-import { PlayScreen } from "./src/screens/PlayScreen";
 import { UpcomingMatchesScreen } from "./src/screens/UpcomingMatchesScreen";
-import { MatchDetailScreen } from "./src/screens/MatchDetailScreen";
-import { SubmitScoreScreen } from "./src/screens/SubmitScoreScreen";
 import { DisputeScoreScreen } from "./src/screens/DisputeScoreScreen";
 import { LookingForMatchListScreen } from "./src/screens/LookingForMatchListScreen";
 import { LookingForMatchEditorScreen } from "./src/screens/LookingForMatchEditorScreen";
 import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsScreen";
 import { SendChallengeConfirmationScreen } from "./src/screens/SendChallengeConfirmationScreen";
 import { ChallengesScreen } from "./src/screens/ChallengesScreen";
-import { ChallengeDetailScreen } from "./src/screens/ChallengeDetailScreen";
 import { BookingReviewScreen } from "./src/screens/BookingReviewScreen";
 import { ChooseGameOptionScreen } from "./src/screens/ChooseGameOptionScreen";
 import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
@@ -116,117 +119,49 @@ function TeamNavigator() {
   );
 }
 
+/**
+ * PROTOTYPE (#205): the loop's pages, registered in Play's stack and in Home's, so a page opens in
+ * the tab you're in. The Match page, the Challenge page and the score sheet follow the switcher.
+ */
+function loopScreens(Stack: typeof PlayStack | typeof HomeStack) {
+  const S = Stack as typeof PlayStack;
+  return (
+    <>
+      <S.Screen name="UpcomingMatches" component={UpcomingMatchesScreen} options={{ title: "Matches" }} />
+      <S.Screen name="MatchDetail" component={PrototypeMatch} options={{ title: "Match" }} />
+      <S.Screen name="SubmitScore" component={PrototypeScoreSheet} options={{ ...prototypeSheet, title: "Submit the score" }} />
+      <S.Screen
+        name="DisputeScore"
+        component={DisputeScoreScreen}
+        options={{ title: "Dispute the score", presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true, headerShown: false }}
+      />
+      <S.Screen name="LookingForMatchList" component={LookingForMatchListScreen} options={{ title: "Availability" }} />
+      <S.Screen name="LookingForMatchEditor" component={LookingForMatchEditorScreen} options={{ title: "New window" }} />
+      <S.Screen name="RecommendedOpponents" component={RecommendedOpponentsScreen} options={{ title: "Opponents" }} />
+      <S.Screen name="SendChallengeConfirmation" component={SendChallengeConfirmationScreen} options={{ title: "Send challenge" }} />
+      <S.Screen name="TeamCard" component={TeamCardSendSheet} options={{ ...prototypeSheet, title: "Team card" }} />
+      <S.Screen name="Challenges" component={ChallengesScreen} options={{ title: "Challenges" }} />
+      <S.Screen name="ChallengeDetail" component={PrototypeChallenge} options={{ title: "Challenge" }} />
+      <S.Screen name="ChoosePitch" component={ChoosePitchScreen} options={{ title: "Book a Pitch" }} />
+      <S.Screen name="ChooseGameOption" component={ChooseGameOptionScreen} options={{ title: "Book a Pitch" }} />
+      <S.Screen name="ChooseSlot" component={ChooseSlotScreen} options={{ title: "Book a Pitch" }} />
+      <S.Screen
+        name="BookingReview"
+        component={BookingReviewScreen}
+        options={{ title: "Book a Pitch", presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true, headerShown: false }}
+      />
+      <S.Screen name="TeamDetail" component={TeamDetailScreen as any} options={{ title: "Team" }} />
+      <S.Screen name="OutcomeReview" component={OutcomeReviewScreen} options={{ title: "Booking outcome" }} />
+      <S.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />
+    </>
+  );
+}
+
 function PlayNavigator() {
   return (
     <PlayStack.Navigator screenOptions={stackScreenOptions}>
-      <PlayStack.Screen
-        name="PlayHome"
-        component={PlayScreen}
-        options={{ title: "Play", headerShown: false }}
-      />
-      <PlayStack.Screen
-        name="UpcomingMatches"
-        component={UpcomingMatchesScreen}
-        options={{ title: "Matches" }}
-      />
-      <PlayStack.Screen
-        name="MatchDetail"
-        component={MatchDetailScreen}
-        options={{ title: "Match" }}
-      />
-      <PlayStack.Screen
-        name="SubmitScore"
-        component={SubmitScoreScreen}
-        options={{
-          title: "Submit the score",
-          presentation: "formSheet",
-          sheetAllowedDetents: "fitToContents",
-          sheetGrabberVisible: true,
-          headerShown: false,
-        }}
-      />
-      <PlayStack.Screen
-        name="DisputeScore"
-        component={DisputeScoreScreen}
-        options={{
-          title: "Dispute the score",
-          presentation: "formSheet",
-          sheetAllowedDetents: "fitToContents",
-          sheetGrabberVisible: true,
-          headerShown: false,
-        }}
-      />
-      <PlayStack.Screen
-        name="LookingForMatchList"
-        component={LookingForMatchListScreen}
-        options={{ title: "Availability" }}
-      />
-      <PlayStack.Screen
-        name="LookingForMatchEditor"
-        component={LookingForMatchEditorScreen}
-        options={{ title: "New window" }}
-      />
-      <PlayStack.Screen
-        name="RecommendedOpponents"
-        component={RecommendedOpponentsScreen}
-        options={{ title: "Opponents" }}
-      />
-      <PlayStack.Screen
-        name="SendChallengeConfirmation"
-        component={SendChallengeConfirmationScreen}
-        options={{ title: "Send challenge" }}
-      />
-      <PlayStack.Screen
-        name="Challenges"
-        component={ChallengesScreen}
-        options={{ title: "Challenges" }}
-      />
-      <PlayStack.Screen
-        name="ChallengeDetail"
-        component={ChallengeDetailScreen}
-        options={{ title: "Challenge" }}
-      />
-      <PlayStack.Screen
-        name="ChoosePitch"
-        component={ChoosePitchScreen}
-        options={{ title: "Book a Pitch" }}
-      />
-      <PlayStack.Screen
-        name="ChooseGameOption"
-        component={ChooseGameOptionScreen}
-        options={{ title: "Book a Pitch" }}
-      />
-      <PlayStack.Screen
-        name="ChooseSlot"
-        component={ChooseSlotScreen}
-        options={{ title: "Book a Pitch" }}
-      />
-      <PlayStack.Screen
-        name="BookingReview"
-        component={BookingReviewScreen}
-        options={{
-          title: "Book a Pitch",
-          presentation: "formSheet",
-          sheetAllowedDetents: "fitToContents",
-          sheetGrabberVisible: true,
-          headerShown: false,
-        }}
-      />
-      <PlayStack.Screen
-        name="TeamDetail"
-        component={TeamDetailScreen as any}
-        options={{ title: "Team" }}
-      />
-      <PlayStack.Screen
-        name="OutcomeReview"
-        component={OutcomeReviewScreen}
-        options={{ title: "Booking outcome" }}
-      />
-      <PlayStack.Screen
-        name="Leaderboard"
-        component={LeaderboardScreen}
-        options={{ title: "Leaderboard" }}
-      />
+      <PlayStack.Screen name="PlayHome" component={PrototypePlay} options={{ title: "Play", headerShown: false }} />
+      {loopScreens(PlayStack)}
     </PlayStack.Navigator>
   );
 }
@@ -252,15 +187,16 @@ function HomeNavigator() {
   const insets = useSafeAreaInsets();
   const floatPad = variant === "A" ? FLOATING_BAR_HEIGHT + FLOATING_BAR_GAP + insets.bottom : 0;
   return (
-    <HomeStack.Navigator screenOptions={stackScreenOptions}>
-      <HomeStack.Screen name="HomeMain" component={HomeScreen} options={{ title: "Home", headerShown: false }} />
+    // Home's scene runs under the floating bar, so Home's pushed pages pad for it themselves.
+    <HomeStack.Navigator screenOptions={{ ...stackScreenOptions, contentStyle: { paddingBottom: floatPad, backgroundColor: colors.bgBase } }}>
+      <HomeStack.Screen name="HomeMain" component={HomeScreen} options={{ title: "Home", headerShown: false, contentStyle: { backgroundColor: colors.bgBase } }} />
       <HomeStack.Screen
         name="Notifications"
         component={NotificationsScreen}
         options={{ title: "", contentStyle: { paddingBottom: floatPad, backgroundColor: colors.bgBase } }}
       />
-      <HomeStack.Screen name="TeamCardSheet" component={TeamCardSheet} options={{ ...prototypeSheet, title: "Team card" }} />
       <HomeStack.Screen name="ActionsSheet" component={ActionsSheet} options={{ ...prototypeSheet, title: "Needs your action" }} />
+      {loopScreens(HomeStack)}
     </HomeStack.Navigator>
   );
 }
@@ -420,9 +356,11 @@ export default function App() {
         <AuthProvider>
           <VariantProvider>
             <TeamVariantProvider>
-              <StatusBar style="light" />
-              <NavigationRoot />
-              <PortalHost />
+              <PlayVariantProvider>
+                <StatusBar style="light" />
+                <NavigationRoot />
+                <PortalHost />
+              </PlayVariantProvider>
             </TeamVariantProvider>
           </VariantProvider>
         </AuthProvider>

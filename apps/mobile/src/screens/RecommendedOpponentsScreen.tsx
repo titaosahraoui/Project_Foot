@@ -103,10 +103,8 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
               opponent={opponent}
               windowMinutes={windowMinutes}
               onPress={() =>
-                navigation.navigate("SendChallengeConfirmation", {
-                  challengerAvailability: window,
-                  recommendation: opponent,
-                })
+                // PROTOTYPE (#205): an opponent opens the Team card sheet, which sends the challenge.
+                navigation.navigate("TeamCard", { recommendation: opponent, availability: window })
               }
             />
             <Separator />
