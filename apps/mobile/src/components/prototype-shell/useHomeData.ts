@@ -176,6 +176,7 @@ export function useHomeData() {
     history,
     openWindow,
     opponents,
+    opponentsLoading: Boolean(openWindow) && opponentsQuery.isPending,
     unread: unreadQuery.data?.unreadCount ?? 0,
     invitations: invitationsQuery.data?.length ?? 0,
     refreshing,

@@ -98,6 +98,7 @@ export function HomeHub({ d }: { d: HomeData }) {
             {/* Next match. */}
             <Animated.View entering={FadeInDown.delay(120).duration(380)}>
               {d.nextMatch ? (
+                <>
                 <Tile label={`Next match, ${d.nextMatch.homeTeam.name} v ${d.nextMatch.awayTeam.name}, ${formatDay(d.nextMatch.startAt, d.now)} at ${formatClock(d.nextMatch.startAt)}`} onPress={() => d.go.match(d.nextMatch!)}>
                   <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
                     <Eyebrow>Next match</Eyebrow>
@@ -116,14 +117,8 @@ export function HomeHub({ d }: { d: HomeData }) {
                       </Text>
                       <BigNumber value={formatClock(d.nextMatch.startAt)} size={46} />
                     </View>
-                    <PressBounce
-                      accessibilityRole="button"
-                      accessibilityLabel="Directions"
-                      onPress={() => d.go.directions(d.nextMatch!)}
-                      style={styles.roundBtn}
-                    >
-                      <Icon as={Navigation} aria-hidden color={colors.textPrimary} size={20} />
-                    </PressBounce>
+                    {/* Room for the Directions button, which sits beside the tile's button, not inside it. */}
+                    <View style={{ width: 44 }} />
                   </View>
                   <Text numberOfLines={1} style={[styles.body, { marginTop: 6 }]}>
                     v {d.nextMatch.homeTeamId === team.id ? d.nextMatch.awayTeam.name : d.nextMatch.homeTeam.name}
@@ -133,6 +128,15 @@ export function HomeHub({ d }: { d: HomeData }) {
                     <Text numberOfLines={1} style={styles.muted}>{d.nextMatch.pitch.name}</Text>
                   </View>
                 </Tile>
+                <PressBounce
+                  accessibilityRole="button"
+                  accessibilityLabel="Directions"
+                  onPress={() => d.go.directions(d.nextMatch!)}
+                  style={[styles.roundBtn, { position: "absolute", right: 14, top: 52 }]}
+                >
+                  <Icon as={Navigation} aria-hidden color={colors.textPrimary} size={20} />
+                </PressBounce>
+                </>
               ) : (
                 <Tile label="Next match: none booked yet">
                   <Eyebrow>Next match</Eyebrow>
@@ -200,7 +204,7 @@ export function HomeHub({ d }: { d: HomeData }) {
                       </Text>
                       <View style={{ flexDirection: "row", gap: 8, marginTop: 10 }}>
                         {d.opponents.length === 0 ? (
-                          <Text style={styles.body}>No opponents yet.</Text>
+                          <Text style={styles.body}>{d.opponentsLoading ? "Loading opponents…" : "No opponents yet."}</Text>
                         ) : (
                           d.opponents.map((o) => (
                             <PressBounce

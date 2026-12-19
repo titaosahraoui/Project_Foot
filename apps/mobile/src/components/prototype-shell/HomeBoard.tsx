@@ -314,7 +314,7 @@ function WindowRow({ d }: { d: HomeData }) {
             ))}
           </View>
           <Text style={[styles.body, { flex: 1 }]}>
-            {d.opponents.length === 0 ? "No opponents yet" : `${d.opponents.length} ${d.opponents.length === 1 ? "opponent" : "opponents"}`}
+            {d.opponentsLoading ? "Loading opponents…" : d.opponents.length === 0 ? "No opponents yet" : `${d.opponents.length} ${d.opponents.length === 1 ? "opponent" : "opponents"}`}
           </Text>
           <Icon as={ChevronRight} aria-hidden color={colors.textMuted} size={18} />
         </View>

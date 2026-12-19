@@ -206,7 +206,9 @@ export function HomeStadium({ d }: { d: HomeData }) {
                         </Text>
                       </View>
                       {d.opponents.length === 0 ? (
-                        <Text style={[styles.body, { padding: 16 }]}>No opponents for this window yet.</Text>
+                        <Text style={[styles.body, { padding: 16 }]}>
+                          {d.opponentsLoading ? "Loading opponents…" : "No opponents for this window yet."}
+                        </Text>
                       ) : (
                         d.opponents.map((o) => (
                           <PressBounce
