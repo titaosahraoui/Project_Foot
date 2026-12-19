@@ -65,10 +65,18 @@ export type HomeStackParamList = {
   ActionsSheet: undefined;
 } & Omit<PlayStackParamList, "PlayHome">; // PROTOTYPE (#205): the loop's pages open in Home's stack too.
 
+/** PROTOTYPE (#207): Profile gets a stack for its edit sheet and the pages it opens. */
+export type ProfileStackParamList = {
+  ProfileMain: { saved?: number } | undefined;
+  ProfileEdit: { field?: "name" | "position" | "skill" | "bio" | "avatar" | "area" } | undefined;
+  TeamDetail: { teamId: string };
+  Leaderboard: { area?: string } | undefined;
+};
+
 /** Spec 16 tabs: Home, Play, Team, Profile. The Team tab keeps its route name "Teams" in the prototype. */
 export type TabParamList = {
   Home: NavigatorScreenParams<HomeStackParamList> | undefined;
   Play: NavigatorScreenParams<PlayStackParamList> | undefined;
   Teams: NavigatorScreenParams<TeamsStackParamList>;
-  Profile: undefined;
+  Profile: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };

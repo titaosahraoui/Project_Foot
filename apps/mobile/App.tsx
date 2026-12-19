@@ -24,7 +24,7 @@ import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
-import type { AuthStackParamList, HomeStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
+import type { AuthStackParamList, HomeStackParamList, PlayStackParamList, ProfileStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
 import {
   ActionsSheet,
   BoardBar,
@@ -45,8 +45,19 @@ import {
   PrototypeScoreSheet,
   TeamCardSendSheet,
 } from "./src/components/prototype-play";
-import { LoginScreen } from "./src/screens/LoginScreen";
-import { RegisterScreen } from "./src/screens/RegisterScreen";
+import {
+  ProfileEditSheet,
+  PrototypeBookingReview,
+  PrototypeChooseGameOption,
+  PrototypeChoosePitch,
+  PrototypeChooseSlot,
+  PrototypeLeaderboard,
+  PrototypeLogin,
+  PrototypeNotifications,
+  PrototypeProfile,
+  PrototypeRegister,
+  RestVariantProvider,
+} from "./src/components/prototype-rest";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { UpcomingMatchesScreen } from "./src/screens/UpcomingMatchesScreen";
 import { DisputeScoreScreen } from "./src/screens/DisputeScoreScreen";
@@ -55,18 +66,11 @@ import { LookingForMatchEditorScreen } from "./src/screens/LookingForMatchEditor
 import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsScreen";
 import { SendChallengeConfirmationScreen } from "./src/screens/SendChallengeConfirmationScreen";
 import { ChallengesScreen } from "./src/screens/ChallengesScreen";
-import { BookingReviewScreen } from "./src/screens/BookingReviewScreen";
-import { ChooseGameOptionScreen } from "./src/screens/ChooseGameOptionScreen";
-import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
-import { ChooseSlotScreen } from "./src/screens/ChooseSlotScreen";
-import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
-import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
-import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 
 // The app has one theme. RNR's components use dark: classes, so force dark before the first render.
 Uniwind.setTheme("dark");
@@ -78,6 +82,7 @@ const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const TeamStack = createNativeStackNavigator<TeamsStackParamList>();
 const PlayStack = createNativeStackNavigator<PlayStackParamList>();
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
+const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 const navTheme: NavTheme = {
@@ -114,7 +119,7 @@ function TeamNavigator() {
       <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
       <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
-      <TeamStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />
+      <TeamStack.Screen name="Leaderboard" component={PrototypeLeaderboard} options={{ title: "Leaderboard" }} />
     </TeamStack.Navigator>
   );
 }
@@ -142,17 +147,14 @@ function loopScreens(Stack: typeof PlayStack | typeof HomeStack) {
       <S.Screen name="TeamCard" component={TeamCardSendSheet} options={{ ...prototypeSheet, title: "Team card" }} />
       <S.Screen name="Challenges" component={ChallengesScreen} options={{ title: "Challenges" }} />
       <S.Screen name="ChallengeDetail" component={PrototypeChallenge} options={{ title: "Challenge" }} />
-      <S.Screen name="ChoosePitch" component={ChoosePitchScreen} options={{ title: "Book a Pitch" }} />
-      <S.Screen name="ChooseGameOption" component={ChooseGameOptionScreen} options={{ title: "Book a Pitch" }} />
-      <S.Screen name="ChooseSlot" component={ChooseSlotScreen} options={{ title: "Book a Pitch" }} />
-      <S.Screen
-        name="BookingReview"
-        component={BookingReviewScreen}
-        options={{ title: "Book a Pitch", presentation: "formSheet", sheetAllowedDetents: "fitToContents", sheetGrabberVisible: true, headerShown: false }}
-      />
+      {/* PROTOTYPE (#207): the Booking flow, Notifications and the Leaderboard follow their switchers. */}
+      <S.Screen name="ChoosePitch" component={PrototypeChoosePitch} options={{ title: "Book a Pitch" }} />
+      <S.Screen name="ChooseGameOption" component={PrototypeChooseGameOption} options={{ title: "Book a Pitch" }} />
+      <S.Screen name="ChooseSlot" component={PrototypeChooseSlot} options={{ title: "Book a Pitch" }} />
+      <S.Screen name="BookingReview" component={PrototypeBookingReview} options={{ ...prototypeSheet, title: "Book a Pitch" }} />
       <S.Screen name="TeamDetail" component={TeamDetailScreen as any} options={{ title: "Team" }} />
       <S.Screen name="OutcomeReview" component={OutcomeReviewScreen} options={{ title: "Booking outcome" }} />
-      <S.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />
+      <S.Screen name="Leaderboard" component={PrototypeLeaderboard} options={{ title: "Leaderboard" }} />
     </>
   );
 }
@@ -192,12 +194,24 @@ function HomeNavigator() {
       <HomeStack.Screen name="HomeMain" component={HomeScreen} options={{ title: "Home", headerShown: false, contentStyle: { backgroundColor: colors.bgBase } }} />
       <HomeStack.Screen
         name="Notifications"
-        component={NotificationsScreen}
+        component={PrototypeNotifications}
         options={{ title: "", contentStyle: { paddingBottom: floatPad, backgroundColor: colors.bgBase } }}
       />
       <HomeStack.Screen name="ActionsSheet" component={ActionsSheet} options={{ ...prototypeSheet, title: "Needs your action" }} />
       {loopScreens(HomeStack)}
     </HomeStack.Navigator>
+  );
+}
+
+/** PROTOTYPE (#207): Profile's stack, for its edit sheet and the pages it opens. */
+function ProfileNavigator() {
+  return (
+    <ProfileStack.Navigator screenOptions={stackScreenOptions}>
+      <ProfileStack.Screen name="ProfileMain" component={PrototypeProfile} options={{ title: "Profile", headerShown: false }} />
+      <ProfileStack.Screen name="ProfileEdit" component={ProfileEditSheet} options={{ ...prototypeSheet, title: "Edit profile" }} />
+      <ProfileStack.Screen name="TeamDetail" component={TeamDetailScreen as any} options={{ title: "Team" }} />
+      <ProfileStack.Screen name="Leaderboard" component={PrototypeLeaderboard} options={{ title: "Leaderboard" }} />
+    </ProfileStack.Navigator>
   );
 }
 
@@ -298,7 +312,7 @@ function MainTabs() {
           tabBarAccessibilityLabel: tabAccessibilityLabel("Team", pendingCount, "invitations"),
         }}
       />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Profile" component={ProfileNavigator} />
     </Tab.Navigator>
     {/* PROTOTYPE: the shell stays on Stadium (chosen in #201); the Team tab has its own switcher. */}
     </View>
@@ -329,8 +343,8 @@ function NavigationRoot() {
         <MainTabs />
       ) : (
         <AuthStack.Navigator screenOptions={{ headerShown: false }}>
-          <AuthStack.Screen name="Login" component={LoginScreen} />
-          <AuthStack.Screen name="Register" component={RegisterScreen} />
+          <AuthStack.Screen name="Login" component={PrototypeLogin} />
+          <AuthStack.Screen name="Register" component={PrototypeRegister} />
         </AuthStack.Navigator>
       )}
     </NavigationContainer>
@@ -357,9 +371,11 @@ export default function App() {
           <VariantProvider>
             <TeamVariantProvider>
               <PlayVariantProvider>
-                <StatusBar style="light" />
-                <NavigationRoot />
-                <PortalHost />
+                <RestVariantProvider>
+                  <StatusBar style="light" />
+                  <NavigationRoot />
+                  <PortalHost />
+                </RestVariantProvider>
               </PlayVariantProvider>
             </TeamVariantProvider>
           </VariantProvider>

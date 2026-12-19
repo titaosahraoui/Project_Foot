@@ -25,6 +25,11 @@ function hash(text: string): number {
   return Math.abs(h);
 }
 
+/** PROTOTYPE (#207): a Team's crest colours, for its own row on the Leaderboard. */
+export function crestColors(id: string): readonly [string, string] {
+  return CRESTS[hash(id) % CRESTS.length]!;
+}
+
 export function teamInitials(name: string): string {
   const words = name
     .replace(/\b(FC|SC|CF|AC|United|Sporting)\b/gi, (w) => (name.trim().split(/\s+/).length <= 2 ? w : ""))

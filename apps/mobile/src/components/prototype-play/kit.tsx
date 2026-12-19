@@ -175,7 +175,7 @@ export function Versus({
 }
 
 /** A pushed page's glass top bar, with Back. Content scrolls under it. */
-export function PageTopBar({ title, subtitle, trailing }: { title: string; subtitle?: string; trailing?: React.ReactNode }) {
+export function PageTopBar({ title, subtitle, trailing, back = true }: { title: string; subtitle?: string; trailing?: React.ReactNode; back?: boolean }) {
   const insets = useSafeAreaInsets();
   const nav = useNavigation<any>();
   return (
@@ -186,7 +186,7 @@ export function PageTopBar({ title, subtitle, trailing }: { title: string; subti
         <View style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(10,15,10,0.88)", borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.borderDefault }]} />
       )}
       <View style={{ position: "absolute", left: 6, right: 12, bottom: 6, height: 44, flexDirection: "row", alignItems: "center", gap: 4 }}>
-        {nav.canGoBack() ? (
+        {back && nav.canGoBack() ? (
           <PressBounce
             accessibilityRole="button"
             accessibilityLabel="Back"

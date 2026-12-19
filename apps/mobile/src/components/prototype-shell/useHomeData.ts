@@ -154,7 +154,8 @@ export function useHomeData() {
       nav.navigate("TeamCard", { recommendation: opponent, availability: openWindow }),
     actionsSheet: () => nav.navigate("ActionsSheet"),
     notifications: () => nav.navigate("Notifications"),
-    leaderboard: () => nav.navigate("Teams", { screen: "Leaderboard" }),
+    // PROTOTYPE (#207): the Leaderboard opens in Home's stack, the tab you're in.
+    leaderboard: () => nav.navigate("Leaderboard"),
     createTeam: () => nav.navigate("Teams", { screen: "CreateTeam" }),
     invitations: () => nav.navigate("Teams", { screen: "Invitations" }),
   };
