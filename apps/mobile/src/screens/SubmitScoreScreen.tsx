@@ -60,14 +60,14 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
 
   if (matchQuery.isPending) {
     return (
-      <View className="bg-background px-4 py-6">
+      <View className="bg-transparent px-4 py-6">
         <ScreenState state="loading" />
       </View>
     );
   }
   if (matchQuery.isError || !match) {
     return (
-      <View className="bg-background px-4 py-6">
+      <View className="bg-transparent px-4 py-6">
         <ScreenState state="error" onRetry={() => void matchQuery.refetch()} />
       </View>
     );
@@ -80,7 +80,7 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView
-      className="bg-background"
+      className="bg-transparent"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
     >
       <View className="gap-5 px-4 pt-6">

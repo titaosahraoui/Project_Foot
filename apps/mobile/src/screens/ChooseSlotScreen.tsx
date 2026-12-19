@@ -97,7 +97,7 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
   }
 
   return (
-    <View className="bg-background flex-1">
+    <View className="bg-transparent flex-1">
       <ScrollView
         contentContainerClassName="gap-5 px-4 pb-6 pt-4"
         refreshControl={<RefreshControl refreshing={slotsQuery.isRefetching} onRefresh={refresh} />}

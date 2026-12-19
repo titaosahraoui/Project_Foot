@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { NotificationDto } from "@footconnect/shared";
+import { SHARED_PAGES } from "./shared-pages";
 import {
   getNotificationMeta,
   groupByDay,
@@ -57,17 +58,16 @@ describe("Notification Center Utilities (M13-T05)", () => {
       createdAt: "2026-10-25T12:00:00.000Z",
     };
 
-    it("resolves challenge deep link to Play -> ChallengeDetail with preflight", () => {
+    it("resolves a challenge to ChallengeDetail, with preflight", () => {
       const link = resolveNotificationDeepLink(baseNotification);
       expect(link).toEqual({
-        tab: "Play",
         screen: "ChallengeDetail",
         params: { challengeId: "chall-123" },
         requiresPreflight: true,
       });
     });
 
-    it("resolves match deep link to Play -> MatchDetail with preflight", () => {
+    it("resolves a match to MatchDetail, with preflight", () => {
       const link = resolveNotificationDeepLink({
         ...baseNotification,
         type: "SCORE_REQUESTED",
@@ -75,14 +75,13 @@ describe("Notification Center Utilities (M13-T05)", () => {
         resourceId: "match-456",
       });
       expect(link).toEqual({
-        tab: "Play",
         screen: "MatchDetail",
         params: { matchId: "match-456" },
         requiresPreflight: true,
       });
     });
 
-    it("resolves booking deep link to Play -> UpcomingMatches with preflight", () => {
+    it("resolves a booking to UpcomingMatches, with preflight", () => {
       const link = resolveNotificationDeepLink({
         ...baseNotification,
         type: "BOOKING_CONFIRMED",
@@ -90,13 +89,12 @@ describe("Notification Center Utilities (M13-T05)", () => {
         resourceId: "book-789",
       });
       expect(link).toEqual({
-        tab: "Play",
         screen: "UpcomingMatches",
         requiresPreflight: true,
       });
     });
 
-    it("resolves outcome deep link to Play -> OutcomeReview", () => {
+    it("resolves an outcome to OutcomeReview", () => {
       const link = resolveNotificationDeepLink({
         ...baseNotification,
         type: "OUTCOME_REPORTED",
@@ -104,14 +102,13 @@ describe("Notification Center Utilities (M13-T05)", () => {
         resourceId: "outcome-101",
       });
       expect(link).toEqual({
-        tab: "Play",
         screen: "OutcomeReview",
         params: { outcomeId: "outcome-101" },
         requiresPreflight: false,
       });
     });
 
-    it("resolves Elo rating notification without resourceId to Teams -> Leaderboard", () => {
+    it("resolves an Elo notification without a resource to Leaderboard", () => {
       const link = resolveNotificationDeepLink({
         ...baseNotification,
         type: "ELO_APPLIED",
@@ -119,10 +116,51 @@ describe("Notification Center Utilities (M13-T05)", () => {
         resourceId: null,
       });
       expect(link).toEqual({
-        tab: "Teams",
         screen: "Leaderboard",
         requiresPreflight: false,
       });
+    });
+
+    it("names a screen and never a tab, so the page opens in the tab you're in", () => {
+      const kinds: [string, string | null, string | null][] = [
+        ["CHALLENGE_RECEIVED", "challenge", "c1"],
+        ["SCORE_REQUESTED", "match", "m1"],
+        ["BOOKING_CONFIRMED", "booking", "b1"],
+        ["OUTCOME_REPORTED", "outcome", "o1"],
+        ["TEAM_INVITATION", "team", "t1"],
+        ["ELO_APPLIED", null, null],
+      ];
+      for (const [type, resourceType, resourceId] of kinds) {
+        const link = resolveNotificationDeepLink({ ...baseNotification, type, resourceType, resourceId });
+        expect(link, type).not.toBeNull();
+        expect(link, type).not.toHaveProperty("tab");
+      }
+    });
+
+    it("resolves a Team to TeamDetail, which every tab's stack holds", () => {
+      const link = resolveNotificationDeepLink({
+        ...baseNotification,
+        type: "TEAM_INVITATION",
+        resourceType: "team",
+        resourceId: "team-9",
+      });
+      expect(link).toEqual({ screen: "TeamDetail", params: { teamId: "team-9" }, requiresPreflight: true });
+    });
+
+    it("only names screens that every tab's stack holds", () => {
+      const screens = [
+        resolveNotificationDeepLink(baseNotification),
+        resolveNotificationDeepLink({ ...baseNotification, resourceType: "match", resourceId: "m" }),
+        resolveNotificationDeepLink({ ...baseNotification, resourceType: "booking", resourceId: "b" }),
+        resolveNotificationDeepLink({ ...baseNotification, resourceType: "outcome", resourceId: "o" }),
+        resolveNotificationDeepLink({ ...baseNotification, resourceType: "team", resourceId: "t" }),
+        resolveNotificationDeepLink({ ...baseNotification, type: "ELO_APPLIED", resourceType: null, resourceId: null }),
+      ].map((l) => l!.screen);
+      for (const screen of screens) expect(SHARED_PAGES).toContain(screen);
+    });
+
+    it("returns null for a kind of resource the app doesn't know", () => {
+      expect(resolveNotificationDeepLink({ ...baseNotification, resourceType: "zzz", resourceId: "z" })).toBeNull();
     });
 
     it("returns null for unknown notifications without resourceId", () => {

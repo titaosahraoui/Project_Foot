@@ -6,20 +6,42 @@ export type AuthStackParamList = {
   Register: undefined;
 };
 
-export type TeamsStackParamList = {
-  TeamsList: undefined;
-  CreateTeam: undefined;
-  TeamDetail: { teamId: string };
-  Invitations: undefined;
-  Leaderboard: { area?: string } | undefined;
-};
-
-export type PlayStackParamList = {
-  PlayHome: undefined;
+/**
+ * The pages every tab's stack registers (`SHARED_PAGES`), so a link opens the page in the tab
+ * you're in. The Booking flow's Slot step and the sheets are part of it.
+ */
+export type SharedPagesParamList = {
   UpcomingMatches: undefined;
   MatchDetail: { matchId: string };
   SubmitScore: { matchId: string };
   DisputeScore: { matchId: string };
+  ChallengeDetail: { challengeId: string };
+  TeamDetail: { teamId: string };
+  Leaderboard: { area?: string } | undefined;
+  ChoosePitch: {
+    challengeId: string;
+    challenge?: MatchChallengeDetail;
+  };
+  ChooseGameOption: { challengeId: string; pitchId: string };
+  ChooseSlot: { challengeId: string; pitchId: string; gameOptionId: string };
+  BookingReview: { challengeId: string; pitchId: string; gameOptionId: string; slotStartAt: string };
+  OutcomeReview: { outcomeId: string; bookingId?: string };
+};
+
+export type HomeStackParamList = SharedPagesParamList & {
+  HomeMain: undefined;
+  /** Opens from the bell in Home's top bar, and pushes onto Home's stack. */
+  Notifications: undefined;
+};
+
+export type TeamsStackParamList = SharedPagesParamList & {
+  TeamsList: undefined;
+  CreateTeam: undefined;
+  Invitations: undefined;
+};
+
+export type PlayStackParamList = SharedPagesParamList & {
+  PlayHome: undefined;
   LookingForMatchList: undefined;
   LookingForMatchEditor:
     | {
@@ -40,23 +62,15 @@ export type PlayStackParamList = {
     recommendation: import("@footconnect/shared").OpponentRecommendation;
   };
   Challenges: { tab?: "received" | "sent"; teamId?: string } | undefined;
-  ChallengeDetail: { challengeId: string };
-  ChoosePitch: {
-    challengeId: string;
-    challenge?: MatchChallengeDetail;
-  };
-  ChooseGameOption: { challengeId: string; pitchId: string };
-  ChooseSlot: { challengeId: string; pitchId: string; gameOptionId: string };
-  BookingReview: { challengeId: string; pitchId: string; gameOptionId: string; slotStartAt: string };
-  TeamDetail: { teamId: string };
-  OutcomeReview: { outcomeId: string; bookingId?: string };
-  Leaderboard: { area?: string } | undefined;
+};
+
+export type ProfileStackParamList = SharedPagesParamList & {
+  ProfileMain: undefined;
 };
 
 export type TabParamList = {
-  Home: undefined;
-  Teams: NavigatorScreenParams<TeamsStackParamList>;
+  Home: NavigatorScreenParams<HomeStackParamList> | undefined;
   Play: NavigatorScreenParams<PlayStackParamList> | undefined;
-  Notifications: undefined;
-  Profile: undefined;
+  Team: NavigatorScreenParams<TeamsStackParamList> | undefined;
+  Profile: NavigatorScreenParams<ProfileStackParamList> | undefined;
 };

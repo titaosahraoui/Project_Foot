@@ -68,7 +68,7 @@ export function ChallengesScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView
-      className="bg-background flex-1"
+      className="bg-transparent flex-1"
       contentContainerClassName="gap-4 px-4 pb-10 pt-4"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />

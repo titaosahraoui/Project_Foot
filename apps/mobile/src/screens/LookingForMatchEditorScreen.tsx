@@ -161,7 +161,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   if (teamsQuery.isError) return <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />;
   if (captainTeams.length === 0) {
     return (
-      <View className="bg-background flex-1 px-4 pt-4">
+      <View className="bg-transparent flex-1 px-4 pt-4">
         <CaptainOnlyAlert />
       </View>
     );
@@ -176,7 +176,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   const messageError = problemFor(problems, "message");
 
   return (
-    <KeyboardAvoidingView className="bg-background flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView className="bg-transparent flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 px-4 pb-10 pt-4">
         {apiProblem ? (
           <View accessibilityLiveRegion="polite">

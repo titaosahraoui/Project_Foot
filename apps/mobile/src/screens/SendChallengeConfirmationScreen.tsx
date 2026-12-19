@@ -74,7 +74,7 @@ export function SendChallengeConfirmationScreen({ route, navigation }: Props) {
   };
 
   return (
-    <KeyboardAvoidingView className="bg-background flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView className="bg-transparent flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 px-4 pb-10 pt-4">
         {send.isError ? (
           <View accessibilityLiveRegion="polite">

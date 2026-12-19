@@ -1,30 +1,44 @@
 import "./global.css";
 
+import * as React from "react";
 import { useCallback } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { PortalHost } from "@rn-primitives/portal";
 import { Uniwind } from "uniwind";
 import { StatusBar } from "expo-status-bar";
-import { NavigationContainer, type Theme as NavTheme } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import {
+  NavigationContainer,
+  useNavigation,
+  type NavigationProp,
+  type Theme as NavTheme,
+} from "@react-navigation/native";
+import { createNativeStackNavigator, type NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaProvider, useSafeAreaInsets } from "react-native-safe-area-context";
 import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
-import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
-import { Icon } from "@/components/ui/icon";
+import { BellButton, Backdrop, stadiumHeader, TabBar } from "@/components/stadium";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
+import { SHARED_PAGES, type SharedPage } from "./src/lib/shared-pages";
+import { floatingBarInset } from "./src/lib/tab-bar";
 import { queryKeys } from "./src/lib/query-keys";
 import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
-import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
+import type {
+  AuthStackParamList,
+  HomeStackParamList,
+  PlayStackParamList,
+  ProfileStackParamList,
+  TabParamList,
+  TeamsStackParamList,
+} from "./src/navigation";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -59,8 +73,10 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 const queryClient = new QueryClient();
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const TeamStack = createNativeStackNavigator<TeamsStackParamList>();
 const PlayStack = createNativeStackNavigator<PlayStackParamList>();
+const ProfileStack = createNativeStackNavigator<ProfileStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 const navTheme: NavTheme = {
@@ -82,165 +98,138 @@ const navTheme: NavTheme = {
 };
 
 const stackScreenOptions = {
-  headerStyle: { backgroundColor: colors.bgBase },
-  headerTintColor: colors.textPrimary,
-  headerTitleStyle: { fontFamily: FONT.sansSemibold, fontSize: 17 },
-  headerShadowVisible: false,
+  header: stadiumHeader,
   headerBackButtonDisplayMode: "minimal",
 } as const;
 
+const sheetOptions = {
+  presentation: "formSheet",
+  sheetAllowedDetents: "fitToContents",
+  sheetGrabberVisible: true,
+  headerShown: false,
+} as const;
+
+/**
+ * Every page in a tab's stack sits on the stadium at night, and stops above the floating tab bar
+ * and the home indicator. Sheets draw their own surface and sit above the bar.
+ */
+function ScreenLayout({
+  children,
+  options,
+}: {
+  children: React.ReactNode;
+  options: { presentation?: string };
+}) {
+  const insets = useSafeAreaInsets();
+  if (options.presentation === "formSheet") return <>{children}</>;
+  return (
+    <View style={{ flex: 1, paddingBottom: floatingBarInset(insets.bottom) }}>
+      <Backdrop />
+      {children}
+    </View>
+  );
+}
+
+/** A shared page's screen and options. The record's type makes the compiler list every page in SHARED_PAGES. */
+const SHARED_SCREENS: Record<
+  SharedPage,
+  { component: React.ComponentType<any>; options: NativeStackNavigationOptions }
+> = {
+  UpcomingMatches: { component: UpcomingMatchesScreen, options: { title: "Matches" } },
+  MatchDetail: { component: MatchDetailScreen, options: { title: "Match" } },
+  SubmitScore: { component: SubmitScoreScreen, options: { title: "Submit the score", ...sheetOptions } },
+  DisputeScore: { component: DisputeScoreScreen, options: { title: "Dispute the score", ...sheetOptions } },
+  ChallengeDetail: { component: ChallengeDetailScreen, options: { title: "Challenge" } },
+  TeamDetail: { component: TeamDetailScreen, options: { title: "Team" } },
+  Leaderboard: { component: LeaderboardScreen, options: { title: "Leaderboard" } },
+  ChoosePitch: { component: ChoosePitchScreen, options: { title: "Book a Pitch" } },
+  ChooseGameOption: { component: ChooseGameOptionScreen, options: { title: "Book a Pitch" } },
+  ChooseSlot: { component: ChooseSlotScreen, options: { title: "Book a Pitch" } },
+  BookingReview: { component: BookingReviewScreen, options: { title: "Book a Pitch", ...sheetOptions } },
+  OutcomeReview: { component: OutcomeReviewScreen, options: { title: "Booking outcome" } },
+};
+
+/**
+ * The pages every tab's stack holds (SHARED_PAGES): a page opens in the tab you're in, Back
+ * returns to where you were, and the tab bar stays. Built from SHARED_PAGES, so the list and the
+ * stacks can't drift apart. Returns an array because a navigator needs its screens as direct
+ * children; the param list of each tab's stack extends `SharedPagesParamList`.
+ */
+function sharedPages(navigator: { Screen: unknown }) {
+  // Each stack has its own param list, so the shared screens are registered through this loose type.
+  const Stack = navigator as { Screen: React.ComponentType<Record<string, unknown>> };
+  return SHARED_PAGES.map((name) => (
+    <Stack.Screen key={name} name={name} component={SHARED_SCREENS[name].component} options={SHARED_SCREENS[name].options} />
+  ));
+}
+
+/** Home's bell: Notifications leaves the tab bar and opens in Home's stack, with the unread count in its name. */
+function HomeBell() {
+  const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
+  const { data } = useQuery({
+    queryKey: queryKeys.notificationsBadge,
+    queryFn: () => api.getNotifications({ page: 1, pageSize: 1, unread: true }),
+    refetchInterval: 15000,
+  });
+  return <BellButton unread={data?.unreadCount ?? 0} onPress={() => navigation.navigate("Notifications")} />;
+}
+
+function HomeNavigator() {
+  return (
+    <HomeStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+      <HomeStack.Screen
+        name="HomeMain"
+        component={HomeScreen}
+        options={{ title: "Home", headerRight: () => <HomeBell /> }}
+      />
+      <HomeStack.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifications" }} />
+      {sharedPages(HomeStack)}
+    </HomeStack.Navigator>
+  );
+}
+
 function TeamNavigator() {
   return (
-    <TeamStack.Navigator screenOptions={stackScreenOptions}>
-      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Teams" }} />
+    <TeamStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
-      <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
-      <TeamStack.Screen name="Leaderboard" component={LeaderboardScreen} options={{ title: "Leaderboard" }} />
+      {sharedPages(TeamStack)}
     </TeamStack.Navigator>
   );
 }
 
 function PlayNavigator() {
   return (
-    <PlayStack.Navigator screenOptions={stackScreenOptions}>
-      <PlayStack.Screen
-        name="PlayHome"
-        component={PlayScreen}
-        options={{ title: "Play", headerShown: false }}
-      />
-      <PlayStack.Screen
-        name="UpcomingMatches"
-        component={UpcomingMatchesScreen}
-        options={{ title: "Matches" }}
-      />
-      <PlayStack.Screen
-        name="MatchDetail"
-        component={MatchDetailScreen}
-        options={{ title: "Match" }}
-      />
-      <PlayStack.Screen
-        name="SubmitScore"
-        component={SubmitScoreScreen}
-        options={{
-          title: "Submit the score",
-          presentation: "formSheet",
-          sheetAllowedDetents: "fitToContents",
-          sheetGrabberVisible: true,
-          headerShown: false,
-        }}
-      />
-      <PlayStack.Screen
-        name="DisputeScore"
-        component={DisputeScoreScreen}
-        options={{
-          title: "Dispute the score",
-          presentation: "formSheet",
-          sheetAllowedDetents: "fitToContents",
-          sheetGrabberVisible: true,
-          headerShown: false,
-        }}
-      />
-      <PlayStack.Screen
-        name="LookingForMatchList"
-        component={LookingForMatchListScreen}
-        options={{ title: "Availability" }}
-      />
-      <PlayStack.Screen
-        name="LookingForMatchEditor"
-        component={LookingForMatchEditorScreen}
-        options={{ title: "New window" }}
-      />
-      <PlayStack.Screen
-        name="RecommendedOpponents"
-        component={RecommendedOpponentsScreen}
-        options={{ title: "Opponents" }}
-      />
+    <PlayStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+      <PlayStack.Screen name="PlayHome" component={PlayScreen} options={{ title: "Play" }} />
+      <PlayStack.Screen name="LookingForMatchList" component={LookingForMatchListScreen} options={{ title: "Availability" }} />
+      <PlayStack.Screen name="LookingForMatchEditor" component={LookingForMatchEditorScreen} options={{ title: "New window" }} />
+      <PlayStack.Screen name="RecommendedOpponents" component={RecommendedOpponentsScreen} options={{ title: "Opponents" }} />
       <PlayStack.Screen
         name="SendChallengeConfirmation"
         component={SendChallengeConfirmationScreen}
         options={{ title: "Send challenge" }}
       />
-      <PlayStack.Screen
-        name="Challenges"
-        component={ChallengesScreen}
-        options={{ title: "Challenges" }}
-      />
-      <PlayStack.Screen
-        name="ChallengeDetail"
-        component={ChallengeDetailScreen}
-        options={{ title: "Challenge" }}
-      />
-      <PlayStack.Screen
-        name="ChoosePitch"
-        component={ChoosePitchScreen}
-        options={{ title: "Book a Pitch" }}
-      />
-      <PlayStack.Screen
-        name="ChooseGameOption"
-        component={ChooseGameOptionScreen}
-        options={{ title: "Book a Pitch" }}
-      />
-      <PlayStack.Screen
-        name="ChooseSlot"
-        component={ChooseSlotScreen}
-        options={{ title: "Book a Pitch" }}
-      />
-      <PlayStack.Screen
-        name="BookingReview"
-        component={BookingReviewScreen}
-        options={{
-          title: "Book a Pitch",
-          presentation: "formSheet",
-          sheetAllowedDetents: "fitToContents",
-          sheetGrabberVisible: true,
-          headerShown: false,
-        }}
-      />
-      <PlayStack.Screen
-        name="TeamDetail"
-        component={TeamDetailScreen as any}
-        options={{ title: "Team" }}
-      />
-      <PlayStack.Screen
-        name="OutcomeReview"
-        component={OutcomeReviewScreen}
-        options={{ title: "Booking outcome" }}
-      />
-      <PlayStack.Screen
-        name="Leaderboard"
-        component={LeaderboardScreen}
-        options={{ title: "Leaderboard" }}
-      />
+      <PlayStack.Screen name="Challenges" component={ChallengesScreen} options={{ title: "Challenges" }} />
+      {sharedPages(PlayStack)}
     </PlayStack.Navigator>
   );
 }
 
-const tabIcon: Record<keyof TabParamList, LucideIcon> = {
-  Home: House,
-  Teams: Users,
-  Play: Trophy,
-  Notifications: Bell,
-  Profile: CircleUser,
-};
-
-const tabBadgeStyle = {
-  backgroundColor: colors.brand,
-  color: colors.textOnLime,
-  fontFamily: FONT.sansSemibold,
-  fontSize: 11,
-};
+function ProfileNavigator() {
+  return (
+    <ProfileStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+      <ProfileStack.Screen name="ProfileMain" component={ProfileScreen} options={{ title: "Profile" }} />
+      {sharedPages(ProfileStack)}
+    </ProfileStack.Navigator>
+  );
+}
 
 function MainTabs() {
   const { data: invitations } = useQuery({
     queryKey: queryKeys.invitations,
     queryFn: () => api.getInvitations(),
-    refetchInterval: 15000,
-  });
-
-  const { data: notificationsData } = useQuery({
-    queryKey: queryKeys.notificationsBadge,
-    queryFn: () => api.getNotifications({ page: 1, pageSize: 1, unread: true }),
     refetchInterval: 15000,
   });
 
@@ -260,35 +249,15 @@ function MainTabs() {
       : 0;
 
   const pendingCount = invitations?.length ?? 0;
-  const unreadNotificationsCount = notificationsData?.unreadCount ?? 0;
 
   return (
     <Tab.Navigator
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        // The navigator sizes the bar like the system tab bar: 49 pt plus the home indicator's safe
-        // area. Its labels are 10 pt, in Inter Medium from the navigation theme, and "Notifications"
-        // fits a fifth of a 360 pt screen at that size. Like the system tab bar, labels don't grow
-        // with text size; at the largest sizes, a long press shows the label in the large content
-        // viewer. Never shrink-to-fit: on a 3x iPhone it can drop text to 4 pt
-        // (react/react-native#52642), and Expo web doesn't show it.
-        tabBarStyle: {
-          backgroundColor: colors.bgBase,
-          borderTopColor: colors.borderSubtle,
-          borderTopWidth: 1,
-        },
-        tabBarAllowFontScaling: false,
-        tabBarActiveTintColor: colors.brand,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarIcon: ({ color, size }) => (
-          <Icon as={tabIcon[route.name]} aria-hidden color={color} size={size} />
-        ),
-        tabBarBadgeStyle: tabBadgeStyle,
-      })}
+      tabBar={(props) => <TabBar {...props} />}
+      screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bgBase } }}
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={HomeNavigator}
         options={{
           tabBarBadge: badgeText(actionsDue),
           tabBarAccessibilityLabel: tabAccessibilityLabel(
@@ -298,28 +267,20 @@ function MainTabs() {
           ),
         }}
       />
+      <Tab.Screen name="Play" component={PlayNavigator} />
       <Tab.Screen
-        name="Teams"
+        name="Team"
         component={TeamNavigator}
         options={{
           tabBarBadge: badgeText(pendingCount),
-          tabBarAccessibilityLabel: tabAccessibilityLabel("Teams", pendingCount, "invitations"),
-        }}
-      />
-      <Tab.Screen name="Play" component={PlayNavigator} />
-      <Tab.Screen
-        name="Notifications"
-        component={NotificationsScreen}
-        options={{
-          tabBarBadge: badgeText(unreadNotificationsCount),
           tabBarAccessibilityLabel: tabAccessibilityLabel(
-            "Notifications",
-            unreadNotificationsCount,
-            "unread",
+            "Team",
+            pendingCount,
+            pendingCount === 1 ? "invitation" : "invitations",
           ),
         }}
       />
-      <Tab.Screen name="Profile" component={ProfileScreen} />
+      <Tab.Screen name="Profile" component={ProfileNavigator} />
     </Tab.Navigator>
   );
 }

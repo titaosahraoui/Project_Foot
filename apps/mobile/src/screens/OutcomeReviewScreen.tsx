@@ -86,14 +86,14 @@ export function OutcomeReviewScreen({ route }: Props) {
 
   if (outcomeQuery.isPending) {
     return (
-      <View className="bg-background flex-1 px-4 py-6">
+      <View className="bg-transparent flex-1 px-4 py-6">
         <ScreenState state="loading" />
       </View>
     );
   }
   if (outcomeQuery.isError || !outcome) {
     return (
-      <View className="bg-background flex-1 px-4 py-6">
+      <View className="bg-transparent flex-1 px-4 py-6">
         <ScreenState state="error" onRetry={() => void outcomeQuery.refetch()} />
       </View>
     );
@@ -127,7 +127,7 @@ export function OutcomeReviewScreen({ route }: Props) {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1 }}>
       <ScrollView
-        className="bg-background flex-1"
+        className="bg-transparent flex-1"
         contentContainerClassName="gap-6 px-4 pb-10 pt-4"
         keyboardShouldPersistTaps="handled"
         refreshControl={

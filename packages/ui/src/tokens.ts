@@ -238,6 +238,48 @@ export const shadows = {
   glowRed: { shadowColor: "#ff3b3b", shadowOffset: { width: 0, height: 0 }, shadowOpacity: 0.4, shadowRadius: 14, elevation: 6 },
 } as const;
 
+/**
+ * Stadium: the colours of the Player app's glass bars, backdrop glows and raised surfaces
+ * (Spec 16). Kept apart from `colors` so the dashboard doesn't carry them.
+ */
+export const stadium = {
+  /** Shadow under raised panels and the floating bar. */
+  shadow: "#000000",
+  /** Tint inside the Liquid Glass of the bars (iOS 26 and later). */
+  glassTint: "rgba(10, 15, 10, 0.35)",
+  /** The dark see-through bar where glass doesn't exist. */
+  barSurface: "rgba(22, 28, 23, 0.92)",
+  /** Faint fills on dark: an outline button, a round top-bar button, a neutral chip, a countdown track. */
+  fillFaint: "rgba(255, 255, 255, 0.04)",
+  fillSoft: "rgba(255, 255, 255, 0.06)",
+  fillChip: "rgba(255, 255, 255, 0.08)",
+  fillTrack: "rgba(255, 255, 255, 0.1)",
+  /** The edge of a crest. */
+  crestStroke: "rgba(255, 255, 255, 0.22)",
+  /** The info chip's background. */
+  infoBg: "rgba(52, 183, 255, 0.14)",
+  /** The floodlight glows and the turf under the stadium backdrop. */
+  floodlightLeft: "#d9ffd0",
+  floodlightLeftSoft: "#9fd18a",
+  floodlightRight: "#e8fff0",
+  turf: "#1f3a12",
+} as const;
+
+/**
+ * Team crests: the top and bottom of each gradient. A Team's id picks one. None is lime, because
+ * lime is kept for the one primary action.
+ */
+export const crestPalette = [
+  ["#2b5f8a", "#173550"],
+  ["#8a2b3c", "#4d1622"],
+  ["#5e3f8f", "#33214f"],
+  ["#2b7a6a", "#16443b"],
+  ["#946022", "#4f3311"],
+  ["#3f4f63", "#222c38"],
+  ["#7a2b74", "#431640"],
+  ["#2c6b38", "#173c1f"],
+] as const;
+
 export const motion = { fast: 120, base: 200, slow: 360 } as const;
 
 /**
