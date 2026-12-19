@@ -317,6 +317,34 @@ export function countLeaderboardEntries(
   return db.teamRating.count({ where });
 }
 
+export async function findAlgiersRank(
+  teamId: string,
+  db: RepositoryContext = prisma,
+) {
+  const where = buildLeaderboardWhere("algiers");
+  const [team, rankedTeamsCount] = await Promise.all([
+    db.teamRating.findFirst({ where: { AND: [where, { teamId }] } }),
+    countLeaderboardEntries({ area: "algiers" }, db),
+  ]);
+  if (!team) return { rank: null, rankedTeamsCount };
+
+  const ahead = await db.teamRating.count({
+    where: {
+      AND: [
+        where,
+        {
+          OR: [
+            { rating: { gt: team.rating } },
+            { rating: team.rating, wins: { gt: team.wins } },
+            { rating: team.rating, wins: team.wins, teamId: { lt: teamId } },
+          ],
+        },
+      ],
+    },
+  });
+  return { rank: ahead + 1, rankedTeamsCount };
+}
+
 // ---------------------------------------------------------------------------
 // Match Rating History Invariant Queries (M12-T06)
 // ---------------------------------------------------------------------------

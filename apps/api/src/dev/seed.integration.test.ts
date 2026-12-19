@@ -3,6 +3,7 @@ import { Queue } from "bullmq";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { verifyPassword } from "../lib/password";
 import { parseRedisConnection } from "../lib/queue";
+import { getVerifiedAppearancesBatch } from "../modules/matches/matches.service";
 import { calculateReliability } from "../modules/bookings/reliability";
 import {
   assertSeedAllowed,
@@ -207,6 +208,17 @@ describe("development world", () => {
       },
     });
     expect(derbies).toBe(8);
+  });
+
+  it("gives each Atlas Hydra FC Player eight verified Appearances", async () => {
+    const team = await db.team.findFirstOrThrow({
+      where: { name: "Atlas Hydra FC" },
+      include: { members: true },
+    });
+    const userIds = team.members.map(member => member.userId);
+    const appearances = await getVerifiedAppearancesBatch(userIds, db);
+    expect(userIds).toHaveLength(5);
+    expect(userIds.map(userId => appearances.get(userId))).toEqual([8, 8, 8, 8, 8]);
   });
 
   it("matches reliability counters to the seeded booking outcomes", async () => {
