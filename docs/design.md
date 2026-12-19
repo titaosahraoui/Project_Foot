@@ -27,13 +27,14 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Pitch Owners get objective information about each Team's booking reliability.
 - Match scores are verified through both Captains and the Pitch Owner.
 - Team Elo and records update exactly once per verified match.
+- Every Player has an individual Elo, shown on their player card. _(to be specified in its own spec)_
 - Each app serves one audience, with complete and recoverable lifecycle experiences.
 
 ## Non-goals
 
 - Social feed, follows, posts, comments, reactions and general-purpose chat
 - Online payments, deposits, commissions or Stripe integration
-- Individual Elo or inferred player skill
+- Inferred player skill other than the individual Elo
 - Goals, assists, cards, Player of the Match or other player performance claims
 - Sportsmanship stars, written reviews or subjective reputation
 - Automatic opponent assignment
@@ -106,7 +107,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - `TeamLineup`: formation and ordered player positions for the Team.
 - `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match.
 
-Player cards show profile information, verified appearances and the Team's competitive record. They never show unverified goals, assists, Player of the Match or individual Elo.
+Player cards show profile information, verified appearances, the Player's individual Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
 
 ### Matchmaking
 
