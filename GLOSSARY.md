@@ -20,6 +20,14 @@ _Avoid_: Squad, club
 **Captain**:
 A Player who leads a specific team. Captain is a position within a team, not a Role.
 
+**Lineup**:
+The formation a Team plays in one Format, with a Player in each position, set by its Captain. Each match keeps the Lineup set for it before kick-off.
+_Avoid_: Field, tactics
+
+**Appearance**:
+A Player's place in the Lineup their Team kept for a match whose result is verified. A Player keeps their Appearances for every Team, including Teams they have left.
+_Avoid_: Cap, game played, match played (as the counted term)
+
 **Pitch Owner**:
 An account that operates one or more Pitches and manages them through the desktop dashboard. A Pitch Owner is never also a Player.
 _Avoid_: Owner (alone, when team ownership could be meant), venue manager
@@ -82,3 +90,10 @@ A Booking that is awaiting the Pitch Owner's confirmation or is confirmed, and t
 **Verified Result**:
 The single score a Match ends with, reached by Result Consensus (Unanimous, Majority or Captains Agreed) or by Admin resolution. Only a Verified Result moves Elo and reliability.
 _Avoid_: Final score, confirmed result
+
+**Rank**:
+A Team's position on the Algiers Leaderboard, among Teams with at least one Verified Result. A higher Elo ranks first; between equal Elo, the Team with more wins.
+_Avoid_: Position (taken by the Lineup), standing (as the counted term)
+
+**Unranked**:
+A Team with no Verified Result yet, so it has no Rank.
