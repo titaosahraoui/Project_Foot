@@ -1,4 +1,4 @@
-import { LargeTitle, ScreenState } from "@/components/screen";
+import { ScreenState } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -8,7 +8,6 @@ import { useNavigation } from "@react-navigation/native";
 import { focusManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AppState, type AppStateStatus, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { NotificationRow } from "../components/notifications";
 import { api } from "../lib/api";
 import { groupByDay, resolveNotificationDeepLink } from "../lib/notification-center";
@@ -90,7 +89,8 @@ export function NotificationsScreen() {
         setUnavailable((old) => new Set(old).add(notification.id));
         return;
       }
-      navigation.navigate(link.tab, { screen: link.screen, params: link.params });
+      // The page opens in the stack of the tab you are in; every tab holds these screens.
+      navigation.navigate(link.screen, link.params);
     } catch {
       setUnavailable((old) => new Set(old).add(notification.id));
     } finally {
@@ -144,32 +144,29 @@ export function NotificationsScreen() {
   })();
 
   return (
-    // SafeAreaView ignores className on native, so it takes style; the ScrollView carries the theme.
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    // The glass top bar carries the title and handles the top inset.
+    <View style={{ flex: 1 }}>
       <ScrollView
-        className="bg-background flex-1"
+        className="flex-1"
         contentContainerClassName="gap-6 px-4 pb-10 pt-4"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
         }
       >
-        <LargeTitle
-          title="Notifications"
-          actions={
-            unreadCount > 0 ? (
-              <Button
-                variant="ghost"
-                className="h-auto min-h-11"
-                disabled={markAllRead.isPending}
-                onPress={() => markAllRead.mutate()}
-              >
-                <Text>Mark all as read</Text>
-              </Button>
-            ) : null
-          }
-        />
+        {unreadCount > 0 ? (
+          <View className="flex-row justify-end">
+            <Button
+              variant="ghost"
+              className="h-auto min-h-11"
+              disabled={markAllRead.isPending}
+              onPress={() => markAllRead.mutate()}
+            >
+              <Text>Mark all as read</Text>
+            </Button>
+          </View>
+        ) : null}
         {body}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

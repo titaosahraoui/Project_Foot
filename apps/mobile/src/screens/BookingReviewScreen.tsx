@@ -128,14 +128,14 @@ export function BookingReviewScreen({ route, navigation }: Props) {
 
   if (challengeQuery.isLoading || pitchQuery.isLoading || slotsQuery.isLoading) {
     return (
-      <View className="bg-background px-4 py-6">
+      <View className="bg-transparent px-4 py-6">
         <ScreenState state="loading" />
       </View>
     );
   }
   if (!challenge || !pitch || !option || !slot) {
     return (
-      <View className="bg-background px-4 py-6">
+      <View className="bg-transparent px-4 py-6">
         {challengeQuery.isError || pitchQuery.isError || slotsQuery.isError ? (
           <ScreenState
             state="error"
@@ -165,7 +165,7 @@ export function BookingReviewScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView
-      className="bg-background"
+      className="bg-transparent"
       contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
     >
       <View className="gap-4 px-4 pt-6">

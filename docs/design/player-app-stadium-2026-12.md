@@ -1,0 +1,49 @@
+# Player app redesign: the Stadium direction (Spec 16 brief)
+
+Status: **in progress.** Spec issue #213. Slices: 16.1 #214 (API), 16.2 #215 (this foundation), 16.3 #221 Home, 16.4 #216 Team tab, 16.5 #217 Play and Challenge, 16.6 #218 Match, 16.7 #219 Booking flow, 16.8 #220 Inbox, Player card and Podium.
+
+Decisions: ADR 0005 (amended for Spec 16) and [ADR 0006](../adr/0006-player-app-draws-its-own-tab-bar.md). Map: #196. Navigation: #200. Vocabulary: `GLOSSARY.md`.
+
+## The direction
+
+The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadium** (#201): glass on the bars, the stadium at night under them, big Barlow Condensed numbers, cards with depth, content that slides in, numbers that count up, and a small bounce on anything tappable. The prototype branches are throwaway; slices rebuild the parts with tests and never promote their code.
+
+## Standing rules
+
+- Dark only. Inter and Barlow Condensed.
+- Lime for the one primary action on a screen, plus the active tab. Team crests are never lime.
+- A status is a word plus an icon, never colour alone.
+- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup and Sign in. Reduce Motion does not silence them; it turns off every spring, bounce, count-up, pulse and entrance animation.
+- Layouts leave room for French strings about 30% longer, and nothing clips one step above the default text size.
+- Tokens come from `global.css` (generated from `@footconnect/ui`), never ad-hoc colours.
+- Sheets are native form sheets, never the kit's Dialog. A kit part that portals inside a sheet needs a named `PortalHost` inside it. One sheet at a time.
+
+## The kit split
+
+- **Kit** (`src/components/ui/`, React Native Reusables on Uniwind): `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog`, `Skeleton`. Added with `ui:add` and `ui:fonts`, never hand-edited.
+- **Stadium** (`src/components/stadium/`): surfaces, the one button family, crest, chips, scoreboard, matchday card, countdown bar, motion and haptics. Rules in `apps/mobile/AGENTS.md`.
+- The kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` leave as slices restyle their screens; 16.8 removes them.
+
+## What 16.2 built
+
+- The Stadium parts and their pure rules in `src/lib/` (`crest`, `motion-rules`, `countdown`, `tab-bar`, `shared-pages`), each with tests.
+- Four tabs on the app's own floating glass bar, with Notifications behind Home's bell and every shared page in every tab's stack.
+- Every existing screen moved onto the shell: a stadium backdrop behind it and the glass top bar over it; the rest of each screen is unchanged for its slice to restyle.
+- Floodlit Sign in and Register.
+
+Pull request: _link added when opened._
+
+## The shared iPhone checklist
+
+Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm --filter @footconnect/api prisma:seed --confirm` against the test database), with Expo Go's tools button hidden. The agent runs an Expo web preview first; it only narrows problems. The owner ticks each item and drags one screenshot per changed screen and state into the PR (not into `docs/design/`). A failure is fixed in the same PR and only the failed items are re-checked; a failure from the kit or Expo Go gets its own issue and doesn't block the merge.
+
+1. **Data:** each changed screen with the seeded in-flight data, as `captain.a` and as `player.a2`, and empty wherever it has an empty state.
+2. **Bars:** nothing under the floating tab bar or the home indicator, including docked buttons on pages pushed in Home's and Play's stacks.
+3. **Keyboard:** it never covers the field being typed in, and the screen still scrolls with it open.
+4. **Sheets:** they open as native form sheets and close by swiping down.
+5. **Haptics:** they fire where the design calls for them and nowhere else.
+6. **Reduce Motion:** springs, bounces, count-ups, pulses and entrance animations are off.
+7. **VoiceOver:** each new Stadium part (crests, chips, cards, countdowns) reads as one item that makes sense.
+8. **Larger Text, one step above the default:** nothing is clipped.
+
+Android and TalkBack are not checked and don't block Spec 16.

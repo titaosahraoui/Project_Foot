@@ -1,0 +1,114 @@
+import * as React from "react";
+import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
+import Animated, {
+  FadeInDown,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+} from "react-native-reanimated";
+import { countUpFrom, countUpValue, entranceDelayMs, pressScale, shouldAnimate, springTarget } from "../../lib/motion-rules";
+
+/** True when the phone's Reduce Motion setting is on. */
+export function useReduceMotion(): boolean {
+  return useReducedMotion();
+}
+
+/** Moves a shared value to `value`: a spring normally, a jump with Reduce Motion. */
+export function useSpringValue(value: number, config = { damping: 16, stiffness: 180, mass: 0.8 }) {
+  const reduce = useReduceMotion();
+  const shared = useSharedValue(value);
+  React.useEffect(() => {
+    const target = springTarget(value, reduce);
+    shared.value = target.animated ? withSpring(target.value, config) : target.value;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value, reduce, shared]);
+  return shared;
+}
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+/** Anything tappable: a small bounce when pressed. Reduce Motion turns the bounce off. */
+export function PressBounce({
+  style,
+  children,
+  scaleTo = 0.96,
+  onPressIn,
+  onPressOut,
+  ...rest
+}: Omit<PressableProps, "style"> & { style?: StyleProp<ViewStyle>; scaleTo?: number }) {
+  const reduce = useReduceMotion();
+  const scale = useSharedValue(1);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const move = (pressed: boolean) => {
+    const to = pressScale({ pressed, reduceMotion: reduce, scaleTo });
+    scale.value = shouldAnimate(reduce) ? withSpring(to, { damping: 14, stiffness: 360 }) : to;
+  };
+  return (
+    <AnimatedPressable
+      {...rest}
+      onPressIn={(e) => {
+        move(true);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        move(false);
+        onPressOut?.(e);
+      }}
+      style={[style, animated]}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}
+
+/** A number that counts up to `to` once it is shown. With Reduce Motion it is `to` at once. */
+export function useCountUp(
+  to: number | null,
+  { from, durationMs = 900 }: { from?: number; durationMs?: number } = {},
+): number | null {
+  const reduce = useReduceMotion();
+  const [value, setValue] = React.useState<number | null>(to);
+  React.useEffect(() => {
+    if (to === null) {
+      setValue(null);
+      return;
+    }
+    const start = from ?? countUpFrom(to);
+    if (!shouldAnimate(reduce) || start === to) {
+      setValue(to);
+      return;
+    }
+    let frame = 0;
+    const t0 = Date.now();
+    const step = () => {
+      const elapsedMs = Date.now() - t0;
+      setValue(countUpValue({ from: start, to, elapsedMs, durationMs, reduceMotion: false }));
+      if (elapsedMs < durationMs) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [to, from, durationMs, reduce]);
+  return value;
+}
+
+/** Content that slides in as its screen shows. `index` staggers a list. Nothing moves with Reduce Motion. */
+export function Entrance({
+  index = 0,
+  style,
+  children,
+}: {
+  index?: number;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const reduce = useReduceMotion();
+  return (
+    <Animated.View
+      entering={shouldAnimate(reduce) ? FadeInDown.duration(320).delay(entranceDelayMs(index, reduce)) : undefined}
+      style={style}
+    >
+      {children}
+    </Animated.View>
+  );
+}

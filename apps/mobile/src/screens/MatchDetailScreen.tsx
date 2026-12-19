@@ -165,14 +165,14 @@ export function MatchDetailScreen({ route, navigation }: Props) {
 
   if (matchQuery.isPending) {
     return (
-      <View className="bg-background flex-1 px-4 pt-4">
+      <View className="bg-transparent flex-1 px-4 pt-4">
         <ScreenState state="loading" />
       </View>
     );
   }
   if (matchQuery.isError || !match) {
     return (
-      <View className="bg-background flex-1 px-4 pt-4">
+      <View className="bg-transparent flex-1 px-4 pt-4">
         <ScreenState state="error" onRetry={() => void matchQuery.refetch()} />
       </View>
     );
@@ -230,7 +230,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView
-      className="bg-background flex-1"
+      className="bg-transparent flex-1"
       contentContainerClassName="gap-5 px-4 pb-10 pt-4"
       refreshControl={
         <RefreshControl

@@ -55,7 +55,7 @@ export function CreateTeamScreen({ navigation }: Props) {
   const nameError = problemFor(problems, "name");
 
   return (
-    <ScrollView className="bg-background flex-1" contentContainerClassName="gap-5 px-4 pb-10 pt-6" keyboardShouldPersistTaps="handled">
+    <ScrollView className="bg-transparent flex-1" contentContainerClassName="gap-5 px-4 pb-10 pt-6" keyboardShouldPersistTaps="handled">
       <Text className="text-text-secondary text-base">You'll be its Captain. You can invite Players next.</Text>
 
       <View accessibilityLiveRegion="polite" collapsable={false}>
