@@ -18,7 +18,7 @@ import { nextScheduledMatch } from "../lib/next-match";
 import { mapsUrl } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
-import type { TabParamList } from "../navigation";
+import { HomeBoard, HomeHub, HomeStadium, useHomeData, useShellVariant } from "../components/prototype-shell";
 
 /** The current time, moved on every half minute so deadlines drop off while the screen is open. */
 function useNow(): Date {
@@ -32,9 +32,10 @@ function useNow(): Date {
 
 const cardSkeleton = <Skeleton className="h-40 w-full rounded-xl" />;
 
-export function HomeScreen() {
+function HomeToday() {
   const { user } = useAuth();
-  const nav = useNavigation<NavigationProp<TabParamList>>();
+  // Prototype: Notifications now lives in Home's stack, so the tab types no longer list it.
+  const nav = useNavigation<NavigationProp<any>>();
   const now = useNow();
 
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
@@ -308,4 +309,17 @@ export function HomeScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+/** PROTOTYPE (Spec 16): Home renders the direction the switcher picks; "0" is Spec 15's Home, unchanged. */
+export function HomeScreen() {
+  const { variant } = useShellVariant();
+  return variant === "0" ? <HomeToday /> : <PrototypeHome variant={variant} />;
+}
+
+function PrototypeHome({ variant }: { variant: "A" | "B" | "C" }) {
+  const d = useHomeData();
+  if (variant === "B") return <HomeHub d={d} />;
+  if (variant === "C") return <HomeBoard d={d} />;
+  return <HomeStadium d={d} />;
 }

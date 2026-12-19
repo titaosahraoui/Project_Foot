@@ -15,7 +15,7 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
-import { Bell, CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
+import { CircleUser, House, Trophy, Users, type LucideIcon } from "lucide-react-native";
 import { Icon } from "@/components/ui/icon";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
@@ -24,7 +24,20 @@ import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
-import type { AuthStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
+import type { AuthStackParamList, HomeStackParamList, PlayStackParamList, TeamsStackParamList, TabParamList } from "./src/navigation";
+import {
+  ActionsSheet,
+  BoardBar,
+  CapsuleGlassBar,
+  FLOATING_BAR_GAP,
+  FLOATING_BAR_HEIGHT,
+  HubBar,
+  PrototypeSwitcher,
+  TeamCardSheet,
+  useShellVariant,
+  VariantProvider,
+} from "./src/components/prototype-shell";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -61,6 +74,7 @@ const queryClient = new QueryClient();
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 const TeamStack = createNativeStackNavigator<TeamsStackParamList>();
 const PlayStack = createNativeStackNavigator<PlayStackParamList>();
+const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const Tab = createBottomTabNavigator<TabParamList>();
 
 const navTheme: NavTheme = {
@@ -92,7 +106,7 @@ const stackScreenOptions = {
 function TeamNavigator() {
   return (
     <TeamStack.Navigator screenOptions={stackScreenOptions}>
-      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Teams" }} />
+      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
       <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
@@ -218,11 +232,37 @@ function PlayNavigator() {
 
 const tabIcon: Record<keyof TabParamList, LucideIcon> = {
   Home: House,
-  Teams: Users,
   Play: Trophy,
-  Notifications: Bell,
+  Teams: Users,
   Profile: CircleUser,
 };
+
+const prototypeSheet = {
+  presentation: "formSheet",
+  sheetAllowedDetents: "fitToContents",
+  sheetGrabberVisible: true,
+  headerShown: false,
+  contentStyle: { backgroundColor: colors.surfacePanel },
+} as const;
+
+/** PROTOTYPE (Spec 16): Home's stack holds the bell's Notifications and Home's two sheets. */
+function HomeNavigator() {
+  const { variant } = useShellVariant();
+  const insets = useSafeAreaInsets();
+  const floatPad = variant === "A" ? FLOATING_BAR_HEIGHT + FLOATING_BAR_GAP + insets.bottom : 0;
+  return (
+    <HomeStack.Navigator screenOptions={stackScreenOptions}>
+      <HomeStack.Screen name="HomeMain" component={HomeScreen} options={{ title: "Home", headerShown: false }} />
+      <HomeStack.Screen
+        name="Notifications"
+        component={NotificationsScreen}
+        options={{ title: "", contentStyle: { paddingBottom: floatPad, backgroundColor: colors.bgBase } }}
+      />
+      <HomeStack.Screen name="TeamCardSheet" component={TeamCardSheet} options={{ ...prototypeSheet, title: "Team card" }} />
+      <HomeStack.Screen name="ActionsSheet" component={ActionsSheet} options={{ ...prototypeSheet, title: "Needs your action" }} />
+    </HomeStack.Navigator>
+  );
+}
 
 const tabBadgeStyle = {
   backgroundColor: colors.brand,
@@ -260,12 +300,25 @@ function MainTabs() {
       : 0;
 
   const pendingCount = invitations?.length ?? 0;
-  const unreadNotificationsCount = notificationsData?.unreadCount ?? 0;
+  // Prototype: the unread count moved to Home's bell; the query stays so the bell shares its cache.
+  void notificationsData;
+
+  // PROTOTYPE (Spec 16): the switcher picks the tab bar. "0" keeps Spec 15's stock bar.
+  const { variant } = useShellVariant();
+  const insets = useSafeAreaInsets();
+  const TabBar =
+    variant === "A" ? CapsuleGlassBar : variant === "B" ? HubBar : variant === "C" ? BoardBar : undefined;
+  // A's bar floats over the screen. Home scrolls under it; every other tab ends above it.
+  const floatScene =
+    variant === "A" ? { paddingBottom: FLOATING_BAR_HEIGHT + FLOATING_BAR_GAP + insets.bottom } : undefined;
 
   return (
+    <View style={{ flex: 1 }}>
     <Tab.Navigator
+      tabBar={TabBar ? (props) => <TabBar {...props} /> : undefined}
       screenOptions={({ route }) => ({
         headerShown: false,
+        sceneStyle: route.name === "Home" ? undefined : floatScene,
         // The navigator sizes the bar like the system tab bar: 49 pt plus the home indicator's safe
         // area. Its labels are 10 pt, in Inter Medium from the navigation theme, and "Notifications"
         // fits a fifth of a 360 pt screen at that size. Like the system tab bar, labels don't grow
@@ -288,7 +341,7 @@ function MainTabs() {
     >
       <Tab.Screen
         name="Home"
-        component={HomeScreen}
+        component={HomeNavigator}
         options={{
           tabBarBadge: badgeText(actionsDue),
           tabBarAccessibilityLabel: tabAccessibilityLabel(
@@ -298,29 +351,20 @@ function MainTabs() {
           ),
         }}
       />
+      <Tab.Screen name="Play" component={PlayNavigator} />
       <Tab.Screen
         name="Teams"
         component={TeamNavigator}
         options={{
+          title: "Team",
           tabBarBadge: badgeText(pendingCount),
-          tabBarAccessibilityLabel: tabAccessibilityLabel("Teams", pendingCount, "invitations"),
-        }}
-      />
-      <Tab.Screen name="Play" component={PlayNavigator} />
-      <Tab.Screen
-        name="Notifications"
-        component={NotificationsScreen}
-        options={{
-          tabBarBadge: badgeText(unreadNotificationsCount),
-          tabBarAccessibilityLabel: tabAccessibilityLabel(
-            "Notifications",
-            unreadNotificationsCount,
-            "unread",
-          ),
+          tabBarAccessibilityLabel: tabAccessibilityLabel("Team", pendingCount, "invitations"),
         }}
       />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
+    <PrototypeSwitcher />
+    </View>
   );
 }
 
@@ -373,9 +417,11 @@ export default function App() {
     <SafeAreaProvider onLayout={onLayoutRootView}>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
-          <StatusBar style="light" />
-          <NavigationRoot />
-          <PortalHost />
+          <VariantProvider>
+            <StatusBar style="light" />
+            <NavigationRoot />
+            <PortalHost />
+          </VariantProvider>
         </AuthProvider>
       </QueryClientProvider>
     </SafeAreaProvider>

@@ -53,10 +53,21 @@ export type PlayStackParamList = {
   Leaderboard: { area?: string } | undefined;
 };
 
-export type TabParamList = {
-  Home: undefined;
-  Teams: NavigatorScreenParams<TeamsStackParamList>;
-  Play: NavigatorScreenParams<PlayStackParamList> | undefined;
+/** PROTOTYPE (Spec 16): Home gets a stack for the bell's Notifications and Home's sheets. */
+export type HomeStackParamList = {
+  HomeMain: undefined;
   Notifications: undefined;
+  TeamCardSheet: {
+    recommendation: import("@footconnect/shared").OpponentRecommendation;
+    availability?: TeamAvailability;
+  };
+  ActionsSheet: undefined;
+};
+
+/** Spec 16 tabs: Home, Play, Team, Profile. The Team tab keeps its route name "Teams" in the prototype. */
+export type TabParamList = {
+  Home: NavigatorScreenParams<HomeStackParamList> | undefined;
+  Play: NavigatorScreenParams<PlayStackParamList> | undefined;
+  Teams: NavigatorScreenParams<TeamsStackParamList>;
   Profile: undefined;
 };
