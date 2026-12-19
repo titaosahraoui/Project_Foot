@@ -116,14 +116,14 @@ export function LeaderboardScreen() {
 
   if (board.isPending) {
     return (
-      <View className="bg-background flex-1 px-4 py-4">
+      <View className="bg-transparent flex-1 px-4 py-4">
         <ScreenState state="loading" />
       </View>
     );
   }
   if (board.isError) {
     return (
-      <View className="bg-background flex-1 px-4 py-4">
+      <View className="bg-transparent flex-1 px-4 py-4">
         <ScreenState state="error" onRetry={() => void board.refetch()} />
       </View>
     );
@@ -154,7 +154,7 @@ export function LeaderboardScreen() {
   })();
 
   return (
-    <View className="bg-background flex-1">
+    <View className="bg-transparent flex-1">
       <FlatList
         data={view.rows}
         keyExtractor={(row) => row.team.id}

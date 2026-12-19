@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { SHARED_PAGES } from "./shared-pages";
+
+describe("SHARED_PAGES", () => {
+  it("lists the pages every tab's stack registers", () => {
+    for (const page of [
+      "UpcomingMatches",
+      "MatchDetail",
+      "ChallengeDetail",
+      "TeamDetail",
+      "Leaderboard",
+      "ChoosePitch",
+      "ChooseGameOption",
+      "ChooseSlot",
+      "BookingReview",
+      "OutcomeReview",
+    ]) {
+      expect(SHARED_PAGES).toContain(page);
+    }
+  });
+
+  it("holds each page once", () => {
+    expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
+  });
+
+  it("leaves out the tab roots and Notifications", () => {
+    for (const page of ["Home", "PlayHome", "TeamsList", "Profile", "Notifications"]) {
+      expect(SHARED_PAGES).not.toContain(page);
+    }
+  });
+});

@@ -4,6 +4,23 @@ This app is on Expo SDK 58. Read the exact versioned docs at https://docs.expo.d
 
 The kit is React Native Reusables on Uniwind (ADR 0005). `components/ui/` holds React Native Reusables components, added with `pnpm --filter @footconnect/mobile ui:add` and `ui:fonts`, never edited by hand. Styles are Tailwind classes from the theme in `global.css`, which `src/lib/theme-css.ts` generates from `@footconnect/ui`.
 
+## The kit split (Spec 16)
+
+- **Kit, `src/components/ui/`:** `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog` and `Skeleton`. The kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` are on their way out: slice 16.8 removes them once no screen imports them.
+- **Stadium, `src/components/stadium/` (barrel `index.ts`):** the surfaces the app draws itself. It holds the backdrop, glass top bar and floating tab bar, **every button** (`Button`: `lime`, `outline`, `missing`, `plain`), `Crest`, `StatusChip`, `Scoreboard`, `MatchdayCard`, `CountdownBar`, `Panel`, and the motion and haptics helpers. A part goes here when two or more slices use it. Feature components in `components/<feature>/` compose both.
+
+Stadium rules:
+
+- Use the tokens from `@footconnect/ui` (`colors`, `stadium`, `crestPalette`) and `global.css`. No hex or rgba literal in a component or screen: a new colour becomes a token first. Inline `style` is for values Tailwind can't express (animated values, SVG props, shadows), and even then the colour comes from a token.
+- One lime `Button` per screen. A Team's crest colour comes from `lib/crest.ts` and is never lime.
+- Every spring, bounce, count-up, pulse and entrance goes through `motion.tsx`, which asks `lib/motion-rules.ts`. Never call `withSpring` or `entering=` directly in a screen: Reduce Motion must switch it off. Haptics come from `haptics` only, at the moments the brief names, and do nothing with Reduce Motion on (`runHaptic`). A lime `Button` that fires its own success haptic (Sign in, Register) passes `haptic="none"`.
+- A status is a `StatusChip` (word plus icon). A Stadium part that holds several texts is one accessible item with its own label; icons and crests are `aria-hidden`.
+- The tab bar floats. `ScreenLayout` in `App.tsx` pads every page's bottom by `floatingBarInset`, so pages need no bottom padding for it. Sheets sit above the bar and don't get it.
+- Pages open in the tab you're in. A page that two tabs can reach goes in `SHARED_PAGES` (`lib/shared-pages.ts`) and in the typed `SHARED_SCREENS` map in `App.tsx`; `sharedPages()` builds every tab's screens from the list, and the compiler fails if the map misses a name. A link names a screen, never a tab; navigate with `navigation.navigate("MatchDetail", …)` from the current stack.
+- The tab bar looks a tab up by route name (`tabFor`), never by position. Tab labels scale with Larger Text up to 1.3 times; a long press on a tab shows the system's large content viewer. A count on an icon is the `Badge` part, and its text is part of the parent's accessible name.
+- Top bars come from `stadiumHeader` (set once per stack); a screen sets `title` and, at most, `headerRight`. Screens don't draw their own top safe area or a second title.
+- Screens leave their root transparent (`bg-transparent`): `ScreenLayout` draws the stadium backdrop. Sheets and modals keep `bg-background`.
+
 ## Kit rules learned in 15.1
 
 - iOS names an input with `accessibilityLabel`, Android with `aria-labelledby`. React Native 0.88 honours `aria-labelledby` only on Android. Give an input both.

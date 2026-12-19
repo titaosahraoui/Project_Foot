@@ -6,10 +6,10 @@ import { Text } from "@/components/ui/text";
 import type { MatchSummary, OpponentRecommendation } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { useNavigation, type NavigationProp } from "@react-navigation/native";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { Linking, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { ActionList, NextMatchCard, SectionTitle, TeamCard, WindowOpponents } from "../components/home";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
@@ -18,7 +18,7 @@ import { nextScheduledMatch } from "../lib/next-match";
 import { mapsUrl } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
-import type { TabParamList } from "../navigation";
+import type { HomeStackParamList, TabParamList } from "../navigation";
 
 /** The current time, moved on every half minute so deadlines drop off while the screen is open. */
 function useNow(): Date {
@@ -34,7 +34,10 @@ const cardSkeleton = <Skeleton className="h-40 w-full rounded-xl" />;
 
 export function HomeScreen() {
   const { user } = useAuth();
-  const nav = useNavigation<NavigationProp<TabParamList>>();
+  // Shared pages open in Home's own stack. The matchmaking pages and the Team tab's forms live in
+  // other tabs' stacks until the Home and Team slices bring them here.
+  const nav = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
+  const tabs = nav.getParent<NavigationProp<TabParamList>>();
   const now = useNow();
 
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
@@ -126,26 +129,22 @@ export function HomeScreen() {
         nav.navigate("Notifications");
         return;
       case "ChallengeDetail":
-        nav.navigate("Play", { screen: "ChallengeDetail", params: { challengeId: target.challengeId }, initial: false });
+        nav.navigate("ChallengeDetail", { challengeId: target.challengeId });
         return;
       case "ChoosePitch":
-        nav.navigate("Play", { screen: "ChoosePitch", params: { challengeId: target.challengeId }, initial: false });
+        nav.navigate("ChoosePitch", { challengeId: target.challengeId });
         return;
       case "MatchDetail":
-        nav.navigate("Play", { screen: "MatchDetail", params: { matchId: target.matchId }, initial: false });
+        nav.navigate("MatchDetail", { matchId: target.matchId });
         return;
       case "OutcomeReview":
-        nav.navigate("Play", {
-          screen: "OutcomeReview",
-          params: { outcomeId: target.outcomeId, bookingId: target.bookingId },
-          initial: false,
-        });
+        nav.navigate("OutcomeReview", { outcomeId: target.outcomeId, bookingId: target.bookingId });
         return;
     }
   };
 
   const openMatch = (match: MatchSummary) =>
-    nav.navigate("Play", { screen: "MatchDetail", params: { matchId: match.id }, initial: false });
+    nav.navigate("MatchDetail", { matchId: match.id });
   const openDirections = (match: MatchSummary) => {
     const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "web";
     void Linking.openURL(
@@ -156,17 +155,17 @@ export function HomeScreen() {
     );
   };
   const publishWindow = () =>
-    nav.navigate("Play", { screen: "LookingForMatchEditor", params: { teamId: activeTeam?.id }, initial: false });
+    tabs?.navigate("Play", { screen: "LookingForMatchEditor", params: { teamId: activeTeam?.id }, initial: false });
   const seeOpponents = () => {
     if (!openWindow) return publishWindow();
-    nav.navigate("Play", {
+    tabs?.navigate("Play", {
       screen: "RecommendedOpponents",
       params: { availabilityId: openWindow.id, teamId: openWindow.teamId, availability: openWindow },
       initial: false,
     });
   };
   const openOpponent = (opponent: OpponentRecommendation) =>
-    nav.navigate("Play", { screen: "TeamDetail", params: { teamId: opponent.team.id }, initial: false });
+    nav.navigate("TeamDetail", { teamId: opponent.team.id });
 
   // "Find an opponent" appears once: the lime button under the title when nothing is due,
   // otherwise an outline button in an empty Next match card.
@@ -175,10 +174,10 @@ export function HomeScreen() {
   const findOpponentInCard = isCaptain && actions.length > 0;
 
   return (
-    // SafeAreaView ignores className on native, so it takes style; the ScrollView carries the theme.
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    // The glass top bar handles the top inset.
+    <View style={{ flex: 1 }}>
       <ScrollView
-        className="bg-background flex-1"
+        className="flex-1"
         contentContainerClassName="gap-8 px-4 pb-10 pt-4"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
@@ -190,12 +189,11 @@ export function HomeScreen() {
           <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />
         ) : !activeTeam ? (
           <View className="gap-4">
-            <LargeTitle title="Home" />
             <ScreenState
               state="empty"
               title="You're not in a Team yet"
               message="Create a Team to publish windows and play ranked matches, or join one from an invitation."
-              action={{ label: "Create a Team", onPress: () => nav.navigate("Teams", { screen: "CreateTeam" }) }}
+              action={{ label: "Create a Team", onPress: () => tabs?.navigate("Team", { screen: "CreateTeam" }) }}
             />
             <ListRow
               title="Invitations"
@@ -204,7 +202,7 @@ export function HomeScreen() {
                   ? `${invitationsQuery.data.length} waiting`
                   : "None waiting",
               ]}
-              onPress={() => nav.navigate("Teams", { screen: "Invitations" })}
+              onPress={() => tabs?.navigate("Team", { screen: "Invitations" })}
             />
           </View>
         ) : (
@@ -273,7 +271,7 @@ export function HomeScreen() {
                 rank={rank}
                 reliability={reliabilityQuery.data}
                 latest={historyQuery.data?.items[0]}
-                onLeaderboard={() => nav.navigate("Teams", { screen: "Leaderboard" })}
+                onLeaderboard={() => nav.navigate("Leaderboard")}
               />
             )}
 
@@ -306,6 +304,6 @@ export function HomeScreen() {
           </>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -1,4 +1,4 @@
-import { LargeTitle, ListRow, ScreenState } from "@/components/screen";
+import { ListRow, ScreenState } from "@/components/screen";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -7,7 +7,6 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import {
   CaptainOnlyAlert,
   ChallengeRow,
@@ -171,17 +170,16 @@ export function PlayScreen({ navigation }: Props) {
   })();
 
   return (
-    // SafeAreaView ignores className on native, so it takes style; the ScrollView carries the theme.
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    // The glass top bar carries the title and handles the top inset.
+    <View style={{ flex: 1 }}>
       <ScrollView
-        className="bg-background flex-1"
+        className="bg-transparent flex-1"
         contentContainerClassName="gap-8 px-4 pb-10 pt-4"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
         }
       >
         <View className="gap-4">
-          <LargeTitle title="Play" />
           {isCaptain ? (
             <Button className="h-auto min-h-12 w-full" onPress={findOpponent}>
               <Text>Find an opponent</Text>
@@ -205,6 +203,6 @@ export function PlayScreen({ navigation }: Props) {
 
         <Section title="Matches">{matches}</Section>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -75,14 +75,14 @@ export function TeamDetailScreen({ route }: { route: { params: { teamId: string 
 
   if (teamQuery.isPending) {
     return (
-      <View className="bg-background flex-1 px-4 py-4">
+      <View className="bg-transparent flex-1 px-4 py-4">
         <ScreenState state="loading" skeleton={<TeamDetailSkeleton />} />
       </View>
     );
   }
   if (teamQuery.isError || !team) {
     return (
-      <View className="bg-background flex-1 px-4 py-4">
+      <View className="bg-transparent flex-1 px-4 py-4">
         <ScreenState state="error" onRetry={() => void teamQuery.refetch()} />
       </View>
     );
@@ -104,7 +104,7 @@ export function TeamDetailScreen({ route }: { route: { params: { teamId: string 
 
   return (
     <ScrollView
-      className="bg-background flex-1"
+      className="bg-transparent flex-1"
       contentContainerClassName="gap-6 px-4 pb-10 pt-4"
       refreshControl={
         <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />

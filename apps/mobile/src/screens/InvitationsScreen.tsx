@@ -70,7 +70,7 @@ export function InvitationsScreen() {
   })();
 
   return (
-    <ScrollView className="bg-background flex-1" contentContainerClassName="px-4 pb-10 pt-4">
+    <ScrollView className="bg-transparent flex-1" contentContainerClassName="px-4 pb-10 pt-4">
       {accept.isError || decline.isError ? (
         <View accessibilityLiveRegion="polite" className="pb-3">
           <Text className="text-destructive text-sm">Couldn't answer that invitation. Try again.</Text>

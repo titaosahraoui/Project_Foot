@@ -1,5 +1,5 @@
 import { FormField, type InputRef } from "@/components/forms";
-import { ConfirmDialog, LargeTitle, ListRow, ScreenState } from "@/components/screen";
+import { ConfirmDialog, ListRow, ScreenState } from "@/components/screen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,13 +9,12 @@ import { Text } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import type { AuthUser, PlayerPosition, SkillLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import type { BottomTabNavigationProp } from "@react-navigation/bottom-tabs";
+import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useNavigation } from "@react-navigation/native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, MapPin } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
 import { SectionTitle } from "../components/home";
 import { ProfileChoiceField, ProfileLocationFields, ProfileSkeleton } from "../components/profile";
 import { PlayerAvatar } from "../components/team";
@@ -26,7 +25,7 @@ import { checkProfile } from "../lib/profile-form";
 import { describeLocation } from "../lib/profile-location";
 import { queryKeys } from "../lib/query-keys";
 import { summarizeTeamForList } from "../lib/team-summary";
-import type { TabParamList } from "../navigation";
+import type { ProfileStackParamList } from "../navigation";
 
 const POSITION_LABEL: Record<PlayerPosition, string> = {
   GK: "Goalkeeper",
@@ -198,7 +197,7 @@ function ProfileForm({ profile, onDone, onSaved }: { profile: AuthUser; onDone: 
 
 function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boolean; onEdit: () => void }) {
   const { user, logout } = useAuth();
-  const navigation = useNavigation<BottomTabNavigationProp<TabParamList>>();
+  const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList>>();
   const [askSignOut, setAskSignOut] = React.useState(false);
   const teams = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
   const area = describeLocation(profile.lat, profile.lng);
@@ -260,7 +259,7 @@ function ProfileView({ profile, saved, onEdit }: { profile: AuthUser; saved: boo
                   title={t.name}
                   leading={<PlayerAvatar name={t.name} uri={t.logoUrl} />}
                   meta={[s.positionLabel, s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"]}
-                  onPress={() => navigation.navigate("Teams", { screen: "TeamDetail", params: { teamId: t.id } })}
+                  onPress={() => navigation.navigate("TeamDetail", { teamId: t.id })}
                 />
               </View>
             );
@@ -333,19 +332,18 @@ export function ProfileScreen() {
   })();
 
   return (
-    // SafeAreaView ignores className on native, so it takes style; the ScrollView carries the theme.
-    <SafeAreaView edges={["top"]} style={{ flex: 1 }}>
+    // The glass top bar carries the title and handles the top inset.
+    <View style={{ flex: 1 }}>
       <ScrollView
-        className="bg-background flex-1"
+        className="flex-1"
         contentContainerClassName="gap-6 px-4 pb-10 pt-4"
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
         }
       >
-        <LargeTitle title="Profile" />
         {body}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

@@ -239,16 +239,23 @@ Both changes are calculated from the pre-match ratings and applied in one transa
 
 ### Player mobile app
 
-Tabs: **Home, Teams, Play, Notifications, Profile.**
+Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-own-tab-bar.md), decided in #200). Notifications is not a tab: it opens from a bell in Home's top bar and pushes onto Home's stack, with the unread count in the bell's accessible name.
+
+**Navigation (Spec 16, #213).**
+
+- **The bar:** a floating glass capsule above the home indicator, drawn by the app on React Navigation's JavaScript bottom-tab navigator. A lime pill springs to the selected tab, badges pop when their count changes, and each switch gives a light haptic tick. Home's badge counts actions due (Captains only) and Team's counts invitations. Glass shows on iOS 26 and later; elsewhere the bar is a dark see-through surface.
+- **Pages open in the tab you're in.** Each tab's stack registers the shared pages: Matches, Match (with its score sheets), Challenge, Team, Leaderboard, the Booking flow and the Booking outcome. Back returns to where you were, tapping the current tab returns to its first screen, and the tab bar stays on pushed pages. A notification opens its page in the stack of the tab you're in; its link never names a tab.
+- **Pages that live in one tab:** the matchmaking pages (availability, opponents, Send challenge, Challenges) belong to Play's stack, and Create Team and Invitations to Team's. Home links to them by switching tab until the Home and Team slices bring them in.
+- **Bars:** a glass top bar with the title and at most one action, over the stadium at night. The bar floats, so every page stops above it and the home indicator.
 
 - **Home:** active Team, real Elo or Unranked, Algiers leaderboard position, reliability, next match, Needs your action (answer a challenge, book a Pitch or book again, submit or review the score, and review a Booking outcome, from the viewer action queue) and recommended opponents. It never shows a rating gain that didn't happen.
-- **Teams:** Team list and Team detail, with the most important information first (name, rating, reliability, next match), Captain-first roster, grouped Captain-only actions, and lineup and formation editor. _(restyle: spec #14)_
+- **Team:** Team list and Team detail, with the most important information first (name, rating, reliability, next match), Captain-first roster, grouped Captain-only actions, and lineup and formation editor. _(restyle: spec #14)_
 - **Play:** publish availability, review recommendations, manage challenges, book after acceptance, follow Booking status. Pitches show their Game Options and Supported Formats.
-- **Notifications:** challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.
+- **Notifications** (behind the bell on Home): challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.
 - **Profile:** identity, player card and a prompt for missing fields, explaining that location is needed for matchmaking. _(restyle: spec #14)_
 - **Leaderboard:** one list of ranked Teams in Algiers, with the viewer's Team marked and Unranked Teams explained. _(design: spec #179)_
 
-The mobile app shares the dashboard's **Stadium-at-Night** visual language. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.
+The mobile app shares the dashboard's **Stadium-at-Night** visual language and, from Spec 16, its own **Stadium** direction ([brief](design/player-app-stadium-2026-12.md)): glass bars, scoreboards, crests, and motion and haptics that Reduce Motion turns off. Sign in and Register are **Floodlit**: the mark, a big Barlow title and the form on a raised panel, with each field's problem under it and API problems in a red panel. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.
 
 ### Pitch Owner dashboard _(spec #12)_
 

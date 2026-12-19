@@ -1,4 +1,5 @@
 import type { NotificationDto } from "@footconnect/shared";
+import type { SharedPage } from "./shared-pages";
 import { formatDay } from "./time-words";
 
 /** A lucide icon per kind of notification. The screen maps each name to its component. */
@@ -15,9 +16,12 @@ export interface NotificationMeta {
   icon: NotificationIconName;
 }
 
+/**
+ * Where a notification leads. It names a screen and never a tab: the page opens in the stack of
+ * the tab you're in, and every tab's stack holds these screens (`SHARED_PAGES`).
+ */
 export interface NotificationDeepLink {
-  tab: "Play" | "Teams";
-  screen: string;
+  screen: SharedPage;
   params?: Record<string, unknown>;
   requiresPreflight: boolean;
 }
@@ -67,7 +71,6 @@ export function resolveNotificationDeepLink(
   if (!resourceType || !resourceId) {
     if (type.includes("ELO") || type.includes("RATING") || type.includes("LEADERBOARD")) {
       return {
-        tab: "Teams",
         screen: "Leaderboard",
         requiresPreflight: false,
       };
@@ -78,43 +81,35 @@ export function resolveNotificationDeepLink(
   switch (resourceType) {
     case "challenge":
       return {
-        tab: "Play",
         screen: "ChallengeDetail",
         params: { challengeId: resourceId },
         requiresPreflight: true,
       };
     case "match":
       return {
-        tab: "Play",
         screen: "MatchDetail",
         params: { matchId: resourceId },
         requiresPreflight: true,
       };
     case "booking":
       return {
-        tab: "Play",
         screen: "UpcomingMatches",
         requiresPreflight: true,
       };
     case "outcome":
       return {
-        tab: "Play",
         screen: "OutcomeReview",
         params: { outcomeId: resourceId },
         requiresPreflight: false,
       };
     case "team":
       return {
-        tab: "Teams",
         screen: "TeamDetail",
         params: { teamId: resourceId },
         requiresPreflight: true,
       };
     default:
-      return {
-        tab: "Play",
-        screen: "PlayHome",
-        requiresPreflight: false,
-      };
+      // A kind of resource the app doesn't know has no page to open.
+      return null;
   }
 }
