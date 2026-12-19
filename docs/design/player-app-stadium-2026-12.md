@@ -31,7 +31,7 @@ The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadi
 - Every existing screen moved onto the shell: a stadium backdrop behind it and the glass top bar over it; the rest of each screen is unchanged for its slice to restyle.
 - Floodlit Sign in and Register.
 
-Pull request: _link added when opened._
+Pull request: [#224](https://github.com/titaosahraoui/Project_Foot/pull/224).
 
 ## The shared iPhone checklist
 
