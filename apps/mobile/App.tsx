@@ -32,12 +32,12 @@ import {
   FLOATING_BAR_GAP,
   FLOATING_BAR_HEIGHT,
   HubBar,
-  PrototypeSwitcher,
   TeamCardSheet,
   useShellVariant,
   VariantProvider,
 } from "./src/components/prototype-shell";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TeamTabScreen, TeamVariantProvider } from "./src/components/prototype-team";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -106,7 +106,8 @@ const stackScreenOptions = {
 function TeamNavigator() {
   return (
     <TeamStack.Navigator screenOptions={stackScreenOptions}>
-      <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Team" }} />
+      {/* PROTOTYPE (Spec 16, Team tab Lineup): the tab opens on the Lineup; "0" in its switcher shows today's list. */}
+      <TeamStack.Screen name="TeamsList" component={TeamTabScreen} options={{ title: "Team", headerShown: false }} />
       <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
       <TeamStack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
@@ -363,7 +364,7 @@ function MainTabs() {
       />
       <Tab.Screen name="Profile" component={ProfileScreen} />
     </Tab.Navigator>
-    <PrototypeSwitcher />
+    {/* PROTOTYPE: the shell stays on Stadium (chosen in #201); the Team tab has its own switcher. */}
     </View>
   );
 }
@@ -418,9 +419,11 @@ export default function App() {
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <VariantProvider>
-            <StatusBar style="light" />
-            <NavigationRoot />
-            <PortalHost />
+            <TeamVariantProvider>
+              <StatusBar style="light" />
+              <NavigationRoot />
+              <PortalHost />
+            </TeamVariantProvider>
           </VariantProvider>
         </AuthProvider>
       </QueryClientProvider>
