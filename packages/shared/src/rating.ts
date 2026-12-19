@@ -8,6 +8,8 @@ import { teamReliabilitySummarySchema } from "./booking";
 
 export const teamRatingSummarySchema = z.object({
   teamId: z.string().uuid().optional(),
+  rank: z.number().int().positive().nullable().optional(),
+  rankedTeamsCount: z.number().int().nonnegative().optional(),
   rating: z.number().int(),
   matchesPlayed: z.number().int().nonnegative(),
   wins: z.number().int().nonnegative(),

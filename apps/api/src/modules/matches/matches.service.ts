@@ -48,6 +48,7 @@ import { ensureSystemDispute, verifyMatchResult } from "./result-verification";
 import { prisma } from "../../lib/prisma";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
+import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as repo from "./matches.repository";
 import type {
@@ -445,7 +446,13 @@ export async function getMatchDetail(
     );
   }
 
-  return toMatchDetail(match, actorId, actorRoles, userRoleInMatch, now);
+  const detail = toMatchDetail(match, actorId, actorRoles, userRoleInMatch, now);
+  if (match.status === "VERIFIED") {
+    const changes = await ratingsService.getMatchRatingChanges(matchId);
+    detail.homeTeam = { ...detail.homeTeam, ...changes.get(match.homeTeamId) };
+    detail.awayTeam = { ...detail.awayTeam, ...changes.get(match.awayTeamId) };
+  }
+  return detail;
 }
 
 /**
@@ -2132,4 +2139,13 @@ export async function getOpenMatchResultDisputesForOwner(
   tx?: RepositoryContext,
 ): Promise<repo.OwnerMatchResultDisputeWithRelations[]> {
   return repo.findOpenMatchResultDisputesForOwner(ownerId, tx);
+}
+
+export async function getVerifiedAppearancesBatch(
+  userIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, number>> {
+  if (userIds.length === 0) return new Map();
+  const counts = await repo.countVerifiedAppearancesByUserIds(userIds, tx);
+  return new Map(counts.map(row => [row.userId, row._count._all]));
 }

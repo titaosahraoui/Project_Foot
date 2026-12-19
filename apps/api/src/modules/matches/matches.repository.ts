@@ -876,3 +876,17 @@ export async function findOpenMatchResultDisputesForOwner(
     },
   });
 }
+
+export function countVerifiedAppearancesByUserIds(
+  userIds: string[],
+  db: RepositoryContext = prisma,
+) {
+  return db.matchLineupPlayer.groupBy({
+    by: ["userId"],
+    where: {
+      userId: { in: userIds },
+      snapshot: { isCurrent: true, match: { status: "VERIFIED" } },
+    },
+    _count: { _all: true },
+  });
+}

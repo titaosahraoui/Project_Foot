@@ -30,6 +30,8 @@ import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../app";
 import { prisma } from "../../lib/prisma";
+import { getTeam } from "../teams/teams.service";
+import { getMatchDetail } from "../matches/matches.service";
 import * as bookingsService from "../bookings/bookings.service";
 
 describe("ratings and leaderboard competitive standings (integration - M12-T04)", { timeout: 60000 }, () => {
@@ -486,6 +488,100 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
 
       expect(res.status).toBe(404);
       expect(res.body.code).toBe("NOT_FOUND");
+    });
+  });
+
+  describe("Spec 16 standings and match details", () => {
+    it("returns null Rank for Unranked Teams and the same ranks and total as the Leaderboard", async () => {
+      const leaderboard = await request(app).get("/api/v1/ratings/leaderboard");
+      for (const teamId of [teamAlphaId, teamBetaId, teamGammaId, teamDeltaId, teamZeroId, teamArchivedId, teamOranId]) {
+        const response = await request(app).get(`/api/v1/ratings/teams/${teamId}`);
+        const row = leaderboard.body.items.find((entry: any) => entry.team.id === teamId);
+        expect(response.body.rank).toBe(row?.rank ?? null);
+        expect(response.body.rankedTeamsCount).toBe(leaderboard.body.total);
+      }
+    });
+
+    it("returns the actual Rank beyond row 100", async () => {
+      const ids = Array.from({ length: 101 }, () => randomUUID());
+      try {
+        await prisma.team.createMany({ data: ids.map(id => ({ id, name: id, status: "ACTIVE" })) });
+        await prisma.teamRating.createMany({
+          data: ids.map(teamId => ({ teamId, rating: 2000, matchesPlayed: 1, wins: 1 })),
+        });
+        const first = await request(app).get("/api/v1/ratings/leaderboard").query({ pageSize: 100 });
+        expect(first.body.items.some((entry: any) => entry.team.id === teamAlphaId)).toBe(false);
+        const second = await request(app).get("/api/v1/ratings/leaderboard").query({ page: 2, pageSize: 100 });
+        const row = second.body.items.find((entry: any) => entry.team.id === teamAlphaId);
+        const response = await request(app).get(`/api/v1/ratings/teams/${teamAlphaId}`);
+        expect(row.rank).toBeGreaterThan(100);
+        expect(response.body.rank).toBe(row.rank);
+        expect(response.body.rankedTeamsCount).toBe(second.body.total);
+      } finally {
+        await prisma.teamRating.deleteMany({ where: { teamId: { in: ids } } });
+        await prisma.team.deleteMany({ where: { id: { in: ids } } });
+      }
+    });
+
+    it("sends both Teams' Elo changes only for verified matches", async () => {
+      const detail = await getMatchDetail(captainUserId, ["PLAYER"], matchFixtureId);
+      expect(detail.homeTeam).toMatchObject({ ratingBefore: 1284, ratingAfter: 1300, ratingChange: 16 });
+      expect(detail.awayTeam).toMatchObject({ ratingBefore: 1216, ratingAfter: 1200, ratingChange: -16 });
+      try {
+        await prisma.match.update({ where: { id: matchFixtureId }, data: { status: "DISPUTED" } });
+        const disputed = await getMatchDetail(captainUserId, ["PLAYER"], matchFixtureId);
+        for (const team of [disputed.homeTeam, disputed.awayTeam]) {
+          expect(team).not.toHaveProperty("ratingBefore");
+          expect(team).not.toHaveProperty("ratingAfter");
+          expect(team).not.toHaveProperty("ratingChange");
+        }
+      } finally {
+        await prisma.match.update({ where: { id: matchFixtureId }, data: { status: "VERIFIED" } });
+      }
+    });
+
+    it("counts only current verified Lineups, including after a Player leaves a Team", async () => {
+      const player = await prisma.user.create({
+        data: { email: `appearance-${runId}@example.test`, passwordHash: "hash-placeholder", displayName: "Player", roles: ["PLAYER"] },
+      });
+      const member = await prisma.teamMembership.create({
+        data: { teamId: teamAlphaId, userId: player.id, role: "MEMBER", status: "ACTIVE" },
+      });
+      const card = async (teamId = teamAlphaId) =>
+        (await getTeam(teamId)).members.find(m => m.userId === player.id);
+      const snapshot = async (version: number, isCurrent: boolean, userId: string) =>
+        prisma.matchLineupSnapshot.create({
+          data: {
+            matchId: matchFixtureId, teamId: teamAlphaId, formationCode: "1-2-1",
+            submittedById: captainUserId, version, isCurrent,
+            players: { create: { userId, displayName: "Player", positionCode: "GK", sortOrder: 0 } },
+          },
+        });
+      try {
+        expect(await card()).toMatchObject({ verifiedAppearances: 0 });
+        const old = await snapshot(1, false, player.id);
+        const replacement = await snapshot(2, true, captainUserId);
+        expect(await card()).toMatchObject({ verifiedAppearances: 0 });
+        await prisma.matchLineupSnapshot.update({ where: { id: replacement.id }, data: { isCurrent: false } });
+        await prisma.matchLineupSnapshot.update({ where: { id: old.id }, data: { isCurrent: true } });
+        expect(await card()).toMatchObject({ verifiedAppearances: 1 });
+        for (const status of ["DISPUTED", "CANCELLED", "NO_SHOW"] as const) {
+          await prisma.match.update({ where: { id: matchFixtureId }, data: { status } });
+          expect(await card()).toMatchObject({ verifiedAppearances: 0 });
+        }
+        await prisma.matchResult.update({ where: { matchId: matchFixtureId }, data: { verificationMethod: "ADMIN_RESOLVED" } });
+        await prisma.match.update({ where: { id: matchFixtureId }, data: { status: "VERIFIED" } });
+        expect(await card()).toMatchObject({ verifiedAppearances: 1 });
+        await prisma.teamMembership.update({ where: { id: member.id }, data: { status: "LEFT" } });
+        await prisma.teamMembership.create({ data: { teamId: teamBetaId, userId: player.id, role: "MEMBER", status: "ACTIVE" } });
+        expect(await card(teamBetaId)).toMatchObject({ verifiedAppearances: 1 });
+      } finally {
+        await prisma.matchLineupSnapshot.deleteMany({ where: { matchId: matchFixtureId } });
+        await prisma.teamMembership.deleteMany({ where: { userId: player.id } });
+        await prisma.user.delete({ where: { id: player.id } });
+        await prisma.matchResult.update({ where: { matchId: matchFixtureId }, data: { verificationMethod: "UNANIMOUS" } });
+        await prisma.match.update({ where: { id: matchFixtureId }, data: { status: "VERIFIED" } });
+      }
     });
   });
 

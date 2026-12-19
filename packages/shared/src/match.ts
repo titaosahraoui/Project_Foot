@@ -137,7 +137,15 @@ export const matchSummarySchema = z.object({
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 
+const matchDetailTeamSchema = matchTeamSummarySchema.extend({
+  ratingBefore: z.number().int().optional(),
+  ratingAfter: z.number().int().optional(),
+  ratingChange: z.number().int().optional(),
+});
+
 export const matchDetailSchema = matchSummarySchema.extend({
+  homeTeam: matchDetailTeamSchema,
+  awayTeam: matchDetailTeamSchema,
   pitchOwner: matchCaptainSummarySchema,
   participants: z.array(matchParticipantSchema),
   viewerActions: matchViewerActionsSchema,

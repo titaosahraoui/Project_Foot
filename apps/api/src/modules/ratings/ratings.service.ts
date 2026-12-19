@@ -50,9 +50,13 @@ export async function getTeamRatingSummary(
   if (!team) {
     throw new HttpError(404, "Team not found", "NOT_FOUND");
   }
-  const rating = await repo.findRatingByTeamId(teamId, tx);
+  const [rating, placement] = await Promise.all([
+    repo.findRatingByTeamId(teamId, tx),
+    repo.findAlgiersRank(teamId, tx),
+  ]);
   return {
     teamId: team.id,
+    ...placement,
     rating: rating?.rating ?? 1000,
     matchesPlayed: rating?.matchesPlayed ?? 0,
     wins: rating?.wins ?? 0,
@@ -451,4 +455,12 @@ export async function verifyMatchRatingHistoryInvariants(
     repairablePreApplicationMatches,
     violations,
   };
+}
+
+export async function getMatchRatingChanges(matchId: string, tx?: RepositoryContext) {
+  const histories = await repo.findRatingHistoriesByMatchId(matchId, tx);
+  return new Map(histories.map(({ teamId, ratingBefore, ratingAfter, ratingChange }) => [
+    teamId,
+    { ratingBefore, ratingAfter, ratingChange },
+  ]));
 }
