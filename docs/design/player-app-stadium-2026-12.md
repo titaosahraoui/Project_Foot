@@ -84,7 +84,7 @@ Issue: #218. Pull request: [#228](https://github.com/titaosahraoui/Project_Foot/
 - **New parts in `components/booking/`:** `BookingTitle`, `MatchStrip`, `StepMeter`, `PitchCard`, `GameOptionTile`, `SlotTile` and `ChosenMark`. `StepHeader`, `PitchChoiceCard`, `GameOptionRow` and `SlotChip` are gone, and the flow no longer imports the kit's `Button`, `Alert`, `RadioGroup`, `Progress` or `Separator`.
 - **Rules in `src/lib/booking-flow.ts`, with tests:** `bookingStepMeter` (the meter's states, words and the top bar's second line), `bookingDock` (the docked button on steps 2 and 3), `pitchDistance` (the big number from the area centre), `slotTile` (a tile's kick-off and spoken words), `stepAfterPitch` (step 2, or straight to the Slot), `bookingWayOut` (each failure's way out) and `recoveryInStack` (back to the Pitches when step 2 was skipped). The review sheet can't be swiped away while "Request sent" shows. Slots by Algiers day are tested on phones set to Los Angeles and Kiritimati.
 
-Issue: #219.
+Issue: #219. Pull request: [#229](https://github.com/titaosahraoui/Project_Foot/pull/229).
 
 ## The shared iPhone checklist
 
