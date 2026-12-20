@@ -50,7 +50,7 @@ Issue: #221. Pull request: [#225](https://github.com/titaosahraoui/Project_Foot/
 - **The Team page** is the Team tab's page for any other Team; Create Team and Invitations restyled. The form-style lineup editor is gone; the Match page keeps its own until 16.6.
 - **Rules in `src/lib/`, with tests:** `lineup.ts` (each Format's formation and pitch layout, Lineup completeness and its words, the Format the tab opens on, the words on a card and in the pick sheet, the bench) and `activeTeam` in `team-summary.ts` (the Team Home and the Team tab show).
 
-Issue: #216. Pull request: to come.
+Issue: #216. Pull request: [#226](https://github.com/titaosahraoui/Project_Foot/pull/226).
 
 ## The shared iPhone checklist
 
