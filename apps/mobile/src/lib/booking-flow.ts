@@ -1,8 +1,22 @@
 import { isLateCancellation, type AvailableSlot, type BookingDetailDto, type GameOption, type MatchFormat } from "@footconnect/shared";
 import { utcToAlgiersComponents } from "./algiers-time";
+import { calculateDistanceKm } from "./geo";
 import { formatDzd } from "./money";
-import { formatDay, formatDuration } from "./time-words";
+import { formatClock, formatDay, formatDuration, formatWhenRange } from "./time-words";
 import type { PlayStackParamList } from "../navigation";
+
+/**
+ * A Pitch's distance from the challenge's area centre, as the big number on its card: one
+ * decimal under 10 km, whole kilometres from there. `words` is what a screen reader hears.
+ */
+export function pitchDistance(
+  centre: { lat: number; lng: number },
+  pitch: { lat: number; lng: number },
+): { value: string; unit: "km"; words: string } {
+  const km = calculateDistanceKm(centre.lat, centre.lng, pitch.lat, pitch.lng);
+  const value = km < 10 ? km.toFixed(1) : String(Math.round(km));
+  return { value, unit: "km", words: `${value} km from the agreed area` };
+}
 
 function byDurationThenPrice(a: GameOption, b: GameOption): number {
   return a.durationMinutes - b.durationMinutes || a.price.amountMinor - b.price.amountMinor;
@@ -32,6 +46,17 @@ export function gameOptionsForWindow(
       reason: `Longer than your ${windowMinutes}-min window`,
     }));
   return { fitting, tooLong, skipStep: fitting.length === 1 };
+}
+
+/** Where a tap on a Pitch leads: straight to the Slot when one Game Option fits, otherwise step 2. */
+export function stepAfterPitch(
+  options: readonly GameOption[],
+  format: MatchFormat,
+  windowMinutes: number,
+): { screen: "ChooseSlot"; gameOptionId: string } | { screen: "ChooseGameOption" } {
+  const fit = gameOptionsForWindow(options, format, windowMinutes);
+  const only = fit.skipStep ? fit.fitting[0] : undefined;
+  return only ? { screen: "ChooseSlot", gameOptionId: only.id } : { screen: "ChooseGameOption" };
 }
 
 /**
@@ -109,6 +134,12 @@ export function groupSlotsByAlgiersDay(
   return groups;
 }
 
+/** A Slot tile: its Algiers kick-off big, and the words VoiceOver reads for it. */
+export function slotTile(slot: AvailableSlot, now: Date, chosen: boolean): { time: string; label: string } {
+  const range = formatWhenRange(slot.startAt, slot.endAt, now);
+  return { time: formatClock(slot.startAt), label: chosen ? `${range}, chosen` : range };
+}
+
 export type BookingRecovery =
   | "refresh-slots"
   | "reload-pitch"
@@ -161,6 +192,90 @@ export function recoverFromBookingError(err: unknown): BookingRecoveryState {
     recovery: "retry",
     message: "Could not send the Booking request. Check your connection and try again.",
   };
+}
+
+export type BookingStep = 1 | 2 | 3;
+
+export interface BookingStepSegment {
+  number: BookingStep;
+  word: string;
+  state: "done" | "current" | "todo";
+}
+
+const STEP_WORDS: Record<BookingStep, { word: string; task: string }> = {
+  1: { word: "Pitch", task: "Choose a Pitch" },
+  2: { word: "Game Option", task: "Choose a Game Option" },
+  3: { word: "Slot", task: "Choose a Slot" },
+};
+
+const SEGMENT_STATE_WORD: Record<BookingStepSegment["state"], string> = {
+  done: "chosen",
+  current: "now",
+  todo: "next",
+};
+
+/**
+ * The step meter and the top bar's second line. Steps keep their numbers: when the Game Option
+ * step is skipped, the Slot is still step 3 and the Game Option reads as chosen.
+ */
+export function bookingStepMeter(step: BookingStep): {
+  subtitle: string;
+  segments: BookingStepSegment[];
+  label: string;
+} {
+  const segments = ([1, 2, 3] as const).map(
+    (number): BookingStepSegment => ({
+      number,
+      word: STEP_WORDS[number].word,
+      state: number < step ? "done" : number === step ? "current" : "todo",
+    }),
+  );
+  const parts = segments.map((s) => `${s.word}, ${SEGMENT_STATE_WORD[s.state]}.`).join(" ");
+  return {
+    subtitle: `Step ${step} of 3 · ${STEP_WORDS[step].task}`,
+    segments,
+    label: `Step ${step} of 3: ${parts}`,
+  };
+}
+
+/**
+ * The button docked on steps 2 and 3. Until there's a choice it is grey and says what's
+ * missing; then it is the lime Continue, or Review Booking with the chosen Slot's kick-off.
+ * Step 1 has none: tapping a Pitch moves on.
+ */
+export function bookingDock(
+  input: { step: 2; chosen: boolean } | { step: 3; slotStartAt?: string },
+): { variant: "lime" | "missing"; label: string } {
+  if (input.step === 2) {
+    return input.chosen
+      ? { variant: "lime", label: "Continue" }
+      : { variant: "missing", label: STEP_WORDS[2].task };
+  }
+  return input.slotStartAt
+    ? { variant: "lime", label: `Review Booking · ${formatClock(input.slotStartAt)}` }
+    : { variant: "missing", label: STEP_WORDS[3].task };
+}
+
+const WAY_OUT: Record<BookingRecovery, string> = {
+  "refresh-slots": "Choose another Slot",
+  "reload-pitch": "Choose another Game Option",
+  "back-to-pitches": "Choose another Pitch",
+  "back-to-challenge": "Back to the challenge",
+  retry: "Send Booking request",
+};
+
+/**
+ * A recovery the stack can follow. "Choose another Game Option" needs step 2 below the sheet;
+ * when that step was skipped, the way out is back to the Pitches, which re-read their options.
+ */
+export function recoveryInStack(recovery: BookingRecovery, routeNames: readonly string[]): BookingRecovery {
+  if (recovery === "reload-pitch" && !routeNames.includes("ChooseGameOption")) return "back-to-pitches";
+  return recovery;
+}
+
+/** After a failed request, the review sheet's lime button: the way out, or the same request again. */
+export function bookingWayOut(recovery: BookingRecovery): string {
+  return WAY_OUT[recovery];
 }
 
 // ---------------------------------------------------------------------------

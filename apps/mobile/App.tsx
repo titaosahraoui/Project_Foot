@@ -22,6 +22,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
 import { BellButton, Backdrop, stadiumHeader, TabBar } from "@/components/stadium";
+import { bookingHeaderTitle } from "@/components/booking";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
 import { SHARED_PAGES, type SharedPage } from "./src/lib/shared-pages";
@@ -145,11 +146,11 @@ const SHARED_SCREENS: Record<
   ChallengeDetail: { component: ChallengeDetailScreen, options: { title: "Challenge" } },
   TeamDetail: { component: TeamDetailScreen, options: { title: "Team" } },
   Leaderboard: { component: LeaderboardScreen, options: { title: "Leaderboard" } },
-  ChoosePitch: { component: ChoosePitchScreen, options: { title: "Book a Pitch" } },
-  ChooseGameOption: { component: ChooseGameOptionScreen, options: { title: "Book a Pitch" } },
-  ChooseSlot: { component: ChooseSlotScreen, options: { title: "Book a Pitch" } },
-  BookingReview: { component: BookingReviewScreen, options: { title: "Book a Pitch", ...sheetOptions } },
-  OutcomeReview: { component: OutcomeReviewScreen, options: { title: "Booking outcome" } },
+  ChoosePitch: { component: ChoosePitchScreen, options: { title: "Book a Pitch", headerTitle: bookingHeaderTitle(1) } },
+  ChooseGameOption: { component: ChooseGameOptionScreen, options: { title: "Book a Pitch", headerTitle: bookingHeaderTitle(2) } },
+  ChooseSlot: { component: ChooseSlotScreen, options: { title: "Book a Pitch", headerTitle: bookingHeaderTitle(3) } },
+  BookingReview: { component: BookingReviewScreen, options: { title: "Review Booking", ...sheetOptions } },
+  OutcomeReview: { component: OutcomeReviewScreen, options: { title: "Booking outcome", ...sheetOptions } },
   TeamCard: { component: TeamCardScreen, options: { title: "Team card", ...sheetOptions } },
   RecommendedOpponents: { component: RecommendedOpponentsScreen, options: { title: "Opponents" } },
   LookingForMatchEditor: { component: LookingForMatchEditorScreen, options: { title: "New window" } },

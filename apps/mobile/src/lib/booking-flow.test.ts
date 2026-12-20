@@ -1,13 +1,20 @@
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { AvailableSlot, GameOption } from "@footconnect/shared";
 import {
   bookingSentRoutes,
+  bookingDock,
+  bookingStepMeter,
+  bookingWayOut,
   gameOptionsForWindow,
   gameOptionWords,
   groupSlotsByAlgiersDay,
   orderPitches,
+  pitchDistance,
   presentBookingArea,
   recoverFromBookingError,
+  recoveryInStack,
+  slotTile,
+  stepAfterPitch,
 } from "./booking-flow";
 
 const opt = (o: Partial<GameOption> & { id: string }): GameOption =>
@@ -235,5 +242,132 @@ describe("bookingSentRoutes", () => {
       challengePage("c0"),
       challengePage("c1"),
     ]);
+  });
+});
+
+describe("bookingWayOut", () => {
+  it.each([
+    ["refresh-slots", "Choose another Slot"],
+    ["reload-pitch", "Choose another Game Option"],
+    ["back-to-pitches", "Choose another Pitch"],
+    ["back-to-challenge", "Back to the challenge"],
+  ] as const)("%s → %s", (recovery, label) => {
+    expect(bookingWayOut(recovery)).toBe(label);
+  });
+  it("keeps Send Booking request when a retry is the way out", () => {
+    expect(bookingWayOut("retry")).toBe("Send Booking request");
+  });
+});
+
+describe("bookingStepMeter", () => {
+  it("starts on the Pitch, with the other steps still to come", () => {
+    expect(bookingStepMeter(1)).toEqual({
+      subtitle: "Step 1 of 3 · Choose a Pitch",
+      segments: [
+        { number: 1, word: "Pitch", state: "current" },
+        { number: 2, word: "Game Option", state: "todo" },
+        { number: 3, word: "Slot", state: "todo" },
+      ],
+      label: "Step 1 of 3: Pitch, now. Game Option, next. Slot, next.",
+    });
+  });
+  it("marks the steps behind the current one as chosen", () => {
+    const meter = bookingStepMeter(3);
+    expect(meter.subtitle).toBe("Step 3 of 3 · Choose a Slot");
+    expect(meter.segments.map((s) => s.state)).toEqual(["done", "done", "current"]);
+    expect(meter.label).toBe("Step 3 of 3: Pitch, chosen. Game Option, chosen. Slot, now.");
+  });
+});
+
+describe("bookingDock", () => {
+  it("says what's missing, in grey, until there's a choice", () => {
+    expect(bookingDock({ step: 2, chosen: false })).toEqual({ variant: "missing", label: "Choose a Game Option" });
+    expect(bookingDock({ step: 3 })).toEqual({ variant: "missing", label: "Choose a Slot" });
+  });
+  it("is the lime Continue once a Game Option is chosen", () => {
+    expect(bookingDock({ step: 2, chosen: true })).toEqual({ variant: "lime", label: "Continue" });
+  });
+  it("names the chosen Slot's Algiers kick-off on Review Booking", () => {
+    expect(bookingDock({ step: 3, slotStartAt: "2026-12-12T18:00:00.000Z" })).toEqual({
+      variant: "lime",
+      label: "Review Booking · 19:00",
+    });
+  });
+});
+
+describe("pitchDistance", () => {
+  const centre = { lat: 36.75, lng: 3.05 };
+  it("measures from the challenge's area centre, one decimal under 10 km", () => {
+    expect(pitchDistance(centre, { lat: 36.76, lng: 3.05 })).toEqual({
+      value: "1.1",
+      unit: "km",
+      words: "1.1 km from the agreed area",
+    });
+  });
+  it("rounds to whole kilometres from 10 km", () => {
+    expect(pitchDistance(centre, { lat: 36.85, lng: 3.05 }).value).toBe("11");
+  });
+  it("reads 0.0 for a Pitch at the centre", () => {
+    expect(pitchDistance(centre, centre).value).toBe("0.0");
+  });
+});
+
+describe.each(["America/Los_Angeles", "Pacific/Kiritimati"])("Slots on a phone set to %s", (zone) => {
+  let saved: string | undefined;
+  beforeAll(() => {
+    saved = process.env.TZ;
+    process.env.TZ = zone;
+  });
+  afterAll(() => {
+    process.env.TZ = saved;
+  });
+
+  const slot = (startAt: string, endAt: string): AvailableSlot => ({
+    startAt,
+    endAt,
+    price: { amountMinor: 1, currency: "DZD" },
+  });
+  const window = { startAt: "2026-12-12T08:00:00.000Z", endAt: "2026-12-13T22:00:00.000Z" };
+  const now = new Date("2026-12-11T20:00:00Z"); // Fri 11 Dec, 21:00 in Algiers
+  // Sun 13 Dec, 00:30 in Algiers; still Saturday afternoon in Los Angeles.
+  const late = slot("2026-12-12T23:30:00.000Z", "2026-12-13T00:30:00.000Z");
+  const evening = slot("2026-12-12T18:00:00.000Z", "2026-12-12T19:00:00.000Z"); // Sat 12 Dec, 19:00 in Algiers
+
+  it("groups Slots by Algiers day, not the phone's", () => {
+    const groups = groupSlotsByAlgiersDay([late, evening], window, now);
+    expect(groups.map((g) => [g.dateStr, g.label, g.slots.length])).toEqual([
+      ["2026-12-12", "Tomorrow", 1],
+      ["2026-12-13", "Sun 13 Dec", 1],
+    ]);
+  });
+
+  it("shows each tile's Algiers kick-off, and says its range and whether it's chosen", () => {
+    expect(slotTile(evening, now, false)).toEqual({ time: "19:00", label: "Tomorrow, 19:00–20:00" });
+    expect(slotTile(late, now, true)).toEqual({ time: "00:30", label: "Sun 13 Dec, 00:30–01:30, chosen" });
+  });
+});
+
+describe("stepAfterPitch", () => {
+  it("goes straight to the Slot with the one Game Option that fits", () => {
+    expect(stepAfterPitch([ninety, sixty], "FIVE_A_SIDE", 60)).toEqual({ screen: "ChooseSlot", gameOptionId: "sixty" });
+  });
+  it("opens step 2 when more than one fits, or none does", () => {
+    expect(stepAfterPitch([ninety, sixty], "FIVE_A_SIDE", 120)).toEqual({ screen: "ChooseGameOption" });
+    expect(stepAfterPitch([ninety], "FIVE_A_SIDE", 60)).toEqual({ screen: "ChooseGameOption" });
+  });
+});
+
+describe("recoveryInStack", () => {
+  const withStep2 = ["PlayHome", "ChallengeDetail", "ChoosePitch", "ChooseGameOption", "ChooseSlot", "BookingReview"];
+  const skipped = ["PlayHome", "ChallengeDetail", "ChoosePitch", "ChooseSlot", "BookingReview"];
+  it("keeps Choose another Game Option when step 2 is in the stack", () => {
+    expect(recoveryInStack("reload-pitch", withStep2)).toBe("reload-pitch");
+  });
+  it("goes back to the Pitches when step 2 was skipped", () => {
+    expect(recoveryInStack("reload-pitch", skipped)).toBe("back-to-pitches");
+    expect(bookingWayOut(recoveryInStack("reload-pitch", skipped))).toBe("Choose another Pitch");
+  });
+  it("leaves the other recoveries alone", () => {
+    expect(recoveryInStack("refresh-slots", skipped)).toBe("refresh-slots");
   });
 });

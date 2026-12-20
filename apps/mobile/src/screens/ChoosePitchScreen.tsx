@@ -1,38 +1,37 @@
 import { Skeleton } from "@/components/ui/skeleton";
-import { Text } from "@/components/ui/text";
+import { Entrance } from "@/components/stadium";
 import type { PitchDetail } from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, View } from "react-native";
-import { PitchChoiceCard, StepHeader, useBookingChallenge } from "../components/booking";
+import { MatchStrip, PitchCard, StepMeter, useBookingChallenge } from "../components/booking";
 import { ScreenState } from "../components/screen";
 import { api } from "../lib/api";
-import { FORMAT_LABEL, gameOptionsForWindow, orderPitches } from "../lib/booking-flow";
-import { calculateDistanceKm } from "../lib/geo";
-import { distanceWords, radiusWords } from "../lib/place-words";
+import { FORMAT_LABEL, orderPitches, pitchDistance, stepAfterPitch } from "../lib/booking-flow";
+import { radiusWords } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
-import { formatWhenRange } from "../lib/time-words";
-import type { PlayStackParamList } from "../navigation";
+import { useNow } from "../lib/use-now";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<PlayStackParamList, "ChoosePitch">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "ChoosePitch">;
 
 const cardSkeleton = (
   <>
-    <Skeleton className="h-56 w-full rounded-xl" />
-    <Skeleton className="h-56 w-full rounded-xl" />
+    <Skeleton className="h-44 w-full rounded-2xl" />
+    <Skeleton className="h-44 w-full rounded-2xl" />
   </>
 );
 
-/** Step 1 of 3: the Pitches in the agreed area, those that fit the window first. */
+/**
+ * Step 1 of 3: the match strip with "Book by" draining, the step meter, then the Pitches in the
+ * agreed area as cards, those with a fitting Game Option first. Tapping a Pitch moves on, to the
+ * Slot when only one Game Option fits. There is no docked button.
+ */
 export function ChoosePitchScreen({ route, navigation }: Props) {
   const { challengeId, challenge: initial } = route.params;
-  const {
-    query: challengeQuery,
-    challenge,
-    windowMinutes,
-  } = useBookingChallenge(challengeId, initial);
-  const now = new Date();
+  const { query: challengeQuery, challenge, windowMinutes } = useBookingChallenge(challengeId, initial);
+  const now = useNow();
 
   const params = challenge
     ? {
@@ -56,9 +55,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       queryFn: () => api.getPitch(p.id),
     })),
   });
-  const optionsByPitch = new Map(
-    details.flatMap((d) => (d.data ? [[d.data.id, d.data.gameOptions] as const] : [])),
-  );
+  const optionsByPitch = new Map(details.flatMap((d) => (d.data ? [[d.data.id, d.data.gameOptions] as const] : [])));
   const detailsLoading = details.some((d) => d.isLoading);
   // A Pitch whose details failed stays listed, disabled, so the others can still be chosen.
   const failedIds = new Set(pitches.filter((_, i) => details[i]?.isError).map((p) => p.id));
@@ -72,14 +69,8 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
 
   const choose = (pitch: PitchDetail | undefined, pitchId: string) => {
     if (!challenge) return;
-    const fit = gameOptionsForWindow(pitch?.gameOptions ?? [], challenge.format, windowMinutes);
-    const only = fit.skipStep ? fit.fitting[0] : undefined;
-    if (only)
-      navigation.navigate("ChooseSlot", {
-        challengeId,
-        pitchId,
-        gameOptionId: only.id,
-      });
+    const next = stepAfterPitch(pitch?.gameOptions ?? [], challenge.format, windowMinutes);
+    if (next.screen === "ChooseSlot") navigation.navigate("ChooseSlot", { challengeId, pitchId, gameOptionId: next.gameOptionId });
     else navigation.navigate("ChooseGameOption", { challengeId, pitchId });
   };
 
@@ -97,34 +88,23 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       />
     );
   } else {
-    const rows = orderPitches(pitches, optionsByPitch, challenge.format, windowMinutes).map(
-      (row) =>
-        failedIds.has(row.pitch.id)
-          ? {
-              pitch: row.pitch,
-              fromPriceMinor: undefined,
-              disabledReason: "Couldn't load its Game Options. Pull down to try again.",
-            }
-          : row,
+    const rows = orderPitches(pitches, optionsByPitch, challenge.format, windowMinutes).map((row) =>
+      failedIds.has(row.pitch.id)
+        ? { pitch: row.pitch, fromPriceMinor: undefined, disabledReason: "Couldn't load its Game Options. Pull down to try again." }
+        : row,
     );
     body = (
-      <View className="gap-4">
-        {rows.map(({ pitch, fromPriceMinor, disabledReason }) => (
-          <PitchChoiceCard
-            key={pitch.id}
-            pitch={pitch}
-            distance={distanceWords(
-              calculateDistanceKm(
-                challenge.approximateArea.lat,
-                challenge.approximateArea.lng,
-                pitch.lat,
-                pitch.lng,
-              ),
-            )}
-            fromPriceMinor={fromPriceMinor}
-            disabledReason={disabledReason}
-            onPress={() => choose(details.find((d) => d.data?.id === pitch.id)?.data, pitch.id)}
-          />
+      <View style={{ gap: 14 }}>
+        {rows.map(({ pitch, fromPriceMinor, disabledReason }, i) => (
+          <Entrance key={pitch.id} index={i}>
+            <PitchCard
+              pitch={pitch}
+              distance={pitchDistance(challenge.approximateArea, pitch)}
+              fromPriceMinor={fromPriceMinor}
+              disabledReason={disabledReason}
+              onPress={() => choose(details.find((d) => d.data?.id === pitch.id)?.data, pitch.id)}
+            />
+          </Entrance>
         ))}
       </View>
     );
@@ -133,24 +113,11 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
   return (
     <ScrollView
       className="bg-transparent flex-1"
-      contentContainerClassName="gap-5 px-4 pb-10 pt-4"
+      contentContainerStyle={{ gap: 16, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 }}
       refreshControl={<RefreshControl refreshing={pitchesQuery.isRefetching} onRefresh={refresh} />}
     >
-      <StepHeader step={1} />
-      <View className="gap-1">
-        <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
-          Choose a Pitch
-        </Text>
-        {challenge ? (
-          <Text className="text-text-secondary text-sm tabular-nums">
-            {[
-              formatWhenRange(challenge.startAt, challenge.endAt, now),
-              FORMAT_LABEL[challenge.format],
-              radiusWords(challenge.radiusKm),
-            ].join(" · ")}
-          </Text>
-        ) : null}
-      </View>
+      {challenge ? <MatchStrip challenge={challenge} now={now} bookBy /> : null}
+      <StepMeter step={1} />
       {body}
     </ScrollView>
   );
