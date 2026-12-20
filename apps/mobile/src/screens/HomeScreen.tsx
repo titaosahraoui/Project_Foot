@@ -1,24 +1,27 @@
-import { LargeTitle, ListRow, ScreenState } from "@/components/screen";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { ListRow, ScreenState } from "@/components/screen";
+import { Button, Entrance, TOP_BAR_HEIGHT } from "@/components/stadium";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Text } from "@/components/ui/text";
 import type { MatchSummary, OpponentRecommendation } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import { useNavigation, type NavigationProp } from "@react-navigation/native";
+import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
-import { Linking, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { ActionList, NextMatchCard, SectionTitle, TeamCard, WindowOpponents } from "../components/home";
+import { Linking, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ActionDeck, HomeTitle, NextMatchCard, SectionHeading, StandingBoard, WindowOpponents } from "../components/home";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { presentActions, type HomeAction } from "../lib/home-actions";
+import { actionDeck, presentActions, type HomeAction } from "../lib/home-actions";
 import { nextScheduledMatch } from "../lib/next-match";
 import { mapsUrl } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
+import { getRatingDisplay } from "../lib/rating-display";
+import { lastChange, rankWords, recentForm } from "../lib/standing";
+import { floatingBarInset } from "../lib/tab-bar";
 import { teamsCaptainedBy } from "../lib/team-summary";
-import type { HomeStackParamList, TabParamList } from "../navigation";
+import { FONT } from "../theme/font-names";
+import type { HomeStackParamList } from "../navigation";
 
 /** The current time, moved on every half minute so deadlines drop off while the screen is open. */
 function useNow(): Date {
@@ -32,12 +35,15 @@ function useNow(): Date {
 
 const cardSkeleton = <Skeleton className="h-40 w-full rounded-xl" />;
 
+/**
+ * Home: the standing as a scoreboard, what needs your action as a deck, the next match as a
+ * matchday card, and the open window's opponents (Captains only). It scrolls under the glass top
+ * bar and the floating tab bar. Every link opens in Home's stack.
+ */
 export function HomeScreen() {
   const { user } = useAuth();
-  // Shared pages open in Home's own stack. The matchmaking pages and the Team tab's forms live in
-  // other tabs' stacks until the Home and Team slices bring them here.
   const nav = useNavigation<NativeStackNavigationProp<HomeStackParamList>>();
-  const tabs = nav.getParent<NavigationProp<TabParamList>>();
+  const insets = useSafeAreaInsets();
   const now = useNow();
 
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
@@ -46,6 +52,7 @@ export function HomeScreen() {
   const isCaptain = captainTeams.length > 0;
   // The active Team is the first one the viewer captains, otherwise the first Team.
   const activeTeam = captainTeams[0] ?? teams[0];
+  const teamId = activeTeam?.id ?? "";
 
   const actionQuery = useQuery({
     queryKey: queryKeys.actionQueue,
@@ -58,28 +65,31 @@ export function HomeScreen() {
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 10, state: "upcoming" }),
     enabled: Boolean(activeTeam),
   });
-  const leaderboardQuery = useQuery({
-    queryKey: queryKeys.leaderboard("algiers", { pageSize: 50 }),
-    queryFn: () => api.getLeaderboard({ area: "algiers", page: 1, pageSize: 50 }),
+  const ratingQuery = useQuery({
+    queryKey: queryKeys.teamRating(teamId),
+    queryFn: () => api.getTeamRating(teamId),
     enabled: Boolean(activeTeam),
   });
+  // The first page of the rating history gives the last change and the form.
   const historyQuery = useQuery({
-    queryKey: queryKeys.teamRatingHistory(activeTeam?.id ?? "", { pageSize: 5 }),
-    queryFn: () => api.getTeamRatingHistory(activeTeam!.id, { page: 1, pageSize: 5 }),
+    queryKey: queryKeys.teamRatingHistory(teamId, { pageSize: 5 }),
+    queryFn: () => api.getTeamRatingHistory(teamId, { page: 1, pageSize: 5 }),
     enabled: Boolean(activeTeam),
   });
   const reliabilityQuery = useQuery({
-    queryKey: queryKeys.teamReliability(activeTeam?.id ?? ""),
-    queryFn: () => api.getTeamReliability(activeTeam!.id),
+    queryKey: queryKeys.teamReliability(teamId),
+    queryFn: () => api.getTeamReliability(teamId),
     enabled: Boolean(activeTeam),
   });
+  // Opponents are Captain-only: the API refuses recommendations to a Player.
   const windowsQuery = useQuery({
     queryKey: queryKeys.myAvailability,
     queryFn: () => api.getMyAvailability(),
     enabled: isCaptain,
   });
+  // The active Team's next open window: its opponents are measured against the active Team's Elo.
   const openWindow = (windowsQuery.data ?? [])
-    .filter((w) => w.status === "OPEN" && Date.parse(w.endAt) > now.getTime())
+    .filter((w) => w.teamId === activeTeam?.id && w.status === "OPEN" && Date.parse(w.endAt) > now.getTime())
     .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))[0];
   const opponentsQuery = useQuery({
     queryKey: queryKeys.recommendations(openWindow?.id ?? "", { page: 1, pageSize: 3 }),
@@ -100,7 +110,7 @@ export function HomeScreen() {
         teamsQuery,
         actionQuery,
         matchesQuery,
-        leaderboardQuery,
+        ratingQuery,
         historyQuery,
         reliabilityQuery,
         windowsQuery,
@@ -113,14 +123,33 @@ export function HomeScreen() {
     }
   };
 
-  // Your Team reads its rank, reliability and last change together, so it waits for all three.
-  const teamStanding = [leaderboardQuery, reliabilityQuery, historyQuery];
+  const rating = getRatingDisplay(activeTeam?.competitive);
+  const rank = rankWords({ rank: ratingQuery.data?.rank, rankedTeamsCount: ratingQuery.data?.rankedTeamsCount });
+  const history = historyQuery.data?.items ?? [];
+  const isActiveCaptain = Boolean(activeTeam) && captainTeams.includes(activeTeam!);
+
+  // The top bar carries the Team's mark, Elo and Rank next to the bell.
+  // An Unranked Team shows "Unranked" in place of both its Elo and its Rank.
+  const titleDetails = [
+    rating.isRated ? `${rating.label} Elo` : "Unranked",
+    ratingQuery.data?.rank ? `Rank ${rank.value}` : undefined,
+    isActiveCaptain ? "Captain" : undefined,
+  ].filter((d): d is string => Boolean(d));
+  const titleKey = titleDetails.join("|");
+  React.useLayoutEffect(() => {
+    nav.setOptions({
+      title: activeTeam?.name ?? "Home",
+      headerTitle: activeTeam ? () => <HomeTitle team={activeTeam} details={titleDetails} /> : undefined,
+    });
+    // titleKey stands for titleDetails, which is a new array each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nav, activeTeam, titleKey]);
 
   const actions = isCaptain
     ? presentActions(actionQuery.data?.items ?? [], { now, captainTeamCount: captainTeams.length })
     : [];
+  const deck = actionDeck(actions);
   const nextMatch = nextScheduledMatch(matchesQuery.data?.items ?? []);
-  const rank = leaderboardQuery.data?.items.find((e) => e.team.id === activeTeam?.id)?.rank ?? null;
 
   const openAction = (action: HomeAction) => {
     const target = action.target;
@@ -143,8 +172,7 @@ export function HomeScreen() {
     }
   };
 
-  const openMatch = (match: MatchSummary) =>
-    nav.navigate("MatchDetail", { matchId: match.id });
+  const openMatch = (match: MatchSummary) => nav.navigate("MatchDetail", { matchId: match.id });
   const openDirections = (match: MatchSummary) => {
     const platform = Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "web";
     void Linking.openURL(
@@ -154,139 +182,135 @@ export function HomeScreen() {
       ),
     );
   };
-  const publishWindow = () =>
-    tabs?.navigate("Play", { screen: "LookingForMatchEditor", params: { teamId: activeTeam?.id }, initial: false });
+  const publishWindow = () => nav.navigate("LookingForMatchEditor", { teamId: activeTeam?.id });
   const seeOpponents = () => {
     if (!openWindow) return publishWindow();
-    tabs?.navigate("Play", {
-      screen: "RecommendedOpponents",
-      params: { availabilityId: openWindow.id, teamId: openWindow.teamId, availability: openWindow },
-      initial: false,
-    });
+    nav.navigate("RecommendedOpponents", { availabilityId: openWindow.id, teamId: openWindow.teamId, availability: openWindow });
   };
-  const openOpponent = (opponent: OpponentRecommendation) =>
-    nav.navigate("TeamDetail", { teamId: opponent.team.id });
+  const openOpponent = (opponent: OpponentRecommendation) => {
+    if (openWindow) nav.navigate("TeamCard", { recommendation: opponent, window: openWindow });
+  };
 
-  // "Find an opponent" appears once: the lime button under the title when nothing is due,
-  // otherwise an outline button in an empty Next match card.
-  const actionsSettled = actionQuery.isSuccess;
-  const findOpponentUnderTitle = isCaptain && actionsSettled && actions.length === 0;
+  // "Find an opponent" appears once: the deck's lime card when nothing is due, otherwise an
+  // outline button in an empty Next match card.
   const findOpponentInCard = isCaptain && actions.length > 0;
 
+  const topInset = insets.top + TOP_BAR_HEIGHT;
+
   return (
-    // The glass top bar handles the top inset.
-    <View style={{ flex: 1 }}>
-      <ScrollView
-        className="flex-1"
-        contentContainerClassName="gap-8 px-4 pb-10 pt-4"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
-        }
-      >
-        {teamsQuery.isPending ? (
-          <ScreenState state="loading" skeleton={<Skeleton className="h-10 w-2/3" />} />
-        ) : teamsQuery.isError ? (
-          <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />
-        ) : !activeTeam ? (
-          <View className="gap-4">
-            <ScreenState
-              state="empty"
-              title="You're not in a Team yet"
-              message="Create a Team to publish windows and play ranked matches, or join one from an invitation."
-              action={{ label: "Create a Team", onPress: () => tabs?.navigate("Team", { screen: "CreateTeam" }) }}
-            />
-            <ListRow
-              title="Invitations"
-              meta={[
-                invitationsQuery.data && invitationsQuery.data.length > 0
-                  ? `${invitationsQuery.data.length} waiting`
-                  : "None waiting",
-              ]}
-              onPress={() => tabs?.navigate("Team", { screen: "Invitations" })}
-            />
-          </View>
-        ) : (
-          <>
-            <View className="gap-4">
-              <LargeTitle
-                title={activeTeam.name}
-                badge={
-                  captainTeams.includes(activeTeam) ? (
-                    <Badge variant="secondary">
-                      <Text>Captain</Text>
-                    </Badge>
-                  ) : undefined
+    <ScrollView
+      className="flex-1 bg-transparent"
+      contentContainerStyle={{ paddingTop: topInset + 16, paddingBottom: floatingBarInset(insets.bottom) + 24, paddingHorizontal: 16, gap: 26 }}
+      scrollIndicatorInsets={{ top: TOP_BAR_HEIGHT, bottom: floatingBarInset(0) }}
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={refresh}
+          tintColor={colors.brand}
+          colors={[colors.brand]}
+          progressViewOffset={topInset}
+        />
+      }
+    >
+      {teamsQuery.isPending ? (
+        <ScreenState state="loading" skeleton={cardSkeleton} />
+      ) : teamsQuery.isError ? (
+        <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />
+      ) : !activeTeam ? (
+        <View style={{ gap: 14 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: FONT.heading, fontSize: 40, textTransform: "uppercase", color: colors.textPrimary }}>
+            No Team yet
+          </Text>
+          <Text style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>
+            Create a Team to publish windows and play ranked matches, or join one from an invitation.
+          </Text>
+          <Button variant="lime" label="Create a Team" onPress={() => nav.navigate("CreateTeam")} />
+          <ListRow
+            title="Invitations"
+            meta={[
+              invitationsQuery.data && invitationsQuery.data.length > 0 ? `${invitationsQuery.data.length} waiting` : "None waiting",
+            ]}
+            onPress={() => nav.navigate("Invitations")}
+          />
+        </View>
+      ) : (
+        <>
+          <Entrance index={0}>
+            {ratingQuery.isError || historyQuery.isError || reliabilityQuery.isError ? (
+              <ScreenState
+                state="error"
+                onRetry={() =>
+                  [ratingQuery, historyQuery, reliabilityQuery].filter((q) => q.isError).forEach((q) => void q.refetch())
                 }
               />
-              {findOpponentUnderTitle ? (
-                <Button className="h-auto min-h-12 w-full" onPress={seeOpponents}>
-                  <Text>Find an opponent</Text>
-                </Button>
-              ) : null}
-            </View>
+            ) : ratingQuery.isPending || historyQuery.isPending || reliabilityQuery.isPending ? (
+              <ScreenState state="loading" skeleton={cardSkeleton} />
+            ) : (
+              <StandingBoard
+                rating={rating}
+                change={lastChange(history)}
+                rank={rank}
+                form={recentForm(history)}
+                record={{
+                  wins: activeTeam.competitive?.wins ?? 0,
+                  draws: activeTeam.competitive?.draws ?? 0,
+                  losses: activeTeam.competitive?.losses ?? 0,
+                }}
+                reliability={reliabilityQuery.data?.percentage ?? null}
+                onPress={() => nav.navigate("Leaderboard")}
+              />
+            )}
+          </Entrance>
 
-            {isCaptain ? (
-              actionQuery.isPending ? (
+          {isCaptain ? (
+            <Entrance index={1}>
+              {actionQuery.isPending ? (
                 <ScreenState state="loading" skeleton={cardSkeleton} />
               ) : actionQuery.isError ? (
-                <View className="gap-3">
-                  <SectionTitle>Needs your action</SectionTitle>
+                <View style={{ gap: 10 }}>
+                  <SectionHeading>Needs your action</SectionHeading>
                   <ScreenState state="error" onRetry={() => void actionQuery.refetch()} />
                 </View>
               ) : (
-                <ActionList actions={actions} onOpen={openAction} />
-              )
-            ) : null}
+                <ActionDeck cards={deck} dueCount={actions.length} onOpen={openAction} onFindOpponent={seeOpponents} />
+              )}
+            </Entrance>
+          ) : null}
 
+          <Entrance index={2}>
             {matchesQuery.isPending ? (
               <ScreenState state="loading" skeleton={cardSkeleton} />
             ) : matchesQuery.isError ? (
-              <View className="gap-3">
-                <SectionTitle>Next match</SectionTitle>
+              <View style={{ gap: 10 }}>
+                <SectionHeading>Next match</SectionHeading>
                 <ScreenState state="error" onRetry={() => void matchesQuery.refetch()} />
               </View>
             ) : (
               <NextMatchCard
                 match={nextMatch}
                 now={now}
+                onOpen={openMatch}
                 onSetLineup={openMatch}
                 onDirections={openDirections}
                 onFindOpponent={findOpponentInCard ? seeOpponents : undefined}
               />
             )}
+          </Entrance>
 
-            {teamStanding.some((q) => q.isError) ? (
-              <View className="gap-3">
-                <SectionTitle>Your Team</SectionTitle>
-                <ScreenState
-                  state="error"
-                  onRetry={() => teamStanding.filter((q) => q.isError).forEach((q) => void q.refetch())}
-                />
-              </View>
-            ) : teamStanding.some((q) => q.isPending) ? (
-              <ScreenState state="loading" skeleton={cardSkeleton} />
-            ) : (
-              <TeamCard
-                competitive={activeTeam.competitive}
-                rank={rank}
-                reliability={reliabilityQuery.data}
-                latest={historyQuery.data?.items[0]}
-                onLeaderboard={() => nav.navigate("Leaderboard")}
-              />
-            )}
-
-            {isCaptain ? (
-              windowsQuery.isPending ? (
+          {isCaptain ? (
+            <Entrance index={3}>
+              {windowsQuery.isPending ? (
                 <ScreenState state="loading" />
               ) : windowsQuery.isError ? (
-                <View className="gap-3">
-                  <SectionTitle>Opponents for your window</SectionTitle>
+                <View style={{ gap: 10 }}>
+                  <SectionHeading>Opponents for your window</SectionHeading>
                   <ScreenState state="error" onRetry={() => void windowsQuery.refetch()} />
                 </View>
               ) : (
                 <WindowOpponents
                   window={openWindow}
                   opponents={opponentsQuery.data?.items}
+                  myElo={activeTeam.competitive?.rating ?? null}
                   now={now}
                   status={
                     opponentsQuery.isPending ? (
@@ -299,11 +323,11 @@ export function HomeScreen() {
                   onSeeAll={seeOpponents}
                   onPublish={publishWindow}
                 />
-              )
-            ) : null}
-          </>
-        )}
-      </ScrollView>
-    </View>
+              )}
+            </Entrance>
+          ) : null}
+        </>
+      )}
+    </ScrollView>
   );
 }

@@ -39,8 +39,3 @@ export function recordWords(r: { wins: number; draws: number; losses: number }):
     label: [plural(r.wins, "win", "wins"), plural(r.draws, "draw", "draws"), plural(r.losses, "loss", "losses")].join(", "),
   };
 }
-
-/** The Team's place on the Algiers leaderboard. */
-export function rankWords(rank: number | null): string {
-  return rank === null ? "Not ranked yet" : `No. ${rank} in Algiers`;
-}

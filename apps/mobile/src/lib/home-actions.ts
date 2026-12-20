@@ -103,3 +103,25 @@ export function presentActions(
       return action;
     });
 }
+
+/** One card in Home's actions deck. */
+export type DeckCard =
+  | { kind: "action"; action: HomeAction; primary: boolean }
+  | { kind: "unknown"; action: HomeAction }
+  | { kind: "find-opponent" };
+
+/**
+ * Home's deck of cards. The first card holds the screen's one lime button: it is the first action
+ * the app knows, moved to the front; the rest keep `actions`' order. A kind the app doesn't know is
+ * a plain card that opens Notifications. With nothing due, the deck holds "Find an opponent".
+ */
+export function actionDeck(actions: readonly HomeAction[]): DeckCard[] {
+  if (actions.length === 0) return [{ kind: "find-opponent" }];
+  const lead = actions.find((a) => a.target.screen !== "Notifications");
+  const cards: DeckCard[] = lead ? [{ kind: "action", action: lead, primary: true }] : [];
+  for (const action of actions) {
+    if (action === lead) continue;
+    cards.push(action.target.screen === "Notifications" ? { kind: "unknown", action } : { kind: "action", action, primary: false });
+  }
+  return cards;
+}

@@ -41,6 +41,8 @@ export const queryKeys = {
       ? (["teamRatingHistory", teamId] as const)
       : (["teamRatingHistory", teamId, params] as const),
   teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
+  /** A Team's Elo, record and Rank among the ranked Teams of Algiers. */
+  teamRating: (teamId: string) => ["teamRating", teamId] as const,
   /** A Booking outcome, for a Captain to review. */
   teamOutcome: (id: string) => ["team-outcome", id] as const,
   team: (id: string) => ["team", id] as const,

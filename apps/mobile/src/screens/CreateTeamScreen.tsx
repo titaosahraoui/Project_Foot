@@ -12,9 +12,9 @@ import { api } from "../lib/api";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { queryKeys } from "../lib/query-keys";
 import { checkTeamName } from "../lib/team-forms";
-import type { TeamsStackParamList } from "../navigation";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<TeamsStackParamList, "CreateTeam">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "CreateTeam">;
 
 function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Check your connection and try again.";

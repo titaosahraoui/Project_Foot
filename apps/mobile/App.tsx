@@ -50,7 +50,7 @@ import { DisputeScoreScreen } from "./src/screens/DisputeScoreScreen";
 import { LookingForMatchListScreen } from "./src/screens/LookingForMatchListScreen";
 import { LookingForMatchEditorScreen } from "./src/screens/LookingForMatchEditorScreen";
 import { RecommendedOpponentsScreen } from "./src/screens/RecommendedOpponentsScreen";
-import { SendChallengeConfirmationScreen } from "./src/screens/SendChallengeConfirmationScreen";
+import { TeamCardScreen } from "./src/screens/TeamCardScreen";
 import { ChallengesScreen } from "./src/screens/ChallengesScreen";
 import { ChallengeDetailScreen } from "./src/screens/ChallengeDetailScreen";
 import { BookingReviewScreen } from "./src/screens/BookingReviewScreen";
@@ -111,19 +111,20 @@ const sheetOptions = {
 
 /**
  * Every page in a tab's stack sits on the stadium at night, and stops above the floating tab bar
- * and the home indicator. Sheets draw their own surface and sit above the bar.
+ * and the home indicator. A page with a transparent header (Home) scrolls under both bars and pads
+ * its own content. Sheets draw their own surface and sit above the bar.
  */
 function ScreenLayout({
   children,
   options,
 }: {
   children: React.ReactNode;
-  options: { presentation?: string };
+  options: { presentation?: string; headerTransparent?: boolean };
 }) {
   const insets = useSafeAreaInsets();
   if (options.presentation === "formSheet") return <>{children}</>;
   return (
-    <View style={{ flex: 1, paddingBottom: floatingBarInset(insets.bottom) }}>
+    <View style={{ flex: 1, paddingBottom: options.headerTransparent ? 0 : floatingBarInset(insets.bottom) }}>
       <Backdrop />
       {children}
     </View>
@@ -147,6 +148,11 @@ const SHARED_SCREENS: Record<
   ChooseSlot: { component: ChooseSlotScreen, options: { title: "Book a Pitch" } },
   BookingReview: { component: BookingReviewScreen, options: { title: "Book a Pitch", ...sheetOptions } },
   OutcomeReview: { component: OutcomeReviewScreen, options: { title: "Booking outcome" } },
+  TeamCard: { component: TeamCardScreen, options: { title: "Team card", ...sheetOptions } },
+  RecommendedOpponents: { component: RecommendedOpponentsScreen, options: { title: "Opponents" } },
+  LookingForMatchEditor: { component: LookingForMatchEditorScreen, options: { title: "New window" } },
+  CreateTeam: { component: CreateTeamScreen, options: { title: "New Team" } },
+  Invitations: { component: InvitationsScreen, options: { title: "Invitations" } },
 };
 
 /**
@@ -180,7 +186,7 @@ function HomeNavigator() {
       <HomeStack.Screen
         name="HomeMain"
         component={HomeScreen}
-        options={{ title: "Home", headerRight: () => <HomeBell /> }}
+        options={{ title: "Home", headerTransparent: true, headerRight: () => <HomeBell /> }}
       />
       <HomeStack.Screen name="Notifications" component={NotificationsScreen} options={{ title: "Notifications" }} />
       {sharedPages(HomeStack)}
@@ -192,8 +198,6 @@ function TeamNavigator() {
   return (
     <TeamStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
       <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Team" }} />
-      <TeamStack.Screen name="CreateTeam" component={CreateTeamScreen} options={{ title: "New Team" }} />
-      <TeamStack.Screen name="Invitations" component={InvitationsScreen} options={{ title: "Invitations" }} />
       {sharedPages(TeamStack)}
     </TeamStack.Navigator>
   );
@@ -204,13 +208,6 @@ function PlayNavigator() {
     <PlayStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
       <PlayStack.Screen name="PlayHome" component={PlayScreen} options={{ title: "Play" }} />
       <PlayStack.Screen name="LookingForMatchList" component={LookingForMatchListScreen} options={{ title: "Availability" }} />
-      <PlayStack.Screen name="LookingForMatchEditor" component={LookingForMatchEditorScreen} options={{ title: "New window" }} />
-      <PlayStack.Screen name="RecommendedOpponents" component={RecommendedOpponentsScreen} options={{ title: "Opponents" }} />
-      <PlayStack.Screen
-        name="SendChallengeConfirmation"
-        component={SendChallengeConfirmationScreen}
-        options={{ title: "Send challenge" }}
-      />
       <PlayStack.Screen name="Challenges" component={ChallengesScreen} options={{ title: "Challenges" }} />
       {sharedPages(PlayStack)}
     </PlayStack.Navigator>

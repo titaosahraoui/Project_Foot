@@ -14,13 +14,13 @@ import { FORMAT_LABEL } from "../lib/booking-flow";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
 import { formatWhenRange } from "../lib/time-words";
-import type { PlayStackParamList } from "../navigation";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<PlayStackParamList, "RecommendedOpponents">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "RecommendedOpponents">;
 
 const PAGE_SIZE = 10;
 
-/** A window's opponents, each explained in words, with the window's Edit and Close above them. */
+/** A window's opponents, each explained in words, with the window's Edit and Close above them. A tap opens the Team card. */
 export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const { availabilityId, availability: passed } = route.params;
   const { user } = useAuth();
@@ -46,7 +46,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
     mutationFn: () => api.cancelAvailability(availabilityId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability });
-      navigation.navigate("LookingForMatchList");
+      navigation.goBack();
     },
   });
 
@@ -103,10 +103,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
               opponent={opponent}
               windowMinutes={windowMinutes}
               onPress={() =>
-                navigation.navigate("SendChallengeConfirmation", {
-                  challengerAvailability: window,
-                  recommendation: opponent,
-                })
+navigation.navigate("TeamCard", { recommendation: opponent, window })
               }
             />
             <Separator />

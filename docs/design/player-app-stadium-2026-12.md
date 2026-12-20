@@ -33,6 +33,15 @@ The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadi
 
 Pull request: [#224](https://github.com/titaosahraoui/Project_Foot/pull/224).
 
+## What 16.3 built
+
+- **Home** as decided in #201: the glass top bar with the Team's crest, Elo and Rank next to the bell; the standing as a scoreboard (Elo counting up with its last change, Rank, W/D/L form, record, reliability) that opens the Leaderboard; Needs your action as a swipeable deck whose first card holds the one lime button; the next match as a matchday card; and the open window's opponents with crests, Elo and the gap to yours (Captains only). Home scrolls under both bars.
+- **The Team card sheet**, which opens from every opponent on Home and Play and replaces the Send challenge screen: the other Team at a glance, why it fits, the challenge's time and Format, an optional message, and the lime Send challenge.
+- **Home's links stay in Home's stack:** the Team card, a window's opponents, the window editor, Create Team and Invitations joined the shared pages.
+- **Rules in `src/lib/`, with tests:** `standing.ts` (Rank words, the Elo gap and its direction, form and the last change) and `actionDeck` in `home-actions.ts` (which card holds the lime button).
+
+Issue: #221. Pull request: [#225](https://github.com/titaosahraoui/Project_Foot/pull/225).
+
 ## The shared iPhone checklist
 
 Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm --filter @footconnect/api prisma:seed --confirm` against the test database), with Expo Go's tools button hidden. The agent runs an Expo web preview first; it only narrows problems. The owner ticks each item and drags one screenshot per changed screen and state into the PR (not into `docs/design/`). A failure is fixed in the same PR and only the failed items are re-checked; a failure from the kit or Expo Go gets its own issue and doesn't block the merge.

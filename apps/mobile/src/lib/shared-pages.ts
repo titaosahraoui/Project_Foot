@@ -1,7 +1,9 @@
 /**
  * The pages every tab's stack registers, so a link opens the page in the tab you're in and Back
  * returns to where you were. The Match page opens its score sheets, so they come with it.
- * `App.tsx` registers these names on each tab's stack; a test keeps the list honest.
+ * Home's links (Find an opponent, a window's opponents, the Team card, Create a Team, Invitations)
+ * are here too, so they open in Home's stack. `App.tsx` registers these names on each tab's stack;
+ * a test keeps the list honest.
  */
 export const SHARED_PAGES = [
   "UpcomingMatches",
@@ -16,6 +18,11 @@ export const SHARED_PAGES = [
   "ChooseSlot",
   "BookingReview",
   "OutcomeReview",
+  "TeamCard",
+  "RecommendedOpponents",
+  "LookingForMatchEditor",
+  "CreateTeam",
+  "Invitations",
 ] as const;
 
 export type SharedPage = (typeof SHARED_PAGES)[number];

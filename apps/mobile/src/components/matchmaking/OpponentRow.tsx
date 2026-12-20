@@ -6,7 +6,7 @@ import { distanceWords } from "../../lib/place-words";
 import { reliabilityWords } from "../../lib/team-words";
 
 /**
- * One opponent for a window, and one tap target that opens Send challenge. The fit in words
+ * One opponent for a window, and one tap target that opens its Team card, where Send challenge is. The fit in words
  * sits under the meta; the trailing word says what the tap does.
  */
 function OpponentRow({

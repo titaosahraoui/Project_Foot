@@ -45,8 +45,8 @@ This document details the complete end-to-end user verification checklist for th
   - Confirm **no stub or placeholder teams** (e.g. fake "Bab El Oued Warriors") are displayed.
   - Pull-to-refresh updates opponent list in real-time.
 - [ ] **Issue Match Challenge**:
-  - Tap `CHALLENGE` on an opponent to navigate to `SendChallengeConfirmationScreen`.
-  - Review agreed format, overlapping window, and approximate radius.
+  - Tap an opponent to open its Team card sheet.
+  - Review its Elo, Rank, record and reliability, why it fits, and the challenge's time and Format.
   - Submit challenge. Verify notification is enqueued and challenge appears in `ChallengeOutboxScreen`.
 
 ---

@@ -1,6 +1,6 @@
 import type { TeamReliabilitySummary } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
-import { rankWords, ratingChangeSentence, recordWords, reliabilityWords } from "./team-words";
+import { ratingChangeSentence, recordWords, reliabilityWords } from "./team-words";
 
 const reliability: TeamReliabilitySummary = {
   teamId: "11111111-1111-4111-8111-111111111111",
@@ -39,9 +39,7 @@ describe("team words", () => {
     expect(reliabilityWords(null)).toEqual({ headline: "New Team", detail: "No completed match yet" });
   });
 
-  it("writes the record and the rank", () => {
+  it("writes the record", () => {
     expect(recordWords({ wins: 7, draws: 2, losses: 1 })).toEqual({ text: "7 W · 2 D · 1 L", label: "7 wins, 2 draws, 1 loss" });
-    expect(rankWords(3)).toBe("No. 3 in Algiers");
-    expect(rankWords(null)).toBe("Not ranked yet");
   });
 });

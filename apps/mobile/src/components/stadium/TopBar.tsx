@@ -54,17 +54,23 @@ export function BellButton({ unread, onPress }: { unread: number; onPress: () =>
   );
 }
 
+/** The top bar's height under the status bar. A page that scrolls under the bar pads its top by this plus the top inset. */
+export const TOP_BAR_HEIGHT = 56;
+
 /**
  * The glass top bar: a back button when there is a page to go back to, the title, and at most one
- * action on the right. It sits in the flow above the page. A screen that scrolls under it makes
- * the header transparent when its slice restyles it.
+ * action on the right. It sits in the flow above the page; a page with `headerTransparent` scrolls
+ * under it. `titleContent` replaces the plain title, as Home's Team mark, Elo and Rank do; it is
+ * the header for screen readers and names itself.
  */
 export function TopBar({
   title,
+  titleContent,
   onBack,
   action,
 }: {
   title: string;
+  titleContent?: React.ReactNode;
   onBack?: () => void;
   action?: React.ReactNode;
 }) {
@@ -72,27 +78,31 @@ export function TopBar({
   return (
     <View style={{ paddingTop: insets.top }}>
       <GlassSurface style={{ borderLeftWidth: 0, borderRightWidth: 0, borderTopWidth: 0 }} />
-      <View style={{ height: 56, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12 }}>
+      <View style={{ height: TOP_BAR_HEIGHT, flexDirection: "row", alignItems: "center", gap: 10, paddingHorizontal: 12 }}>
         {onBack ? (
           <BarButton label="Back" onPress={onBack}>
             <Icon as={ChevronLeft} aria-hidden color={colors.textPrimary} size={22} />
           </BarButton>
         ) : null}
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{
-            flex: 1,
-            fontFamily: FONT.heading,
-            fontSize: 24,
-            letterSpacing: 0.4,
-            textTransform: "uppercase",
-            color: colors.textPrimary,
-            paddingLeft: onBack ? 0 : 6,
-          }}
-        >
-          {title}
-        </Text>
+        {titleContent ? (
+          <View style={{ flex: 1, paddingLeft: onBack ? 0 : 4 }}>{titleContent}</View>
+        ) : (
+          <Text
+            accessibilityRole="header"
+            numberOfLines={1}
+            style={{
+              flex: 1,
+              fontFamily: FONT.heading,
+              fontSize: 24,
+              letterSpacing: 0.4,
+              textTransform: "uppercase",
+              color: colors.textPrimary,
+              paddingLeft: onBack ? 0 : 6,
+            }}
+          >
+            {title}
+          </Text>
+        )}
         {action}
       </View>
     </View>
@@ -102,9 +112,15 @@ export function TopBar({
 /** The `header` option for every native stack: the glass top bar with the screen's title and `headerRight`. */
 export function stadiumHeader({ navigation, route, options, back }: NativeStackHeaderProps) {
   const title = typeof options.headerTitle === "string" ? options.headerTitle : (options.title ?? route.name);
+  // A function title, such as Home's Team mark, Elo and Rank, replaces the plain title.
+  const titleContent =
+    typeof options.headerTitle === "function"
+      ? options.headerTitle({ children: title, tintColor: colors.textPrimary })
+      : undefined;
   return (
     <TopBar
       title={title}
+      titleContent={titleContent}
       onBack={back ? () => navigation.goBack() : undefined}
       action={options.headerRight?.({ canGoBack: Boolean(back), tintColor: colors.textPrimary })}
     />
