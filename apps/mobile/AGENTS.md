@@ -6,7 +6,7 @@ The kit is React Native Reusables on Uniwind (ADR 0005). `components/ui/` holds 
 
 ## The kit split (Spec 16)
 
-- **Kit, `src/components/ui/`:** `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog` and `Skeleton`. The kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` are on their way out: slice 16.8 removes them once no screen imports them.
+- **Kit, `src/components/ui/`:** `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog` and `Skeleton`. 16.8 removed the kit's `Card`, `Badge`, `Toggle group` and `Tabs`. `button.tsx` stays only because `Alert dialog` imports its classes: never import it from a screen or feature component.
 - **Stadium, `src/components/stadium/` (barrel `index.ts`):** the surfaces the app draws itself. It holds the backdrop, glass top bar and floating tab bar, **every button** (`Button`: `lime`, `outline`, `missing`, `plain`), `Crest`, `StatusChip`, `Scoreboard`, `MatchdayCard`, `CountdownBar`, `Panel`, and the motion and haptics helpers. A part goes here when two or more slices use it. Feature components in `components/<feature>/` compose both.
 
 Stadium rules:

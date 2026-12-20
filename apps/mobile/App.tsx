@@ -59,6 +59,7 @@ import { ChooseGameOptionScreen } from "./src/screens/ChooseGameOptionScreen";
 import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
 import { ChooseSlotScreen } from "./src/screens/ChooseSlotScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { ProfileEditScreen } from "./src/screens/ProfileEditScreen";
 import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
@@ -223,6 +224,12 @@ function ProfileNavigator() {
   return (
     <ProfileStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
       <ProfileStack.Screen name="ProfileMain" component={ProfileScreen} options={{ title: "Profile" }} />
+      {/* The whole form is taller than the screen, so the sheet opens full height and scrolls. */}
+      <ProfileStack.Screen
+        name="ProfileEdit"
+        component={ProfileEditScreen}
+        options={{ title: "Edit profile", ...sheetOptions, sheetAllowedDetents: [1] }}
+      />
       {sharedPages(ProfileStack)}
     </ProfileStack.Navigator>
   );

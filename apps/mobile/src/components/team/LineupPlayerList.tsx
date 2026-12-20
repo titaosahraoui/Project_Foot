@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
 import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
@@ -39,9 +39,7 @@ function LineupPlayerList({
           {positionLabel}
         </Text>
         {hereUserId ? (
-          <Button variant="ghost" className="h-auto min-h-11" onPress={onClear}>
-            <Text>Clear position</Text>
-          </Button>
+          <Button variant="plain" label="Clear position" onPress={onClear} />
         ) : null}
       </View>
       {members.map((m, i) => {

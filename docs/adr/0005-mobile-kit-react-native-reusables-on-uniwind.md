@@ -46,6 +46,7 @@ The owner chose the **Stadium** direction (#201): glass bars, scoreboards, cards
 - **The kit (`src/components/ui/`, RNR on Uniwind, unchanged rules):** form and system parts. These are `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog` and `Skeleton`. They are still added with `ui:add`, still get `ui:fonts`, and are never edited by hand.
 - **The Stadium (`src/components/stadium/`, with an `index.ts` barrel):** the surfaces the app draws itself. These are the tab bar (ADR 0006), the top bar, the backdrop, scoreboards, cards and tiles, crests, player cards, sheet layouts and motion helpers. They also include **every button**: lime, outline, the grey "what's missing" state and plain. They use the same tokens from `global.css` as the kit, never ad-hoc colours. Feature components in `src/components/<feature>/` compose both.
 - **Leaving the screens:** the kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` drop out as each Spec 16 slice restyles its screens. There is one button family, not two.
+- **Removed in 16.8 (#220):** `Card`, `Badge`, `Toggle group` (with the `Toggle` it is built on) and `Tabs` are deleted. `button.tsx` stays in `src/components/ui/`, because the kit's `Alert dialog` imports its classes and generated files are never edited. No screen or feature component imports it; buttons come from the Stadium.
 
 ### Sheets and portals
 

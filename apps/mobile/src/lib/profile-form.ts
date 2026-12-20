@@ -8,7 +8,8 @@ import {
 import { displayNameProblem } from "./auth-forms";
 import type { FieldProblem, FormCheck } from "./form-problems";
 
-const BIO_MAX = 500;
+/** The longest "About you" the API accepts. */
+export const BIO_MAX = 500;
 
 /** A coordinate typed as text: empty, a number within its range, or a problem. */
 function coordinate(

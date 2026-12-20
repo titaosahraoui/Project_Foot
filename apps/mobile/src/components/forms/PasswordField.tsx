@@ -1,9 +1,8 @@
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
 import * as React from "react";
-import { Platform, TextInput, View } from "react-native";
+import { Platform, Pressable, TextInput, View } from "react-native";
 import { FormField } from "./FormField";
 
 /** The kit Input types its ref as both of the TextInput types React Native 0.88 exposes. */
@@ -61,14 +60,14 @@ function PasswordField({
           onChangeText={onChangeText}
           onSubmitEditing={onSubmitEditing}
         />
-        <Button
-          variant="ghost"
-          className="absolute right-1 top-0.5 min-h-11 min-w-11 px-3"
+        <Pressable
+          role="button"
+          className="absolute right-1 top-0.5 min-h-11 min-w-11 items-center justify-center px-3 active:opacity-70"
           accessibilityLabel={shown ? "Hide password" : "Show password"}
           onPress={() => setShown((current) => !current)}
         >
-          <Text>{shown ? "Hide" : "Show"}</Text>
-        </Button>
+          <Text className="font-sans-medium text-sm">{shown ? "Hide" : "Show"}</Text>
+        </Pressable>
       </View>
       {children}
     </FormField>

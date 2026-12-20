@@ -1,5 +1,5 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/stadium";
 import { Text } from "@/components/ui/text";
 import { useEffect, useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
@@ -148,9 +148,7 @@ export function MatchLineupEditor({
               {captainTeamName} · {FORMAT_LABEL[match.format] ?? match.format}
             </Text>
           </View>
-          <Button variant="ghost" className="h-auto min-h-11" onPress={onClose}>
-            <Text>Close</Text>
-          </Button>
+          <Button variant="plain" label="Close" onPress={onClose} />
         </View>
 
         <ScrollView contentContainerClassName="gap-4 px-4 pb-10 pt-4">
@@ -192,18 +190,12 @@ export function MatchLineupEditor({
           ) : null}
 
           <Button
-            className="h-auto min-h-12 w-full"
-            disabled={!isLineupReady || submitLineupMutation.isPending}
+            variant={isLineupReady ? "lime" : "missing"}
+            label={isLineupReady ? "Save lineup" : `Choose all ${formationConfig.playerCount} positions`}
+            busy={submitLineupMutation.isPending}
+            disabled={!isLineupReady}
             onPress={() => submitLineupMutation.mutate()}
-          >
-            <Text>
-              {submitLineupMutation.isPending
-                ? "Saving…"
-                : isLineupReady
-                  ? "Save lineup"
-                  : `Choose all ${formationConfig.playerCount} positions`}
-            </Text>
-          </Button>
+          />
         </ScrollView>
       </View>
     </Modal>

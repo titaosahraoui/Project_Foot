@@ -12,8 +12,17 @@ export type NotificationIconName =
   | "users"
   | "bell";
 
+/**
+ * The kind of a notification: it picks the icon tile's colour (never lime) and the word read with
+ * it, so the colour is never the only cue.
+ */
+export type NotificationKind = "challenge" | "booking" | "match" | "outcome" | "elo" | "team" | "other";
+
 export interface NotificationMeta {
+  kind: NotificationKind;
   icon: NotificationIconName;
+  /** The kind in words, read before the title. */
+  word: string;
 }
 
 /**
@@ -28,15 +37,33 @@ export interface NotificationDeepLink {
 
 const MATCH_KINDS = ["MATCH_", "SCORE_", "RESULT_", "MAJORITY_"];
 
-/** The icon for a kind of notification. Kinds the app doesn't know yet get the bell. */
+/** The kind, icon and word for a type of notification. Types the app doesn't know yet get the plain bell. */
 export function getNotificationMeta(type: string): NotificationMeta {
-  if (type.startsWith("CHALLENGE_")) return { icon: "swords" };
-  if (type.startsWith("BOOKING_")) return { icon: "calendar" };
-  if (MATCH_KINDS.some((prefix) => type.startsWith(prefix))) return { icon: "calendar-clock" };
-  if (type.startsWith("OUTCOME_")) return { icon: "shield-check" };
-  if (type.startsWith("ELO_") || type.includes("RATING")) return { icon: "trending-up" };
-  if (type.startsWith("TEAM_")) return { icon: "users" };
-  return { icon: "bell" };
+  if (type.startsWith("CHALLENGE_")) return { kind: "challenge", icon: "swords", word: "Challenge" };
+  if (type.startsWith("BOOKING_")) return { kind: "booking", icon: "calendar", word: "Booking" };
+  if (MATCH_KINDS.some((prefix) => type.startsWith(prefix))) return { kind: "match", icon: "calendar-clock", word: "Match" };
+  if (type.startsWith("OUTCOME_")) return { kind: "outcome", icon: "shield-check", word: "Booking outcome" };
+  if (type.startsWith("ELO_") || type.includes("RATING")) return { kind: "elo", icon: "trending-up", word: "Elo" };
+  if (type.startsWith("TEAM_")) return { kind: "team", icon: "users", word: "Team" };
+  return { kind: "other", icon: "bell", word: "Notification" };
+}
+
+/** The Inbox's scoreboard: "Unread 2 of 3" out of all your notifications (the server's total), or all caught up. */
+export function inboxScore(
+  unread: number,
+  total: number,
+): { unread: number; total: number; caughtUp: boolean; label: string } {
+  const caughtUp = unread === 0;
+  const label = `Unread, ${unread} of ${total}${caughtUp ? ". You're all caught up" : ""}`;
+  return { unread, total, caughtUp, label };
+}
+
+/**
+ * Whether opening a notification failed because its page is gone (the API answered 404), so the
+ * card can say "This is no longer available." A network or server failure is not that.
+ */
+export function isGone(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "status" in error && (error as { status: unknown }).status === 404;
 }
 
 export type DayGroupTitle = "Today" | "Yesterday" | "Earlier";

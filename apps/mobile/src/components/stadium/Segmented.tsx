@@ -13,20 +13,32 @@ export interface Segment<T extends string> {
 
 /**
  * A two- or three-way switch, such as Received and Sent with their counts. The chosen segment is
- * white, never lime: lime is the screen's one primary action. Each segment is a tab for screen readers.
+ * white, never lime: lime is the screen's one primary action. Each segment is a tab for screen
+ * readers; as a form's choice (`role="radio"`), each is a radio and the row is named by its label.
  */
 export function Segmented<T extends string>({
   segments,
   value,
   onChange,
+  role = "tab",
+  accessibilityLabel,
+  labelledBy,
 }: {
   segments: readonly Segment<T>[];
   value: T;
   onChange: (value: T) => void;
+  role?: "tab" | "radio";
+  /** The group's name, for a form's choice (iOS). */
+  accessibilityLabel?: string;
+  /** The label's nativeID, for a form's choice (Android). */
+  labelledBy?: string;
 }) {
+  const radio = role === "radio";
   return (
     <View
-      role="tablist"
+      role={radio ? "radiogroup" : "tablist"}
+      accessibilityLabel={accessibilityLabel}
+      aria-labelledby={labelledBy}
       style={{ flexDirection: "row", padding: 4, gap: 4, borderRadius: 14, backgroundColor: stadium.fillSoft }}
     >
       {segments.map((s) => {
@@ -35,9 +47,9 @@ export function Segmented<T extends string>({
         return (
           <PressBounce
             key={s.value}
-            role="tab"
+            role={role}
             accessibilityLabel={s.count === undefined ? s.label : `${s.label}, ${s.count}`}
-            accessibilityState={{ selected: on }}
+            accessibilityState={radio ? { checked: on } : { selected: on }}
             onPress={() => onChange(s.value)}
             scaleTo={0.97}
             style={{
