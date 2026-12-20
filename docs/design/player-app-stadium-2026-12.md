@@ -95,7 +95,7 @@ Issue: #219. Pull request: [#229](https://github.com/titaosahraoui/Project_Foot/
 - **The kit parts removed:** `card.tsx`, `badge.tsx`, `toggle-group.tsx`, `toggle.tsx` and `tabs.tsx`, with their `@rn-primitives` packages. `ChoiceToggle`, `PasswordField`, `ScreenState`, `Pager`, `ConfirmDialog`, `LineupPlayerList` and `MatchLineupEditor` moved off the kit's `Button`.
 - **Rules in `src/lib/`, with tests:** `notification-center.ts` (each kind's colour and word with a fallback, `inboxScore`, `isGone`, and day groups by Algiers day on phones in other time zones), `leaderboard-view.ts` (`standingLines`, `pinnedRow`, `podium`) and `profile-card.ts` (`profileNumbers`, `positionBand`, `skillPips`, `bioCount`).
 
-Issue: #220.
+Issue: #220. Pull request: [#230](https://github.com/titaosahraoui/Project_Foot/pull/230).
 
 ## The shared iPhone checklist
 
