@@ -40,7 +40,7 @@ Pull request: [#224](https://github.com/titaosahraoui/Project_Foot/pull/224).
 - **Home's links stay in Home's stack:** the Team card, a window's opponents, the window editor, Create Team and Invitations joined the shared pages.
 - **Rules in `src/lib/`, with tests:** `standing.ts` (Rank words, the Elo gap and its direction, form and the last change) and `actionDeck` in `home-actions.ts` (which card holds the lime button).
 
-Issue: #221. Pull request: to be linked when it opens.
+Issue: #221. Pull request: [#225](https://github.com/titaosahraoui/Project_Foot/pull/225).
 
 ## The shared iPhone checklist
 
