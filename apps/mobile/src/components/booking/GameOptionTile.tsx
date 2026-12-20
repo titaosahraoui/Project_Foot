@@ -23,7 +23,8 @@ function GameOptionTile({
   option: GameOption;
   chosen: boolean;
   disabledReason?: string;
-  onPress: () => void;
+  /** Left out for a greyed tile, which can't be chosen. */
+  onPress?: () => void;
 }) {
   const disabled = disabledReason !== undefined;
   const format = FORMAT_LABEL[option.format];

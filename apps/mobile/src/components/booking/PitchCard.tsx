@@ -5,6 +5,7 @@ import { colors } from "@footconnect/ui";
 import { ChevronRight, Lock } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
+import type { pitchDistance } from "../../lib/booking-flow";
 import { formatPitchSurface } from "../../lib/format-pitch";
 import { formatDzd } from "../../lib/money";
 import { FONT } from "../../theme/font-names";
@@ -34,7 +35,7 @@ function PitchCard({
   onPress,
 }: {
   pitch: Pitch;
-  distance: { value: string; unit: string; words: string };
+  distance: ReturnType<typeof pitchDistance>;
   fromPriceMinor?: number;
   disabledReason?: string;
   onPress: () => void;
@@ -63,7 +64,7 @@ function PitchCard({
           </Text>
           <Text style={{ fontFamily: FONT.sans, fontSize: 14, color: colors.textSecondary }}>{pitch.address}</Text>
         </View>
-        <Icon as={disabled ? Lock : ChevronRight} aria-hidden color={colors.textSecondary} size={20} />
+        {disabled ? null : <Icon as={ChevronRight} aria-hidden color={colors.textSecondary} size={20} />}
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 24 }}>
         <BigNumber eyebrow="Distance" value={distance.value} unit={distance.unit} />

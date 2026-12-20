@@ -17,6 +17,7 @@ import {
   gameOptionWords,
   PAYMENT_LABEL,
   recoverFromBookingError,
+  recoveryInStack,
   type BookingRecovery,
   type BookingRecoveryState,
 } from "../lib/booking-flow";
@@ -79,12 +80,14 @@ export function BookingReviewScreen({ route, navigation }: Props) {
     navigation.reset({ index: routes.length - 1, routes: routes as never });
   }, [navigation, challengeId]);
 
-  // After "Request sent" has shown, the Challenge page takes over.
+  // After "Request sent" has shown, the Challenge page takes over. Until then the sheet can't be
+  // swiped away, or the move to the Challenge page would be lost with it.
   React.useEffect(() => {
     if (!sent) return;
+    navigation.setOptions({ gestureEnabled: false });
     const timer = setTimeout(leaveForChallenge, SENT_MOMENT_MS);
     return () => clearTimeout(timer);
-  }, [sent, leaveForChallenge]);
+  }, [sent, leaveForChallenge, navigation]);
 
   const send = useMutation({
     mutationFn: () => api.createBooking({ pitchId, challengeId, gameOptionId, startAt: slotStartAt }, idempotencyKey),
@@ -110,7 +113,8 @@ export function BookingReviewScreen({ route, navigation }: Props) {
       if (state.recovery === "reload-pitch") void queryClient.invalidateQueries({ queryKey: queryKeys.pitch(pitchId) });
       if (state.recovery === "back-to-pitches") void queryClient.invalidateQueries({ queryKey: queryKeys.pitchesForChallenge() });
       if (state.recovery === "back-to-challenge") void queryClient.invalidateQueries({ queryKey: queryKeys.challenge(challengeId) });
-      setFailure(state);
+      // "Choose another Game Option" needs step 2 below the sheet; a skipped step goes back to the Pitches.
+      setFailure({ ...state, recovery: recoveryInStack(state.recovery, navigation.getState().routes.map((r) => r.name)) });
       if (Platform.OS === "ios") {
         AccessibilityInfo.announceForAccessibilityWithOptions(`Couldn't send the Booking request. ${state.message}`, { queue: true });
       }

@@ -8,7 +8,7 @@ import { RefreshControl, ScrollView, View } from "react-native";
 import { MatchStrip, PitchCard, StepMeter, useBookingChallenge } from "../components/booking";
 import { ScreenState } from "../components/screen";
 import { api } from "../lib/api";
-import { FORMAT_LABEL, gameOptionsForWindow, orderPitches, pitchDistance } from "../lib/booking-flow";
+import { FORMAT_LABEL, orderPitches, pitchDistance, stepAfterPitch } from "../lib/booking-flow";
 import { radiusWords } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
@@ -69,9 +69,8 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
 
   const choose = (pitch: PitchDetail | undefined, pitchId: string) => {
     if (!challenge) return;
-    const fit = gameOptionsForWindow(pitch?.gameOptions ?? [], challenge.format, windowMinutes);
-    const only = fit.skipStep ? fit.fitting[0] : undefined;
-    if (only) navigation.navigate("ChooseSlot", { challengeId, pitchId, gameOptionId: only.id });
+    const next = stepAfterPitch(pitch?.gameOptions ?? [], challenge.format, windowMinutes);
+    if (next.screen === "ChooseSlot") navigation.navigate("ChooseSlot", { challengeId, pitchId, gameOptionId: next.gameOptionId });
     else navigation.navigate("ChooseGameOption", { challengeId, pitchId });
   };
 

@@ -12,7 +12,9 @@ import {
   pitchDistance,
   presentBookingArea,
   recoverFromBookingError,
+  recoveryInStack,
   slotTile,
+  stepAfterPitch,
 } from "./booking-flow";
 
 const opt = (o: Partial<GameOption> & { id: string }): GameOption =>
@@ -342,5 +344,30 @@ describe.each(["America/Los_Angeles", "Pacific/Kiritimati"])("Slots on a phone s
   it("shows each tile's Algiers kick-off, and says its range and whether it's chosen", () => {
     expect(slotTile(evening, now, false)).toEqual({ time: "19:00", label: "Tomorrow, 19:00–20:00" });
     expect(slotTile(late, now, true)).toEqual({ time: "00:30", label: "Sun 13 Dec, 00:30–01:30, chosen" });
+  });
+});
+
+describe("stepAfterPitch", () => {
+  it("goes straight to the Slot with the one Game Option that fits", () => {
+    expect(stepAfterPitch([ninety, sixty], "FIVE_A_SIDE", 60)).toEqual({ screen: "ChooseSlot", gameOptionId: "sixty" });
+  });
+  it("opens step 2 when more than one fits, or none does", () => {
+    expect(stepAfterPitch([ninety, sixty], "FIVE_A_SIDE", 120)).toEqual({ screen: "ChooseGameOption" });
+    expect(stepAfterPitch([ninety], "FIVE_A_SIDE", 60)).toEqual({ screen: "ChooseGameOption" });
+  });
+});
+
+describe("recoveryInStack", () => {
+  const withStep2 = ["PlayHome", "ChallengeDetail", "ChoosePitch", "ChooseGameOption", "ChooseSlot", "BookingReview"];
+  const skipped = ["PlayHome", "ChallengeDetail", "ChoosePitch", "ChooseSlot", "BookingReview"];
+  it("keeps Choose another Game Option when step 2 is in the stack", () => {
+    expect(recoveryInStack("reload-pitch", withStep2)).toBe("reload-pitch");
+  });
+  it("goes back to the Pitches when step 2 was skipped", () => {
+    expect(recoveryInStack("reload-pitch", skipped)).toBe("back-to-pitches");
+    expect(bookingWayOut(recoveryInStack("reload-pitch", skipped))).toBe("Choose another Pitch");
+  });
+  it("leaves the other recoveries alone", () => {
+    expect(recoveryInStack("refresh-slots", skipped)).toBe("refresh-slots");
   });
 });

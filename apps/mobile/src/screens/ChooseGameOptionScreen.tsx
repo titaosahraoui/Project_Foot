@@ -55,7 +55,7 @@ export function ChooseGameOptionScreen({ route, navigation }: Props) {
           <GameOptionTile key={option.id} option={option} chosen={option.id === selected} onPress={() => setChosen(option.id)} />
         ))}
         {fit.tooLong.map(({ option, reason }) => (
-          <GameOptionTile key={option.id} option={option} chosen={false} disabledReason={reason} onPress={() => {}} />
+          <GameOptionTile key={option.id} option={option} chosen={false} disabledReason={reason} />
         ))}
       </View>
     );

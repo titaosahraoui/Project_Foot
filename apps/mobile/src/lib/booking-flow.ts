@@ -48,6 +48,17 @@ export function gameOptionsForWindow(
   return { fitting, tooLong, skipStep: fitting.length === 1 };
 }
 
+/** Where a tap on a Pitch leads: straight to the Slot when one Game Option fits, otherwise step 2. */
+export function stepAfterPitch(
+  options: readonly GameOption[],
+  format: MatchFormat,
+  windowMinutes: number,
+): { screen: "ChooseSlot"; gameOptionId: string } | { screen: "ChooseGameOption" } {
+  const fit = gameOptionsForWindow(options, format, windowMinutes);
+  const only = fit.skipStep ? fit.fitting[0] : undefined;
+  return only ? { screen: "ChooseSlot", gameOptionId: only.id } : { screen: "ChooseGameOption" };
+}
+
 /**
  * Step 1's Pitch order: Pitches with a fitting Game Option first, in the given order, each with its
  * cheapest fitting price; then those with none, disabled, with the reason.
@@ -252,6 +263,15 @@ const WAY_OUT: Record<BookingRecovery, string> = {
   "back-to-challenge": "Back to the challenge",
   retry: "Send Booking request",
 };
+
+/**
+ * A recovery the stack can follow. "Choose another Game Option" needs step 2 below the sheet;
+ * when that step was skipped, the way out is back to the Pitches, which re-read their options.
+ */
+export function recoveryInStack(recovery: BookingRecovery, routeNames: readonly string[]): BookingRecovery {
+  if (recovery === "reload-pitch" && !routeNames.includes("ChooseGameOption")) return "back-to-pitches";
+  return recovery;
+}
 
 /** After a failed request, the review sheet's lime button: the way out, or the same request again. */
 export function bookingWayOut(recovery: BookingRecovery): string {
