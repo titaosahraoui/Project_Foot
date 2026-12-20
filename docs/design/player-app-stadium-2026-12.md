@@ -73,7 +73,7 @@ Issue: #217. Pull request: [#227](https://github.com/titaosahraoui/Project_Foot/
 - **Parts moved to `components/stadium/`:** `Dock`, `KindChip` and `Segmented`, now that a second slice uses them. `MatchRow` moved to `components/match/`. New Stadium motion: `Pulse` (the LIVE dot), off with Reduce Motion. `MatchHeader`, `LineupRows` and `ScoreStepper` are gone.
 - **Rules in `src/lib/`, with tests:** `match-scoreboard.ts` (the hero's tags, centre, lineup lock and result card, the docked action for each state, and the read-back sentence), `parseScoreText` in `match-forms.ts`, and `pulseOpacity` in `motion-rules.ts`.
 
-Issue: #218. Pull request: to come.
+Issue: #218. Pull request: [#228](https://github.com/titaosahraoui/Project_Foot/pull/228).
 
 ## The shared iPhone checklist
 
