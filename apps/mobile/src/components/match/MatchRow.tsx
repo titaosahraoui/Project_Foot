@@ -1,5 +1,4 @@
-import { Crest, PressBounce } from "@/components/stadium";
-import { KindChip } from "./KindChip";
+import { Crest, KindChip, PressBounce } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
 import type { MatchSummary } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
@@ -11,8 +10,23 @@ import { matchStatusWords } from "../../lib/match-page";
 import { formatClock, formatDay } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
 
-/** One match in Play's list: the kick-off big with its day, both crests and names, the Pitch and the status. One item. */
-function MatchRow({ match, now, first, onPress }: { match: MatchSummary; now: Date; first?: boolean; onPress: () => void }) {
+/**
+ * One match in a list (Play, Matches): the kick-off big with its day, both crests and names, the
+ * Pitch and the status. `detail` adds a line, such as a past match's result and Elo. One item.
+ */
+function MatchRow({
+  match,
+  now,
+  first,
+  detail,
+  onPress,
+}: {
+  match: MatchSummary;
+  now: Date;
+  first?: boolean;
+  detail?: string;
+  onPress: () => void;
+}) {
   const status = matchStatusWords(match.status);
   const kickOff = formatClock(match.startAt);
   const day = formatDay(match.startAt, now);
@@ -20,7 +34,7 @@ function MatchRow({ match, now, first, onPress }: { match: MatchSummary; now: Da
   return (
     <PressBounce
       role="button"
-      accessibilityLabel={`${match.homeTeam.name} versus ${match.awayTeam.name}, ${day}, ${kickOff}, ${where}, ${status.label}`}
+      accessibilityLabel={[`${match.homeTeam.name} versus ${match.awayTeam.name}`, day, kickOff, where, detail, status.label].filter(Boolean).join(", ")}
       accessibilityHint="Opens the match"
       onPress={onPress}
       scaleTo={0.98}
@@ -55,6 +69,9 @@ function MatchRow({ match, now, first, onPress }: { match: MatchSummary; now: Da
         <Text numberOfLines={2} style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary }}>
           {where}
         </Text>
+        {detail ? (
+          <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 13, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>{detail}</Text>
+        ) : null}
         <KindChip kind={status.kind} word={status.label} />
       </View>
       <Icon as={ChevronRight} aria-hidden color={colors.textMuted} size={16} />

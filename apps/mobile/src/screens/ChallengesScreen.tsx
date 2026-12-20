@@ -1,11 +1,11 @@
 import { ScreenState } from "@/components/screen";
-import { Panel } from "@/components/stadium";
+import { Panel, Segmented } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import * as React from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
-import { ChallengeRow, ChallengesEmpty, Segmented, useChallengeLists } from "../components/matchmaking";
+import { ChallengeRow, ChallengesEmpty, useChallengeLists } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { orderChallenges } from "../lib/challenge-board";
 import { bookStepFor, type ChallengeSide } from "../lib/challenge-words";

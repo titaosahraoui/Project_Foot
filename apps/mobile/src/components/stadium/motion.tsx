@@ -5,9 +5,19 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withRepeat,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
-import { countUpFrom, countUpValue, entranceDelayMs, pressScale, springTarget } from "../../lib/motion-rules";
+import {
+  countUpFrom,
+  countUpStart,
+  countUpValue,
+  entranceDelayMs,
+  pressScale,
+  pulseOpacity,
+  springTarget,
+} from "../../lib/motion-rules";
 
 /** Moves a shared value to `value`: a spring normally, a jump with Reduce Motion. */
 export function useSpringValue(value: number, config = { damping: 16, stiffness: 180, mass: 0.8 }) {
@@ -63,7 +73,7 @@ export function useCountUp(
   { from, durationMs = 900 }: { from?: number; durationMs?: number } = {},
 ): number | null {
   const reduce = useReducedMotion();
-  const [value, setValue] = React.useState<number | null>(to);
+  const [value, setValue] = React.useState<number | null>(() => countUpStart({ to, from, reduceMotion: reduce }));
   React.useEffect(() => {
     if (to === null) {
       setValue(null);
@@ -135,5 +145,19 @@ export function SpringIn({
     scale.value = withSpring(target.value, { damping: 11, stiffness: 260, mass: 0.7 });
   }, [trigger, reduce, scale]);
   const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}
+
+/** Content that pulses, dimming and brightening, such as the LIVE dot. It holds still with Reduce Motion. */
+export function Pulse({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+  const reduce = useReducedMotion();
+  const opacity = useSharedValue(1);
+  React.useEffect(() => {
+    const pulse = pulseOpacity(reduce);
+    opacity.value = pulse.animated
+      ? withRepeat(withTiming(pulse.to, { duration: 700 }), -1, true)
+      : pulse.from;
+  }, [reduce, opacity]);
+  const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }

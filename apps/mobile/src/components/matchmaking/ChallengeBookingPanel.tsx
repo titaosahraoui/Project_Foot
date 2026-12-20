@@ -1,6 +1,5 @@
 import { ConfirmDialog } from "@/components/screen";
-import { Button, CountdownBar, Panel } from "@/components/stadium";
-import { KindChip } from "./KindChip";
+import { Button, CountdownBar, KindChip, Panel } from "@/components/stadium";
 import type { BookingDetailDto } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";

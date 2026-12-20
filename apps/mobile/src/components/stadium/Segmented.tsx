@@ -2,7 +2,7 @@ import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { FONT } from "../../theme/font-names";
-import { PressBounce } from "@/components/stadium";
+import { PressBounce } from "./motion";
 
 export interface Segment<T extends string> {
   value: T;

@@ -1,30 +1,33 @@
+import { ApiProblem } from "@/components/auth";
 import { FormField } from "@/components/forms";
 import { ScreenState } from "@/components/screen";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import { Button, Crest, Eyebrow, raisedSurface } from "@/components/stadium";
 import { Textarea } from "@/components/ui/textarea";
+import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react-native";
+import { Flag } from "lucide-react-native";
 import * as React from "react";
-import { AccessibilityInfo, Platform, ScrollView, View } from "react-native";
+import { AccessibilityInfo, Platform, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMatch, useMatchResult } from "../components/match";
 import { api } from "../lib/api";
 import { problemFor, type FieldProblem } from "../lib/form-problems";
 import { checkDispute } from "../lib/match-forms";
-import { scoreWords } from "../lib/match-page";
 import { queryKeys } from "../lib/query-keys";
-import type { PlayStackParamList } from "../navigation";
+import { FONT } from "../theme/font-names";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<PlayStackParamList, "DisputeScore">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "DisputeScore">;
 
 function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Check your connection and try again.";
 }
 
-/** Dispute the agreed score: the score at the top, then what happened, for an Admin to review. */
+/**
+ * The dispute sheet, a native form sheet: the score the others agreed on between both crests,
+ * then what happened, for an Admin to review. Dispute is never lime.
+ */
 export function DisputeScoreScreen({ route, navigation }: Props) {
   const { matchId } = route.params;
   const insets = useSafeAreaInsets();
@@ -48,24 +51,21 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
     onSuccess: () => navigation.goBack(),
     onError: (err) => {
       if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibilityWithOptions(
-          `Couldn't dispute the score. ${errorText(err)}`,
-          { queue: true },
-        );
+        AccessibilityInfo.announceForAccessibilityWithOptions(`Couldn't dispute the score. ${errorText(err)}`, { queue: true });
       }
     },
   });
 
   if (matchQuery.isPending || resultQuery.isPending) {
     return (
-      <View className="bg-transparent px-4 py-6">
+      <View className="bg-background" style={{ padding: 20 }}>
         <ScreenState state="loading" />
       </View>
     );
   }
   if (matchQuery.isError || resultQuery.isError || !match) {
     return (
-      <View className="bg-transparent px-4 py-6">
+      <View className="bg-background" style={{ padding: 20 }}>
         <ScreenState
           state="error"
           onRetry={() => {
@@ -78,6 +78,7 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
   }
 
   const send = () => {
+    if (dispute.isPending) return;
     const checked = checkDispute(reason);
     if (!checked.ok) {
       setProblems(checked.problems);
@@ -90,62 +91,53 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
 
   return (
     <ScrollView
-      className="bg-transparent"
-      contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 16) }}
+      className="bg-background"
+      keyboardShouldPersistTaps="handled"
+      // iOS: the reason field and the buttons under it stay above the keyboard.
+      automaticallyAdjustKeyboardInsets
+      contentContainerStyle={{ padding: 20, paddingBottom: Math.max(insets.bottom, 16) + 8, gap: 18 }}
     >
-      <View className="gap-5 px-4 pt-6">
-        <View className="gap-1">
-          <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
-            Dispute the score
-          </Text>
-          {window ? (
-            <Text className="text-foreground text-base tabular-nums">
-              The others agreed on {match.homeTeam.name}{" "}
-              {scoreWords(window.proposedHomeScore, window.proposedAwayScore)} {match.awayTeam.name}
-              .
-            </Text>
-          ) : null}
-        </View>
+      <Text accessibilityRole="header" style={{ fontFamily: FONT.heading, fontSize: 28, textTransform: "uppercase", color: colors.textPrimary }}>
+        Dispute the score
+      </Text>
 
-        <View accessibilityLiveRegion="polite" collapsable={false}>
-          {dispute.isError ? (
-            <Alert variant="destructive" icon={CircleAlert}>
-              <AlertTitle>Couldn't dispute the score</AlertTitle>
-              <AlertDescription>{errorText(dispute.error)}</AlertDescription>
-            </Alert>
-          ) : null}
-        </View>
-
-        <FormField
-          label="What happened?"
-          nativeID="dispute-reason"
-          description="An Admin reads this and decides the score."
-          error={reasonError}
+      {window ? (
+        <View
+          accessible
+          accessibilityLabel={`The others agreed on ${match.homeTeam.name} ${window.proposedHomeScore}, ${match.awayTeam.name} ${window.proposedAwayScore}`}
+          style={[raisedSurface, { padding: 16, gap: 10, alignItems: "center" }]}
         >
-          <Textarea
-            value={reason}
-            onChangeText={setReason}
-            aria-labelledby="dispute-reason"
-            accessibilityLabel="What happened?"
-            aria-invalid={Boolean(reasonError)}
-            className={reasonError ? "border-destructive" : undefined}
-            maxLength={500}
-          />
-        </FormField>
-
-        <View className="gap-2 pt-2">
-          <Button className="h-auto min-h-12 w-full" disabled={dispute.isPending} onPress={send}>
-            <Text>{dispute.isPending ? "Sending…" : "Dispute the score"}</Text>
-          </Button>
-          <Button
-            variant="ghost"
-            className="h-auto min-h-12 w-full"
-            disabled={dispute.isPending}
-            onPress={() => navigation.goBack()}
-          >
-            <Text>Not now</Text>
-          </Button>
+          <Eyebrow>The others agreed on</Eyebrow>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <Crest teamId={match.homeTeam.id} name={match.homeTeam.name} size={40} />
+            <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 44, lineHeight: 46, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
+              {window.proposedHomeScore}–{window.proposedAwayScore}
+            </Text>
+            <Crest teamId={match.awayTeam.id} name={match.awayTeam.name} size={40} />
+          </View>
+          <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary, textAlign: "center" }}>
+            {match.homeTeam.name} v {match.awayTeam.name}
+          </Text>
         </View>
+      ) : null}
+
+      <ApiProblem title={dispute.isError ? "Couldn't dispute the score" : undefined} message={dispute.isError ? errorText(dispute.error) : undefined} />
+
+      <FormField label="What happened?" nativeID="dispute-reason" description="An Admin reads this and decides the score." error={reasonError}>
+        <Textarea
+          value={reason}
+          onChangeText={setReason}
+          aria-labelledby="dispute-reason"
+          accessibilityLabel="What happened?"
+          aria-invalid={Boolean(reasonError)}
+          className={reasonError ? "border-destructive" : undefined}
+          maxLength={500}
+        />
+      </FormField>
+
+      <View style={{ gap: 8 }}>
+        <Button variant="outline" label="Dispute the score" icon={Flag} busy={dispute.isPending} onPress={send} />
+        <Button variant="plain" label="Not now" disabled={dispute.isPending} onPress={() => navigation.goBack()} />
       </View>
     </ScrollView>
   );

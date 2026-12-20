@@ -1,7 +1,7 @@
 import { CircleCheck, CircleX, Clock, PenLine, ShieldCheck, TriangleAlert } from "lucide-react-native";
 import * as React from "react";
 import type { StatusKind } from "../../lib/status-words";
-import { StatusChip, type ChipTone } from "@/components/stadium";
+import { StatusChip, type ChipTone } from "./StatusChip";
 
 const CHIP: Record<StatusKind, { icon: React.ComponentProps<typeof StatusChip>["icon"]; tone: ChipTone }> = {
   waiting: { icon: Clock, tone: "warn" },

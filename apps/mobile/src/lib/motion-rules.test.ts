@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   countUpFrom,
+  countUpStart,
+  pulseOpacity,
   countUpValue,
   entranceDelayMs,
   pressScale,
@@ -58,5 +60,33 @@ describe("Reduce Motion", () => {
     expect(entranceDelayMs(3, false)).toBeGreaterThan(0);
     expect(entranceDelayMs(0, false)).toBe(0);
     expect(entranceDelayMs(40, false)).toBeLessThanOrEqual(400);
+  });
+});
+
+describe("pulseOpacity", () => {
+  it("dims and brightens the LIVE dot", () => {
+    expect(pulseOpacity(false)).toEqual({ from: 1, to: 0.25, animated: true });
+  });
+
+  it("holds the dot still with Reduce Motion", () => {
+    expect(pulseOpacity(true)).toEqual({ from: 1, to: 1, animated: false });
+  });
+});
+
+describe("countUpStart", () => {
+  it("shows the start first, so the end and anything waiting on it don't flash before the count", () => {
+    expect(countUpStart({ to: 1023, from: 1011, reduceMotion: false })).toBe(1011);
+  });
+
+  it("starts a few percent below the end when the screen gives no start", () => {
+    expect(countUpStart({ to: 1000, reduceMotion: false })).toBe(countUpFrom(1000));
+  });
+
+  it("shows the end at once with Reduce Motion", () => {
+    expect(countUpStart({ to: 1023, from: 1011, reduceMotion: true })).toBe(1023);
+  });
+
+  it("shows nothing while there is no number", () => {
+    expect(countUpStart({ to: null, reduceMotion: false })).toBeNull();
   });
 });

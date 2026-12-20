@@ -1,6 +1,7 @@
 import type { FieldProblem, FormCheck } from "./form-problems";
 
-const MAX_SCORE = 99;
+/** The most goals a Team can be given on the score sheet. */
+export const MAX_SCORE = 99;
 const MAX_REASON = 500;
 
 /** Both Teams' goals, each a whole number from 0 to 99. */
@@ -28,4 +29,11 @@ export function checkDispute(reason: string): FormCheck<{ reason: string }> {
     return { ok: false, problems: [{ field: "reason", message: "Use 500 characters or fewer." }] };
   }
   return { ok: true, input: { reason: trimmed } };
+}
+
+/** A score typed on the number pad: its digits only, an empty field as 0, at most 99. */
+export function parseScoreText(text: string): number {
+  const digits = text.replace(/\D/g, "");
+  if (digits.length === 0) return 0;
+  return Math.min(MAX_SCORE, Number.parseInt(digits, 10));
 }

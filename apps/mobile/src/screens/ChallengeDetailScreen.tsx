@@ -1,6 +1,6 @@
 import { ApiProblem } from "@/components/auth";
 import { ConfirmDialog, ScreenState } from "@/components/screen";
-import { Button, Entrance, haptics } from "@/components/stadium";
+import { Button, Dock, Entrance, haptics } from "@/components/stadium";
 import type { BookingDetailDto } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -8,7 +8,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarCheck, Check } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { AcceptedMoment, ChallengeBookingPanel, ChallengeFacts, Dock, VersusHero } from "../components/matchmaking";
+import { AcceptedMoment, ChallengeBookingPanel, ChallengeFacts, VersusHero } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { presentBookingArea } from "../lib/booking-flow";

@@ -1,5 +1,4 @@
-import { CountdownBar, Crest, Eyebrow, raisedSurface } from "@/components/stadium";
-import { KindChip } from "./KindChip";
+import { CountdownBar, Crest, Eyebrow, KindChip, raisedSurface } from "@/components/stadium";
 import type { MatchChallengeSummary } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
