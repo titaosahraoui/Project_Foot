@@ -1,208 +1,290 @@
-import { ListRow, ScreenState } from "@/components/screen";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
+import { ScreenState } from "@/components/screen";
+import { Button, Entrance, Panel } from "@/components/stadium";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
+import { CalendarPlus, History } from "lucide-react-native";
 import * as React from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
+import { HomeTitle, SectionHeading } from "../components/home";
 import {
-  CaptainOnlyAlert,
   ChallengeRow,
   ChallengesEmpty,
-  ChallengeTabs,
+  MatchRow,
+  OpponentStrip,
+  Segmented,
   useChallengeLists,
   useOpponentCounts,
+  WindowBoard,
   WindowRow,
 } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { FORMAT_LABEL } from "../lib/booking-flow";
+import { orderChallenges } from "../lib/challenge-board";
 import { bookStepFor, type ChallengeSide } from "../lib/challenge-words";
 import { nextScheduledMatches } from "../lib/next-match";
 import { queryKeys } from "../lib/query-keys";
-import { teamsCaptainedBy } from "../lib/team-summary";
-import { formatWhenRange } from "../lib/time-words";
+import { useNow } from "../lib/use-now";
+import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
 import { orderWindows } from "../lib/window-list";
+import { FONT } from "../theme/font-names";
 import type { PlayStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<PlayStackParamList, "PlayHome">;
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** Enough challenges to order them here: the API lists them newest first. */
+const CHALLENGE_PAGE = 50;
+const CHALLENGES_SHOWN = 4;
+
+const cardSkeleton = <Skeleton className="h-40 w-full rounded-xl" />;
+
+/** A section's heading with, at most, one plain link beside it ("See all", "All"). */
+function SectionHead({ title, count, link }: { title: string; count?: number; link?: { label: string; hint: string; onPress: () => void } }) {
   return (
-    <View className="gap-2">
-      <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-lg">
-        {title}
-      </Text>
-      {children}
+    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+      <View style={{ flexShrink: 1 }}>
+        <SectionHeading count={count}>{title}</SectionHeading>
+      </View>
+      {link ? <Button variant="plain" role="link" label={link.label} accessibilityHint={link.hint} onPress={link.onPress} /> : null}
     </View>
   );
 }
 
-/** Play: the hub for the loop. Find an opponent, then availability, challenges and the next matches. */
+/** Rows on one raised panel, edge to edge. */
+function RowsPanel({ children }: { children: React.ReactNode }) {
+  return <Panel style={{ padding: 0, gap: 0, overflow: "hidden" }}>{children}</Panel>;
+}
+
+function PanelText({ children }: { children: string }) {
+  return <Text style={{ padding: 16, fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>{children}</Text>;
+}
+
+/**
+ * Play, the Matchday hub: your open window as a scoreboard with the screen's one lime button,
+ * Find an opponent (Captains only), the window's opponents as crest tiles, Challenges (Received
+ * and Sent), the next three matches, and Availability. A Player sees no opponents, no count and
+ * no Find an opponent: recommendations are Captain-only.
+ */
 export function PlayScreen({ navigation }: Props) {
   const { user } = useAuth();
-  const [tab, setTab] = React.useState<ChallengeSide>("received");
+  const now = useNow();
+  const [side, setSide] = React.useState<ChallengeSide>("received");
   const [refreshing, setRefreshing] = React.useState(false);
-  const now = new Date();
 
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const teams = teamsQuery.data ?? [];
+  const team = pickActiveTeam(teams, user?.id);
+  const captainTeams = teamsCaptainedBy(teams, user?.id);
+  const isCaptain = Boolean(team) && captainTeams.includes(team!);
+
   const windowsQuery = useQuery({ queryKey: queryKeys.myAvailability, queryFn: () => api.getMyAvailability() });
+  const { open, past } = orderWindows(windowsQuery.data ?? [], now);
+  // The active Team's next open window, as Home picks it.
+  const window = open.find((w) => w.teamId === team?.id);
+  const counts = useOpponentCounts(open, captainTeams.length > 0);
+
+  const opponentsQuery = useQuery({
+    queryKey: queryKeys.recommendations(window?.id ?? "", { page: 1, pageSize: 10 }),
+    queryFn: () => api.getRecommendations(window!.id, { page: 1, pageSize: 10 }),
+    enabled: isCaptain && Boolean(window),
+  });
   const queueQuery = useQuery({ queryKey: queryKeys.actionQueue, queryFn: () => api.getViewerActionQueue() });
-  const lists = useChallengeLists({ pageSize: 3 });
+  // The challenges of the Team in the top bar.
+  const lists = useChallengeLists({ teamId: team?.id, pageSize: CHALLENGE_PAGE });
   // Home's request, so the two screens share one cache entry.
   const matchesQuery = useQuery({
     queryKey: queryKeys.myMatches("upcoming", { pageSize: 10 }),
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 10, state: "upcoming" }),
   });
 
-  const isCaptain = teamsCaptainedBy(teamsQuery.data ?? [], user?.id).length > 0;
-  const { open, past } = orderWindows(windowsQuery.data ?? [], now);
-  const nextWindow = open[0];
-  const counts = useOpponentCounts(open);
-  const current = tab === "received" ? lists.received : lists.sent;
+  // The top bar: the Team's mark, "Play", and the Team's name with "Captain".
+  const titleKey = `${team?.id}|${team?.name}|${isCaptain}`;
+  React.useLayoutEffect(() => {
+    navigation.setOptions({
+      title: "Play",
+      headerTitle: team
+        ? () => <HomeTitle team={team} title="Play" details={[team.name, ...(isCaptain ? ["Captain"] : [])]} />
+        : undefined,
+    });
+    // titleKey stands for the Team and the viewer's part in it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [navigation, titleKey]);
 
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([
-        teamsQuery.refetch(),
-        windowsQuery.refetch(),
-        queueQuery.refetch(),
-        lists.received.refetch(),
-        lists.sent.refetch(),
-        matchesQuery.refetch(),
-      ]);
+      const queries = [teamsQuery, windowsQuery, opponentsQuery, queueQuery, lists.received, lists.sent, matchesQuery];
+      await Promise.all(queries.filter((q) => !q.isPending || q.isError).map((q) => q.refetch()));
     } finally {
       setRefreshing(false);
     }
   };
 
-  const openWindow = (w: NonNullable<typeof nextWindow>) =>
+  const openWindow = (w: TeamAvailability) =>
     navigation.navigate("RecommendedOpponents", { availabilityId: w.id, teamId: w.teamId, availability: w });
-  const findOpponent = () => (nextWindow ? openWindow(nextWindow) : navigation.navigate("LookingForMatchEditor", undefined));
+  const newWindow = () => navigation.navigate("LookingForMatchEditor", { teamId: team?.id });
+  const openOpponent = (o: OpponentRecommendation) => {
+    if (window) navigation.navigate("TeamCard", { recommendation: o, window });
+  };
 
-  const availability = (() => {
-    if (windowsQuery.isPending) return <ScreenState state="loading" />;
-    if (windowsQuery.isError) return <ScreenState state="error" onRetry={() => void windowsQuery.refetch()} />;
+  if (teamsQuery.isPending) {
     return (
-      <View>
-        {open.length === 0 ? (
-          <ScreenState
-            state="empty"
-            title="No open window"
-            message={isCaptain ? "Publish a window to get opponents." : "Your Captain publishes the Team's windows."}
-          />
-        ) : null}
-        {open.map((w) => (
-          <View key={w.id}>
-            <WindowRow window={w} now={now} opponentCount={counts.get(w.id)} onPress={() => openWindow(w)} />
-            <Separator />
-          </View>
-        ))}
-        {isCaptain ? (
-          <>
-            <ListRow title="New window" onPress={() => navigation.navigate("LookingForMatchEditor", undefined)} />
-            <Separator />
-          </>
-        ) : null}
-        {past.length > 0 ? (
-          <ListRow
-            title="Past windows"
-            meta={[`${past.length} ${past.length === 1 ? "window" : "windows"}`]}
-            onPress={() => navigation.navigate("LookingForMatchList")}
-          />
-        ) : null}
+      <View style={{ flex: 1, padding: 16 }}>
+        <ScreenState state="loading" skeleton={cardSkeleton} />
       </View>
     );
-  })();
+  }
+  if (teamsQuery.isError) {
+    return (
+      <View style={{ flex: 1, padding: 16 }}>
+        <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />
+      </View>
+    );
+  }
+  if (!team) {
+    return (
+      <View style={{ flex: 1, padding: 16, gap: 14 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.heading, fontSize: 40, textTransform: "uppercase", color: colors.textPrimary }}>
+          No Team yet
+        </Text>
+        <Text style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>
+          Play starts with a Team: publish when you want to play, then challenge an opponent.
+        </Text>
+        <Button variant="lime" label="Create a Team" onPress={() => navigation.navigate("CreateTeam")} />
+      </View>
+    );
+  }
 
+  const current = side === "received" ? lists.received : lists.sent;
   const challenges = (() => {
-    if (current.isPending) return <ScreenState state="loading" />;
-    if (current.isError) return <ScreenState state="error" onRetry={() => void current.refetch()} />;
-    return (
-      <View>
-        {current.data.items.length === 0 ? <ChallengesEmpty side={tab} /> : null}
-        {current.data.items.map((c) => (
-          <View key={c.id}>
-            <ChallengeRow
-              challenge={c}
-              side={tab}
-              now={now}
-              book={bookStepFor(queueQuery.data?.items, c.id)}
-              onPress={() => navigation.navigate("ChallengeDetail", { challengeId: c.id })}
-            />
-            <Separator />
-          </View>
-        ))}
-        <ListRow title="All challenges" onPress={() => navigation.navigate("Challenges", { tab })} />
-      </View>
-    );
+    if (current.isPending) return <View style={{ padding: 16 }}><ScreenState state="loading" /></View>;
+    if (current.isError) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void current.refetch()} /></View>;
+    const ordered = orderChallenges(current.data.items, now).slice(0, CHALLENGES_SHOWN);
+    if (ordered.length === 0) return <View style={{ padding: 16 }}><ChallengesEmpty side={side} /></View>;
+    return ordered.map((c, i) => (
+      <ChallengeRow
+        key={c.id}
+        challenge={c}
+        side={side}
+        now={now}
+        first={i === 0}
+        book={bookStepFor(queueQuery.data?.items, c.id)}
+        onPress={() => navigation.navigate("ChallengeDetail", { challengeId: c.id })}
+      />
+    ));
   })();
 
   const matches = (() => {
-    if (matchesQuery.isPending) return <ScreenState state="loading" />;
-    if (matchesQuery.isError) return <ScreenState state="error" onRetry={() => void matchesQuery.refetch()} />;
-    const next = nextScheduledMatches(matchesQuery.data.items, 2);
-    return (
-      <View>
-        {next.length === 0 ? (
-          <ScreenState
-            state="empty"
-            title="No match scheduled"
-            message="A match appears here once the Pitch Owner confirms its Booking."
-          />
-        ) : null}
-        {next.map((m) => (
-          <View key={m.id}>
-            <ListRow
-              title={`${m.homeTeam.name} v ${m.awayTeam.name}`}
-              meta={[formatWhenRange(m.startAt, m.endAt, now), FORMAT_LABEL[m.format], m.pitch.name].filter(Boolean)}
-              onPress={() => navigation.navigate("MatchDetail", { matchId: m.id })}
-            />
-            <Separator />
-          </View>
-        ))}
-        <ListRow title="All matches" onPress={() => navigation.navigate("UpcomingMatches")} />
-      </View>
-    );
+    if (matchesQuery.isPending) return <View style={{ padding: 16 }}><ScreenState state="loading" /></View>;
+    if (matchesQuery.isError) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void matchesQuery.refetch()} /></View>;
+    const next = nextScheduledMatches(matchesQuery.data.items, 3);
+    if (next.length === 0) return <PanelText>No match scheduled. A match appears here once the Pitch Owner confirms its Booking.</PanelText>;
+    return next.map((m, i) => (
+      <MatchRow key={m.id} match={m} now={now} first={i === 0} onPress={() => navigation.navigate("MatchDetail", { matchId: m.id })} />
+    ));
   })();
 
   return (
-    // The glass top bar carries the title and handles the top inset.
-    <View style={{ flex: 1 }}>
-      <ScrollView
-        className="bg-transparent flex-1"
-        contentContainerClassName="gap-8 px-4 pb-10 pt-4"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
-        }
-      >
-        <View className="gap-4">
-          {isCaptain ? (
-            <Button className="h-auto min-h-12 w-full" onPress={findOpponent}>
-              <Text>Find an opponent</Text>
-            </Button>
-          ) : teamsQuery.isSuccess && (teamsQuery.data?.length ?? 0) > 0 ? (
-            <CaptainOnlyAlert />
-          ) : null}
-        </View>
-
-        <Section title="Availability">{availability}</Section>
-
-        <Section title="Challenges">
-          <ChallengeTabs
-            value={tab}
-            onChange={setTab}
-            received={lists.received.data?.total}
-            sent={lists.sent.data?.total}
+    <ScrollView
+      className="bg-transparent flex-1"
+      contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 26 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />}
+    >
+      <Entrance index={0}>
+        {windowsQuery.isPending ? (
+          <ScreenState state="loading" skeleton={cardSkeleton} />
+        ) : windowsQuery.isError ? (
+          <ScreenState state="error" onRetry={() => void windowsQuery.refetch()} />
+        ) : (
+          <WindowBoard
+            window={window}
+            now={now}
+            isCaptain={isCaptain}
+            opponentCount={isCaptain ? opponentsQuery.data?.total : undefined}
+            onOpen={openWindow}
+            onFind={newWindow}
           />
-          {challenges}
-        </Section>
+        )}
+      </Entrance>
 
-        <Section title="Matches">{matches}</Section>
-      </ScrollView>
-    </View>
+      {isCaptain && window ? (
+        <Entrance index={1} style={{ gap: 10 }}>
+          <SectionHead
+            title="Opponents"
+            count={opponentsQuery.data?.total}
+            link={{ label: "See all", hint: "Opens every opponent for your window", onPress: () => openWindow(window) }}
+          />
+          {opponentsQuery.isPending ? (
+            <ScreenState state="loading" />
+          ) : opponentsQuery.isError ? (
+            <ScreenState state="error" onRetry={() => void opponentsQuery.refetch()} />
+          ) : opponentsQuery.data.items.length === 0 ? (
+            <RowsPanel>
+              <PanelText>No opponents for this window yet. New ones appear as Teams publish windows.</PanelText>
+            </RowsPanel>
+          ) : (
+            <OpponentStrip opponents={opponentsQuery.data.items} onOpen={openOpponent} />
+          )}
+        </Entrance>
+      ) : null}
+
+      <Entrance index={2} style={{ gap: 10 }}>
+        <SectionHead
+          title="Challenges"
+          link={{ label: "All", hint: "Opens every challenge", onPress: () => navigation.navigate("Challenges", { tab: side, teamId: team.id }) }}
+        />
+        <Segmented
+          segments={[
+            { value: "received", label: "Received", count: lists.received.data?.total },
+            { value: "sent", label: "Sent", count: lists.sent.data?.total },
+          ]}
+          value={side}
+          onChange={setSide}
+        />
+        <RowsPanel>{challenges}</RowsPanel>
+      </Entrance>
+
+      <Entrance index={3} style={{ gap: 10 }}>
+        <SectionHead
+          title="Matches"
+          link={{ label: "All", hint: "Opens every match", onPress: () => navigation.navigate("UpcomingMatches") }}
+        />
+        <RowsPanel>{matches}</RowsPanel>
+      </Entrance>
+
+      <Entrance index={4} style={{ gap: 10 }}>
+        <SectionHead title="Availability" count={windowsQuery.isSuccess ? open.length : undefined} />
+        <RowsPanel>
+          {open.length === 0 ? (
+            <PanelText>{isCaptain ? "No open window. Publish one to get opponents." : "No open window. Your Captain publishes the Team's windows."}</PanelText>
+          ) : (
+            open.map((w, i) => (
+              <WindowRow
+                key={w.id}
+                window={w}
+                now={now}
+                first={i === 0}
+                opponentCount={counts.get(w.id)}
+                onPress={captainTeams.some((t) => t.id === w.teamId) ? () => openWindow(w) : undefined}
+              />
+            ))
+          )}
+        </RowsPanel>
+        <View style={{ flexDirection: "row", gap: 10 }}>
+          {captainTeams.length > 0 ? (
+            <Button variant="outline" label="New window" icon={CalendarPlus} onPress={newWindow} style={{ flex: 1 }} />
+          ) : null}
+          <Button
+            variant="outline"
+            label={past.length > 0 ? `Past windows, ${past.length}` : "Past windows"}
+            icon={History}
+            onPress={() => navigation.navigate("LookingForMatchList")}
+            style={{ flex: 1 }}
+          />
+        </View>
+      </Entrance>
+    </ScrollView>
   );
 }

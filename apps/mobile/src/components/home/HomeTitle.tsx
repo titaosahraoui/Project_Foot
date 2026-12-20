@@ -5,14 +5,23 @@ import { FONT } from "../../theme/font-names";
 
 /**
  * Home's top bar title: the Team's mark, its name, then its Elo and Rank and whether you captain it.
- * It is the page's header and reads as one item.
+ * Play passes its own `title` ("Play"), with the Team's name in the details. It is the page's
+ * header and reads as one item.
  */
-function HomeTitle({ team, details }: { team: { id: string; name: string }; details: readonly string[] }) {
+function HomeTitle({
+  team,
+  details,
+  title,
+}: {
+  team: { id: string; name: string };
+  details: readonly string[];
+  title?: string;
+}) {
   return (
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={[team.name, ...details].join(", ")}
+      accessibilityLabel={[title ?? team.name, ...details].join(", ")}
       style={{ flexDirection: "row", alignItems: "center", gap: 10 }}
     >
       <Crest teamId={team.id} name={team.name} size={34} />
@@ -21,7 +30,7 @@ function HomeTitle({ team, details }: { team: { id: string; name: string }; deta
           numberOfLines={1}
           style={{ fontFamily: FONT.heading, fontSize: 21, lineHeight: 23, letterSpacing: 0.3, textTransform: "uppercase", color: colors.textPrimary }}
         >
-          {team.name}
+          {title ?? team.name}
         </Text>
         <Text numberOfLines={1} style={{ fontFamily: FONT.sansSemibold, fontSize: 12, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
           {details.join("  ·  ")}

@@ -16,22 +16,13 @@ import { actionDeck, presentActions, type HomeAction } from "../lib/home-actions
 import { nextScheduledMatch } from "../lib/next-match";
 import { mapsUrl } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
+import { useNow } from "../lib/use-now";
 import { getRatingDisplay } from "../lib/rating-display";
 import { lastChange, rankWords, recentForm } from "../lib/standing";
 import { floatingBarInset } from "../lib/tab-bar";
 import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
 import { FONT } from "../theme/font-names";
 import type { HomeStackParamList } from "../navigation";
-
-/** The current time, moved on every half minute so deadlines drop off while the screen is open. */
-function useNow(): Date {
-  const [now, setNow] = React.useState(() => new Date());
-  React.useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 30_000);
-    return () => clearInterval(id);
-  }, []);
-  return now;
-}
 
 const cardSkeleton = <Skeleton className="h-40 w-full rounded-xl" />;
 
@@ -94,7 +85,8 @@ export function HomeScreen() {
   const opponentsQuery = useQuery({
     queryKey: queryKeys.recommendations(openWindow?.id ?? "", { page: 1, pageSize: 3 }),
     queryFn: () => api.getRecommendations(openWindow!.id, { page: 1, pageSize: 3 }),
-    enabled: Boolean(openWindow),
+    // Play loads the windows for a Player too, into the same cache entry.
+    enabled: isCaptain && Boolean(openWindow),
   });
   const invitationsQuery = useQuery({
     queryKey: queryKeys.invitations,

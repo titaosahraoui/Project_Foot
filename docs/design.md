@@ -262,7 +262,20 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Below the Lineup:** the bench as cards with its count, or "Every Player is in the Lineup"; the next match as a matchday card; the Captain's actions in a titled panel; and the roster as a list, with each Player's position in the Lineup or Bench.
   - **No Team:** "No Team yet", with Create a Team in lime and Invitations.
 - **Team page:** any Team opened from elsewhere (the Leaderboard, a Team card, a new Team) shows the same page, read-only unless you captain it. Create Team and Invitations are restyled in the Stadium direction: the name on a raised panel, and each invitation as a card with the Team's crest, Join and Decline.
-- **Play:** publish availability, review recommendations, manage challenges, book after acceptance, follow Booking status. Pitches show their Game Options and Supported Formats.
+- **Play** (Spec 16, #217): the Matchday hub, for the same Team Home shows. Its top bar carries the Team's crest, "Play", and the Team's name with "Captain". Then, in order:
+  - **Your open window, as a scoreboard:** the kick-off big, then the day, the end time and the Format. A Captain also sees the number of opponents counting up and the screen's one lime button, **Find an opponent**, which opens the window's opponents, or the window editor when no window is open. A Player sees the window without the count or the button.
+  - **Opponents** (Captains only): a strip of crest tiles, each with the Team's name, Elo, distance and the fit score as a number with a bar. "See all" opens Opponents; a tile opens the Team card.
+  - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Elo. "All" opens Challenges, in the same order.
+  - **Matches:** the next three, each with the kick-off big, both crests, the Pitch and the status. "All" opens Matches.
+  - **Availability:** open windows with their opponent counts, New window and Past windows. Only a Captain opens a window's opponents; a Player's window board and rows don't open.
+  - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch.
+- **Challenge** (Spec 16, #217): Versus.
+  - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Elo; the kick-off and its day between them; and the Elo gap in words ("El Biar Sporting is 40 Elo above you", "Level on Elo").
+  - **The deadline:** while it waits for an answer, a bar drains from when the challenge was sent to `responseDeadline`, amber in its last fifth. Words always say the time left ("You have 5 h 10 min left to answer").
+  - **Facts:** Kick-off, Format, Area (with Open in Maps) and the challenger's message, each with an icon.
+  - **Once accepted:** the Booking's status chip and line; while a Pitch is still to be booked, a bar counting down from the acceptance to `bookingDeadline`; the Pitch Owner's answer window; and Cancel the Booking, which asks first.
+  - **Docked above the tab bar:** the one lime button, **Accept** while it waits for your answer, then **Book a Pitch** (or **Book again**) when the Booking is yours to make. **Decline** and **Cancel challenge** are outline buttons, each asking first. A Player sees no docked buttons.
+  - **Accept** gives the success haptic and a "Challenge accepted" card that says who books the Pitch, by when; VoiceOver announces it.
 - **Notifications** (behind the bell on Home): challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.
 - **Profile:** identity, player card and a prompt for missing fields, explaining that location is needed for matchmaking. _(restyle: spec #14)_
 - **Leaderboard:** one list of ranked Teams in Algiers, with the viewer's Team marked and Unranked Teams explained. _(design: spec #179)_

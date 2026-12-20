@@ -1,22 +1,21 @@
-import { ConfirmDialog, ScreenState, StatusBadge, TeamPair } from "@/components/screen";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import { ApiProblem } from "@/components/auth";
+import { ConfirmDialog, ScreenState } from "@/components/screen";
+import { Button, Entrance, haptics } from "@/components/stadium";
 import type { BookingDetailDto } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react-native";
+import { CalendarCheck, Check } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { AgreedArea, ChallengeBookingSection } from "../components/matchmaking";
+import { AcceptedMoment, ChallengeBookingPanel, ChallengeFacts, Dock, VersusHero } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { FORMAT_LABEL, presentBookingArea } from "../lib/booking-flow";
+import { presentBookingArea } from "../lib/booking-flow";
+import { challengeDock } from "../lib/challenge-board";
 import {
   bookingViewerFor,
   bookStepFor,
-  challengeHeading,
   challengeSide,
   challengeStatus,
   otherTeamName,
@@ -24,12 +23,11 @@ import {
 } from "../lib/challenge-words";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { queryKeys } from "../lib/query-keys";
+import { useNow } from "../lib/use-now";
 import { teamsCaptainedBy } from "../lib/team-summary";
-import { reliabilityWords } from "../lib/team-words";
-import { formatWhenRange } from "../lib/time-words";
-import type { PlayStackParamList } from "../navigation";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<PlayStackParamList, "ChallengeDetail">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "ChallengeDetail">;
 
 type Command = "accept" | "decline" | "cancel";
 
@@ -51,20 +49,29 @@ function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Check your connection and try again.";
 }
 
+function announce(message: string) {
+  if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+}
+
 /**
- * The challenge page: who, its status in words, the two Teams, when and where, then the
- * commands. Once accepted it says who books and shows the Booking.
+ * The Challenge page, Versus: the status, both crests face to face with the kick-off between
+ * them and the answer deadline draining, the Booking once accepted, and the facts. The page's
+ * one lime button is docked above the tab bar: Accept while it waits for your answer, then Book
+ * a Pitch or Book again when the Booking is yours to make. Decline and Cancel challenge are
+ * outline buttons that ask first. Accepting gives the success haptic and a "Challenge accepted"
+ * moment that says who books.
  */
 export function ChallengeDetailScreen({ route, navigation }: Props) {
   const { challengeId } = route.params;
   const { user } = useAuth();
   const queryClient = useQueryClient();
+  const now = useNow();
   const [confirm, setConfirm] = React.useState<"decline" | "cancel" | null>(null);
+  const [justAccepted, setJustAccepted] = React.useState(false);
   const [refreshing, setRefreshing] = React.useState(false);
   const { idempotencyKey: acceptKey } = useIdempotencyKey();
   const { idempotencyKey: declineKey } = useIdempotencyKey();
   const { idempotencyKey: cancelKey } = useIdempotencyKey();
-  const now = new Date();
 
   const challengeQuery = useQuery({
     queryKey: queryKeys.challenge(challengeId),
@@ -79,16 +86,6 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     enabled: challenge?.status === "ACCEPTED",
     refetchInterval: 10000,
   });
-  const challengerReliability = useQuery({
-    queryKey: queryKeys.teamReliability(challenge?.challengerTeamId ?? ""),
-    queryFn: () => api.getTeamReliability(challenge!.challengerTeamId),
-    enabled: Boolean(challenge),
-  });
-  const opponentReliability = useQuery({
-    queryKey: queryKeys.teamReliability(challenge?.opponentTeamId ?? ""),
-    queryFn: () => api.getTeamReliability(challenge!.opponentTeamId),
-    enabled: Boolean(challenge),
-  });
 
   const refreshAll = async () => {
     await Promise.all([
@@ -102,20 +99,20 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     ]);
   };
 
-  const announce = (title: string, err: unknown) => {
-    if (Platform.OS === "ios") {
-      AccessibilityInfo.announceForAccessibilityWithOptions(`${title}. ${errorText(err)}`, { queue: true });
-    }
-  };
-
   const command = useMutation({
     mutationFn: async (which: Command) => {
       if (which === "accept") await api.acceptChallenge(challengeId, acceptKey);
       else if (which === "decline") await api.declineChallenge(challengeId, declineKey);
       else await api.cancelChallenge(challengeId, cancelKey);
     },
+    onSuccess: (_data, which) => {
+      if (which === "accept") {
+        haptics.success();
+        setJustAccepted(true);
+      }
+    },
     onSettled: () => void refreshAll(),
-    onError: (err, which) => announce(FAILED[which], err),
+    onError: (err, which) => announce(`${FAILED[which]}. ${errorText(err)}`),
   });
 
   const cancelBooking = useMutation({
@@ -124,139 +121,114 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
       void refreshAll();
       void queryClient.invalidateQueries({ queryKey: queryKeys.myBookings });
     },
-    onError: (err) => announce(FAILED.cancelBooking, err),
+    onError: (err) => announce(`${FAILED.cancelBooking}. ${errorText(err)}`),
   });
+
+  // Says who books once the accepted challenge has come back with its booking deadline.
+  const acceptedLine = justAccepted && challenge?.status === "ACCEPTED" && user ? whoBooks(challenge, user.id, now) : null;
+  const announced = React.useRef(false);
+  React.useEffect(() => {
+    if (acceptedLine && !announced.current) {
+      announced.current = true;
+      announce(`Challenge accepted. ${acceptedLine}`);
+    }
+  }, [acceptedLine]);
 
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([challengeQuery.refetch(), queueQuery.refetch(), bookingsQuery.refetch()]);
+      await Promise.all([challengeQuery.refetch(), queueQuery.refetch(), challenge?.status === "ACCEPTED" ? bookingsQuery.refetch() : undefined]);
     } finally {
       setRefreshing(false);
     }
   };
 
-  if (challengeQuery.isPending || teamsQuery.isPending) return <ScreenState state="loading" />;
+  if (challengeQuery.isPending || teamsQuery.isPending) {
+    return (
+      <View style={{ flex: 1, padding: 16 }}>
+        <ScreenState state="loading" />
+      </View>
+    );
+  }
   if (challengeQuery.isError || !challenge) {
-    return <ScreenState state="error" onRetry={() => void challengeQuery.refetch()} />;
+    return (
+      <View style={{ flex: 1, padding: 16 }}>
+        <ScreenState state="error" onRetry={() => void challengeQuery.refetch()} />
+      </View>
+    );
   }
 
   const myTeamIds = new Set((teamsQuery.data ?? []).map((t) => t.id));
   const side = challengeSide(challenge, myTeamIds);
   const status = challengeStatus(challenge, side, now, bookStepFor(queueQuery.data?.items, challenge.id));
-  const actions = challenge.availableActions;
   const accepted = challenge.status === "ACCEPTED";
 
   const captained = new Set(teamsCaptainedBy(teamsQuery.data ?? [], user?.id).map((t) => t.id));
   const viewer = bookingViewerFor(challenge, user?.id, captained);
   const booking = currentBooking(bookingsQuery.data?.items);
   const bookingView = presentBookingArea({ booking, viewer, bookingDeadline: challenge.bookingDeadline, now });
-
-  const teamDetail = (elo: number, r: typeof challengerReliability.data) =>
-    [`${Math.round(elo)} Elo`, r ? reliabilityWords(r).headline : undefined].filter(Boolean).join(" · ");
-  const failed = command.isError ? FAILED[command.variables] : null;
+  // Until the Bookings load, nothing to book is offered.
+  const bookingActions = accepted && bookingsQuery.isSuccess ? bookingView.actions : { book: false, bookAgain: false };
+  const dock = challengeDock({ availableActions: challenge.availableActions, booking: bookingActions });
   const other = otherTeamName(challenge, side);
-  // Who books matters until a Booking is waiting for the Pitch Owner or confirmed.
-  const bookingUnderway = bookingView.status === "waiting-for-owner" || bookingView.status === "confirmed";
+  const failed = command.isError ? FAILED[command.variables] : undefined;
+  const busy = command.isPending;
+  const book = () => navigation.navigate("ChoosePitch", { challengeId: challenge.id, challenge });
 
   return (
-    <ScrollView
-      className="bg-transparent flex-1"
-      contentContainerClassName="gap-5 px-4 pb-10 pt-4"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
-      }
-    >
-      <View className="gap-2">
-        <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
-          {challengeHeading(challenge, side)}
-        </Text>
-        <View className="flex-row">
-          <StatusBadge kind={status.kind} label={status.label} />
-        </View>
-        {status.line !== status.label ? <Text className="text-text-secondary text-base">{status.line}</Text> : null}
-      </View>
+    <View style={{ flex: 1 }}>
+      <ScrollView
+        className="bg-transparent flex-1"
+        contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 18 }}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />}
+      >
+        {acceptedLine ? <AcceptedMoment whoBooks={acceptedLine} /> : null}
 
-      <View accessibilityLiveRegion="polite" collapsable={false}>
-        {failed ? (
-          <Alert variant="destructive" icon={CircleAlert}>
-            <AlertTitle>{failed}</AlertTitle>
-            <AlertDescription>{errorText(command.error)}</AlertDescription>
-          </Alert>
-        ) : null}
-      </View>
+        <Entrance index={0}>
+          <VersusHero challenge={challenge} side={side} status={status} now={now} />
+        </Entrance>
 
-      <TeamPair
-        home={{
-          name: challenge.challengerTeam.name,
-          detail: teamDetail(challenge.challengerTeam.elo, challengerReliability.data),
-        }}
-        away={{
-          name: challenge.opponentTeam.name,
-          detail: teamDetail(challenge.opponentTeam.elo, opponentReliability.data),
-        }}
-      />
+        <ApiProblem title={failed} message={failed ? errorText(command.error) : undefined} />
 
-      <View className="gap-2">
-        <Text className="font-sans-semibold text-foreground text-base tabular-nums">
-          {formatWhenRange(challenge.startAt, challenge.endAt, now)}
-        </Text>
-        <Text className="text-muted-foreground text-sm">{FORMAT_LABEL[challenge.format]}</Text>
-        <AgreedArea radiusKm={challenge.radiusKm} area={challenge.approximateArea} />
-        {challenge.message ? <Text className="text-foreground text-base">“{challenge.message}”</Text> : null}
-      </View>
-
-      {actions.length > 0 ? (
-        <View className="gap-3">
-          {actions.includes("ACCEPT") ? (
-            <Button
-              className="h-auto min-h-12 w-full"
-              disabled={command.isPending}
-              onPress={() => command.mutate("accept")}
-            >
-              <Text>Accept</Text>
-            </Button>
-          ) : null}
-          {actions.includes("DECLINE") ? (
-            <Button
-              variant="outline"
-              className="h-auto min-h-11 w-full"
-              disabled={command.isPending}
-              onPress={() => setConfirm("decline")}
-            >
-              <Text>Decline</Text>
-            </Button>
-          ) : null}
-          {actions.includes("CANCEL") ? (
-            <Button
-              variant="outline"
-              className="h-auto min-h-11 w-full"
-              disabled={command.isPending}
-              onPress={() => setConfirm("cancel")}
-            >
-              <Text>Cancel challenge</Text>
-            </Button>
-          ) : null}
-        </View>
-      ) : null}
-
-      {accepted && user ? (
-        <View className="gap-3">
-          {bookingUnderway ? null : <Text className="text-foreground text-base">{whoBooks(challenge, user.id, now)}</Text>}
-          {bookingsQuery.isPending ? null : (
-            <ChallengeBookingSection
+        {accepted && user && bookingsQuery.isSuccess ? (
+          <Entrance index={1}>
+            <ChallengeBookingPanel
               view={bookingView}
               booking={booking}
               bookingDeadline={challenge.bookingDeadline}
+              acceptedAt={challenge.respondedAt ?? challenge.createdAt}
               now={now}
               cancelling={cancelBooking.isPending}
               cancelError={cancelBooking.isError ? `${FAILED.cancelBooking}. ${errorText(cancelBooking.error)}` : undefined}
-              onBook={() => navigation.navigate("ChoosePitch", { challengeId: challenge.id, challenge })}
               onCancelBooking={() => booking && cancelBooking.mutate(booking.id)}
             />
-          )}
-        </View>
-      ) : null}
+          </Entrance>
+        ) : accepted && bookingsQuery.isError ? (
+          <ScreenState state="error" onRetry={() => void bookingsQuery.refetch()} />
+        ) : null}
+
+        <Entrance index={2}>
+          <ChallengeFacts challenge={challenge} now={now} />
+        </Entrance>
+      </ScrollView>
+
+      <Dock>
+        {dock.lime === "accept" ? (
+          <Button variant="lime" label="Accept" icon={Check} haptic="none" busy={busy && command.variables === "accept"} disabled={busy} onPress={() => command.mutate("accept")} />
+        ) : dock.lime ? (
+          <Button variant="lime" label={dock.lime === "book-again" ? "Book again" : "Book a Pitch"} icon={CalendarCheck} onPress={book} />
+        ) : null}
+        {dock.outlines.length > 0 ? (
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {dock.outlines.includes("decline") ? (
+              <Button variant="outline" label="Decline" disabled={busy} onPress={() => setConfirm("decline")} style={{ flex: 1 }} />
+            ) : null}
+            {dock.outlines.includes("cancel") ? (
+              <Button variant="outline" label="Cancel challenge" disabled={busy} onPress={() => setConfirm("cancel")} style={{ flex: 1 }} />
+            ) : null}
+          </View>
+        ) : null}
+      </Dock>
 
       <ConfirmDialog
         open={confirm === "decline"}
@@ -268,11 +240,11 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
       <ConfirmDialog
         open={confirm === "cancel"}
         onOpenChange={(open) => setConfirm(open ? "cancel" : null)}
-        title={`Cancel the challenge to ${other}?`}
-        description={`${other} can no longer accept it.`}
+        title={`Cancel the challenge ${side === "sent" ? "to" : "from"} ${other}?`}
+        description={accepted ? `${other} sees that you cancelled it.` : `${other} can no longer accept it.`}
         confirmLabel="Cancel challenge"
         onConfirm={() => command.mutate("cancel")}
       />
-    </ScrollView>
+    </View>
   );
 }
