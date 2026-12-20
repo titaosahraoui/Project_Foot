@@ -25,6 +25,10 @@ describe("SHARED_PAGES", () => {
     }
   });
 
+  it("holds the Lineup's pick sheet, which the Team tab and the Team page both open", () => {
+    expect(SHARED_PAGES).toContain("LineupPick");
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

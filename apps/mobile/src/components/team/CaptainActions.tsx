@@ -1,10 +1,10 @@
 import { ChoiceSelect, FormField, type InputRef } from "@/components/forms";
 import { ConfirmDialog } from "@/components/screen";
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/stadium";
 import { Input } from "@/components/ui/input";
-import { Separator } from "@/components/ui/separator";
 import { Text } from "@/components/ui/text";
 import type { PlayerCard, TeamDetail } from "@footconnect/shared";
+import { colors } from "@footconnect/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
@@ -22,6 +22,11 @@ function announceProblems(count: number) {
   if (Platform.OS !== "web") {
     AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(count), { queue: true });
   }
+}
+
+/** A hairline between two groups. */
+function Rule() {
+  return <View style={{ height: 1, backgroundColor: colors.borderSubtle }} />;
 }
 
 /** A heading for one group of the Captain's actions. */
@@ -93,9 +98,7 @@ function InviteForm({ teamId }: { teamId: string }) {
         error={invite.isError ? `Couldn't send the invitation. ${errorText(invite.error)}` : undefined}
         success={sentTo ? `Invitation sent to ${sentTo}.` : undefined}
       />
-      <Button variant="outline" className="h-auto min-h-11 w-full" disabled={invite.isPending} onPress={send}>
-        <Text>{invite.isPending ? "Sending…" : "Send invitation"}</Text>
-      </Button>
+      <Button variant="outline" label="Send invitation" busy={invite.isPending} onPress={send} />
     </View>
   );
 }
@@ -158,9 +161,7 @@ function MemberActionForm({
         />
       </FormField>
       <Outcome error={action.isError ? errorText(action.error) : undefined} success={done ?? undefined} />
-      <Button variant="outline" className="h-auto min-h-11 w-full" disabled={action.isPending} onPress={start}>
-        <Text>{buttonLabel}</Text>
-      </Button>
+      <Button variant="outline" label={buttonLabel} busy={action.isPending} onPress={start} />
       {dialog && player ? (
         <ConfirmDialog
           open={asking}
@@ -176,7 +177,7 @@ function MemberActionForm({
 }
 
 /**
- * The Captain's actions, grouped under the roster: invite a Player, transfer the Captaincy,
+ * The Captain's actions, grouped in the Team's "Captain's actions" panel: invite a Player, transfer the Captaincy,
  * remove a Player, and archive or reactivate the Team.
  */
 function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string }) {
@@ -201,7 +202,7 @@ function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string
       {archived ? null : <InviteForm teamId={team.id} />}
       {others.length > 0 ? (
         <>
-          <Separator />
+          <Rule />
           <MemberActionForm
             id="transfer-captaincy"
             title="Transfer the Captaincy"
@@ -219,7 +220,7 @@ function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string
             }}
             successText={(p) => `${p.displayName} is now the Captain.`}
           />
-          <Separator />
+          <Rule />
           <MemberActionForm
             id="remove-player"
             title="Remove a Player"
@@ -239,7 +240,7 @@ function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string
           />
         </>
       ) : null}
-      <Separator />
+      <Rule />
       <View className="gap-3">
         <GroupTitle>{archived ? "Reactivate the Team" : "Archive the Team"}</GroupTitle>
         <Text className="text-text-secondary text-base">
@@ -249,13 +250,11 @@ function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string
         </Text>
         <Outcome error={lifecycle.isError ? errorText(lifecycle.error) : undefined} />
         <Button
-          variant={archived ? "outline" : "destructive"}
-          className="h-auto min-h-11 w-full"
-          disabled={lifecycle.isPending}
+          variant="outline"
+          label={archived ? "Reactivate" : "Archive"}
+          busy={lifecycle.isPending}
           onPress={() => (archived ? lifecycle.mutate() : setAskArchive(true))}
-        >
-          <Text>{archived ? "Reactivate" : "Archive"}</Text>
-        </Button>
+        />
         <ConfirmDialog
           open={askArchive}
           onOpenChange={setAskArchive}

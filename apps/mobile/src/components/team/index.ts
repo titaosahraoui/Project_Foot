@@ -1,7 +1,10 @@
+export { CaptainActions } from "./CaptainActions";
 export { FormationBoard, FORMATION_CONFIGS } from "./FormationBoard";
 export type { FormationBoardProps, FormationSlotAssignment, TacticalPosition } from "./FormationBoard";
-export { LineupEditor } from "./LineupEditor";
-export type { LineupEditorProps } from "./LineupEditor";
+export { FormatChips } from "./FormatChips";
+export { LineupPitch } from "./LineupPitch";
 export { LineupPlayerList } from "./LineupPlayerList";
 export { PlayerAvatar } from "./PlayerAvatar";
-export { TeamDetailSkeleton, TeamListSkeleton } from "./TeamSkeletons";
+export { PlayerCardTile, PlayerFace, type CardPlayer } from "./PlayerCardTile";
+export { TeamDetailSkeleton } from "./TeamSkeletons";
+export { TeamPage } from "./TeamPage";

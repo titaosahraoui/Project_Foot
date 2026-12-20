@@ -13,12 +13,14 @@ import { Badge } from "./Badge";
 import { PressBounce } from "./motion";
 
 /** A round 44 pt button for a top bar: glass-edged, with its icon hidden from screen readers. */
-function BarButton({
+export function BarButton({
   label,
+  hint,
   onPress,
   children,
 }: {
   label: string;
+  hint?: string;
   onPress: () => void;
   children: React.ReactNode;
 }) {
@@ -26,6 +28,7 @@ function BarButton({
     <PressBounce
       role="button"
       accessibilityLabel={label}
+      accessibilityHint={hint}
       onPress={onPress}
       hitSlop={4}
       style={{

@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeTeam,
   countPendingInvitations,
   orderTeamMembers,
   summarizeTeamDetail,
   summarizeTeamForList,
   teamsCaptainedBy,
+  teamTitleDetails,
 } from "./team-summary";
 
 const member = (userId: string, displayName: string, teamRole: "CAPTAIN" | "MEMBER", joinedAt: string) => ({
@@ -144,5 +146,31 @@ describe("teamsCaptainedBy", () => {
     const c = team("c", [{ userId: "me", teamRole: "CAPTAIN" }]);
     expect(teamsCaptainedBy([a, b, c], "me")).toEqual([a, c]);
     expect(teamsCaptainedBy([a, b, c], undefined)).toEqual([]);
+  });
+});
+
+describe("activeTeam", () => {
+  const playing = { id: "t1", members: [member("me", "Me", "MEMBER", "2026-01-01"), member("x", "X", "CAPTAIN", "2026-01-01")] };
+  const leading = { id: "t2", members: [member("me", "Me", "CAPTAIN", "2026-01-01")] };
+
+  it("shows the first Team the viewer captains", () => {
+    expect(activeTeam([playing, leading], "me")?.id).toBe("t2");
+  });
+
+  it("otherwise shows the viewer's first Team", () => {
+    expect(activeTeam([playing], "me")?.id).toBe("t1");
+    expect(activeTeam([], "me")).toBeUndefined();
+  });
+
+  it("shows the Team the viewer chose in Your Teams while they're still in it", () => {
+    expect(activeTeam([playing, leading], "me", "t1")?.id).toBe("t1");
+    expect(activeTeam([playing, leading], "me", "gone")?.id).toBe("t2");
+  });
+});
+
+describe("teamTitleDetails", () => {
+  it("counts the Players and tells the Captain it's their Team", () => {
+    expect(teamTitleDetails(8, true)).toEqual(["8 Players", "You're the Captain"]);
+    expect(teamTitleDetails(1, false)).toEqual(["1 Player"]);
   });
 });

@@ -1,101 +1,96 @@
 import { ListRow, ScreenState } from "@/components/screen";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
+import { Badge, BarButton, Button } from "@/components/stadium";
+import { Icon } from "@/components/ui/icon";
+import { Skeleton } from "@/components/ui/skeleton";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
+import { Users } from "lucide-react-native";
 import * as React from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
-import { SectionTitle } from "../components/home";
-import { PlayerAvatar, TeamListSkeleton } from "../components/team";
+import { ScrollView, Text, View } from "react-native";
+import { TeamPage } from "../components/team";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { queryKeys } from "../lib/query-keys";
-import { countPendingInvitations, summarizeTeamForList } from "../lib/team-summary";
+import { badgeText } from "../lib/tab-badge";
+import { activeTeam, countPendingInvitations } from "../lib/team-summary";
+import { FONT } from "../theme/font-names";
 import type { TeamsStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<TeamsStackParamList, "TeamsList">;
 
-/** The viewer's Teams, their invitations, and the leaderboard one tap away. */
-export function TeamsListScreen({ navigation }: Props) {
+/**
+ * The Team tab: the same Team Home shows (or the one chosen in Your Teams), with its standing,
+ * its Lineup as player cards, the bench, the next match, the Captain's actions and the roster.
+ * Its one top-bar action, Your Teams, opens a sheet with your Teams, Invitations and New Team.
+ */
+export function TeamsListScreen({ navigation, route }: Props) {
   const { user } = useAuth();
-  const [refreshing, setRefreshing] = React.useState(false);
   const teams = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
   const invitations = useQuery({ queryKey: queryKeys.invitations, queryFn: () => api.getInvitations() });
   const pending = countPendingInvitations(invitations.data);
+  const team = activeTeam(teams.data ?? [], user?.id, route.params?.teamId);
 
-  const refresh = async () => {
-    setRefreshing(true);
-    try {
-      await Promise.all([teams.refetch(), invitations.refetch()]);
-    } finally {
-      setRefreshing(false);
-    }
-  };
+  const headerAction = React.useCallback(
+    () => (
+      <BarButton
+        label={pending > 0 ? `Your Teams, ${pending} ${pending === 1 ? "invitation" : "invitations"}` : "Your Teams"}
+        hint="Lists your Teams, Invitations and New Team"
+        onPress={() => navigation.navigate("YourTeams", { sourceKey: route.key, shownTeamId: team?.id })}
+      >
+        <Icon as={Users} aria-hidden color={colors.textPrimary} size={20} />
+        <Badge text={badgeText(pending)} top={-3} right={-3} />
+      </BarButton>
+    ),
+    [navigation, route.key, team?.id, pending],
+  );
 
-  const list = (() => {
-    if (teams.isPending) return <TeamListSkeleton />;
-    if (teams.isError) return <ScreenState state="error" onRetry={() => void teams.refetch()} />;
-    if (teams.data.length === 0) {
-      return (
-        <ScreenState
-          state="empty"
-          title="You're not in a Team yet"
-          message="Create a Team to play other Teams, or ask a Captain to invite you by email."
-        />
-      );
-    }
+  // With no Team, the top bar is the plain title with Your Teams.
+  React.useLayoutEffect(() => {
+    if (!team) navigation.setOptions({ title: "Team", headerTitle: undefined, headerRight: headerAction });
+  }, [navigation, team, headerAction]);
+
+  if (teams.isPending) {
     return (
-      <View>
-        {teams.data.map((t, i) => {
-          const s = summarizeTeamForList(t, user?.id);
-          return (
-            <View key={t.id}>
-              {i > 0 ? <Separator /> : null}
-              <ListRow
-                title={t.name}
-                leading={<PlayerAvatar name={t.name} uri={t.logoUrl} />}
-                meta={[s.positionLabel, s.playersLabel, s.rating.isRated ? `${s.rating.label} Elo` : "Unranked"]}
-                onPress={() => navigation.navigate("TeamDetail", { teamId: t.id })}
-              />
-            </View>
-          );
-        })}
+      <View style={{ flex: 1, padding: 16 }}>
+        <ScreenState state="loading" skeleton={<Skeleton className="h-40 w-full rounded-xl" />} />
       </View>
     );
-  })();
-
-  return (
-    <ScrollView
-      className="bg-transparent flex-1"
-      contentContainerClassName="gap-6 px-4 pb-10 pt-4"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
-      }
-    >
-      <View className="gap-2">
-        <SectionTitle>Your Teams</SectionTitle>
-        {list}
+  }
+  if (teams.isError) {
+    return (
+      <View style={{ flex: 1, padding: 16 }}>
+        <ScreenState state="error" onRetry={() => void teams.refetch()} />
       </View>
-
-      <Button className="h-auto min-h-12 w-full" onPress={() => navigation.navigate("CreateTeam")}>
-        <Text>New Team</Text>
-      </Button>
-
-      <View>
+    );
+  }
+  if (!team) {
+    return (
+      <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 16, gap: 14 }}>
+        <Text accessibilityRole="header" style={{ fontFamily: FONT.heading, fontSize: 40, textTransform: "uppercase", color: colors.textPrimary }}>
+          No Team yet
+        </Text>
+        <Text style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>
+          Create a Team to set its Lineup and play ranked matches, or join one from an invitation.
+        </Text>
+        <Button variant="lime" label="Create a Team" onPress={() => navigation.navigate("CreateTeam")} />
         <ListRow
           title="Invitations"
-          meta={[pending > 0 ? `${pending} waiting for your answer` : "None waiting"]}
+          meta={[pending > 0 ? `${pending} waiting` : "None waiting"]}
           onPress={() => navigation.navigate("Invitations")}
         />
-        <Separator />
-        <ListRow
-          title="Leaderboard"
-          meta={["Teams in Algiers, by Elo"]}
-          onPress={() => navigation.navigate("Leaderboard")}
-        />
-      </View>
-    </ScrollView>
+      </ScrollView>
+    );
+  }
+
+  return (
+    <TeamPage
+      key={team.id}
+      teamId={team.id}
+      routeKey={route.key}
+      pick={route.params?.pick}
+      headerAction={headerAction}
+      onLeft={() => navigation.setParams({ teamId: undefined })}
+    />
   );
 }

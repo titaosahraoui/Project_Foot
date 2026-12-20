@@ -263,6 +263,20 @@ export const stadium = {
   floodlightLeftSoft: "#9fd18a",
   floodlightRight: "#e8fff0",
   turf: "#1f3a12",
+  /** The Lineup's pitch from above at night: two mown stripes, chalk lines and the floodlit centre. */
+  pitchTurf: "#16301c",
+  pitchStripe: "#1b3a22",
+  pitchLine: "rgba(233, 255, 235, 0.28)",
+  pitchGlow: "#9fd18a",
+  /** A player card's band, by the line the position plays in. Never lime. */
+  lineKeeper: "#ffb200",
+  lineDefence: "#34b7ff",
+  lineMidfield: "#2ec4b6",
+  lineAttack: "#ff5a5a",
+  lineBench: "#7d8574",
+  /** A player card's face and the dashed outline of an empty position. */
+  cardFace: "#1c231d",
+  cardEmptyEdge: "rgba(255, 255, 255, 0.32)",
 } as const;
 
 /**

@@ -19,7 +19,7 @@ import { queryKeys } from "../lib/query-keys";
 import { getRatingDisplay } from "../lib/rating-display";
 import { lastChange, rankWords, recentForm } from "../lib/standing";
 import { floatingBarInset } from "../lib/tab-bar";
-import { teamsCaptainedBy } from "../lib/team-summary";
+import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
 import { FONT } from "../theme/font-names";
 import type { HomeStackParamList } from "../navigation";
 
@@ -50,8 +50,8 @@ export function HomeScreen() {
   const teams = teamsQuery.data ?? [];
   const captainTeams = teamsCaptainedBy(teams, user?.id);
   const isCaptain = captainTeams.length > 0;
-  // The active Team is the first one the viewer captains, otherwise the first Team.
-  const activeTeam = captainTeams[0] ?? teams[0];
+  // The active Team, by the rule the Team tab shares (`activeTeam` in lib/team-summary.ts).
+  const activeTeam = pickActiveTeam(teams, user?.id);
   const teamId = activeTeam?.id ?? "";
 
   const actionQuery = useQuery({
