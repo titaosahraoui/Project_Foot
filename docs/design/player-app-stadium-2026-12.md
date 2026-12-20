@@ -57,12 +57,23 @@ Issue: #216. Pull request: [#226](https://github.com/titaosahraoui/Project_Foot/
 - **Play, the Matchday hub,** as decided in #205: the Team's crest, "Play" and the Team's name with "Captain" in the top bar; the open window as a scoreboard, with the opponents counting up and the one lime **Find an opponent** (Captains only); opponents as a strip of crest tiles with the fit score; Challenges behind a Received/Sent switch, in order; the next three matches; and Availability.
 - **The other Play screens** restyled to match: Availability, the window editor, Opponents and Challenges.
 - **The Challenge page, Versus:** the status as a large chip, both crests face to face with their tags and Elo, the kick-off between them and the Elo gap in words; the answer deadline draining, amber in its last fifth; the Facts; and the Booking once accepted, with its own countdown. Accept, Book a Pitch or Book again is docked as the lime button, with Decline and Cancel challenge as outline buttons. Accept gives the success haptic and a "Challenge accepted" card that says who books.
-- **New parts in `components/matchmaking/`:** `KindChip` (a status kind as a chip), `Segmented` (a switch with counts, never lime) and `Dock` (buttons docked above the tab bar). They move to `components/stadium/` when a second slice uses them; 16.6's Match page is the likely first. `StatusChip` gained a large size for heroes.
+- **New parts in `components/matchmaking/`:** `KindChip` (a status kind as a chip), `Segmented` (a switch with counts, never lime) and `Dock` (buttons docked above the tab bar). 16.6 moved them to `components/stadium/` when the Match page became their second user. `StatusChip` gained a large size for heroes.
 - **One clock:** `useNow` in `src/lib/use-now.ts` ticks every half minute for Home, Play, Challenges and the Challenge page, so countdowns drain while a screen is open.
 - **Players stay out of Opponents:** a Player's window board and Availability rows don't open them, and Home no longer asks for a Player's opponents.
 - **Rules in `src/lib/`, with tests:** `challenge-board.ts` (the challenge order, the docked action for each state, the Versus tags and gap) and `deadlineCountdown` in `countdown.ts` (the time left in words and the amber point).
 
 Issue: #217. Pull request: [#227](https://github.com/titaosahraoui/Project_Foot/pull/227).
+
+## What 16.6 built
+
+- **The Match page, Scoreboard,** as decided in #205: the status chip; both crests tagged You, Home or Away with the kick-off clock and "in 1d 2h", LIVE with a pulsing dot, dashes or the agreed score with "Full time" between them; "Lineup locks in" draining before kick-off, with the Captain's line about Appearances; and, once verified, a WIN, DRAW or LOSS card whose Elo counts up from `ratingBefore` to `ratingAfter` (16.1) before the change appears with its sign.
+- **Panels:** Lineups side by side with Change for the Captain, Booking with Directions and Cancel the Booking, and the Timeline. The state's one action is docked: Set lineup or Submit the score in lime, Dispute as an outline button, Directions before kick-off with nothing else to do.
+- **The score sheet:** `SubmitScoreScreen` is now a form sheet with both crests, a big typed score (number pad) with − and +, a spring and a haptic tick on each change, and a read-back ("Atlas Hydra FC win 3–1") before the lime Submit the score, which gives the success haptic. **The dispute sheet:** `DisputeScoreScreen` restyled, with the agreed score between the crests; Dispute the score is an outline button.
+- **Matches:** rows with the kick-off big, both crests, the Pitch and the status, behind an Upcoming/Past switch; a past row adds its result and Elo change.
+- **Parts moved to `components/stadium/`:** `Dock`, `KindChip` and `Segmented`, now that a second slice uses them. `MatchRow` moved to `components/match/`. New Stadium motion: `Pulse` (the LIVE dot), off with Reduce Motion. `MatchHeader`, `LineupRows` and `ScoreStepper` are gone.
+- **Rules in `src/lib/`, with tests:** `match-scoreboard.ts` (the hero's tags, centre, lineup lock and result card, the docked action for each state, and the read-back sentence), `parseScoreText` in `match-forms.ts`, and `pulseOpacity` in `motion-rules.ts`.
+
+Issue: #218. Pull request: to come.
 
 ## The shared iPhone checklist
 

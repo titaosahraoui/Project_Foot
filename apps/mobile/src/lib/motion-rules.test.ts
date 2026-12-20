@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   countUpFrom,
+  pulseOpacity,
   countUpValue,
   entranceDelayMs,
   pressScale,
@@ -58,5 +59,15 @@ describe("Reduce Motion", () => {
     expect(entranceDelayMs(3, false)).toBeGreaterThan(0);
     expect(entranceDelayMs(0, false)).toBe(0);
     expect(entranceDelayMs(40, false)).toBeLessThanOrEqual(400);
+  });
+});
+
+describe("pulseOpacity", () => {
+  it("dims and brightens the LIVE dot", () => {
+    expect(pulseOpacity(false)).toEqual({ from: 1, to: 0.25, animated: true });
+  });
+
+  it("holds the dot still with Reduce Motion", () => {
+    expect(pulseOpacity(true)).toEqual({ from: 1, to: 1, animated: false });
   });
 });

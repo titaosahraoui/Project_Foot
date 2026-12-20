@@ -29,3 +29,10 @@ export function checkDispute(reason: string): FormCheck<{ reason: string }> {
   }
   return { ok: true, input: { reason: trimmed } };
 }
+
+/** A score typed on the number pad: its digits only, an empty field as 0, at most 99. */
+export function parseScoreText(text: string): number {
+  const digits = text.replace(/\D/g, "");
+  if (digits.length === 0) return 0;
+  return Math.min(MAX_SCORE, Number.parseInt(digits, 10));
+}

@@ -1,5 +1,5 @@
 import { ScreenState } from "@/components/screen";
-import { Button, Entrance, Panel } from "@/components/stadium";
+import { Button, Entrance, Panel, Segmented } from "@/components/stadium";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
@@ -9,12 +9,11 @@ import { CalendarPlus, History } from "lucide-react-native";
 import * as React from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { HomeTitle, SectionHeading } from "../components/home";
+import { MatchRow } from "../components/match";
 import {
   ChallengeRow,
   ChallengesEmpty,
-  MatchRow,
   OpponentStrip,
-  Segmented,
   useChallengeLists,
   useOpponentCounts,
   WindowBoard,

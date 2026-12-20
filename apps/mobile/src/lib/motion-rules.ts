@@ -63,3 +63,8 @@ export function runHaptic(reduceMotion: boolean, fire: () => void): boolean {
   fire();
   return true;
 }
+
+/** The LIVE dot's pulse: it dims and brightens, or holds still with Reduce Motion. */
+export function pulseOpacity(reduceMotion: boolean): { from: number; to: number; animated: boolean } {
+  return reduceMotion ? { from: 1, to: 1, animated: false } : { from: 1, to: 0.25, animated: true };
+}

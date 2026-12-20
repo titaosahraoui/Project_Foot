@@ -1,5 +1,4 @@
-import { Crest, PressBounce } from "@/components/stadium";
-import { KindChip } from "./KindChip";
+import { Crest, KindChip, PressBounce } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
 import type { MatchChallengeSummary } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
