@@ -13,7 +13,7 @@ The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadi
 - Dark only. Inter and Barlow Condensed.
 - Lime for the one primary action on a screen, plus the active tab. Team crests are never lime.
 - A status is a word plus an icon, never colour alone.
-- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup and Sign in. With Reduce Motion on, haptics do nothing, and every spring, bounce, count-up, pulse and entrance animation is off.
+- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup, choosing a Player for a Lineup position (a tick), and Sign in. With Reduce Motion on, haptics do nothing, and every spring, bounce, count-up, pulse and entrance animation is off.
 - Layouts leave room for French strings about 30% longer, and nothing clips one step above the default text size.
 - Colours come from `@footconnect/ui` (`colors`, `stadium`, `crestPalette`) and `global.css`, never literals in a component.
 - Sheets are native form sheets, never the kit's Dialog. A kit part that portals inside a sheet needs a named `PortalHost` inside it. One sheet at a time.
@@ -41,6 +41,16 @@ Pull request: [#224](https://github.com/titaosahraoui/Project_Foot/pull/224).
 - **Rules in `src/lib/`, with tests:** `standing.ts` (Rank words, the Elo gap and its direction, form and the last change) and `actionDeck` in `home-actions.ts` (which card holds the lime button).
 
 Issue: #221. Pull request: [#225](https://github.com/titaosahraoui/Project_Foot/pull/225).
+
+## What 16.4 built
+
+- **The Team tab** as decided in #204: the Team Home shows, with its crest, name, Players and "You're the Captain" in the top bar and **Your Teams** as its one action (a sheet with your Teams, Invitations and New Team); the standing as Home's scoreboard; the **Lineup** as player cards on a pitch at night, with the formation code and the Format chips; the bench as cards; the next match; the Captain's actions in a titled panel; and the roster.
+- **Player cards:** portrait, the position code in the big-number slot until individual Elo ships, the picture or initials, the surname as on a shirt, a C for the Captain, "N MP" from 16.1's Appearances, and a band coloured by line (new `stadium.line*` tokens, never lime). Empty positions are dashed outlines, with a "+" for the Captain.
+- **The pick sheet** (a shared page, so the Team page opens it too): every Player's card with where they are now, and Clear position. The new card springs in (`SpringIn`) with a haptic tick. **Save Lineup** floats above the tab bar and says what's missing until the Lineup is complete; a haptic confirms the save.
+- **The Team page** is the Team tab's page for any other Team; Create Team and Invitations restyled. The form-style lineup editor is gone; the Match page keeps its own until 16.6.
+- **Rules in `src/lib/`, with tests:** `lineup.ts` (each Format's formation and pitch layout, Lineup completeness and its words, the Format the tab opens on, the words on a card and in the pick sheet, the bench) and `activeTeam` in `team-summary.ts` (the Team Home and the Team tab show).
+
+Issue: #216. Pull request: [#226](https://github.com/titaosahraoui/Project_Foot/pull/226).
 
 ## The shared iPhone checklist
 

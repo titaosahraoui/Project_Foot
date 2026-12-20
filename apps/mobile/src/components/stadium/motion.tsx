@@ -107,3 +107,33 @@ export function Entrance({
     </Animated.View>
   );
 }
+
+/**
+ * Springs its content in each time `trigger` changes (a Player chosen for a position), from a
+ * little smaller to full size. Not on first show, and never with Reduce Motion.
+ */
+export function SpringIn({
+  trigger,
+  style,
+  children,
+}: {
+  trigger: string;
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const reduce = useReducedMotion();
+  const scale = useSharedValue(1);
+  const first = React.useRef(true);
+  React.useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const target = springTarget(1, reduce);
+    if (!target.animated) return;
+    scale.value = pressScale({ pressed: true, reduceMotion: reduce, scaleTo: 0.82 });
+    scale.value = withSpring(target.value, { damping: 11, stiffness: 260, mass: 0.7 });
+  }, [trigger, reduce, scale]);
+  const animated = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}

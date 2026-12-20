@@ -1,5 +1,17 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import type { MatchChallengeDetail, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
+import type { FormatCode, MatchChallengeDetail, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
+
+/**
+ * What the Lineup's pick sheet hands back to the page that opened it: the Player chosen for a
+ * position, or null to clear it. `at` tells one choice from the next.
+ */
+export type LineupPickResult = {
+  teamId: string;
+  format: FormatCode;
+  positionCode: string;
+  userId: string | null;
+  at: number;
+};
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -16,7 +28,7 @@ export type SharedPagesParamList = {
   SubmitScore: { matchId: string };
   DisputeScore: { matchId: string };
   ChallengeDetail: { challengeId: string };
-  TeamDetail: { teamId: string };
+  TeamDetail: { teamId: string; pick?: LineupPickResult };
   Leaderboard: { area?: string } | undefined;
   ChoosePitch: {
     challengeId: string;
@@ -44,6 +56,18 @@ export type SharedPagesParamList = {
     | undefined;
   CreateTeam: undefined;
   Invitations: undefined;
+  /**
+   * The Lineup's pick sheet: every Player's card for one position. It hands the choice back to the
+   * page whose route key is `sourceKey`, as that page's `pick` param.
+   */
+  LineupPick: {
+    teamId: string;
+    format: FormatCode;
+    positionCode: string;
+    /** The Lineup being edited, as [position code, user id] pairs. */
+    draft: [string, string][];
+    sourceKey: string;
+  };
 };
 
 export type HomeStackParamList = SharedPagesParamList & {
@@ -53,7 +77,10 @@ export type HomeStackParamList = SharedPagesParamList & {
 };
 
 export type TeamsStackParamList = SharedPagesParamList & {
-  TeamsList: undefined;
+  /** The Team tab. `teamId` is the Team chosen in Your Teams; `pick` comes back from the pick sheet. */
+  TeamsList: { teamId?: string; pick?: LineupPickResult } | undefined;
+  /** Your Teams: a sheet listing your Teams, Invitations and New Team. */
+  YourTeams: { sourceKey: string; shownTeamId?: string };
 };
 
 export type PlayStackParamList = SharedPagesParamList & {

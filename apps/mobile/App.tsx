@@ -62,6 +62,8 @@ import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
+import { LineupPickScreen } from "./src/screens/LineupPickScreen";
+import { YourTeamsScreen } from "./src/screens/YourTeamsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
@@ -153,6 +155,7 @@ const SHARED_SCREENS: Record<
   LookingForMatchEditor: { component: LookingForMatchEditorScreen, options: { title: "New window" } },
   CreateTeam: { component: CreateTeamScreen, options: { title: "New Team" } },
   Invitations: { component: InvitationsScreen, options: { title: "Invitations" } },
+  LineupPick: { component: LineupPickScreen, options: { title: "Choose a Player", ...sheetOptions } },
 };
 
 /**
@@ -198,6 +201,7 @@ function TeamNavigator() {
   return (
     <TeamStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
       <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Team" }} />
+      <TeamStack.Screen name="YourTeams" component={YourTeamsScreen} options={{ title: "Your Teams", ...sheetOptions }} />
       {sharedPages(TeamStack)}
     </TeamStack.Navigator>
   );
