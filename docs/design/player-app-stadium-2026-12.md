@@ -62,7 +62,7 @@ Issue: #216. Pull request: [#226](https://github.com/titaosahraoui/Project_Foot/
 - **Players stay out of Opponents:** a Player's window board and Availability rows don't open them, and Home no longer asks for a Player's opponents.
 - **Rules in `src/lib/`, with tests:** `challenge-board.ts` (the challenge order, the docked action for each state, the Versus tags and gap) and `deadlineCountdown` in `countdown.ts` (the time left in words and the amber point).
 
-Issue: #217.
+Issue: #217. Pull request: [#227](https://github.com/titaosahraoui/Project_Foot/pull/227).
 
 ## The shared iPhone checklist
 
