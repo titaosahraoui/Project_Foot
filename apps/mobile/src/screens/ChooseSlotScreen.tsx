@@ -1,24 +1,18 @@
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import { Button, Dock, Eyebrow } from "@/components/stadium";
 import type { AvailableSlot } from "@footconnect/shared";
+import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
+import { CalendarCheck } from "lucide-react-native";
 import * as React from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  SlotChip,
-  StepHeader,
-  useBookingChallenge,
-  useBookingPitch,
-  useBookingSlots,
-} from "../components/booking";
+import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
+import { MatchStrip, SlotTile, StepMeter, useBookingChallenge, useBookingPitch, useBookingSlots } from "../components/booking";
 import { ScreenState } from "../components/screen";
-import { gameOptionWords, groupSlotsByAlgiersDay } from "../lib/booking-flow";
-import { formatAlgiersTime } from "../lib/format-pitch";
-import { formatWhenRange } from "../lib/time-words";
-import type { PlayStackParamList } from "../navigation";
+import { bookingDock, gameOptionWords, groupSlotsByAlgiersDay } from "../lib/booking-flow";
+import { useNow } from "../lib/use-now";
+import { FONT } from "../theme/font-names";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<PlayStackParamList, "ChooseSlot">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "ChooseSlot">;
 
 const COLUMNS = 3;
 
@@ -32,11 +26,14 @@ function inRows<T>(items: readonly T[]): (T | undefined)[][] {
   return rows;
 }
 
-/** Step 3 of 3: the open Slots in the agreed window, by Algiers day. */
+/**
+ * Step 3 of 3: the open Slots in the agreed window as big time tiles, grouped by Algiers day.
+ * The docked button says "Choose a Slot" in grey until one is chosen, then is the lime
+ * "Review Booking · 19:00", which opens the review sheet.
+ */
 export function ChooseSlotScreen({ route, navigation }: Props) {
   const { challengeId, pitchId, gameOptionId } = route.params;
-  const insets = useSafeAreaInsets();
-  const now = new Date();
+  const now = useNow();
   const { query: challengeQuery, challenge } = useBookingChallenge(challengeId);
   const pitchQuery = useBookingPitch(pitchId);
   const slotsQuery = useBookingSlots(pitchId, gameOptionId, challenge);
@@ -44,11 +41,9 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
 
   const pitch = pitchQuery.data;
   const option = pitch?.gameOptions.find((o) => o.id === gameOptionId);
-  const days =
-    challenge && slotsQuery.data ? groupSlotsByAlgiersDay(slotsQuery.data, challenge, now) : [];
-  const selected = days.some((d) => d.slots.some((s) => s.startAt === chosen?.startAt))
-    ? chosen
-    : undefined;
+  const days = challenge && slotsQuery.data ? groupSlotsByAlgiersDay(slotsQuery.data, challenge, now) : [];
+  const selected = days.some((d) => d.slots.some((s) => s.startAt === chosen?.startAt)) ? chosen : undefined;
+  const dock = bookingDock({ step: 3, slotStartAt: selected?.startAt });
 
   const refresh = () => {
     void challengeQuery.refetch();
@@ -71,23 +66,17 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
     );
   } else {
     body = days.map((day) => (
-      <View key={day.dateStr} className="gap-2">
-        <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-base">
-          {day.label}
-        </Text>
+      <View key={day.dateStr} accessibilityRole="radiogroup" accessibilityLabel={day.label} style={{ gap: 10 }}>
+        <View accessibilityRole="header">
+          <Eyebrow>{day.label}</Eyebrow>
+        </View>
         {inRows(day.slots).map((row, i) => (
-          <View key={i} className="flex-row gap-2">
+          <View key={i} style={{ flexDirection: "row", gap: 10 }}>
             {row.map((slot, j) =>
               slot ? (
-                <SlotChip
-                  key={slot.startAt}
-                  time={formatAlgiersTime(slot.startAt)}
-                  label={formatWhenRange(slot.startAt, slot.endAt, now)}
-                  selected={slot.startAt === selected?.startAt}
-                  onPress={() => setChosen(slot)}
-                />
+                <SlotTile key={slot.startAt} slot={slot} now={now} chosen={slot.startAt === selected?.startAt} onPress={() => setChosen(slot)} />
               ) : (
-                <View key={`gap-${j}`} className="flex-1" />
+                <View key={`gap-${j}`} style={{ flex: 1 }} />
               ),
             )}
           </View>
@@ -96,47 +85,34 @@ export function ChooseSlotScreen({ route, navigation }: Props) {
     ));
   }
 
+  const go = () => {
+    if (selected) {
+      navigation.navigate("BookingReview", { challengeId, pitchId, gameOptionId, slotStartAt: selected.startAt });
+    } else if (Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibilityWithOptions(dock.label, { queue: true });
+    }
+  };
+
   return (
     <View className="bg-transparent flex-1">
       <ScrollView
-        contentContainerClassName="gap-5 px-4 pb-6 pt-4"
+        contentContainerStyle={{ gap: 18, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24 }}
         refreshControl={<RefreshControl refreshing={slotsQuery.isRefetching} onRefresh={refresh} />}
       >
-        <StepHeader step={3} />
-        <View className="gap-1">
-          <Text accessibilityRole="header" className="font-sans-semibold text-foreground text-xl">
-            Choose a Slot
+        {challenge ? <MatchStrip challenge={challenge} now={now} /> : null}
+        <StepMeter step={3} />
+        {pitch ? (
+          <Text style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
+            {[pitch.name, option ? gameOptionWords(option) : undefined].filter(Boolean).join(" · ")}
           </Text>
-          {pitch ? (
-            <Text className="text-text-secondary text-sm tabular-nums">
-              {[pitch.name, option ? gameOptionWords(option) : undefined]
-                .filter(Boolean)
-                .join(" · ")}
-            </Text>
-          ) : null}
-        </View>
+        ) : null}
         {body}
       </ScrollView>
-      <View
-        className="border-border border-t px-4 pt-3"
-        style={{ paddingBottom: Math.max(insets.bottom, 12) }}
-      >
-        <Button
-          className="h-auto min-h-12 w-full"
-          disabled={!selected}
-          onPress={() =>
-            selected &&
-            navigation.navigate("BookingReview", {
-              challengeId,
-              pitchId,
-              gameOptionId,
-              slotStartAt: selected.startAt,
-            })
-          }
-        >
-          <Text>Review Booking</Text>
-        </Button>
-      </View>
+      {challenge && slotsQuery.isSuccess && days.length > 0 ? (
+        <Dock>
+          <Button variant={dock.variant} label={dock.label} icon={selected ? CalendarCheck : undefined} onPress={go} />
+        </Dock>
+      ) : null}
     </View>
   );
 }

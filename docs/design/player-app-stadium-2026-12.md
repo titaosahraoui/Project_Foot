@@ -75,6 +75,17 @@ Issue: #217. Pull request: [#227](https://github.com/titaosahraoui/Project_Foot/
 
 Issue: #218. Pull request: [#228](https://github.com/titaosahraoui/Project_Foot/pull/228).
 
+## What 16.7 built
+
+- **The Booking flow, Step by step,** as decided in #207: Choose a Pitch, the Game Option and the Slot as three pushed pages in the tab you're in, each with "Book a Pitch" and "Step n of 3 · …" in the glass top bar, the match strip (both crests, the kick-off big with its day, the Format and the end time, and "Book by" draining on step 1) and the step meter.
+- **Choices:** Pitches as cards with Distance and the "From" price big, greyed with a lock and the reason when no Game Option fits; Game Options as tiles with the duration big, greyed with "Longer than your N-min window"; Slots as big time tiles by Algiers day. A choice is a white ring or fill, a check and "Chosen", never lime. The docked button is grey and says what's missing until there's a choice, then the lime Continue or "Review Booking · 19:00".
+- **The Booking review sheet:** `BookingReviewScreen` is a form sheet with both crests and the Slot's kick-off, the Price big with "Pay at the Pitch", the Pitch and Game Option rows, the lime Send Booking request and an outline Not now. Sending gives the success haptic and a "Request sent" moment before the Challenge page; a failure shows the red panel, and the lime button becomes the way out.
+- **The Booking outcome sheet:** `OutcomeReviewScreen` is a form sheet in the Stadium parts, with the lime Accept (success haptic) and an outline Dispute.
+- **New parts in `components/booking/`:** `BookingTitle`, `MatchStrip`, `StepMeter`, `PitchCard`, `GameOptionTile`, `SlotTile` and `ChosenMark`. `StepHeader`, `PitchChoiceCard`, `GameOptionRow` and `SlotChip` are gone, and the flow no longer imports the kit's `Button`, `Alert`, `RadioGroup`, `Progress` or `Separator`.
+- **Rules in `src/lib/booking-flow.ts`, with tests:** `bookingStepMeter` (the meter's states, words and the top bar's second line), `bookingDock` (the docked button on steps 2 and 3), `pitchDistance` (the big number from the area centre), `slotTile` (a tile's kick-off and spoken words) and `bookingWayOut` (each failure's way out). Slots by Algiers day are tested on phones set to Los Angeles and Kiritimati.
+
+Issue: #219.
+
 ## The shared iPhone checklist
 
 Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm --filter @footconnect/api prisma:seed --confirm` against the test database), with Expo Go's tools button hidden. The agent runs an Expo web preview first; it only narrows problems. The owner ticks each item and drags one screenshot per changed screen and state into the PR (not into `docs/design/`). A failure is fixed in the same PR and only the failed items are re-checked; a failure from the kit or Expo Go gets its own issue and doesn't block the merge.

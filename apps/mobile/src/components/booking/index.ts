@@ -1,5 +1,8 @@
-export { GameOptionRow } from "./GameOptionRow";
-export { PitchChoiceCard } from "./PitchChoiceCard";
-export { SlotChip } from "./SlotChip";
-export { StepHeader } from "./StepHeader";
+export { BookingTitle, bookingHeaderTitle } from "./BookingTitle";
+export { ChosenMark } from "./ChosenMark";
+export { GameOptionTile } from "./GameOptionTile";
+export { MatchStrip } from "./MatchStrip";
+export { PitchCard } from "./PitchCard";
+export { SlotTile } from "./SlotTile";
+export { StepMeter } from "./StepMeter";
 export { useBookingChallenge, useBookingPitch, useBookingSlots } from "./useBookingQueries";
