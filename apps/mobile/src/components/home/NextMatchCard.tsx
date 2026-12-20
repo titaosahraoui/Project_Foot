@@ -1,73 +1,63 @@
-import { StatusBadge, TeamPair } from "@/components/screen";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Text } from "@/components/ui/text";
+import { Button, MatchdayCard, Panel, StatusChip } from "@/components/stadium";
 import type { MatchSummary } from "@footconnect/shared";
-import { View } from "react-native";
+import { colors } from "@footconnect/ui";
+import { CircleCheck, Navigation, Shirt } from "lucide-react-native";
+import { Text, View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
-import { formatWhenRange } from "../../lib/time-words";
-import { SectionTitle } from "./SectionTitle";
+import { statusStyle } from "../../lib/status-words";
+import { formatWhen } from "../../lib/time-words";
+import { FONT } from "../../theme/font-names";
+import { SectionHeading } from "./SectionHeading";
 
 /**
- * The next scheduled match: when, who, where, and the two things to do before it.
- * With no match, an empty card, which holds "Find an opponent" when Home passes it.
+ * The next scheduled match as a matchday card: both crests, the kick-off with its day, where, and
+ * the status. The card opens the match; Set lineup and Directions sit under it, each its own
+ * button. With no match, an empty card, which holds "Find an opponent" when Home passes it.
  */
 function NextMatchCard({
   match,
   now,
+  onOpen,
   onSetLineup,
   onDirections,
   onFindOpponent,
 }: {
   match: MatchSummary | undefined;
   now: Date;
+  onOpen: (match: MatchSummary) => void;
+  /** The Lineup is set on the Match page. */
   onSetLineup: (match: MatchSummary) => void;
   onDirections: (match: MatchSummary) => void;
   onFindOpponent?: () => void;
 }) {
   if (!match) {
     return (
-      <View className="gap-3">
-        <SectionTitle>Next match</SectionTitle>
-        <Card className="py-4">
-          <CardContent className="gap-3 px-4">
-            <Text className="text-text-secondary text-base">No match booked yet.</Text>
-            {onFindOpponent ? (
-              <Button variant="outline" className="h-auto min-h-11 w-full" onPress={onFindOpponent}>
-                <Text>Find an opponent</Text>
-              </Button>
-            ) : null}
-          </CardContent>
-        </Card>
+      <View style={{ gap: 10 }}>
+        <SectionHeading>Next match</SectionHeading>
+        <Panel>
+          <Text style={{ fontFamily: FONT.sans, fontSize: 15, color: colors.textSecondary }}>No match booked yet.</Text>
+          {onFindOpponent ? <Button variant="outline" label="Find an opponent" onPress={onFindOpponent} /> : null}
+        </Panel>
       </View>
     );
   }
-  const place = [match.pitch.name, match.pitch.address].filter(Boolean).join(" · ");
-  const format = FORMAT_LABEL[match.format] ?? match.format;
+  const confirmed = statusStyle("confirmed");
+  const where = [match.pitch.name, FORMAT_LABEL[match.format] ?? match.format].filter(Boolean).join(" · ");
   return (
-    <View className="gap-3">
-      <SectionTitle>Next match</SectionTitle>
-      <Card className="py-4">
-        <CardContent className="gap-3 px-4">
-          <Text className="font-sans-semibold text-foreground text-base tabular-nums">
-            {formatWhenRange(match.startAt, match.endAt, now)}
-          </Text>
-          <TeamPair home={{ name: match.homeTeam.name }} away={{ name: match.awayTeam.name }} />
-          <View className="gap-1">
-            <Text className="text-text-secondary text-sm">{place}</Text>
-            <Text className="text-text-secondary text-sm">{format}</Text>
-          </View>
-          <StatusBadge kind="confirmed" />
-          <View className="flex-row gap-3">
-            <Button variant="outline" className="h-auto min-h-11 flex-1" onPress={() => onSetLineup(match)}>
-              <Text>Set lineup</Text>
-            </Button>
-            <Button variant="outline" className="h-auto min-h-11 flex-1" onPress={() => onDirections(match)}>
-              <Text>Directions</Text>
-            </Button>
-          </View>
-        </CardContent>
-      </Card>
+    <View style={{ gap: 10 }}>
+      <SectionHeading>Next match</SectionHeading>
+      <MatchdayCard
+        home={match.homeTeam}
+        away={match.awayTeam}
+        when={`Kick-off ${formatWhen(match.startAt, now)}`}
+        where={where}
+        status={<StatusChip word={confirmed.label} icon={CircleCheck} tone="good" />}
+        onPress={() => onOpen(match)}
+      />
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Button variant="outline" label="Set lineup" icon={Shirt} onPress={() => onSetLineup(match)} style={{ flex: 1 }} />
+        <Button variant="outline" label="Directions" icon={Navigation} onPress={() => onDirections(match)} style={{ flex: 1 }} />
+      </View>
     </View>
   );
 }

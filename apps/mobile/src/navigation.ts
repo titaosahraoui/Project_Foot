@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import type { MatchChallengeDetail, TeamAvailability } from "@footconnect/shared";
+import type { MatchChallengeDetail, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -26,6 +26,24 @@ export type SharedPagesParamList = {
   ChooseSlot: { challengeId: string; pitchId: string; gameOptionId: string };
   BookingReview: { challengeId: string; pitchId: string; gameOptionId: string; slotStartAt: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
+  /** The Team card sheet: another Team at a glance, why it fits your window, and Send challenge. */
+  TeamCard: { recommendation: OpponentRecommendation; window: TeamAvailability };
+  RecommendedOpponents: {
+    availabilityId: string;
+    teamName?: string;
+    teamId?: string;
+    isExpired?: boolean;
+    availability?: TeamAvailability;
+  };
+  LookingForMatchEditor:
+    | {
+        teamId?: string;
+        editAvailabilityId?: string;
+        existingAvailability?: TeamAvailability;
+      }
+    | undefined;
+  CreateTeam: undefined;
+  Invitations: undefined;
 };
 
 export type HomeStackParamList = SharedPagesParamList & {
@@ -36,31 +54,11 @@ export type HomeStackParamList = SharedPagesParamList & {
 
 export type TeamsStackParamList = SharedPagesParamList & {
   TeamsList: undefined;
-  CreateTeam: undefined;
-  Invitations: undefined;
 };
 
 export type PlayStackParamList = SharedPagesParamList & {
   PlayHome: undefined;
   LookingForMatchList: undefined;
-  LookingForMatchEditor:
-    | {
-        teamId?: string;
-        editAvailabilityId?: string;
-        existingAvailability?: TeamAvailability;
-      }
-    | undefined;
-  RecommendedOpponents: {
-    availabilityId: string;
-    teamName?: string;
-    teamId?: string;
-    isExpired?: boolean;
-    availability?: TeamAvailability;
-  };
-  SendChallengeConfirmation: {
-    challengerAvailability: TeamAvailability;
-    recommendation: import("@footconnect/shared").OpponentRecommendation;
-  };
   Challenges: { tab?: "received" | "sent"; teamId?: string } | undefined;
 };
 

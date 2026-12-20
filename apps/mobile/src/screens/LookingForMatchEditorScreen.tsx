@@ -27,9 +27,9 @@ import {
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
 import { cn } from "../lib/utils";
-import type { PlayStackParamList } from "../navigation";
+import type { SharedPagesParamList } from "../navigation";
 
-type Props = NativeStackScreenProps<PlayStackParamList, "LookingForMatchEditor">;
+type Props = NativeStackScreenProps<SharedPagesParamList, "LookingForMatchEditor">;
 
 // The same choices as the editor this screen replaces.
 const FORMATS: MatchFormat[] = ["FIVE_A_SIDE", "SEVEN_A_SIDE", "ELEVEN_A_SIDE"];

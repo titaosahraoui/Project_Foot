@@ -1,6 +1,6 @@
 import type { ViewerActionQueueItem } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
-import { presentActions } from "./home-actions";
+import { actionDeck, presentActions, type HomeAction } from "./home-actions";
 
 function item(fields: Partial<ViewerActionQueueItem> & Pick<ViewerActionQueueItem, "id" | "type">): ViewerActionQueueItem {
   return { canAct: true, createdAt: "2026-12-10T12:00:00Z", title: "", ...fields };
@@ -104,5 +104,38 @@ describe("presentActions", () => {
   it("puts an item without a deadline last", () => {
     const newer = item({ id: "x", type: "CAPTAIN_KIT_COLOURS" as never, title: "Confirm the kit colours" });
     expect(presentActions([newer, score], { now, captainTeamCount: 1 }).map((a) => a.id)).toEqual(["s", "x"]);
+  });
+});
+
+describe("actionDeck", () => {
+  const known = (id: string): HomeAction => ({
+    id,
+    verb: "Submit the score",
+    subject: "",
+    target: { screen: "MatchDetail", matchId: id },
+  });
+  const unknown: HomeAction = { id: "u", verb: "Something new", subject: "", target: { screen: "Notifications" } };
+
+  it("gives the lime button to the first card", () => {
+    expect(actionDeck([known("a"), known("b")])).toEqual([
+      { kind: "action", action: known("a"), primary: true },
+      { kind: "action", action: known("b"), primary: false },
+    ]);
+  });
+
+  it("leads with the card holding the lime button, and shows an unknown kind as a plain card after it", () => {
+    expect(actionDeck([unknown, known("a"), known("b")])).toEqual([
+      { kind: "action", action: known("a"), primary: true },
+      { kind: "unknown", action: unknown },
+      { kind: "action", action: known("b"), primary: false },
+    ]);
+  });
+
+  it("holds Find an opponent when nothing is due", () => {
+    expect(actionDeck([])).toEqual([{ kind: "find-opponent" }]);
+  });
+
+  it("holds no lime button when only unknown kinds are due", () => {
+    expect(actionDeck([unknown])).toEqual([{ kind: "unknown", action: unknown }]);
   });
 });

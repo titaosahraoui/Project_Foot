@@ -19,6 +19,12 @@ describe("SHARED_PAGES", () => {
     }
   });
 
+  it("holds the pages Home links to, so they open in Home's stack", () => {
+    for (const page of ["TeamCard", "RecommendedOpponents", "LookingForMatchEditor", "CreateTeam", "Invitations"]) {
+      expect(SHARED_PAGES).toContain(page);
+    }
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

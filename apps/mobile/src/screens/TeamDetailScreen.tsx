@@ -100,7 +100,7 @@ export function TeamDetailScreen({ route }: { route: { params: { teamId: string 
   const canLeave = isMember && !(summary.viewerIsCaptain && team.members.length > 1);
 
   const openMatch = (match: MatchSummary) =>
-    navigation.navigate("Play", { screen: "MatchDetail", params: { matchId: match.id }, initial: false });
+    navigation.navigate("MatchDetail", { matchId: match.id });
 
   return (
     <ScrollView
