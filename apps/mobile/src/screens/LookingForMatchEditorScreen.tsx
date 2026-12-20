@@ -1,12 +1,10 @@
+import { ApiProblem } from "@/components/auth";
 import { ScreenState } from "@/components/screen";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Text } from "@/components/ui/text";
+import { Button, Panel } from "@/components/stadium";
 import { Textarea } from "@/components/ui/textarea";
 import { AVAILABILITY_MESSAGE_MAX_LENGTH, type MatchFormat, type TeamAvailability } from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleAlert } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { ChoiceSelect, ChoiceToggle, FormField } from "../components/forms";
@@ -75,7 +73,11 @@ function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now:
   };
 }
 
-/** New window, and Edit window when given one to edit. */
+/**
+ * New window, and Edit window when given one to edit: When (Team, day, time, duration), the
+ * match (Format, radius, Elo tolerance) and the message, each group on a raised panel, then the
+ * screen's one lime button.
+ */
 export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -161,7 +163,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   if (teamsQuery.isError) return <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />;
   if (captainTeams.length === 0) {
     return (
-      <View className="bg-transparent flex-1 px-4 pt-4">
+      <View style={{ flex: 1, padding: 16 }}>
         <CaptainOnlyAlert />
       </View>
     );
@@ -177,104 +179,105 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
 
   return (
     <KeyboardAvoidingView className="bg-transparent flex-1" behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName="gap-5 px-4 pb-10 pt-4">
-        {apiProblem ? (
-          <View accessibilityLiveRegion="polite">
-            <Alert variant="destructive" icon={CircleAlert}>
-              <AlertTitle>Couldn't save the window</AlertTitle>
-              <AlertDescription>{apiProblem}</AlertDescription>
-            </Alert>
-          </View>
-        ) : null}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 18 }}>
+        <ApiProblem title="Couldn't save the window" message={apiProblem ?? undefined} />
 
-        {captainTeams.length > 1 && !editId ? (
-          <FormField label="Team" nativeID="window-team">
+        <Panel title="When">
+
+          {captainTeams.length > 1 && !editId ? (
+            <FormField label="Team" nativeID="window-team">
+              <ChoiceSelect
+                nativeID="window-team"
+                label="Team"
+                choices={captainTeams.map((t) => ({ value: t.id, label: t.name }))}
+                value={teamId}
+                onChange={(id) => set("teamId", id)}
+              />
+            </FormField>
+          ) : null}
+
+          <FormField label="Day" nativeID="window-day">
+            <ChoiceSelect nativeID="window-day" label="Day" choices={days} value={values.day} onChange={(d) => set("day", d)} />
+          </FormField>
+          <FormField
+            label="Time"
+            nativeID="window-time"
+            description="Algiers time. A new window starts at least 6 h from now."
+            error={timeError}
+          >
             <ChoiceSelect
-              nativeID="window-team"
-              label="Team"
-              choices={captainTeams.map((t) => ({ value: t.id, label: t.name }))}
-              value={teamId}
-              onChange={(id) => set("teamId", id)}
+              nativeID="window-time"
+              label="Time"
+              choices={times}
+              value={values.time}
+              onChange={(t) => set("time", t)}
+              invalid={Boolean(timeError)}
             />
           </FormField>
-        ) : null}
-
-        <FormField label="Day" nativeID="window-day">
-          <ChoiceSelect nativeID="window-day" label="Day" choices={days} value={values.day} onChange={(d) => set("day", d)} />
-        </FormField>
-        <FormField
-          label="Time"
-          nativeID="window-time"
-          description="Algiers time. A new window starts at least 6 h from now."
-          error={timeError}
-        >
-          <ChoiceSelect
-            nativeID="window-time"
-            label="Time"
-            choices={times}
-            value={values.time}
-            onChange={(t) => set("time", t)}
-            invalid={Boolean(timeError)}
-          />
-        </FormField>
-        <FormField
-          label="Duration"
-          nativeID="window-duration"
-          description="In minutes."
-          error={problemFor(problems, "durationMinutes")}
-        >
-          <ChoiceToggle
+          <FormField
+            label="Duration"
             nativeID="window-duration"
-            label="Duration, in minutes"
-            choices={durations}
-            value={String(values.durationMinutes)}
-            onChange={(m) => set("durationMinutes", Number(m))}
-          />
-        </FormField>
-        <FormField label="Format" nativeID="window-format">
-          <ChoiceToggle
-            nativeID="window-format"
-            label="Format"
-            choices={formatChoices}
-            value={values.format}
-            onChange={(f) => set("format", f as MatchFormat)}
-          />
-        </FormField>
-        <FormField label="Radius" nativeID="window-radius" error={problemFor(problems, "radiusKm")}>
-          <ChoiceSelect
-            nativeID="window-radius"
-            label="Radius"
-            choices={radii}
-            value={String(values.radiusKm)}
-            onChange={(km) => set("radiusKm", Number(km))}
-          />
-        </FormField>
-        <FormField label="Elo tolerance" nativeID="window-elo" error={problemFor(problems, "eloTolerance")}>
-          <ChoiceSelect
-            nativeID="window-elo"
-            label="Elo tolerance"
-            choices={elos}
-            value={String(values.eloTolerance)}
-            onChange={(n) => set("eloTolerance", Number(n))}
-          />
-        </FormField>
-        <FormField label="Message" nativeID="window-message" optional error={messageError}>
-          <Textarea
-            aria-labelledby="window-message"
-            accessibilityLabel={Platform.OS === "ios" ? "Message, optional" : undefined}
-            aria-invalid={messageError ? true : undefined}
-            className={cn(messageError && "border-destructive")}
-            placeholder="A note for the Teams that see your window"
-            placeholderTextColorClassName="accent-muted-foreground"
-            maxLength={AVAILABILITY_MESSAGE_MAX_LENGTH + 20}
-            value={values.message}
-            onChangeText={(m) => set("message", m)}
-          />
-        </FormField>
+            description="In minutes."
+            error={problemFor(problems, "durationMinutes")}
+          >
+            <ChoiceToggle
+              nativeID="window-duration"
+              label="Duration, in minutes"
+              choices={durations}
+              value={String(values.durationMinutes)}
+              onChange={(m) => set("durationMinutes", Number(m))}
+            />
+          </FormField>
+        </Panel>
 
-        <Button className="h-auto min-h-12 w-full" disabled={save.isPending} onPress={submit}>
-          <Text>{editId ? "Save changes" : "Publish window"}</Text>
-        </Button>
+        <Panel title="The match">
+          <FormField label="Format" nativeID="window-format">
+            <ChoiceToggle
+              nativeID="window-format"
+              label="Format"
+              choices={formatChoices}
+              value={values.format}
+              onChange={(f) => set("format", f as MatchFormat)}
+            />
+          </FormField>
+          <FormField label="Radius" nativeID="window-radius" error={problemFor(problems, "radiusKm")}>
+            <ChoiceSelect
+              nativeID="window-radius"
+              label="Radius"
+              choices={radii}
+              value={String(values.radiusKm)}
+              onChange={(km) => set("radiusKm", Number(km))}
+            />
+          </FormField>
+          <FormField label="Elo tolerance" nativeID="window-elo" error={problemFor(problems, "eloTolerance")}>
+            <ChoiceSelect
+              nativeID="window-elo"
+              label="Elo tolerance"
+              choices={elos}
+              value={String(values.eloTolerance)}
+              onChange={(n) => set("eloTolerance", Number(n))}
+            />
+          </FormField>
+        </Panel>
+
+        <Panel>
+          <FormField label="Message" nativeID="window-message" optional error={messageError}>
+            <Textarea
+              aria-labelledby="window-message"
+              accessibilityLabel={Platform.OS === "ios" ? "Message, optional" : undefined}
+              aria-invalid={messageError ? true : undefined}
+              className={cn(messageError && "border-destructive")}
+              placeholder="A note for the Teams that see your window"
+              placeholderTextColorClassName="accent-muted-foreground"
+              maxLength={AVAILABILITY_MESSAGE_MAX_LENGTH + 20}
+              value={values.message}
+              onChangeText={(m) => set("message", m)}
+            />
+          </FormField>
+
+        </Panel>
+
+        <Button variant="lime" label={editId ? "Save changes" : "Publish window"} busy={save.isPending} onPress={submit} />
       </ScrollView>
     </KeyboardAvoidingView>
   );

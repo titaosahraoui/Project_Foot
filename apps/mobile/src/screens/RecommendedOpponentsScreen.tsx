@@ -1,26 +1,30 @@
+import { ApiProblem } from "@/components/auth";
 import { ConfirmDialog, Pager, ScreenState } from "@/components/screen";
-import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
+import { Button, Eyebrow, Panel, raisedSurface } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
-import { RefreshControl, ScrollView, View } from "react-native";
+import { PencilLine, X } from "lucide-react-native";
+import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { OpponentRow } from "../components/matchmaking";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { FORMAT_LABEL } from "../lib/booking-flow";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
-import { formatWhenRange } from "../lib/time-words";
+import { formatClock, formatDay } from "../lib/time-words";
+import { FONT } from "../theme/font-names";
 import type { SharedPagesParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<SharedPagesParamList, "RecommendedOpponents">;
 
 const PAGE_SIZE = 10;
 
-/** A window's opponents, each explained in words, with the window's Edit and Close above them. A tap opens the Team card. */
+/**
+ * A window's opponents, each with its crest, Elo, fit score and why it fits, under the window as a
+ * scoreboard with Edit window and Close window. A tap opens the Team card.
+ */
 export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const { availabilityId, availability: passed } = route.params;
   const { user } = useAuth();
@@ -39,7 +43,8 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const opponentsQuery = useQuery({
     queryKey: queryKeys.recommendations(availabilityId, { page, pageSize: PAGE_SIZE }),
     queryFn: () => api.getRecommendations(availabilityId, { page, pageSize: PAGE_SIZE }),
-    enabled: isOpen,
+    // Recommendations are Captain-only: the API refuses a Player.
+    enabled: isOpen && isCaptain,
   });
 
   const close = useMutation({
@@ -83,6 +88,10 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
         />
       );
     }
+    if (!isCaptain) {
+      if (teamsQuery.isPending) return <ScreenState state="loading" />;
+      return <ScreenState state="empty" title="Opponents are for the Captain" message="Your Captain sees this window's opponents and sends the challenges." />;
+    }
     if (opponentsQuery.isPending) return <ScreenState state="loading" />;
     if (opponentsQuery.isError) return <ScreenState state="error" onRetry={() => void opponentsQuery.refetch()} />;
     const items = opponentsQuery.data.items;
@@ -96,41 +105,59 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
       );
     }
     return (
-      <View>
-        {items.map((opponent) => (
-          <View key={opponent.availabilityId}>
+      <View style={{ gap: 10 }}>
+        <Panel style={{ padding: 0, gap: 0, overflow: "hidden" }}>
+          {items.map((opponent, i) => (
             <OpponentRow
+              key={opponent.availabilityId}
               opponent={opponent}
               windowMinutes={windowMinutes}
-              onPress={() =>
-navigation.navigate("TeamCard", { recommendation: opponent, window })
-              }
+              first={i === 0}
+              onPress={() => navigation.navigate("TeamCard", { recommendation: opponent, window })}
             />
-            <Separator />
-          </View>
-        ))}
+          ))}
+        </Panel>
         <Pager page={page} pages={pages} onChange={setPage} />
       </View>
     );
   })();
 
+  const kickOff = formatClock(window.startAt);
+  const day = formatDay(window.startAt, now);
+  const detail = `Ends ${formatClock(window.endAt)} · ${FORMAT_LABEL[window.format]}`;
+
   return (
     <ScrollView
       className="bg-transparent flex-1"
-      contentContainerClassName="gap-5 px-4 pb-10 pt-4"
-      refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
-      }
+      contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 18 }}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />}
     >
-      <View className="gap-3">
-        <Text className="font-sans-semibold text-foreground text-lg tabular-nums">
-          {[formatWhenRange(window.startAt, window.endAt, now), FORMAT_LABEL[window.format]].join(" · ")}
-        </Text>
+      <View style={[raisedSurface, { padding: 18, gap: 14 }]}>
+        <View accessible accessibilityLabel={[`Your window: ${day}, ${kickOff}`, detail, isOpen ? `${total} ${total === 1 ? "opponent" : "opponents"}` : "Ended"].join(", ")} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Eyebrow>Your window</Eyebrow>
+            <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 48, lineHeight: 50, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
+              {kickOff}
+            </Text>
+            <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textPrimary }}>{day}</Text>
+            <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary }}>{detail}</Text>
+          </View>
+          {isOpen && opponentsQuery.isSuccess ? (
+            <View style={{ alignItems: "center", minWidth: 76, paddingLeft: 12, borderLeftWidth: 1, borderLeftColor: colors.borderSubtle }}>
+              <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 40, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
+                {total}
+              </Text>
+              <Eyebrow>{total === 1 ? "Opponent" : "Opponents"}</Eyebrow>
+            </View>
+          ) : null}
+        </View>
         {isCaptain && isOpen ? (
-          <View className="flex-row gap-3">
+          <View style={{ flexDirection: "row", gap: 10 }}>
             <Button
               variant="outline"
-              className="h-auto min-h-11 flex-1"
+              label="Edit window"
+              icon={PencilLine}
+              style={{ flex: 1 }}
               onPress={() =>
                 navigation.navigate("LookingForMatchEditor", {
                   teamId: window.teamId,
@@ -138,19 +165,11 @@ navigation.navigate("TeamCard", { recommendation: opponent, window })
                   existingAvailability: window,
                 })
               }
-            >
-              <Text>Edit window</Text>
-            </Button>
-            <Button variant="outline" className="h-auto min-h-11 flex-1" onPress={() => setConfirmClose(true)}>
-              <Text>Close window</Text>
-            </Button>
+            />
+            <Button variant="outline" label="Close window" icon={X} busy={close.isPending} style={{ flex: 1 }} onPress={() => setConfirmClose(true)} />
           </View>
         ) : null}
-        {close.isError ? (
-          <Text accessibilityLiveRegion="polite" className="text-destructive text-sm">
-            Couldn't close the window. Try again.
-          </Text>
-        ) : null}
+        <ApiProblem title="Couldn't close the window" message={close.isError ? "Try again." : undefined} />
       </View>
       {list}
       <ConfirmDialog

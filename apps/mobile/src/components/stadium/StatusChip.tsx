@@ -19,12 +19,16 @@ export function StatusChip({
   word,
   icon,
   tone = "neutral",
+  size = "small",
 }: {
   word: string;
   icon: React.ComponentProps<typeof Icon>["as"];
   tone?: ChipTone;
+  /** "large" is the hero's chip, such as the Challenge page's status. */
+  size?: "small" | "large";
 }) {
   const { fg, bg } = TONES[tone];
+  const large = size === "large";
   return (
     <View
       accessible
@@ -32,16 +36,17 @@ export function StatusChip({
       style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 5,
+        gap: large ? 7 : 5,
         alignSelf: "flex-start",
-        minHeight: 24,
-        paddingHorizontal: 9,
-        borderRadius: 12,
+        minHeight: large ? 34 : 24,
+        paddingHorizontal: large ? 14 : 9,
+        paddingVertical: large ? 6 : 0,
+        borderRadius: large ? 17 : 12,
         backgroundColor: bg,
       }}
     >
-      <Icon as={icon} aria-hidden color={fg} size={13} />
-      <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 12, color: fg }}>{word}</Text>
+      <Icon as={icon} aria-hidden color={fg} size={large ? 17 : 13} />
+      <Text style={{ fontFamily: FONT.sansSemibold, fontSize: large ? 15 : 12, color: fg, flexShrink: 1 }}>{word}</Text>
     </View>
   );
 }

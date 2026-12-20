@@ -52,6 +52,18 @@ Issue: #221. Pull request: [#225](https://github.com/titaosahraoui/Project_Foot/
 
 Issue: #216. Pull request: [#226](https://github.com/titaosahraoui/Project_Foot/pull/226).
 
+## What 16.5 built
+
+- **Play, the Matchday hub,** as decided in #205: the Team's crest, "Play" and the Team's name with "Captain" in the top bar; the open window as a scoreboard, with the opponents counting up and the one lime **Find an opponent** (Captains only); opponents as a strip of crest tiles with the fit score; Challenges behind a Received/Sent switch, in order; the next three matches; and Availability.
+- **The other Play screens** restyled to match: Availability, the window editor, Opponents and Challenges.
+- **The Challenge page, Versus:** the status as a large chip, both crests face to face with their tags and Elo, the kick-off between them and the Elo gap in words; the answer deadline draining, amber in its last fifth; the Facts; and the Booking once accepted, with its own countdown. Accept, Book a Pitch or Book again is docked as the lime button, with Decline and Cancel challenge as outline buttons. Accept gives the success haptic and a "Challenge accepted" card that says who books.
+- **New parts in `components/matchmaking/`:** `KindChip` (a status kind as a chip), `Segmented` (a switch with counts, never lime) and `Dock` (buttons docked above the tab bar). They move to `components/stadium/` when a second slice uses them; 16.6's Match page is the likely first. `StatusChip` gained a large size for heroes.
+- **One clock:** `useNow` in `src/lib/use-now.ts` ticks every half minute for Home, Play, Challenges and the Challenge page, so countdowns drain while a screen is open.
+- **Players stay out of Opponents:** a Player's window board and Availability rows don't open them, and Home no longer asks for a Player's opponents.
+- **Rules in `src/lib/`, with tests:** `challenge-board.ts` (the challenge order, the docked action for each state, the Versus tags and gap) and `deadlineCountdown` in `countdown.ts` (the time left in words and the amber point).
+
+Issue: #217.
+
 ## The shared iPhone checklist
 
 Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm --filter @footconnect/api prisma:seed --confirm` against the test database), with Expo Go's tools button hidden. The agent runs an Expo web preview first; it only narrows problems. The owner ticks each item and drags one screenshot per changed screen and state into the PR (not into `docs/design/`). A failure is fixed in the same PR and only the failed items are re-checked; a failure from the kit or Expo Go gets its own issue and doesn't block the merge.
