@@ -4,10 +4,9 @@ import { colors, stadium } from "@footconnect/ui";
 import { Minus, Plus } from "lucide-react-native";
 import * as React from "react";
 import { Text, TextInput, View } from "react-native";
-import { parseScoreText } from "../../lib/match-forms";
+import { MAX_SCORE, parseScoreText } from "../../lib/match-forms";
 import { FONT } from "../../theme/font-names";
 
-const MAX = 99;
 
 function Step({ icon, label, disabled, onPress }: { icon: typeof Minus; label: string; disabled: boolean; onPress: () => void }) {
   return (
@@ -47,8 +46,9 @@ function ScoreField({
   value: number;
   onChange: (value: number) => void;
 }) {
+  const labelId = `score-${team.id}`;
   const set = (next: number) => {
-    const clamped = Math.min(MAX, Math.max(0, next));
+    const clamped = Math.min(MAX_SCORE, Math.max(0, next));
     if (clamped === value) return;
     haptics.tick();
     onChange(clamped);
@@ -56,10 +56,10 @@ function ScoreField({
   return (
     <View style={{ flex: 1, alignItems: "center", gap: 10 }}>
       <Crest teamId={team.id} name={team.name} size={52} />
-      <Text numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 19, color: colors.textPrimary, textAlign: "center" }}>
+      <Text nativeID={labelId} numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 19, color: colors.textPrimary, textAlign: "center" }}>
         {team.name}
       </Text>
-      <SpringIn trigger={String(value)}>
+      <SpringIn trigger={String(value)} style={{ alignSelf: "center" }}>
         <TextInput
           value={String(value)}
           onChangeText={(text) => set(parseScoreText(text))}
@@ -68,10 +68,10 @@ function ScoreField({
           selectTextOnFocus
           maxLength={2}
           accessibilityLabel={`${team.name} score`}
-          aria-label={`${team.name} score`}
+          aria-labelledby={labelId}
           allowFontScaling={false}
           style={{
-            minWidth: 96,
+            width: 104,
             paddingVertical: 4,
             borderRadius: 18,
             borderWidth: 1,
@@ -87,7 +87,7 @@ function ScoreField({
       </SpringIn>
       <View style={{ flexDirection: "row", gap: 14 }}>
         <Step icon={Minus} label={`One goal fewer for ${team.name}`} disabled={value <= 0} onPress={() => set(value - 1)} />
-        <Step icon={Plus} label={`One goal more for ${team.name}`} disabled={value >= MAX} onPress={() => set(value + 1)} />
+        <Step icon={Plus} label={`One goal more for ${team.name}`} disabled={value >= MAX_SCORE} onPress={() => set(value + 1)} />
       </View>
     </View>
   );

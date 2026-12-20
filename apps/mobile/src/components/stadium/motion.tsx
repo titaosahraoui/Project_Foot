@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import {
   countUpFrom,
+  countUpStart,
   countUpValue,
   entranceDelayMs,
   pressScale,
@@ -72,7 +73,7 @@ export function useCountUp(
   { from, durationMs = 900 }: { from?: number; durationMs?: number } = {},
 ): number | null {
   const reduce = useReducedMotion();
-  const [value, setValue] = React.useState<number | null>(to);
+  const [value, setValue] = React.useState<number | null>(() => countUpStart({ to, from, reduceMotion: reduce }));
   React.useEffect(() => {
     if (to === null) {
       setValue(null);

@@ -1,6 +1,7 @@
 import type { FieldProblem, FormCheck } from "./form-problems";
 
-const MAX_SCORE = 99;
+/** The most goals a Team can be given on the score sheet. */
+export const MAX_SCORE = 99;
 const MAX_REASON = 500;
 
 /** Both Teams' goals, each a whole number from 0 to 99. */

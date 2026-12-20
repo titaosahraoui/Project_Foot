@@ -14,6 +14,7 @@ import { useIdempotencyKey } from "../lib/idempotency";
 import { checkScore } from "../lib/match-forms";
 import { scoreReadBack } from "../lib/match-scoreboard";
 import { queryKeys } from "../lib/query-keys";
+import { useNow } from "../lib/use-now";
 import { formatWhenRange } from "../lib/time-words";
 import { FONT } from "../theme/font-names";
 import type { SharedPagesParamList } from "../navigation";
@@ -36,6 +37,7 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
   const queryClient = useQueryClient();
   // A retry is the same intent and keeps its key, so the score is never sent twice.
   const { idempotencyKey } = useIdempotencyKey();
+  const now = useNow();
   const [home, setHome] = React.useState(0);
   const [away, setAway] = React.useState(0);
   const matchQuery = useMatch(matchId);
@@ -94,7 +96,7 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
       <View accessible accessibilityRole="header" accessibilityLabel={`Submit the score, ${match.homeTeam.name} versus ${match.awayTeam.name}`} style={{ gap: 2 }}>
         <Eyebrow>Submit the score</Eyebrow>
         <Text style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
-          {formatWhenRange(match.startAt, match.endAt, new Date())} · {match.pitch.name}
+          {formatWhenRange(match.startAt, match.endAt, now)} · {match.pitch.name}
         </Text>
       </View>
 

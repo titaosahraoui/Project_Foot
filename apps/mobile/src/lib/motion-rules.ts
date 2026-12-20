@@ -28,6 +28,23 @@ export function countUpFrom(to: number): number {
   return Math.max(0, to - Math.max(20, Math.round(to * 0.08)));
 }
 
+/**
+ * The first number a count-up shows: its start, so the end (and anything waiting for the count to
+ * land) never flashes first. With Reduce Motion it is the end at once.
+ */
+export function countUpStart({
+  to,
+  from,
+  reduceMotion,
+}: {
+  to: number | null;
+  from?: number;
+  reduceMotion: boolean;
+}): number | null {
+  if (to === null || reduceMotion) return to;
+  return from ?? countUpFrom(to);
+}
+
 /** The number to show `elapsedMs` into a count, easing out. With Reduce Motion it is the end at once. */
 export function countUpValue({
   from,
