@@ -90,7 +90,10 @@ export type PlayStackParamList = SharedPagesParamList & {
 };
 
 export type ProfileStackParamList = SharedPagesParamList & {
-  ProfileMain: undefined;
+  /** The Player card. `savedAt` comes back from the edit sheet and shows "Profile saved". */
+  ProfileMain: { savedAt?: number } | undefined;
+  /** Edit profile, a form sheet. `focusArea` comes from "Add your area". */
+  ProfileEdit: { focusArea?: boolean } | undefined;
 };
 
 export type TabParamList = {

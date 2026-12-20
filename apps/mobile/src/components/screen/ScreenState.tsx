@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/button";
+import { Button } from "@/components/stadium";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Text } from "@/components/ui/text";
 import * as React from "react";
@@ -52,9 +52,7 @@ function ScreenState({
       <View accessibilityLiveRegion="polite" className="items-start gap-3 py-4">
         <Text className="text-foreground text-base">{errorText}</Text>
         {onRetry ? (
-          <Button variant="outline" className="h-auto min-h-11" onPress={onRetry}>
-            <Text>Retry</Text>
-          </Button>
+          <Button variant="outline" label="Retry" onPress={onRetry} />
         ) : null}
       </View>
     );
@@ -69,9 +67,7 @@ function ScreenState({
       ) : null}
       {message ? <Text className="text-text-secondary text-base">{message}</Text> : null}
       {action ? (
-        <Button className="h-auto min-h-12 w-full" onPress={action.onPress}>
-          <Text>{action.label}</Text>
-        </Button>
+        <Button variant="lime" label={action.label} onPress={action.onPress} style={{ alignSelf: "stretch" }} />
       ) : null}
     </View>
   );

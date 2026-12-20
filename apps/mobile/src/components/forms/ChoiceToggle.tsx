@@ -1,11 +1,10 @@
+import { Segmented } from "@/components/stadium";
 import { Platform } from "react-native";
-import { Text } from "@/components/ui/text";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { Choice } from "../../lib/matchmaking-forms";
 
 /**
- * One choice from a short list, as a row of toggles. Each item is a radio, so screen readers
- * hear whether it's chosen (on web, the primitive would otherwise call it a button).
+ * One choice from a short list, as the Stadium switch with each segment a radio, so screen readers
+ * hear whether it's chosen. The chosen one is white, never lime.
  */
 function ChoiceToggle({
   nativeID,
@@ -21,29 +20,14 @@ function ChoiceToggle({
   onChange: (value: string) => void;
 }) {
   return (
-    <ToggleGroup
-      type="single"
-      variant="outline"
-      value={value}
-      onValueChange={(next) => next && onChange(next)}
-      aria-labelledby={nativeID}
+    <Segmented
+      role="radio"
+      labelledBy={nativeID}
       accessibilityLabel={Platform.OS === "ios" ? label : undefined}
-      className="w-full"
-    >
-      {choices.map((c, i) => (
-        <ToggleGroupItem
-          key={c.value}
-          value={c.value}
-          role="radio"
-          aria-label={c.label}
-          isFirst={i === 0}
-          isLast={i === choices.length - 1}
-          className="h-11 flex-1"
-        >
-          <Text>{c.label}</Text>
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
+      segments={choices}
+      value={value}
+      onChange={onChange}
+    />
   );
 }
 

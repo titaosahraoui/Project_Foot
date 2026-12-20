@@ -274,6 +274,14 @@ export const stadium = {
   lineMidfield: "#2ec4b6",
   lineAttack: "#ff5a5a",
   lineBench: "#7d8574",
+  /** A notification's icon tile, by its kind. Never lime; the icon and the kind's word carry it too. */
+  kindChallenge: "#ff7a45",
+  kindBooking: "#34b7ff",
+  kindMatch: "#2ec4b6",
+  kindOutcome: "#a78bfa",
+  kindElo: "#3ddc97",
+  kindTeam: "#ffb200",
+  kindOther: "#7d8574",
   /** A player card's face and the dashed outline of an empty position. */
   cardFace: "#1c231d",
   cardEmptyEdge: "rgba(255, 255, 255, 0.32)",

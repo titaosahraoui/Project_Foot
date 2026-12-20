@@ -8,8 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { buttonTextVariants, buttonVariants } from "@/components/ui/button";
-import { Text, TextClassContext } from "@/components/ui/text";
+import { Text } from "@/components/ui/text";
 
 /**
  * Asks before a destructive command: Close window, Decline, Cancel. The confirm button is
@@ -45,11 +44,12 @@ function ConfirmDialog({
           <AlertDialogCancel className="h-auto min-h-11">
             <Text>{cancelLabel}</Text>
           </AlertDialogCancel>
-          <AlertDialogAction className={buttonVariants({ variant: "destructive", className: "h-auto min-h-11" })} onPress={onConfirm}>
-            {/* The Action sets the default button's text class; the destructive one comes from the kit. */}
-            <TextClassContext.Provider value={buttonTextVariants({ variant: "destructive" })}>
-              <Text>{confirmLabel}</Text>
-            </TextClassContext.Provider>
+          {/* The Action's own classes are the default button's; these turn it destructive. */}
+          <AlertDialogAction
+            className="bg-destructive active:bg-destructive/90 dark:bg-destructive/60 h-auto min-h-11"
+            onPress={onConfirm}
+          >
+            <Text className="text-foreground">{confirmLabel}</Text>
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,16 +1,14 @@
 import { ScreenState } from "@/components/screen";
-import { Button } from "@/components/stadium";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
+import { Entrance, Eyebrow } from "@/components/stadium";
 import type { NotificationDto, PaginatedNotifications } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { useNavigation } from "@react-navigation/native";
 import { focusManager, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AppState, type AppStateStatus, Platform, RefreshControl, ScrollView, View } from "react-native";
-import { NotificationRow } from "../components/notifications";
+import { InboxScore, NotificationCard, type OpenProblem } from "../components/notifications";
 import { api } from "../lib/api";
-import { groupByDay, resolveNotificationDeepLink } from "../lib/notification-center";
+import { groupByDay, isGone, resolveNotificationDeepLink } from "../lib/notification-center";
 import { queryKeys } from "../lib/query-keys";
 import { formatClock, formatWhen } from "../lib/time-words";
 
@@ -29,11 +27,14 @@ function arrivedAt(iso: string, earlier: boolean, now: Date): string {
   return earlier ? formatWhen(iso, now) : formatClock(iso);
 }
 
-/** Notifications, grouped by Today, Yesterday and Earlier. One tap opens one and marks it read. */
+/**
+ * Notifications, the Inbox: the unread count as a scoreboard, then cards by Today, Yesterday and
+ * Earlier. One tap opens a card's page in the stack you're in and marks it read. No lime button.
+ */
 export function NotificationsScreen() {
   const navigation = useNavigation<any>();
   const queryClient = useQueryClient();
-  const [unavailable, setUnavailable] = React.useState<ReadonlySet<string>>(new Set());
+  const [problems, setProblems] = React.useState<ReadonlyMap<string, OpenProblem>>(new Map());
   const [openingId, setOpeningId] = React.useState<string | null>(null);
   const [refreshing, setRefreshing] = React.useState(false);
 
@@ -83,16 +84,25 @@ export function NotificationsScreen() {
     if (notification.readAt === null) markRead.mutate(notification.id);
     const link = resolveNotificationDeepLink(notification);
     if (!link) return;
+    const note = (problem: OpenProblem | null) =>
+      setProblems((old) => {
+        const next = new Map(old);
+        if (problem) next.set(notification.id, problem);
+        else next.delete(notification.id);
+        return next;
+      });
     setOpeningId(notification.id);
     try {
       if (link.requiresPreflight && !(await stillExists(notification))) {
-        setUnavailable((old) => new Set(old).add(notification.id));
+        note("gone");
         return;
       }
+      note(null);
       // The page opens in the stack of the tab you are in; every tab holds these screens.
       navigation.navigate(link.screen, link.params);
-    } catch {
-      setUnavailable((old) => new Set(old).add(notification.id));
+    } catch (error) {
+      // A 404 means its challenge, match or Booking is gone; anything else may work on a retry.
+      note(isGone(error) ? "gone" : "failed");
     } finally {
       setOpeningId(null);
     }
@@ -122,22 +132,21 @@ export function NotificationsScreen() {
         />
       );
     }
-    return groupByDay(list.data.items, now).map((group) => (
-      <View key={group.title} className="gap-1">
-        <Text accessibilityRole="header" className="font-sans-semibold text-muted-foreground text-sm">
-          {group.title}
-        </Text>
+    return groupByDay(list.data.items, now).map((group, g) => (
+      <View key={group.title} style={{ gap: 10 }}>
+        <View accessibilityRole="header">
+          <Eyebrow>{group.title}</Eyebrow>
+        </View>
         {group.items.map((n, i) => (
-          <View key={n.id}>
-            {i > 0 ? <Separator /> : null}
-            <NotificationRow
+          <Entrance key={n.id} index={g * 3 + i}>
+            <NotificationCard
               notification={n}
               time={arrivedAt(new Date(n.createdAt).toISOString(), group.title === "Earlier", now)}
-              unavailable={unavailable.has(n.id)}
+              problem={problems.get(n.id)}
               opening={openingId === n.id}
               onPress={(item) => void open(item)}
             />
-          </View>
+          </Entrance>
         ))}
       </View>
     ));
@@ -153,15 +162,13 @@ export function NotificationsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
         }
       >
-        {unreadCount > 0 ? (
-          <View className="flex-row justify-end">
-            <Button
-              variant="plain"
-              label="Mark all as read"
-              disabled={markAllRead.isPending}
-              onPress={() => markAllRead.mutate()}
-            />
-          </View>
+        {list.data && list.data.items.length > 0 ? (
+          <InboxScore
+            unread={unreadCount}
+            total={list.data.total}
+            marking={markAllRead.isPending}
+            onMarkAll={() => markAllRead.mutate()}
+          />
         ) : null}
         {body}
       </ScrollView>

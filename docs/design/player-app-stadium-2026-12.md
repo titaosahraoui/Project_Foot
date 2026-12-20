@@ -1,6 +1,6 @@
 # Player app redesign: the Stadium direction (Spec 16 brief)
 
-Status: **in progress.** Spec issue #213. Slices: 16.1 #214 (API), 16.2 #215 (this foundation), 16.3 #221 Home, 16.4 #216 Team tab, 16.5 #217 Play and Challenge, 16.6 #218 Match, 16.7 #219 Booking flow, 16.8 #220 Inbox, Player card and Podium.
+Status: **every slice built; 16.8 waits for its iPhone check.** Spec issue #213. Slices: 16.1 #214 (API), 16.2 #215 (this foundation), 16.3 #221 Home, 16.4 #216 Team tab, 16.5 #217 Play and Challenge, 16.6 #218 Match, 16.7 #219 Booking flow, 16.8 #220 Inbox, Player card and Podium.
 
 Decisions: ADR 0005 (amended for Spec 16) and [ADR 0006](../adr/0006-player-app-draws-its-own-tab-bar.md). Map: #196. Navigation: #200. Vocabulary: `GLOSSARY.md`.
 
@@ -22,7 +22,7 @@ The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadi
 
 - **Kit** (`src/components/ui/`, React Native Reusables on Uniwind): `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog`, `Skeleton`. Added with `ui:add` and `ui:fonts`, never hand-edited.
 - **Stadium** (`src/components/stadium/`): surfaces, the one button family, crest, chips, scoreboard, matchday card, countdown bar, motion and haptics. Rules in `apps/mobile/AGENTS.md`.
-- The kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` leave as slices restyle their screens; 16.8 removes them.
+- The kit's `Button`, `Card`, `Badge`, `Toggle group` and `Tabs` left as slices restyled their screens; 16.8 removed them. `components/ui/button.tsx` stays only because the kit's own `Alert dialog` imports its classes; no screen or feature component imports it.
 
 ## What 16.2 built
 
@@ -85,6 +85,17 @@ Issue: #218. Pull request: [#228](https://github.com/titaosahraoui/Project_Foot/
 - **Rules in `src/lib/booking-flow.ts`, with tests:** `bookingStepMeter` (the meter's states, words and the top bar's second line), `bookingDock` (the docked button on steps 2 and 3), `pitchDistance` (the big number from the area centre), `slotTile` (a tile's kick-off and spoken words), `stepAfterPitch` (step 2, or straight to the Slot), `bookingWayOut` (each failure's way out) and `recoveryInStack` (back to the Pitches when step 2 was skipped). The review sheet can't be swiped away while "Request sent" shows. Slots by Algiers day are tested on phones set to Los Angeles and Kiritimati.
 
 Issue: #219. Pull request: [#229](https://github.com/titaosahraoui/Project_Foot/pull/229).
+
+## What 16.8 built
+
+- **Notifications, the Inbox,** as decided in #207: "Unread 2 of 3" as a scoreboard with an outline Mark all as read (or "You're all caught up"), then cards by Algiers day, each with an icon tile in its kind's colour (new `stadium.kind*` tokens, never lime). An unread card is raised with a white dot and NEW. Opening one marks it read and opens its page in the stack you're in; a 404 says "This is no longer available.", any other failure "Couldn't open this. Try again."
+- **Profile, the Player card:** the portrait card with the position band, skill pips, area, bio and Teams, Captain of and Best Elo counting up; **Edit profile** opens `ProfileEditScreen`, a full-height form sheet in Profile's stack, with Position and Skill level as tiles (`ChoiceTiles`, no Select in the sheet) and a character count; Save gives the success haptic and a "Profile saved" chip. With no area, the callout takes the lime "Add your area" and opens the sheet on the area. Your Teams as crest rows, then Sign out.
+- **The Leaderboard, Podium and table:** your standing with Rank, Elo counting up and the gaps; the top three on plinths; the table with matches played, W-D-L and Elo big; your row in your crest's colour with a white YOU tag, pinned above the tab bar when off screen, with 16.1's Rank below the rows loaded and words while Unranked.
+- **New parts:** `components/notifications/` (`InboxScore`, `NotificationCard`), `components/profile/` (`PlayerCard`, `ChoiceTiles`, `AreaCallout`, `TeamCrestRow`) and `components/leaderboard/` (`YourStanding`, `Podium`, `LeaderboardRow`, `YouTag`). `NotificationRow` and `ProfileChoiceField` are gone.
+- **The kit parts removed:** `card.tsx`, `badge.tsx`, `toggle-group.tsx`, `toggle.tsx` and `tabs.tsx`, with their `@rn-primitives` packages. `ChoiceToggle`, `PasswordField`, `ScreenState`, `Pager`, `ConfirmDialog`, `LineupPlayerList` and `MatchLineupEditor` moved off the kit's `Button`.
+- **Rules in `src/lib/`, with tests:** `notification-center.ts` (each kind's colour and word with a fallback, `inboxScore`, `isGone`, and day groups by Algiers day on phones in other time zones), `leaderboard-view.ts` (`standingLines`, `pinnedRow`, `podium`) and `profile-card.ts` (`profileNumbers`, `positionBand`, `skillPips`, `bioCount`).
+
+Issue: #220. Pull request: [#230](https://github.com/titaosahraoui/Project_Foot/pull/230).
 
 ## The shared iPhone checklist
 

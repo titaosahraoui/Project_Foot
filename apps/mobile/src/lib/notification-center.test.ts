@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { NotificationDto } from "@footconnect/shared";
 import { SHARED_PAGES } from "./shared-pages";
 import {
   getNotificationMeta,
   groupByDay,
+  inboxScore,
+  isGone,
   resolveNotificationDeepLink,
 } from "./notification-center";
 
@@ -18,6 +20,38 @@ describe("Notification Center Utilities (M13-T05)", () => {
       expect(getNotificationMeta("ELO_APPLIED").icon).toBe("trending-up");
       expect(getNotificationMeta("TEAM_INVITATION").icon).toBe("users");
       expect(getNotificationMeta("SOMETHING_NEW").icon).toBe("bell");
+    });
+
+    it("gives each kind its own colour and word, and an unknown kind the plain one", () => {
+      expect(getNotificationMeta("CHALLENGE_ACCEPTED")).toMatchObject({ kind: "challenge", word: "Challenge" });
+      expect(getNotificationMeta("BOOKING_DECLINED")).toMatchObject({ kind: "booking", word: "Booking" });
+      expect(getNotificationMeta("RESULT_DISPUTED")).toMatchObject({ kind: "match", word: "Match" });
+      expect(getNotificationMeta("OUTCOME_REPORTED")).toMatchObject({ kind: "outcome", word: "Booking outcome" });
+      expect(getNotificationMeta("ELO_APPLIED")).toMatchObject({ kind: "elo", word: "Elo" });
+      expect(getNotificationMeta("TEAM_INVITATION")).toMatchObject({ kind: "team", word: "Team" });
+      expect(getNotificationMeta("SYSTEM_ALERT")).toMatchObject({ kind: "other", icon: "bell", word: "Notification" });
+    });
+  });
+
+  describe("inboxScore", () => {
+    it("counts the unread out of all your notifications", () => {
+      expect(inboxScore(2, 3)).toEqual({ unread: 2, total: 3, caughtUp: false, label: "Unread, 2 of 3" });
+    });
+
+    it("says you're all caught up with nothing unread", () => {
+      expect(inboxScore(0, 3)).toMatchObject({ caughtUp: true, label: "Unread, 0 of 3. You're all caught up" });
+    });
+  });
+
+  describe("isGone", () => {
+    it("is gone when its page answers 404", () => {
+      expect(isGone({ status: 404 })).toBe(true);
+    });
+
+    it("is not gone after a network or server failure", () => {
+      expect(isGone({ status: 500 })).toBe(false);
+      expect(isGone(new TypeError("Network request failed"))).toBe(false);
+      expect(isGone(null)).toBe(false);
     });
   });
 
@@ -35,6 +69,26 @@ describe("Notification Center Utilities (M13-T05)", () => {
         ["Yesterday", 1],
         ["Earlier", 1],
       ]);
+    });
+
+    describe.each(["America/Los_Angeles", "Pacific/Kiritimati"])("on a phone set to %s", (zone) => {
+      let saved: string | undefined;
+      beforeEach(() => {
+        saved = process.env.TZ;
+        process.env.TZ = zone;
+      });
+      afterEach(() => {
+        process.env.TZ = saved;
+      });
+
+      it("still groups by the Algiers day", () => {
+        const now = new Date("2026-12-11T23:30:00Z"); // Sat 00:30 in Algiers
+        const groups = groupByDay([n("2026-12-11T23:10:00Z"), n("2026-12-11T20:00:00Z")], now);
+        expect(groups.map((g) => [g.title, g.items.length])).toEqual([
+          ["Today", 1],
+          ["Yesterday", 1],
+        ]);
+      });
     });
 
     it("leaves out empty groups", () => {

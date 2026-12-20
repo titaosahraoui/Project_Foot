@@ -1,78 +1,24 @@
 import { ScreenState } from "@/components/screen";
-import { Icon } from "@/components/ui/icon";
-import { Separator } from "@/components/ui/separator";
-import { Text } from "@/components/ui/text";
-import { cn } from "@/lib/utils";
-import type { LeaderboardEntry, TeamCompetitiveSummary } from "@footconnect/shared";
-import { colors } from "@footconnect/ui";
+import { Eyebrow } from "@/components/stadium";
+import { colors, stadium } from "@footconnect/ui";
 import { useNavigation } from "@react-navigation/native";
 import { useQuery } from "@tanstack/react-query";
-import { Medal } from "lucide-react-native";
 import * as React from "react";
-import { FlatList, Pressable, RefreshControl, View, type ListViewToken } from "react-native";
+import { FlatList, RefreshControl, View, type ListViewToken } from "react-native";
+import { LeaderboardRow, Podium, YourStanding } from "../components/leaderboard";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { leaderboardView } from "../lib/leaderboard-view";
+import { leaderboardView, pinnedRow, standingLines } from "../lib/leaderboard-view";
 import { queryKeys } from "../lib/query-keys";
-import { teamsCaptainedBy } from "../lib/team-summary";
-import { recordWords } from "../lib/team-words";
+import { activeTeam as pickActiveTeam } from "../lib/team-summary";
 
 const AREA = "algiers";
 const PAGE_SIZE = 100;
 
-type Row = LeaderboardEntry & { isViewer: boolean };
-
-/** One Team's line: rank, name (wrapping), Elo and record. The viewer's Team has a lime ring. */
-function LeaderboardRow({
-  rank,
-  name,
-  detail,
-  detailLabel,
-  isViewer,
-  onPress,
-}: {
-  rank: number | null;
-  name: string;
-  /** The Elo and record on screen, or "Unranked · No verified match yet". */
-  detail: string;
-  detailLabel: string;
-  isViewer: boolean;
-  onPress?: () => void;
-}) {
-  const label = [isViewer ? "Your Team" : undefined, rank === null ? undefined : `No. ${rank}`, name, detailLabel]
-    .filter((part): part is string => Boolean(part))
-    .join(", ");
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={!onPress}
-      accessibilityRole={onPress ? "button" : undefined}
-      accessibilityLabel={label}
-      className={cn(
-        "min-h-14 flex-row items-center gap-3 rounded-lg px-3 py-3",
-        isViewer && "border-primary border-2",
-        onPress && "active:opacity-70",
-      )}
-    >
-      <Text className="font-sans-semibold text-muted-foreground w-9 text-base tabular-nums">
-        {rank === null ? "" : rank}
-      </Text>
-      <View className="flex-1 gap-1">
-        <Text className="font-sans-medium text-foreground text-base">{name}</Text>
-        <Text className="text-muted-foreground text-sm tabular-nums">{detail}</Text>
-      </View>
-    </Pressable>
-  );
-}
-
-function entryDetail(e: { rating: number; wins: number; draws: number; losses: number }) {
-  const record = recordWords(e);
-  return { detail: `${e.rating} Elo · ${record.text}`, detailLabel: `${e.rating} Elo, ${record.label}` };
-}
-
 /**
- * The Algiers leaderboard: one list of ranked Teams. The viewer's Team is marked, and pinned
- * at the bottom when it's off screen; an Unranked Team is explained.
+ * The Algiers Leaderboard, Podium and table: your standing with the gaps to the Teams around you,
+ * the top three on plinths, then every ranked Team. Your row is marked in your crest's colour,
+ * never lime, and pinned above the tab bar while it's off screen.
  */
 export function LeaderboardScreen() {
   const navigation = useNavigation<any>();
@@ -87,9 +33,14 @@ export function LeaderboardScreen() {
     queryFn: () => api.getLeaderboard({ area: AREA, page: 1, pageSize: PAGE_SIZE }),
   });
 
-  const teams = teamsQuery.data ?? [];
   // The active Team is Home's: the first one the viewer captains, otherwise the first Team.
-  const activeTeam = teamsCaptainedBy(teams, user?.id)[0] ?? teams[0];
+  const activeTeam = pickActiveTeam(teamsQuery.data ?? [], user?.id);
+  const rating = useQuery({
+    queryKey: queryKeys.teamRating(activeTeam?.id ?? ""),
+    queryFn: () => api.getTeamRating(activeTeam!.id),
+    enabled: Boolean(activeTeam),
+  });
+
   const view = leaderboardView(
     board.data?.items ?? [],
     new Set(activeTeam ? [activeTeam.id] : []),
@@ -106,7 +57,7 @@ export function LeaderboardScreen() {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([board.refetch(), teamsQuery.refetch()]);
+      await Promise.all([board.refetch(), teamsQuery.refetch(), activeTeam ? rating.refetch() : undefined]);
     } finally {
       setRefreshing(false);
     }
@@ -116,59 +67,60 @@ export function LeaderboardScreen() {
 
   if (board.isPending) {
     return (
-      <View className="bg-transparent flex-1 px-4 py-4">
+      <View className="flex-1 px-4 py-4">
         <ScreenState state="loading" />
       </View>
     );
   }
   if (board.isError) {
     return (
-      <View className="bg-transparent flex-1 px-4 py-4">
+      <View className="flex-1 px-4 py-4">
         <ScreenState state="error" onRetry={() => void board.refetch()} />
       </View>
     );
   }
 
-  const pinned = (() => {
-    if (view.viewerIndex !== null) {
-      if (viewerVisible) return null;
-      const row = view.rows[view.viewerIndex]!;
-      return <LeaderboardRow rank={row.rank} name={row.team.name} isViewer {...entryDetail(row)} onPress={() => openTeam(row.team.id)} />;
-    }
-    if (!activeTeam) return null;
-    if (view.viewerUnranked) {
-      return (
-        <LeaderboardRow
-          rank={null}
-          name={activeTeam.name}
-          isViewer
-          detail="Unranked · No verified match yet"
-          detailLabel="Unranked, no verified match yet"
-          onPress={() => openTeam(activeTeam.id)}
-        />
-      );
-    }
-    // Ranked, but below the rows loaded: its own numbers, with no rank.
-    const c: TeamCompetitiveSummary = activeTeam.competitive;
-    return <LeaderboardRow rank={null} name={activeTeam.name} isViewer {...entryDetail(c)} onPress={() => openTeam(activeTeam.id)} />;
-  })();
+  const viewerRow = view.viewerIndex === null ? null : view.rows[view.viewerIndex]!;
+  const viewerElo = activeTeam
+    ? Math.round(viewerRow?.rating ?? rating.data?.rating ?? activeTeam.competitive.rating)
+    : 0;
+  const pin = pinnedRow({
+    rows: view.rows,
+    viewerIndex: view.viewerIndex,
+    viewerVisible,
+    hasTeam: Boolean(activeTeam),
+    unranked: view.viewerUnranked,
+    rank: rating.data?.rank,
+  });
 
   return (
-    <View className="bg-transparent flex-1">
+    <View style={{ flex: 1 }}>
       <FlatList
         data={view.rows}
         keyExtractor={(row) => row.team.id}
-        contentContainerClassName="px-4 pb-6 pt-4"
-        ItemSeparatorComponent={() => <Separator />}
+        contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 24, gap: 4 }}
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={{ itemVisiblePercentThreshold: 60 }}
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />
         }
         ListHeaderComponent={
-          <View className="flex-row items-center gap-2 pb-3">
-            <Icon as={Medal} aria-hidden className="text-muted-foreground size-5" />
-            <Text className="text-text-secondary text-base">Algiers</Text>
+          <View style={{ gap: 22, paddingBottom: 10 }}>
+            {activeTeam ? (
+              <YourStanding
+                team={activeTeam}
+                rank={view.viewerUnranked ? null : (rating.data?.rank ?? viewerRow?.rank)}
+                rankedTeamsCount={rating.data?.rankedTeamsCount ?? board.data.total}
+                elo={viewerElo}
+                lines={standingLines(view.rows, view.viewerIndex, view.viewerUnranked)}
+              />
+            ) : null}
+            <Podium rows={view.rows} onOpen={openTeam} />
+            {view.rows.length > 0 ? (
+              <View accessibilityRole="header">
+                <Eyebrow>Algiers · Elo</Eyebrow>
+              </View>
+            ) : null}
           </View>
         }
         ListEmptyComponent={
@@ -181,14 +133,41 @@ export function LeaderboardScreen() {
         renderItem={({ item }) => (
           <LeaderboardRow
             rank={item.rank}
-            name={item.team.name}
+            team={item.team}
+            rating={item.rating}
+            matchesPlayed={item.matchesPlayed}
+            wins={item.wins}
+            draws={item.draws}
+            losses={item.losses}
             isViewer={item.isViewer}
-            {...entryDetail(item)}
             onPress={() => openTeam(item.team.id)}
           />
         )}
       />
-      {pinned ? <View className="border-border bg-background border-t px-4 py-2">{pinned}</View> : null}
+      {pin && activeTeam ? (
+        <View
+          style={{
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            borderTopWidth: 1,
+            borderTopColor: colors.borderSubtle,
+            backgroundColor: stadium.barSurface,
+          }}
+        >
+          <LeaderboardRow
+            rank={pin.rank}
+            team={activeTeam}
+            rating={viewerElo}
+            matchesPlayed={activeTeam.competitive.matchesPlayed}
+            wins={activeTeam.competitive.wins}
+            draws={activeTeam.competitive.draws}
+            losses={activeTeam.competitive.losses}
+            isViewer
+            note={pin.note}
+            onPress={() => openTeam(activeTeam.id)}
+          />
+        </View>
+      ) : null}
     </View>
   );
 }
