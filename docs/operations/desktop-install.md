@@ -4,6 +4,8 @@ For the install team. The Dashboard is the Windows app a Pitch Owner uses to con
 
 > **Draft wording.** The screen names below come from Windows 11 and the unsigned installer. Walk through one real install of the current release and correct any wording that differs before relying on this guide (#136).
 
+> **The repository is private.** The download page in step 2 opens only for people with access to it, so the maintainer must hand the installer to anyone else. In-app updates (step 6) can't download from a private repository either: they need a public download location before the first installer ships.
+
 ## Before you start
 
 - A Windows 11 PC with internet.

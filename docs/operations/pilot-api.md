@@ -16,6 +16,7 @@ Everything on Render is described by `render.yaml` at the repository root and bu
 ## What the free plans mean
 
 - **Sleep.** Render stops a free web service after 15 minutes without traffic and takes about a minute to wake it. The keep-alive ping prevents that; one service running all month uses 744 of the 750 free hours. GitHub can delay scheduled runs, and it disables them after 60 days without a commit, so if a venue reports a slow first sign-in, check the workflow first.
+- **Actions minutes.** The repository is private, so every keep-alive run uses the GitHub plan's monthly Actions minutes, rounded up to a whole minute. If CI stops for lack of minutes, look here first.
 - **Restarts.** Render may restart a free service at any time, and the Key Value keeps nothing across restarts. This is safe: PostgreSQL owns every lifecycle state, and the worker rebuilds its jobs from it on start (`reconcileLifecycleDeadlines`).
 - **Size.** 0.1 CPU and 512 MB. A sign-in (password hashing) takes about a second.
 - **Supabase** pauses a free project after 7 days without activity. The keep-alive's `/health` query counts as activity.

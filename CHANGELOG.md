@@ -1,0 +1,42 @@
+# Changelog
+
+What changed in each platform release. Versions follow [semantic versioning](https://semver.org). The dashboard's installer has its own version: see [Releases](CONTRIBUTING.md#releases).
+
+## Unreleased
+
+Nothing yet.
+
+## 1.0.0 (2026-12-22)
+
+The first release: the whole competitive loop, ready for a pilot in Algiers.
+
+### Players (mobile app)
+
+- Create a Team, invite Players, transfer the Captaincy and set a Lineup for each Format.
+- Publish availability and get opponents ranked by Elo and distance, with the reasons for each.
+- Send, accept and decline challenges, each with a deadline.
+- Book a Pitch in three steps: Pitch, Game Option and Slot. Book again after a decline.
+- Submit the score, dispute it, and see the Elo change once it's verified.
+- Follow the Algiers Leaderboard, a Player card and an in-app Inbox.
+
+### Pitch Owners and Admins (Windows dashboard)
+
+- Run the day from Today, Requests, Schedule and Pitches.
+- Set fixed-price Game Options, Operating Hours, Closures, Buffer and Lead Time.
+- Confirm or decline Booking requests, record payment at the venue, and report outcomes and scores.
+- As an Admin, create Pitch Owner accounts and resolve disputed outcomes and results.
+
+### Platform
+
+- Three-party score verification, zero-sum Team Elo and a reliability record for each Team.
+- The database itself prevents overlapping Bookings, and repeating a command is safe.
+- A worker handles deadlines, expiries, reminders and notifications.
+- A marketing site in French and English.
+- An onboarding guide, contribution rules and a security policy.
+
+### Known limits
+
+- The Player app isn't in the app stores. It runs through Expo, and hasn't been checked on Android.
+- The Inbox, Player card and Leaderboard redesign (#220) still needs its check on a real iPhone.
+- The dashboard's installer isn't code-signed, so Windows shows a warning, and no installer has been released yet.
+- Dashboard updates download from this repository's releases. The repository is now private, so they need a new home before the first installer ships.
