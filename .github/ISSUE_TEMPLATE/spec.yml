@@ -1,0 +1,34 @@
+name: Spec
+description: Propose new behaviour. It is agreed here before any code.
+labels: [enhancement, needs-triage]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Who has what problem?
+      description: Name the Role, and what they can't do today.
+    validations:
+      required: true
+  - type: textarea
+    id: behaviour
+    attributes:
+      label: What should happen?
+      description: Describe the behaviour in GLOSSARY.md terms, including what happens when things go wrong.
+    validations:
+      required: true
+  - type: textarea
+    id: out-of-scope
+    attributes:
+      label: What is out of scope?
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Rules and decisions it touches
+      description: Sections of docs/design.md, or ADRs, that this changes or contradicts.
+  - type: textarea
+    id: done
+    attributes:
+      label: How will we know it's done?
+      placeholder: "- [ ] …"
+    validations:
+      required: true

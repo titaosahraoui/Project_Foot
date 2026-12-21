@@ -1,67 +1,150 @@
-# FootConnect
+<p align="center">
+  <img src="docs/assets/banner.jpg" alt="FootConnect: find a fair opponent, book the Pitch, keep the score honest." width="100%">
+</p>
 
-Competitive amateur football infrastructure, piloting in Algiers. Teams publish when they can play, get explainable opponent recommendations, agree on a match through Captain-controlled challenges, book a fixed-price Pitch slot, verify the result with both Captains and the Pitch Owner, and build Elo and booking reliability.
+<p align="center">
+  <a href="https://github.com/titaosahraoui/Project_Foot/actions/workflows/ci.yml"><img src="https://github.com/titaosahraoui/Project_Foot/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status on main"></a>
+</p>
 
-> Create a Team → publish availability → find an opponent → agree to play → book a Pitch → play → verify the result → update Elo and reliability → play again.
+<p align="center">
+  <a href="docs/onboarding.md"><b>New here? Start with onboarding</b></a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/design.md">Product rules</a> ·
+  <a href="GLOSSARY.md">Glossary</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-- **Players** use the mobile app (Expo).
-- **Pitch Owners** and **Admins** use the dashboard: the Windows desktop app (Tauri, [ADR 0004](docs/adr/0004-owner-dashboard-is-a-tauri-desktop-app.md)). Admins create Pitch Owner accounts; there's no public owner sign-up.
-- Payment happens at the venue. The social feed and online payments are out of scope.
+FootConnect is the infrastructure for competitive amateur football, piloting in Algiers. A Team says when it can play, gets matched with a fair opponent, books a Pitch at a fixed price, and plays. Both Captains and the Pitch Owner then submit the score, and only a verified result changes a Team's Elo.
 
-## Documentation
+> **Private repository.** The code, screenshots and documents here are confidential. Don't share them outside the team.
 
-- [Product design](docs/design.md): rules, lifecycles, formulas and experiences
-- [Architecture](docs/architecture.md): system shape, modules, runtime and current status
-- [Glossary](GLOSSARY.md) and [ADRs](docs/adr/): vocabulary and decisions
-- [Observability](docs/operations/observability.md) and [QA checklists](docs/qa/)
-- [Desktop install guide](docs/operations/desktop-install.md): installing the Dashboard on a venue PC
-- Current work: the spec issues on GitHub (#10–#14, #92). Read `CLAUDE.md` before contributing; it is the agent and contributor guide
+## The product
 
-## Stack
+### Players use the mobile app
 
-- **Monorepo:** Turborepo + pnpm
-- **API (`apps/api`):** Express + TypeScript modular monolith, Prisma, PostgreSQL (Supabase), Redis (Upstash), BullMQ worker
-- **Desktop dashboard (`apps/desktop`):** Tauri 2 + Vite 8 + React 19, TanStack Router and Query, shadcn/ui on Base UI, Tailwind 4. Windows only; the refresh token lives in Windows Credential Manager
-- **Player app (`apps/mobile`):** Expo 58 / React Native 0.88
-- **Marketing site (`apps/landing`):** Vite 8 + React 19, static, no API calls
-- **Packages:** `shared` (Zod contracts), `api-client`, `ui` (tokens), `config`
+![Five Player app screens: Home, a challenge, booking a Pitch, a verified match and the Leaderboard](docs/assets/player-app.jpg)
 
-## Prerequisites
+### Pitch Owners and Admins use the Windows dashboard
 
-- Node.js 22+
-- pnpm 11+
-- A Supabase PostgreSQL database and an Upstash Redis instance for development (Docker is only needed for the integration tests)
-- For the desktop app: Rust and the MSVC build tools (Windows)
+![The dashboard's Today page: today's Bookings, the next kick-off, payments at the venue and a board of the owner's Pitches](docs/assets/dashboard-today.png)
 
-## Getting started
+Screenshots show the seeded development world, not real people or venues.
+
+## The loop
+
+```mermaid
+flowchart LR
+  A([Create a Team]) --> B[Say when<br/>you can play]
+  B --> C[Find an<br/>opponent]
+  C --> D[Agree<br/>to play]
+  D --> E[Book<br/>a Pitch]
+  E --> F[Play]
+  F --> G[Verify<br/>the score]
+  G --> H[Elo<br/>updates]
+  H --> B
+```
+
+| Who             | Uses                | Does                                                                        |
+| --------------- | ------------------- | --------------------------------------------------------------------------- |
+| **Player**      | Mobile app          | Joins Teams and appears in Lineups                                          |
+| **Captain**     | Mobile app          | Leads a Team: availability, challenges, Bookings and scores                 |
+| **Pitch Owner** | Dashboard (Windows) | Sets Game Options, answers Booking requests, reports outcomes and the score |
+| **Admin**       | Dashboard (Windows) | Creates Pitch Owner accounts and resolves disputes                          |
+
+Captain is a position on a Team, not a Role: a Captain signs in as a Player. Payment happens at the venue. Online payments, chat and a social feed are out of scope.
+
+## How it is built
+
+```mermaid
+flowchart TB
+  mobile["Player app<br/>apps/mobile · Expo"]
+  desktop["Dashboard<br/>apps/desktop · Tauri"]
+  landing["Marketing site<br/>apps/landing · static"]
+  client["packages/api-client<br/>typed REST client"]
+  api["API<br/>apps/api · Express"]
+  worker["Lifecycle worker<br/>apps/api · BullMQ"]
+  pg[("PostgreSQL<br/>source of truth")]
+  redis[("Redis<br/>queues and rate limits")]
+
+  mobile --> client
+  desktop --> client
+  client --> api
+  api --> pg
+  api --> redis
+  redis --> worker
+  worker --> pg
+```
+
+The marketing site stands alone: it never calls the API ([ADR 0003](docs/adr/0003-marketing-site-is-static-and-isolated.md)).
+
+| Path                  | What it holds                                               | Guide                                                  |
+| --------------------- | ----------------------------------------------------------- | ------------------------------------------------------ |
+| `apps/api`            | Express API, lifecycle worker, Prisma schema and migrations | [Architecture](docs/architecture.md)                   |
+| `apps/mobile`         | Player app: Expo 58, React Native 0.88                      | [Mobile guide](apps/mobile/AGENTS.md)                  |
+| `apps/desktop`        | Dashboard: Tauri 2, Vite 8, React 19, Windows only          | [Desktop guide](apps/desktop/AGENTS.md)                |
+| `apps/landing`        | Marketing site: Vite 8, React 19                            | [Landing guide](apps/landing/AGENTS.md)                |
+| `packages/shared`     | Zod contracts and types, used by the API and both clients   | [Contracts](CLAUDE.md#shared-contracts-packagesshared) |
+| `packages/api-client` | Typed REST client                                           |                                                        |
+| `packages/ui`         | Design tokens and brand files                               | [Brand](packages/ui/brand/README.md)                   |
+| `packages/config`     | TypeScript, ESLint and Prettier presets                     |                                                        |
+
+## Quick start
+
+You need Node.js 22+, pnpm 11+ and Docker. This runs everything against a throwaway database on your own machine:
 
 ```bash
 pnpm install
-cp .env.example .env                              # fill in Supabase + Upstash credentials
-pnpm --filter @footconnect/api prisma:migrate     # apply migrations
-pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database, then rebuilds the dev world
-pnpm dev                                          # all apps except the desktop shell
-pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
-pnpm --filter @footconnect/desktop tauri dev      # desktop app (needs Rust + MSVC, see apps/desktop/AGENTS.md)
+cp .env.example .env
+docker compose -f apps/api/docker-compose.test.yml up -d --wait
 ```
 
-The seed command empties every table and the lifecycle queue before rebuilding, so only run it against a development database. Without `--confirm` it only prints the target database and what it would delete. All seeded accounts use the password `password123`, for example `admin@footconnect.local`, `owner@footconnect.local` and `captain.a@footconnect.local`. The full list is in [`docs/seed-accounts.md`](docs/seed-accounts.md).
-
-API health: `GET http://localhost:4000/health`
-
-The desktop app reads `VITE_API_URL` (default `http://localhost:4000` in `tauri dev`; `tauri build` fails without it). The API must allow its origin: `http://tauri.localhost` in an installed build, `http://localhost:1420` in development. To create the first Admin on a fresh environment: `pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>`.
-
-On a physical phone, set `EXPO_PUBLIC_API_URL` in `.env` to your computer's LAN address (for example `http://192.168.1.20:4000`) and restart Expo. The Android Emulator uses `http://10.0.2.2:4000`.
-
-## Verification
+In `.env`, set the three connection strings to the local containers:
 
 ```bash
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm --filter @footconnect/api test:integration   # needs Docker; starts local RAM-backed Postgres + Redis, parallel
-pnpm --filter @footconnect/api test:integration:changed   # only files affected by uncommitted changes
-pnpm gate:client                                  # desktop frontend build + landing build + mobile typecheck
-(cd apps/desktop/src-tauri && cargo test)         # desktop Rust tests (credentials)
-pnpm --filter @footconnect/desktop test:e2e       # desktop end-to-end smoke suite (Windows, Docker, Rust); not in CI
+DATABASE_URL=postgresql://test:test@localhost:54329/footconnect_dev
+DIRECT_URL=postgresql://test:test@localhost:54329/footconnect_dev
+REDIS_URL=redis://localhost:63799
 ```
+
+Then create the database, fill it and start the apps:
+
+```bash
+pnpm --filter @footconnect/api prisma:migrate          # creates the database and its tables
+pnpm --filter @footconnect/api prisma:seed             # dry run: check that the target says localhost
+pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES that database, then builds the sample world
+pnpm dev                                               # API, Player app and marketing site
+pnpm --filter @footconnect/api worker:dev              # in a second terminal: deadlines and reminders
+```
+
+> **Check the target before every `--confirm`.** The seed empties whatever database `.env` points at, including the shared test one.
+
+Sign in to the Player app as `captain.a@footconnect.local` with `password123`. The [onboarding guide](docs/onboarding.md#set-up-your-machine) covers phones, the desktop app and the other accounts.
+
+## Checks
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test
+pnpm --filter @footconnect/api test:integration   # needs Docker
+pnpm gate:client                                  # desktop and landing builds, mobile typecheck
+```
+
+CI runs the typecheck, lint, unit tests and builds on every pull request, and the Windows build when a change can affect the dashboard. The integration tests don't run in CI, so run them yourself when you change the API.
+
+## Documentation
+
+| Read                                   | For                                                        |
+| -------------------------------------- | ---------------------------------------------------------- |
+| [Onboarding](docs/onboarding.md)       | Your first week: the product, the code, setup and habits   |
+| [Product design](docs/design.md)       | Lifecycles, deadlines, and the Elo and reliability rules   |
+| [Architecture](docs/architecture.md)   | Modules, runtime and boundaries                            |
+| [Glossary](GLOSSARY.md)                | The words we use in code, UI and issues                    |
+| [Decisions](docs/adr/)                 | Why things are the way they are                            |
+| [Seed accounts](docs/seed-accounts.md) | Who to sign in as, and what each account shows             |
+| [Operations](docs/operations/)         | The pilot API, desktop installs and observability          |
+| [Agent and code guide](CLAUDE.md)      | Structure and rules for anyone, or any agent, writing code |
+| [Security](SECURITY.md)                | Handling secrets and reporting a problem                   |
+
+## Status
+
+**v1.0.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. The [changelog](CHANGELOG.md) lists what v1 includes and its known limits.
