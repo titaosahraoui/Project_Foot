@@ -40,6 +40,7 @@ The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`).
 - **`docs/adr/`**: decisions. If your change contradicts an ADR, say so explicitly before going ahead.
 - **`docs/design.md`**: product rules, such as lifecycle states, deadlines, consensus, Elo and reliability formulas.
 - **`docs/architecture.md`**: system shape, module ownership and runtime.
+- **`CONTRIBUTING.md`**: branches, pull requests and releases. **`docs/onboarding.md`** introduces the product and the code to new people.
 
 ## Stack
 
@@ -152,6 +153,7 @@ Pilot API (Render free plan: API and worker in one process, Render Key Value, it
 
 ## Working agreements
 
+- Branch from `dev` and open pull requests into `dev`. `main` holds releases only: it changes through a release pull request from `dev`, tagged `v<version>` (see `CONTRIBUTING.md`).
 - New behaviour starts as a spec issue before code. Build only what the current spec or slice asks for.
 - Put each new file where the structure above says. If a request doesn't fit it, ask before breaking it.
 - When finishing, list every file created, moved or deleted with its full path.

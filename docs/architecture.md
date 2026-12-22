@@ -4,15 +4,9 @@ How the system is built. Product rules (lifecycle states, deadlines, formulas) l
 
 ## Status
 
-The core competitive loop is implemented end to end and covered by integration and full-loop tests. Current work is reshaping the owner and booking experience through five spec issues:
+The core competitive loop is implemented end to end and covered by integration and full-loop tests. It was released as **v1.0.0**: see the [changelog](../CHANGELOG.md) for what that includes and its known limits.
 
-1. **#10:** single-Role accounts, app-surface enforcement, Admin-provisioned Pitch Owners ([ADR 0002](adr/0002-single-role-accounts-admin-provisioned-owners.md))
-2. **#11:** fixed-price Game Options, Supported Formats, Slots with Buffer and Lead Time ([ADR 0001](adr/0001-fixed-price-game-options.md))
-3. **#12:** owner dashboard organised around the day: Today, Requests, Schedule, Pitches, Admin
-4. **#13:** mobile three-step booking (Pitch → Game Option → Slot) with automatic recovery and Book again
-5. **#14:** mobile design audit, Team and Profile restyle, Leaderboard design
-
-A further spec, **#92**, adds a public marketing site in `apps/landing` ([ADR 0003](adr/0003-marketing-site-is-static-and-isolated.md)). It is a static build that never calls the API, so it doesn't appear in the runtime diagram below.
+Work is planned as spec issues on GitHub. [`CLAUDE.md`](../CLAUDE.md#where-the-project-is) lists them. The marketing site in `apps/landing` is a static build that never calls the API ([ADR 0003](adr/0003-marketing-site-is-static-and-isolated.md)), so it doesn't appear in the runtime diagram below.
 
 ## Runtime
 
@@ -103,7 +97,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
 
 ## Clients
 
-- **Mobile:** tabs Home, Teams, Play, Notifications and Profile. The competitive loop is the home experience. Screens are flat in `src/screens/`, and components are grouped by feature in `src/components/`.
+- **Mobile:** tabs Home, Play, Team and Profile, with Notifications behind the bell on Home ([ADR 0006](adr/0006-player-app-draws-its-own-tab-bar.md)). The competitive loop is the home experience. Screens are flat in `src/screens/`, and components are grouped by feature in `src/components/`.
 - **Desktop:** Pitch Owner operations (today's schedule, pending requests, outcome and score entry, pitch management) and Admin queues (Pitch Owners, disputes). It is organised into Today, Requests, Schedule, Pitches and Admin ([ADR 0004](adr/0004-owner-dashboard-is-a-tauri-desktop-app.md)).
 
 ## Deferred
