@@ -9,10 +9,31 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: center;
+  /* The match plays above the copy on a phone, and beside it from 900px. */
+  justify-content: flex-end;
   gap: 24px;
   min-height: calc(100svh - var(--nav-h));
-  padding-block: 48px calc(var(--section-y) / 2);
+  padding-block: 48px 40px;
+  /* The hero's copy is taller than a loop step's, so on a phone it brings some veil of its own. */
+  background: linear-gradient(
+    to top,
+    color-mix(in srgb, var(--bg) 78%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 78%, transparent) 58%,
+    transparent 92%
+  );
+}
+
+@media (min-width: 900px) {
+  .home-hero {
+    justify-content: center;
+    padding-bottom: calc(var(--section-y) / 2);
+    background: none;
+  }
+
+  /* Two lines on the left half, so the open side of the scene stays open. */
+  .home-hero .display-hero {
+    max-width: 58vw;
+  }
 }
 
 .home-hero__actions,
@@ -25,6 +46,19 @@
 }
 
 /* ---- The loop ---- */
+
+/*
+ * As a plain list the loop's copy runs the full width, over the bright side of the scene as well, so it
+ * brings an even veil. Pinned, it keeps to one side and the scene's own veil is enough.
+ */
+.loop {
+  --list-veil: color-mix(in srgb, var(--bg) var(--scene-scrim), transparent);
+  background: linear-gradient(
+    to bottom,
+    transparent 0,
+    var(--list-veil) calc(var(--section-y) * 0.75)
+  );
+}
 
 .loop-steps {
   display: grid;
@@ -80,6 +114,7 @@
   [data-motion="full"] .loop {
     height: calc(var(--scenes) * var(--scene-length));
     padding-block: 0;
+    background: none;
     /* "See how it works" lands exactly where the stage pins. */
     scroll-margin-top: 0;
   }
@@ -89,15 +124,26 @@
     top: 0;
     display: flex;
     flex-direction: column;
-    justify-content: center;
-    gap: 32px;
+    justify-content: flex-end;
+    gap: 24px;
     height: 100vh;
     height: 100svh;
-    padding-block: var(--nav-h) 32px;
+    padding-block: calc(var(--nav-h) + 16px) 32px;
   }
 
+  /*
+   * While the match plays behind it, the section's title is a caption at the top and each step a
+   * caption at the bottom: the picture between them belongs to the scene.
+   */
   [data-motion="full"] .loop .section-header {
-    margin-bottom: 0;
+    gap: 8px;
+    margin-bottom: auto;
+  }
+
+  [data-motion="full"] .loop .section-header .display-section {
+    font-size: var(--fs-pull);
+    line-height: var(--lh-pull);
+    letter-spacing: var(--ls-pull);
   }
 
   [data-motion="full"] .loop-steps {
@@ -109,7 +155,7 @@
     grid-area: 1 / 1;
     display: flex;
     flex-direction: column;
-    align-self: start;
+    align-self: end;
     gap: 12px;
     padding: 0;
     border-bottom: 0;
@@ -158,17 +204,39 @@
   }
 }
 
-@media (min-height: 600px) and (min-width: 900px) {
-  [data-motion="full"] .loop__stage {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    grid-template-rows: 1fr auto;
-    align-items: center;
-    gap: 32px 64px;
+/* A narrow screen has room for one caption: the section's title makes way once the steps begin. */
+@media (min-height: 600px) and (max-width: 899px) {
+  [data-motion="full"] .loop .section-header {
+    transition: opacity var(--dur-scene) var(--ease-out);
   }
 
-  [data-motion="full"] .loop__rail {
-    grid-column: 1 / -1;
+  [data-motion="full"]
+    .loop__stage:not(:has(.loop-step:first-child.is-active))
+    .section-header {
+    opacity: 0;
+  }
+}
+
+@media (min-height: 600px) and (min-width: 900px) {
+  [data-motion="full"] .loop__stage {
+    gap: 40px;
+    padding-block: calc(var(--nav-h) + 32px) 40px;
+  }
+
+  [data-motion="full"] .loop-steps {
+    max-width: min(520px, 42vw);
+  }
+
+  [data-motion="full"] .loop-step .display-pull {
+    /* Two lines have to fit under the section's title on a short laptop window. */
+    font-size: min(var(--fs-section), 11vh);
+    line-height: var(--lh-section);
+    letter-spacing: var(--ls-section);
+  }
+
+  [data-motion="full"] .loop-step p {
+    font-size: var(--fs-lead);
+    line-height: var(--lh-lead);
   }
 
   [data-motion="full"] .loop-step__number {

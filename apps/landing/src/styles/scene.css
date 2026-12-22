@@ -1,5 +1,5 @@
 /*
- * The Pitch behind the hero and the loop (PitchBackdrop.tsx).
+ * The stadium behind the hero and the loop (PitchBackdrop.tsx).
  *
  * `.journey` wraps the sections the scene sits behind. The backdrop fills it, and its stage sticks to
  * the viewport for as long as the journey is on screen, then scrolls away with its last section.
@@ -55,14 +55,41 @@
   transition: opacity var(--dur-fade) linear !important;
 }
 
-/* The veil: even across the middle, and solid at the bottom so the scene ends without an edge. */
+/*
+ * The veil. Copy sits along the bottom on a narrow screen and down the left on a wide one, so the veil
+ * is dark there and clears towards the open side, where the match is. It always ends solid at the
+ * bottom, so the scene stops without an edge, and shades the top a little for the nav.
+ */
 .pitch-backdrop__scrim {
+  --veil: color-mix(in srgb, var(--bg) var(--scene-scrim), transparent);
+  --half-veil: color-mix(
+    in srgb,
+    var(--bg) calc(var(--scene-scrim) * 0.72),
+    transparent
+  );
   position: absolute;
   inset: 0;
-  background: linear-gradient(
-    to bottom,
-    color-mix(in srgb, var(--bg) var(--scene-scrim), transparent) 0%,
-    color-mix(in srgb, var(--bg) var(--scene-scrim), transparent) 70%,
-    var(--bg) 100%
-  );
+  background:
+    linear-gradient(to bottom, var(--half-veil) 0%, transparent 22%),
+    linear-gradient(
+      to top,
+      var(--bg) 0%,
+      var(--veil) 12%,
+      var(--veil) 30%,
+      transparent 56%
+    );
+}
+
+@media (min-width: 900px) {
+  .pitch-backdrop__scrim {
+    background:
+      linear-gradient(to bottom, var(--half-veil) 0%, transparent 18%),
+      linear-gradient(to top, var(--bg) 0%, transparent 20%),
+      linear-gradient(
+        to right,
+        var(--veil) 0%,
+        var(--half-veil) 34%,
+        transparent 66%
+      );
+  }
 }

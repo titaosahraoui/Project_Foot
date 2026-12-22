@@ -354,7 +354,7 @@ export const marketing = {
       /** Smooth-scroll interpolation factor per frame (lower is heavier). */
       lerp: 0.1,
       /** Scroll distance, in viewport heights, that one pinned scene occupies. */
-      sceneLengthVh: 100,
+      sceneLengthVh: 120,
       /** Share of the element that must be visible before a reveal starts. */
       revealThreshold: 0.2,
       /** Scroll movement, in px, the nav ignores before it hides or returns. */
@@ -366,24 +366,34 @@ export const marketing = {
       parallaxDepths: [0.16, -0.1, 0.12] as const,
     },
   },
-  /** The 3D Pitch behind the home page, and the static scene images that replace it. */
+  /** The live 3D match behind the home page, and the still images that replace it. */
   scene: {
-    /** How dark the veil over the scene is (0 to 1), so copy stays readable on top of it. */
-    scrimOpacity: 0.58,
-    /** The two greens of the mown stripes on the Pitch, under floodlights. */
-    turf: ["#17381d", "#1d4424"] as const,
-    /** Vertical field of view of the camera, in degrees. */
-    fov: 38,
+    /** How dark the veil is (0 to 1) where the copy sits; it clears towards the open side of the scene. */
+    scrimOpacity: 0.86,
+    /** The two greens of the mown stripes, lit by the floodlights. */
+    turf: ["#2c4a1d", "#3d6227"] as const,
+    /** What each side wears. `trim` is collar, cuffs, sock bands, wordmark and number. */
+    kits: {
+      home: { shirt: "#c3f400", shorts: "#0e120e", trim: "#0e120e" },
+      away: { shirt: "#f3f5f1", shorts: "#f3f5f1", trim: "#0a6b3c" },
+      homeKeeper: { shirt: "#ff7a1a", shorts: "#ff7a1a", trim: "#1a1206" },
+      awayKeeper: { shirt: "#34b7ff", shorts: "#0c2b40", trim: "#06141f" },
+      referee: { shirt: "#1b1e22", shorts: "#1b1e22", trim: "#d8dcd6" },
+    },
+    /** The stands: concrete, the two seat colours, and the roof's steel. */
+    stadium: { concrete: "#434a45", seat: "#143a22", seatAccent: "#4c6410", steel: "#737c77" },
+    /** Clothes in the crowd, home colours first. */
+    crowd: ["#c3f400", "#c3f400", "#9cc400", "#d9ddd5", "#d9ddd5", "#1f2a22", "#23262b", "#2b3a4d", "#5a2326", "#8d7f66", "#0a5a34", "#4a5148"] as const,
+    /** The floodlights, and the night sky's fill light from above and below. */
+    light: { flood: "#f4f8ff", sky: "#9fb6d8", ground: "#1e3a1f", haze: "#0c1512" },
+    /** The widest vertical field of view the camera opens to on a narrow screen, in degrees. */
+    maxFov: 60,
     /** Share of one scene's scroll length the camera spends moving to the next scene. */
-    cameraTravelShare: 0.5,
+    cameraTravelShare: 0.56,
     /** How tightly the camera follows the scroll, per second (higher is tighter). */
-    cameraDamping: 5,
-    /** Viewport width / height the scenes are framed for; narrower viewports pull the camera back. */
+    cameraDamping: 4,
+    /** Viewport width / height the scenes are framed for; narrower viewports open the lens. */
     designAspect: 1.6,
-    /** The furthest the camera backs off on a narrow viewport, as a multiple of its distance. */
-    maxPullBack: 2.3,
-    /** Cap on the canvas pixel ratio, so high-density screens do not render four times the pixels. */
-    maxPixelRatio: 1.75,
   },
   /** `cycleMs` is one loop of the grain's flicker. */
   grain: { opacity: 0.06, tileSize: 180, cycleMs: 600 },

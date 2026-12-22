@@ -24,14 +24,24 @@ Vite 8, React 19, TypeScript, `three` with `@react-three/fiber` and `@react-thre
 - `styles/`: global CSS.
 - `main.tsx` is the browser entry; `prerender.tsx` is the build step that writes the static HTML.
 
-## The Pitch scene (`components/scene/`)
+## The stadium scene (`components/scene/`)
 
-`PitchBackdrop` sits behind the hero and the loop on the home page and picks one of two paths:
+`PitchBackdrop` sits behind the hero and the loop on the home page. It has six stops, one for the hero and one per step of the loop, and picks one of two paths:
 
-- **Live 3D** (`PitchCanvas`, a lazy chunk holding three.js): one canvas, five scenes, a camera moved by the loop's scroll. Only files reached from `PitchCanvas.tsx` may import `three` or `@react-three/*`; anything else that does pulls three.js into the first load.
+- **Live 3D** (`PitchCanvas`, a lazy chunk holding three.js): one canvas showing a match played in a stadium, with a camera moved by the scroll. Only files reached from `PitchCanvas.tsx` may import `three` or `@react-three/*`; anything else that does pulls three.js into the first load.
 - **Lightweight path**: still images in `public/scenes/`, cross-faded. Chosen without WebGL, on a low-power device, or with reduced motion (`lib/deviceCapability.ts`).
 
-Add `?scene=light` or `?scene=full` to any home URL to force a path while checking. The stills are screenshots of the live scene with the page copy hidden: 1920×1080 and 960×540 per scene, plus 720×1280 for portrait screens. Retake them when a scene's camera pose or props change.
+Where things are:
+
+- `lib/match/`: the match itself, with no three.js: who is where, the passes, the goal, and the skeleton maths. `lib/stadiumRing.ts` is the shape of the stands.
+- `world.tsx`: the state every scene part reads each frame (match, scroll position). `Director.tsx`: the camera and the resolution, which drops when frames are slow.
+- `players/`, `stadium/`: the people and ball, and the stands, crowd, turf, goals, boards and lights.
+- `sceneLayout.ts`: the camera shot of each stop. `SceneLayers.tsx`: what illustrates each step (pulses, Captains, Slots, confirmations, standings).
+- `public/models/`: the people, built by `scripts/models/` (see its README). Licences are in `public/models/CREDITS.md`, which has to ship with them.
+
+How big the crowd, the shadows and the resolution start depends on the device (`sceneQuality` in `lib/deviceCapability.ts`).
+
+Add `?scene=light` or `?scene=full` to any home URL to force a path while checking. The stills are screenshots of the live scene with the page copy hidden: 1920×1080 and 960×540 per scene, plus 720×1280 for portrait screens. Retake them when a scene's camera shot or props change, and encode them with `scripts/stills.mjs`.
 
 ## Routes
 
