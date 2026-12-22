@@ -6,13 +6,13 @@ services:
     runtime: docker
     plan: free
     region: frankfurt
-    branch: dev
+    branch: main
     dockerfilePath: ./apps/api/Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    # Deploys are manual (Render dashboard → Manual Deploy), so merging to dev never
-    # changes what venues run without the maintainer choosing to.
-    autoDeployTrigger: "off"
+    # A merge to main deploys once CI passes on that commit, and the container applies pending
+    # migrations before the API starts (MIGRATE_ON_START). Merging to dev deploys nothing.
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production
@@ -32,8 +32,8 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
-      # The pilot Supabase project (never the test one): transaction pooler, port 6543,
-      # with ?pgbouncer=true&sslmode=require …
+      # The Supabase project `FootConnect`, which local development also uses: transaction
+      # pooler, port 6543, with ?pgbouncer=true&sslmode=require …
       - key: DATABASE_URL
         sync: false
       # … and session pooler, port 5432, with ?sslmode=require (used by migrations).

@@ -4,7 +4,10 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 
 ## Unreleased
 
-Nothing yet.
+### Platform
+
+- A merge to `main` now deploys the pilot API once CI passes, and applies pending database migrations.
+- The pilot API uses the Supabase project `FootConnect`. Its own project was deleted.
 
 ## 1.0.0 (2026-12-22)
 
