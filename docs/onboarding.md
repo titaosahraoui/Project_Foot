@@ -203,8 +203,8 @@ The seed builds a small world with one live example of each stage. Every passwor
 
 ## Things that catch people out
 
-- **The seed wipes the database.** `prisma:seed --confirm` empties whatever `.env` points at. Run it without `--confirm` first and read the target.
-- **Three environments.** Local containers are yours. Supabase and Upstash are the shared **test** environment. The **pilot** has its own database and must never be seeded.
+- **The seed wipes the database.** `prisma:seed --confirm` empties whatever `.env` points at. If that is Supabase, it wipes the live pilot. Run it without `--confirm` first and read the target.
+- **The pilot shares its database.** Local containers are yours. The Supabase project `FootConnect` serves both local development and the live **pilot** API, so a change there is live. Upstash is only for development; the pilot has its own Redis on Render.
 - **Versions are very new.** Expo 58, Vite 8 and Tauri 2 are newer than most tutorials, and than most AI assistants' training. Check the docs for the exact version.
 - **Some files are generated.** Never edit `apps/desktop/src/routeTree.gen.ts`, or anything in a `components/ui/` folder, by hand.
 - **A browser isn't a phone.** Expo's web preview hides real layout problems. Check Player app changes in Expo Go before calling them done.
