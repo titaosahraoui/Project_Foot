@@ -4,6 +4,10 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 
 ## Unreleased
 
+### Marketing site
+
+- The home page plays a live 3D match in a full stadium, and the scroll moves the camera through it. Low-power devices and visitors who prefer reduced motion get still images of the same scenes.
+
 ### Platform
 
 - A merge to `main` now deploys the pilot API once CI passes, and applies pending database migrations.

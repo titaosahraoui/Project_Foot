@@ -1,56 +1,38 @@
-import type { CameraPose } from "@/lib/sceneCamera";
+import type { Shot } from "@/lib/sceneCamera";
 
 /**
- * Where things are in the 3D Pitch scene, in metres. The Pitch lies flat on the ground, centred on
- * the origin, with its length along x and its width along z; y is up.
+ * Where the camera goes and where the props hang, in metres. The Pitch lies flat on the ground,
+ * centred on the origin, with its length along x and its width along z; y is up. The home Team
+ * attacks towards +x and the camera works from the +z side.
  */
 
 /** The rotation that lays a plane, ring or circle flat on the ground. */
 export const FLAT: [x: number, y: number, z: number] = [-Math.PI / 2, 0, 0];
 
-/** A 5v5 Pitch. */
-export const PITCH = { length: 40, width: 24, apron: 3 } as const;
+/** Places along the camera's track. The hero is 0; the loop's steps follow. */
+export const STEP = { hero: 0, publish: 1, opponents: 2, book: 3, verify: 4, elo: 5 } as const;
 
-/** The four floodlight masts, just outside the corners. */
-export const MAST = { height: 15, x: PITCH.length / 2 + 2.5, z: PITCH.width / 2 + 2.5 } as const;
+/** The two big screens hang under the roof behind the goals. */
+export const SCREEN = { x: 68, y: 25.4, width: 23, height: 9.6 } as const;
 
-export const GOAL = { width: 3, height: 2, depth: 1 } as const;
+/** The Slots float over the far half: `z` and `y` of the lowest row. */
+export const TIMELINE = { z: -20, y: 5.6, width: 5.6, height: 2.8, gap: 0.9 } as const;
 
-/** Five a side: a keeper and four outfield players per Team, mirrored across the halfway line. */
-export const HOME_SPOTS: readonly (readonly [x: number, z: number])[] = [
-  [-18.5, 0],
-  [-11, -6],
-  [-10, 6.5],
-  [-4.5, -2.5],
-  [-2.2, 4],
-];
+/** The three confirmations hang in front of the goal the shot goes into. */
+export const CONFIRMATIONS = { x: 50.5, y: 4.3, z: 0.4, spacing: 1.75 } as const;
 
-/** The Slot timeline floats above the far touchline. */
-export const TIMELINE = { z: -PITCH.width / 2 - 1.5, y: 3.6, slots: 6, slotWidth: 4.4, slotHeight: 2, gap: 0.6, selected: 3 } as const;
-
-/** The standings board stands behind the right-hand goal, facing the Pitch. */
-export const BOARD = { x: PITCH.length / 2 + 6, rows: 5, rowWidth: 11, rowHeight: 1.15, gap: 0.4, base: 1.6 } as const;
-
-/** Other Teams on the map around the Pitch, as [x, z]. The first is the recommended opponent. */
-export const MAP_PINS: readonly (readonly [x: number, z: number])[] = [
-  [58, -26],
-  [-72, -34],
-  [-44, 40],
-  [96, 28],
-  [18, 62],
-  [-104, 14],
-];
-
-/** One camera pose per scene, in scroll order, framed for a 16:10 viewport. */
-export const CAMERA_POSES: readonly CameraPose[] = [
-  // Kickoff: a wide shot from the stand, both Teams lined up.
-  { position: [-6, 13, 46], target: [0, 4, 0] },
-  // Find opponents: high above the district, the Pitch a bright rectangle among other Teams.
-  { position: [0, 185, 70], target: [0, 0, -4] },
-  // Book a Pitch: along the touchline, the Slot timeline across the frame.
-  { position: [-5, 5, 23], target: [0, 3, -12] },
-  // Play and verify: low by the centre circle, three confirmations above the ball.
-  { position: [9, 2.6, 13], target: [0, 3, 0] },
-  // Elo updates: from the centre spot towards the standings board.
-  { position: [-2, 3.4, 9], target: [BOARD.x, 4.6, 0] },
+/** One shot per stop, in scroll order. */
+export const SHOTS: readonly [Shot, ...Shot[]] = [
+  // Hero: from the near stand, the whole ground and the match being played in it.
+  { position: [-36, 11.5, 48], target: [6, 7.4, -9], follow: [0.12, 0.05], aim: [0.35, 0.1], fov: 44 },
+  // Publish availability: on the grass beside the ball.
+  { position: [-7.5, 1.75, 9.5], target: [2, 1.15, -2], follow: [1, 1], aim: [1, 1], fov: 38 },
+  // Get opponents: the tactical camera, both Teams' shapes laid out.
+  { position: [-6, 44, 47], target: [0, 0, -5], follow: [0.4, 0.05], aim: [0.4, 0.05], fov: 48 },
+  // Book a Pitch: from the near touchline, the Slots hanging over the far side.
+  { position: [-3, 3.2, 31.5], target: [0, 5.4, -20], follow: [0.6, 0], aim: [0.6, 0.05], fov: 38 },
+  // Verify the result: behind the edge of the area for the goal.
+  { position: [34.5, 1.9, 13], target: [48.5, 2.3, -0.5], follow: [0, 0], aim: [0.02, 0.1], fov: 42 },
+  // Elo updates: the Team celebrating under the big screen.
+  { position: [30.5, 1.7, 20], target: [57, 8.6, 6.5], follow: [0, 0], aim: [0, 0], fov: 54 },
 ];

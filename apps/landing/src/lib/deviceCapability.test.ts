@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { sceneMode, sceneOverride, skipsPreloaderHold, type DeviceSignals } from "./deviceCapability";
+import {
+  nextPixelRatio,
+  sceneMode,
+  sceneOverride,
+  sceneQuality,
+  skipsPreloaderHold,
+  type DeviceSignals,
+} from "./deviceCapability";
 
 /** A desktop-class device: WebGL 2, 8 cores, 8 GB, no data saver, motion allowed. */
 const capable: DeviceSignals = {
@@ -97,5 +104,32 @@ describe("skipsPreloaderHold", () => {
   it("follows the `?scene=` override in both directions", () => {
     expect(skipsPreloaderHold(capable, "light")).toBe(true);
     expect(skipsPreloaderHold({ ...capable, cpuCores: 2 }, "full")).toBe(false);
+  });
+});
+
+describe("sceneQuality", () => {
+  it("fills the stands on a desktop-class device", () => {
+    expect(sceneQuality(8, 1440).crowd).toBeGreaterThan(sceneQuality(6, 1440).crowd);
+    expect(sceneQuality(undefined, 1440)).toEqual(sceneQuality(12, 1440));
+  });
+
+  it("draws less on a phone, however many cores it reports", () => {
+    expect(sceneQuality(8, 390)).toEqual(sceneQuality(6, 1440));
+  });
+});
+
+describe("nextPixelRatio", () => {
+  it("gives up resolution when frames are slow, down to a floor", () => {
+    expect(nextPixelRatio(1.75, 1 / 30, 1.75)).toBe(1.5);
+    expect(nextPixelRatio(0.75, 1 / 15, 1.75)).toBe(0.75);
+  });
+
+  it("takes it back when frames are fast, up to the cap", () => {
+    expect(nextPixelRatio(1.5, 1 / 60, 1.75)).toBe(1.75);
+    expect(nextPixelRatio(1.75, 1 / 120, 1.75)).toBe(1.75);
+  });
+
+  it("stays put in between, so it does not flicker between two sizes", () => {
+    expect(nextPixelRatio(1.25, 1 / 50, 1.75)).toBe(1.25);
   });
 });

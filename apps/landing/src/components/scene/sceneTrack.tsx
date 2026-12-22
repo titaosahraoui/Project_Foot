@@ -2,9 +2,7 @@ import { useFrame } from "@react-three/fiber";
 import { createContext, useContext, useRef, type ReactNode, type RefObject } from "react";
 import type { Group, Material, Mesh } from "three";
 import { sceneWeight } from "@/lib/sceneCamera";
-
-/** The camera's position along the scenes (see `cameraTrack`), updated every frame by the rig. */
-export const TrackContext = createContext<RefObject<number>>({ current: 0 });
+import { useWorld } from "./world";
 
 /** How much of the enclosing scene layer shows right now, 0 to 1. */
 const LayerWeightContext = createContext<RefObject<number>>({ current: 1 });
@@ -22,19 +20,18 @@ function collectMaterials(group: Group): Faded[] {
     const material = (object as Mesh).material as Material | Material[] | undefined;
     if (!material || Array.isArray(material) || object.userData.fadesItself) return;
     material.transparent = true;
-    material.depthWrite = false;
     found.push({ material, opacity: material.opacity });
   });
   return found;
 }
 
 /**
- * The props that belong to one scene. They fade in as the camera arrives at scene `index` and out as
+ * The props that belong to one stop. They fade in as the camera arrives at stop `index` and out as
  * it leaves, and stop rendering in between. A mesh that animates its own opacity sets
  * `userData.fadesItself` and reads `useLayerWeight()` instead.
  */
 export function SceneLayer({ index, children }: { index: number; children: ReactNode }) {
-  const track = useContext(TrackContext);
+  const { track } = useWorld();
   const group = useRef<Group>(null);
   const materials = useRef<Faded[] | null>(null);
   const weight = useRef(0);

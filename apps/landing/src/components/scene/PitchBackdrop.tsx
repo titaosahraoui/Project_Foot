@@ -10,20 +10,25 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { marketing } from "@footconnect/ui";
 import { useMotion } from "@/components/motion/MotionProvider";
 import { documentBox, subscribeScroll } from "@/components/motion/scrollFrame";
-import { sceneMode, sceneOverride, type SceneMode } from "@/lib/deviceCapability";
-import { pinProgress, sceneAt, viewProgress, type Box } from "@/lib/scrollProgress";
+import { sceneMode, sceneOverride, sceneQuality, type SceneMode, type SceneQuality } from "@/lib/deviceCapability";
+import type { Journey } from "@/lib/match/match";
+import { journeyPosition } from "@/lib/sceneCamera";
+import { clamp01, pinProgress, sceneAt, viewProgress, type Box } from "@/lib/scrollProgress";
 import { readDeviceHints } from "./deviceSignals";
 
 // three.js and the scene are a separate chunk, fetched only by devices that will render them.
 const PitchCanvas = lazy(() => import("./PitchCanvas"));
 
 /**
- * The scenes, in scroll order. Each has still images in `public/scenes/`, captured from the 3D scene:
- * `<scene>-960.webp` and `<scene>-1920.webp` (16:9) and `<scene>-portrait-720.webp` (9:16).
+ * The stops, in scroll order: the hero, then one per step of the loop. Each has still images in
+ * `public/scenes/`, captured from the 3D scene: `<scene>-960.webp` and `<scene>-1920.webp` (16:9) and
+ * `<scene>-portrait-720.webp` (9:16).
  */
-const SCENES = ["kickoff", "opponents", "booking", "verify", "elo"] as const;
+const SCENES = ["stadium", "kickoff", "opponents", "booking", "verify", "elo"] as const;
+const STEPS = SCENES.length - 1;
 
 function Still({ scene, active, first }: { scene: string; active: boolean; first: boolean }) {
   return (
@@ -92,10 +97,11 @@ type Props = {
 };
 
 /**
- * The floodlit Pitch behind the hero and the loop. It fills its parent and stays in view while the
- * parent scrolls past, moving through one scene per loop step. Capable devices get the live 3D
- * scene; without WebGL, on a low-power device or with reduced motion, still images of the same
- * scenes cross-fade instead. Decorative: the loop's own copy says everything the scenes show.
+ * The stadium behind the hero and the loop, with a match being played in it. It fills its parent and
+ * stays in view while the parent scrolls past, with one camera shot for the hero and one per loop
+ * step. Capable devices get the live 3D match; without WebGL, on a low-power device or with reduced
+ * motion, still images of the same scenes cross-fade instead. Decorative: the loop's own copy says
+ * everything the scenes show.
  */
 export function PitchBackdrop({ trackId }: Props) {
   const { reduced } = useMotion();
@@ -104,9 +110,15 @@ export function PitchBackdrop({ trackId }: Props) {
   const [device, setDevice] = useState<{
     hints: ReturnType<typeof readDeviceHints>;
     override: SceneMode | null;
+    quality: SceneQuality;
   } | null>(null);
   useEffect(() => {
-    setDevice({ hints: readDeviceHints(), override: sceneOverride(window.location.search) });
+    const hints = readDeviceHints();
+    setDevice({
+      hints,
+      override: sceneOverride(window.location.search),
+      quality: sceneQuality(hints.cpuCores, window.innerWidth),
+    });
   }, []);
   const [failed, setFailed] = useState(false);
   const [canvasReady, setCanvasReady] = useState(false);
@@ -117,7 +129,7 @@ export function PitchBackdrop({ trackId }: Props) {
       : sceneMode({ ...device.hints, reducedMotion: reduced }, device.override);
 
   const rootRef = useRef<HTMLDivElement>(null);
-  const progressRef = useRef(0);
+  const [journey] = useState<Journey>(() => ({ position: 0 }));
   const [activeScene, setActiveScene] = useState(0);
   // Stills load one scene ahead of the scroll, not all at once.
   const [furthestScene, setFurthestScene] = useState(0);
@@ -139,15 +151,16 @@ export function PitchBackdrop({ trackId }: Props) {
       },
       update(frame) {
         const progress = pinned ? pinProgress(box, frame) : viewProgress(box, frame);
-        progressRef.current = progress;
-        const scene = sceneAt(progress, SCENES.length);
+        const heroShare = box.top > 0 ? clamp01(frame.scrollY / box.top) : 1;
+        journey.position = journeyPosition(heroShare, progress, STEPS, marketing.scene.cameraTravelShare);
+        const scene = heroShare < 0.5 ? 0 : 1 + sceneAt(progress, STEPS);
         setActiveScene(scene);
         setFurthestScene((furthest) => Math.max(furthest, scene));
       },
     });
-  }, [trackId]);
+  }, [trackId, journey]);
 
-  const live = mode === "full";
+  const live = mode === "full" && device !== null;
   // With the 3D scene, the first still is the poster the canvas fades in over.
   const stills = SCENES.slice(0, mode === "light" ? furthestScene + 2 : 1);
 
@@ -167,8 +180,8 @@ export function PitchBackdrop({ trackId }: Props) {
             <Suspense fallback={null}>
               <PitchCanvas
                 className={`pitch-backdrop__canvas${canvasReady ? " is-ready" : ""}`}
-                progressRef={progressRef}
-                sceneCount={SCENES.length}
+                journey={journey}
+                quality={device.quality}
                 running={onScreen}
                 onReady={() => setCanvasReady(true)}
                 onContextLost={() => setFailed(true)}
