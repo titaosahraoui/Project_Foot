@@ -31,6 +31,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms            |
 | 15   | #179  | Mobile revamp: kit, shell, Home, Play, Booking flow, match page and the remaining screens |
 | 16   | #213  | Player app redesign in the Stadium direction: game-style shell, four tabs, Lineup cards, every screen |
+| 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 

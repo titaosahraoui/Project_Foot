@@ -27,18 +27,19 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Pitch Owners get objective information about each Team's booking reliability.
 - Match scores are verified through both Captains and the Pitch Owner.
 - Team Elo and records update exactly once per verified match.
-- Every Player has an individual Elo, shown on their player card. _(to be specified in its own spec)_
+- Every Player has a Player Elo that moves only on a Verified Result, shown on their player card. _(spec #236)_
+- Opponents are chosen by the Players a Team has now, through its Strength. _(spec #236)_
 - Each app serves one audience, with complete and recoverable lifecycle experiences.
 
 ## Non-goals
 
 - Social feed, follows, posts, comments, reactions and general-purpose chat
 - Online payments, deposits, commissions or Stripe integration
-- Inferred player skill other than the individual Elo
+- Inferred player skill other than Player Elo
 - Goals, assists, cards, Player of the Match or other player performance claims
 - Sportsmanship stars, written reviews or subjective reputation
 - Automatic opponent assignment
-- Tournaments, leagues, seasons or seasonal card tiers
+- Tournaments, leagues, seasons or seasonal card tiers. Divisions are permanent: they have no seasons, resets or rewards.
 - Dynamic pitch pricing
 - Owner employees, staff permissions, invoices or advanced CRM
 - Self-service Pitch Owner sign-up or emailed invite links
@@ -50,7 +51,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - The pilot market is Algiers. Distance is shown in kilometres.
 - Prices use DZD. Money is stored as an integer minor-unit amount with an explicit currency code.
 - Timestamps are stored in UTC and shown in `Africa/Algiers`.
-- New Teams start at 1000 Elo. A Team with no verified match shows **Unranked**.
+- Players and Teams start at 1000 Elo. Once Players are rated, a Team starts at its Lineup's average Player Elo instead. _(spec #236)_ A Team with no verified match shows **Unranked**.
 - The default opponent search radius is 10 km. The default preferred Elo tolerance is ±150.
 - Formats are 5v5, 7v7 and 11v11.
 - Game Option Durations run from 30 to 180 minutes in 30-minute steps. _(spec #11)_
@@ -105,9 +106,9 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - `TeamMembership`: active or historical membership and Team role.
 - `Invitation`: a pending invitation for a Player to join a Team.
 - `TeamLineup`: formation and ordered player positions for the Team.
-- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match.
+- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match, with its source: submitted by the Captain, or the Team's saved Lineup kept at kick-off.
 
-Player cards show profile information, verified appearances, the Player's individual Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
+Player cards show profile information, verified appearances, the Player Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
 
 ### Matchmaking
 
@@ -144,8 +145,10 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 
 ### Ratings
 
-- `TeamRating`: current Elo, matches played, wins, draws and losses.
+- `TeamRating`: current Team Elo, Division (empty while Unranked), matches played, wins, draws and losses.
 - `RatingHistory`: one row per participating Team per verified match, with the rating before, expected score, actual score, change and rating after. A unique match-and-Team constraint prevents applying a rating twice.
+- `PlayerRating`: current Player Elo, Division (empty during Placement) and rated matches played. No row means 1000 and no rated matches. _(spec #236)_
+- `PlayerRatingHistory`: one row per rated Player per verified match, with the Team they played for, the K-factor and which rated match it was for them. A unique match-and-Player constraint prevents rating a Player twice. _(spec #236)_
 
 ## Opponent Recommendation
 
@@ -228,12 +231,57 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**.
+
+### Team Elo
+
 - Initial rating 1000, K-factor 32.
 - Expected score: `1 / (1 + 10 ^ ((opponentRating − teamRating) / 400))`.
 - Actual score: 1 for a win, 0.5 for a draw, 0 for a loss.
 - Change: `round(K × (actual − expected))`.
 
 Both changes are calculated from the pre-match ratings and applied in one transaction. They sum to zero, with any rounding correction applied symmetrically. Reprocessing the same result returns the existing history unchanged. Only verified results move Elo, records, history and leaderboards.
+
+A Team's starting Elo is set when its first result is verified: the rounded average Player Elo of its Lineup before that match, or 1000 if it kept none. The match's change is then added. Players joining or leaving never move Team Elo. _(spec #236)_
+
+### Player Elo _(spec #236)_
+
+- A Player starts at 1000 and has one Elo across all their Teams and Formats. They keep it when they leave a Team.
+- A Player is rated for a match when they have a position in their Team's kept Lineup and the result is verified.
+- The expected score uses the formula above, with the average Player Elo of each Lineup before the match.
+- Change: `K × (actual − expected)`, rounded to a whole number with halves away from zero, so both sides match. K is 64 for a Player's first four rated matches and 32 after that. An Elo never goes below 0.
+- If the opponents kept no Lineup, their Team Elo before the match stands in for their average (1000 before its first result).
+- If a Player's own Team kept no Lineup, its Players aren't rated for that match. A Lineup left with nobody to rate counts as no Lineup.
+- A Player named in both Lineups of a match isn't rated and is left out of both averages.
+- Results count in the order they're verified, not the order the matches were played, as for Team Elo.
+
+**Placement** is a Player's first four rated matches. Until the fourth, the app shows "Placement 2 of 4" in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
+
+**The Lineup at kick-off:** if a Captain hasn't submitted a Lineup by kick-off, the match keeps the Team's saved Lineup for that Format, if it was last changed before kick-off. Players who have left the Team are dropped and their positions stay empty. With no saved Lineup, nothing is kept and nobody on that Team is rated.
+
+### Strength _(spec #236)_
+
+- For a Format, the average Player Elo of the Team's best active members: 5, 7 or 11 of them, rounded.
+- A missing place counts as 1000, like a new Player.
+- It uses the whole roster, so leaving a strong Player out of the saved Lineup doesn't lower it.
+- Strength will replace Team Elo in opponent eligibility and in the fit score (#239). Until then, both use Team Elo.
+
+### Divisions _(spec #236)_
+
+Players and Teams share six Divisions. The names are placeholders. Limits and names live in `packages/shared/src/division.ts`.
+
+| Level | Name     | Elo            |
+| ----- | -------- | -------------- |
+| 1     | Iron     | below 800      |
+| 2     | Bronze   | 800 to 899     |
+| 3     | Silver   | 900 to 999     |
+| 4     | Platinum | 1000 to 1099   |
+| 5     | Emerald  | 1100 to 1199   |
+| 6     | Diamond  | 1200 and above |
+
+- **First Division:** a Player's comes from their Elo after the fourth rated match, a Team's after its first Verified Result.
+- **Going up:** as soon as the Elo reaches the next band.
+- **Going down:** only when the Elo is more than 25 points below the current Division's lower limit. Platinum is kept down to 975.
 
 ## Product Experiences
 
