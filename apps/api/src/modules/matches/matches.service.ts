@@ -267,16 +267,18 @@ export function toMatchLineupSnapshot(
   };
 }
 
-/** Queues everything that happens to a scheduled match on its own. */
+/**
+ * Queues everything that happens to a scheduled match on its own. All at once: each job waits
+ * up to two seconds for an unreachable Redis, and the caller's transaction is open meanwhile.
+ */
 async function enqueueMatchJobs({ id, startAt, endAt }: { id: string; startAt: Date; endAt: Date }) {
-  await tryEnqueueLifecycleJob("lineup-lock", id, startAt);
-  await tryEnqueueLifecycleJob(
-    "result-deadline",
-    id,
-    new Date(endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000),
-  );
+  const resultDeadline = new Date(endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000);
   const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
-  await tryEnqueueLifecycleJob("match-reminder", id, reminderTime);
+  await Promise.all([
+    tryEnqueueLifecycleJob("lineup-lock", id, startAt),
+    tryEnqueueLifecycleJob("result-deadline", id, resultDeadline),
+    tryEnqueueLifecycleJob("match-reminder", id, reminderTime),
+  ]);
 }
 
 /**

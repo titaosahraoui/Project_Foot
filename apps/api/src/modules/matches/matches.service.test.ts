@@ -4,6 +4,7 @@ import * as repo from "./matches.repository";
 import * as matchesService from "./matches.service";
 import * as teamsService from "../teams/teams.service";
 import { prisma } from "../../lib/prisma";
+import * as queue from "../../lib/queue";
 
 vi.mock("../../lib/transaction", () => ({
   withTransaction: vi.fn((cb) => cb({})),
@@ -46,6 +47,34 @@ describe("matches.service (unit)", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    // Unit tests need no Redis.
+    vi.spyOn(queue, "tryEnqueueLifecycleJob").mockResolvedValue(null);
+  });
+
+  it("queues a match's jobs together, so an unreachable Redis is waited for once", async () => {
+    vi.spyOn(repo, "findMatchByBookingId").mockResolvedValueOnce(null);
+    vi.spyOn(repo, "createScheduledMatch").mockResolvedValueOnce(dummyMatch);
+    let giveUp!: () => void;
+    const unreachable = new Promise<null>((resolve) => { giveUp = () => resolve(null); });
+    const enqueue = vi.spyOn(queue, "tryEnqueueLifecycleJob").mockReturnValue(unreachable);
+
+    const scheduling = matchesService.scheduleFromConfirmedBooking({
+      bookingId: "booking-123",
+      homeTeamId: "team-home",
+      awayTeamId: "team-away",
+      homeCaptainId: "cap-home",
+      awayCaptainId: "cap-away",
+      pitchOwnerId: "owner-1",
+      startAt: dummyMatch.startAt,
+      endAt: dummyMatch.endAt,
+      format: "FIVE_A_SIDE",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    const queued = enqueue.mock.calls.map(([name]) => name);
+    giveUp();
+    await scheduling;
+
+    expect(queued).toEqual(["lineup-lock", "result-deadline", "match-reminder"]);
   });
 
   it("limits result viewing to assigned roles, admins and active team members", async () => {
