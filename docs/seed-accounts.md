@@ -56,6 +56,9 @@ Eight verified matches against each other over the past eight weeks, on Hydra Ar
 | `player.b3@footconnect.local` | Nassim Ferhat | RB |
 | `player.b4@footconnect.local` | Lotfi Saadi | CM |
 | `player.b5@footconnect.local` | Ilyes Messaoud | ST |
+| `player.b6@footconnect.local` | Badis Cherfaoui | ST, not in the saved Lineup |
+
+Badis played the last two derbies in Ilyes's place. With 2 rated matches of 4, `player.b6` is the Player to sign in as for **Placement**.
 
 ## Background Teams
 
@@ -69,8 +72,27 @@ They fill the leaderboard, opponent recommendations and Pitch history. Emails fo
 | f | Bab El Oued FC | Farid Amrani | Opponent in the Booking awaiting the owner |
 | g | Ben Aknoun Tigers | Omar Larbi | One no-show; owes a score against Atlas Hydra |
 | h | Bir Mourad Rais FC | Ismail Benyoucef | New Team: no matches, no reliability history |
+| i | Algiers Select | Malik Hadj (`player.f2`) | New Team of strong Players: no matches as a Team |
 
-Teams C to G share 16 verified matches. All ratings start at 1000 and are computed by the real Elo function in match order.
+Teams C to G share 16 verified matches.
+
+**Algiers Select has no accounts of its own.** Its Players also play for other Teams: `player.f2` (Captain), `player.f3` and `player.f4` from Bab El Oued FC, `player.c2` and `player.c3` from Kouba Stars.
+
+## Ratings
+
+Every Player and Team starts at 1000, and the real rating functions replay the verified matches in order. The results are the same on every run.
+
+| Team | Team Elo | Its Players' Elo |
+| --- | --- | --- |
+| Bab El Oued FC | 1073 | 1096, the highest |
+| Kouba Stars | 1037 | 1070 |
+| Atlas Hydra FC | 1011 | 1017 |
+| Cheraga United | 990 | 982 |
+| Casbah United | 989 | 983; `player.b5` 997; `player.b6` hidden |
+| El Biar Sporting | 967 | 967 |
+| Ben Aknoun Tigers | 933 | 885 |
+| Bir Mourad Rais FC | Unranked | Not rated yet |
+| Algiers Select | Unranked | 1096 and 1070, an average of 1086 |
 
 ## In-flight states
 
@@ -78,7 +100,7 @@ One live example of each stage of the loop.
 
 | # | State | Who | Sign in as |
 | --- | --- | --- | --- |
-| 1 | Open availability, no challenge yet | Atlas Hydra FC, in 6 days at 19:00. Bir Mourad Rais and Cheraga are open the same evening | `captain.a` to see recommendations |
+| 1 | Open availability, no challenge yet | Atlas Hydra FC, in 6 days at 19:00. Bir Mourad Rais, Algiers Select and Cheraga are open the same evening | `captain.a` to see recommendations |
 | 2 | Challenge awaiting an answer | Kouba Stars challenged Casbah United, in 5 days | `captain.b` to accept or decline |
 | 3 | Accepted challenge awaiting a Booking | Atlas Hydra FC v El Biar Sporting, in 4 days | `captain.a` to book a Pitch |
 | 4 | Booking awaiting the owner | Casbah United v Bab El Oued FC at Hydra Arena, in 7 days | `owner` to confirm or decline |

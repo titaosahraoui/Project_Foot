@@ -286,7 +286,7 @@ export function getActiveLineupLocks(
 
 - Job name: `"lineup-lock"`, at the match's `startAt`.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - keeps the saved Lineup of a Team that submitted none, with `source` `SAVED_LINEUP`, version 1 and `submittedById` the match's designated Captain
   - leaves a submitted Lineup alone
   - does nothing before `startAt`
@@ -296,10 +296,10 @@ export function getActiveLineupLocks(
   - **keeps nothing for a `CANCELLED` or `NO_SHOW` match** (Review Focus 2)
   - run twice, and run twice at once: one snapshot per Team
   - the worker handles `lineup-lock`, and reconciliation queues it for scheduled matches and those awaiting results
-- [ ] **Step 2: Run them.** `pnpm --filter @footconnect/api test:integration src/modules/matches/kick-off-lineups.integration.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Take `repo.lockMatch(matchId, tx)` first, then re-read the match and its current snapshots. Write snapshots directly, because `submitMatchLineup` refuses after kick-off and requires a full Lineup.
-- [ ] **Step 4: Run them again,** with `src/workers`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(api): keep the saved Lineup at kick-off [17.2]`.
+- [x] **Step 2: Run them.** `pnpm --filter @footconnect/api test:integration src/modules/matches/kick-off-lineups.integration.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement.** Take `repo.lockMatch(matchId, tx)` first, then re-read the match and its current snapshots. Write snapshots directly, because `submitMatchLineup` refuses after kick-off and requires a full Lineup.
+- [x] **Step 4: Run them again,** with `src/workers`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(api): keep the saved Lineup at kick-off [17.2]`.
 
 ### Task 5: Move Player Elo with Team Elo
 
@@ -323,7 +323,7 @@ export function lockPlayerRatings(userIds: string[], db: RepositoryContext): Pro
 export function getPlayerElos(userIds: string[], tx?: RepositoryContext): Promise<Map<string, RatedPlayer>>;
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - established Teams and placed Players at 1000, 1–0: both Teams move 16, all ten Players move 16, ten history rows
   - a new Team with a Lineup of placed 1250 Players beats an established Team at 1000: its history reads 1250, +6, 1256; the other Team 1000, −6, 994
   - a new Team without a Lineup starts at 1000
@@ -334,10 +334,10 @@ export function getPlayerElos(userIds: string[], tx?: RepositoryContext): Promis
   - a failure after the Player rows are written rolls back Teams and Players
   - **two matches sharing a Player, verified at once: both changes are in the final Elo and the match numbers are 1 and 2** (Review Focus 1)
   - verifying with the worker down keeps the saved Lineup first, then rates it
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** In `verifyMatchResult`, inside `if (!result.ratingAppliedAt)`: call `keepLineupsAtKickOff`, read the current snapshots, pass the ids. In `applyVerifiedResult`: lock Teams as today, then Players; set a starting Elo when `matchesPlayed` is 0; compute both; write both. The Team's `ratingBefore` is its starting Elo.
-- [ ] **Step 4: Run** `pnpm --filter @footconnect/api test:integration src/modules/ratings src/modules/matches src/modules/admin`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(api): rate Players on a Verified Result [17.2]`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** In `verifyMatchResult`, inside `if (!result.ratingAppliedAt)`: call `keepLineupsAtKickOff`, read the current snapshots, pass the ids. In `applyVerifiedResult`: lock Teams as today, then Players; set a starting Elo when `matchesPlayed` is 0; compute both; write both. The Team's `ratingBefore` is its starting Elo.
+- [x] **Step 4: Run** `pnpm --filter @footconnect/api test:integration src/modules/ratings src/modules/matches src/modules/admin`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(api): rate Players on a Verified Result [17.2]`.
 
 ### Task 6: Send the numbers
 
@@ -358,16 +358,16 @@ export function getPlayerMatchChange(matchId: string, userId: string, tx?: Repos
 // GET /api/v1/ratings/players/:userId, and api-client: getPlayerRating(userId): Promise<PlayerRatingSummary>
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - during Placement, `elo` and `division` are null and `ratedMatches` counts; the hidden number is nowhere in the response body
   - after four rated matches, both are sent, on the card and on the endpoint
   - a Player with no rows gets `{ elo: null, division: null, ratedMatches: 0 }`; an unknown user gets 404; a signed-out caller gets 401
   - Team, Team rating and Leaderboard rows carry the Division, null while Unranked
   - match detail: null when the viewer wasn't rated; `change` and `after` null for matches 1 to 3; `after` only for match 4; both from match 5
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Load Player ratings in one batch per request, as `getAppearances` does.
-- [ ] **Step 4: Run them again.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(api): send Player Elo and Divisions [17.2]`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Load Player ratings in one batch per request, as `getAppearances` does.
+- [x] **Step 4: Run them again.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(api): send Player Elo and Divisions [17.2]`.
 
 ### Task 7: The rebuild command
 
@@ -399,29 +399,31 @@ export function rebuildPlayerRatings(options: {
 }): Promise<{ matches: number; players: number; written: boolean }>;
 ```
 
-- [ ] **Step 1: Write the failing tests**
+**Changed while building:** the function is `getVerifiedLineups`, in no order. The replay follows the Teams' `RatingHistory.createdAt`, the order Elo was really applied in. The worker can verify a match late with its deadline as `verifiedAt`, so ordering by `verifiedAt` gave numbers that differ from live play.
+
+- [x] **Step 1: Write the failing tests**
   - after live play, deleting the Player rows and rebuilding gives identical ratings, Divisions and history values
   - without `confirm`, nothing is written and the counts are right
   - running it twice gives the same rows; Team ratings and histories are untouched
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement** in one transaction that starts with `LOCK TABLE player_ratings IN SHARE ROW EXCLUSIVE MODE`. An empty opposing Lineup uses that Team's `RatingHistory.ratingBefore`. The script prints the database host and the counts, and writes only with `--confirm`.
-- [ ] **Step 4: Run them again.** Expected: PASS. Document the command in `pilot-api.md`, with a line that only the owner decides to run it there.
-- [ ] **Step 5: Commit** `feat(api): rebuild Player ratings from Verified Results [17.2]`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement** in one transaction that starts with `LOCK TABLE player_ratings IN SHARE ROW EXCLUSIVE MODE`. An empty opposing Lineup uses that Team's `RatingHistory.ratingBefore`. The script prints the database host and the counts, and writes only with `--confirm`.
+- [x] **Step 4: Run them again.** Expected: PASS. Document the command in `pilot-api.md`, with a line that only the owner decides to run it there.
+- [x] **Step 5: Commit** `feat(api): rebuild Player ratings from Verified Results [17.2]`.
 
 ### Task 8: The seed
 
 **Files:** modify `apps/api/src/dev/{seed-world.ts,seed.ts,seed.integration.test.ts}`, `docs/seed-accounts.md`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - every Player's rating equals a rebuild of the seeded world
   - Bab El Oued FC's Players have the highest Player Elo of Teams A to H
   - `player.b6` (Casbah United) has 2 rated matches and is in Placement; `player.b5` has 6
   - the new Team `i`, **Algiers Select**, is Unranked, has Strength above 1050 for 5v5, and has an open window the same evening as Atlas Hydra FC's
   - Team rating totals follow each Team's starting Elo plus its changes, replacing the check that the average is always 1000
-- [ ] **Step 2: Run them.** `pnpm --filter @footconnect/api test:integration src/dev/seed.integration.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Team `i` has no new accounts: its Captain is `player.f2`, with `player.f3`, `player.f4`, `player.c2` and `player.c3`. `player.b6` takes `player.b5`'s place in the two newest `CORE_FIXTURES`. Use the functions from Task 2.
-- [ ] **Step 4: Run them again.** Expected: PASS. Update `seed-accounts.md`.
-- [ ] **Step 5: Commit** `feat(api): seed Player Elo and a strong new Team [17.2]`, run the slice's checks and open the PR.
+- [x] **Step 2: Run them.** `pnpm --filter @footconnect/api test:integration src/dev/seed.integration.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement.** Team `i` has no new accounts: its Captain is `player.f2`, with `player.f3`, `player.f4`, `player.c2` and `player.c3`. `player.b6` takes `player.b5`'s place in the two newest `CORE_FIXTURES`. Use the functions from Task 2.
+- [x] **Step 4: Run them again.** Expected: PASS. Update `seed-accounts.md`.
+- [x] **Step 5: Commit** `feat(api): seed Player Elo and a strong new Team [17.2]`, run the slice's checks and open the PR.
 
 ---
 

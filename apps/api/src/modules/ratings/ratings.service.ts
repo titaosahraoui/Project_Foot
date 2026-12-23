@@ -314,7 +314,8 @@ export async function getPlayerMatchChange(
   };
 }
 
-function toPlayerHistory(
+/** The history row for one rated Player. */
+export function toPlayerHistory(
   player: PlayerMatchRating,
   { matchId, teamId, createdAt }: { matchId: string; teamId: string; createdAt: Date },
 ): Prisma.PlayerRatingHistoryCreateManyInput {

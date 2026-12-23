@@ -5,6 +5,8 @@ import { verifyPassword } from "../lib/password";
 import { parseRedisConnection } from "../lib/queue";
 import { getVerifiedAppearancesBatch } from "../modules/matches/matches.service";
 import { calculateReliability } from "../modules/bookings/reliability";
+import { getPlayerElos } from "../modules/ratings/ratings.service";
+import { rebuildPlayerRatings } from "./rebuild-player-ratings";
 import {
   assertSeedAllowed,
   clearLifecycleQueue,
@@ -83,7 +85,7 @@ describe("development world", () => {
   it("rebuilds the same world on every run, with no leftovers", async () => {
     expect(secondRun).toEqual(firstRun);
     expect(await db.team.count({ where: { name: "Leftover junk" } })).toBe(0);
-    expect(secondRun).toMatchObject({ users: 43, teams: 8, pitches: 4 });
+    expect(secondRun).toMatchObject({ users: 44, teams: 9, pitches: 4 });
   });
 
   it("gives every account exactly one Role and the shared password", async () => {
@@ -94,22 +96,22 @@ describe("development world", () => {
     expect({ admins: byRole("ADMIN"), owners: byRole("PITCH_OWNER"), players: byRole("PLAYER") }).toEqual({
       admins: 1,
       owners: 2,
-      players: 40,
+      players: 41,
     });
 
-    for (const email of [SEED_STAFF.admin.email, SEED_STAFF.owner.email, playerEmail("a", 0), playerEmail("h", 4)]) {
+    for (const email of [SEED_STAFF.admin.email, SEED_STAFF.owner.email, playerEmail("a", 0), playerEmail("b", 5), playerEmail("h", 4)]) {
       const user = users.find((u) => u.email === email);
       expect(user, email).toBeDefined();
       expect(await verifyPassword(user!.passwordHash, SEED_PASSWORD)).toBe(true);
     }
   });
 
-  it("puts five Players in every Team, one of them the Captain, with a saved lineup", async () => {
+  it("puts five Players in every Team and a sixth in Casbah United, one of them the Captain, with a saved lineup", async () => {
     const teams = await db.team.findMany({
       include: { members: true, lineups: { include: { slots: true } } },
     });
     for (const team of teams) {
-      expect(team.members, team.name).toHaveLength(5);
+      expect(team.members, team.name).toHaveLength(team.name === "Casbah United" ? 6 : 5);
       expect(team.members.filter((m) => m.role === "CAPTAIN")).toHaveLength(1);
       expect(team.lineups).toHaveLength(1);
       expect(team.lineups[0]!.slots.map((s) => s.sortOrder).sort()).toEqual([0, 1, 2, 3, 4]);
@@ -150,10 +152,13 @@ describe("development world", () => {
     for (const team of teams) {
       const rating = team.rating!;
       const changes = team.ratingHistories.reduce((sum, h) => sum + h.ratingChange, 0);
-      expect(rating.rating, team.name).toBe(STARTING_RATING + changes);
+      // A Team's first result starts from its Lineup's average Player Elo.
+      const startingElo = team.ratingHistories[0]?.ratingBefore ?? STARTING_RATING;
+      expect(rating.rating, team.name).toBe(startingElo + changes);
+      expect(rating.division === null, team.name).toBe(rating.matchesPlayed === 0);
 
       // The history is a chain: each entry starts where the previous one ended.
-      let expectedBefore = STARTING_RATING;
+      let expectedBefore = startingElo;
       for (const h of team.ratingHistories) {
         expect(h.ratingBefore).toBe(expectedBefore);
         expect(h.ratingAfter).toBe(h.ratingBefore + h.ratingChange);
@@ -177,10 +182,6 @@ describe("development world", () => {
       });
       expect(team.ratingHistories).toHaveLength(outcomes.length);
     }
-
-    // Elo is zero-sum, so the league average never moves.
-    const total = teams.reduce((sum, t) => sum + t.rating!.rating, 0);
-    expect(total).toBe(STARTING_RATING * teams.length);
 
     expect(await db.match.count({ where: { status: "VERIFIED" } })).toBe(
       CORE_FIXTURES.length + BACKGROUND_FIXTURES.length,
@@ -219,6 +220,67 @@ describe("development world", () => {
     const appearances = await getVerifiedAppearancesBatch(userIds, db);
     expect(userIds).toHaveLength(5);
     expect(userIds.map(userId => appearances.get(userId))).toEqual([8, 8, 8, 8, 8]);
+  });
+
+  describe("Player Elo", () => {
+    const playerIdsOf = async (teamName: string) =>
+      (await db.teamMembership.findMany({ where: { team: { name: teamName } } })).map((m) => m.userId);
+    const ratingOf = (email: string) =>
+      db.playerRating.findFirst({ where: { user: { email } } });
+
+    it("is what a rebuild from the verified matches gives", async () => {
+      const read = async () => ({
+        ratings: await db.playerRating.findMany({
+          orderBy: { userId: "asc" },
+          omit: { createdAt: true, updatedAt: true },
+        }),
+        histories: await db.playerRatingHistory.findMany({
+          orderBy: [{ userId: "asc" }, { matchNumber: "asc" }],
+          omit: { id: true },
+        }),
+      });
+      const seeded = await read();
+      expect(seeded.histories).toHaveLength((CORE_FIXTURES.length + BACKGROUND_FIXTURES.length) * 10);
+
+      await rebuildPlayerRatings({ confirm: true }, db);
+      expect(await read()).toEqual(seeded);
+    });
+
+    it("is highest in Bab El Oued FC, of the Teams with Players of their own", async () => {
+      const best = await playerIdsOf("Bab El Oued FC");
+      const ratings = await db.playerRating.findMany();
+      const elos = (inTeam: boolean) =>
+        ratings.filter((r) => best.includes(r.userId) === inTeam).map((r) => r.rating);
+      expect(elos(true)).toHaveLength(5);
+      expect(Math.min(...elos(true))).toBeGreaterThan(Math.max(...elos(false)));
+    });
+
+    it("leaves one Player of Casbah United in Placement", async () => {
+      expect(await ratingOf(playerEmail("b", 5))).toMatchObject({ matchesPlayed: 2, division: null });
+      const replaced = await ratingOf(playerEmail("b", 4));
+      expect(replaced!.matchesPlayed).toBe(6);
+      expect(replaced!.division).not.toBeNull();
+    });
+  });
+
+  it("has a new Team of strong Players, open the same evening as Atlas Hydra FC", async () => {
+    const team = await db.team.findFirstOrThrow({
+      where: { name: "Algiers Select" },
+      include: { rating: true, members: { include: { user: true } }, availabilities: true },
+    });
+    expect(team.rating).toMatchObject({ matchesPlayed: 0, division: null });
+    expect(team.members.find((m) => m.role === "CAPTAIN")!.user.email).toBe(playerEmail("f", 1));
+
+    // Its Strength for 5-a-side: five members, so the average of all of them.
+    const elos = [...(await getPlayerElos(team.members.map((m) => m.userId), db)).values()];
+    expect(elos).toHaveLength(5);
+    expect(elos.reduce((sum, player) => sum + player.elo, 0) / 5).toBeGreaterThan(1050);
+
+    const atlas = await db.teamAvailability.findMany({
+      where: { status: "OPEN", team: { name: "Atlas Hydra FC" } },
+    });
+    const window = team.availabilities.find((a) => a.status === "OPEN")!;
+    expect(atlas.map((a) => a.startAt)).toContainEqual(window.startAt);
   });
 
   it("matches reliability counters to the seeded booking outcomes", async () => {
