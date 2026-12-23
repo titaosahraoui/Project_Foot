@@ -96,7 +96,14 @@ describe("rating schemas (M12-T02)", () => {
       awayScore: 1,
       verificationMethod: "UNANIMOUS",
     };
-    expect(applyVerifiedResultInputSchema.parse(input)).toEqual(input);
+    // Without Lineups, nobody is rated.
+    expect(applyVerifiedResultInputSchema.parse(input)).toEqual({
+      ...input,
+      homePlayerIds: [],
+      awayPlayerIds: [],
+    });
+    const withLineups = { ...input, homePlayerIds: ["player-1"], awayPlayerIds: ["player-2"] };
+    expect(applyVerifiedResultInputSchema.parse(withLineups)).toEqual(withLineups);
 
     expect(() =>
       applyVerifiedResultInputSchema.parse({

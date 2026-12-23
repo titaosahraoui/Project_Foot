@@ -319,9 +319,9 @@ describe("what the API sends about a Player", () => {
     const own = await get(`/ratings/players/${team.captainId}`, team.captainId);
     expect(own.body).toEqual({ userId: team.captainId, ...expected });
     const cards = (await get(`/teams/${team.id}`, team.captainId)).body.members;
-    expect(cards.map((card: any) => card.playerRating)).toEqual(
-      team.playerIds.map((userId) => ({ userId, ...expected })),
-    );
+    // The members come in no particular order.
+    expect(cards).toHaveLength(5);
+    for (const card of cards) expect(card.playerRating).toEqual({ userId: card.userId, ...expected });
   });
 
   it("sends a new Player as unrated", async () => {
