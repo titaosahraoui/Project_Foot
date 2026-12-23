@@ -40,6 +40,9 @@ export async function handleLifecycleJob(
     case "outcome-finalization": {
       return bookingsService.finalizeDueTeamOutcomes(deadlineDate);
     }
+    case "lineup-lock": {
+      return matchesService.keepLineupsAtKickOff(resourceId, deadlineDate);
+    }
     case "result-deadline": {
       return matchesService.processResultDeadlines(deadlineDate);
     }
@@ -137,6 +140,7 @@ export async function reconcileLifecycleDeadlines(
     challenges,
     bookings,
     outcomes,
+    lineupLocks,
     matchResults,
     consensusWindows,
   ] = await Promise.all([
@@ -144,6 +148,7 @@ export async function reconcileLifecycleDeadlines(
     matchmakingService.getActiveChallengeDeadlines(),
     bookingsService.getActiveBookingDeadlines(),
     bookingsService.getActiveOutcomeDeadlines(),
+    matchesService.getActiveLineupLocks(),
     matchesService.getActiveResultDeadlines(),
     matchesService.getActiveConsensusWindowDeadlines(),
   ]);
@@ -172,6 +177,11 @@ export async function reconcileLifecycleDeadlines(
       jobName: "outcome-finalization" as const,
       resourceId: o.resourceId,
       deadline: o.deadline,
+    })),
+    ...lineupLocks.map((l) => ({
+      jobName: "lineup-lock" as const,
+      resourceId: l.resourceId,
+      deadline: l.deadline,
     })),
     ...matchResults.map((m) => ({
       jobName: "result-deadline" as const,

@@ -1,0 +1,219 @@
+/** What a match keeps when a Captain submitted no Lineup (Spec 17, #238). */
+
+import type { MatchStatus } from "@prisma/client";
+import type { Queue } from "bullmq";
+import { afterAll, describe, expect, it, vi } from "vitest";
+import { prisma } from "../../lib/prisma";
+import * as queue from "../../lib/queue";
+import {
+  clearMatchWorld,
+  createTestMatch,
+  createTestPlayers,
+  createTestTeam,
+  saveTestLineup,
+  submitTestLineup,
+  type TestTeam,
+} from "../../test/match-world";
+import { reconcileLifecycleDeadlines } from "../../workers/lifecycle.worker";
+import * as matchesService from "./matches.service";
+
+const kickOff = new Date("2026-11-10T18:00:00.000Z");
+const before = (minutes: number) => new Date(kickOff.getTime() - minutes * 60_000);
+const newTeam = async () => createTestTeam(await createTestPlayers(5));
+
+async function fixture(status: MatchStatus = "SCHEDULED") {
+  const [home, away] = await Promise.all([newTeam(), newTeam()]);
+  const matchId = await createTestMatch(home, away, { startAt: kickOff, status });
+  return { home, away, matchId };
+}
+
+const kept = async (matchId: string, team: TestTeam) =>
+  prisma.matchLineupSnapshot.findMany({
+    where: { matchId, teamId: team.id },
+    include: { players: { orderBy: { sortOrder: "asc" } } },
+  });
+
+const leaveTeam = (team: TestTeam, userId: string) =>
+  prisma.teamMembership.update({
+    where: { teamId_userId: { teamId: team.id, userId } },
+    data: { status: "LEFT" },
+  });
+
+afterAll(clearMatchWorld);
+
+describe("the Lineup at kick-off", () => {
+  it("keeps the saved Lineup of a Team that submitted none", async () => {
+    const { home, away, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+
+    const result = await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+
+    expect(result).toEqual({ keptTeamIds: [home.id] });
+    const [snapshot, ...others] = await kept(matchId, home);
+    expect(others).toHaveLength(0);
+    expect(snapshot).toMatchObject({
+      source: "SAVED_LINEUP",
+      version: 1,
+      isCurrent: true,
+      submittedById: home.captainId,
+      formationCode: "1-2-1",
+    });
+    expect(snapshot!.players.map((p) => [p.userId, p.positionCode, p.sortOrder])).toEqual(
+      ["GK", "LB", "RB", "CM", "ST"].map((position, i) => [home.playerIds[i], position, i]),
+    );
+    expect(await kept(matchId, away)).toHaveLength(0);
+  });
+
+  it("leaves a Lineup the Captain submitted alone", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    await submitTestLineup(matchId, home);
+
+    expect(await matchesService.keepLineupsAtKickOff(matchId, kickOff)).toEqual({ keptTeamIds: [] });
+    expect((await kept(matchId, home)).map((s) => s.source)).toEqual(["CAPTAIN"]);
+  });
+
+  it("does nothing before kick-off", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+
+    await matchesService.keepLineupsAtKickOff(matchId, new Date(kickOff.getTime() - 1));
+    expect(await kept(matchId, home)).toHaveLength(0);
+  });
+
+  it.each([
+    ["at kick-off", 0, 0],
+    ["during the match", -30, 0],
+    ["a minute before kick-off", 1, 1],
+  ])("a saved Lineup last changed %s: %i minutes before, %i kept", async (_, minutes, count) => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(minutes));
+
+    // The job can run late, long after the change.
+    await matchesService.keepLineupsAtKickOff(matchId, before(-180));
+    expect(await kept(matchId, home)).toHaveLength(count);
+  });
+
+  it("waits for a save under way at kick-off, then doesn't use it", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+
+    const keeping = await prisma.$transaction(async (tx) => {
+      await tx.teamLineup.update({
+        where: { teamId_format: { teamId: home.id, format: "FIVE_A_SIDE" } },
+        data: { updatedAt: kickOff },
+      });
+      const result = matchesService.keepLineupsAtKickOff(matchId, kickOff);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return { result };
+    });
+    expect(await keeping.result).toEqual({ keptTeamIds: [] });
+  });
+
+  it("keeps nothing when the Team saved a Lineup for another Format only", async () => {
+    const team = await createTestTeam(await createTestPlayers(7));
+    const matchId = await createTestMatch(team, await newTeam(), { startAt: kickOff, status: "SCHEDULED" });
+    await saveTestLineup(team, before(60), { format: "SEVEN_A_SIDE" });
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    expect(await kept(matchId, team)).toHaveLength(0);
+  });
+
+  it("drops Players who left the Team and leaves their positions empty", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    await leaveTeam(home, home.playerIds[2]!);
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    const [snapshot] = await kept(matchId, home);
+    expect(snapshot!.players.map((p) => p.positionCode)).toEqual(["GK", "LB", "CM", "ST"]);
+  });
+
+  it("keeps the Lineup without a Captain who left before kick-off", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    await leaveTeam(home, home.captainId);
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    const [snapshot] = await kept(matchId, home);
+    expect(snapshot!.submittedById).toBe(home.captainId);
+    expect(snapshot!.players.map((p) => p.userId)).toEqual(home.playerIds.slice(1));
+  });
+
+  it("keeps nothing when nobody in the saved Lineup is still in the Team", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    for (const userId of home.playerIds) await leaveTeam(home, userId);
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    expect(await kept(matchId, home)).toHaveLength(0);
+  });
+
+  it.each<[MatchStatus, number]>([
+    ["CANCELLED", 0],
+    ["NO_SHOW", 0],
+    // Verification already settled which Lineups count, so a late job adds nothing.
+    ["VERIFIED", 0],
+    ["AWAITING_RESULTS", 1],
+    ["DISPUTED", 1],
+  ])("a match that is %s: %i kept", async (status, count) => {
+    const { home, matchId } = await fixture(status);
+    await saveTestLineup(home, before(60));
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    expect(await kept(matchId, home)).toHaveLength(count);
+  });
+
+  it("keeps one Lineup per Team when it runs again, or several times at once", async () => {
+    const { home, away, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    await saveTestLineup(away, before(60));
+
+    const run = () => matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    const results = await Promise.all([run(), run(), run()]);
+    expect(results.flatMap((r) => r.keptTeamIds).sort()).toEqual([home.id, away.id].sort());
+
+    expect(await run()).toEqual({ keptTeamIds: [] });
+    expect(await kept(matchId, home)).toHaveLength(1);
+    expect(await kept(matchId, away)).toHaveLength(1);
+  });
+});
+
+describe("the lineup-lock job", () => {
+  it("is queued for kick-off when a match is scheduled", async () => {
+    const enqueue = vi.spyOn(queue, "tryEnqueueLifecycleJob").mockResolvedValue(null);
+    const { home, away, matchId } = await fixture();
+    const { bookingId, pitchOwnerId, endAt } = await prisma.match.findUniqueOrThrow({ where: { id: matchId } });
+    await prisma.match.delete({ where: { id: matchId } });
+
+    const match = await matchesService.scheduleFromConfirmedBooking({
+      bookingId,
+      homeTeamId: home.id,
+      awayTeamId: away.id,
+      pitchOwnerId,
+      startAt: kickOff,
+      endAt,
+      format: "FIVE_A_SIDE",
+    });
+    expect(enqueue).toHaveBeenCalledWith("lineup-lock", match.id, kickOff);
+  });
+
+  it("is queued again at startup for matches scheduled or awaiting results", async () => {
+    const scheduled = await fixture("SCHEDULED");
+    const awaiting = await fixture("AWAITING_RESULTS");
+    const cancelled = await fixture("CANCELLED");
+    const add = vi.fn(async (_name: string, _data: unknown, options: { jobId: string }) => ({ id: options.jobId }));
+
+    const { deadlines } = await reconcileLifecycleDeadlines(kickOff, { add } as unknown as Queue<queue.LifecycleJobData>);
+
+    const locks = deadlines.filter((d) => d.jobName === "lineup-lock");
+    for (const { matchId } of [scheduled, awaiting]) {
+      expect(locks).toContainEqual({
+        jobName: "lineup-lock",
+        resourceId: matchId,
+        deadlineIso: kickOff.toISOString(),
+      });
+    }
+    expect(locks.some((d) => d.resourceId === cancelled.matchId)).toBe(false);
+  });
+});

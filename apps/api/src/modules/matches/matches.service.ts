@@ -57,6 +57,8 @@ import type {
   MatchWithParticipants,
 } from "./matches.repository";
 
+export { getActiveLineupLocks, keepLineupsAtKickOff } from "./kick-off-lineups";
+
 export interface ScheduleMatchInput {
   bookingId: string;
   homeTeamId?: string;
@@ -265,6 +267,14 @@ export function toMatchLineupSnapshot(
   };
 }
 
+/** Queues everything that happens to a scheduled match on its own. */
+async function enqueueMatchJobs({ id, startAt, endAt }: { id: string; startAt: Date; endAt: Date }) {
+  await tryEnqueueLifecycleJob("lineup-lock", id, startAt);
+  await tryEnqueueLifecycleJob("result-deadline", id, new Date(endAt.getTime() + 48 * 3600 * 1000));
+  const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
+  await tryEnqueueLifecycleJob("match-reminder", id, reminderTime);
+}
+
 /**
  * Schedules a match from a confirmed booking.
  * Idempotent by bookingId and snapshots active captain IDs.
@@ -329,21 +339,13 @@ export async function scheduleFromConfirmedBooking(
       tx,
     );
 
-    const summary = toScheduledMatchSummary(match);
-    const deadline = new Date(new Date(summary.endAt).getTime() + 48 * 3600 * 1000);
-    await tryEnqueueLifecycleJob("result-deadline", summary.id, deadline);
-    const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
-    await tryEnqueueLifecycleJob("match-reminder", summary.id, reminderTime);
-    return summary;
+    await enqueueMatchJobs(match);
+    return toScheduledMatchSummary(match);
   } catch (err: unknown) {
     const concurrent = await repo.findMatchByBookingId(input.bookingId, tx);
     if (concurrent) {
-      const summary = toScheduledMatchSummary(concurrent);
-      const deadline = new Date(new Date(summary.endAt).getTime() + 48 * 3600 * 1000);
-      await tryEnqueueLifecycleJob("result-deadline", summary.id, deadline);
-      const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
-      await tryEnqueueLifecycleJob("match-reminder", summary.id, reminderTime);
-      return summary;
+      await enqueueMatchJobs(concurrent);
+      return toScheduledMatchSummary(concurrent);
     }
     throw err;
   }

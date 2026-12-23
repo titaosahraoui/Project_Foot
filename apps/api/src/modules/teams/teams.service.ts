@@ -3,6 +3,7 @@ import type {
   FormatCode,
   Invitation,
   PlayerCard,
+  PlayerPosition,
   SetTeamLineupInput,
   TeamDetail,
   TeamLineup,
@@ -325,12 +326,8 @@ export async function setLineup(
   const activeMemberIds = new Set(team.members.map((m) => m.userId));
   validateLineup(format, input, activeMemberIds);
 
-  const lineup = await repo.saveLineup(
-    teamId,
-    format,
-    input.formationCode,
-    userId,
-    input.slots,
+  const lineup = await withTransaction((tx) =>
+    repo.saveLineup(teamId, format, input.formationCode, userId, input.slots, tx),
   );
   return toTeamLineup(lineup);
 }
@@ -340,6 +337,45 @@ export async function getLineups(teamId: string): Promise<TeamLineup[]> {
   if (!team) throw new HttpError(404, "Team not found");
   const lineups = await repo.findLineupsByTeamId(teamId);
   return lineups.map(toTeamLineup);
+}
+
+export interface SavedLineup {
+  formationCode: string;
+  updatedAt: Date;
+  /** Active members only: the positions of Players who left are missing. */
+  slots: {
+    userId: string;
+    displayName: string;
+    avatarUrl: string | null;
+    primaryPosition: PlayerPosition | null;
+    positionCode: string;
+    sortOrder: number;
+  }[];
+}
+
+/**
+ * The Team's saved Lineup for a Format, or null when none is saved. Nobody can change it
+ * until `tx` ends.
+ */
+export async function getSavedLineup(
+  teamId: string,
+  format: FormatCode,
+  tx: RepositoryContext,
+): Promise<SavedLineup | null> {
+  const lineup = await repo.lockLineupByTeamAndFormat(teamId, format, tx);
+  if (!lineup) return null;
+  const team = await repo.findTeamById(teamId, tx);
+  const members = new Map(team?.members.map((member) => [member.userId, member.user]));
+  return {
+    formationCode: lineup.formationCode,
+    updatedAt: lineup.updatedAt,
+    slots: lineup.slots.flatMap(({ userId, positionCode, sortOrder }) => {
+      const user = members.get(userId);
+      if (!user) return [];
+      const { displayName, avatarUrl, position } = user;
+      return [{ userId, displayName, avatarUrl, primaryPosition: position, positionCode, sortOrder }];
+    }),
+  };
 }
 
 export async function invite(teamId: string, userId: string, email: string): Promise<void> {
