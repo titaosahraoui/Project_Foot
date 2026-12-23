@@ -207,10 +207,11 @@ describe("Opponents by Strength", () => {
     expect(await recommendationsFor(team, window)).toMatchObject({ total: 0, yourStrength: null });
   });
 
-  it("asks the database as many questions for six candidates as for one", async () => {
+  it("reads Strength in as many queries for six candidates as for one", async () => {
     const startAt = nextEvening();
     const team = await teamOf(1000);
     const window = await openWindow(team, startAt);
+    // Counts what runs on the client it is given, as the Strength reads do.
     let operations = 0;
     const counting = prisma.$extends({
       query: {

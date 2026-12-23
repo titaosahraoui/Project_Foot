@@ -123,7 +123,7 @@ describe("scoreRecommendation", () => {
   it("returns 100 for exact match (level on Strength, 0 km distance)", () => {
     const score = scoreRecommendation({
       strengthDifference: 0,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     });
@@ -134,7 +134,7 @@ describe("scoreRecommendation", () => {
     // diff == tolerance (level = 0), distance == radius (distance = 0)
     const score = scoreRecommendation({
       strengthDifference: 150,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 10,
       mutualRadiusKm: 10,
     });
@@ -145,7 +145,7 @@ describe("scoreRecommendation", () => {
     // level = 1 - 1 = 0 (weight 0.65 -> 0), distance = 1 - 0 = 1 (weight 0.35 -> 35)
     const score = scoreRecommendation({
       strengthDifference: 150,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     });
@@ -156,7 +156,7 @@ describe("scoreRecommendation", () => {
     // level = 1 - 0 = 1 (weight 0.65 -> 65), distance = 1 - 1 = 0 (weight 0.35 -> 0)
     const score = scoreRecommendation({
       strengthDifference: 0,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 10,
       mutualRadiusKm: 10,
     });
@@ -167,7 +167,7 @@ describe("scoreRecommendation", () => {
     // diff exceeds tolerance (level = 0), distance exceeds radius (distance = 0)
     const score = scoreRecommendation({
       strengthDifference: 250,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 25,
       mutualRadiusKm: 10,
     });
@@ -180,7 +180,7 @@ describe("scoreRecommendation", () => {
     // sum = 0.50 -> 100 * 0.5 = 50
     const score = scoreRecommendation({
       strengthDifference: 75,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 5,
       mutualRadiusKm: 10,
     });
@@ -191,7 +191,7 @@ describe("scoreRecommendation", () => {
     // 100 × (0.65 × 0.5 + 0.35 × 1) = 67.5
     const score = scoreRecommendation({
       strengthDifference: 75,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     });
@@ -201,13 +201,13 @@ describe("scoreRecommendation", () => {
   it("handles negative strengthDifference symmetrically using absolute difference", () => {
     const positive = scoreRecommendation({
       strengthDifference: 75,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 5,
       mutualRadiusKm: 10,
     });
     const negative = scoreRecommendation({
       strengthDifference: -75,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 5,
       mutualRadiusKm: 10,
     });
@@ -221,7 +221,7 @@ describe("scoreRecommendation", () => {
     // total = 0.476667 + 0.245 = 0.721667 -> 72.1667 -> round = 72
     const score = scoreRecommendation({
       strengthDifference: 40,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 3,
       mutualRadiusKm: 10,
     });
@@ -232,7 +232,7 @@ describe("scoreRecommendation", () => {
     // Reliability is deliberately omitted from score inputs as per specification
     const input = {
       strengthDifference: 0,
-      mutualEloTolerance: 150,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     };

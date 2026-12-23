@@ -19,7 +19,7 @@ Amateur Teams in Algiers can usually find a pitch and a few friends. What's hard
 ![Home, challenge, book, verify and climb: the loop in the Player app](assets/player-app.jpg)
 
 1. A **Captain** publishes when, where and in which Format their Team can play.
-2. FootConnect recommends opponents and says why each one fits: Strength, distance, Format and time.
+2. FootConnect recommends opponents and says why each one fits: level, distance, Format and time.
 3. The Captain sends a **challenge**. The other Captain accepts or declines.
 4. The challenging Captain, now the **Organizer**, books a Pitch at a fixed price.
 5. The **Pitch Owner** confirms, and the match exists.

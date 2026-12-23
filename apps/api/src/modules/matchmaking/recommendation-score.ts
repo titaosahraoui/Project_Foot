@@ -4,7 +4,7 @@ export const EARTH_RADIUS_KM = 6371;
 
 export interface ScoreRecommendationInput {
   strengthDifference: number;
-  mutualEloTolerance: number;
+  mutualStrengthRange: number;
   distanceKm: number;
   mutualRadiusKm: number;
 }
@@ -56,7 +56,7 @@ export interface RecommendationEligibilityResult {
   overlapMinutes?: number;
   strengthDifference?: number;
   mutualRadiusKm?: number;
-  mutualEloTolerance?: number;
+  mutualStrengthRange?: number;
 }
 
 /**
@@ -130,9 +130,14 @@ export function overlapMinutes(
   return Math.floor(diffMs / (60 * 1000));
 }
 
+/** One part of the score: 1 with no gap, down to 0 at the limit both Teams accept. */
+export function closeness(gap: number, limit: number): number {
+  return limit > 0 ? 1 - Math.min(gap / limit, 1) : 0;
+}
+
 /**
  * Calculates an explainable recommendation score from 0 to 100 based on:
- * - 65% level, from the Strength gap: 1 - min(|diff| / mutualTolerance, 1)
+ * - 65% level, from the Strength gap: 1 - min(|diff| / mutualStrengthRange, 1)
  * - 35% distance proximity: 1 - min(distance / mutualRadius, 1)
  * Score = Math.round(100 * (0.65 * level + 0.35 * distance))
  *
@@ -140,24 +145,16 @@ export function overlapMinutes(
  */
 export function scoreRecommendation({
   strengthDifference,
-  mutualEloTolerance,
+  mutualStrengthRange,
   distanceKm,
   mutualRadiusKm,
 }: ScoreRecommendationInput): number {
   const diff = Math.abs(strengthDifference);
   const distance = Math.max(0, distanceKm);
 
-  const levelComponent =
-    mutualEloTolerance > 0
-      ? Math.max(0, 1 - Math.min(diff / mutualEloTolerance, 1))
-      : 0;
-
-  const distanceComponent =
-    mutualRadiusKm > 0
-      ? Math.max(0, 1 - Math.min(distance / mutualRadiusKm, 1))
-      : 0;
-
-  const weightedSum = 0.65 * levelComponent + 0.35 * distanceComponent;
+  const weightedSum =
+    0.65 * closeness(diff, mutualStrengthRange) +
+    0.35 * closeness(distance, mutualRadiusKm);
   return Math.round(100 * weightedSum);
 }
 
@@ -228,19 +225,19 @@ export function checkRecommendationEligibility(
   }
 
   // 8. Strength difference within min(toleranceA, toleranceB)
-  const mutualTolerance = Math.min(
+  const mutualRange = Math.min(
     candidateA.availability.eloTolerance,
     candidateB.availability.eloTolerance,
   );
   const strengthDiff = Math.abs(
     candidateA.team.strength - candidateB.team.strength,
   );
-  if (strengthDiff > mutualTolerance) {
+  if (strengthDiff > mutualRange) {
     return {
       eligible: false,
       reason: "STRENGTH_DIFF_EXCEEDS_TOLERANCE",
       strengthDifference: strengthDiff,
-      mutualEloTolerance: mutualTolerance,
+      mutualStrengthRange: mutualRange,
       distanceKm: distance,
       mutualRadiusKm: mutualRadius,
       overlapMinutes: overlap,
@@ -253,7 +250,7 @@ export function checkRecommendationEligibility(
     overlapMinutes: overlap,
     strengthDifference: strengthDiff,
     mutualRadiusKm: mutualRadius,
-    mutualEloTolerance: mutualTolerance,
+    mutualStrengthRange: mutualRange,
   };
 }
 

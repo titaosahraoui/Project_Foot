@@ -474,7 +474,7 @@ export function setTeamStrength(teamId: string, format: FormatCode, target: numb
 - [x] **Step 2: Run it.** Expected: FAIL.
 - [x] **Step 3: Implement** with one `getTeamStrengths` call per request. Replace the four `?? 1200` fallbacks with `STARTING_ELO`.
 - [x] **Step 4: Run it again.** Expected: PASS.
-- [x] **Step 5: Commit** `feat(api): Strength on challenges [17.3]`, run the slice's checks and open the PR.
+- [ ] **Step 5: Commit** `feat(api): Strength on challenges [17.3]`, run the slice's checks and open the PR.
 
 ---
 

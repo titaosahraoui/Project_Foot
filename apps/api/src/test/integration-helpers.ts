@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import type { Express } from "express";
-import type {
-  AuthResponse,
-  ClientSurface,
-  FormatCode,
-  RegisterInput,
-  UserRole,
+import {
+  STARTING_ELO,
+  type AuthResponse,
+  type ClientSurface,
+  type FormatCode,
+  type RegisterInput,
+  type UserRole,
 } from "@footconnect/shared";
 import { signAccessToken } from "../lib/jwt";
 import { hashPassword } from "../lib/password";
@@ -120,7 +121,7 @@ export async function setTeamStrength(
   });
   const places = SUPPORTED_FORMATIONS[format].playerCount;
   const rated = Math.min(members.length, places);
-  const total = places * target - (places - rated) * 1000;
+  const total = places * target - (places - rated) * STARTING_ELO;
   const ratings = members.map(({ userId }, i) => ({
     userId,
     rating: Math.floor(total / rated) + (i < total % rated ? 1 : 0),
