@@ -44,7 +44,7 @@ import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
 import { evaluateConsensus } from "./result-consensus";
-import { ensureSystemDispute, verifyMatchResult } from "./result-verification";
+import { ensureSystemDispute, lineupPlayerIds, verifyMatchResult } from "./result-verification";
 import { prisma } from "../../lib/prisma";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -270,7 +270,11 @@ export function toMatchLineupSnapshot(
 /** Queues everything that happens to a scheduled match on its own. */
 async function enqueueMatchJobs({ id, startAt, endAt }: { id: string; startAt: Date; endAt: Date }) {
   await tryEnqueueLifecycleJob("lineup-lock", id, startAt);
-  await tryEnqueueLifecycleJob("result-deadline", id, new Date(endAt.getTime() + 48 * 3600 * 1000));
+  await tryEnqueueLifecycleJob(
+    "result-deadline",
+    id,
+    new Date(endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000),
+  );
   const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
   await tryEnqueueLifecycleJob("match-reminder", id, reminderTime);
 }
@@ -674,6 +678,17 @@ export async function submitMatchLineup(
   );
 
   return withTransaction(async (tx) => {
+    // Kick-off, or another submission, may have settled the Lineup since the checks above.
+    await repo.lockMatch(matchId, tx);
+    const latest = await repo.findLatestLineupSnapshot(matchId, teamId, tx);
+    if (latest?.id !== existing?.id) {
+      throw new HttpError(
+        409,
+        "The match already has another Lineup for this Team. Reload the match to see it.",
+        "CONFLICT",
+      );
+    }
+
     let nextVersion = 1;
     if (isReplacement && existing) {
       await repo.supersedeLineupSnapshot(
@@ -2147,32 +2162,19 @@ export async function getOpenMatchResultDisputesForOwner(
   return repo.findOpenMatchResultDisputesForOwner(ownerId, tx);
 }
 
-export interface VerifiedLineups {
-  matchId: string;
-  homeTeamId: string;
-  awayTeamId: string;
-  homeScore: number;
-  awayScore: number;
-  /** Empty when the match kept no Lineup for the Team. */
-  homePlayerIds: string[];
-  awayPlayerIds: string[];
-}
-
 /** Every Verified Result with the Lineups it counts, in no particular order. */
-export async function getVerifiedLineups(tx?: RepositoryContext): Promise<VerifiedLineups[]> {
+export async function getVerifiedLineups(tx?: RepositoryContext): Promise<ratingsService.RatedMatch[]> {
   const matches = await repo.findVerifiedLineups(tx);
   return matches.flatMap(({ id, homeTeamId, awayTeamId, result, lineupSnapshots }) => {
     if (!result) return [];
-    const playerIds = (teamId: string) =>
-      lineupSnapshots.find((l) => l.teamId === teamId)?.players.map((p) => p.userId) ?? [];
     return [
       {
         matchId: id,
         homeTeamId,
         awayTeamId,
         ...result,
-        homePlayerIds: playerIds(homeTeamId),
-        awayPlayerIds: playerIds(awayTeamId),
+        homePlayerIds: lineupPlayerIds(lineupSnapshots, homeTeamId),
+        awayPlayerIds: lineupPlayerIds(lineupSnapshots, awayTeamId),
       },
     ];
   });

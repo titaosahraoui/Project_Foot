@@ -236,12 +236,13 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.spyOn(repo, "lockMatch").mockResolvedValue();
   });
 
   // 1. Both Teams: Home and Away captains can submit before match start
   it("allows designated HOME captain to submit lineup before match start", async () => {
     vi.spyOn(repo, "findMatchById").mockResolvedValueOnce(matchFixture);
-    vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValueOnce(null);
+    vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValue(null);
     vi.spyOn(teamsService, "validateMatchLineup").mockResolvedValueOnce(validPlayerCardMap);
     const createSpy = vi.spyOn(repo, "createLineupSnapshot").mockResolvedValueOnce(
       mockCreatedSnapshot(homeTeamId, homeCaptainId, 1),
@@ -282,7 +283,7 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
 
   it("allows designated AWAY captain to submit lineup before match start", async () => {
     vi.spyOn(repo, "findMatchById").mockResolvedValueOnce(matchFixture);
-    vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValueOnce(null);
+    vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValue(null);
     vi.spyOn(teamsService, "validateMatchLineup").mockResolvedValueOnce(validPlayerCardMap);
     const createSpy = vi.spyOn(repo, "createLineupSnapshot").mockResolvedValueOnce(
       mockCreatedSnapshot(awayTeamId, awayCaptainId, 1),
@@ -477,7 +478,7 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
   it("allows replacement before deadline retaining previous snapshot version and incrementing version to 2", async () => {
     const existingV1 = mockCreatedSnapshot(homeTeamId, homeCaptainId, 1);
     vi.spyOn(repo, "findMatchById").mockResolvedValueOnce(matchFixture);
-    vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValueOnce(existingV1);
+    vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValue(existingV1);
     vi.spyOn(teamsService, "validateMatchLineup").mockResolvedValueOnce(validPlayerCardMap);
 
     const supersedeSpy = vi.spyOn(repo, "supersedeLineupSnapshot").mockResolvedValueOnce(undefined);

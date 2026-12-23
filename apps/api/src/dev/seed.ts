@@ -6,8 +6,7 @@ import { calculateReliability } from "../modules/bookings/reliability";
 import { resolveEventNotifications } from "../modules/notifications/notifications.service";
 import { nextDivision, type DivisionLevel } from "@footconnect/shared";
 import { calculateEloDelta } from "../modules/ratings/elo";
-import { rateMatch, type PlayerRecord } from "../modules/ratings/player-elo";
-import { toPlayerHistory } from "../modules/ratings/ratings.service";
+import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
 import {
   BACKGROUND_FIXTURES,
@@ -146,7 +145,6 @@ export async function resetAndSeed(
   const results: Prisma.MatchResultCreateManyInput[] = [];
   const resultDisputes: Prisma.MatchResultDisputeCreateManyInput[] = [];
   const ratingHistories: Prisma.RatingHistoryCreateManyInput[] = [];
-  const playerRatingHistories: Prisma.PlayerRatingHistoryCreateManyInput[] = [];
   const notifications: Prisma.NotificationCreateManyInput[] = [];
 
   // ---- Accounts -----------------------------------------------------------------------------
@@ -1111,34 +1109,24 @@ export async function resetAndSeed(
       losses: number;
     }
   >;
-  const playerRecords = new Map<string, PlayerRecord>();
+  const ledger = new PlayerRatingLedger();
 
   verifiedLog.sort((x, y) => x.verifiedAt.getTime() - y.verifiedAt.getTime());
   for (const m of verifiedLog) {
     const home = record[m.home];
     const away = record[m.away];
-    const rated = rateMatch({
-      players: playerRecords,
-      homePlayerIds: m.homePlayerIds,
-      awayPlayerIds: m.awayPlayerIds,
-      homeTeamElo: home.rating,
-      awayTeamElo: away.rating,
-      homeScore: m.score[0],
-      awayScore: m.score[1],
-    });
-    for (const [side, team] of [[rated.home, m.home], [rated.away, m.away]] as const) {
-      for (const player of side) {
-        playerRecords.set(player.userId, {
-          userId: player.userId,
-          elo: player.after,
-          ratedMatches: player.matchNumber,
-          division: player.division,
-        });
-        playerRatingHistories.push(
-          toPlayerHistory(player, { matchId: m.matchId, teamId: teamCtx[team].id, createdAt: m.verifiedAt }),
-        );
-      }
-    }
+    const rated = ledger.rate(
+      {
+        matchId: m.matchId,
+        homeTeamId: teamCtx[m.home].id,
+        awayTeamId: teamCtx[m.away].id,
+        homeScore: m.score[0],
+        awayScore: m.score[1],
+        homePlayerIds: m.homePlayerIds,
+        awayPlayerIds: m.awayPlayerIds,
+      },
+      { homeTeamElo: home.rating, awayTeamElo: away.rating, appliedAt: m.verifiedAt },
+    );
     const elo = calculateEloDelta(rated.homeTeamElo, rated.awayTeamElo, m.score[0], m.score[1]);
     for (const [team, opponent, side] of [
       [m.home, m.away, elo.home],
@@ -1174,15 +1162,7 @@ export async function resetAndSeed(
     createdAt: worldCreatedAt,
   }));
 
-  const playerRatings: Prisma.PlayerRatingCreateManyInput[] = [...playerRecords.values()].map(
-    ({ userId, elo, ratedMatches, division }) => ({
-      userId,
-      rating: elo,
-      matchesPlayed: ratedMatches,
-      division,
-      createdAt: worldCreatedAt,
-    }),
-  );
+  const playerRatings = ledger.ratings.map((rating) => ({ ...rating, createdAt: worldCreatedAt }));
 
   const teamReliabilities: Prisma.TeamReliabilityCreateManyInput[] = TEAM_KEYS.map((k) => {
     const calc = calculateReliability(outcomeLog[k]);
@@ -1231,7 +1211,7 @@ export async function resetAndSeed(
     db.matchResult.createMany({ data: results }),
     db.matchResultDispute.createMany({ data: resultDisputes }),
     db.ratingHistory.createMany({ data: ratingHistories }),
-    db.playerRatingHistory.createMany({ data: playerRatingHistories }),
+    db.playerRatingHistory.createMany({ data: ledger.histories }),
     db.notification.createMany({ data: notifications }),
   ]);
 
@@ -1244,7 +1224,7 @@ export async function resetAndSeed(
     matches: matches.length,
     verifiedMatches: verifiedLog.length,
     ratingHistories: ratingHistories.length,
-    playerRatingHistories: playerRatingHistories.length,
+    playerRatingHistories: ledger.histories.length,
     notifications: notifications.length,
   };
 }

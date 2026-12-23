@@ -24,7 +24,7 @@ Amateur Teams in Algiers can usually find a pitch and a few friends. What's hard
 4. The challenging Captain, now the **Organizer**, books a Pitch at a fixed price.
 5. The **Pitch Owner** confirms, and the match exists.
 6. After the match, both Captains and the Pitch Owner each submit the score without seeing the others.
-7. When the scores agree, the result is verified and both Teams' **Elo** changes.
+7. When the scores agree, the result is verified, and the **Elo** of both Teams and of the Players in their Lineups changes.
 
 Pitch Owners get a second benefit: every Team has a **reliability** record, built from whether it turned up to past Bookings.
 
@@ -61,7 +61,8 @@ We use the same words in code, UI, issues and conversation. The [glossary](../GL
 | **Accepting isn't booking**         | An accepted challenge means "we agree to play". There's no match until the Pitch Owner confirms the Booking. |
 | **A Pitch can't be double-booked**  | PostgreSQL itself refuses overlapping Bookings. Checks in the code only give friendlier errors.              |
 | **Three scores**                    | All three agree: verified. Two agree: the third has 24 hours to dispute. None agree: an Admin decides.       |
-| **Elo is zero-sum**                 | Teams start at 1000 and what one gains the other loses. Only a verified result changes it, exactly once.     |
+| **Team Elo is zero-sum**            | What one Team gains the other loses. A new Team starts from its first Lineup's average Player Elo, or 1000.  |
+| **Only a verified result counts**   | It changes Team Elo and Player Elo together, exactly once.                                                   |
 | **Reliability isn't Elo**           | Elo says how well a Team plays. Reliability says whether it turns up.                                        |
 | **An owner's cancellation is free** | If the Pitch Owner cancels, neither Team's reliability is affected.                                          |
 

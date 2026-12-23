@@ -15,6 +15,7 @@ import {
   type TestTeam,
 } from "../../test/match-world";
 import { reconcileLifecycleDeadlines } from "../../workers/lifecycle.worker";
+import { SUPPORTED_FORMATIONS } from "../teams/lineup-rules";
 import * as matchesService from "./matches.service";
 
 const kickOff = new Date("2026-11-10T18:00:00.000Z");
@@ -176,6 +177,28 @@ describe("the Lineup at kick-off", () => {
     expect(await run()).toEqual({ keptTeamIds: [] });
     expect(await kept(matchId, home)).toHaveLength(1);
     expect(await kept(matchId, away)).toHaveLength(1);
+  });
+});
+
+describe("a Captain submitting at the moment of kick-off", () => {
+  it("is told the Lineup is settled when the saved one was kept first", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    const { formationCode, positions } = SUPPORTED_FORMATIONS.FIVE_A_SIDE;
+    const slots = home.playerIds.map((userId, i) => ({ userId, positionCode: positions[i]!, sortOrder: i }));
+
+    // The submission arrives while the job still holds the match.
+    let submitting: Promise<unknown> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await matchesService.keepLineupsAtKickOff(matchId, kickOff, tx);
+      submitting = matchesService
+        .submitMatchLineup(home.captainId, matchId, home.id, { formationCode, slots }, undefined, before(1))
+        .catch((error: unknown) => error);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    expect(await submitting).toMatchObject({ status: 409, code: "CONFLICT" });
+    expect((await kept(matchId, home)).map((s) => s.source)).toEqual(["SAVED_LINEUP"]);
   });
 });
 

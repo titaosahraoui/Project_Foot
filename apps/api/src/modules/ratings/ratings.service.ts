@@ -314,8 +314,7 @@ export async function getPlayerMatchChange(
   };
 }
 
-/** The history row for one rated Player. */
-export function toPlayerHistory(
+function toPlayerHistory(
   player: PlayerMatchRating,
   { matchId, teamId, createdAt }: { matchId: string; teamId: string; createdAt: Date },
 ): Prisma.PlayerRatingHistoryCreateManyInput {
@@ -531,8 +530,44 @@ export interface RatedMatch {
   awayTeamId: string;
   homeScore: number;
   awayScore: number;
+  /** Empty when the match kept no Lineup for the Team. */
   homePlayerIds: string[];
   awayPlayerIds: string[];
+}
+
+/** Every Player's rating and history while matches are replayed one after another. */
+export class PlayerRatingLedger {
+  private readonly players = new Map<string, PlayerRecord>();
+  readonly histories: Prisma.PlayerRatingHistoryCreateManyInput[] = [];
+
+  /** Rates one match. The Teams' Elo is theirs before it, or null for a first result. */
+  rate(
+    match: RatedMatch,
+    teams: { homeTeamElo: number | null; awayTeamElo: number | null; appliedAt: Date },
+  ): ReturnType<typeof rateMatch> {
+    const { homeTeamElo, awayTeamElo, appliedAt: createdAt } = teams;
+    const rated = rateMatch({ ...match, players: this.players, homeTeamElo, awayTeamElo });
+    for (const [side, teamId] of [
+      [rated.home, match.homeTeamId],
+      [rated.away, match.awayTeamId],
+    ] as const) {
+      for (const player of side) {
+        const { userId, after, matchNumber, division } = player;
+        this.players.set(userId, { userId, elo: after, ratedMatches: matchNumber, division });
+        this.histories.push(toPlayerHistory(player, { matchId: match.matchId, teamId, createdAt }));
+      }
+    }
+    return rated;
+  }
+
+  get ratings(): repo.PlayerRatingRow[] {
+    return [...this.players.values()].map(({ userId, elo, ratedMatches, division }) => ({
+      userId,
+      rating: elo,
+      matchesPlayed: ratedMatches,
+      division,
+    }));
+  }
 }
 
 export interface PlayerRatingsReplay {
@@ -558,44 +593,26 @@ export async function replayPlayerRatings(
   tx?: RepositoryContext,
 ): Promise<PlayerRatingsReplay> {
   const byId = new Map(matches.map((match) => [match.matchId, match]));
-  const applied = new Map<string, { createdAt: Date; eloBefore: Map<string, number> }>();
+  const applied = new Map<string, { appliedAt: Date; eloBefore: Map<string, number> }>();
   for (const history of await repo.findRatingHistoriesInOrder(tx)) {
-    const entry = applied.get(history.matchId) ?? { createdAt: history.createdAt, eloBefore: new Map() };
+    const entry = applied.get(history.matchId) ?? { appliedAt: history.createdAt, eloBefore: new Map() };
     entry.eloBefore.set(history.teamId, history.ratingBefore);
     applied.set(history.matchId, entry);
   }
 
-  const players = new Map<string, PlayerRecord>();
-  const histories: Prisma.PlayerRatingHistoryCreateManyInput[] = [];
+  const ledger = new PlayerRatingLedger();
   let rated = 0;
-  for (const [matchId, { createdAt, eloBefore }] of applied) {
+  for (const [matchId, { appliedAt, eloBefore }] of applied) {
     const match = byId.get(matchId);
     if (!match) continue;
-    const { home, away } = rateMatch({
-      ...match,
-      players,
+    const { home, away } = ledger.rate(match, {
       homeTeamElo: eloBefore.get(match.homeTeamId) ?? null,
       awayTeamElo: eloBefore.get(match.awayTeamId) ?? null,
+      appliedAt,
     });
     if (home.length + away.length > 0) rated += 1;
-    for (const [side, teamId] of [[home, match.homeTeamId], [away, match.awayTeamId]] as const) {
-      for (const player of side) {
-        const { userId, after, matchNumber, division } = player;
-        players.set(userId, { userId, elo: after, ratedMatches: matchNumber, division });
-        histories.push(toPlayerHistory(player, { matchId, teamId, createdAt }));
-      }
-    }
   }
-  return {
-    matches: rated,
-    ratings: [...players.values()].map(({ userId, elo, ratedMatches, division }) => ({
-      userId,
-      rating: elo,
-      matchesPlayed: ratedMatches,
-      division,
-    })),
-    histories,
-  };
+  return { matches: rated, ratings: ledger.ratings, histories: ledger.histories };
 }
 
 /** Replaces every Player's rating and history. Call `lockEveryPlayerRating` first. */

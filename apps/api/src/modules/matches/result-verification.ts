@@ -50,6 +50,14 @@ export async function ensureSystemDispute(
   );
 }
 
+/** Who a match's current Lineups name for a Team. Empty when it kept none. */
+export function lineupPlayerIds(
+  lineups: { teamId: string; players: { userId: string }[] }[],
+  teamId: string,
+): string[] {
+  return lineups.find((l) => l.teamId === teamId)?.players.map((p) => p.userId) ?? [];
+}
+
 /**
  * The one path to a Verified Result: Booking outcome gate (skipped for
  * ADMIN_RESOLVED, whose caller owns it), MatchResult, status, Elo, metric, log.
@@ -123,8 +131,6 @@ export async function verifyMatchResult(
 
   if (!result.ratingAppliedAt) {
     const lineups = await repo.findCurrentLineupsByMatchId(match.id, tx);
-    const playerIds = (teamId: string) =>
-      lineups.find((l) => l.teamId === teamId)?.players.map((p) => p.userId) ?? [];
     await ratingsService.applyVerifiedResult(
       {
         matchId: match.id,
@@ -132,8 +138,8 @@ export async function verifyMatchResult(
         awayTeamId: match.awayTeamId,
         ...score,
         verificationMethod: method,
-        homePlayerIds: playerIds(match.homeTeamId),
-        awayPlayerIds: playerIds(match.awayTeamId),
+        homePlayerIds: lineupPlayerIds(lineups, match.homeTeamId),
+        awayPlayerIds: lineupPlayerIds(lineups, match.awayTeamId),
       },
       tx,
     );
