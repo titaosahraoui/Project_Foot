@@ -72,6 +72,8 @@ model User {
   openedMatchResultDisputes   MatchResultDispute[]     @relation("OpenedMatchResultDisputes")
   resolvedMatchResultDisputes MatchResultDispute[]     @relation("ResolvedMatchResultDisputes")
   notifications               Notification[]
+  playerRating                PlayerRating?
+  playerRatingHistories       PlayerRatingHistory[]
 
   @@map("users")
 }
@@ -238,6 +240,7 @@ model Team {
   teamOutcomes         BookingTeamOutcome[]
   ratingHistories      RatingHistory[]       @relation("teamRatingHistories")
   opponentRatingHistories RatingHistory[]    @relation("opponentRatingHistories")
+  playerRatingHistories   PlayerRatingHistory[]
 
   @@map("teams")
 }
@@ -250,6 +253,8 @@ model TeamRating {
   wins          Int      @default(0)
   draws         Int      @default(0)
   losses        Int      @default(0)
+  /// Division level, 1 to 6 (packages/shared/src/division.ts). Null while Unranked.
+  division      Int?
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -276,6 +281,46 @@ model RatingHistory {
   @@index([teamId, createdAt])
   @@index([matchId])
   @@map("rating_histories")
+}
+
+/// A Player's Elo, across all their Teams and Formats. Created at the first rated match:
+/// no row means 1000 and no rated matches.
+model PlayerRating {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rating        Int      @default(1000)
+  matchesPlayed Int      @default(0)
+  /// Division level, 1 to 6 (packages/shared/src/division.ts). Null during Placement.
+  division      Int?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("player_ratings")
+}
+
+/// One row per rated Player per verified match.
+model PlayerRatingHistory {
+  id            String   @id @default(uuid())
+  userId        String
+  teamId        String
+  matchId       String
+  ratingBefore  Int
+  expectedScore Decimal  @db.Decimal(6, 4)
+  actualScore   Decimal  @db.Decimal(6, 4)
+  kFactor       Int
+  ratingChange  Int
+  ratingAfter   Int
+  /// Which rated match this was for the Player, from 1. The first four are Placement.
+  matchNumber   Int
+  createdAt     DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@index([userId, createdAt])
+  @@map("player_rating_histories")
 }
 
 model TeamLineup {
@@ -665,6 +710,7 @@ model Match {
   resultDisputes    MatchResultDispute[]
   consensusWindow   MatchConsensusWindow?
   ratingHistories   RatingHistory[]
+  playerRatingHistories PlayerRatingHistory[]
 
   @@index([homeTeamId, status])
   @@index([awayTeamId, status])
@@ -691,11 +737,20 @@ model MatchParticipant {
   @@map("match_participants")
 }
 
+/// Where a match's Lineup came from: submitted by the Captain, or the Team's saved Lineup
+/// kept at kick-off because nobody submitted one.
+enum MatchLineupSource {
+  CAPTAIN
+  SAVED_LINEUP
+}
+
 model MatchLineupSnapshot {
   id                String              @id @default(uuid())
   matchId           String
   teamId            String
   formationCode     String
+  source            MatchLineupSource   @default(CAPTAIN)
+  /// For a saved Lineup, the match's designated Captain.
   submittedById     String
   submittedAt       DateTime            @default(now())
   version           Int                 @default(1)

@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./common";
 import { teamReliabilitySummarySchema } from "./booking";
+import { divisionLevelSchema } from "./division";
+
+/** The Elo every Player starts at. A Team with no Lineup to start from does too. */
+export const STARTING_ELO = 1000;
+
+/** A Player's first rated matches, before their Elo and Division show. */
+export const PLACEMENT_MATCHES = 4;
 
 // ---------------------------------------------------------------------------
 // Team Rating Summary Schema
@@ -19,6 +26,19 @@ export const teamRatingSummarySchema = z.object({
   updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
 });
 export type TeamRatingSummary = z.infer<typeof teamRatingSummarySchema>;
+
+// ---------------------------------------------------------------------------
+// Player Rating Summary Schema (Spec 17)
+// ---------------------------------------------------------------------------
+
+/** `elo` and `division` are null during Placement: the hidden number is never sent. */
+export const playerRatingSummarySchema = z.object({
+  userId: z.string().uuid(),
+  elo: z.number().int().nullable(),
+  division: divisionLevelSchema.nullable(),
+  ratedMatches: z.number().int().nonnegative(),
+});
+export type PlayerRatingSummary = z.infer<typeof playerRatingSummarySchema>;
 
 // ---------------------------------------------------------------------------
 // Rating History Entry Schema (M12-T02)

@@ -69,12 +69,12 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | --------------- | ----------------------------------------------------------------------------------------- |
 | `auth`          | Registration (Players only), login, refresh sessions, app-surface enforcement             |
 | `users`         | Profiles and the account's single Role                                                    |
-| `teams`         | Teams, memberships, invitations, captaincy, lineups and formations                        |
+| `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
 | `bookings`      | Bookings, collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, lineup snapshots, hidden score submissions, consensus, result disputes |
-| `ratings`       | Team Elo, competitive records, rating history, leaderboards                               |
+| `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications and the delivery outbox                                              |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |
 | `health`        | API, PostgreSQL, Redis and worker health                                                  |
@@ -102,4 +102,4 @@ A module calls another module only through its `*.service.ts`. It never imports 
 
 ## Deferred
 
-Social feed, follows, chat, online payments, individual Elo, tournaments and leagues, dynamic pricing, owner staff accounts, multi-city launch, and full Arabic or French localization.
+Social feed, follows, chat, online payments, tournaments and leagues, dynamic pricing, owner staff accounts, multi-city launch, and full Arabic or French localization.

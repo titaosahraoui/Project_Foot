@@ -214,6 +214,7 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
     matchId,
     teamId,
     formationCode: "1-2-1",
+    source: "CAPTAIN" as const,
     submittedById,
     submittedAt: beforeStart,
     version,
