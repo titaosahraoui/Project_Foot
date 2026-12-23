@@ -190,7 +190,7 @@ The seed builds a small world with one live example of each stage. Every passwor
 **Days 2 and 3: understand it**
 
 - [ ] Read [`design.md`](design.md), then [`architecture.md`](architecture.md)
-- [ ] Skim the six [decisions](adr/); each is about a page
+- [ ] Skim the [decisions](adr/); each is about a page
 - [ ] Follow one match through the code, using the table above
 - [ ] Read the guide for the app you'll work on: [mobile](../apps/mobile/AGENTS.md), [desktop](../apps/desktop/AGENTS.md) or [landing](../apps/landing/AGENTS.md)
 

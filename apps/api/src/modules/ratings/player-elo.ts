@@ -90,17 +90,17 @@ export function calculatePlayerChanges(input: {
   awayScore: number;
 }): { home: PlayerEloChange[]; away: PlayerEloChange[] } {
   const { home, away, homeTeamElo, awayTeamElo, homeScore, awayScore } = input;
-  const homeLevel = home.length === 0 ? homeTeamElo : averageElo(home);
-  const awayLevel = away.length === 0 ? awayTeamElo : averageElo(away);
+  const homeSideElo = home.length === 0 ? homeTeamElo : averageElo(home);
+  const awaySideElo = away.length === 0 ? awayTeamElo : averageElo(away);
   return {
     home: changesFor(
       home,
-      expectedScore(homeLevel, awayLevel),
+      expectedScore(homeSideElo, awaySideElo),
       actualScore(homeScore, awayScore),
     ),
     away: changesFor(
       away,
-      expectedScore(awayLevel, homeLevel),
+      expectedScore(awaySideElo, homeSideElo),
       actualScore(awayScore, homeScore),
     ),
   };

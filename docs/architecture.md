@@ -69,7 +69,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | --------------- | ----------------------------------------------------------------------------------------- |
 | `auth`          | Registration (Players only), login, refresh sessions, app-surface enforcement             |
 | `users`         | Profiles and the account's single Role                                                    |
-| `teams`         | Teams, memberships, invitations, captaincy, lineups and formations                        |
+| `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
 | `bookings`      | Bookings, collision prevention, offline payment state, booking outcomes, team reliability |

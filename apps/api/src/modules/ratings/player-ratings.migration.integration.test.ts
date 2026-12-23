@@ -30,7 +30,10 @@ async function rolledBack(
     });
 }
 
-/** A Player, a Team and a match between them. The match's other references are made up. */
+/**
+ * A Player, their Team and a match it played. The match's other references are made up. The
+ * Player isn't its Captain, so deleting their account leaves the match in place.
+ */
 async function createPlayedMatch(tx: Prisma.TransactionClient) {
   const user = await tx.user.create({
     data: {
@@ -46,7 +49,7 @@ async function createPlayedMatch(tx: Prisma.TransactionClient) {
       bookingId: randomUUID(),
       homeTeamId: team.id,
       awayTeamId: randomUUID(),
-      homeCaptainId: user.id,
+      homeCaptainId: randomUUID(),
       awayCaptainId: randomUUID(),
       pitchOwnerId: randomUUID(),
       startAt: "2026-12-01T18:00:00Z",
@@ -119,6 +122,7 @@ describe("Player ratings and Divisions migration (integration - 17.1)", () => {
       const where = { userId: user.id };
       expect(await tx.playerRating.count({ where })).toBe(0);
       expect(await tx.playerRatingHistory.count({ where })).toBe(0);
+      expect(await tx.match.count({ where: { id: match.id } })).toBe(1);
     }));
 
   it("treats a match Lineup as the Captain's unless it says otherwise", () =>

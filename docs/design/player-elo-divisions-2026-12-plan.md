@@ -97,7 +97,7 @@ export const playerRatingSummarySchema; // { userId: uuid, elo: int | null, divi
 export type PlayerRatingSummary = z.infer<typeof playerRatingSummarySchema>;
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 it.each([
@@ -137,10 +137,10 @@ it("names the six placeholder Divisions in order", () =>
   ]));
 ```
 
-- [ ] **Step 2: Run them.** `pnpm --filter @footconnect/shared exec vitest run src/division.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3: Implement** the interface above. `DIVISIONS` is the only place that holds a limit or a name.
-- [ ] **Step 4: Run them again.** Expected: PASS. Build the package.
-- [ ] **Step 5: Commit** `feat(shared): Divisions and Player rating constants [17.1]`.
+- [x] **Step 2: Run them.** `pnpm --filter @footconnect/shared exec vitest run src/division.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 3: Implement** the interface above. `DIVISIONS` is the only place that holds a limit or a name.
+- [x] **Step 4: Run them again.** Expected: PASS. Build the package.
+- [x] **Step 5: Commit** `feat(shared): Divisions and Player rating constants [17.1]`.
 
 ### Task 2: The pure rules
 
@@ -189,7 +189,7 @@ export function calculatePlayerChanges(input: {
 export function strength(elos: readonly number[], places: number): number;
 ```
 
-- [ ] **Step 1: Write the failing tests.** `side(elo, ratedMatches = 4)` builds five Players with those values.
+- [x] **Step 1: Write the failing tests.** `side(elo, ratedMatches = 4)` builds five Players with those values.
 
 | Test                    | Input                                                    | Expected                                                             |
 | ----------------------- | -------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -208,10 +208,10 @@ export function strength(elos: readonly number[], places: number): number;
 | Strength, best five     | `[1300, 1200, 1100, 1000, 900, 800]`, 5                  | 1100                                                                 |
 | Strength, short roster  | `[1300]`, 5 / `[]`, 5                                    | 1060 / 1000                                                          |
 
-- [ ] **Step 2: Run them.** `pnpm --filter @footconnect/api exec vitest run src/modules/ratings/player-elo.test.ts src/modules/teams/strength.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Average without rounding. Round the change as `Math.sign(x) * Math.round(Math.abs(x))`, never `-0`. An Elo never goes below 0.
-- [ ] **Step 4: Run them again.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(api): Player Elo and Strength rules [17.1]`.
+- [x] **Step 2: Run them.** `pnpm --filter @footconnect/api exec vitest run src/modules/ratings/player-elo.test.ts src/modules/teams/strength.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement.** Average without rounding. Round the change as `Math.sign(x) * Math.round(Math.abs(x))`, never `-0`. An Elo never goes below 0.
+- [x] **Step 4: Run them again.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(api): Player Elo and Strength rules [17.1]`.
 
 ### Task 3: Tables and documents
 
@@ -228,9 +228,9 @@ export function strength(elos: readonly number[], places: number): number;
 - `TeamRating.division Int?`.
 - `MatchLineupSnapshot.source MatchLineupSource @default(CAPTAIN)`, enum `CAPTAIN | SAVED_LINEUP`.
 
-- [ ] **Step 1: Write the failing test:** the tables and columns exist; a second history row for the same match and Player is refused; deleting a User deletes their rating rows.
-- [ ] **Step 2: Run it.** `pnpm --filter @footconnect/api test:integration src/modules/ratings/player-ratings.migration.integration.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Write the schema and the SQL.** Generate the SQL with `prisma migrate diff` between the committed schema and the edited one, so no database is needed. Then add:
+- [x] **Step 1: Write the failing test:** the tables and columns exist; a second history row for the same match and Player is refused; deleting a User deletes their rating rows.
+- [x] **Step 2: Run it.** `pnpm --filter @footconnect/api test:integration src/modules/ratings/player-ratings.migration.integration.test.ts`. Expected: FAIL.
+- [x] **Step 3: Write the schema and the SQL.** Generate the SQL with `prisma migrate diff` between the committed schema and the edited one, so no database is needed. Then add:
 
 ```sql
 UPDATE "team_ratings"
@@ -238,9 +238,9 @@ SET "division" = LEAST(6, GREATEST(1, FLOOR("rating" / 100.0)::int - 6))
 WHERE "matchesPlayed" > 0;
 ```
 
-- [ ] **Step 4: Run it again.** Expected: PASS.
-- [ ] **Step 5: Write the documents** from the spec's "The words" and "Documents to update". The ADR records approaches A, B and C, why B won, and that Strength is visible on purpose. In `design.md`, change only rules in this slice; each later slice updates its own screens.
-- [ ] **Step 6: Commit** `feat(api): tables for Player ratings and Divisions [17.1]`, then run the slice's checks and open the PR.
+- [x] **Step 4: Run it again.** Expected: PASS.
+- [x] **Step 5: Write the documents** from the spec's "The words" and "Documents to update". The ADR records approaches A, B and C, why B won, and that Strength is visible on purpose. In `design.md`, change only rules in this slice; each later slice updates its own screens.
+- [x] **Step 6: Commit** `feat(api): tables for Player ratings and Divisions [17.1]`, then run the slice's checks and open the PR.
 
 ---
 

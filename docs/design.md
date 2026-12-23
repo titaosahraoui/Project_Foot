@@ -106,7 +106,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - `TeamMembership`: active or historical membership and Team role.
 - `Invitation`: a pending invitation for a Player to join a Team.
 - `TeamLineup`: formation and ordered player positions for the Team.
-- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match, with its source: submitted by the Captain, or the Team's saved Lineup kept at kick-off.
+- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match. Its source says whether the Captain submitted it or it is the Team's saved Lineup, kept at kick-off _(spec #236)_.
 
 Player cards show profile information, verified appearances, the Player Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
 
@@ -145,7 +145,7 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 
 ### Ratings
 
-- `TeamRating`: current Team Elo, Division (empty while Unranked), matches played, wins, draws and losses.
+- `TeamRating`: current Team Elo, matches played, wins, draws and losses, and the Team's Division, empty while Unranked _(spec #236)_.
 - `RatingHistory`: one row per participating Team per verified match, with the rating before, expected score, actual score, change and rating after. A unique match-and-Team constraint prevents applying a rating twice.
 - `PlayerRating`: current Player Elo, Division (empty during Placement) and rated matches played. No row means 1000 and no rated matches. _(spec #236)_
 - `PlayerRatingHistory`: one row per rated Player per verified match, with the Team they played for, the K-factor and which rated match it was for them. A unique match-and-Player constraint prevents rating a Player twice. _(spec #236)_
@@ -231,7 +231,7 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
-A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**.
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. Strength, Player Elo and Divisions are in progress. _(spec #236)_
 
 ### Team Elo
 
