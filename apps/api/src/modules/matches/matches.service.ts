@@ -2147,6 +2147,37 @@ export async function getOpenMatchResultDisputesForOwner(
   return repo.findOpenMatchResultDisputesForOwner(ownerId, tx);
 }
 
+export interface VerifiedLineups {
+  matchId: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeScore: number;
+  awayScore: number;
+  /** Empty when the match kept no Lineup for the Team. */
+  homePlayerIds: string[];
+  awayPlayerIds: string[];
+}
+
+/** Every Verified Result with the Lineups it counts, in no particular order. */
+export async function getVerifiedLineups(tx?: RepositoryContext): Promise<VerifiedLineups[]> {
+  const matches = await repo.findVerifiedLineups(tx);
+  return matches.flatMap(({ id, homeTeamId, awayTeamId, result, lineupSnapshots }) => {
+    if (!result) return [];
+    const playerIds = (teamId: string) =>
+      lineupSnapshots.find((l) => l.teamId === teamId)?.players.map((p) => p.userId) ?? [];
+    return [
+      {
+        matchId: id,
+        homeTeamId,
+        awayTeamId,
+        ...result,
+        homePlayerIds: playerIds(homeTeamId),
+        awayPlayerIds: playerIds(awayTeamId),
+      },
+    ];
+  });
+}
+
 export async function getVerifiedAppearancesBatch(
   userIds: string[],
   tx?: RepositoryContext,

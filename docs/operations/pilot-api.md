@@ -79,6 +79,19 @@ To deploy without a merge: Render dashboard → `footconnect-api` → **Manual D
 
 Do the same after changing the database password, and update `.env` too. If the logs say `(ENOTFOUND) tenant/user postgres.<ref> not found`, the project these variables name was deleted or paused.
 
+## Rebuilding Player ratings
+
+Results verified before Players were rated moved Team Elo only. `rebuild-player-ratings` replays every Verified Result and works out each Player's Elo, Division and history from it. It never changes Team ratings, and running it again gives the same numbers.
+
+```bash
+DATABASE_URL='<session pooler URI>' DIRECT_URL='<session pooler URI>' \
+  pnpm --filter @footconnect/api rebuild-player-ratings
+```
+
+That only prints the database host and how many Players and Verified Results it would cover. Adding `--confirm` replaces every Player rating in that database, in one transaction: results verified meanwhile wait for it.
+
+**Only the owner decides to run it with `--confirm` against the pilot database.** Deploy the version that rates Players first.
+
 ## Changing the URL or the host
 
 The API URL is built into each desktop installer. To move: bring up the new URL, set `VITE_API_URL`, ship a desktop release, and **keep the old URL working** until every venue has launched the Dashboard and taken the update.

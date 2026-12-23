@@ -247,6 +247,8 @@ export async function verifyTestMatch(
   matchId: string,
   [homeScore, awayScore]: [home: number, away: number],
   now = new Date(),
+  /** Runs once everything is written, with the transaction still open. */
+  beforeCommit?: () => Promise<void>,
 ): Promise<void> {
   await withTransaction(async (tx) => {
     const match = (await matchesRepo.findMatchWithConsensus(matchId, tx))!;
@@ -255,6 +257,7 @@ export async function verifyTestMatch(
       tx,
     );
     if (outcome !== "VERIFIED") throw new Error(`Expected a Verified Result, got ${outcome}`);
+    await beforeCommit?.();
   });
 }
 

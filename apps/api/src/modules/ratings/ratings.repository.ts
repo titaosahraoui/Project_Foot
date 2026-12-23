@@ -150,6 +150,30 @@ export function findPlayerRatings(
   });
 }
 
+/** Stops every other change to Player ratings until the transaction ends. Reads go on. */
+export async function lockPlayerRatingsTable(tx: RepositoryContext): Promise<void> {
+  await tx.$executeRaw`LOCK TABLE player_ratings IN SHARE ROW EXCLUSIVE MODE`;
+}
+
+/** Each Team's Elo before each match, in the order the matches were rated. */
+export function findRatingHistoriesInOrder(db: RepositoryContext = prisma) {
+  return db.ratingHistory.findMany({
+    select: { matchId: true, teamId: true, ratingBefore: true, createdAt: true },
+    orderBy: [{ createdAt: "asc" }, { matchId: "asc" }],
+  });
+}
+
+export async function replaceAllPlayerRatings(
+  ratings: PlayerRatingRow[],
+  histories: Prisma.PlayerRatingHistoryCreateManyInput[],
+  tx: RepositoryContext,
+): Promise<void> {
+  await tx.playerRatingHistory.deleteMany();
+  await tx.playerRating.deleteMany();
+  await tx.playerRating.createMany({ data: ratings });
+  await tx.playerRatingHistory.createMany({ data: histories });
+}
+
 export function findPlayerRatingHistory(
   matchId: string,
   userId: string,

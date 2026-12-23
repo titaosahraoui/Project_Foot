@@ -521,6 +521,91 @@ export async function applyVerifiedResult(
 }
 
 // ---------------------------------------------------------------------------
+// Rebuilding Player ratings (Spec 17)
+// ---------------------------------------------------------------------------
+
+export interface RatedMatch {
+  matchId: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeScore: number;
+  awayScore: number;
+  homePlayerIds: string[];
+  awayPlayerIds: string[];
+}
+
+export interface PlayerRatingsReplay {
+  /** How many of the matches rated at least one Player. */
+  matches: number;
+  ratings: repo.PlayerRatingRow[];
+  histories: Prisma.PlayerRatingHistoryCreateManyInput[];
+}
+
+/** Every change to Player ratings waits until `tx` ends. */
+export function lockEveryPlayerRating(tx: RepositoryContext): Promise<void> {
+  return repo.lockPlayerRatingsTable(tx);
+}
+
+/**
+ * What Player ratings would be if every Player started again. Writes nothing.
+ *
+ * Follows the order the Teams' Elo was applied in, not `verifiedAt`: the worker can verify a
+ * match late and record its deadline as the time, so the two orders can differ.
+ */
+export async function replayPlayerRatings(
+  matches: RatedMatch[],
+  tx?: RepositoryContext,
+): Promise<PlayerRatingsReplay> {
+  const byId = new Map(matches.map((match) => [match.matchId, match]));
+  const applied = new Map<string, { createdAt: Date; eloBefore: Map<string, number> }>();
+  for (const history of await repo.findRatingHistoriesInOrder(tx)) {
+    const entry = applied.get(history.matchId) ?? { createdAt: history.createdAt, eloBefore: new Map() };
+    entry.eloBefore.set(history.teamId, history.ratingBefore);
+    applied.set(history.matchId, entry);
+  }
+
+  const players = new Map<string, PlayerRecord>();
+  const histories: Prisma.PlayerRatingHistoryCreateManyInput[] = [];
+  let rated = 0;
+  for (const [matchId, { createdAt, eloBefore }] of applied) {
+    const match = byId.get(matchId);
+    if (!match) continue;
+    const { home, away } = rateMatch({
+      ...match,
+      players,
+      homeTeamElo: eloBefore.get(match.homeTeamId) ?? null,
+      awayTeamElo: eloBefore.get(match.awayTeamId) ?? null,
+    });
+    if (home.length + away.length > 0) rated += 1;
+    for (const [side, teamId] of [[home, match.homeTeamId], [away, match.awayTeamId]] as const) {
+      for (const player of side) {
+        const { userId, after, matchNumber, division } = player;
+        players.set(userId, { userId, elo: after, ratedMatches: matchNumber, division });
+        histories.push(toPlayerHistory(player, { matchId, teamId, createdAt }));
+      }
+    }
+  }
+  return {
+    matches: rated,
+    ratings: [...players.values()].map(({ userId, elo, ratedMatches, division }) => ({
+      userId,
+      rating: elo,
+      matchesPlayed: ratedMatches,
+      division,
+    })),
+    histories,
+  };
+}
+
+/** Replaces every Player's rating and history. Call `lockEveryPlayerRating` first. */
+export function replacePlayerRatings(
+  { ratings, histories }: PlayerRatingsReplay,
+  tx: RepositoryContext,
+): Promise<void> {
+  return repo.replaceAllPlayerRatings(ratings, histories, tx);
+}
+
+// ---------------------------------------------------------------------------
 // Match Rating History Invariant Verification (M12-T06)
 // ---------------------------------------------------------------------------
 

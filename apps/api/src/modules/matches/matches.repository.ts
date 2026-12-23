@@ -881,6 +881,22 @@ export async function findOpenMatchResultDisputesForOwner(
   });
 }
 
+export function findVerifiedLineups(db: RepositoryContext = prisma) {
+  return db.match.findMany({
+    where: { status: "VERIFIED" },
+    select: {
+      id: true,
+      homeTeamId: true,
+      awayTeamId: true,
+      result: { select: { homeScore: true, awayScore: true } },
+      lineupSnapshots: {
+        where: { isCurrent: true },
+        select: { teamId: true, players: { select: { userId: true }, orderBy: { sortOrder: "asc" } } },
+      },
+    },
+  });
+}
+
 export function countVerifiedAppearancesByUserIds(
   userIds: string[],
   db: RepositoryContext = prisma,

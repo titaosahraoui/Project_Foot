@@ -21,7 +21,8 @@
     "prisma:deploy": "tsx scripts/migrate.ts",
     "prisma:seed": "dotenv -e ../../.env -- tsx prisma/seed.ts",
     "prisma:studio": "tsx scripts/studio.ts",
-    "create-admin": "tsx scripts/create-admin.ts"
+    "create-admin": "tsx scripts/create-admin.ts",
+    "rebuild-player-ratings": "tsx scripts/rebuild-player-ratings.ts"
   },
   "dependencies": {
     "@footconnect/shared": "workspace:*",
