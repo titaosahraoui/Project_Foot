@@ -17,8 +17,9 @@ import { HttpError } from "../../middleware/error-handler";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import * as ratingsService from "../ratings/ratings.service";
 import * as bookingsService from "../bookings/bookings.service";
-import { validateLineup } from "./lineup-rules";
+import { SUPPORTED_FORMATIONS, validateLineup } from "./lineup-rules";
 import * as matchesService from "../matches/matches.service";
+import { strength } from "./strength";
 import * as repo from "./teams.repository";
 import type {
   InvitationWithRefs,
@@ -212,6 +213,34 @@ export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, Team
     map.set(t.id, toTeamDetail(t, rating, reliability, stats));
   }
   return map;
+}
+
+/** Where `getTeamStrengths` keeps a Team's Strength for a Format. */
+export const strengthKey = (teamId: string, format: FormatCode): string => `${teamId}:${format}`;
+
+/**
+ * Each Team's Strength for the Format asked, by `strengthKey`. It comes from everyone in the
+ * Team now, never from a saved Lineup. One read of the rosters and one of the Player Elos,
+ * however many Teams there are.
+ */
+export async function getTeamStrengths(
+  requests: { teamId: string; format: FormatCode }[],
+  tx?: RepositoryContext,
+): Promise<Map<string, number>> {
+  const members = await repo.findActiveMembers([...new Set(requests.map((r) => r.teamId))], tx);
+  const elos = await ratingsService.getPlayerElos([...new Set(members.map((m) => m.userId))], tx);
+  const elosByTeam = new Map<string, number[]>();
+  for (const { teamId, userId } of members) {
+    const roster = elosByTeam.get(teamId) ?? [];
+    roster.push(elos.get(userId)!.elo);
+    elosByTeam.set(teamId, roster);
+  }
+  return new Map(
+    requests.map(({ teamId, format }) => [
+      strengthKey(teamId, format),
+      strength(elosByTeam.get(teamId) ?? [], SUPPORTED_FORMATIONS[format].playerCount),
+    ]),
+  );
 }
 
 export async function getMyTeams(userId: string): Promise<TeamDetail[]> {

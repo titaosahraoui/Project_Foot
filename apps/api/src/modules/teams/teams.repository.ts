@@ -93,6 +93,18 @@ export function findMembership(teamId: string, userId: string, db: RepositoryCon
   return db.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId } } });
 }
 
+/** Who is in each of these Teams now. */
+export function findActiveMembers(
+  teamIds: string[],
+  db: RepositoryContext = prisma,
+): Promise<{ teamId: string; userId: string }[]> {
+  if (teamIds.length === 0) return Promise.resolve([]);
+  return db.teamMembership.findMany({
+    where: { teamId: { in: teamIds }, status: "ACTIVE" },
+    select: { teamId: true, userId: true },
+  });
+}
+
 export function findActiveCaptainMembership(teamId: string, db: RepositoryContext = prisma) {
   return db.teamMembership.findFirst({
     where: { teamId, role: "CAPTAIN", status: "ACTIVE" },

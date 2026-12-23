@@ -120,10 +120,10 @@ describe("overlapMinutes", () => {
 });
 
 describe("scoreRecommendation", () => {
-  it("returns 100 for exact match (0 Elo difference, 0 km distance)", () => {
+  it("returns 100 for exact match (level on Strength, 0 km distance)", () => {
     const score = scoreRecommendation({
-      eloDifference: 0,
-      mutualEloTolerance: 150,
+      strengthDifference: 0,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     });
@@ -131,32 +131,32 @@ describe("scoreRecommendation", () => {
   });
 
   it("returns 0 at the exact tolerance and radius boundaries", () => {
-    // diff == tolerance (elo = 0), distance == radius (distance = 0)
+    // diff == tolerance (level = 0), distance == radius (distance = 0)
     const score = scoreRecommendation({
-      eloDifference: 150,
-      mutualEloTolerance: 150,
+      strengthDifference: 150,
+      mutualStrengthRange: 150,
       distanceKm: 10,
       mutualRadiusKm: 10,
     });
     expect(score).toBe(0);
   });
 
-  it("returns 35 at the exact Elo tolerance boundary when distance is 0", () => {
-    // elo = 1 - 1 = 0 (weight 0.65 -> 0), distance = 1 - 0 = 1 (weight 0.35 -> 35)
+  it("returns 35 at the edge of the Strength range when distance is 0", () => {
+    // level = 1 - 1 = 0 (weight 0.65 -> 0), distance = 1 - 0 = 1 (weight 0.35 -> 35)
     const score = scoreRecommendation({
-      eloDifference: 150,
-      mutualEloTolerance: 150,
+      strengthDifference: 150,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     });
     expect(score).toBe(35);
   });
 
-  it("returns 65 at the exact radius boundary when Elo diff is 0", () => {
-    // elo = 1 - 0 = 1 (weight 0.65 -> 65), distance = 1 - 1 = 0 (weight 0.35 -> 0)
+  it("returns 65 at the exact radius boundary when level on Strength", () => {
+    // level = 1 - 0 = 1 (weight 0.65 -> 65), distance = 1 - 1 = 0 (weight 0.35 -> 0)
     const score = scoreRecommendation({
-      eloDifference: 0,
-      mutualEloTolerance: 150,
+      strengthDifference: 0,
+      mutualStrengthRange: 150,
       distanceKm: 10,
       mutualRadiusKm: 10,
     });
@@ -164,10 +164,10 @@ describe("scoreRecommendation", () => {
   });
 
   it("clamps components to 0 when exceeding tolerance or radius", () => {
-    // diff exceeds tolerance (elo = 0), distance exceeds radius (distance = 0)
+    // diff exceeds tolerance (level = 0), distance exceeds radius (distance = 0)
     const score = scoreRecommendation({
-      eloDifference: 250,
-      mutualEloTolerance: 150,
+      strengthDifference: 250,
+      mutualStrengthRange: 150,
       distanceKm: 25,
       mutualRadiusKm: 10,
     });
@@ -175,28 +175,39 @@ describe("scoreRecommendation", () => {
   });
 
   it("computes accurate weighted intermediate score", () => {
-    // diff = 75 / 150 -> elo = 0.5 (0.65 * 0.5 = 0.325)
+    // diff = 75 / 150 -> level = 0.5 (0.65 * 0.5 = 0.325)
     // distance = 5 / 10 -> dist = 0.5 (0.35 * 0.5 = 0.175)
     // sum = 0.50 -> 100 * 0.5 = 50
     const score = scoreRecommendation({
-      eloDifference: 75,
-      mutualEloTolerance: 150,
+      strengthDifference: 75,
+      mutualStrengthRange: 150,
       distanceKm: 5,
       mutualRadiusKm: 10,
     });
     expect(score).toBe(50);
   });
 
-  it("handles negative eloDifference symmetrically using absolute difference", () => {
+  it("scores a Strength gap of half the range at distance 0 as 68", () => {
+    // 100 × (0.65 × 0.5 + 0.35 × 1) = 67.5
+    const score = scoreRecommendation({
+      strengthDifference: 75,
+      mutualStrengthRange: 150,
+      distanceKm: 0,
+      mutualRadiusKm: 10,
+    });
+    expect(score).toBe(68);
+  });
+
+  it("handles negative strengthDifference symmetrically using absolute difference", () => {
     const positive = scoreRecommendation({
-      eloDifference: 75,
-      mutualEloTolerance: 150,
+      strengthDifference: 75,
+      mutualStrengthRange: 150,
       distanceKm: 5,
       mutualRadiusKm: 10,
     });
     const negative = scoreRecommendation({
-      eloDifference: -75,
-      mutualEloTolerance: 150,
+      strengthDifference: -75,
+      mutualStrengthRange: 150,
       distanceKm: 5,
       mutualRadiusKm: 10,
     });
@@ -205,12 +216,12 @@ describe("scoreRecommendation", () => {
   });
 
   it("rounds the final score to the nearest integer", () => {
-    // elo = 1 - (40 / 150) = 1 - 0.266667 = 0.733333 -> 0.65 * 0.733333 = 0.476667
+    // level = 1 - (40 / 150) = 1 - 0.266667 = 0.733333 -> 0.65 * 0.733333 = 0.476667
     // dist = 1 - (3 / 10) = 0.7 -> 0.35 * 0.7 = 0.245
     // total = 0.476667 + 0.245 = 0.721667 -> 72.1667 -> round = 72
     const score = scoreRecommendation({
-      eloDifference: 40,
-      mutualEloTolerance: 150,
+      strengthDifference: 40,
+      mutualStrengthRange: 150,
       distanceKm: 3,
       mutualRadiusKm: 10,
     });
@@ -220,8 +231,8 @@ describe("scoreRecommendation", () => {
   it("does not accept or use reliability as a score input", () => {
     // Reliability is deliberately omitted from score inputs as per specification
     const input = {
-      eloDifference: 0,
-      mutualEloTolerance: 150,
+      strengthDifference: 0,
+      mutualStrengthRange: 150,
       distanceKm: 0,
       mutualRadiusKm: 10,
     };
@@ -243,7 +254,7 @@ describe("isRecommendationEligible & checkRecommendationEligibility", () => {
       id: "11111111-1111-4111-8111-111111111111",
       isActive: true,
       hasActiveCaptain: true,
-      elo: 1200,
+      strength: 1200,
       ...overrides?.team,
     },
     availability: {
@@ -259,7 +270,7 @@ describe("isRecommendationEligible & checkRecommendationEligibility", () => {
   });
 
   const baseA = makeCandidate({
-    team: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", elo: 1200 },
+    team: { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", strength: 1200 },
     availability: {
       origin: { lat: 36.7538, lng: 3.0588 }, // Algiers Center
       radiusKm: 10,
@@ -268,7 +279,7 @@ describe("isRecommendationEligible & checkRecommendationEligibility", () => {
   });
 
   const baseB = makeCandidate({
-    team: { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", elo: 1250 },
+    team: { id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", strength: 1250 },
     availability: {
       origin: { lat: 36.7441, lng: 3.0422 }, // Hydra (~1.83 km away)
       radiusKm: 10,
@@ -453,47 +464,47 @@ describe("isRecommendationEligible & checkRecommendationEligibility", () => {
     expect(resFar.reason).toBe("DISTANCE_EXCEEDS_RADIUS");
   });
 
-  it("accepts when Elo difference is within mutual tolerance, rejects when exceeding", () => {
-    // Team A elo = 1200, tol = 150
-    // Team B elo = 1320 (diff = 120)
+  it("accepts when the Strength gap is within both ranges, rejects when exceeding", () => {
+    // Team A Strength = 1200, tol = 150
+    // Team B Strength = 1320 (diff = 120)
     // Case 1: Both tol = 150 -> mutual tol = 150 -> 120 <= 150 => Eligible
     const teamB120 = makeCandidate({
-      team: { id: baseB.team.id, elo: 1320 },
+      team: { id: baseB.team.id, strength: 1320 },
       availability: { eloTolerance: 150 },
     });
     expect(checkRecommendationEligibility(baseA, teamB120).eligible).toBe(true);
 
     // Case 2: Team B tol = 100 -> mutual tol = min(150, 100) = 100 -> 120 > 100 => Ineligible
     const teamBStrict = makeCandidate({
-      team: { id: baseB.team.id, elo: 1320 },
+      team: { id: baseB.team.id, strength: 1320 },
       availability: { eloTolerance: 100 },
     });
     const resStrict = checkRecommendationEligibility(baseA, teamBStrict);
     expect(resStrict.eligible).toBe(false);
-    expect(resStrict.reason).toBe("ELO_DIFF_EXCEEDS_TOLERANCE");
+    expect(resStrict.reason).toBe("STRENGTH_DIFF_EXCEEDS_TOLERANCE");
   });
 
-  it("accepts exact Elo tolerance boundary and rejects diff > tolerance", () => {
-    // Team A elo = 1200, tol = 100
+  it("accepts a Strength gap equal to the range and rejects one more", () => {
+    // Team A Strength = 1200, tol = 100
     // Exactly at tolerance boundary (diff = 100)
     const exactBoundary = makeCandidate({
-      team: { id: baseB.team.id, elo: 1300 },
+      team: { id: baseB.team.id, strength: 1300 },
       availability: { eloTolerance: 100 },
     });
     const teamATol100 = makeCandidate({
-      team: { id: baseA.team.id, elo: 1200 },
+      team: { id: baseA.team.id, strength: 1200 },
       availability: { eloTolerance: 100 },
     });
     expect(checkRecommendationEligibility(teamATol100, exactBoundary).eligible).toBe(true);
 
     // Just beyond tolerance boundary (diff = 101)
     const beyondBoundary = makeCandidate({
-      team: { id: baseB.team.id, elo: 1301 },
+      team: { id: baseB.team.id, strength: 1301 },
       availability: { eloTolerance: 100 },
     });
     const resBeyond = checkRecommendationEligibility(teamATol100, beyondBoundary);
     expect(resBeyond.eligible).toBe(false);
-    expect(resBeyond.reason).toBe("ELO_DIFF_EXCEEDS_TOLERANCE");
+    expect(resBeyond.reason).toBe("STRENGTH_DIFF_EXCEEDS_TOLERANCE");
   });
 
   it("supports passing a single unified object with teamA, teamB, availabilityA, availabilityB", () => {

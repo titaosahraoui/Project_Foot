@@ -3,8 +3,8 @@ import type { Coordinates } from "@footconnect/shared";
 export const EARTH_RADIUS_KM = 6371;
 
 export interface ScoreRecommendationInput {
-  eloDifference: number;
-  mutualEloTolerance: number;
+  strengthDifference: number;
+  mutualStrengthRange: number;
   distanceKm: number;
   mutualRadiusKm: number;
 }
@@ -13,7 +13,8 @@ export interface TeamEligibilityContext {
   id: string;
   isActive: boolean;
   hasActiveCaptain: boolean;
-  elo: number;
+  /** For the availability's Format. */
+  strength: number;
 }
 
 export interface AvailabilityEligibilityContext {
@@ -46,16 +47,16 @@ export type RecommendationIneligibilityReason =
   | "FORMAT_MISMATCH"
   | "NO_OVERLAP"
   | "DISTANCE_EXCEEDS_RADIUS"
-  | "ELO_DIFF_EXCEEDS_TOLERANCE";
+  | "STRENGTH_DIFF_EXCEEDS_TOLERANCE";
 
 export interface RecommendationEligibilityResult {
   eligible: boolean;
   reason?: RecommendationIneligibilityReason;
   distanceKm?: number;
   overlapMinutes?: number;
-  eloDifference?: number;
+  strengthDifference?: number;
   mutualRadiusKm?: number;
-  mutualEloTolerance?: number;
+  mutualStrengthRange?: number;
 }
 
 /**
@@ -129,34 +130,31 @@ export function overlapMinutes(
   return Math.floor(diffMs / (60 * 1000));
 }
 
+/** One part of the score: 1 with no gap, down to 0 at the limit both Teams accept. */
+export function closeness(gap: number, limit: number): number {
+  return limit > 0 ? 1 - Math.min(gap / limit, 1) : 0;
+}
+
 /**
  * Calculates an explainable recommendation score from 0 to 100 based on:
- * - 65% Elo similarity: 1 - min(|diff| / mutualTolerance, 1)
+ * - 65% level, from the Strength gap: 1 - min(|diff| / mutualStrengthRange, 1)
  * - 35% distance proximity: 1 - min(distance / mutualRadius, 1)
- * Score = Math.round(100 * (0.65 * elo + 0.35 * distance))
+ * Score = Math.round(100 * (0.65 * level + 0.35 * distance))
  *
  * Reliability is deliberately NOT a score input.
  */
 export function scoreRecommendation({
-  eloDifference,
-  mutualEloTolerance,
+  strengthDifference,
+  mutualStrengthRange,
   distanceKm,
   mutualRadiusKm,
 }: ScoreRecommendationInput): number {
-  const diff = Math.abs(eloDifference);
+  const diff = Math.abs(strengthDifference);
   const distance = Math.max(0, distanceKm);
 
-  const eloComponent =
-    mutualEloTolerance > 0
-      ? Math.max(0, 1 - Math.min(diff / mutualEloTolerance, 1))
-      : 0;
-
-  const distanceComponent =
-    mutualRadiusKm > 0
-      ? Math.max(0, 1 - Math.min(distance / mutualRadiusKm, 1))
-      : 0;
-
-  const weightedSum = 0.65 * eloComponent + 0.35 * distanceComponent;
+  const weightedSum =
+    0.65 * closeness(diff, mutualStrengthRange) +
+    0.35 * closeness(distance, mutualRadiusKm);
   return Math.round(100 * weightedSum);
 }
 
@@ -226,18 +224,20 @@ export function checkRecommendationEligibility(
     };
   }
 
-  // 8. Elo difference within min(toleranceA, toleranceB)
-  const mutualTolerance = Math.min(
+  // 8. Strength difference within min(toleranceA, toleranceB)
+  const mutualRange = Math.min(
     candidateA.availability.eloTolerance,
     candidateB.availability.eloTolerance,
   );
-  const eloDiff = Math.abs(candidateA.team.elo - candidateB.team.elo);
-  if (eloDiff > mutualTolerance) {
+  const strengthDiff = Math.abs(
+    candidateA.team.strength - candidateB.team.strength,
+  );
+  if (strengthDiff > mutualRange) {
     return {
       eligible: false,
-      reason: "ELO_DIFF_EXCEEDS_TOLERANCE",
-      eloDifference: eloDiff,
-      mutualEloTolerance: mutualTolerance,
+      reason: "STRENGTH_DIFF_EXCEEDS_TOLERANCE",
+      strengthDifference: strengthDiff,
+      mutualStrengthRange: mutualRange,
       distanceKm: distance,
       mutualRadiusKm: mutualRadius,
       overlapMinutes: overlap,
@@ -248,9 +248,9 @@ export function checkRecommendationEligibility(
     eligible: true,
     distanceKm: distance,
     overlapMinutes: overlap,
-    eloDifference: eloDiff,
+    strengthDifference: strengthDiff,
     mutualRadiusKm: mutualRadius,
-    mutualEloTolerance: mutualTolerance,
+    mutualStrengthRange: mutualRange,
   };
 }
 
