@@ -76,6 +76,8 @@ describe("result consensus deadlines and majority windows (unit - M11-T04)", () 
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    // Neither Team has a Lineup
+    vi.spyOn(repo, "findCurrentLineupsByMatchId").mockResolvedValue([]);
     // Default: booking gate permits verification
     vi.spyOn(bookingsService, "assertBookingOutcomesPermitVerification").mockResolvedValue({
       permitted: true,

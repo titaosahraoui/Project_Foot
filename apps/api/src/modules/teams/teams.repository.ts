@@ -224,13 +224,29 @@ export function findLineupByTeamAndFormat(
   });
 }
 
+/**
+ * The saved Lineup, locked until the transaction ends. A save under way finishes first, so
+ * `updatedAt` and the slots always belong to the same save.
+ */
+export async function lockLineupByTeamAndFormat(
+  teamId: string,
+  format: string,
+  db: RepositoryContext,
+): Promise<TeamLineupWithSlots | null> {
+  await db.$queryRaw`
+    SELECT id FROM team_lineups WHERE "teamId" = ${teamId} AND format = ${format} FOR SHARE
+  `;
+  return findLineupByTeamAndFormat(teamId, format, db);
+}
+
+/** Several writes: pass a transaction. */
 export async function saveLineup(
   teamId: string,
   format: string,
   formationCode: string,
   updatedById: string,
   slots: { userId: string; positionCode: string; sortOrder: number }[],
-  db: RepositoryContext = prisma,
+  db: RepositoryContext,
 ): Promise<TeamLineupWithSlots> {
   const lineup = await db.teamLineup.upsert({
     where: { teamId_format: { teamId, format } },

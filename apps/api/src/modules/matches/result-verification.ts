@@ -5,6 +5,7 @@ import { HttpError } from "../../middleware/error-handler";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
 import * as ratingsService from "../ratings/ratings.service";
+import { keepLineupsAtKickOff } from "./kick-off-lineups";
 import * as repo from "./matches.repository";
 
 type Dispute = repo.MatchWithConsensus["resultDisputes"][number];
@@ -47,6 +48,14 @@ export async function ensureSystemDispute(
     { matchId, openedById: null, reason, status: "OPEN" },
     tx,
   );
+}
+
+/** Who a match's current Lineups name for a Team. Empty when it kept none. */
+export function lineupPlayerIds(
+  lineups: { teamId: string; players: { userId: string }[] }[],
+  teamId: string,
+): string[] {
+  return lineups.find((l) => l.teamId === teamId)?.players.map((p) => p.userId) ?? [];
 }
 
 /**
@@ -93,15 +102,16 @@ export async function verifyMatchResult(
   }
 
   let result = match.result;
-  if (result) {
-    if (result.homeScore !== score.homeScore || result.awayScore !== score.awayScore) {
-      throw new HttpError(
-        409,
-        "Match already has a conflicting result verified",
-        "STATE_CONFLICT",
-      );
-    }
-  } else {
+  if (result && (result.homeScore !== score.homeScore || result.awayScore !== score.awayScore)) {
+    throw new HttpError(
+      409,
+      "Match already has a conflicting result verified",
+      "STATE_CONFLICT",
+    );
+  }
+  // Normally done at kick-off. Repeated in case the worker was down, while the match is still open.
+  if (!result?.ratingAppliedAt) await keepLineupsAtKickOff(match.id, now, tx);
+  if (!result) {
     result = await repo.createMatchResult(
       {
         matchId: match.id,
@@ -120,6 +130,7 @@ export async function verifyMatchResult(
   }
 
   if (!result.ratingAppliedAt) {
+    const lineups = await repo.findCurrentLineupsByMatchId(match.id, tx);
     await ratingsService.applyVerifiedResult(
       {
         matchId: match.id,
@@ -127,6 +138,8 @@ export async function verifyMatchResult(
         awayTeamId: match.awayTeamId,
         ...score,
         verificationMethod: method,
+        homePlayerIds: lineupPlayerIds(lineups, match.homeTeamId),
+        awayPlayerIds: lineupPlayerIds(lineups, match.awayTeamId),
       },
       tx,
     );

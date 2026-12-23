@@ -88,7 +88,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
 
 - **Transactions:** `withTransaction` opens one Prisma transaction. Services pass it into each owning module's repository. These transitions must be atomic:
   - Confirming a Booking creates its scheduled match.
-  - Verifying a result applies both Teams' rating changes.
+  - Verifying a result applies both Teams' rating changes and every rated Player's.
   - Finalizing a team-fault outcome updates reliability.
 - **Idempotency:** lifecycle commands take or derive an idempotency key, so a retry returns the earlier result instead of creating a duplicate.
 - **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch. Application checks only add friendly errors and alternatives.

@@ -51,6 +51,7 @@ import type {
   PaginatedMatches,
   PaginatedNotifications,
   PaginatedRatingHistory,
+  PlayerRatingSummary,
   PaginatedRecommendations,
   PaginationQuery,
   GameOption,
@@ -350,6 +351,7 @@ export interface ApiClient {
     query?: PaginationQuery,
   ): Promise<PaginatedRatingHistory>;
   getLeaderboard(query?: LeaderboardQuery): Promise<PaginatedLeaderboard>;
+  getPlayerRating(userId: string): Promise<PlayerRatingSummary>;
 
   // Notifications (Milestone 13)
   getNotifications(query?: ListNotificationsQuery): Promise<PaginatedNotifications>;
@@ -810,6 +812,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         `/api/v1/ratings/leaderboard${qs ? `?${qs}` : ""}`,
       );
     },
+    getPlayerRating: (userId: string) =>
+      request<PlayerRatingSummary>(`/api/v1/ratings/players/${userId}`),
 
     // Notifications (Milestone 13)
     getNotifications: (query?: ListNotificationsQuery) => {

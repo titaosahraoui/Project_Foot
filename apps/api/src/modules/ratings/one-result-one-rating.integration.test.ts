@@ -163,21 +163,21 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
     awayTeamId = aTeam.id;
     createdTeamIds.push(hTeam.id, aTeam.id);
 
-    // 4. Create Initial TeamRatings: Home team 1400, Away team 1350
+    // 4. Two Teams that have played before, so this isn't a first result: Home 1400, Away 1350
     await Promise.all([
       prisma.teamRating.upsert({
         where: { teamId: homeTeamId },
         create: {
           teamId: homeTeamId,
           rating: 1400,
-          matchesPlayed: 0,
+          matchesPlayed: 10,
           wins: 0,
           draws: 0,
           losses: 0,
         },
         update: {
           rating: 1400,
-          matchesPlayed: 0,
+          matchesPlayed: 10,
           wins: 0,
           draws: 0,
           losses: 0,
@@ -188,14 +188,14 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
         create: {
           teamId: awayTeamId,
           rating: 1350,
-          matchesPlayed: 0,
+          matchesPlayed: 10,
           wins: 0,
           draws: 0,
           losses: 0,
         },
         update: {
           rating: 1350,
-          matchesPlayed: 0,
+          matchesPlayed: 10,
           wins: 0,
           draws: 0,
           losses: 0,
@@ -504,9 +504,9 @@ describe("one-result-one-rating invariant & idempotent Elo application (integrat
       const initialRatingAway = await prisma.teamRating.findUniqueOrThrow({ where: { teamId: awayTeamId } });
 
       expect(initialRatingHome.rating).toBe(1400);
-      expect(initialRatingHome.matchesPlayed).toBe(0);
+      expect(initialRatingHome.matchesPlayed).toBe(10);
       expect(initialRatingAway.rating).toBe(1350);
-      expect(initialRatingAway.matchesPlayed).toBe(0);
+      expect(initialRatingAway.matchesPlayed).toBe(10);
 
       // Home captain and away captain submit matching score: Home 3 - Away 1
       await matchesService.submitResult(

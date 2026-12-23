@@ -1,14 +1,20 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type TeamRating } from "@prisma/client";
 import {
   applyVerifiedResultInputSchema,
   leaderboardQuerySchema,
+  nextDivision,
+  PLACEMENT_MATCHES,
+  STARTING_ELO,
   type ApplyVerifiedResultInput,
+  type DivisionLevel,
   type LeaderboardEntry,
   type LeaderboardQuery,
   type PaginatedLeaderboard,
   type PaginatedRatingHistory,
+  type PlayerRatingSummary,
   type TeamCompetitiveSummary,
   type TeamRatingSummary,
+  type ViewerPlayerRating,
 } from "@footconnect/shared";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -16,30 +22,36 @@ import { logger } from "../../lib/logger";
 import { metrics } from "../../lib/observability";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as usersService from "../users/users.service";
 import { calculateEloDelta } from "./elo";
+import {
+  rateMatch,
+  ratedSides,
+  type PlayerMatchRating,
+  type PlayerRecord,
+  type RatedPlayer,
+} from "./player-elo";
 import * as repo from "./ratings.repository";
+
+/** A Team without a rating yet starts at 1000, Unranked. */
+function toCompetitiveSummary(rating?: TeamRating | null): TeamCompetitiveSummary {
+  return {
+    rating: rating?.rating ?? STARTING_ELO,
+    matchesPlayed: rating?.matchesPlayed ?? 0,
+    wins: rating?.wins ?? 0,
+    draws: rating?.draws ?? 0,
+    losses: rating?.losses ?? 0,
+    division: toDivision(rating?.division),
+  };
+}
+
+const toDivision = (level?: number | null) => (level ?? null) as DivisionLevel | null;
 
 export async function getTeamRating(
   teamId: string,
   tx?: RepositoryContext,
 ): Promise<TeamCompetitiveSummary> {
-  const rating = await repo.findRatingByTeamId(teamId, tx);
-  if (!rating) {
-    return {
-      rating: 1000,
-      matchesPlayed: 0,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-    };
-  }
-  return {
-    rating: rating.rating,
-    matchesPlayed: rating.matchesPlayed,
-    wins: rating.wins,
-    draws: rating.draws,
-    losses: rating.losses,
-  };
+  return toCompetitiveSummary(await repo.findRatingByTeamId(teamId, tx));
 }
 
 export async function getTeamRatingSummary(
@@ -57,11 +69,7 @@ export async function getTeamRatingSummary(
   return {
     teamId: team.id,
     ...placement,
-    rating: rating?.rating ?? 1000,
-    matchesPlayed: rating?.matchesPlayed ?? 0,
-    wins: rating?.wins ?? 0,
-    draws: rating?.draws ?? 0,
-    losses: rating?.losses ?? 0,
+    ...toCompetitiveSummary(rating),
     createdAt: rating?.createdAt ? (rating.createdAt instanceof Date ? rating.createdAt.toISOString() : String(rating.createdAt)) : undefined,
     updatedAt: rating?.updatedAt ? (rating.updatedAt instanceof Date ? rating.updatedAt.toISOString() : String(rating.updatedAt)) : undefined,
   };
@@ -75,42 +83,15 @@ export async function getTeamRatingsBatch(
     return new Map();
   }
   const records = await repo.findRatingsByTeamIds(teamIds, tx);
-  const map = new Map<string, TeamCompetitiveSummary>();
-  for (const r of records) {
-    map.set(r.teamId, {
-      rating: r.rating,
-      matchesPlayed: r.matchesPlayed,
-      wins: r.wins,
-      draws: r.draws,
-      losses: r.losses,
-    });
-  }
-  for (const id of teamIds) {
-    if (!map.has(id)) {
-      map.set(id, {
-        rating: 1000,
-        matchesPlayed: 0,
-        wins: 0,
-        draws: 0,
-        losses: 0,
-      });
-    }
-  }
-  return map;
+  const byTeam = new Map(records.map((record) => [record.teamId, record]));
+  return new Map(teamIds.map((id) => [id, toCompetitiveSummary(byTeam.get(id))]));
 }
 
 export async function createInitialTeamRating(
   teamId: string,
   tx?: RepositoryContext,
 ): Promise<TeamCompetitiveSummary> {
-  const rating = await repo.createInitialRating(teamId, tx);
-  return {
-    rating: rating.rating,
-    matchesPlayed: rating.matchesPlayed,
-    wins: rating.wins,
-    draws: rating.draws,
-    losses: rating.losses,
-  };
+  return toCompetitiveSummary(await repo.createInitialRating(teamId, tx));
 }
 
 // ---------------------------------------------------------------------------
@@ -240,6 +221,7 @@ export async function getLeaderboard(
       wins: row.wins,
       draws: row.draws,
       losses: row.losses,
+      division: toDivision(row.division),
       reliability,
     };
   });
@@ -253,9 +235,112 @@ export async function getLeaderboard(
 }
 
 // ---------------------------------------------------------------------------
+// Player Elo (Spec 17)
+// ---------------------------------------------------------------------------
+
+const toPlayerRecord = (row: repo.PlayerRatingRow): PlayerRecord => ({
+  userId: row.userId,
+  elo: row.rating,
+  ratedMatches: row.matchesPlayed,
+  division: toDivision(row.division),
+});
+
+/**
+ * Real Player Elos, Placement included, with 1000 and 0 matches for anyone not rated yet.
+ * For internal use: a Player in Placement must never see theirs.
+ */
+export async function getPlayerElos(
+  userIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, RatedPlayer>> {
+  const rows = await repo.findPlayerRatings(userIds, tx);
+  const rated = new Map(rows.map((row) => [row.userId, row]));
+  return new Map(
+    userIds.map((userId) => [
+      userId,
+      {
+        userId,
+        elo: rated.get(userId)?.rating ?? STARTING_ELO,
+        ratedMatches: rated.get(userId)?.matchesPlayed ?? 0,
+      },
+    ]),
+  );
+}
+
+/** What Players may see of each other's rating: nothing but the count during Placement. */
+export async function getPlayerRatingSummaries(
+  userIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, PlayerRatingSummary>> {
+  const rows = new Map((await repo.findPlayerRatings(userIds, tx)).map((row) => [row.userId, row]));
+  return new Map(
+    userIds.map((userId) => {
+      const row = rows.get(userId);
+      const placed = row && row.matchesPlayed >= PLACEMENT_MATCHES;
+      return [
+        userId,
+        {
+          userId,
+          elo: placed ? row.rating : null,
+          division: placed ? toDivision(row.division) : null,
+          ratedMatches: row?.matchesPlayed ?? 0,
+        },
+      ];
+    }),
+  );
+}
+
+export async function getPlayerRating(userId: string): Promise<PlayerRatingSummary> {
+  const { roles } = await usersService.getProfile(userId);
+  if (!roles.includes("PLAYER")) {
+    throw new HttpError(404, "Player not found", "NOT_FOUND");
+  }
+  return (await getPlayerRatingSummaries([userId])).get(userId)!;
+}
+
+/** What a match did to one Player's Elo, or null when it didn't rate them. */
+export async function getPlayerMatchChange(
+  matchId: string,
+  userId: string,
+  tx?: RepositoryContext,
+): Promise<ViewerPlayerRating | null> {
+  const history = await repo.findPlayerRatingHistory(matchId, userId, tx);
+  if (!history) return null;
+  const { matchNumber, ratingChange, ratingAfter } = history;
+  return {
+    matchNumber,
+    change: matchNumber > PLACEMENT_MATCHES ? ratingChange : null,
+    after: matchNumber >= PLACEMENT_MATCHES ? ratingAfter : null,
+  };
+}
+
+function toPlayerHistory(
+  player: PlayerMatchRating,
+  { matchId, teamId, createdAt }: { matchId: string; teamId: string; createdAt: Date },
+): Prisma.PlayerRatingHistoryCreateManyInput {
+  return {
+    userId: player.userId,
+    teamId,
+    matchId,
+    ratingBefore: player.before,
+    expectedScore: new Prisma.Decimal(player.expected.toFixed(4)),
+    actualScore: new Prisma.Decimal(player.actual.toFixed(4)),
+    kFactor: player.kFactor,
+    ratingChange: player.change,
+    ratingAfter: player.after,
+    matchNumber: player.matchNumber,
+    createdAt,
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Apply Verified Result (M12-T03)
 // ---------------------------------------------------------------------------
 
+/**
+ * Moves both Teams' Elo and every rated Player's, together and once per match. A retry
+ * returns the earlier result.
+ */
 export async function applyVerifiedResult(
   input: ApplyVerifiedResultInput,
   tx?: RepositoryContext,
@@ -288,18 +373,35 @@ export async function applyVerifiedResult(
     const homeLocked = sortedTeamIds[0] === parsed.homeTeamId ? lockedFirst : lockedSecond;
     const awayLocked = sortedTeamIds[1] === parsed.awayTeamId ? lockedSecond : lockedFirst;
 
-    // 4. Calculate from both pre-match ratings
-    const homeRatingBefore = homeLocked.rating;
-    const awayRatingBefore = awayLocked.rating;
+    // 4. Lock the Players after the Teams. Another result with one of them waits here.
+    const asPlayer = (userId: string) => ({ userId });
+    const rated = ratedSides(
+      parsed.homePlayerIds.map(asPlayer),
+      parsed.awayPlayerIds.map(asPlayer),
+    );
+    const lockedPlayers = await repo.lockPlayerRatings(
+      [...rated.home, ...rated.away].map((player) => player.userId),
+      currentTx,
+    );
 
+    // 5. Calculate from the ratings before the match. A Team's first result sets its starting Elo.
+    const playerRatings = rateMatch({
+      players: new Map(lockedPlayers.map((row) => [row.userId, toPlayerRecord(row)])),
+      homePlayerIds: parsed.homePlayerIds,
+      awayPlayerIds: parsed.awayPlayerIds,
+      homeTeamElo: homeLocked.matchesPlayed === 0 ? null : homeLocked.rating,
+      awayTeamElo: awayLocked.matchesPlayed === 0 ? null : awayLocked.rating,
+      homeScore: parsed.homeScore,
+      awayScore: parsed.awayScore,
+    });
     const elo = calculateEloDelta(
-      homeRatingBefore,
-      awayRatingBefore,
+      playerRatings.homeTeamElo,
+      playerRatings.awayTeamElo,
       parsed.homeScore,
       parsed.awayScore,
     );
 
-    // 5. Update rating and matchesPlayed/wins/draws/losses
+    // 6. Update rating, Division and matchesPlayed/wins/draws/losses
     let homeWins = homeLocked.wins;
     let homeDraws = homeLocked.draws;
     let homeLosses = homeLocked.losses;
@@ -326,6 +428,7 @@ export async function applyVerifiedResult(
         wins: homeWins,
         draws: homeDraws,
         losses: homeLosses,
+        division: nextDivision(toDivision(homeLocked.division), elo.home.after),
       },
       currentTx,
     );
@@ -338,11 +441,25 @@ export async function applyVerifiedResult(
         wins: awayWins,
         draws: awayDraws,
         losses: awayLosses,
+        division: nextDivision(toDivision(awayLocked.division), elo.away.after),
       },
       currentTx,
     );
 
-    // 6. Insert two RatingHistory rows
+    for (const player of [...playerRatings.home, ...playerRatings.away]) {
+      await repo.updatePlayerRating(
+        {
+          userId: player.userId,
+          rating: player.after,
+          matchesPlayed: player.matchNumber,
+          division: player.division,
+        },
+        currentTx,
+      );
+    }
+
+    // 7. Insert the history rows: two Teams, and one per rated Player. Taken with every lock
+    //    held, `now` puts results that share a Player in the order they were applied.
     const now = new Date();
     const homeHistoryData: repo.CreateRatingHistoryData = {
       teamId: parsed.homeTeamId,
@@ -369,6 +486,15 @@ export async function applyVerifiedResult(
     };
 
     await repo.createRatingHistories([homeHistoryData, awayHistoryData], currentTx);
+    await repo.createPlayerRatingHistories(
+      [
+        ...playerRatings.home.map((player) => ({ player, teamId: parsed.homeTeamId })),
+        ...playerRatings.away.map((player) => ({ player, teamId: parsed.awayTeamId })),
+      ].map(({ player, teamId }) =>
+        toPlayerHistory(player, { matchId: parsed.matchId, teamId, createdAt: now }),
+      ),
+      currentTx,
+    );
     await notificationsService.recordOutboxEvent(
       `elo:applied:${parsed.matchId}`,
       "elo.applied",
@@ -392,6 +518,109 @@ export async function applyVerifiedResult(
     metrics.incrementCounter("rating_application_failures");
     throw err;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Rebuilding Player ratings (Spec 17)
+// ---------------------------------------------------------------------------
+
+export interface RatedMatch {
+  matchId: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeScore: number;
+  awayScore: number;
+  /** Empty when the match kept no Lineup for the Team. */
+  homePlayerIds: string[];
+  awayPlayerIds: string[];
+}
+
+/** Every Player's rating and history while matches are replayed one after another. */
+export class PlayerRatingLedger {
+  private readonly players = new Map<string, PlayerRecord>();
+  readonly histories: Prisma.PlayerRatingHistoryCreateManyInput[] = [];
+
+  /** Rates one match. The Teams' Elo is theirs before it, or null for a first result. */
+  rate(
+    match: RatedMatch,
+    teams: { homeTeamElo: number | null; awayTeamElo: number | null; appliedAt: Date },
+  ): ReturnType<typeof rateMatch> {
+    const { homeTeamElo, awayTeamElo, appliedAt: createdAt } = teams;
+    const rated = rateMatch({ ...match, players: this.players, homeTeamElo, awayTeamElo });
+    for (const [side, teamId] of [
+      [rated.home, match.homeTeamId],
+      [rated.away, match.awayTeamId],
+    ] as const) {
+      for (const player of side) {
+        const { userId, after, matchNumber, division } = player;
+        this.players.set(userId, { userId, elo: after, ratedMatches: matchNumber, division });
+        this.histories.push(toPlayerHistory(player, { matchId: match.matchId, teamId, createdAt }));
+      }
+    }
+    return rated;
+  }
+
+  get ratings(): repo.PlayerRatingRow[] {
+    return [...this.players.values()].map(({ userId, elo, ratedMatches, division }) => ({
+      userId,
+      rating: elo,
+      matchesPlayed: ratedMatches,
+      division,
+    }));
+  }
+}
+
+export interface PlayerRatingsReplay {
+  /** How many of the matches rated at least one Player. */
+  matches: number;
+  ratings: repo.PlayerRatingRow[];
+  histories: Prisma.PlayerRatingHistoryCreateManyInput[];
+}
+
+/** Every change to Player ratings waits until `tx` ends. */
+export function lockEveryPlayerRating(tx: RepositoryContext): Promise<void> {
+  return repo.lockPlayerRatingsTable(tx);
+}
+
+/**
+ * What Player ratings would be if every Player started again. Writes nothing.
+ *
+ * Follows the order the Teams' Elo was applied in, not `verifiedAt`: the worker can verify a
+ * match late and record its deadline as the time, so the two orders can differ.
+ */
+export async function replayPlayerRatings(
+  matches: RatedMatch[],
+  tx?: RepositoryContext,
+): Promise<PlayerRatingsReplay> {
+  const byId = new Map(matches.map((match) => [match.matchId, match]));
+  const applied = new Map<string, { appliedAt: Date; eloBefore: Map<string, number> }>();
+  for (const history of await repo.findRatingHistoriesInOrder(tx)) {
+    const entry = applied.get(history.matchId) ?? { appliedAt: history.createdAt, eloBefore: new Map() };
+    entry.eloBefore.set(history.teamId, history.ratingBefore);
+    applied.set(history.matchId, entry);
+  }
+
+  const ledger = new PlayerRatingLedger();
+  let rated = 0;
+  for (const [matchId, { appliedAt, eloBefore }] of applied) {
+    const match = byId.get(matchId);
+    if (!match) continue;
+    const { home, away } = ledger.rate(match, {
+      homeTeamElo: eloBefore.get(match.homeTeamId) ?? null,
+      awayTeamElo: eloBefore.get(match.awayTeamId) ?? null,
+      appliedAt,
+    });
+    if (home.length + away.length > 0) rated += 1;
+  }
+  return { matches: rated, ratings: ledger.ratings, histories: ledger.histories };
+}
+
+/** Replaces every Player's rating and history. Call `lockEveryPlayerRating` first. */
+export function replacePlayerRatings(
+  { ratings, histories }: PlayerRatingsReplay,
+  tx: RepositoryContext,
+): Promise<void> {
+  return repo.replaceAllPlayerRatings(ratings, histories, tx);
 }
 
 // ---------------------------------------------------------------------------

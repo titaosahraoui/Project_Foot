@@ -1,4 +1,9 @@
-import { PLACEMENT_MATCHES, STARTING_ELO } from "@footconnect/shared";
+import {
+  nextDivision,
+  PLACEMENT_MATCHES,
+  STARTING_ELO,
+  type DivisionLevel,
+} from "@footconnect/shared";
 import { expectedScore } from "./elo";
 
 /** Player Elo rules (Spec 17). Pure: the service decides who is in each Lineup. */
@@ -59,10 +64,10 @@ function changesFor(
 }
 
 /** Leaves anyone named in both Lineups out of both: they aren't rated for the match. */
-export function ratedSides(
-  home: RatedPlayer[],
-  away: RatedPlayer[],
-): { home: RatedPlayer[]; away: RatedPlayer[] } {
+export function ratedSides<P extends { userId: string }>(
+  home: P[],
+  away: P[],
+): { home: P[]; away: P[] } {
   const homeIds = new Set(home.map((player) => player.userId));
   const awayIds = new Set(away.map((player) => player.userId));
   return {
@@ -103,5 +108,76 @@ export function calculatePlayerChanges(input: {
       expectedScore(awaySideElo, homeSideElo),
       actualScore(awayScore, homeScore),
     ),
+  };
+}
+
+/** What a Player carries from one rated match to the next. */
+export interface PlayerRecord extends RatedPlayer {
+  /** Null during Placement. */
+  division: DivisionLevel | null;
+}
+
+export interface PlayerMatchRating extends PlayerEloChange {
+  /** The Division after the match. */
+  division: DivisionLevel | null;
+}
+
+const newPlayer = (userId: string): PlayerRecord => ({
+  userId,
+  elo: STARTING_ELO,
+  ratedMatches: 0,
+  division: null,
+});
+
+/**
+ * Everything one Verified Result does to Player ratings, and each Team's Elo before it.
+ * Live play, the rebuild command and the seed all use it, so they can't disagree.
+ *
+ * @param input.players Records before the match. A Player without one is new.
+ * @param input.homeTeamElo The Team's Elo before the match, or null when this is its first
+ *   Verified Result: it then starts from its Lineup.
+ */
+export function rateMatch(input: {
+  players: ReadonlyMap<string, PlayerRecord>;
+  homePlayerIds: string[];
+  awayPlayerIds: string[];
+  homeTeamElo: number | null;
+  awayTeamElo: number | null;
+  homeScore: number;
+  awayScore: number;
+}): {
+  homeTeamElo: number;
+  awayTeamElo: number;
+  home: PlayerMatchRating[];
+  away: PlayerMatchRating[];
+} {
+  const { players, homeScore, awayScore } = input;
+  const record = (userId: string) => players.get(userId) ?? newPlayer(userId);
+  const { home, away } = ratedSides(
+    input.homePlayerIds.map(record),
+    input.awayPlayerIds.map(record),
+  );
+  const homeTeamElo = input.homeTeamElo ?? startingTeamElo(home);
+  const awayTeamElo = input.awayTeamElo ?? startingTeamElo(away);
+  const changes = calculatePlayerChanges({
+    home,
+    away,
+    homeTeamElo,
+    awayTeamElo,
+    homeScore,
+    awayScore,
+  });
+  const withDivision = (change: PlayerEloChange): PlayerMatchRating => ({
+    ...change,
+    division:
+      change.matchNumber < PLACEMENT_MATCHES
+        ? null
+        : nextDivision(record(change.userId).division, change.after),
+  });
+  return {
+    homeTeamElo,
+    awayTeamElo,
+    home: changes.home.map(withDivision),
+    away: changes.away.map(withDivision),
   };
 }

@@ -231,7 +231,7 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
-A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. Strength, Player Elo and Divisions are in progress. _(spec #236)_
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players and sends Player Elo and Divisions; the app doesn't show them yet (#240). Strength is in progress (#239). _(spec #236)_
 
 ### Team Elo
 

@@ -13,7 +13,7 @@ export const SEED_FORMAT: MatchFormat = "FIVE_A_SIDE";
 
 export const seedEmail = (local: string) => `${local}@${SEED_EMAIL_DOMAIN}`;
 
-export const TEAM_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h"] as const;
+export const TEAM_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
 export type TeamKey = (typeof TEAM_KEYS)[number];
 export const CORE_TEAM_KEYS: readonly TeamKey[] = ["a", "b"];
 
@@ -24,8 +24,10 @@ export interface SeedTeam {
   lat: number;
   lng: number;
   skillLevel: SkillLevel;
-  /** Five Players. The first is the Captain. */
-  players: readonly [string, string, string, string, string];
+  /** New accounts. The first is the Captain, the first five are the saved Lineup. */
+  players: readonly string[];
+  /** For a Team made of other Teams' Players: whose, and their place there. The first is the Captain. */
+  borrowed?: readonly (readonly [TeamKey, number])[];
 }
 
 export const SEED_TEAMS: readonly SeedTeam[] = [
@@ -45,7 +47,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
     lat: 36.7845,
     lng: 3.0592,
     skillLevel: "ADVANCED",
-    players: ["Mehdi Boudiaf", "Anis Khelifi", "Nassim Ferhat", "Lotfi Saadi", "Ilyes Messaoud"],
+    players: ["Mehdi Boudiaf", "Anis Khelifi", "Nassim Ferhat", "Lotfi Saadi", "Ilyes Messaoud", "Badis Cherfaoui"],
   },
   {
     key: "c",
@@ -102,12 +104,27 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
     skillLevel: "BEGINNER",
     players: ["Ismail Benyoucef", "Toufik Hamidi", "Karim Ait Ali", "Lyes Bouras", "Nadir Fellah"],
   },
+  {
+    // The "strong new Team" case: no matches of its own, and Players who win with Teams F and C.
+    key: "i",
+    name: "Algiers Select",
+    district: "Algiers Centre",
+    lat: 36.7702,
+    lng: 3.0581,
+    skillLevel: "ADVANCED",
+    players: [],
+    borrowed: [["f", 1], ["f", 2], ["f", 3], ["c", 1], ["c", 2]],
+  },
 ];
 
 /** Profile position for each slot of the 5-a-side formation (GK, LB, RB, CM, ST). */
 export const SLOT_POSITIONS: readonly PlayerPosition[] = ["GK", "DEF", "DEF", "MID", "FWD"];
 
-/** `captain.a` for the first Player of Team A, `player.a2` to `player.a5` for the others. */
+/** A sixth Player covers the last slot. */
+export const playerPosition = (index: number): PlayerPosition =>
+  SLOT_POSITIONS[Math.min(index, SLOT_POSITIONS.length - 1)]!;
+
+/** `captain.a` for the first Player of Team A, `player.a2` and up for the others. */
 export const playerEmail = (team: TeamKey, index: number) =>
   seedEmail(index === 0 ? `captain.${team}` : `player.${team}${index + 1}`);
 
@@ -247,6 +264,8 @@ export interface SeedFixture {
   awayScore: number;
   pitch: PitchKey;
   durationMinutes: 60 | 90;
+  /** One change to a Team's usual five, as places in its list of Players. */
+  change?: { team: TeamKey; out: number; in: number };
 }
 
 const fx = (
@@ -260,6 +279,9 @@ const fx = (
   durationMinutes: 60 | 90 = 60,
 ): SeedFixture => ({ daysAgo, hour, home, away, homeScore, awayScore, pitch, durationMinutes });
 
+/** Casbah United's newest Player takes the place of its usual ST. */
+const NEW_STRIKER = { team: "b", out: 4, in: 5 } as const;
+
 /** Eight weekly matches between the two core Teams: A wins 3, B wins 2, 3 draws. */
 export const CORE_FIXTURES: readonly SeedFixture[] = [
   fx(54, 19, "a", "b", 3, 1, "hydra"),
@@ -268,11 +290,11 @@ export const CORE_FIXTURES: readonly SeedFixture[] = [
   fx(33, 19, "b", "a", 0, 3, "casbah"),
   fx(26, 19, "a", "b", 4, 4, "hydra"),
   fx(19, 19, "b", "a", 3, 2, "casbah"),
-  fx(12, 19, "a", "b", 2, 0, "hydra", 90),
-  fx(5, 19, "b", "a", 1, 1, "casbah"),
+  { ...fx(12, 19, "a", "b", 2, 0, "hydra", 90), change: NEW_STRIKER },
+  { ...fx(5, 19, "b", "a", 1, 1, "casbah"), change: NEW_STRIKER },
 ];
 
-/** Verified matches among background Teams C to G. Team H never plays. */
+/** Verified matches among background Teams C to G. Teams H and I never play. */
 export const BACKGROUND_FIXTURES: readonly SeedFixture[] = [
   fx(52, 20, "c", "d", 2, 1, "kouba"),
   fx(50, 17, "e", "f", 0, 0, "hydra"),

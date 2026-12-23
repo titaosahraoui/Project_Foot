@@ -22,6 +22,8 @@ export const teamRatingSummarySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
+  /** Null while the Team is Unranked. */
+  division: divisionLevelSchema.nullable().optional(),
   createdAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
   updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
 });
@@ -113,6 +115,7 @@ export const leaderboardEntrySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
+  division: divisionLevelSchema.nullable().optional(),
   reliability: teamReliabilitySummarySchema.nullable().optional(),
 });
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
@@ -146,7 +149,10 @@ export const applyVerifiedResultInputSchema = z.object({
     "CAPTAINS_AGREED",
     "ADMIN_RESOLVED",
   ]),
+  /** The Players in each Team's kept Lineup. Empty when it kept none. */
+  homePlayerIds: z.array(z.string().min(1)).default([]),
+  awayPlayerIds: z.array(z.string().min(1)).default([]),
 });
-export type ApplyVerifiedResultInput = z.infer<
+export type ApplyVerifiedResultInput = z.input<
   typeof applyVerifiedResultInputSchema
 >;

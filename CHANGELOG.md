@@ -10,6 +10,9 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 
 ### Platform
 
+- A Verified Result now rates every Player in the two Lineups, along with both Teams. The API sends Player Elo and Divisions, and hides a Player's number during their first four rated matches. The app doesn't show them yet.
+- A match keeps a Team's saved Lineup at kick-off when its Captain submitted none.
+- A Team's starting Elo comes from its first Lineup.
 - A merge to `main` now deploys the pilot API once CI passes, and applies pending database migrations.
 - The pilot API uses the Supabase project `FootConnect`. Its own project was deleted.
 

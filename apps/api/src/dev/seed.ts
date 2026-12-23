@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { Prisma, type PrismaClient } from "@prisma/client";
+import { Prisma, type PlayerPosition, type PrismaClient } from "@prisma/client";
 import type { Queue } from "bullmq";
 import { hashPassword } from "../lib/password";
 import { calculateReliability } from "../modules/bookings/reliability";
 import { resolveEventNotifications } from "../modules/notifications/notifications.service";
+import { nextDivision, type DivisionLevel } from "@footconnect/shared";
 import { calculateEloDelta } from "../modules/ratings/elo";
+import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
 import {
   BACKGROUND_FIXTURES,
@@ -16,10 +18,10 @@ import {
   SEED_PITCHES,
   SEED_STAFF,
   SEED_TEAMS,
-  SLOT_POSITIONS,
   STARTING_RATING,
   TEAM_KEYS,
   playerEmail,
+  playerPosition,
   type PitchKey,
   type SeedFixture,
   type SeedPitch,
@@ -30,7 +32,7 @@ import {
 /**
  * Development reset-and-seed (spec #103).
  *
- * Empties every table and rebuilds a known world: 42 single-Role accounts, 8 Teams, 4 Pitches,
+ * Empties every table and rebuilds a known world: 44 single-Role accounts, 9 Teams, 4 Pitches,
  * a verified match history and one live example of each stage of the competitive loop.
  *
  * History is inserted directly, because the services enforce Lead Time and deadlines and cannot
@@ -80,7 +82,7 @@ interface TeamCtx {
   id: string;
   def: SeedTeam;
   captainId: string;
-  players: { id: string; displayName: string; avatarUrl: string }[];
+  players: { id: string; displayName: string; avatarUrl: string; position: PlayerPosition }[];
 }
 
 interface PitchCtx {
@@ -103,6 +105,7 @@ export interface SeedSummary {
   matches: number;
   verifiedMatches: number;
   ratingHistories: number;
+  playerRatingHistories: number;
   notifications: number;
 }
 
@@ -201,30 +204,36 @@ export async function resetAndSeed(
       createdAt: worldCreatedAt,
     });
 
-    const players = def.players.map((displayName, i) => {
+    const newPlayers = def.players.map((displayName, i) => {
       const id = addUser({
         email: playerEmail(def.key, i),
         displayName,
         roles: ["PLAYER"],
         skillLevel: def.skillLevel,
-        position: SLOT_POSITIONS[i]!,
+        position: playerPosition(i),
         // Players live within a few hundred metres of their Team's district centre.
         lat: def.lat + ((i % 3) - 1) * 0.002,
         lng: def.lng + (Math.floor(i / 3) - 1) * 0.002,
         bio:
           i === 0
             ? `Captain of ${def.name}. Plays ${formation.positions[i]} out of ${def.district}.`
-            : `${formation.positions[i]} for ${def.name}, based in ${def.district}.`,
+            : `${formation.positions[i] ?? "Substitute"} for ${def.name}, based in ${def.district}.`,
       });
+      return { id, displayName, avatarUrl: avatar(displayName), position: playerPosition(i) };
+    });
+    const players = [
+      ...newPlayers,
+      ...(def.borrowed ?? []).map(([team, index]) => teamCtx[team].players[index]!),
+    ];
+    players.forEach((player, i) =>
       memberships.push({
         teamId,
-        userId: id,
+        userId: player.id,
         role: i === 0 ? "CAPTAIN" : "MEMBER",
         status: "ACTIVE",
         joinedAt: plus(worldCreatedAt, i * HOUR_MS),
-      });
-      return { id, displayName, avatarUrl: avatar(displayName) };
-    });
+      }),
+    );
 
     const lineupId = randomUUID();
     lineups.push({
@@ -234,7 +243,7 @@ export async function resetAndSeed(
       formationCode: formation.formationCode,
       updatedById: players[0]!.id,
     });
-    players.forEach((player, i) =>
+    players.slice(0, formation.playerCount).forEach((player, i) =>
       lineupSlots.push({
         lineupId,
         userId: player.id,
@@ -326,7 +335,16 @@ export async function resetAndSeed(
     away: TeamKey;
     score: Score;
     verifiedAt: Date;
+    homePlayerIds: string[];
+    awayPlayerIds: string[];
   }[] = [];
+  /** The five who start for a Team, with the fixture's change if there is one. */
+  const startersOf = (team: TeamKey, change?: SeedFixture["change"]) => {
+    const { players } = teamCtx[team];
+    return players
+      .slice(0, formation.playerCount)
+      .map((player, i) => (change?.team === team && change.out === i ? players[change.in]! : player));
+  };
   const outcomeLog = Object.fromEntries(TEAM_KEYS.map((k) => [k, []])) as unknown as Record<
     TeamKey,
     { type: OutcomeType; state: "ACCEPTED" }[]
@@ -478,11 +496,12 @@ export async function resetAndSeed(
     endAt: Date;
     status: Prisma.MatchCreateManyInput["status"];
     createdAt: Date;
+    change?: SeedFixture["change"];
   }): string => {
     const id = randomUUID();
     const sides = [
-      { team: teamCtx[p.home], role: "HOME" as const },
-      { team: teamCtx[p.away], role: "AWAY" as const },
+      { team: teamCtx[p.home], role: "HOME" as const, starters: startersOf(p.home, p.change) },
+      { team: teamCtx[p.away], role: "AWAY" as const, starters: startersOf(p.away, p.change) },
     ];
     matches.push({
       id,
@@ -498,7 +517,7 @@ export async function resetAndSeed(
       status: p.status,
       createdAt: p.createdAt,
     });
-    for (const { team, role } of sides) {
+    for (const { team, role, starters } of sides) {
       participants.push({
         matchId: id,
         teamId: team.id,
@@ -517,13 +536,13 @@ export async function resetAndSeed(
         version: 1,
         isCurrent: true,
       });
-      team.players.forEach((player, i) =>
+      starters.forEach((player, i) =>
         snapshotPlayers.push({
           snapshotId,
           userId: player.id,
           displayName: player.displayName,
           avatarUrl: player.avatarUrl,
-          primaryPosition: SLOT_POSITIONS[i]!,
+          primaryPosition: player.position,
           positionCode: formation.positions[i]!,
           sortOrder: i,
         }),
@@ -633,6 +652,7 @@ export async function resetAndSeed(
       endAt,
       status: "VERIFIED",
       createdAt: confirmedAt,
+      change: f.change,
     });
     addAcceptedOutcomes({
       bookingId,
@@ -662,7 +682,16 @@ export async function resetAndSeed(
       ratingAppliedAt: verifiedAt,
       createdAt: verifiedAt,
     });
-    verifiedLog.push({ matchId, home: f.home, away: f.away, score, verifiedAt });
+    const starterIds = (team: TeamKey) => startersOf(team, f.change).map((player) => player.id);
+    verifiedLog.push({
+      matchId,
+      home: f.home,
+      away: f.away,
+      score,
+      verifiedAt,
+      homePlayerIds: starterIds(f.home),
+      awayPlayerIds: starterIds(f.away),
+    });
   };
 
   // ---- History --------------------------------------------------------------------------------
@@ -794,6 +823,13 @@ export async function resetAndSeed(
     status: "OPEN",
     createdAt: plus(now, -5 * HOUR_MS),
     message: "New Team looking for a first match.",
+  });
+  addAvailability({
+    team: "i",
+    startAt: openEvening,
+    status: "OPEN",
+    createdAt: plus(now, -4 * HOUR_MS),
+    message: "New Team, experienced Players. Give us a proper match.",
   });
   addAvailability({
     team: "d",
@@ -1061,14 +1097,37 @@ export async function resetAndSeed(
   // ---- Elo and reliability, from the real domain functions -------------------------------------
 
   const record = Object.fromEntries(
-    TEAM_KEYS.map((k) => [k, { rating: STARTING_RATING, wins: 0, draws: 0, losses: 0 }]),
-  ) as Record<TeamKey, { rating: number; wins: number; draws: number; losses: number }>;
+    TEAM_KEYS.map((k) => [k, { rating: null, division: null, wins: 0, draws: 0, losses: 0 }]),
+  ) as unknown as Record<
+    TeamKey,
+    {
+      /** Null until the Team's first Verified Result. */
+      rating: number | null;
+      division: DivisionLevel | null;
+      wins: number;
+      draws: number;
+      losses: number;
+    }
+  >;
+  const ledger = new PlayerRatingLedger();
 
   verifiedLog.sort((x, y) => x.verifiedAt.getTime() - y.verifiedAt.getTime());
   for (const m of verifiedLog) {
     const home = record[m.home];
     const away = record[m.away];
-    const elo = calculateEloDelta(home.rating, away.rating, m.score[0], m.score[1]);
+    const rated = ledger.rate(
+      {
+        matchId: m.matchId,
+        homeTeamId: teamCtx[m.home].id,
+        awayTeamId: teamCtx[m.away].id,
+        homeScore: m.score[0],
+        awayScore: m.score[1],
+        homePlayerIds: m.homePlayerIds,
+        awayPlayerIds: m.awayPlayerIds,
+      },
+      { homeTeamElo: home.rating, awayTeamElo: away.rating, appliedAt: m.verifiedAt },
+    );
+    const elo = calculateEloDelta(rated.homeTeamElo, rated.awayTeamElo, m.score[0], m.score[1]);
     for (const [team, opponent, side] of [
       [m.home, m.away, elo.home],
       [m.away, m.home, elo.away],
@@ -1085,6 +1144,7 @@ export async function resetAndSeed(
         createdAt: m.verifiedAt,
       });
       record[team].rating = side.after;
+      record[team].division = nextDivision(record[team].division, side.after);
       if (side.actual === 1) record[team].wins += 1;
       else if (side.actual === 0.5) record[team].draws += 1;
       else record[team].losses += 1;
@@ -1093,13 +1153,16 @@ export async function resetAndSeed(
 
   const teamRatings: Prisma.TeamRatingCreateManyInput[] = TEAM_KEYS.map((k) => ({
     teamId: teamCtx[k].id,
-    rating: record[k].rating,
+    rating: record[k].rating ?? STARTING_RATING,
+    division: record[k].division,
     matchesPlayed: record[k].wins + record[k].draws + record[k].losses,
     wins: record[k].wins,
     draws: record[k].draws,
     losses: record[k].losses,
     createdAt: worldCreatedAt,
   }));
+
+  const playerRatings = ledger.ratings.map((rating) => ({ ...rating, createdAt: worldCreatedAt }));
 
   const teamReliabilities: Prisma.TeamReliabilityCreateManyInput[] = TEAM_KEYS.map((k) => {
     const calc = calculateReliability(outcomeLog[k]);
@@ -1130,6 +1193,7 @@ export async function resetAndSeed(
     db.pitchBlock.createMany({ data: pitchBlocks }),
     db.team.createMany({ data: teams }),
     db.teamRating.createMany({ data: teamRatings }),
+    db.playerRating.createMany({ data: playerRatings }),
     db.teamReliability.createMany({ data: teamReliabilities }),
     db.teamMembership.createMany({ data: memberships }),
     db.teamLineup.createMany({ data: lineups }),
@@ -1147,6 +1211,7 @@ export async function resetAndSeed(
     db.matchResult.createMany({ data: results }),
     db.matchResultDispute.createMany({ data: resultDisputes }),
     db.ratingHistory.createMany({ data: ratingHistories }),
+    db.playerRatingHistory.createMany({ data: ledger.histories }),
     db.notification.createMany({ data: notifications }),
   ]);
 
@@ -1159,6 +1224,7 @@ export async function resetAndSeed(
     matches: matches.length,
     verifiedMatches: verifiedLog.length,
     ratingHistories: ratingHistories.length,
+    playerRatingHistories: ledger.histories.length,
     notifications: notifications.length,
   };
 }

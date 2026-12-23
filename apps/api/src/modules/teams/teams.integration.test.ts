@@ -123,6 +123,7 @@ describe("Teams and Competitive Identity (Milestone 04 Integration)", () => {
         wins: 0,
         draws: 0,
         losses: 0,
+        division: null,
       });
       teamId = res.body.id;
 
@@ -152,6 +153,7 @@ describe("Teams and Competitive Identity (Milestone 04 Integration)", () => {
         wins: 0,
         draws: 0,
         losses: 0,
+        division: null,
       });
     });
   });
