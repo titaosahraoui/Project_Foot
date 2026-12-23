@@ -470,11 +470,11 @@ export function setTeamStrength(teamId: string, format: FormatCode, target: numb
 
 **Files:** modify `matchmaking.service.ts` (`getChallengeDetail`, `listInboxChallenges`, `listOutboxChallenges`), `challenge-api.integration.test.ts`, `docs/design.md` (the fit score)
 
-- [ ] **Step 1: Write the failing test:** the detail, Received and Sent all carry both Teams' `strength` for the challenge's own Format, including a list that mixes 5v5 and 11v11.
-- [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement** with one `getTeamStrengths` call per request. Replace the four `?? 1200` fallbacks with `STARTING_ELO`.
-- [ ] **Step 4: Run it again.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(api): Strength on challenges [17.3]`, run the slice's checks and open the PR.
+- [x] **Step 1: Write the failing test:** the detail, Received and Sent all carry both Teams' `strength` for the challenge's own Format, including a list that mixes 5v5 and 11v11.
+- [x] **Step 2: Run it.** Expected: FAIL.
+- [x] **Step 3: Implement** with one `getTeamStrengths` call per request. Replace the four `?? 1200` fallbacks with `STARTING_ELO`.
+- [x] **Step 4: Run it again.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(api): Strength on challenges [17.3]`, run the slice's checks and open the PR.
 
 ---
 

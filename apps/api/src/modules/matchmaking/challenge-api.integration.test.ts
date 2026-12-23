@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { MatchChallengeSummary, PaginatedMatchChallenges } from "@footconnect/shared";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
@@ -9,6 +10,7 @@ import {
   disconnectTestDependencies,
   uniqueEmail,
 } from "../../test/integration-helpers";
+import { clearMatchWorld, createTestPlayers, createTestTeam } from "../../test/match-world";
 
 const app = createApp();
 
@@ -293,6 +295,7 @@ describe("Match Challenge API (integration)", () => {
 
 
   afterAll(async () => {
+    await clearMatchWorld();
     await disconnectTestDependencies();
   });
 
@@ -690,6 +693,58 @@ describe("Match Challenge API (integration)", () => {
 
       expect(res.status).toBe(409);
     });
+  });
+
+  it("carries both Teams' Strength for each challenge's own Format, in the detail and both lists", async () => {
+    const [home, away] = await Promise.all(
+      [1200, 1150].map(async (elo) => createTestTeam(await createTestPlayers(5, { elo, ratedMatches: 10 }))),
+    );
+    const [homeToken, awayToken] = await Promise.all(
+      [home!, away!].map((team) => createTestSession(team.captainId)),
+    );
+    const send = async (format: "FIVE_A_SIDE" | "ELEVEN_A_SIDE", hoursFromNow: number) => {
+      const [homeWindow, awayWindow] = await prisma.teamAvailability.createManyAndReturn({
+        data: [home!, away!].map((team) => ({
+          teamId: team.id,
+          createdById: team.captainId,
+          startAt: futureDate(hoursFromNow),
+          endAt: futureDate(hoursFromNow + 2),
+          format,
+          originLat: 36.7538,
+          originLng: 3.0588,
+          expiresAt: futureDate(hoursFromNow),
+        })),
+      });
+      const res = await request(app)
+        .post("/api/v1/matchmaking/challenges")
+        .set(authHeader(homeToken!))
+        .set("Idempotency-Key", randomUUID())
+        .send({ challengerAvailabilityId: homeWindow!.id, opponentAvailabilityId: awayWindow!.id });
+      expect(res.status).toBe(201);
+      return res.body.id as string;
+    };
+    const read = async (path: string, token: string) => {
+      const res = await request(app).get(`/api/v1/matchmaking/challenges/${path}`).set(authHeader(token));
+      expect(res.status).toBe(200);
+      return res.body;
+    };
+    const strengths = (challenge: MatchChallengeSummary) => [
+      challenge.challengerTeam.strength,
+      challenge.opponentTeam.strength,
+    ];
+
+    const fives = await send("FIVE_A_SIDE", 30);
+    const elevens = await send("ELEVEN_A_SIDE", 60);
+    // 11-a-side counts six missing places: (5 × 1200 + 6 × 1000) / 11 and (5 × 1150 + 6 × 1000) / 11.
+    const expected = { [fives]: [1200, 1150], [elevens]: [1091, 1068] };
+
+    for (const id of [fives, elevens]) {
+      expect(strengths(await read(id, awayToken!))).toEqual(expected[id]);
+    }
+    for (const [list, token] of [["inbox", awayToken!], ["outbox", homeToken!]] as const) {
+      const { items } = (await read(list, token)) as PaginatedMatchChallenges;
+      expect(Object.fromEntries(items.map((item) => [item.id, strengths(item)]))).toEqual(expected);
+    }
   });
 
   describe("Inbox and Outbox: static routes before /:id", () => {

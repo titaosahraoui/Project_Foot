@@ -15,6 +15,7 @@ import {
   matchChallengeDetailSchema,
   matchChallengeResponseSchema,
   matchChallengeSummarySchema,
+  STARTING_ELO,
   toApproximateArea,
   type ChallengeAction,
   type CreateMatchChallengeInput,
@@ -1618,9 +1619,14 @@ export async function getChallengeDetail(
       (m.teamRole === "CAPTAIN" || m.role === "CAPTAIN"),
   );
 
-  const [challengerRating, opponentRating] = await Promise.all([
+  const { format } = challenge;
+  const [challengerRating, opponentRating, strengths] = await Promise.all([
     ratingsService.getTeamRating(challenge.challengerTeamId, tx),
     ratingsService.getTeamRating(challenge.opponentTeamId, tx),
+    teamsService.getTeamStrengths(
+      [challengerTeam, opponentTeam].map((team) => ({ teamId: team.id, format })),
+      tx,
+    ),
   ]);
 
   const challengerSummary: RecommendedTeamSummary = {
@@ -1628,6 +1634,7 @@ export async function getChallengeDetail(
     name: challengerTeam.name,
     logoUrl: challengerTeam.logoUrl,
     elo: challengerRating.rating,
+    strength: strengths.get(teamsService.strengthKey(challengerTeam.id, format)),
   };
 
   const opponentSummary: RecommendedTeamSummary = {
@@ -1635,6 +1642,7 @@ export async function getChallengeDetail(
     name: opponentTeam.name,
     logoUrl: opponentTeam.logoUrl,
     elo: opponentRating.rating,
+    strength: strengths.get(teamsService.strengthKey(opponentTeam.id, format)),
   };
 
   const availableActions = computeChallengeAvailableActions(
@@ -1650,6 +1658,54 @@ export async function getChallengeDetail(
     opponentSummary,
     availableActions,
   );
+}
+
+/**
+ * Received or Sent challenges as `actorId` sees them, each Team with its Strength for that
+ * challenge's Format. One read of each kind, however many challenges there are.
+ */
+async function toChallengeSummaries(
+  records: MatchChallengeRecord[],
+  actorId: string,
+  now: Date,
+  tx?: RepositoryContext,
+): Promise<MatchChallengeSummary[]> {
+  const sides = records.flatMap(({ challengerTeamId, opponentTeamId, format }) => [
+    { teamId: challengerTeamId, format },
+    { teamId: opponentTeamId, format },
+  ]);
+  const teamIds = Array.from(new Set(sides.map((side) => side.teamId)));
+  const [teamsMap, ratingsMap, strengths] = await Promise.all([
+    teamsService.getTeamsBatch(teamIds),
+    ratingsService.getTeamRatingsBatch(teamIds, tx),
+    teamsService.getTeamStrengths(sides, tx),
+  ]);
+
+  return records.map((record) => {
+    const summaryOf = (teamId: string): RecommendedTeamSummary => {
+      const team = teamsMap.get(teamId);
+      return {
+        id: teamId,
+        name: team?.name ?? "Unknown Team",
+        logoUrl: team?.logoUrl ?? null,
+        elo: ratingsMap.get(teamId)?.rating ?? STARTING_ELO,
+        strength: strengths.get(teamsService.strengthKey(teamId, record.format)),
+      };
+    };
+    const isOpponentCaptain =
+      teamsMap.get(record.opponentTeamId)?.members.some(
+        (m) =>
+          m.userId === actorId &&
+          (m.teamRole === "CAPTAIN" || m.role === "CAPTAIN"),
+      ) ?? false;
+
+    return toMatchChallengeSummary(
+      record,
+      summaryOf(record.challengerTeamId),
+      summaryOf(record.opponentTeamId),
+      computeChallengeAvailableActions(record, actorId, now, isOpponentCaptain),
+    );
+  });
 }
 
 /**
@@ -1704,57 +1760,7 @@ export async function listInboxChallenges(
     return { items: [], page, pageSize, total };
   }
 
-  const allTeamIds = Array.from(
-    new Set(records.flatMap((r) => [r.challengerTeamId, r.opponentTeamId])),
-  );
-  const [teamsMap, ratingsMap] = await Promise.all([
-    teamsService.getTeamsBatch(allTeamIds),
-    ratingsService.getTeamRatingsBatch(allTeamIds, tx),
-  ]);
-
-  const items: MatchChallengeSummary[] = records.map((record) => {
-    const chTeam = teamsMap.get(record.challengerTeamId);
-    const opTeam = teamsMap.get(record.opponentTeamId);
-    const chRating = ratingsMap.get(record.challengerTeamId);
-    const opRating = ratingsMap.get(record.opponentTeamId);
-
-    const chSummary: RecommendedTeamSummary = {
-      id: record.challengerTeamId,
-      name: chTeam?.name ?? "Unknown Team",
-      logoUrl: chTeam?.logoUrl ?? null,
-      elo: chRating?.rating ?? 1200,
-    };
-
-    const opSummary: RecommendedTeamSummary = {
-      id: record.opponentTeamId,
-      name: opTeam?.name ?? "Unknown Team",
-      logoUrl: opTeam?.logoUrl ?? null,
-      elo: opRating?.rating ?? 1200,
-    };
-
-    const isOpponentCaptain =
-      opTeam?.members.some(
-        (m) =>
-          m.userId === actorId &&
-          (m.teamRole === "CAPTAIN" || m.role === "CAPTAIN"),
-      ) ?? false;
-
-    const availableActions = computeChallengeAvailableActions(
-      record,
-      actorId,
-      now,
-      isOpponentCaptain,
-    );
-
-    return toMatchChallengeSummary(
-      record,
-      chSummary,
-      opSummary,
-      availableActions,
-    );
-  });
-
-  return { items, page, pageSize, total };
+  return { items: await toChallengeSummaries(records, actorId, now, tx), page, pageSize, total };
 }
 
 /**
@@ -1809,57 +1815,7 @@ export async function listOutboxChallenges(
     return { items: [], page, pageSize, total };
   }
 
-  const allTeamIds = Array.from(
-    new Set(records.flatMap((r) => [r.challengerTeamId, r.opponentTeamId])),
-  );
-  const [teamsMap, ratingsMap] = await Promise.all([
-    teamsService.getTeamsBatch(allTeamIds),
-    ratingsService.getTeamRatingsBatch(allTeamIds, tx),
-  ]);
-
-  const items: MatchChallengeSummary[] = records.map((record) => {
-    const chTeam = teamsMap.get(record.challengerTeamId);
-    const opTeam = teamsMap.get(record.opponentTeamId);
-    const chRating = ratingsMap.get(record.challengerTeamId);
-    const opRating = ratingsMap.get(record.opponentTeamId);
-
-    const chSummary: RecommendedTeamSummary = {
-      id: record.challengerTeamId,
-      name: chTeam?.name ?? "Unknown Team",
-      logoUrl: chTeam?.logoUrl ?? null,
-      elo: chRating?.rating ?? 1200,
-    };
-
-    const opSummary: RecommendedTeamSummary = {
-      id: record.opponentTeamId,
-      name: opTeam?.name ?? "Unknown Team",
-      logoUrl: opTeam?.logoUrl ?? null,
-      elo: opRating?.rating ?? 1200,
-    };
-
-    const isOpponentCaptain =
-      opTeam?.members.some(
-        (m) =>
-          m.userId === actorId &&
-          (m.teamRole === "CAPTAIN" || m.role === "CAPTAIN"),
-      ) ?? false;
-
-    const availableActions = computeChallengeAvailableActions(
-      record,
-      actorId,
-      now,
-      isOpponentCaptain,
-    );
-
-    return toMatchChallengeSummary(
-      record,
-      chSummary,
-      opSummary,
-      availableActions,
-    );
-  });
-
-  return { items, page, pageSize, total };
+  return { items: await toChallengeSummaries(records, actorId, now, tx), page, pageSize, total };
 }
 
 /**

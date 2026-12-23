@@ -52,7 +52,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Prices use DZD. Money is stored as an integer minor-unit amount with an explicit currency code.
 - Timestamps are stored in UTC and shown in `Africa/Algiers`.
 - Players and Teams start at 1000 Elo. Once Players are rated, a Team starts at its Lineup's average Player Elo instead. _(spec #236)_ A Team with no verified match shows **Unranked**.
-- The default opponent search radius is 10 km. The default preferred Elo tolerance is ±150.
+- The default opponent search radius is 10 km. The default Strength range is ±150.
 - Formats are 5v5, 7v7 and 11v11.
 - Game Option Durations run from 30 to 180 minutes in 30-minute steps. _(spec #11)_
 - Operating Hours and Slots start on the half-hour. _(spec #11)_
@@ -112,7 +112,7 @@ Player cards show profile information, verified appearances, the Player Elo and 
 
 ### Matchmaking
 
-- `TeamAvailability`: Team, creator, time window, Format, origin, radius, preferred Elo tolerance, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
+- `TeamAvailability`: Team, creator, time window, Format, origin, radius, Strength range, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
 - `MatchChallenge`: challenger, challenged Team, both availability records, Organizer, snapshotted agreed conditions, response deadline, booking deadline and status (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`).
 
 Acceptance means the Teams agreed to play within the stored conditions. It doesn't reserve a Pitch or create a match.
@@ -161,14 +161,17 @@ An opponent is eligible when:
 - Their open availability windows overlap.
 - Their Formats match.
 - The distance is within both Teams' accepted radius.
+- The gap in [Strength](#strength-spec-236) for the Format is within both Teams' accepted range. _(spec #236)_
 - Neither Team is already committed through the same availability window.
 
-Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × elo + 0.35 × distance))`.
+Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × level + 0.35 × distance))`.
 
-- `elo = 1 − min(eloDiff / mutualTolerance, 1)`
+- `level = 1 − min(strengthGap / mutualRange, 1)`
 - `distance = 1 − min(km / mutualRadius, 1)`
 
-Format and availability are hard eligibility rules, not score padding. Each result explains the Elo difference, distance, Format, time overlap and the opponent's reliability label.
+Format and availability are hard eligibility rules, not score padding. Each result explains the Strength gap, distance, Format, time overlap and the opponent's reliability label. It also carries the Team Elo gap, which picks nobody.
+
+Sending a challenge runs the same eligibility check again on current data. Accepting one doesn't.
 
 ## Matchmaking and Booking Lifecycle
 
@@ -231,7 +234,7 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
-A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players and sends Player Elo and Divisions; the app doesn't show them yet (#240). Strength is in progress (#239). _(spec #236)_
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players, chooses opponents by Strength and sends all three with Divisions; the app doesn't show Player Elo and Divisions (#240) or Strength (#241) yet. _(spec #236)_
 
 ### Team Elo
 
@@ -264,7 +267,8 @@ A Team's starting Elo is set when its first result is verified: the rounded aver
 - For a Format, the average Player Elo of the Team's best active members: 5, 7 or 11 of them, rounded.
 - A missing place counts as 1000, like a new Player.
 - It uses the whole roster, so leaving a strong Player out of the saved Lineup doesn't lower it.
-- Strength will replace Team Elo in opponent eligibility and in the fit score (#239). Until then, both use Team Elo.
+- It decides opponent eligibility and the level part of the fit score. Recommendations and challenges carry both Teams' Strength for their Format.
+- The range a Captain accepts is stored as `eloTolerance`, a name from when Team Elo picked opponents.
 
 ### Divisions _(spec #236)_
 
