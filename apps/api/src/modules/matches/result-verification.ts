@@ -5,6 +5,7 @@ import { HttpError } from "../../middleware/error-handler";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
 import * as ratingsService from "../ratings/ratings.service";
+import { keepLineupsAtKickOff } from "./kick-off-lineups";
 import * as repo from "./matches.repository";
 
 type Dispute = repo.MatchWithConsensus["resultDisputes"][number];
@@ -93,15 +94,16 @@ export async function verifyMatchResult(
   }
 
   let result = match.result;
-  if (result) {
-    if (result.homeScore !== score.homeScore || result.awayScore !== score.awayScore) {
-      throw new HttpError(
-        409,
-        "Match already has a conflicting result verified",
-        "STATE_CONFLICT",
-      );
-    }
-  } else {
+  if (result && (result.homeScore !== score.homeScore || result.awayScore !== score.awayScore)) {
+    throw new HttpError(
+      409,
+      "Match already has a conflicting result verified",
+      "STATE_CONFLICT",
+    );
+  }
+  // Normally done at kick-off. Repeated in case the worker was down, while the match is still open.
+  if (!result?.ratingAppliedAt) await keepLineupsAtKickOff(match.id, now, tx);
+  if (!result) {
     result = await repo.createMatchResult(
       {
         matchId: match.id,
@@ -120,6 +122,9 @@ export async function verifyMatchResult(
   }
 
   if (!result.ratingAppliedAt) {
+    const lineups = await repo.findCurrentLineupsByMatchId(match.id, tx);
+    const playerIds = (teamId: string) =>
+      lineups.find((l) => l.teamId === teamId)?.players.map((p) => p.userId) ?? [];
     await ratingsService.applyVerifiedResult(
       {
         matchId: match.id,
@@ -127,6 +132,8 @@ export async function verifyMatchResult(
         awayTeamId: match.awayTeamId,
         ...score,
         verificationMethod: method,
+        homePlayerIds: playerIds(match.homeTeamId),
+        awayPlayerIds: playerIds(match.awayTeamId),
       },
       tx,
     );

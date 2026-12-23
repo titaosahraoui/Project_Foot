@@ -94,6 +94,10 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    // Neither Team has a Lineup, submitted or saved.
+    vi.spyOn(repo, "lockMatch").mockResolvedValue();
+    vi.spyOn(repo, "findMatchById").mockResolvedValue(null);
+    vi.spyOn(repo, "findCurrentLineupsByMatchId").mockResolvedValue([]);
   });
 
   describe("POST /disputes (disputeMatchResult)", () => {

@@ -146,7 +146,10 @@ export const applyVerifiedResultInputSchema = z.object({
     "CAPTAINS_AGREED",
     "ADMIN_RESOLVED",
   ]),
+  /** The Players in each Team's kept Lineup. Empty when it kept none. */
+  homePlayerIds: z.array(z.string().min(1)).default([]),
+  awayPlayerIds: z.array(z.string().min(1)).default([]),
 });
-export type ApplyVerifiedResultInput = z.infer<
+export type ApplyVerifiedResultInput = z.input<
   typeof applyVerifiedResultInputSchema
 >;

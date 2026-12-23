@@ -1,8 +1,11 @@
+import type { DivisionLevel } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import {
   calculatePlayerChanges,
   ratedSides,
+  rateMatch,
   startingTeamElo,
+  type PlayerRecord,
   type RatedPlayer,
 } from "./player-elo";
 
@@ -185,5 +188,76 @@ describe("startingTeamElo", () => {
 
   it("is 1000 with no Lineup", () => {
     expect(startingTeamElo([])).toBe(1000);
+  });
+});
+
+describe("rateMatch", () => {
+  const ids = (prefix: string, count = 5) => Array.from({ length: count }, (_, i) => `${prefix}${i}`);
+  const records = (userIds: string[], elo: number, ratedMatches = 4, division: DivisionLevel | null = null) =>
+    userIds.map((userId): [string, PlayerRecord] => [userId, { userId, elo, ratedMatches, division }]);
+  const home = ids("home");
+  const away = ids("away");
+  const match = {
+    players: new Map([...records(home, 1000, 4, 4), ...records(away, 1000, 4, 4)]),
+    homePlayerIds: home,
+    awayPlayerIds: away,
+    homeTeamElo: 1000 as number | null,
+    awayTeamElo: 1000 as number | null,
+    homeScore: 1,
+    awayScore: 0,
+  };
+
+  it("starts a Team's first result from its Lineup's average", () => {
+    const rated = rateMatch({
+      ...match,
+      players: new Map([...records(home.slice(0, 2), 1250), ...records(home.slice(2), 1251), ...records(away, 1000)]),
+      homeTeamElo: null,
+    });
+    expect(rated).toMatchObject({ homeTeamElo: 1251, awayTeamElo: 1000 });
+  });
+
+  it("starts a Team with no Lineup at 1000, which stands in for its average", () => {
+    const rated = rateMatch({
+      ...match,
+      players: new Map(records(home, 900)),
+      awayPlayerIds: [],
+      awayTeamElo: null,
+    });
+    expect(rated.awayTeamElo).toBe(1000);
+    expect(rated.away).toEqual([]);
+    expect(rated.home.map((p) => p.change)).toEqual([20, 20, 20, 20, 20]);
+  });
+
+  it("leaves a Player named in both Lineups out of the ratings and the starting Elo", () => {
+    const rated = rateMatch({
+      ...match,
+      players: new Map([...records(home, 1100), ...records(away, 1000), ...records(["both"], 2000)]),
+      homePlayerIds: [...home, "both"],
+      awayPlayerIds: [...away, "both"],
+      homeTeamElo: null,
+      awayTeamElo: null,
+    });
+    expect(rated).toMatchObject({ homeTeamElo: 1100, awayTeamElo: 1000 });
+    expect([...rated.home, ...rated.away].map((p) => p.userId)).toEqual([...home, ...away]);
+  });
+
+  it("counts a Player it has no record of as new", () => {
+    const rated = rateMatch({ ...match, players: new Map() });
+    expect(rated.home[0]).toMatchObject({ before: 1000, change: 32, matchNumber: 1, division: null });
+  });
+
+  it.each([
+    [2, 1032, null], // the third rated match
+    [3, 1032, 4], // the fourth
+  ])("after %i rated matches, a win at 1000 leads to %i and Division %s", (ratedMatches, after, division) => {
+    const rated = rateMatch({
+      ...match,
+      players: new Map([...records(home, 1000, ratedMatches), ...records(away, 1000)]),
+    });
+    expect(rated.home[0]).toMatchObject({ after, division });
+  });
+
+  it("keeps a Division within the cushion", () => {
+    expect(rateMatch(match).away[0]).toMatchObject({ after: 984, division: 4 });
   });
 });
