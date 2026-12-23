@@ -7,6 +7,7 @@ import {
   authHeader,
   createTestSession,
   disconnectTestDependencies,
+  setTeamStrength,
   uniqueEmail,
 } from "../../test/integration-helpers";
 import * as ratingsService from "../ratings/ratings.service";
@@ -38,7 +39,7 @@ let missingCaptainTeamId = "";
 let nonOverlapTeamId = "";
 let formatMismatchTeamId = "";
 let radiusExceededTeamId = "";
-let eloExceededTeamId = "";
+let strengthExceededTeamId = "";
 let matchedStateTeamId = "";
 
 let tieTeamAlphaId = "";
@@ -278,24 +279,25 @@ beforeAll(async () => {
     },
   });
 
-  // 8. Candidate Team 7: EXCLUDED - Elo Tolerance Exceeded (Rating 1600: diff 400 > 150)
-  const uElo = await prisma.user.create({
-    data: { email: uniqueEmail("eloCap"), passwordHash: password, displayName: "Captain Elo" },
+  // 8. Candidate Team 7: EXCLUDED - Strength range exceeded (Strength 1200 against 1000: gap 200 > 150)
+  const uStrength = await prisma.user.create({
+    data: { email: uniqueEmail("strengthCap"), passwordHash: password, displayName: "Captain Strength" },
   });
-  const tElo = await prisma.team.create({
+  const tStrength = await prisma.team.create({
     data: {
-      name: `Elo Exceeded Team ${randomUUID().slice(0, 8)}`,
+      name: `Strength Exceeded Team ${randomUUID().slice(0, 8)}`,
       status: "ACTIVE",
-      rating: { create: { rating: 1600 } },
-      members: { create: { userId: uElo.id, role: "CAPTAIN", status: "ACTIVE" } },
+      rating: { create: { rating: 1200 } },
+      members: { create: { userId: uStrength.id, role: "CAPTAIN", status: "ACTIVE" } },
     },
   });
-  eloExceededTeamId = tElo.id;
+  strengthExceededTeamId = tStrength.id;
+  await setTeamStrength(strengthExceededTeamId, "FIVE_A_SIDE", 1200);
 
   await prisma.teamAvailability.create({
     data: {
-      teamId: eloExceededTeamId,
-      createdById: uElo.id,
+      teamId: strengthExceededTeamId,
+      createdById: uStrength.id,
       startAt: new Date(BASE_TIME),
       endAt: new Date(BASE_TIME + 2 * HOUR_MS),
       format: "FIVE_A_SIDE",
@@ -405,14 +407,14 @@ describe("M06-T07: Recommendation Eligibility Exclusions (at least 6 teams)", ()
     expect(candidateTeamIds).not.toContain(radiusExceededTeamId);
   });
 
-  it("proves exclusion for Elo tolerance", async () => {
+  it("proves exclusion for the Strength range", async () => {
     const res = await request(app)
       .get(`/api/v1/matchmaking/availability/${searchAvailabilityId}/recommendations`)
       .set(authHeader(captainSearchToken));
 
     expect(res.status).toBe(200);
     const candidateTeamIds = res.body.items.map((i: any) => i.team.id);
-    expect(candidateTeamIds).not.toContain(eloExceededTeamId);
+    expect(candidateTeamIds).not.toContain(strengthExceededTeamId);
   });
 
   it("proves exclusion for already MATCHED state", async () => {
@@ -447,7 +449,7 @@ describe("M06-T07: Recommendation Eligibility Exclusions (at least 6 teams)", ()
 
 describe("M06-T07: Deterministic ranking for ties", () => {
   beforeAll(async () => {
-    // Create two teams with identical rating (1200) and identical origin (Hydra)
+    // Create two teams with identical Strength (1000) and identical origin (Hydra)
     // so both score and distance are identical
     const uTieAlpha = await prisma.user.create({
       data: { email: uniqueEmail("tieAlpha"), passwordHash: password, displayName: "Captain Tie Alpha" },
@@ -593,7 +595,7 @@ describe("M06-T07: Repository Query Count Optimization", () => {
       missingCaptainTeamId,
       formatMismatchTeamId,
       radiusExceededTeamId,
-      eloExceededTeamId,
+      strengthExceededTeamId,
       tieTeamAlphaId,
       tieTeamBetaId,
     ];

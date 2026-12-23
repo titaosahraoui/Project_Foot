@@ -3,7 +3,7 @@ import type { Coordinates } from "@footconnect/shared";
 export const EARTH_RADIUS_KM = 6371;
 
 export interface ScoreRecommendationInput {
-  eloDifference: number;
+  strengthDifference: number;
   mutualEloTolerance: number;
   distanceKm: number;
   mutualRadiusKm: number;
@@ -13,7 +13,8 @@ export interface TeamEligibilityContext {
   id: string;
   isActive: boolean;
   hasActiveCaptain: boolean;
-  elo: number;
+  /** For the availability's Format. */
+  strength: number;
 }
 
 export interface AvailabilityEligibilityContext {
@@ -46,14 +47,14 @@ export type RecommendationIneligibilityReason =
   | "FORMAT_MISMATCH"
   | "NO_OVERLAP"
   | "DISTANCE_EXCEEDS_RADIUS"
-  | "ELO_DIFF_EXCEEDS_TOLERANCE";
+  | "STRENGTH_DIFF_EXCEEDS_TOLERANCE";
 
 export interface RecommendationEligibilityResult {
   eligible: boolean;
   reason?: RecommendationIneligibilityReason;
   distanceKm?: number;
   overlapMinutes?: number;
-  eloDifference?: number;
+  strengthDifference?: number;
   mutualRadiusKm?: number;
   mutualEloTolerance?: number;
 }
@@ -131,22 +132,22 @@ export function overlapMinutes(
 
 /**
  * Calculates an explainable recommendation score from 0 to 100 based on:
- * - 65% Elo similarity: 1 - min(|diff| / mutualTolerance, 1)
+ * - 65% level, from the Strength gap: 1 - min(|diff| / mutualTolerance, 1)
  * - 35% distance proximity: 1 - min(distance / mutualRadius, 1)
- * Score = Math.round(100 * (0.65 * elo + 0.35 * distance))
+ * Score = Math.round(100 * (0.65 * level + 0.35 * distance))
  *
  * Reliability is deliberately NOT a score input.
  */
 export function scoreRecommendation({
-  eloDifference,
+  strengthDifference,
   mutualEloTolerance,
   distanceKm,
   mutualRadiusKm,
 }: ScoreRecommendationInput): number {
-  const diff = Math.abs(eloDifference);
+  const diff = Math.abs(strengthDifference);
   const distance = Math.max(0, distanceKm);
 
-  const eloComponent =
+  const levelComponent =
     mutualEloTolerance > 0
       ? Math.max(0, 1 - Math.min(diff / mutualEloTolerance, 1))
       : 0;
@@ -156,7 +157,7 @@ export function scoreRecommendation({
       ? Math.max(0, 1 - Math.min(distance / mutualRadiusKm, 1))
       : 0;
 
-  const weightedSum = 0.65 * eloComponent + 0.35 * distanceComponent;
+  const weightedSum = 0.65 * levelComponent + 0.35 * distanceComponent;
   return Math.round(100 * weightedSum);
 }
 
@@ -226,17 +227,19 @@ export function checkRecommendationEligibility(
     };
   }
 
-  // 8. Elo difference within min(toleranceA, toleranceB)
+  // 8. Strength difference within min(toleranceA, toleranceB)
   const mutualTolerance = Math.min(
     candidateA.availability.eloTolerance,
     candidateB.availability.eloTolerance,
   );
-  const eloDiff = Math.abs(candidateA.team.elo - candidateB.team.elo);
-  if (eloDiff > mutualTolerance) {
+  const strengthDiff = Math.abs(
+    candidateA.team.strength - candidateB.team.strength,
+  );
+  if (strengthDiff > mutualTolerance) {
     return {
       eligible: false,
-      reason: "ELO_DIFF_EXCEEDS_TOLERANCE",
-      eloDifference: eloDiff,
+      reason: "STRENGTH_DIFF_EXCEEDS_TOLERANCE",
+      strengthDifference: strengthDiff,
       mutualEloTolerance: mutualTolerance,
       distanceKm: distance,
       mutualRadiusKm: mutualRadius,
@@ -248,7 +251,7 @@ export function checkRecommendationEligibility(
     eligible: true,
     distanceKm: distance,
     overlapMinutes: overlap,
-    eloDifference: eloDiff,
+    strengthDifference: strengthDiff,
     mutualRadiusKm: mutualRadius,
     mutualEloTolerance: mutualTolerance,
   };

@@ -3,6 +3,7 @@ import type { Express } from "express";
 import type {
   AuthResponse,
   ClientSurface,
+  FormatCode,
   RegisterInput,
   UserRole,
 } from "@footconnect/shared";
@@ -10,6 +11,7 @@ import { signAccessToken } from "../lib/jwt";
 import { hashPassword } from "../lib/password";
 import { prisma } from "../lib/prisma";
 import { processOutbox } from "../modules/notifications/notifications.service";
+import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
 import { toAuthUser } from "../modules/users/users.service";
 
 const defaultPassword = "password123";
@@ -101,6 +103,37 @@ export async function createTestSession(
     },
   });
   return signAccessToken({ userId, roles: [...roles], sessionId });
+}
+
+/**
+ * Sets the active members' Player Elo so the Team has exactly this Strength for the Format.
+ * A missing place counts as 1000, so a short roster carries the whole difference.
+ */
+export async function setTeamStrength(
+  teamId: string,
+  format: FormatCode,
+  target: number,
+): Promise<void> {
+  const members = await prisma.teamMembership.findMany({
+    where: { teamId, status: "ACTIVE" },
+    select: { userId: true },
+  });
+  const places = SUPPORTED_FORMATIONS[format].playerCount;
+  const rated = Math.min(members.length, places);
+  const total = places * target - (places - rated) * 1000;
+  const ratings = members.map(({ userId }, i) => ({
+    userId,
+    rating: Math.floor(total / rated) + (i < total % rated ? 1 : 0),
+  }));
+  await prisma.$transaction(
+    ratings.map(({ userId, rating }) =>
+      prisma.playerRating.upsert({
+        where: { userId },
+        update: { rating },
+        create: { userId, rating },
+      }),
+    ),
+  );
 }
 
 export async function disconnectTestDependencies(): Promise<void> {

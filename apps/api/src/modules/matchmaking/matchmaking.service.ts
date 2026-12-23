@@ -228,7 +228,7 @@ export async function getAvailability(
 /**
  * Updates an OPEN team availability.
  * Only the active captain can update.
- * Allows adjusting format, time window, radius, Elo tolerance, or message.
+ * Allows adjusting format, time window, radius, Strength range (`eloTolerance`), or message.
  */
 export async function updateAvailability(
   actorId: string,
@@ -426,7 +426,7 @@ export async function getRecommendations(
     searching.endAt.getTime() <= now.getTime() ||
     searching.expiresAt.getTime() <= now.getTime();
   if (searching.status !== "OPEN" || isDue) {
-    return { items: [], page, pageSize, total: 0 };
+    return { items: [], page, pageSize, total: 0, yourStrength: null };
   }
 
   // 4. Retrieve searching team, searching rating, and candidate availabilities in parallel
@@ -450,16 +450,23 @@ export async function getRecommendations(
   );
 
   if (searchingTeam.status !== "ACTIVE" || !searchingHasCaptain) {
-    return { items: [], page, pageSize, total: 0 };
+    return { items: [], page, pageSize, total: 0, yourStrength: null };
   }
 
   // 5. Batch retrieve candidate teams, ratings, and reliability in single queries (O(1) queries)
   const candidateTeamIds = Array.from(new Set(candidates.map((c) => c.teamId)));
-  const [candidateTeamsMap, candidateRatingsMap, candidateReliabilitiesMap] = await Promise.all([
+  const [candidateTeamsMap, candidateRatingsMap, candidateReliabilitiesMap, strengths] = await Promise.all([
     teamsService.getTeamsBatch(candidateTeamIds),
     ratingsService.getTeamRatingsBatch(candidateTeamIds, tx),
     bookingsService.getTeamReliabilityBatch(candidateTeamIds, tx),
+    teamsService.getTeamStrengths(
+      [searching.teamId, ...candidateTeamIds].map((teamId) => ({ teamId, format: searching.format })),
+      tx,
+    ),
   ]);
+  const strengthOf = (teamId: string) =>
+    strengths.get(teamsService.strengthKey(teamId, searching.format))!;
+  const yourStrength = strengthOf(searching.teamId);
 
   const eligible: OpponentRecommendation[] = [];
 
@@ -471,6 +478,7 @@ export async function getRecommendations(
 
     const candidateRating = candidateRatingsMap.get(candidate.teamId);
     const candidateElo = candidateRating?.rating ?? candidateTeam.skillRating ?? 1000;
+    const candidateStrength = strengthOf(candidate.teamId);
     const candidateHasCaptain = candidateTeam.members.some(
       (m) => m.teamRole === "CAPTAIN" || m.role === "CAPTAIN",
     );
@@ -481,7 +489,7 @@ export async function getRecommendations(
           id: searching.teamId,
           isActive: searchingTeam.status === "ACTIVE",
           hasActiveCaptain: searchingHasCaptain,
-          elo: searchingElo,
+          strength: yourStrength,
         },
         availability: {
           status: searching.status,
@@ -498,7 +506,7 @@ export async function getRecommendations(
           id: candidateTeam.id,
           isActive: candidateTeam.status === "ACTIVE",
           hasActiveCaptain: candidateHasCaptain,
-          elo: candidateElo,
+          strength: candidateStrength,
         },
         availability: {
           status: candidate.status,
@@ -516,13 +524,14 @@ export async function getRecommendations(
       continue;
     }
 
-    const diff = check.eloDifference!;
+    const strengthDifference = check.strengthDifference!;
+    const eloDifference = Math.abs(searchingElo - candidateElo);
     const dist = check.distanceKm!;
     const mutualTol = check.mutualEloTolerance!;
     const mutualRad = check.mutualRadiusKm!;
 
     const score = scoreRecommendation({
-      eloDifference: diff,
+      strengthDifference,
       mutualEloTolerance: mutualTol,
       distanceKm: dist,
       mutualRadiusKm: mutualRad,
@@ -537,8 +546,8 @@ export async function getRecommendations(
     ).toISOString();
     const overlapMins = check.overlapMinutes!;
 
-    const eloScore =
-      mutualTol > 0 ? Math.max(0, 1 - Math.min(diff / mutualTol, 1)) : 0;
+    const strengthScore =
+      mutualTol > 0 ? Math.max(0, 1 - Math.min(strengthDifference / mutualTol, 1)) : 0;
     const distanceScore =
       mutualRad > 0 ? Math.max(0, 1 - Math.min(dist / mutualRad, 1)) : 0;
 
@@ -547,6 +556,7 @@ export async function getRecommendations(
       name: candidateTeam.name,
       logoUrl: candidateTeam.logoUrl,
       elo: candidateElo,
+      strength: candidateStrength,
     };
 
     const candidateReliability = candidateReliabilitiesMap.get(candidate.teamId) ?? null;
@@ -562,15 +572,17 @@ export async function getRecommendations(
       },
       format: candidate.format,
       distanceKm: roundedDistance,
-      eloDifference: diff,
+      eloDifference,
       score,
       explanation: {
-        eloDifference: diff,
+        eloDifference,
+        strengthDifference,
         distanceKm: roundedDistance,
         format: candidate.format,
         overlapMinutes: overlapMins,
         opponentReliability: candidateReliability?.label ?? "NEW",
-        eloScore,
+        eloScore: strengthScore,
+        strengthScore,
         distanceScore,
       },
       reliability: candidateReliability,
@@ -597,7 +609,7 @@ export async function getRecommendations(
   const startIdx = (page - 1) * pageSize;
   const items = eligible.slice(startIdx, startIdx + pageSize);
 
-  return { items, page, pageSize, total };
+  return { items, page, pageSize, total, yourStrength };
 }
 
 // ---------------------------------------------------------------------------
@@ -839,10 +851,12 @@ export async function createChallenge(
       teamsService.getTeam(challengerAvail.teamId),
       teamsService.getTeam(opponentAvail.teamId),
     ]);
-    const [challengerRating, opponentRating] = await Promise.all([
-      ratingsService.getTeamRating(challengerAvail.teamId, client),
-      ratingsService.getTeamRating(opponentAvail.teamId, client),
-    ]);
+    const strengths = await teamsService.getTeamStrengths(
+      [challengerAvail, opponentAvail].map(({ teamId, format }) => ({ teamId, format })),
+      client,
+    );
+    const strengthFor = ({ teamId, format }: TeamAvailabilityRecord) =>
+      strengths.get(teamsService.strengthKey(teamId, format))!;
     if (challengerTeam.status !== "ACTIVE" || opponentTeam.status !== "ACTIVE") {
       throw new HttpError(422, "Both teams must be active", "CONDITIONS_VIOLATION");
     }
@@ -854,7 +868,7 @@ export async function createChallenge(
     }
     const lockedEligibility = checkRecommendationEligibility(
       {
-        team: { id: challengerTeam.id, isActive: true, hasActiveCaptain: true, elo: challengerRating.rating },
+        team: { id: challengerTeam.id, isActive: true, hasActiveCaptain: true, strength: strengthFor(challengerAvail) },
         availability: {
           status: challengerAvail.status,
           format: challengerAvail.format,
@@ -866,7 +880,7 @@ export async function createChallenge(
         },
       },
       {
-        team: { id: opponentTeam.id, isActive: true, hasActiveCaptain: lockedOpponentHasCaptain, elo: opponentRating.rating },
+        team: { id: opponentTeam.id, isActive: true, hasActiveCaptain: lockedOpponentHasCaptain, strength: strengthFor(opponentAvail) },
         availability: {
           status: opponentAvail.status,
           format: opponentAvail.format,

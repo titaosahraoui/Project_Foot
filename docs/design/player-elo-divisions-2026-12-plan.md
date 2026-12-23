@@ -452,7 +452,7 @@ paginatedRecommendationsSchema.yourStrength?: number | null; // null when the wi
 export function setTeamStrength(teamId: string, format: FormatCode, target: number): Promise<void>;
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
   - a new Team of 1250 Players is not offered a Team at Strength 1000, and is offered one at 1200, both within 150
   - an existing Team at 1000 Elo whose roster gains five 1250 Players stops being offered Teams at 1000
   - leaving strong Players out of the saved Lineup changes nothing
@@ -461,10 +461,10 @@ export function setTeamStrength(teamId: string, format: FormatCode, target: numb
   - `score` for a Strength gap of 75 and distance 0, with both ranges 150, is 68
   - `eloDifference` is the real Team Elo gap, and `eloScore` equals `strengthScore`
   - the number of queries doesn't grow with the number of candidates
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Places come from `SUPPORTED_FORMATIONS[format].playerCount`. For one active member, `setTeamStrength` stores `1000 + places * (target - 1000)`.
-- [ ] **Step 4: Run** `pnpm --filter @footconnect/api test:integration src/modules/matchmaking src/core-mvp`. Expected: PASS.
-- [ ] **Step 5: Commit** `feat(api): choose opponents by Strength [17.3]`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Places come from `SUPPORTED_FORMATIONS[format].playerCount`. For one active member, `setTeamStrength` stores `1000 + places * (target - 1000)`.
+- [x] **Step 4: Run** `pnpm --filter @footconnect/api test:integration src/modules/matchmaking src/core-mvp`. Expected: PASS.
+- [x] **Step 5: Commit** `feat(api): choose opponents by Strength [17.3]`.
 
 ### Task 10: Strength on challenges
 
