@@ -1,8 +1,12 @@
 /** Player Elo and Team Elo on a Verified Result (Spec 17, #238). */
 
+import request from "supertest";
+import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
+import { createApp } from "../../app";
 import { prisma } from "../../lib/prisma";
 import { withTransaction } from "../../lib/transaction";
+import { authHeader, createTestSession } from "../../test/integration-helpers";
 import {
   clearMatchWorld,
   createTestMatch,
@@ -13,6 +17,7 @@ import {
   verifyTestMatch,
   type TestTeam,
 } from "../../test/match-world";
+import * as teamsService from "../teams/teams.service";
 import * as ratingsService from "./ratings.service";
 
 const DAY_MS = 86_400_000;
@@ -268,5 +273,127 @@ describe("the Lineups a result is rated with", () => {
 
     const rated = (await playerHistory(matchId)).filter((h) => h.teamId === home.id).map((h) => h.userId);
     expect(rated.sort()).toEqual([...replacement].sort());
+  });
+});
+
+describe("what the API sends about a Player", () => {
+  const app = createApp();
+  const get = async (path: string, viewerId: string) =>
+    request(app).get(`/api/v1${path}`).set(authHeader(await createTestSession(viewerId)));
+
+  it("hides Elo and Division during Placement, in every response", async () => {
+    // Division 6 is stored here only to prove that Placement hides it.
+    const players = await createTestPlayers(5, { elo: 1437, ratedMatches: 2, division: 6 });
+    const team = await createTestTeam(players, ESTABLISHED);
+    const matchId = await matchWithLineups(team, await placedTeam());
+    await verifyTestMatch(matchId, [0, 0]);
+    const hidden = (await playerRatings([players[0]!]))[0]!.rating;
+    expect(hidden).toBeGreaterThan(1300);
+
+    const own = await get(`/ratings/players/${players[0]}`, players[0]!);
+    expect(own.status).toBe(200);
+    expect(own.body).toEqual({ userId: players[0], elo: null, division: null, ratedMatches: 3 });
+
+    const teamDetail = await get(`/teams/${team.id}`, players[0]!);
+    expect(teamDetail.body.members[0].playerRating).toMatchObject({ elo: null, division: null, ratedMatches: 3 });
+
+    const responses = [
+      own,
+      teamDetail,
+      await get("/teams/mine", players[0]!),
+      await get(`/matches/${matchId}`, players[0]!),
+      await get(`/matches/${matchId}/lineups`, players[0]!),
+      await get(`/ratings/teams/${team.id}`, players[0]!),
+      await get(`/ratings/teams/${team.id}/history`, players[0]!),
+    ];
+    for (const response of responses) {
+      expect(response.status).toBe(200);
+      expect(response.text).not.toMatch(new RegExp(`\\b(1437|${hidden}|${hidden - 1437})\\b`));
+    }
+  });
+
+  it("sends both after four rated matches, on the card and on their own", async () => {
+    const team = await placedTeam(1130);
+    const expected = { elo: 1130, division: 4, ratedMatches: 4 };
+
+    const own = await get(`/ratings/players/${team.captainId}`, team.captainId);
+    expect(own.body).toEqual({ userId: team.captainId, ...expected });
+    const cards = (await get(`/teams/${team.id}`, team.captainId)).body.members;
+    expect(cards.map((card: any) => card.playerRating)).toEqual(
+      team.playerIds.map((userId) => ({ userId, ...expected })),
+    );
+  });
+
+  it("sends a new Player as unrated", async () => {
+    const [userId] = await createTestPlayers(1);
+    const { body } = await get(`/ratings/players/${userId}`, userId!);
+    expect(body).toEqual({ userId, elo: null, division: null, ratedMatches: 0 });
+  });
+
+  it("refuses unknown users, accounts that aren't Players, and signed-out callers", async () => {
+    const [viewer] = await createTestPlayers(1);
+    const owner = await prisma.user.findFirstOrThrow({ where: { roles: { equals: ["PITCH_OWNER"] } } });
+
+    expect((await get(`/ratings/players/${randomUUID()}`, viewer!)).status).toBe(404);
+    expect((await get(`/ratings/players/${owner.id}`, viewer!)).status).toBe(404);
+    expect((await get("/ratings/players/not-an-id", viewer!)).status).toBe(400);
+    expect((await request(app).get(`/api/v1/ratings/players/${viewer}`)).status).toBe(401);
+  });
+
+  it("reads the Players of many Teams at once", async () => {
+    const teams = [await placedTeam(1100), await placedTeam(1200)];
+    const batch = await teamsService.getTeamsBatch(teams.map((team) => team.id));
+    expect(teams.map((team) => batch.get(team.id)!.members.map((m) => m.playerRating?.elo))).toEqual([
+      Array(5).fill(1100),
+      Array(5).fill(1200),
+    ]);
+  });
+
+  it("sends a Team's Division everywhere its Elo is, null while Unranked", async () => {
+    const ranked = await placedTeam(1000, { elo: 1150, matchesPlayed: 3, division: 5 });
+    const unranked = await createTestTeam(await createTestPlayers(1));
+
+    for (const [team, division] of [[ranked, 5], [unranked, null]] as const) {
+      expect((await get(`/teams/${team.id}`, team.captainId)).body.competitive.division).toBe(division);
+      expect((await get("/teams/mine", team.captainId)).body[0].competitive.division).toBe(division);
+      expect((await get(`/ratings/teams/${team.id}`, team.captainId)).body.division).toBe(division);
+    }
+    const { body } = await get("/ratings/leaderboard?pageSize=100", ranked.captainId);
+    expect(body.items.find((row: any) => row.team.id === ranked.id).division).toBe(5);
+  });
+});
+
+describe("a Player's own change on the match page", () => {
+  const app = createApp();
+  const ownChange = async (matchId: string, userId: string) => {
+    const response = await request(app)
+      .get(`/api/v1/matches/${matchId}`)
+      .set(authHeader(await createTestSession(userId)));
+    expect(response.status).toBe(200);
+    return response.body.viewerPlayerRating;
+  };
+
+  it.each([
+    [0, { matchNumber: 1, change: null, after: null }],
+    [2, { matchNumber: 3, change: null, after: null }],
+    // The change would give away the Elo before it, which was hidden.
+    [3, { matchNumber: 4, change: null, after: 1032 }],
+    [4, { matchNumber: 5, change: 16, after: 1016 }],
+  ])("after %i rated matches", async (ratedMatches, expected) => {
+    const players = await createTestPlayers(5, { elo: 1000, ratedMatches });
+    const team = await createTestTeam(players, ESTABLISHED);
+    const matchId = await matchWithLineups(team, await placedTeam());
+    await verifyTestMatch(matchId, [1, 0]);
+
+    expect(await ownChange(matchId, players[1]!)).toEqual(expected);
+  });
+
+  it("is null when the viewer wasn't rated, and absent before a Verified Result", async () => {
+    const [home, away] = [await placedTeam(), await placedTeam()];
+    const matchId = await matchWithLineups(home, away, [away]);
+    expect(await ownChange(matchId, away.captainId)).toBeUndefined();
+
+    await verifyTestMatch(matchId, [1, 0]);
+    expect(await ownChange(matchId, home.captainId)).toBeNull();
   });
 });

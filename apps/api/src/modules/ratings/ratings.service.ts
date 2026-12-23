@@ -1,8 +1,9 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type TeamRating } from "@prisma/client";
 import {
   applyVerifiedResultInputSchema,
   leaderboardQuerySchema,
   nextDivision,
+  PLACEMENT_MATCHES,
   STARTING_ELO,
   type ApplyVerifiedResultInput,
   type DivisionLevel,
@@ -10,8 +11,10 @@ import {
   type LeaderboardQuery,
   type PaginatedLeaderboard,
   type PaginatedRatingHistory,
+  type PlayerRatingSummary,
   type TeamCompetitiveSummary,
   type TeamRatingSummary,
+  type ViewerPlayerRating,
 } from "@footconnect/shared";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -19,6 +22,7 @@ import { logger } from "../../lib/logger";
 import { metrics } from "../../lib/observability";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as usersService from "../users/users.service";
 import { calculateEloDelta } from "./elo";
 import {
   rateMatch,
@@ -29,27 +33,25 @@ import {
 } from "./player-elo";
 import * as repo from "./ratings.repository";
 
+/** A Team without a rating yet starts at 1000, Unranked. */
+function toCompetitiveSummary(rating?: TeamRating | null): TeamCompetitiveSummary {
+  return {
+    rating: rating?.rating ?? STARTING_ELO,
+    matchesPlayed: rating?.matchesPlayed ?? 0,
+    wins: rating?.wins ?? 0,
+    draws: rating?.draws ?? 0,
+    losses: rating?.losses ?? 0,
+    division: toDivision(rating?.division),
+  };
+}
+
+const toDivision = (level?: number | null) => (level ?? null) as DivisionLevel | null;
+
 export async function getTeamRating(
   teamId: string,
   tx?: RepositoryContext,
 ): Promise<TeamCompetitiveSummary> {
-  const rating = await repo.findRatingByTeamId(teamId, tx);
-  if (!rating) {
-    return {
-      rating: 1000,
-      matchesPlayed: 0,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-    };
-  }
-  return {
-    rating: rating.rating,
-    matchesPlayed: rating.matchesPlayed,
-    wins: rating.wins,
-    draws: rating.draws,
-    losses: rating.losses,
-  };
+  return toCompetitiveSummary(await repo.findRatingByTeamId(teamId, tx));
 }
 
 export async function getTeamRatingSummary(
@@ -67,11 +69,7 @@ export async function getTeamRatingSummary(
   return {
     teamId: team.id,
     ...placement,
-    rating: rating?.rating ?? 1000,
-    matchesPlayed: rating?.matchesPlayed ?? 0,
-    wins: rating?.wins ?? 0,
-    draws: rating?.draws ?? 0,
-    losses: rating?.losses ?? 0,
+    ...toCompetitiveSummary(rating),
     createdAt: rating?.createdAt ? (rating.createdAt instanceof Date ? rating.createdAt.toISOString() : String(rating.createdAt)) : undefined,
     updatedAt: rating?.updatedAt ? (rating.updatedAt instanceof Date ? rating.updatedAt.toISOString() : String(rating.updatedAt)) : undefined,
   };
@@ -85,42 +83,15 @@ export async function getTeamRatingsBatch(
     return new Map();
   }
   const records = await repo.findRatingsByTeamIds(teamIds, tx);
-  const map = new Map<string, TeamCompetitiveSummary>();
-  for (const r of records) {
-    map.set(r.teamId, {
-      rating: r.rating,
-      matchesPlayed: r.matchesPlayed,
-      wins: r.wins,
-      draws: r.draws,
-      losses: r.losses,
-    });
-  }
-  for (const id of teamIds) {
-    if (!map.has(id)) {
-      map.set(id, {
-        rating: 1000,
-        matchesPlayed: 0,
-        wins: 0,
-        draws: 0,
-        losses: 0,
-      });
-    }
-  }
-  return map;
+  const byTeam = new Map(records.map((record) => [record.teamId, record]));
+  return new Map(teamIds.map((id) => [id, toCompetitiveSummary(byTeam.get(id))]));
 }
 
 export async function createInitialTeamRating(
   teamId: string,
   tx?: RepositoryContext,
 ): Promise<TeamCompetitiveSummary> {
-  const rating = await repo.createInitialRating(teamId, tx);
-  return {
-    rating: rating.rating,
-    matchesPlayed: rating.matchesPlayed,
-    wins: rating.wins,
-    draws: rating.draws,
-    losses: rating.losses,
-  };
+  return toCompetitiveSummary(await repo.createInitialRating(teamId, tx));
 }
 
 // ---------------------------------------------------------------------------
@@ -250,6 +221,7 @@ export async function getLeaderboard(
       wins: row.wins,
       draws: row.draws,
       losses: row.losses,
+      division: toDivision(row.division),
       reliability,
     };
   });
@@ -270,7 +242,7 @@ const toPlayerRecord = (row: repo.PlayerRatingRow): PlayerRecord => ({
   userId: row.userId,
   elo: row.rating,
   ratedMatches: row.matchesPlayed,
-  division: row.division as DivisionLevel | null,
+  division: toDivision(row.division),
 });
 
 /**
@@ -293,6 +265,53 @@ export async function getPlayerElos(
       },
     ]),
   );
+}
+
+/** What Players may see of each other's rating: nothing but the count during Placement. */
+export async function getPlayerRatingSummaries(
+  userIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, PlayerRatingSummary>> {
+  const rows = new Map((await repo.findPlayerRatings(userIds, tx)).map((row) => [row.userId, row]));
+  return new Map(
+    userIds.map((userId) => {
+      const row = rows.get(userId);
+      const placed = row && row.matchesPlayed >= PLACEMENT_MATCHES;
+      return [
+        userId,
+        {
+          userId,
+          elo: placed ? row.rating : null,
+          division: placed ? toDivision(row.division) : null,
+          ratedMatches: row?.matchesPlayed ?? 0,
+        },
+      ];
+    }),
+  );
+}
+
+export async function getPlayerRating(userId: string): Promise<PlayerRatingSummary> {
+  const { roles } = await usersService.getProfile(userId);
+  if (!roles.includes("PLAYER")) {
+    throw new HttpError(404, "Player not found", "NOT_FOUND");
+  }
+  return (await getPlayerRatingSummaries([userId])).get(userId)!;
+}
+
+/** What a match did to one Player's Elo, or null when it didn't rate them. */
+export async function getPlayerMatchChange(
+  matchId: string,
+  userId: string,
+  tx?: RepositoryContext,
+): Promise<ViewerPlayerRating | null> {
+  const history = await repo.findPlayerRatingHistory(matchId, userId, tx);
+  if (!history) return null;
+  const { matchNumber, ratingChange, ratingAfter } = history;
+  return {
+    matchNumber,
+    change: matchNumber > PLACEMENT_MATCHES ? ratingChange : null,
+    after: matchNumber >= PLACEMENT_MATCHES ? ratingAfter : null,
+  };
 }
 
 function toPlayerHistory(
@@ -409,7 +428,7 @@ export async function applyVerifiedResult(
         wins: homeWins,
         draws: homeDraws,
         losses: homeLosses,
-        division: nextDivision(homeLocked.division as DivisionLevel | null, elo.home.after),
+        division: nextDivision(toDivision(homeLocked.division), elo.home.after),
       },
       currentTx,
     );
@@ -422,7 +441,7 @@ export async function applyVerifiedResult(
         wins: awayWins,
         draws: awayDraws,
         losses: awayLosses,
-        division: nextDivision(awayLocked.division as DivisionLevel | null, elo.away.after),
+        division: nextDivision(toDivision(awayLocked.division), elo.away.after),
       },
       currentTx,
     );

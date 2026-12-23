@@ -4,6 +4,7 @@ import type {
   Invitation,
   PlayerCard,
   PlayerPosition,
+  PlayerRatingSummary,
   SetTeamLineupInput,
   TeamDetail,
   TeamLineup,
@@ -25,7 +26,12 @@ import type {
   TeamWithMembers,
 } from "./teams.repository";
 
-function toPlayerCard(m: TeamWithMembers["members"][number], appearances: number): PlayerCard {
+interface PlayerStats {
+  appearances: Map<string, number>;
+  ratings: Map<string, PlayerRatingSummary>;
+}
+
+function toPlayerCard(m: TeamWithMembers["members"][number], stats: PlayerStats): PlayerCard {
   return {
     userId: m.user.id,
     displayName: m.user.displayName,
@@ -34,7 +40,8 @@ function toPlayerCard(m: TeamWithMembers["members"][number], appearances: number
     teamRole: m.role,
     role: m.role,
     joinedAt: m.joinedAt.toISOString(),
-    verifiedAppearances: appearances,
+    verifiedAppearances: stats.appearances.get(m.userId) ?? 0,
+    playerRating: stats.ratings.get(m.userId),
     cardTheme: "FOOTCONNECT_BASE",
   };
 }
@@ -43,7 +50,7 @@ function toTeamDetail(
   t: TeamWithMembers,
   rating: TeamCompetitiveSummary,
   reliability: TeamReliabilitySummary | null,
-  appearances: Map<string, number>,
+  stats: PlayerStats,
 ): TeamDetail {
   return {
     id: t.id,
@@ -55,7 +62,7 @@ function toTeamDetail(
     competitive: rating,
     memberCount: t.members.length,
     createdAt: t.createdAt.toISOString(),
-    members: t.members.map(m => toPlayerCard(m, appearances.get(m.userId) ?? 0)),
+    members: t.members.map(m => toPlayerCard(m, stats)),
     skillRating: rating.rating,
     wins: rating.wins,
     losses: rating.losses,
@@ -63,20 +70,23 @@ function toTeamDetail(
   };
 }
 
-async function getAppearances(teams: TeamWithMembers[], tx?: RepositoryContext) {
-  return matchesService.getVerifiedAppearancesBatch(
-    [...new Set(teams.flatMap(team => team.members.map(member => member.userId)))],
-    tx,
-  );
+/** Every member's numbers, in one read of each kind however many Teams there are. */
+async function getPlayerStats(teams: TeamWithMembers[], tx?: RepositoryContext): Promise<PlayerStats> {
+  const userIds = [...new Set(teams.flatMap(team => team.members.map(member => member.userId)))];
+  const [appearances, ratings] = await Promise.all([
+    matchesService.getVerifiedAppearancesBatch(userIds, tx),
+    ratingsService.getPlayerRatingSummaries(userIds, tx),
+  ]);
+  return { appearances, ratings };
 }
 
-async function toTeamDetailWithAppearances(
+async function toTeamDetailWithStats(
   team: TeamWithMembers,
   rating: TeamCompetitiveSummary,
   reliability: TeamReliabilitySummary | null,
   tx?: RepositoryContext,
 ): Promise<TeamDetail> {
-  return toTeamDetail(team, rating, reliability, await getAppearances([team], tx));
+  return toTeamDetail(team, rating, reliability, await getPlayerStats([team], tx));
 }
 
 function toTeamLineup(l: TeamLineupWithSlots): TeamLineup {
@@ -167,7 +177,7 @@ export async function createTeam(userId: string, input: CreateTeamInput): Promis
     const team = await repo.createTeamWithCaptain(userId, input, tx);
     const rating = await ratingsService.createInitialTeamRating(team.id, tx);
     const reliability = await bookingsService.getTeamReliabilitySummary(team.id, tx);
-    return toTeamDetailWithAppearances(team, rating, reliability, tx);
+    return toTeamDetailWithStats(team, rating, reliability, tx);
   });
 }
 
@@ -178,7 +188,7 @@ export async function getTeam(teamId: string): Promise<TeamDetail> {
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),
   ]);
-  return toTeamDetailWithAppearances(team, rating, reliability);
+  return toTeamDetailWithStats(team, rating, reliability);
 }
 
 export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, TeamDetail>> {
@@ -188,7 +198,7 @@ export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, Team
     ratingsService.getTeamRatingsBatch(teamIds),
     bookingsService.getTeamReliabilityBatch(teamIds),
   ]);
-  const appearances = await getAppearances(teams);
+  const stats = await getPlayerStats(teams);
   const map = new Map<string, TeamDetail>();
   for (const t of teams) {
     const rating = ratings.get(t.id) ?? {
@@ -199,7 +209,7 @@ export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, Team
       losses: 0,
     };
     const reliability = reliabilities.get(t.id) ?? null;
-    map.set(t.id, toTeamDetail(t, rating, reliability, appearances));
+    map.set(t.id, toTeamDetail(t, rating, reliability, stats));
   }
   return map;
 }
@@ -207,10 +217,10 @@ export async function getTeamsBatch(teamIds: string[]): Promise<Map<string, Team
 export async function getMyTeams(userId: string): Promise<TeamDetail[]> {
   const teams = await repo.findMyTeams(userId);
   const teamIds = teams.map((t) => t.id);
-  const [ratings, reliabilities, appearances] = await Promise.all([
+  const [ratings, reliabilities, stats] = await Promise.all([
     ratingsService.getTeamRatingsBatch(teamIds),
     bookingsService.getTeamReliabilityBatch(teamIds),
-    getAppearances(teams),
+    getPlayerStats(teams),
   ]);
   return teams.map((t) => {
     const rating = ratings.get(t.id) ?? {
@@ -221,7 +231,7 @@ export async function getMyTeams(userId: string): Promise<TeamDetail[]> {
       losses: 0,
     };
     const reliability = reliabilities.get(t.id) ?? null;
-    return toTeamDetail(t, rating, reliability, appearances);
+    return toTeamDetail(t, rating, reliability, stats);
   });
 }
 
@@ -236,7 +246,7 @@ export async function updateTeam(
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),
   ]);
-  return toTeamDetailWithAppearances(updated, rating, reliability);
+  return toTeamDetailWithStats(updated, rating, reliability);
 }
 
 export async function transferCaptain(
@@ -262,7 +272,7 @@ export async function transferCaptain(
       ratingsService.getTeamRating(teamId),
       bookingsService.getTeamReliabilitySummary(teamId),
     ]);
-    return toTeamDetailWithAppearances(updatedTeam, rating, reliability);
+    return toTeamDetailWithStats(updatedTeam, rating, reliability);
   } catch (err: unknown) {
     if (
       err instanceof Error &&
@@ -282,7 +292,7 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
       ratingsService.getTeamRating(teamId),
       bookingsService.getTeamReliabilitySummary(teamId),
     ]);
-    return toTeamDetailWithAppearances(team, rating, reliability);
+    return toTeamDetailWithStats(team, rating, reliability);
   }
 
   const hasMatches = await matchesService.hasFutureConfirmedMatch(teamId);
@@ -295,7 +305,7 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),
   ]);
-  return toTeamDetailWithAppearances(updated, rating, reliability);
+  return toTeamDetailWithStats(updated, rating, reliability);
 }
 
 export async function reactivateTeam(teamId: string, userId: string): Promise<TeamDetail> {
@@ -305,7 +315,7 @@ export async function reactivateTeam(teamId: string, userId: string): Promise<Te
       ratingsService.getTeamRating(teamId),
       bookingsService.getTeamReliabilitySummary(teamId),
     ]);
-    return toTeamDetailWithAppearances(team, rating, reliability);
+    return toTeamDetailWithStats(team, rating, reliability);
   }
 
   const updated = await repo.updateTeamStatus(teamId, "ACTIVE");
@@ -313,7 +323,7 @@ export async function reactivateTeam(teamId: string, userId: string): Promise<Te
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),
   ]);
-  return toTeamDetailWithAppearances(updated, rating, reliability);
+  return toTeamDetailWithStats(updated, rating, reliability);
 }
 
 export async function setLineup(
@@ -459,12 +469,12 @@ export async function validateMatchLineup(
   if (!team) {
     throw new HttpError(404, "Team not found", "NOT_FOUND");
   }
-  const appearances = await getAppearances([team]);
+  const stats = await getPlayerStats([team]);
   const activeMemberMap = new Map<string, PlayerCard>();
   const activeMemberIds = new Set<string>();
   for (const m of team.members) {
     activeMemberIds.add(m.userId);
-    activeMemberMap.set(m.userId, toPlayerCard(m, appearances.get(m.userId) ?? 0));
+    activeMemberMap.set(m.userId, toPlayerCard(m, stats));
   }
   validateLineup(format, input as any, activeMemberIds);
   return activeMemberMap;

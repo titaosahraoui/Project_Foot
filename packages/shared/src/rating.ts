@@ -22,6 +22,8 @@ export const teamRatingSummarySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
+  /** Null while the Team is Unranked. */
+  division: divisionLevelSchema.nullable().optional(),
   createdAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
   updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
 });
@@ -113,6 +115,7 @@ export const leaderboardEntrySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
+  division: divisionLevelSchema.nullable().optional(),
   reliability: teamReliabilitySummarySchema.nullable().optional(),
 });
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;

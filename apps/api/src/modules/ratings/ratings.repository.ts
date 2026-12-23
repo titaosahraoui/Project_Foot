@@ -150,6 +150,17 @@ export function findPlayerRatings(
   });
 }
 
+export function findPlayerRatingHistory(
+  matchId: string,
+  userId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.playerRatingHistory.findUnique({
+    where: { matchId_userId: { matchId, userId } },
+    select: { matchNumber: true, ratingChange: true, ratingAfter: true },
+  });
+}
+
 export function updatePlayerRating(
   { userId, ...data }: PlayerRatingRow,
   db: RepositoryContext = prisma,

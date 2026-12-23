@@ -450,9 +450,13 @@ export async function getMatchDetail(
 
   const detail = toMatchDetail(match, actorId, actorRoles, userRoleInMatch, now);
   if (match.status === "VERIFIED") {
-    const changes = await ratingsService.getMatchRatingChanges(matchId);
+    const [changes, viewerPlayerRating] = await Promise.all([
+      ratingsService.getMatchRatingChanges(matchId),
+      ratingsService.getPlayerMatchChange(matchId, actorId),
+    ]);
     detail.homeTeam = { ...detail.homeTeam, ...changes.get(match.homeTeamId) };
     detail.awayTeam = { ...detail.awayTeam, ...changes.get(match.awayTeamId) };
+    detail.viewerPlayerRating = viewerPlayerRating;
   }
   return detail;
 }

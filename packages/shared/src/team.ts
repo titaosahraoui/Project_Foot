@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { playerPositionSchema } from "./user";
 import { teamReliabilitySummarySchema } from "./booking";
+import { divisionLevelSchema } from "./division";
+import { playerRatingSummarySchema } from "./rating";
 
 export const teamMemberRoleSchema = z.enum(["CAPTAIN", "MEMBER"]);
 export type TeamMemberRole = z.infer<typeof teamMemberRoleSchema>;
@@ -49,6 +51,7 @@ export const playerCardSchema = z.object({
   role: teamMemberRoleSchema.optional(),
   joinedAt: z.string(),
   verifiedAppearances: z.number(),
+  playerRating: playerRatingSummarySchema.optional(),
   cardTheme: z.literal("FOOTCONNECT_BASE"),
 });
 export type PlayerCard = z.infer<typeof playerCardSchema>;
@@ -63,6 +66,8 @@ export const teamCompetitiveSummarySchema = z.object({
   wins: z.number(),
   draws: z.number(),
   losses: z.number(),
+  /** Null while the Team is Unranked. */
+  division: divisionLevelSchema.nullable().optional(),
 });
 export type TeamCompetitiveSummary = z.infer<typeof teamCompetitiveSummarySchema>;
 
