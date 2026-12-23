@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  PLACEMENT_MATCHES,
+  STARTING_ELO,
   applyVerifiedResultInputSchema,
   leaderboardEntrySchema,
   leaderboardQuerySchema,
   paginatedLeaderboardSchema,
   paginatedRatingHistorySchema,
+  playerRatingSummarySchema,
   ratingHistoryEntrySchema,
   teamRatingSummarySchema,
 } from "./rating";
@@ -108,5 +111,32 @@ describe("rating schemas (M12-T02)", () => {
         verificationMethod: "INVALID_METHOD",
       }),
     ).toThrow();
+  });
+});
+
+describe("Player rating (Spec 17)", () => {
+  const userId = "a0eebc99-9c0b-4ef8-bb6d-6bb9bd380a11";
+
+  it("starts at 1000 and shows after four rated matches", () => {
+    expect(STARTING_ELO).toBe(1000);
+    expect(PLACEMENT_MATCHES).toBe(4);
+  });
+
+  it("validates a placed Player and a Player in Placement", () => {
+    const placed = { userId, elo: 1040, division: 4, ratedMatches: 9 };
+    const inPlacement = { userId, elo: null, division: null, ratedMatches: 2 };
+    expect(playerRatingSummarySchema.parse(placed)).toEqual(placed);
+    expect(playerRatingSummarySchema.parse(inPlacement)).toEqual(inPlacement);
+  });
+
+  it("refuses an unknown Division and a negative match count", () => {
+    const placed = { userId, elo: 1040, division: 4, ratedMatches: 9 };
+    expect(
+      playerRatingSummarySchema.safeParse({ ...placed, division: 7 }).success,
+    ).toBe(false);
+    expect(
+      playerRatingSummarySchema.safeParse({ ...placed, ratedMatches: -1 })
+        .success,
+    ).toBe(false);
   });
 });
