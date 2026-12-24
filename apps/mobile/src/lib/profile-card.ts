@@ -1,9 +1,10 @@
-import type { PlayerPosition, SkillLevel } from "@footconnect/shared";
+import type { DivisionLevel, PlayerPosition, PlayerRatingSummary, SkillLevel } from "@footconnect/shared";
+import { playerEloWords } from "./player-elo-words";
 import { BIO_MAX } from "./profile-form";
 
 /**
- * The Player card on Profile: the position band, skill pips, the Team counts along the bottom and
- * the bio's character count. The Player Elo beside the counts is worded in `player-elo-words`.
+ * The Player card on Profile: the position band, skill pips, the Team counts and the Player Elo
+ * along the bottom, and the bio's character count.
  */
 
 const POSITION_WORD: Record<PlayerPosition, string> = {
@@ -61,6 +62,35 @@ export function profileNumbers(
     captainOf: userId
       ? teams.filter((t) => t.members.some((m) => m.userId === userId && (m.teamRole ?? m.role) === "CAPTAIN")).length
       : 0,
+  };
+}
+
+export interface ProfileElo {
+  value: number | null;
+  /** The badge under the number, which carries the Division's word. */
+  division: DivisionLevel | null;
+  /** The line under the number when there is no badge: Placement, or a failure. */
+  caption: string;
+  spoken: string;
+}
+
+/**
+ * Your Player Elo along the card's bottom. `rating` is undefined until it loads; one that has loaded
+ * stays when a later refresh fails.
+ */
+export function profileElo(rating: PlayerRatingSummary | undefined, failed: boolean): ProfileElo {
+  if (!rating) {
+    return failed
+      ? { value: null, division: null, caption: "Couldn't load", spoken: "Player Elo, couldn't load" }
+      : { value: null, division: null, caption: "", spoken: "Player Elo loading" };
+  }
+  const { elo: value, division } = rating;
+  const words = playerEloWords(rating);
+  return {
+    value,
+    division,
+    caption: division === null ? words.caption : "",
+    spoken: value === null ? `Player Elo, ${words.label}` : `Player ${words.label}`,
   };
 }
 

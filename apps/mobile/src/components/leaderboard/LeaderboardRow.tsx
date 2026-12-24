@@ -3,7 +3,7 @@ import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { divisionLabel } from "../../lib/division-mark";
+import { teamEloLabel } from "../../lib/division-mark";
 import { recordWords } from "../../lib/team-words";
 import { FONT } from "../../theme/font-names";
 import { youBand, YouTag } from "./YouTag";
@@ -44,10 +44,7 @@ export function LeaderboardRow({
     isViewer ? "Your Team" : undefined,
     rank === null ? undefined : `No. ${rank}`,
     team.name,
-    note ??
-      [`${rating} Elo`, division ? divisionLabel(division) : undefined, `${matchesPlayed} played`, record.label]
-        .filter(Boolean)
-        .join(", "),
+    note ?? `${teamEloLabel(rating, division)}, ${matchesPlayed} played, ${record.label}`,
   ]
     .filter((part): part is string => Boolean(part))
     .join(", ");

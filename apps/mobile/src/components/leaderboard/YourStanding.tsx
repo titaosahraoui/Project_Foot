@@ -3,7 +3,7 @@ import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { divisionLabel } from "../../lib/division-mark";
+import { teamEloLabel } from "../../lib/division-mark";
 import { rankWords } from "../../lib/standing";
 import { FONT } from "../../theme/font-names";
 
@@ -33,12 +33,7 @@ export function YourStanding({
   return (
     <View
       accessible
-      accessibilityLabel={[
-        `Your Team, ${team.name}`,
-        words.label,
-        division ? `${elo} Elo, ${divisionLabel(division)}` : `${elo} Elo`,
-        ...lines,
-      ].join(". ")}
+      accessibilityLabel={[`Your Team, ${team.name}`, words.label, teamEloLabel(elo, division), ...lines].join(". ")}
       style={[raisedSurface, { padding: 16, gap: 12 }]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

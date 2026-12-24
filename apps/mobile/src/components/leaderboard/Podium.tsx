@@ -3,7 +3,7 @@ import type { LeaderboardEntry } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { divisionLabel } from "../../lib/division-mark";
+import { teamEloLabel } from "../../lib/division-mark";
 import { podium } from "../../lib/leaderboard-view";
 import { FONT } from "../../theme/font-names";
 import { youBand, YouTag } from "./YouTag";
@@ -26,13 +26,7 @@ export function Podium({
         <Entrance key={r.team.id} index={i} style={{ flex: 1 }}>
           <PressBounce
             role="button"
-            accessibilityLabel={[
-              r.isViewer ? "Your Team" : undefined,
-              `No. ${r.rank}`,
-              r.team.name,
-              `${r.rating} Elo`,
-              r.division ? divisionLabel(r.division) : undefined,
-            ]
+            accessibilityLabel={[r.isViewer ? "Your Team" : undefined, `No. ${r.rank}`, r.team.name, teamEloLabel(r.rating, r.division)]
               .filter(Boolean)
               .join(", ")}
             onPress={() => onOpen(r.team.id)}

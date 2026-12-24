@@ -497,7 +497,7 @@ export function matchChangeWords(
 ): string | null;
 export function DivisionBadge(props: {
   level: DivisionLevel;
-  size?: "sm" | "md";
+  size?: "sm" | "md" | number; // a number is the word's size on a player card
 }): JSX.Element; // a shape with the level's word
 ```
 

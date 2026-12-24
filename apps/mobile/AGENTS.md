@@ -11,7 +11,7 @@ The kit is React Native Reusables on Uniwind (ADR 0005). `components/ui/` holds 
 
 Stadium rules:
 
-- Use the tokens from `@footconnect/ui` (`colors`, `stadium`, `crestPalette`) and `global.css`. No hex or rgba literal in a component or screen: a new colour becomes a token first. Inline `style` is for values Tailwind can't express (animated values, SVG props, shadows), and even then the colour comes from a token.
+- Use the tokens from `@footconnect/ui` (`colors`, `stadium`, `crestPalette`, `divisionPalette`) and `global.css`. No hex or rgba literal in a component or screen: a new colour becomes a token first. Inline `style` is for values Tailwind can't express (animated values, SVG props, shadows), and even then the colour comes from a token.
 - One lime `Button` per screen. A Team's crest colour comes from `lib/crest.ts` and is never lime.
 - Every spring, bounce, count-up, pulse and entrance goes through `motion.tsx`, which asks `lib/motion-rules.ts`. Never call `withSpring` or `entering=` directly in a screen: Reduce Motion must switch it off. Haptics come from `haptics` only, at the moments the brief names, and do nothing with Reduce Motion on (`runHaptic`). A lime `Button` that fires its own success haptic passes `haptic="none"` (Sign in, Register, Send challenge).
 - A Division is a `DivisionBadge` (word plus shape), for a Player or a Team. Its shape and colour come from `lib/division-mark.ts`, its name from `@footconnect/shared`.

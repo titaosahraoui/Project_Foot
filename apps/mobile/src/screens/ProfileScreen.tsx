@@ -1,6 +1,7 @@
 import { ConfirmDialog, ScreenState } from "@/components/screen";
 import { Button, Entrance, Eyebrow, Panel, StatusChip } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, LogOut, PenLine } from "lucide-react-native";
@@ -9,7 +10,7 @@ import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } f
 import { AreaCallout, PlayerCard, ProfileSkeleton, TeamCrestRow } from "../components/profile";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { profileNumbers } from "../lib/profile-card";
+import { profileElo, profileNumbers } from "../lib/profile-card";
 import { describeLocation } from "../lib/profile-location";
 import { queryKeys } from "../lib/query-keys";
 import { summarizeTeamForList } from "../lib/team-summary";
@@ -42,6 +43,12 @@ export function ProfileScreen({ navigation, route }: Props) {
     queryFn: () => api.getPlayerRating(user!.id),
     enabled: Boolean(user),
   });
+  // The tab stays mounted, and a match verified meanwhile moves your Elo, so coming back asks again.
+  useFocusEffect(
+    React.useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.playerRating(user?.id ?? "") });
+    }, [queryClient, user?.id]),
+  );
 
   React.useEffect(() => {
     if (savedAt && Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions("Profile saved", { queue: true });
@@ -73,8 +80,7 @@ export function ProfileScreen({ navigation, route }: Props) {
             profile={profile}
             area={area}
             numbers={teams.data ? profileNumbers(teams.data, user?.id) : null}
-            rating={rating.data}
-            ratingFailed={rating.isError}
+            elo={profileElo(rating.data, rating.isError)}
           />
         </Entrance>
 

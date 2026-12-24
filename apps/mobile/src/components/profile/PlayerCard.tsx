@@ -1,12 +1,11 @@
 import { Icon } from "@/components/ui/icon";
 import { DivisionBadge, Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
-import type { AuthUser, DivisionLevel, PlayerPosition, PlayerRatingSummary } from "@footconnect/shared";
+import type { AuthUser, DivisionLevel, PlayerPosition } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import { MapPin } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { playerEloWords } from "../../lib/player-elo-words";
-import { positionBand, skillPips, type profileNumbers } from "../../lib/profile-card";
+import { positionBand, skillPips, type ProfileElo, type profileNumbers } from "../../lib/profile-card";
 import { FONT } from "../../theme/font-names";
 import { PlayerAvatar } from "../team";
 
@@ -60,17 +59,13 @@ export function PlayerCard({
   profile,
   area,
   numbers,
-  rating,
-  ratingFailed,
+  elo,
 }: {
   profile: AuthUser;
   area: string | null;
   numbers: ReturnType<typeof profileNumbers> | null;
-  /** Your Player Elo, undefined until it loads. */
-  rating: PlayerRatingSummary | undefined;
-  ratingFailed: boolean;
+  elo: ProfileElo;
 }) {
-  const elo = playerEloWords(rating);
   const band = positionBand(profile.position);
   const pips = skillPips(profile.skillLevel);
   const bio = profile.bio?.trim();
@@ -139,14 +134,7 @@ export function PlayerCard({
           value={numbers?.captainOf ?? null}
           spoken={numbers ? `Captain of ${numbers.captainOf}` : "Captain of, loading"}
         />
-        <CardNumber
-          label="Player Elo"
-          value={rating?.elo ?? null}
-          division={rating?.division ?? null}
-          // The badge carries the Division's word, so the caption is only for Placement.
-          caption={ratingFailed && !rating ? "Couldn't load" : rating?.division ? undefined : elo.caption}
-          spoken={rating ? `Your rating. ${elo.label}` : ratingFailed ? "Player Elo, couldn't load" : "Player Elo loading"}
-        />
+        <CardNumber label="Player Elo" {...elo} />
       </View>
     </View>
   );

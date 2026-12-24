@@ -132,7 +132,13 @@ export function PlayerCardTile({
         {division !== null ? (
           <DivisionBadge level={division} size={width * 0.12} />
         ) : elo.caption ? (
-          <Text allowFontScaling={false} numberOfLines={1} style={{ fontFamily: FONT.heading, fontSize: width * 0.12, color: colors.textPrimary }}>
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ fontFamily: FONT.heading, fontSize: width * 0.12, color: colors.textPrimary }}
+          >
             {elo.caption}
           </Text>
         ) : null}

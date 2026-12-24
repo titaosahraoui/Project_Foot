@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bioCount, positionBand, profileNumbers, skillPips } from "./profile-card";
+import { bioCount, positionBand, profileElo, profileNumbers, skillPips } from "./profile-card";
 
 const team = (captainId: string) => ({
   members: [
@@ -15,6 +15,31 @@ describe("profileNumbers", () => {
 
   it("is all zeros with no Team", () => {
     expect(profileNumbers([], "me")).toEqual({ teams: 0, captainOf: 0 });
+  });
+});
+
+describe("profileElo", () => {
+  const userId = "11111111-1111-4111-8111-111111111111";
+
+  it("gives the Elo with its Division, whose badge carries the word", () => {
+    const rating = { userId, elo: 1040, division: 4 as const, ratedMatches: 9 };
+    expect(profileElo(rating, false)).toEqual({ value: 1040, division: 4, caption: "", spoken: "Player Elo 1040, Platinum" });
+  });
+
+  it("gives how far through Placement you are, with no number", () => {
+    const rating = { userId, elo: null, division: null, ratedMatches: 2 };
+    expect(profileElo(rating, false)).toEqual({
+      value: null,
+      division: null,
+      caption: "Placement 2 of 4",
+      spoken: "Player Elo, Placement, 2 of 4 matches",
+    });
+  });
+
+  it("tells loading from a failure, and keeps the last Elo when a refresh fails", () => {
+    expect(profileElo(undefined, false)).toMatchObject({ value: null, caption: "", spoken: "Player Elo loading" });
+    expect(profileElo(undefined, true)).toMatchObject({ value: null, caption: "Couldn't load", spoken: "Player Elo, couldn't load" });
+    expect(profileElo({ userId, elo: 1040, division: 4, ratedMatches: 9 }, true)).toMatchObject({ value: 1040, caption: "" });
   });
 });
 
