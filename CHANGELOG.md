@@ -2,7 +2,9 @@
 
 What changed in each platform release. Versions follow [semantic versioning](https://semver.org). The dashboard's installer has its own version: see [Releases](CONTRIBUTING.md#releases).
 
-## Unreleased
+## 1.1.0 (2026-12-24)
+
+Every Player now has an Elo, and opponents are chosen by who is in the Team.
 
 ### Marketing site
 
@@ -25,6 +27,13 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 - A Team's starting Elo comes from its first Lineup.
 - A merge to `main` now deploys the pilot API once CI passes, and applies pending database migrations.
 - The pilot API uses the Supabase project `FootConnect`. Its own project was deleted.
+
+### Known limits
+
+- Results verified before this release don't count towards Player Elo until the owner runs [`rebuild-player-ratings`](docs/operations/pilot-api.md#rebuilding-player-ratings).
+- The Player Elo, Division and Strength screens haven't been checked on a real iPhone, and the marketing site's live match hasn't been checked on a real phone.
+- A Player who belongs to both Teams in a match can see their own Elo change under the wrong Team.
+- The known limits of 1.0.0 still apply.
 
 ## 1.0.0 (2026-12-22)
 
