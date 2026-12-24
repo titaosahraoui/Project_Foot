@@ -258,7 +258,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
           <FormField
             label="Strength range"
             nativeID="window-strength"
-            description="How far an opponent's Strength can be from yours."
+            description="How far an opponent's Strength can be from yours. Strength is the average Elo of a Team's best Players."
             error={problemFor(problems, "eloTolerance")}
           >
             <ChoiceSelect

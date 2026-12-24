@@ -79,7 +79,7 @@ export const en = {
       screens: {
         opponents: {
           caption: "Recommended opponents",
-          body: "Each recommendation shows the Team's Strength, which is the average Elo of its best Players, the distance and its reliability.",
+          body: "Each recommendation shows the Team's Strength, the distance and its reliability. Strength is the average Elo of a Team's best Players.",
           title: "Opponents",
           challenge: "Challenge",
           teams: [

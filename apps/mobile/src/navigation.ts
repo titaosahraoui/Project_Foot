@@ -40,7 +40,8 @@ export type SharedPagesParamList = {
   OutcomeReview: { outcomeId: string; bookingId?: string };
   /**
    * The Team card sheet: another Team at a glance, why it fits your window, and Send challenge.
-   * `yourLevel` is your Team's Strength from the same page of recommendations, for the gap.
+   * `yourLevel` is your side of the gap, from the page of recommendations that opened it
+   * (`yourLevelFrom`): null with nothing to compare.
    */
   TeamCard: { recommendation: OpponentRecommendation; window: TeamAvailability; yourLevel: number | null };
   RecommendedOpponents: {

@@ -557,25 +557,31 @@ export function level(team: { elo: number; strength?: number }): {
 export function levelGap(mine: number | null, theirs: number): string | null;
 ```
 
-- [ ] **Step 1: Write the failing tests**
+**Changed while building:**
+
+- The Team card gets your Strength as a `yourLevel` param, from the page of recommendations that opened it, so `navigation.ts`, `HomeScreen` and `PlayScreen` changed too.
+- The rows and tiles share one part, `components/matchmaking/LevelNumber.tsx`.
+- The Strength range also offers "Within 500". The spec says Captains can widen to it, but the choices stopped at 300.
+
+- [x] **Step 1: Write the failing tests**
   - `level({ elo: 1000, strength: 1180 })` is 1180 and "Strength"
   - **`level({ elo: 1010 })` is 1010 and "Elo"** (Review Focus 5)
   - `levelGap(1140, 1180)` is "40 above you"; equal is "Level with you"; `levelGap(null, 1180)` is `null`
   - `versus` reads "El Biar Sporting is 40 stronger than you", "… 40 weaker than you", or "Level on Strength"
   - `describeFit` reads "Close in level (Strength within 40), …" up to a gap of 100, then "Strength 120 apart, …"
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** The Team card also keeps Elo, Rank and W-D-L, with "Unranked" where there is no Elo. The editor's field reads "Strength range" with "Within 150". The empty Opponents page reads "No Team within 150 Strength yet." with **Change the window**, which opens the editor. The gap uses `yourStrength`.
-- [ ] **Step 4: Run** the app's typecheck and tests. Expected: PASS.
-- [ ] **Step 5: Check on Expo web:** as `captain.a`, Algiers Select shows its Strength and "Unranked", and the gap matches the API.
-- [ ] **Step 6: Commit** `feat(mobile): show Strength when choosing an opponent [17.5]`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** The Team card also keeps Elo, Rank and W-D-L, with "Unranked" where there is no Elo. The editor's field reads "Strength range" with "Within 150". The empty Opponents page reads "No Team within 150 Strength yet." with **Change the window**, which opens the editor. The gap uses `yourStrength`.
+- [x] **Step 4: Run** the app's typecheck and tests. Expected: PASS.
+- [x] **Step 5: Check on Expo web:** as `captain.a`, Algiers Select shows its Strength and "Unranked", and the gap matches the API.
+- [x] **Step 6: Commit** `feat(mobile): show Strength when choosing an opponent [17.5]`.
 
 ### Task 14: The marketing site
 
 **Files:** modify `apps/landing/src/i18n/{en,fr}.ts`, `docs/adr/0003-marketing-site-is-static-and-isolated.md`
 
-- [ ] **Step 1: Change the copy** in both languages. Recommendations use a close **Strength** ("un niveau proche" in French), and the sample opponents read "Strength 1 040". "Elo belongs to the Team" becomes "Each Team and each Player has an Elo". The sentence that a Team shows as Unranked stays.
-- [ ] **Step 2: Amend ADR 0003.** It rules out individual player ratings and tiers. Note that Player Elo and Divisions shipped with Spec 17, so the site may now describe them. Invented totals and testimonials stay ruled out. Update the same rule at the top of `en.ts`.
-- [ ] **Step 3: Run** `pnpm --filter @footconnect/landing test`, `typecheck` and `build`. Expected: PASS.
+- [x] **Step 1: Change the copy** in both languages. Recommendations use a close **Strength** ("un niveau proche" in French), and the sample opponents read "Strength 1 040". "Elo belongs to the Team" becomes "Each Team and each Player has an Elo". The sentence that a Team shows as Unranked stays.
+- [x] **Step 2: Amend ADR 0003.** It rules out individual player ratings and tiers. Note that Player Elo and Divisions shipped with Spec 17, so the site may now describe them. Invented totals and testimonials stay ruled out. Update the same rule at the top of `en.ts`.
+- [x] **Step 3: Run** `pnpm --filter @footconnect/landing test`, `typecheck` and `build`. Expected: PASS.
 - [ ] **Step 4: Commit** `docs(landing): Player Elo and Strength [17.5]`, run the slice's checks and open the PR with the iPhone checklist.
 
 ---

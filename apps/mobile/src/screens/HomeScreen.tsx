@@ -19,7 +19,7 @@ import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
 import { getRatingDisplay } from "../lib/rating-display";
 import { lastChange, rankWords, recentForm } from "../lib/standing";
-import { yourLevel } from "../lib/strength-words";
+import { yourLevelFrom } from "../lib/strength-words";
 import { floatingBarInset } from "../lib/tab-bar";
 import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
 import { FONT } from "../theme/font-names";
@@ -89,7 +89,7 @@ export function HomeScreen() {
     // Play loads the windows for a Player too, into the same cache entry.
     enabled: isCaptain && Boolean(openWindow),
   });
-  const myLevel = yourLevel(opponentsQuery.data?.yourStrength, activeTeam);
+  const yourLevel = yourLevelFrom(opponentsQuery.data?.yourStrength, activeTeam);
   const invitationsQuery = useQuery({
     queryKey: queryKeys.invitations,
     queryFn: () => api.getInvitations(),
@@ -182,7 +182,7 @@ export function HomeScreen() {
     nav.navigate("RecommendedOpponents", { availabilityId: openWindow.id, teamId: openWindow.teamId, availability: openWindow });
   };
   const openOpponent = (opponent: OpponentRecommendation) => {
-    if (openWindow) nav.navigate("TeamCard", { recommendation: opponent, window: openWindow, yourLevel: myLevel });
+    if (openWindow) nav.navigate("TeamCard", { recommendation: opponent, window: openWindow, yourLevel });
   };
 
   // "Find an opponent" appears once: the deck's lime card when nothing is due, otherwise an
@@ -305,7 +305,7 @@ export function HomeScreen() {
                 <WindowOpponents
                   window={openWindow}
                   opponents={opponentsQuery.data?.items}
-                  yourLevel={myLevel}
+                  yourLevel={yourLevel}
                   now={now}
                   status={
                     opponentsQuery.isPending ? (

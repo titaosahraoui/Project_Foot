@@ -82,7 +82,7 @@ export const fr: Messages = {
       screens: {
         opponents: {
           caption: "Adversaires recommandés",
-          body: "Chaque recommandation affiche le niveau de l'équipe, c'est-à-dire l'Elo moyen de ses meilleurs joueurs, la distance et sa fiabilité.",
+          body: "Chaque recommandation affiche le niveau de l'équipe, la distance et sa fiabilité. Le niveau est l'Elo moyen des meilleurs joueurs d'une équipe.",
           title: "Adversaires",
           challenge: "Défier",
           teams: [

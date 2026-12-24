@@ -1,3 +1,5 @@
+import type { RecommendedTeamSummary } from "@footconnect/shared";
+
 /**
  * The words for Strength, the number that picks opponents (Spec 17): a Team's Strength, how far it
  * is from yours, and the range a window accepts. An API older than Spec 17 sends no Strength, so
@@ -9,8 +11,10 @@ export interface Level {
   unit: "Strength" | "Elo";
 }
 
+type LevelSource = Pick<RecommendedTeamSummary, "elo" | "strength">;
+
 /** Strength when the API sends it, otherwise Team Elo, with the word to show beside it. */
-export function level(team: { elo: number; strength?: number }): Level {
+export function level(team: LevelSource): Level {
   if (team.strength === undefined) return { value: Math.round(team.elo), unit: "Elo" };
   return { value: team.strength, unit: "Strength" };
 }
@@ -19,7 +23,7 @@ export function level(team: { elo: number; strength?: number }): Level {
  * Your Team's side of the gap to an opponent: `yourStrength` as the recommendations send it (null
  * for a closed window), or your Team Elo when they don't send one.
  */
-export function yourLevel(
+export function yourLevelFrom(
   yourStrength: number | null | undefined,
   team: { competitive?: { rating: number } | null } | undefined,
 ): number | null {
@@ -36,7 +40,7 @@ export function levelGap(mine: number | null, theirs: number): string | null {
 }
 
 /** A Team's level and the gap as a screen reader says them: "Strength 1180, 40 above you". */
-export function levelLabel(team: { elo: number; strength?: number }, mine: number | null): string {
+export function levelLabel(team: LevelSource, mine: number | null): string {
   const { value, unit } = level(team);
   return [`${unit} ${value}`, levelGap(mine, value)].filter(Boolean).join(", ");
 }
@@ -46,7 +50,11 @@ export function strengthRangeLabel(range: number): string {
   return `Within ${range}`;
 }
 
-/** Why a window has no opponents, and what its Captain can change. */
-export function noOpponentsWords(range: number): string {
-  return `No Team within ${range} Strength yet. Widen the Strength range or the radius, or wait for more Teams to publish windows.`;
+/**
+ * Why a window has no opponents, and what its Captain can change. Without `yourStrength`, the API
+ * is older than Spec 17 and looked by Team Elo.
+ */
+export function noOpponentsWords(range: number, yourStrength: number | null | undefined): string {
+  const unit: Level["unit"] = yourStrength === undefined ? "Elo" : "Strength";
+  return `No Team within ${range} ${unit} yet. Change the range, the radius or the time, or wait for more Teams to publish windows.`;
 }

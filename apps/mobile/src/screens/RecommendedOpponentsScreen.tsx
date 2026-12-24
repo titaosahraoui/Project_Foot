@@ -12,7 +12,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { FORMAT_LABEL } from "../lib/booking-flow";
 import { queryKeys } from "../lib/query-keys";
-import { noOpponentsWords, yourLevel } from "../lib/strength-words";
+import { noOpponentsWords, yourLevelFrom } from "../lib/strength-words";
 import { teamsCaptainedBy } from "../lib/team-summary";
 import { formatClock, formatDay } from "../lib/time-words";
 import { FONT } from "../theme/font-names";
@@ -75,7 +75,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const windowMinutes = Math.round((Date.parse(window.endAt) - Date.parse(window.startAt)) / 60_000);
   const total = opponentsQuery.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const myLevel = yourLevel(opponentsQuery.data?.yourStrength, team);
+  const yourLevel = yourLevelFrom(opponentsQuery.data?.yourStrength, team);
   const editWindow = () =>
     navigation.navigate("LookingForMatchEditor", {
       teamId: window.teamId,
@@ -110,7 +110,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
         <ScreenState
           state="empty"
           title="No opponents yet"
-          message={noOpponentsWords(window.eloTolerance)}
+          message={noOpponentsWords(window.eloTolerance, opponentsQuery.data.yourStrength)}
           action={{ label: "Change the window", onPress: editWindow }}
         />
       );
@@ -122,10 +122,10 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
             <OpponentRow
               key={opponent.availabilityId}
               opponent={opponent}
-              yourLevel={myLevel}
+              yourLevel={yourLevel}
               windowMinutes={windowMinutes}
               first={i === 0}
-              onPress={() => navigation.navigate("TeamCard", { recommendation: opponent, window, yourLevel: myLevel })}
+              onPress={() => navigation.navigate("TeamCard", { recommendation: opponent, window, yourLevel })}
             />
           ))}
         </Panel>

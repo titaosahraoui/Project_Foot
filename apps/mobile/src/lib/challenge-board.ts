@@ -1,3 +1,4 @@
+import type { RecommendedTeamSummary } from "@footconnect/shared";
 import { level } from "./strength-words";
 
 /**
@@ -70,11 +71,7 @@ export function challengeDock({
   return { lime, outlines };
 }
 
-interface VersusTeam {
-  name: string;
-  elo: number;
-  strength?: number;
-}
+type VersusTeam = Pick<RecommendedTeamSummary, "name" | "elo" | "strength">;
 
 /** The other Team against yours: "El Biar Sporting is 40 stronger than you", or "Level on Strength". */
 function versusGap(mine: VersusTeam, theirs: VersusTeam): string {

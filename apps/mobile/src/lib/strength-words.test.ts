@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { level, levelGap, levelLabel, noOpponentsWords, strengthRangeLabel, yourLevel } from "./strength-words";
+import { level, levelGap, levelLabel, noOpponentsWords, strengthRangeLabel, yourLevelFrom } from "./strength-words";
 
 describe("level", () => {
   it("is the Team's Strength when the API sends it", () => {
@@ -48,24 +48,24 @@ describe("levelLabel", () => {
   });
 });
 
-describe("yourLevel", () => {
+describe("yourLevelFrom", () => {
   const team = { competitive: { rating: 1010 } };
 
   it("is your Strength for the window when the API sends it", () => {
-    expect(yourLevel(1086, team)).toBe(1086);
+    expect(yourLevelFrom(1086, team)).toBe(1086);
   });
 
   it("has nothing to compare for a closed window, even with an Elo", () => {
-    expect(yourLevel(null, team)).toBeNull();
+    expect(yourLevelFrom(null, team)).toBeNull();
   });
 
   it("is your Team Elo against an API that sends no Strength", () => {
-    expect(yourLevel(undefined, team)).toBe(1010);
+    expect(yourLevelFrom(undefined, team)).toBe(1010);
   });
 
   it("is nothing without a Strength or an Elo", () => {
-    expect(yourLevel(undefined, {})).toBeNull();
-    expect(yourLevel(undefined, undefined)).toBeNull();
+    expect(yourLevelFrom(undefined, {})).toBeNull();
+    expect(yourLevelFrom(undefined, undefined)).toBeNull();
   });
 });
 
@@ -75,8 +75,12 @@ describe("the Strength range", () => {
   });
 
   it("names the range when no Team is in it, and what to change", () => {
-    expect(noOpponentsWords(150)).toBe(
-      "No Team within 150 Strength yet. Widen the Strength range or the radius, or wait for more Teams to publish windows.",
+    expect(noOpponentsWords(150, 1086)).toBe(
+      "No Team within 150 Strength yet. Change the range, the radius or the time, or wait for more Teams to publish windows.",
     );
+  });
+
+  it("names Elo against an API that sends no Strength, which looked by Team Elo", () => {
+    expect(noOpponentsWords(150, undefined)).toContain("No Team within 150 Elo yet.");
   });
 });
