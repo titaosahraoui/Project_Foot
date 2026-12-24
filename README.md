@@ -147,4 +147,4 @@ CI runs the typecheck, lint, unit tests and builds on every pull request, and th
 
 ## Status
 
-**v1.0.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. The [changelog](CHANGELOG.md) lists what v1 includes and its known limits.
+**v1.1.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. The [changelog](CHANGELOG.md) lists what v1 includes and its known limits.

@@ -21,7 +21,7 @@ _Avoid_: Squad, club
 A Player who leads a specific team. Captain is a position within a team, not a Role.
 
 **Lineup**:
-The formation a Team plays in one Format, with a Player in each position, set by its Captain. Each match keeps the Lineup set for it before kick-off.
+The formation a Team plays in one Format, with a Player in each position, set by its Captain. Each match keeps the Lineup its Captain set for it before kick-off. If the Captain set none, it keeps the Team's saved Lineup for that Format, provided it was last changed before kick-off.
 _Avoid_: Field, tactics
 
 **Appearance**:
@@ -91,9 +91,29 @@ A Booking that is awaiting the Pitch Owner's confirmation or is confirmed, and t
 The single score a Match ends with, reached by Result Consensus (Unanimous, Majority or Captains Agreed) or by Admin resolution. Only a Verified Result moves Elo and reliability.
 _Avoid_: Final score, confirmed result
 
+**Team Elo**:
+A Team's rating, earned only from its Verified Results. It sets the Team's Rank.
+_Avoid_: MMR, points
+
+**Player Elo**:
+A Player's rating. One per Player, across all their Teams and Formats. A Player keeps it when they leave a Team.
+_Avoid_: MMR, skill level (the one a Player picks for their profile)
+
+**Strength**:
+The average Player Elo of a Team's best Players for a Format. It picks the Team's opponents. Strength is derived, never recorded.
+_Avoid_: Team Elo (earned from results), average Elo
+
+**Placement**:
+A Player's first four rated matches, before their Player Elo and Division show.
+_Avoid_: Calibration, provisional
+
+**Division**:
+A named band of Elo, shown as a badge on a Player or a Team.
+_Avoid_: Rank (the Leaderboard position), tier, league
+
 **Rank**:
-A Team's position on the Algiers Leaderboard, among Teams with at least one Verified Result. A higher Elo ranks first; between equal Elo, the Team with more wins.
+A Team's position on the Algiers Leaderboard, among Teams with at least one Verified Result. A higher Team Elo ranks first; between equal Team Elo, the Team with more wins.
 _Avoid_: Position (taken by the Lineup), standing (as the counted term)
 
 **Unranked**:
-A Team with no Verified Result yet, so it has no Rank.
+A Team with no Verified Result yet, so it has no Rank and no Division.

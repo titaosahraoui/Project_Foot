@@ -27,18 +27,19 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Pitch Owners get objective information about each Team's booking reliability.
 - Match scores are verified through both Captains and the Pitch Owner.
 - Team Elo and records update exactly once per verified match.
-- Every Player has an individual Elo, shown on their player card. _(to be specified in its own spec)_
+- Every Player has a Player Elo that moves only on a Verified Result, shown on their player card. _(spec #236)_
+- Opponents are chosen by the Players a Team has now, through its Strength. _(spec #236)_
 - Each app serves one audience, with complete and recoverable lifecycle experiences.
 
 ## Non-goals
 
 - Social feed, follows, posts, comments, reactions and general-purpose chat
 - Online payments, deposits, commissions or Stripe integration
-- Inferred player skill other than the individual Elo
+- Inferred player skill other than Player Elo
 - Goals, assists, cards, Player of the Match or other player performance claims
 - Sportsmanship stars, written reviews or subjective reputation
 - Automatic opponent assignment
-- Tournaments, leagues, seasons or seasonal card tiers
+- Tournaments, leagues, seasons or seasonal card tiers. Divisions are permanent: they have no seasons, resets or rewards.
 - Dynamic pitch pricing
 - Owner employees, staff permissions, invoices or advanced CRM
 - Self-service Pitch Owner sign-up or emailed invite links
@@ -50,8 +51,8 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - The pilot market is Algiers. Distance is shown in kilometres.
 - Prices use DZD. Money is stored as an integer minor-unit amount with an explicit currency code.
 - Timestamps are stored in UTC and shown in `Africa/Algiers`.
-- New Teams start at 1000 Elo. A Team with no verified match shows **Unranked**.
-- The default opponent search radius is 10 km. The default preferred Elo tolerance is ±150.
+- Players and Teams start at 1000 Elo. Once Players are rated, a Team starts at its Lineup's average Player Elo instead. _(spec #236)_ A Team with no verified match shows **Unranked**.
+- The default opponent search radius is 10 km. The default Strength range is ±150.
 - Formats are 5v5, 7v7 and 11v11.
 - Game Option Durations run from 30 to 180 minutes in 30-minute steps. _(spec #11)_
 - Operating Hours and Slots start on the half-hour. _(spec #11)_
@@ -105,13 +106,13 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - `TeamMembership`: active or historical membership and Team role.
 - `Invitation`: a pending invitation for a Player to join a Team.
 - `TeamLineup`: formation and ordered player positions for the Team.
-- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match.
+- `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match. Its source says whether the Captain submitted it or it is the Team's saved Lineup, kept at kick-off _(spec #236)_.
 
-Player cards show profile information, verified appearances, the Player's individual Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
+Player cards show profile information, verified appearances, the Player Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
 
 ### Matchmaking
 
-- `TeamAvailability`: Team, creator, time window, Format, origin, radius, preferred Elo tolerance, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
+- `TeamAvailability`: Team, creator, time window, Format, origin, radius, Strength range, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
 - `MatchChallenge`: challenger, challenged Team, both availability records, Organizer, snapshotted agreed conditions, response deadline, booking deadline and status (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`).
 
 Acceptance means the Teams agreed to play within the stored conditions. It doesn't reserve a Pitch or create a match.
@@ -144,8 +145,10 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 
 ### Ratings
 
-- `TeamRating`: current Elo, matches played, wins, draws and losses.
+- `TeamRating`: current Team Elo, matches played, wins, draws and losses, and the Team's Division, empty while Unranked _(spec #236)_.
 - `RatingHistory`: one row per participating Team per verified match, with the rating before, expected score, actual score, change and rating after. A unique match-and-Team constraint prevents applying a rating twice.
+- `PlayerRating`: current Player Elo, Division (empty during Placement) and rated matches played. No row means 1000 and no rated matches. _(spec #236)_
+- `PlayerRatingHistory`: one row per rated Player per verified match, with the Team they played for, the K-factor and which rated match it was for them. A unique match-and-Player constraint prevents rating a Player twice. _(spec #236)_
 
 ## Opponent Recommendation
 
@@ -158,14 +161,17 @@ An opponent is eligible when:
 - Their open availability windows overlap.
 - Their Formats match.
 - The distance is within both Teams' accepted radius.
+- The gap in [Strength](#strength-spec-236) for the Format is within both Teams' accepted range. _(spec #236)_
 - Neither Team is already committed through the same availability window.
 
-Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × elo + 0.35 × distance))`.
+Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × level + 0.35 × distance))`.
 
-- `elo = 1 − min(eloDiff / mutualTolerance, 1)`
+- `level = 1 − min(strengthGap / mutualRange, 1)`
 - `distance = 1 − min(km / mutualRadius, 1)`
 
-Format and availability are hard eligibility rules, not score padding. Each result explains the Elo difference, distance, Format, time overlap and the opponent's reliability label.
+Format and availability are hard eligibility rules, not score padding. Each result explains the Strength gap, distance, Format, time overlap and the opponent's reliability label. It also carries the Team Elo gap, which picks nobody.
+
+Sending a challenge runs the same eligibility check again on current data. Accepting one doesn't.
 
 ## Matchmaking and Booking Lifecycle
 
@@ -228,12 +234,61 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players and chooses opponents by Strength, and the app shows all three. _(spec #236)_
+
+### Team Elo
+
 - Initial rating 1000, K-factor 32.
 - Expected score: `1 / (1 + 10 ^ ((opponentRating − teamRating) / 400))`.
 - Actual score: 1 for a win, 0.5 for a draw, 0 for a loss.
 - Change: `round(K × (actual − expected))`.
 
 Both changes are calculated from the pre-match ratings and applied in one transaction. They sum to zero, with any rounding correction applied symmetrically. Reprocessing the same result returns the existing history unchanged. Only verified results move Elo, records, history and leaderboards.
+
+A Team's starting Elo is set when its first result is verified: the rounded average Player Elo of its Lineup before that match, or 1000 if it kept none. The match's change is then added. Players joining or leaving never move Team Elo. _(spec #236)_
+
+### Player Elo _(spec #236)_
+
+- A Player starts at 1000 and has one Elo across all their Teams and Formats. They keep it when they leave a Team.
+- A Player is rated for a match when they have a position in their Team's kept Lineup and the result is verified.
+- The expected score uses the formula above, with the average Player Elo of each Lineup before the match.
+- Change: `K × (actual − expected)`, rounded to a whole number with halves away from zero, so both sides match. K is 64 for a Player's first four rated matches and 32 after that. An Elo never goes below 0.
+- If the opponents kept no Lineup, their Team Elo before the match stands in for their average (1000 before its first result).
+- If a Player's own Team kept no Lineup, its Players aren't rated for that match. A Lineup left with nobody to rate counts as no Lineup.
+- A Player named in both Lineups of a match isn't rated and is left out of both averages.
+- Results count in the order they're verified, not the order the matches were played, as for Team Elo.
+
+**Placement** is a Player's first four rated matches. Until the fourth, the app shows "Placement 2 of 4" in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
+
+**The Lineup at kick-off:** if a Captain hasn't submitted a Lineup by kick-off, the match keeps the Team's saved Lineup for that Format, if it was last changed before kick-off. Players who have left the Team are dropped and their positions stay empty. With no saved Lineup, nothing is kept and nobody on that Team is rated.
+
+### Strength _(spec #236)_
+
+- For a Format, the average Player Elo of the Team's best active members: 5, 7 or 11 of them, rounded.
+- A missing place counts as 1000, like a new Player.
+- It uses the whole roster, so leaving a strong Player out of the saved Lineup doesn't lower it.
+- It decides opponent eligibility and the level part of the fit score. Recommendations and challenges carry both Teams' Strength for their Format.
+- The range a Captain accepts is stored as `eloTolerance`, a name from when Team Elo picked opponents. The app calls it the Strength range, from "Within 50" to "Within 500".
+- The app shows Strength wherever a Captain chooses an opponent, with the gap in words ("40 above you"). Against an API that doesn't send Strength, it shows Team Elo and says so.
+
+### Divisions _(spec #236)_
+
+Players and Teams share six Divisions. The names are placeholders. Limits and names live in `packages/shared/src/division.ts`.
+
+| Level | Name     | Elo            |
+| ----- | -------- | -------------- |
+| 1     | Iron     | below 800      |
+| 2     | Bronze   | 800 to 899     |
+| 3     | Silver   | 900 to 999     |
+| 4     | Platinum | 1000 to 1099   |
+| 5     | Emerald  | 1100 to 1199   |
+| 6     | Diamond  | 1200 and above |
+
+- **First Division:** a Player's comes from their Elo after the fourth rated match, a Team's after its first Verified Result.
+- **Going up:** as soon as the Elo reaches the next band.
+- **Going down:** only when the Elo is more than 25 points below the current Division's lower limit. Platinum is kept down to 975.
+
+The badge is a shape with the Division's word, one item for a screen reader. The placeholder shape goes by level: one to three chevrons, then one to three on a solid hexagon. Colour only follows, and it is never lime.
 
 ## Product Experiences
 
@@ -249,28 +304,29 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Bars:** a glass top bar with the title and at most one action, over the stadium at night. The bar floats, so every page stops above it and the home indicator, except Home, which scrolls under both bars.
 
 - **Home** (Spec 16, #221): the active Team (the first one you captain, otherwise your first Team). Its top bar carries the Team's crest, Elo and Rank, and whether you're its Captain, next to the bell. Then, in order:
-  - **The standing, as a scoreboard:** Elo, big and counting up, with its last change; Rank as "3 of 7" ("Top of Algiers" for first place, "Ranked after its first verified match" while Unranked); form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
+  - **The standing, as a scoreboard:** Elo, big and counting up, with the Team's Division under it (none while Unranked) and its last change; Rank as "3 of 7" ("Top of Algiers" for first place, "Ranked after its first verified match" while Unranked); form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
   - **Needs your action** (Captains only): a deck of cards you swipe, from the viewer action queue (answer a challenge, book a Pitch or book again, submit or review the score, review a Booking outcome), soonest deadline first. The first card holds the screen's one lime button: the first action the app knows leads the deck. A kind it doesn't know is a plain card that opens Notifications. With nothing due, the deck holds "Find an opponent".
   - **Next match:** a matchday card with both crests, the kick-off with its day, the Pitch and Format, and the status, with Set lineup and Directions under it. With no match, an empty card; it holds an outline "Find an opponent" when the deck already has actions.
-  - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Elo and the gap to your Elo. A tap opens the **Team card**.
-- **Team card:** a native form sheet that opens from every opponent, on Home and on Play. It shows the other Team's crest, Elo, Rank, W-D-L and reliability, then why it fits your window, then the challenge's time and Format. "Add a message" opens a field. The lime **Send challenge** sends from the sheet, gives the success haptic, and opens the challenge's page in the tab you're in; **Team page** opens the full page.
+  - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Strength and the gap to yours ("69 above you"). A tap opens the **Team card**.
+- **Team card:** a native form sheet that opens from every opponent, on Home and on Play. It shows the other Team's crest, then its Strength as the main number with the gap to yours, over Elo ("Unranked" before its first Verified Result), Rank, W-D-L and reliability. Then why it fits your window ("Close in level (Strength within 70), 3 km away, same Format and time"), and the challenge's time and Format. "Add a message" opens a field. The lime **Send challenge** sends from the sheet, gives the success haptic, and opens the challenge's page in the tab you're in; **Team page** opens the full page.
 - **Team** (Spec 16, #216): the same Team Home shows. Its top bar carries the Team's crest, name, number of Players and "You're the Captain", with one action, **Your Teams**: a native form sheet listing your Teams (a tap shows that Team), Invitations with its count, and New Team. Then, in order:
   - **The standing,** as Home's scoreboard. A tap opens the Leaderboard in the Team tab's stack.
   - **The Lineup:** "Lineup" with the formation code (1-2-1, 2-3-1, 4-4-2) and the Format chips (5v5, 7v7, 11v11). It opens on the next match's Format, otherwise the most recently saved Lineup's, otherwise 5v5. The pitch is drawn from above at night, taller than it is wide (0.62 for 5v5 and 7v7, 0.74 for 11v11), with a player card on every position and no two cards touching.
-  - **Player cards:** portrait. The big-number slot shows the position code until individual Elo ships. Each card holds the picture or initials, the surname as on a shirt, a **C** for the Captain and "N MP" (verified Appearances), over a band coloured by line: keeper amber, defence blue, midfield teal, attack red, bench grey, never lime. An empty position is a dashed outline with its code, plus a "+" for the Captain. Each card is one item for a screen reader.
+  - **Player cards:** portrait. The big-number slot shows the Player Elo, with the position code small under it. Each card holds the picture or initials, the surname as on a shirt, a **C** for the Captain, the Division badge and "N MP" (verified Appearances). During Placement the position code keeps the big slot, and "Placement 2 of 4" takes the badge's place. The card sits over a band coloured by line: keeper amber, defence blue, midfield teal, attack red, bench grey, never lime. An empty position is a dashed outline with its code, plus a "+" for the Captain. Each card is one item for a screen reader.
   - **Editing (Captain only):** a tap on a card opens the pick sheet with every Player's card, where each is now ("Now at LB. Choosing moves them here") and Clear position. The new card springs in with a haptic tick. **Save Lineup** floats above the tab bar as the screen's one lime button while the Lineup differs from the saved one; until it's complete it is grey and says what's missing ("4 of 5 positions chosen", "Choose a goalkeeper"), and a tap opens the position left to fill. A haptic confirms the save. A Player reads the Lineup: "The Captain's 1-2-1 Lineup", or "The Captain hasn't set a Lineup for this Format yet."
   - **Below the Lineup:** the bench as cards with its count, or "Every Player is in the Lineup"; the next match as a matchday card; the Captain's actions in a titled panel; and the roster as a list, with each Player's position in the Lineup or Bench.
   - **No Team:** "No Team yet", with Create a Team in lime and Invitations.
 - **Team page:** any Team opened from elsewhere (the Leaderboard, a Team card, a new Team) shows the same page, read-only unless you captain it. Create Team and Invitations are restyled in the Stadium direction: the name on a raised panel, and each invitation as a card with the Team's crest, Join and Decline.
 - **Play** (Spec 16, #217): the Matchday hub, for the same Team Home shows. Its top bar carries the Team's crest, "Play", and the Team's name with "Captain". Then, in order:
   - **Your open window, as a scoreboard:** the kick-off big, then the day, the end time and the Format. A Captain also sees the number of opponents counting up and the screen's one lime button, **Find an opponent**, which opens the window's opponents, or the window editor when no window is open. A Player sees the window without the count or the button.
-  - **Opponents** (Captains only): a strip of crest tiles, each with the Team's name, Elo, distance and the fit score as a number with a bar. "See all" opens Opponents; a tile opens the Team card.
-  - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Elo. "All" opens Challenges, in the same order.
+  - **Opponents** (Captains only): a strip of crest tiles, each with the Team's name, Strength with the gap to yours, distance and the fit score as a number with a bar. "See all" opens Opponents; a tile opens the Team card.
+  - **The Opponents page:** the window as a scoreboard, then each opponent with its Strength, the gap to yours, the fit score and why it fits. With none, it says "No Team within 150 Strength yet." and offers **Change the window** in lime, which opens the window editor.
+  - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Strength. "All" opens Challenges, in the same order.
   - **Matches:** the next three, each with the kick-off big, both crests, the Pitch and the status. "All" opens Matches.
   - **Availability:** open windows with their opponent counts, New window and Past windows. Only a Captain opens a window's opponents; a Player's window board and rows don't open.
-  - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch.
+  - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch. The editor's **Strength range** says how far an opponent's Strength can be from yours, and what Strength is.
 - **Challenge** (Spec 16, #217): Versus.
-  - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Elo; the kick-off and its day between them; and the Elo gap in words ("El Biar Sporting is 40 Elo above you", "Level on Elo").
+  - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Strength for the challenge's Format; the kick-off and its day between them; and the gap in words ("El Biar Sporting is 40 stronger than you", "Level on Strength").
   - **The deadline:** while it waits for an answer, a bar drains from when the challenge was sent to `responseDeadline`, amber in its last fifth. Words always say the time left ("You have 5 h 10 min left to answer").
   - **Facts:** Kick-off, Format, Area (with Open in Maps) and the challenger's message, each with an icon.
   - **Once accepted:** the Booking's status chip and line; while a Pitch is still to be booked, a bar counting down from the acceptance to `bookingDeadline`; the Pitch Owner's answer window; and Cancel the Booking, which asks first.
@@ -279,7 +335,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Match** (Spec 16, #218): Scoreboard.
   - **The hero:** the status chip; both crests, tagged You, Home or Away; between them the kick-off clock with its day and the time to go ("in 1d 2h"), LIVE with a pulsing dot while it's played, dashes while scores are due, or the agreed score with "Full time" once verified; and the state's line under them.
   - **Before kick-off:** "Lineup locks in" drains in the hero, from the Booking to the lineup deadline, amber in its last fifth. The Captain also reads "Your Lineup is what counts your Players' Appearances."
-  - **Verified:** a result card with WIN, DRAW or LOSS (the word carries it; the colour only follows). The viewer's Team's Elo counts up from `ratingBefore` to `ratingAfter`, then `ratingChange` appears with its sign ("+12 Elo", "−12 Elo").
+  - **Verified:** a result card with WIN, DRAW or LOSS (the word carries it; the colour only follows). The viewer's Team Elo counts up from `ratingBefore` to `ratingAfter`, then `ratingChange` appears with its sign ("+12 Elo", "−12 Elo"). Under it, what the match did to the viewer's own Player Elo: "You +14", "Placement 3 of 4", or "Placement done, Elo 1040" for the match that ends Placement. There is no line when the viewer wasn't rated.
   - **Panels:** Lineups side by side (position codes and names, the formation code, and Change for the Captain while the Lineup can still be set); Booking (Pitch, Slot, Game Option, Price with payment, Directions and Cancel the Booking, which asks first); and the Timeline.
   - **Docked above the tab bar:** the state's one action. **Set lineup** or **Submit the score** in lime, or **Dispute** as an outline button (never lime). Before kick-off with nothing to do, **Directions**; a cancelled match offers **Open the challenge**.
   - **The score sheet:** a native form sheet with both crests and a big score under each, typed on the number pad or changed with − and +. Each change springs the number with a haptic tick. A read-back ("Atlas Hydra FC win 3–1", "… and … draw 2–2") sits above the lime **Submit the score**, which gives the success haptic when sent.
@@ -302,14 +358,14 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Opening one** marks it read and opens its page in the stack you're in. When its challenge, match or Booking answers 404, the card says "This is no longer available."; any other failure says "Couldn't open this. Try again."
   - No lime button on this screen.
 - **Profile** (Spec 16, #220): the Player card, the Profile tab's first screen.
-  - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, and the area with a pin; the bio; then Teams, Captain of and **Best Elo** (the highest Elo among your Teams with a verified match, with that Team's name) along the bottom, counting up.
+  - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, and the area with a pin; the bio; then Teams, Captain of and **Player Elo** with its Division badge along the bottom, counting up. During Placement the Elo is a dash over "Placement 2 of 4".
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; the area. The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No area yet:** the area callout (an icon, a title and a sentence that wraps) takes the lime **Add your area**, which opens the sheet on the area, and Edit profile becomes an outline button.
   - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first.
 - **Leaderboard** (Spec 16, #220): Podium and table, in the tab you're in.
-  - **Your standing:** your crest and Team, Rank "3 of 7" and Elo counting up, then the gaps ("26 Elo to No. 2, Kouba Stars", "21 Elo ahead of No. 4, …"), or "Top of Algiers", or "Ranked after its first verified match".
-  - **The podium:** the top three on plinths (2, 1, 3), with crests, names, Elo and the rank big on the plinth.
-  - **The table:** rank, crest, name, matches played and W-D-L, and Elo big.
+  - **Your standing:** your crest and Team, Rank "3 of 7" and Elo counting up with the Division under it, then the gaps ("26 Elo to No. 2, Kouba Stars", "21 Elo ahead of No. 4, …"), or "Top of Algiers", or "Ranked after its first verified match".
+  - **The podium:** the top three on plinths (2, 1, 3), with crests, names, Elo, Division and the rank big on the plinth.
+  - **The table:** rank, crest, name, matches played and W-D-L, and Elo big over the Division.
   - **Your row, never lime:** a band and left edge in your crest's colour, bolder type and a white **YOU** tag, the same on the podium. While it's off screen it is pinned above the tab bar; a Team below the rows loaded is pinned with its Rank from the Team's rating, and an Unranked Team with words instead of a rank.
 
 The mobile app shares the dashboard's **Stadium-at-Night** visual language and, from Spec 16, its own **Stadium** direction ([brief](design/player-app-stadium-2026-12.md)): glass bars, scoreboards, crests, and motion and haptics that Reduce Motion turns off. Sign in and Register are **Floodlit**: the mark, a big Barlow title and the form on a raised panel, with each field's problem under it and API problems in a red panel. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.

@@ -4,6 +4,7 @@ export { ChallengeBookingPanel } from "./ChallengeBookingPanel";
 export { ChallengeFacts } from "./ChallengeFacts";
 export { ChallengeRow } from "./ChallengeRow";
 export { ChallengesEmpty } from "./ChallengesEmpty";
+export { LevelNumber } from "./LevelNumber";
 export { OpponentRow } from "./OpponentRow";
 export { OpponentStrip } from "./OpponentStrip";
 export { useChallengeLists } from "./useChallengeLists";

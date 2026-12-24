@@ -143,12 +143,25 @@ const matchDetailTeamSchema = matchTeamSummarySchema.extend({
   ratingChange: z.number().int().optional(),
 });
 
+/**
+ * What a Verified Result did to the viewer's own Player Elo. Matches 1 to 3 hide both numbers.
+ * Match 4 sends only `after`: the change would give away the Elo before it.
+ */
+export const viewerPlayerRatingSchema = z.object({
+  matchNumber: z.number().int().positive(),
+  change: z.number().int().nullable(),
+  after: z.number().int().nullable(),
+});
+export type ViewerPlayerRating = z.infer<typeof viewerPlayerRatingSchema>;
+
 export const matchDetailSchema = matchSummarySchema.extend({
   homeTeam: matchDetailTeamSchema,
   awayTeam: matchDetailTeamSchema,
   pitchOwner: matchCaptainSummarySchema,
   participants: z.array(matchParticipantSchema),
   viewerActions: matchViewerActionsSchema,
+  /** Only on a Verified match. Null when the viewer wasn't rated. */
+  viewerPlayerRating: viewerPlayerRatingSchema.nullable().optional(),
 });
 export type MatchDetail = z.infer<typeof matchDetailSchema>;
 

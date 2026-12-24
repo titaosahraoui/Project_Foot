@@ -19,12 +19,12 @@ Amateur Teams in Algiers can usually find a pitch and a few friends. What's hard
 ![Home, challenge, book, verify and climb: the loop in the Player app](assets/player-app.jpg)
 
 1. A **Captain** publishes when, where and in which Format their Team can play.
-2. FootConnect recommends opponents and says why each one fits: Elo, distance, Format and time.
+2. FootConnect recommends opponents and says why each one fits: level, distance, Format and time.
 3. The Captain sends a **challenge**. The other Captain accepts or declines.
 4. The challenging Captain, now the **Organizer**, books a Pitch at a fixed price.
 5. The **Pitch Owner** confirms, and the match exists.
 6. After the match, both Captains and the Pitch Owner each submit the score without seeing the others.
-7. When the scores agree, the result is verified and both Teams' **Elo** changes.
+7. When the scores agree, the result is verified, and the **Elo** of both Teams and of the Players in their Lineups changes.
 
 Pitch Owners get a second benefit: every Team has a **reliability** record, built from whether it turned up to past Bookings.
 
@@ -61,7 +61,8 @@ We use the same words in code, UI, issues and conversation. The [glossary](../GL
 | **Accepting isn't booking**         | An accepted challenge means "we agree to play". There's no match until the Pitch Owner confirms the Booking. |
 | **A Pitch can't be double-booked**  | PostgreSQL itself refuses overlapping Bookings. Checks in the code only give friendlier errors.              |
 | **Three scores**                    | All three agree: verified. Two agree: the third has 24 hours to dispute. None agree: an Admin decides.       |
-| **Elo is zero-sum**                 | Teams start at 1000 and what one gains the other loses. Only a verified result changes it, exactly once.     |
+| **Team Elo is zero-sum**            | What one Team gains the other loses. A new Team starts from its first Lineup's average Player Elo, or 1000.  |
+| **Only a verified result counts**   | It changes Team Elo and Player Elo together, exactly once.                                                   |
 | **Reliability isn't Elo**           | Elo says how well a Team plays. Reliability says whether it turns up.                                        |
 | **An owner's cancellation is free** | If the Pitch Owner cancels, neither Team's reliability is affected.                                          |
 
@@ -190,7 +191,7 @@ The seed builds a small world with one live example of each stage. Every passwor
 **Days 2 and 3: understand it**
 
 - [ ] Read [`design.md`](design.md), then [`architecture.md`](architecture.md)
-- [ ] Skim the six [decisions](adr/); each is about a page
+- [ ] Skim the [decisions](adr/); each is about a page
 - [ ] Follow one match through the code, using the table above
 - [ ] Read the guide for the app you'll work on: [mobile](../apps/mobile/AGENTS.md), [desktop](../apps/desktop/AGENTS.md) or [landing](../apps/landing/AGENTS.md)
 
@@ -203,8 +204,8 @@ The seed builds a small world with one live example of each stage. Every passwor
 
 ## Things that catch people out
 
-- **The seed wipes the database.** `prisma:seed --confirm` empties whatever `.env` points at. Run it without `--confirm` first and read the target.
-- **Three environments.** Local containers are yours. Supabase and Upstash are the shared **test** environment. The **pilot** has its own database and must never be seeded.
+- **The seed wipes the database.** `prisma:seed --confirm` empties whatever `.env` points at. If that is Supabase, it wipes the live pilot. Run it without `--confirm` first and read the target.
+- **The pilot shares its database.** Local containers are yours. The Supabase project `FootConnect` serves both local development and the live **pilot** API, so a change there is live. Upstash is only for development; the pilot has its own Redis on Render.
 - **Versions are very new.** Expo 58, Vite 8 and Tauri 2 are newer than most tutorials, and than most AI assistants' training. Check the docs for the exact version.
 - **Some files are generated.** Never edit `apps/desktop/src/routeTree.gen.ts`, or anything in a `components/ui/` folder, by hand.
 - **A browser isn't a phone.** Expo's web preview hides real layout problems. Check Player app changes in Expo Go before calling them done.

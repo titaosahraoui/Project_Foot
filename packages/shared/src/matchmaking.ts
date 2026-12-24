@@ -254,7 +254,10 @@ export const recommendedTeamSummarySchema = z
     id: z.string().uuid(),
     name: z.string(),
     logoUrl: z.string().nullable(),
+    /** Team Elo. */
     elo: z.number(),
+    /** For the Format of the window or challenge this Team comes with. */
+    strength: z.number().int().optional(),
   })
   .strict();
 export type RecommendedTeamSummary = z.infer<
@@ -272,12 +275,16 @@ export type OverlappingWindow = z.infer<typeof overlappingWindowSchema>;
 
 export const recommendationExplanationSchema = z
   .object({
+    /** The Team Elo gap. It picks nobody: Strength does. */
     eloDifference: z.number(),
+    strengthDifference: z.number().int().optional(),
     distanceKm: z.number(),
     format: matchFormatSchema,
     overlapMinutes: z.number().int().positive(),
     opponentReliability: z.string().nullable().default(null),
+    /** The same value as `strengthScore`, kept from when Team Elo picked opponents. */
     eloScore: z.number().min(0).max(1),
+    strengthScore: z.number().min(0).max(1).optional(),
     distanceScore: z.number().min(0).max(1),
   })
   .strict();
@@ -312,6 +319,8 @@ export const paginatedRecommendationsSchema = z
     page: z.number().int().min(1),
     pageSize: z.number().int().min(1),
     total: z.number().int().min(0),
+    /** The searching Team's Strength for the window's Format. Null when the window is closed or due. */
+    yourStrength: z.number().int().nullable().optional(),
   })
   .strict();
 export type PaginatedRecommendations = z.infer<

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eloGap, lastChange, rankWords, recentForm } from "./standing";
+import { lastChange, rankWords, recentForm } from "./standing";
 
 // Rating history as the API sends it: newest first. actualScore is 1, 0.5 or 0, sometimes as a string.
 const history = [
@@ -32,24 +32,6 @@ describe("lastChange", () => {
 
   it("is null with no history", () => {
     expect(lastChange([])).toBeNull();
-  });
-});
-
-describe("eloGap", () => {
-  it("points up when the other Team is rated higher", () => {
-    expect(eloGap(1200, 1240)).toEqual({ gap: 40, direction: "above", words: "40 above you" });
-  });
-
-  it("points down when the other Team is rated lower", () => {
-    expect(eloGap(1200, 1174.6)).toEqual({ gap: 25, direction: "below", words: "25 below you" });
-  });
-
-  it("reads a gap that rounds to nothing as level", () => {
-    expect(eloGap(1200, 1200.4)).toEqual({ gap: 0, direction: "level", words: "Level with you" });
-  });
-
-  it("has no gap while your Team has no Elo", () => {
-    expect(eloGap(null, 1240)).toBeNull();
   });
 });
 

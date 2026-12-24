@@ -1,6 +1,7 @@
 import { ConfirmDialog, ScreenState } from "@/components/screen";
 import { Button, Entrance, Eyebrow, Panel, StatusChip } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
+import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, LogOut, PenLine } from "lucide-react-native";
@@ -9,7 +10,7 @@ import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } f
 import { AreaCallout, PlayerCard, ProfileSkeleton, TeamCrestRow } from "../components/profile";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { profileNumbers } from "../lib/profile-card";
+import { profileElo, profileNumbers } from "../lib/profile-card";
 import { describeLocation } from "../lib/profile-location";
 import { queryKeys } from "../lib/query-keys";
 import { summarizeTeamForList } from "../lib/team-summary";
@@ -37,6 +38,17 @@ export function ProfileScreen({ navigation, route }: Props) {
     enabled: Boolean(user),
   });
   const teams = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const rating = useQuery({
+    queryKey: queryKeys.playerRating(user?.id ?? ""),
+    queryFn: () => api.getPlayerRating(user!.id),
+    enabled: Boolean(user),
+  });
+  // The tab stays mounted, and a match verified meanwhile moves your Elo, so coming back asks again.
+  useFocusEffect(
+    React.useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: queryKeys.playerRating(user?.id ?? "") });
+    }, [queryClient, user?.id]),
+  );
 
   React.useEffect(() => {
     if (savedAt && Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions("Profile saved", { queue: true });
@@ -45,7 +57,7 @@ export function ProfileScreen({ navigation, route }: Props) {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([me.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.myTeams })]);
+      await Promise.all([me.refetch(), rating.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.myTeams })]);
     } finally {
       setRefreshing(false);
     }
@@ -64,7 +76,12 @@ export function ProfileScreen({ navigation, route }: Props) {
     return (
       <>
         <Entrance>
-          <PlayerCard profile={profile} area={area} numbers={teams.data ? profileNumbers(teams.data, user?.id) : null} />
+          <PlayerCard
+            profile={profile}
+            area={area}
+            numbers={teams.data ? profileNumbers(teams.data, user?.id) : null}
+            elo={profileElo(rating.data, rating.isError)}
+          />
         </Entrance>
 
         {/* The live region stays mounted; while empty it gives back the gap above it. */}

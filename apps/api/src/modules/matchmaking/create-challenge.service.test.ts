@@ -2,13 +2,11 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../middleware/error-handler";
 import * as idempotency from "../../lib/idempotency";
-import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as repo from "./matchmaking.repository";
 import { createChallenge } from "./matchmaking.service";
 
 vi.mock("../teams/teams.service");
-vi.mock("../ratings/ratings.service");
 vi.mock("./matchmaking.repository");
 vi.mock("../../lib/idempotency");
 vi.mock("../../lib/transaction", () => ({
@@ -108,13 +106,13 @@ describe("createChallenge (unit)", () => {
       if (id === opponentTeamId) return opponentTeam as any;
       throw new Error("Unknown team");
     });
-    vi.mocked(ratingsService.getTeamRating).mockResolvedValue({
-      rating: 1000,
-      matchesPlayed: 0,
-      wins: 0,
-      draws: 0,
-      losses: 0,
-    });
+    vi.mocked(teamsService.strengthKey).mockImplementation((teamId, format) => `${teamId}:${format}`);
+    vi.mocked(teamsService.getTeamStrengths).mockResolvedValue(
+      new Map([
+        [`${challengerTeamId}:FIVE_A_SIDE`, 1000],
+        [`${opponentTeamId}:FIVE_A_SIDE`, 1000],
+      ]),
+    );
     vi.mocked(repo.acquireTeamAvailabilityLock).mockResolvedValue(undefined);
     vi.mocked(repo.findPendingChallengeByAvailabilities).mockResolvedValue(null);
     vi.mocked(repo.createChallenge).mockImplementation(async (data) => ({

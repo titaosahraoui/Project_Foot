@@ -25,6 +25,14 @@ export async function getTeamRatingHistoryHandler(
   res.json(history);
 }
 
+export async function getPlayerRatingHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const userId = idSchema.parse(req.params.userId);
+  res.json(await service.getPlayerRating(userId));
+}
+
 export async function getLeaderboardHandler(
   req: Request,
   res: Response,

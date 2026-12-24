@@ -170,7 +170,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
     }
   });
 
-  // Helper to create two teams with given initial ratings
+  // Helper to create two Teams that have played before, with the given ratings
   async function createTeamPair(homeRating: number, awayRating: number) {
     const pairSuffix = randomUUID().slice(0, 6);
     const homeTeam = await prisma.team.create({
@@ -195,7 +195,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
       data: {
         teamId: homeTeam.id,
         rating: homeRating,
-        matchesPlayed: 0,
+        matchesPlayed: 10,
         wins: 0,
         draws: 0,
         losses: 0,
@@ -224,7 +224,7 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
       data: {
         teamId: awayTeam.id,
         rating: awayRating,
-        matchesPlayed: 0,
+        matchesPlayed: 10,
         wins: 0,
         draws: 0,
         losses: 0,
@@ -424,12 +424,12 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         where: { teamId: awayTeam.id },
       });
 
-      expect(homeRating?.matchesPlayed).toBe(1);
+      expect(homeRating?.matchesPlayed).toBe(11);
       expect(homeRating?.wins).toBe(1);
       expect(homeRating?.losses).toBe(0);
       expect(homeRating?.draws).toBe(0);
 
-      expect(awayRating?.matchesPlayed).toBe(1);
+      expect(awayRating?.matchesPlayed).toBe(11);
       expect(awayRating?.wins).toBe(0);
       expect(awayRating?.losses).toBe(1);
       expect(awayRating?.draws).toBe(0);
@@ -498,12 +498,12 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         where: { teamId: awayTeam.id },
       });
 
-      expect(homeRating?.matchesPlayed).toBe(1);
+      expect(homeRating?.matchesPlayed).toBe(11);
       expect(homeRating?.draws).toBe(1);
       expect(homeRating?.wins).toBe(0);
       expect(homeRating?.losses).toBe(0);
 
-      expect(awayRating?.matchesPlayed).toBe(1);
+      expect(awayRating?.matchesPlayed).toBe(11);
       expect(awayRating?.draws).toBe(1);
       expect(awayRating?.wins).toBe(0);
       expect(awayRating?.losses).toBe(0);
@@ -638,11 +638,11 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
         where: { teamId: awayTeam.id },
       });
 
-      expect(homeRating?.matchesPlayed).toBe(1);
+      expect(homeRating?.matchesPlayed).toBe(11);
       expect(homeRating?.wins).toBe(1);
       expect(homeRating?.rating).toBe(1216);
 
-      expect(awayRating?.matchesPlayed).toBe(1);
+      expect(awayRating?.matchesPlayed).toBe(11);
       expect(awayRating?.losses).toBe(1);
       expect(awayRating?.rating).toBe(1184);
     });
@@ -690,9 +690,9 @@ describe("applyVerifiedResult atomically and idempotently (integration - M12-T03
       });
 
       expect(homeRating?.rating).toBe(1200);
-      expect(homeRating?.matchesPlayed).toBe(0);
+      expect(homeRating?.matchesPlayed).toBe(10);
       expect(awayRating?.rating).toBe(1200);
-      expect(awayRating?.matchesPlayed).toBe(0);
+      expect(awayRating?.matchesPlayed).toBe(10);
 
       // Verify no histories exist
       const histories = await prisma.ratingHistory.findMany({

@@ -93,6 +93,18 @@ export function findMembership(teamId: string, userId: string, db: RepositoryCon
   return db.teamMembership.findUnique({ where: { teamId_userId: { teamId, userId } } });
 }
 
+/** Who is in each of these Teams now. */
+export function findActiveMembers(
+  teamIds: string[],
+  db: RepositoryContext = prisma,
+): Promise<{ teamId: string; userId: string }[]> {
+  if (teamIds.length === 0) return Promise.resolve([]);
+  return db.teamMembership.findMany({
+    where: { teamId: { in: teamIds }, status: "ACTIVE" },
+    select: { teamId: true, userId: true },
+  });
+}
+
 export function findActiveCaptainMembership(teamId: string, db: RepositoryContext = prisma) {
   return db.teamMembership.findFirst({
     where: { teamId, role: "CAPTAIN", status: "ACTIVE" },
@@ -224,13 +236,29 @@ export function findLineupByTeamAndFormat(
   });
 }
 
+/**
+ * The saved Lineup, locked until the transaction ends. A save under way finishes first, so
+ * `updatedAt` and the slots always belong to the same save.
+ */
+export async function lockLineupByTeamAndFormat(
+  teamId: string,
+  format: string,
+  db: RepositoryContext,
+): Promise<TeamLineupWithSlots | null> {
+  await db.$queryRaw`
+    SELECT id FROM team_lineups WHERE "teamId" = ${teamId} AND format = ${format} FOR SHARE
+  `;
+  return findLineupByTeamAndFormat(teamId, format, db);
+}
+
+/** Several writes: pass a transaction. */
 export async function saveLineup(
   teamId: string,
   format: string,
   formationCode: string,
   updatedById: string,
   slots: { userId: string; positionCode: string; sortOrder: number }[],
-  db: RepositoryContext = prisma,
+  db: RepositoryContext,
 ): Promise<TeamLineupWithSlots> {
   const lineup = await db.teamLineup.upsert({
     where: { teamId_format: { teamId, format } },

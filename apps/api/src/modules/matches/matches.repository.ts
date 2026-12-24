@@ -1,5 +1,6 @@
 import type {
   MatchFormat,
+  MatchLineupSource,
   MatchParticipantRole,
   MatchStatus,
   PlayerPosition,
@@ -273,6 +274,7 @@ export interface CreateLineupSnapshotData {
   matchId: string;
   teamId: string;
   formationCode: string;
+  source?: MatchLineupSource;
   submittedById: string;
   version?: number;
   isCurrent?: boolean;
@@ -295,6 +297,7 @@ export async function createLineupSnapshot(
       matchId: data.matchId,
       teamId: data.teamId,
       formationCode: data.formationCode,
+      source: data.source,
       submittedById: data.submittedById,
       version: data.version ?? 1,
       isCurrent: data.isCurrent ?? true,
@@ -740,13 +743,14 @@ export async function findDueConsensusWindows(
 
 export function findActiveMatchesForReconciliation(
   db: RepositoryContext = prisma,
-): Promise<Array<{ id: string; endAt: Date }>> {
+): Promise<Array<{ id: string; startAt: Date; endAt: Date }>> {
   return db.match.findMany({
     where: {
       status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
     },
     select: {
       id: true,
+      startAt: true,
       endAt: true,
     },
     orderBy: { id: "asc" },
@@ -873,6 +877,22 @@ export async function findOpenMatchResultDisputesForOwner(
     include: ownerMatchResultDisputeInclude,
     orderBy: {
       createdAt: "desc",
+    },
+  });
+}
+
+export function findVerifiedLineups(db: RepositoryContext = prisma) {
+  return db.match.findMany({
+    where: { status: "VERIFIED" },
+    select: {
+      id: true,
+      homeTeamId: true,
+      awayTeamId: true,
+      result: { select: { homeScore: true, awayScore: true } },
+      lineupSnapshots: {
+        where: { isCurrent: true },
+        select: { teamId: true, players: { select: { userId: true }, orderBy: { sortOrder: "asc" } } },
+      },
     },
   });
 }

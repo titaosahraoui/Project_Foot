@@ -1,9 +1,10 @@
-import type { PlayerPosition, SkillLevel } from "@footconnect/shared";
+import type { DivisionLevel, PlayerPosition, PlayerRatingSummary, SkillLevel } from "@footconnect/shared";
+import { playerEloWords } from "./player-elo-words";
 import { BIO_MAX } from "./profile-form";
 
 /**
- * The Player card on Profile: the position band, skill pips, the numbers along the bottom and the
- * bio's character count. Worked out in the app; the API sends no Player numbers.
+ * The Player card on Profile: the position band, skill pips, the Team counts and the Player Elo
+ * along the bottom, and the bio's character count.
  */
 
 const POSITION_WORD: Record<PlayerPosition, string> = {
@@ -48,28 +49,48 @@ export function skillPips(level: SkillLevel | null): { filled: number; word: str
 }
 
 interface CardTeam {
-  name: string;
-  competitive: { rating: number; matchesPlayed: number };
   members: readonly { userId: string; teamRole?: "CAPTAIN" | "MEMBER"; role?: "CAPTAIN" | "MEMBER" }[];
 }
 
-/**
- * The numbers along the card's bottom: your Teams, the ones you captain, and Best Elo, the highest
- * current Elo among your Teams with that Team's name. A Team with no verified match has no Elo to
- * show yet, so it's left out of Best Elo.
- */
+/** Your Teams and the ones you captain, along the card's bottom beside your Player Elo. */
 export function profileNumbers(
   teams: readonly CardTeam[],
   userId: string | undefined,
-): { teams: number; captainOf: number; bestElo: { elo: number; teamName: string } | null } {
-  const rated = teams.filter((t) => t.competitive.matchesPlayed > 0);
-  const best = rated.reduce<CardTeam | null>((top, t) => (!top || t.competitive.rating > top.competitive.rating ? t : top), null);
+): { teams: number; captainOf: number } {
   return {
     teams: teams.length,
     captainOf: userId
       ? teams.filter((t) => t.members.some((m) => m.userId === userId && (m.teamRole ?? m.role) === "CAPTAIN")).length
       : 0,
-    bestElo: best ? { elo: Math.round(best.competitive.rating), teamName: best.name } : null,
+  };
+}
+
+export interface ProfileElo {
+  value: number | null;
+  /** The badge under the number, which carries the Division's word. */
+  division: DivisionLevel | null;
+  /** The line under the number when there is no badge: Placement, or a failure. */
+  caption: string;
+  spoken: string;
+}
+
+/**
+ * Your Player Elo along the card's bottom. `rating` is undefined until it loads; one that has loaded
+ * stays when a later refresh fails.
+ */
+export function profileElo(rating: PlayerRatingSummary | undefined, failed: boolean): ProfileElo {
+  if (!rating) {
+    return failed
+      ? { value: null, division: null, caption: "Couldn't load", spoken: "Player Elo, couldn't load" }
+      : { value: null, division: null, caption: "", spoken: "Player Elo loading" };
+  }
+  const { elo: value, division } = rating;
+  const words = playerEloWords(rating);
+  return {
+    value,
+    division,
+    caption: division === null ? words.caption : "",
+    spoken: value === null ? `Player Elo, ${words.label}` : `Player ${words.label}`,
   };
 }
 

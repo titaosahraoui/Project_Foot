@@ -31,6 +31,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms            |
 | 15   | #179  | Mobile revamp: kit, shell, Home, Play, Booking flow, match page and the remaining screens |
 | 16   | #213  | Player app redesign in the Stadium direction: game-style shell, four tabs, Lineup cards, every screen |
+| 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
@@ -57,7 +58,7 @@ Turborepo + pnpm monorepo, TypeScript everywhere.
 
 Expo 58, Vite 8 and Tauri 2 are newer than most training data. Follow `apps/desktop/AGENTS.md`, `apps/mobile/AGENTS.md` and `apps/landing/AGENTS.md` before writing client code.
 
-Supabase and Upstash are **test** environments, not production.
+Upstash is a **test** environment. The Supabase project `FootConnect` is shared: local development and the pilot API both use it.
 
 ## Backend structure (`apps/api`)
 
@@ -149,7 +150,7 @@ pnpm --filter @footconnect/desktop test:e2e       # desktop end-to-end smoke sui
 
 API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.
 
-Pilot API (Render free plan: API and worker in one process, Render Key Value, its own Supabase): `docs/operations/pilot-api.md`, described by `render.yaml`. Deploys are manual from the Render dashboard. Never seed it or put its credentials in `.env`.
+Pilot API (Render free plan: API and worker in one process, Render Key Value): `docs/operations/pilot-api.md`, described by `render.yaml`. A merge to `main` deploys it once CI passes and applies pending migrations. It shares the Supabase project `FootConnect` with local development, so `prisma:seed --confirm` and `prisma:migrate` from a `.env` that points at Supabase change the live pilot. Ask before running either.
 
 ## Working agreements
 

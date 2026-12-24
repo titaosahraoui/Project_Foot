@@ -38,8 +38,12 @@ export type SharedPagesParamList = {
   ChooseSlot: { challengeId: string; pitchId: string; gameOptionId: string };
   BookingReview: { challengeId: string; pitchId: string; gameOptionId: string; slotStartAt: string };
   OutcomeReview: { outcomeId: string; bookingId?: string };
-  /** The Team card sheet: another Team at a glance, why it fits your window, and Send challenge. */
-  TeamCard: { recommendation: OpponentRecommendation; window: TeamAvailability };
+  /**
+   * The Team card sheet: another Team at a glance, why it fits your window, and Send challenge.
+   * `yourLevel` is your side of the gap, from the page of recommendations that opened it
+   * (`yourLevelFrom`): null with nothing to compare.
+   */
+  TeamCard: { recommendation: OpponentRecommendation; window: TeamAvailability; yourLevel: number | null };
   RecommendedOpponents: {
     availabilityId: string;
     teamName?: string;

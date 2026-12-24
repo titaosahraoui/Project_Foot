@@ -68,3 +68,44 @@ export function sceneOverride(search: string): SceneMode | null {
   const value = new URLSearchParams(search).get("scene");
   return value === "full" || value === "light" ? value : null;
 }
+
+/** How much of the stadium the live scene draws. */
+export type SceneQuality = {
+  /** People in the stands. */
+  crowd: number;
+  /** Whether the front rows get the more detailed bodies. */
+  detailedCrowd: boolean;
+  /** Side of the floodlights' shadow map, in pixels. */
+  shadowMap: number;
+  /** Cap on the canvas pixel ratio. */
+  pixelRatio: number;
+};
+
+const QUALITY: Record<"high" | "medium", SceneQuality> = {
+  high: { crowd: 22_000, detailedCrowd: true, shadowMap: 2048, pixelRatio: 1.75 },
+  medium: { crowd: 13_000, detailedCrowd: false, shadowMap: 1024, pixelRatio: 1.25 },
+};
+
+/** Fewer cores than this, or a screen narrower than this in CSS pixels, gets the smaller crowd. */
+const HIGH_QUALITY_CORES = 8;
+const HIGH_QUALITY_WIDTH = 900;
+
+/** The starting quality. The scene lowers its own resolution from here if frames come too slowly. */
+export function sceneQuality(cpuCores: number | undefined, screenWidth: number): SceneQuality {
+  const small = screenWidth < HIGH_QUALITY_WIDTH;
+  const modest = cpuCores !== undefined && cpuCores < HIGH_QUALITY_CORES;
+  return small || modest ? QUALITY.medium : QUALITY.high;
+}
+
+/** A frame slower than this, in seconds, is worth fewer pixels; faster than the other, more. */
+const SLOW_FRAME = 1 / 45;
+const FAST_FRAME = 1 / 58;
+const RATIO_STEP = 0.25;
+const MIN_RATIO = 0.75;
+
+/** The pixel ratio to use next, given the average frame time at the `current` one. */
+export function nextPixelRatio(current: number, averageFrame: number, max: number): number {
+  if (averageFrame > SLOW_FRAME) return Math.max(MIN_RATIO, current - RATIO_STEP);
+  if (averageFrame < FAST_FRAME) return Math.min(max, current + RATIO_STEP);
+  return current;
+}

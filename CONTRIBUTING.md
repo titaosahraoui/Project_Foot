@@ -92,4 +92,4 @@ Versions follow [semantic versioning](https://semver.org): the first number for 
 
 **Always mark a platform release as a pre-release.** The dashboard looks for updates in whichever release GitHub calls "latest", so that must always be a dashboard release.
 
-Tagging doesn't deploy anything. The pilot API is deployed by hand: see [`docs/operations/pilot-api.md`](docs/operations/pilot-api.md#deploy). For the dashboard, see [CI, releases and updates](apps/desktop/AGENTS.md#ci-releases-and-updates).
+Tagging doesn't deploy anything. The merge into `main` does: Render deploys the pilot API and applies pending migrations once CI passes. See [`docs/operations/pilot-api.md`](docs/operations/pilot-api.md#deploy). For the dashboard, see [CI, releases and updates](apps/desktop/AGENTS.md#ci-releases-and-updates).

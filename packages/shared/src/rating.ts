@@ -1,6 +1,13 @@
 import { z } from "zod";
 import { paginationQuerySchema } from "./common";
 import { teamReliabilitySummarySchema } from "./booking";
+import { divisionLevelSchema } from "./division";
+
+/** The Elo every Player starts at. A Team with no Lineup to start from does too. */
+export const STARTING_ELO = 1000;
+
+/** A Player's first rated matches, before their Elo and Division show. */
+export const PLACEMENT_MATCHES = 4;
 
 // ---------------------------------------------------------------------------
 // Team Rating Summary Schema
@@ -15,10 +22,25 @@ export const teamRatingSummarySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
+  /** Null while the Team is Unranked. */
+  division: divisionLevelSchema.nullable().optional(),
   createdAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
   updatedAt: z.union([z.string().datetime({ offset: true }), z.date()]).optional(),
 });
 export type TeamRatingSummary = z.infer<typeof teamRatingSummarySchema>;
+
+// ---------------------------------------------------------------------------
+// Player Rating Summary Schema (Spec 17)
+// ---------------------------------------------------------------------------
+
+/** `elo` and `division` are null during Placement: the hidden number is never sent. */
+export const playerRatingSummarySchema = z.object({
+  userId: z.string().uuid(),
+  elo: z.number().int().nullable(),
+  division: divisionLevelSchema.nullable(),
+  ratedMatches: z.number().int().nonnegative(),
+});
+export type PlayerRatingSummary = z.infer<typeof playerRatingSummarySchema>;
 
 // ---------------------------------------------------------------------------
 // Rating History Entry Schema (M12-T02)
@@ -93,6 +115,7 @@ export const leaderboardEntrySchema = z.object({
   wins: z.number().int().nonnegative(),
   draws: z.number().int().nonnegative(),
   losses: z.number().int().nonnegative(),
+  division: divisionLevelSchema.nullable().optional(),
   reliability: teamReliabilitySummarySchema.nullable().optional(),
 });
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
@@ -126,7 +149,10 @@ export const applyVerifiedResultInputSchema = z.object({
     "CAPTAINS_AGREED",
     "ADMIN_RESOLVED",
   ]),
+  /** The Players in each Team's kept Lineup. Empty when it kept none. */
+  homePlayerIds: z.array(z.string().min(1)).default([]),
+  awayPlayerIds: z.array(z.string().min(1)).default([]),
 });
-export type ApplyVerifiedResultInput = z.infer<
+export type ApplyVerifiedResultInput = z.input<
   typeof applyVerifiedResultInputSchema
 >;

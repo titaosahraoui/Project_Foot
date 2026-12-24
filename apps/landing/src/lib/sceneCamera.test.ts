@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cameraTrack, poseAt, pullBack, sceneWeight, type CameraPose } from "./sceneCamera";
+import { cameraTrack, journeyPosition, lens, sceneWeight, shotAt, type Shot } from "./sceneCamera";
 
 describe("cameraTrack", () => {
   // Five scenes; the camera spends 40% of a scene's scroll length moving between two scenes,
@@ -51,51 +51,73 @@ describe("sceneWeight", () => {
   });
 });
 
-describe("poseAt", () => {
-  const poses: CameraPose[] = [
-    { position: [0, 10, 20], target: [0, 0, 0] },
-    { position: [10, 30, 0], target: [4, 0, -2] },
-    { position: [-6, 2, 8], target: [0, 1, 0] },
+describe("shotAt", () => {
+  const still = { follow: [0, 0], aim: [0, 0] } as const;
+  const shots: [Shot, ...Shot[]] = [
+    { position: [0, 10, 20], target: [0, 0, 0], fov: 30, ...still },
+    { position: [10, 30, 0], target: [4, 0, -2], fov: 40, ...still },
+    { position: [-8, 2, 9], target: [2, 1, 0], fov: 36, follow: [1, 0.5], aim: [0.5, 1] },
   ];
+  const centre = { x: 0, z: 0 };
 
-  it("is the scene's own pose while the camera holds on it", () => {
-    expect(poseAt(1, poses, 1)).toEqual(poses[1]);
+  it("is the scene's own shot while the camera holds on it", () => {
+    expect(shotAt(1, shots, centre)).toEqual({ position: [10, 30, 0], target: [4, 0, -2], fov: 40 });
   });
 
-  it("blends two poses while the camera moves between them", () => {
-    expect(poseAt(0.5, poses, 1)).toEqual({ position: [5, 20, 10], target: [2, 0, -1] });
+  it("blends two shots, lens included, while the camera moves between them", () => {
+    expect(shotAt(0.5, shots, centre)).toEqual({ position: [5, 20, 10], target: [2, 0, -1], fov: 35 });
   });
 
-  it("holds the first and last pose outside the track", () => {
-    expect(poseAt(-3, poses, 1)).toEqual(poses[0]);
-    expect(poseAt(9, poses, 1)).toEqual(poses[2]);
+  it("follows the ball by the share each shot asks for, and never up or down", () => {
+    expect(shotAt(2, shots, { x: 20, z: -10 })).toEqual({ position: [12, 2, 4], target: [12, 1, -10], fov: 36 });
+    expect(shotAt(0, shots, { x: 20, z: -10 }).position).toEqual([0, 10, 20]);
   });
 
-  it("pulls the camera back from its target, so a narrow screen still frames the Pitch", () => {
-    // Twice as far from the target [4, 0, -2]: [4 + 2×6, 0 + 2×30, -2 + 2×2].
-    expect(poseAt(1, poses, 2)).toEqual({ position: [16, 60, 2], target: [4, 0, -2] });
+  it("holds the first and last shot outside the track", () => {
+    expect(shotAt(-3, shots, centre).fov).toBe(30);
+    expect(shotAt(9, shots, centre).fov).toBe(36);
   });
 });
 
-describe("pullBack", () => {
-  // The scenes are framed for a 16:10 viewport and the camera never backs off more than 1.8 times.
-  const at = (aspect: number) => pullBack(aspect, { designAspect: 1.6, max: 1.8 });
+describe("lens", () => {
+  const at = (aspect: number) => lens(34, aspect, { designAspect: 1.6, maxFov: 60 });
 
-  it("leaves the camera alone on a viewport at least as wide as the design", () => {
-    expect(at(1.6)).toBe(1);
-    expect(at(2.4)).toBe(1);
+  it("leaves the shot alone on a screen at least as wide as the design", () => {
+    expect(at(1.6)).toBe(34);
+    expect(at(2.4)).toBe(34);
   });
 
-  it("backs off in proportion on a narrower viewport", () => {
-    expect(at(1.28)).toBeCloseTo(1.25, 10);
+  it("opens on a narrower screen so the shot keeps its width", () => {
+    const width = (fov: number, aspect: number) => Math.tan((fov * Math.PI) / 360) * aspect;
+    expect(width(at(1.2), 1.2)).toBeCloseTo(width(34, 1.6), 10);
   });
 
   it("stops at the maximum on a phone held upright", () => {
-    expect(at(0.5)).toBe(1.8);
+    expect(at(0.46)).toBe(60);
   });
 
-  it("backs off fully for a canvas that has no size yet", () => {
-    expect(at(0)).toBe(1.8);
-    expect(at(Number.NaN)).toBe(1.8);
+  it("never narrows a shot that is already wider than the maximum", () => {
+    expect(lens(70, 0.46, { designAspect: 1.6, maxFov: 60 })).toBe(70);
+  });
+
+  it("leaves the shot alone for a canvas that has no size yet", () => {
+    expect(at(0)).toBe(34);
+    expect(at(Number.NaN)).toBe(34);
+  });
+});
+
+describe("journeyPosition", () => {
+  const at = (hero: number, loop: number) => journeyPosition(hero, loop, 5, 0.4);
+
+  it("runs from the hero at 0 to the last step at 5", () => {
+    expect(at(0, 0)).toBe(0);
+    expect(at(1, 0)).toBe(1);
+    expect(at(1, 0.3)).toBe(2);
+    expect(at(1, 1)).toBe(5);
+  });
+
+  it("moves without a jump as the loop pins", () => {
+    expect(at(0.999, 0)).toBeCloseTo(1, 4);
+    expect(at(1, 0.001)).toBeCloseTo(1, 4);
   });
 });

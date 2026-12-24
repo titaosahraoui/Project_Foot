@@ -1,25 +1,7 @@
 /**
- * A Team's standing in words and numbers, for Home's scoreboard, its top bar, opponents and the
- * Team card: Rank, the Elo gap to another Team, form and the last Elo change.
+ * A Team's standing in words and numbers, for Home's scoreboard, its top bar and the Team card:
+ * Rank, form and the last Elo change.
  */
-
-export type EloDirection = "above" | "below" | "level";
-
-/**
- * How far another Team's Elo is from yours, and which way: "40 above you". Null while your Team
- * has no Elo to compare with.
- */
-export function eloGap(
-  mine: number | null,
-  theirs: number,
-): { gap: number; direction: EloDirection; words: string } | null {
-  if (mine === null) return null;
-  const diff = Math.round(theirs - mine);
-  if (diff === 0) return { gap: 0, direction: "level", words: "Level with you" };
-  const direction = diff > 0 ? "above" : "below";
-  const gap = Math.abs(diff);
-  return { gap, direction, words: `${gap} ${direction} you` };
-}
 
 export type FormLetter = "W" | "D" | "L";
 

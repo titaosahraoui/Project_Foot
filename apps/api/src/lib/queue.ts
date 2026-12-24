@@ -12,6 +12,7 @@ export const LIFECYCLE_JOB_NAMES = [
   "availability-expiry",
   "booking-expiry",
   "outcome-finalization",
+  "lineup-lock",
   "result-deadline",
   "consensus-finalization",
   "match-reminder",

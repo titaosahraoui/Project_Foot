@@ -22,7 +22,7 @@ export interface CreateAvailabilityRecord {
   originLng: number;
   /** Omit to use the database default of 10 km. */
   radiusKm?: number;
-  /** Omit to use the database default of ±150 Elo. */
+  /** The Strength range. Omit to use the database default of ±150. */
   eloTolerance?: number;
   message?: string | null;
   expiresAt: Date;

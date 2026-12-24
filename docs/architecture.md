@@ -27,7 +27,7 @@ Work is planned as spec issues on GitHub. [`CLAUDE.md`](../CLAUDE.md#where-the-p
 - **API** and **worker** are two processes built from the same `apps/api` package (`dev` / `worker:dev`).
 - **PostgreSQL** owns every lifecycle transition. Redis and BullMQ only schedule work. Each job re-reads database state and is safe to retry, so a lost or late job never changes an outcome.
 - **App surfaces:** sessions record which client they belong to (`ClientSurface`). The API rejects a Player on the desktop dashboard and a Pitch Owner or Admin on mobile with a specific error code. Every app holds its own refresh token and sends it in the request body; the API sets no cookies. Role checks in the API are the real enforcement; client checks are only for UX.
-- Supabase and Upstash are currently **test** environments. The pilot runs on its own Supabase project and on Render (API and worker in one process, Render Key Value for Redis); see `docs/operations/pilot-api.md`.
+- The pilot API runs on Render (API and worker in one process, Render Key Value for Redis) and shares the Supabase project `FootConnect` with local development. Upstash is a **test** environment used only by local development. See `docs/operations/pilot-api.md`.
 
 ## Technology
 
@@ -69,12 +69,12 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | --------------- | ----------------------------------------------------------------------------------------- |
 | `auth`          | Registration (Players only), login, refresh sessions, app-surface enforcement             |
 | `users`         | Profiles and the account's single Role                                                    |
-| `teams`         | Teams, memberships, invitations, captaincy, lineups and formations                        |
+| `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
 | `bookings`      | Bookings, collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, lineup snapshots, hidden score submissions, consensus, result disputes |
-| `ratings`       | Team Elo, competitive records, rating history, leaderboards                               |
+| `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications and the delivery outbox                                              |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |
 | `health`        | API, PostgreSQL, Redis and worker health                                                  |
@@ -88,7 +88,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
 
 - **Transactions:** `withTransaction` opens one Prisma transaction. Services pass it into each owning module's repository. These transitions must be atomic:
   - Confirming a Booking creates its scheduled match.
-  - Verifying a result applies both Teams' rating changes.
+  - Verifying a result applies both Teams' rating changes and every rated Player's.
   - Finalizing a team-fault outcome updates reliability.
 - **Idempotency:** lifecycle commands take or derive an idempotency key, so a retry returns the earlier result instead of creating a duplicate.
 - **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch. Application checks only add friendly errors and alternatives.
@@ -102,4 +102,4 @@ A module calls another module only through its `*.service.ts`. It never imports 
 
 ## Deferred
 
-Social feed, follows, chat, online payments, individual Elo, tournaments and leagues, dynamic pricing, owner staff accounts, multi-city launch, and full Arabic or French localization.
+Social feed, follows, chat, online payments, tournaments and leagues, dynamic pricing, owner staff accounts, multi-city launch, and full Arabic or French localization.

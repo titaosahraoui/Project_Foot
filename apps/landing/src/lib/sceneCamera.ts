@@ -33,40 +33,67 @@ export function sceneWeight(track: number, index: number): number {
 
 export type Vec3 = readonly [x: number, y: number, z: number];
 
-/** Where the camera stands and what it looks at, in world units. */
-export type CameraPose = { position: Vec3; target: Vec3 };
+/** A camera set-up: where it stands, what it looks at, and how much of the play it follows. */
+export type Shot = {
+  position: Vec3;
+  target: Vec3;
+  /** Share of the ball's distance from the centre spot that the camera moves with, along x and z. */
+  follow: readonly [x: number, z: number];
+  /** The same for the point it looks at. */
+  aim: readonly [x: number, z: number];
+  /** Vertical field of view in degrees on a screen as wide as the shots are designed for. */
+  fov: number;
+};
 
-function mix(from: Vec3, to: Vec3, amount: number): Vec3 {
-  return [
-    from[0] + (to[0] - from[0]) * amount,
-    from[1] + (to[1] - from[1]) * amount,
-    from[2] + (to[2] - from[2]) * amount,
-  ];
+/** What the camera should do this frame. */
+export type CameraFrame = { position: Vec3; target: Vec3; fov: number };
+
+type Focus = { x: number; z: number };
+
+function mix(from: number, to: number, amount: number): number {
+  return from + (to - from) * amount;
+}
+
+function mixVec(from: Vec3, to: Vec3, amount: number): Vec3 {
+  return [mix(from[0], to[0], amount), mix(from[1], to[1], amount), mix(from[2], to[2], amount)];
+}
+
+function framed({ position, target, follow, aim, fov }: Shot, focus: Focus): CameraFrame {
+  return {
+    position: [position[0] + focus.x * follow[0], position[1], position[2] + focus.z * follow[1]],
+    target: [target[0] + focus.x * aim[0], target[1], target[2] + focus.z * aim[1]],
+    fov,
+  };
+}
+
+/** The camera at position `track` along `shots`, following the ball at `focus`. */
+export function shotAt(track: number, shots: readonly [Shot, ...Shot[]], focus: Focus): CameraFrame {
+  const place = Math.min(shots.length - 1, Math.max(0, track));
+  const from = framed(shots[Math.floor(place)] ?? shots[0], focus);
+  const to = framed(shots[Math.ceil(place)] ?? shots[0], focus);
+  const amount = place - Math.floor(place);
+  return {
+    position: mixVec(from.position, to.position, amount),
+    target: mixVec(from.target, to.target, amount),
+    fov: mix(from.fov, to.fov, amount),
+  };
 }
 
 /**
- * The camera pose at position `track` along `poses` (one per scene), blended linearly between
- * neighbours. `distance` then moves the camera along its line of sight: 1 keeps it in place,
- * 2 puts it twice as far from its target.
+ * The vertical field of view that keeps a shot's width on a screen narrower than `designAspect`
+ * (width / height). It opens to `maxFov` at most: any wider and people at the edges stretch.
  */
-export function poseAt(track: number, poses: readonly CameraPose[], distance: number): CameraPose {
-  const last = poses.length - 1;
-  const position = Math.min(last, Math.max(0, track));
-  const from = poses[Math.floor(position)];
-  const to = poses[Math.ceil(position)];
-  if (!from || !to) return { position: [0, 0, 0], target: [0, 0, 0] };
-
-  const amount = position - Math.floor(position);
-  const target = mix(from.target, to.target, amount);
-  return { position: mix(target, mix(from.position, to.position, amount), distance), target };
-}
-
-/**
- * How far the camera backs off, as a multiple of its distance, on a viewport narrower than the
- * `designAspect` (width / height) the scenes are framed for. Never more than `max`.
- */
-export function pullBack(aspect: number, options: { designAspect: number; max: number }): number {
+export function lens(fov: number, aspect: number, options: { designAspect: number; maxFov: number }): number {
   // A canvas with no size yet has no aspect (0, or NaN from 0 / 0).
-  if (!(aspect > 0)) return options.max;
-  return Math.min(options.max, Math.max(1, options.designAspect / aspect));
+  if (!(aspect > 0) || aspect >= options.designAspect) return fov;
+  const half = Math.atan((Math.tan((fov * Math.PI) / 360) * options.designAspect) / aspect);
+  return Math.min(Math.max(fov, options.maxFov), (half * 360) / Math.PI);
+}
+
+/**
+ * The visitor's place in the journey: 0 on the hero, 1 when the loop pins, then one unit per step.
+ * `heroShare` is how far the hero has scrolled away and `loopProgress` how far through the loop.
+ */
+export function journeyPosition(heroShare: number, loopProgress: number, steps: number, travelShare: number): number {
+  return smoothstep(clamp01(heroShare)) + cameraTrack(loopProgress, steps, travelShare);
 }

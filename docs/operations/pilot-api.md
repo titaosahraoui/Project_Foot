@@ -4,14 +4,25 @@ For the maintainer. The pilot API is what the Dashboard on venue PCs signs in to
 
 ## What runs where
 
-| Piece                      | Where                                                                | Notes                                                                 |
-| -------------------------- | -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| API + lifecycle worker     | Render web service `footconnect-api`, free plan, Frankfurt           | One process (`RUN_WORKER_IN_PROCESS=true`). Its URL is `VITE_API_URL` |
-| Redis (BullMQ, rate limit) | Render Key Value `footconnect-pilot-redis`, free plan, Frankfurt     | In-memory, internal only, `noeviction`                                |
-| PostgreSQL                 | Supabase project `footconnect-pilot`, free plan, Paris (`eu-west-3`) | **Not** the test project. Never seeded                                |
-| Keep-alive                 | GitHub Actions `pilot-keepalive.yml`, every 5 minutes                | Pings `$VITE_API_URL/health`                                          |
+| Piece                      | Where                                                            | Notes                                                                      |
+| -------------------------- | ---------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| API + lifecycle worker     | Render web service `footconnect-api`, free plan, Frankfurt       | One process (`RUN_WORKER_IN_PROCESS=true`). Its URL is `VITE_API_URL`      |
+| Redis (BullMQ, rate limit) | Render Key Value `footconnect-pilot-redis`, free plan, Frankfurt | In-memory, internal only, `noeviction`                                     |
+| PostgreSQL                 | Supabase project `FootConnect`, free plan, Ireland (`eu-west-1`) | **Shared with local development**: see [Shared database](#shared-database) |
+| Keep-alive                 | GitHub Actions `pilot-keepalive.yml`, every 5 minutes            | Pings `$VITE_API_URL/health`                                               |
 
 Everything on Render is described by `render.yaml` at the repository root and built from `apps/api/Dockerfile`. `NODE_ENV=production` makes the API refuse to start with the development JWT secrets or the shared test Redis, and makes the seed refuse to run.
+
+## Shared database
+
+The pilot first had its own Supabase project, `footconnect-pilot`. It was deleted in December 2026, and since 2026-12-22 the pilot uses `FootConnect`, the project the maintainer's `.env` points at. So, from any machine whose `.env` points at Supabase:
+
+- `prisma:seed --confirm` **wipes the live pilot**. The seed's guard reads the local `NODE_ENV`, so it doesn't stop this.
+- `prisma:migrate` applies migrations to the live pilot, including ones not merged yet.
+- A local API or worker reads and writes the pilot's data.
+- The database holds the seeded accounts, Admin included, and their shared password is in `docs/seed-accounts.md`. Remove them, or change their passwords, before real venues sign in.
+
+To separate them again, create a new Supabase project and follow [Changing the database](#changing-the-database).
 
 ## What the free plans mean
 
@@ -23,8 +34,8 @@ Everything on Render is described by `render.yaml` at the repository root and bu
 
 ## First setup
 
-1. **Supabase.** A new project `footconnect-pilot` (free, `eu-west-3`) in the Footconnect organisation. Keep its database password in the password manager. From **Connect**, take the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`).
-2. **Render.** Sign in to <https://dashboard.render.com> with GitHub (no card), then **New → Blueprint**, pick this repository and branch `dev`. Render reads `render.yaml`, creates the web service and the Key Value, generates the JWT secrets, and asks for `DATABASE_URL` and `DIRECT_URL`: paste the two URIs from step 1. The first deploy migrates the empty database.
+1. **Supabase.** The project `FootConnect`. Keep its database password in the password manager. From **Connect**, take the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`).
+2. **Render.** Sign in to <https://dashboard.render.com> with GitHub (no card), then **New → Blueprint**, pick this repository and branch `main`. Render reads `render.yaml`, creates the web service and the Key Value, generates the JWT secrets, and asks for `DATABASE_URL` and `DIRECT_URL`: paste the two URIs from step 1. The first deploy applies any pending migrations.
 3. **Check.** `curl https://<service>.onrender.com/health` reports `postgres`, `redis` and `worker` all `ok`.
 4. **First Admin.** Free services have no shell, so run `create-admin` from your machine against the pilot database (it only needs `DATABASE_URL`):
 
@@ -33,13 +44,22 @@ Everything on Render is described by `render.yaml` at the repository root and bu
      pnpm --filter @footconnect/api create-admin --email <email> --name "<name>" --password '<password>'
    ```
 
-   The variables you set win over `.env`, which points at the test environment. Keep the password in the password manager.
+   The variables you set win over `.env`. Keep the password in the password manager.
 
 5. **Desktop URL.** `gh variable set VITE_API_URL --body https://<service>.onrender.com`. The release workflow builds it into the installer and the keep-alive starts pinging it.
 
 ## Deploy
 
-Deploys are manual (`autoDeployTrigger: off`), so merging to `dev` never changes what venues run. In the Render dashboard: `footconnect-api` → **Manual Deploy → Deploy latest commit**. The container runs `prisma migrate deploy` before the API starts; if a migration fails, the new version never starts and the old one keeps serving. Migrations must stay backwards compatible for one deploy.
+A merge to `main` deploys (`autoDeployTrigger: checksPass`). Merging to `dev` deploys nothing.
+
+1. The merge starts CI on `main`. If a check fails, or none runs, Render doesn't deploy.
+2. Once CI passes, Render builds `apps/api/Dockerfile` from that commit.
+3. The container runs `prisma migrate deploy`, which applies only the migrations the database doesn't have yet, then starts the API.
+4. Render sends traffic to the new version once `/health` answers. If a migration fails, the new version never starts and the old one keeps serving.
+
+The old version runs against the migrated database until step 4, so migrations must stay backwards compatible for one deploy.
+
+To deploy without a merge: Render dashboard → `footconnect-api` → **Manual Deploy → Deploy latest commit**. Changes to `render.yaml` also apply from `main`, through the Blueprint `footconnect-pilot`.
 
 ## Health and logs
 
@@ -51,11 +71,32 @@ Deploys are manual (`autoDeployTrigger: off`), so merging to `dev` never changes
 - `DATABASE_URL` and `DIRECT_URL` are set in the Render dashboard (service → **Environment**). `REDIS_URL` comes from the Key Value. The JWT secrets were generated by Render.
 - **Changing `JWT_ACCESS_SECRET` or `JWT_REFRESH_SECRET` signs everyone out**: every Pitch Owner signs in again on their next launch.
 
+## Changing the database
+
+1. In Supabase, open the project → **Connect** and copy the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`). Don't use the direct `db.<ref>.supabase.co` host: it's IPv6 only.
+2. In Render: `footconnect-api` → **Environment**, set `DATABASE_URL` to the first and `DIRECT_URL` to the second, then save and deploy.
+3. Check `/health`.
+
+Do the same after changing the database password, and update `.env` too. If the logs say `(ENOTFOUND) tenant/user postgres.<ref> not found`, the project these variables name was deleted or paused.
+
+## Rebuilding Player ratings
+
+Results verified before Players were rated moved Team Elo only. `rebuild-player-ratings` replays every Verified Result and works out each Player's Elo, Division and history from it. It never changes Team ratings, and running it again gives the same numbers.
+
+```bash
+DATABASE_URL='<session pooler URI>' DIRECT_URL='<session pooler URI>' \
+  pnpm --filter @footconnect/api rebuild-player-ratings
+```
+
+That only prints the database host and how many Players and Verified Results it would cover. Adding `--confirm` replaces every Player rating in that database, in one transaction: results verified meanwhile wait for it.
+
+**Only the owner decides to run it with `--confirm` against the pilot database.** Deploy the version that rates Players first.
+
 ## Changing the URL or the host
 
 The API URL is built into each desktop installer. To move: bring up the new URL, set `VITE_API_URL`, ship a desktop release, and **keep the old URL working** until every venue has launched the Dashboard and taken the update.
 
 ## Never
 
-- Never run `prisma:seed` or the integration tests against the pilot database.
-- Never put pilot credentials in the repository's `.env`. That file points at the test environment.
+- Never run `prisma:seed --confirm` or the integration tests against the pilot database.
+- Never commit its credentials. They belong in Render, the password manager and your own `.env`, which git ignores.

@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
@@ -35,6 +35,7 @@ export interface LockedTeamRating {
   wins: number;
   draws: number;
   losses: number;
+  division: number | null;
 }
 
 export async function lockTeamRating(
@@ -42,7 +43,7 @@ export async function lockTeamRating(
   db: RepositoryContext = prisma,
 ): Promise<LockedTeamRating> {
   const rows = await db.$queryRaw<LockedTeamRating[]>`
-    SELECT "teamId", rating, "matchesPlayed", wins, draws, losses
+    SELECT "teamId", rating, "matchesPlayed", wins, draws, losses, division
     FROM team_ratings
     WHERE "teamId" = ${teamId}
     FOR UPDATE
@@ -74,6 +75,7 @@ export async function lockTeamRating(
       wins: 0,
       draws: 0,
       losses: 0,
+      division: null,
     }
   );
 }
@@ -86,6 +88,7 @@ export function updateTeamCompetitiveRecord(
     wins: number;
     draws: number;
     losses: number;
+    division: number;
   },
   db: RepositoryContext = prisma,
 ) {
@@ -97,8 +100,103 @@ export function updateTeamCompetitiveRecord(
       wins: data.wins,
       draws: data.draws,
       losses: data.losses,
+      division: data.division,
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// Player Ratings (Spec 17)
+// ---------------------------------------------------------------------------
+
+export interface PlayerRatingRow {
+  userId: string;
+  rating: number;
+  matchesPlayed: number;
+  division: number | null;
+}
+
+/**
+ * Locks each Player's rating until the transaction ends, creating the missing ones first.
+ * Always in id order, so two results that share Players wait for each other, never deadlock.
+ */
+export async function lockPlayerRatings(
+  userIds: string[],
+  db: RepositoryContext,
+): Promise<PlayerRatingRow[]> {
+  if (userIds.length === 0) return [];
+  const sorted = [...userIds].sort();
+  await db.playerRating.createMany({
+    data: sorted.map((userId) => ({ userId })),
+    skipDuplicates: true,
+  });
+  return db.$queryRaw<PlayerRatingRow[]>`
+    SELECT "userId", rating, "matchesPlayed", division
+    FROM player_ratings
+    WHERE "userId" IN (${Prisma.join(sorted)})
+    ORDER BY "userId"
+    FOR UPDATE
+  `;
+}
+
+export function findPlayerRatings(
+  userIds: string[],
+  db: RepositoryContext = prisma,
+): Promise<PlayerRatingRow[]> {
+  if (userIds.length === 0) return Promise.resolve([]);
+  return db.playerRating.findMany({
+    where: { userId: { in: userIds } },
+    select: { userId: true, rating: true, matchesPlayed: true, division: true },
+  });
+}
+
+/** Stops every other change to Player ratings until the transaction ends. Reads go on. */
+export async function lockPlayerRatingsTable(tx: RepositoryContext): Promise<void> {
+  await tx.$executeRaw`LOCK TABLE player_ratings IN SHARE ROW EXCLUSIVE MODE`;
+}
+
+/** Each Team's Elo before each match, in the order the matches were rated. */
+export function findRatingHistoriesInOrder(db: RepositoryContext = prisma) {
+  return db.ratingHistory.findMany({
+    select: { matchId: true, teamId: true, ratingBefore: true, createdAt: true },
+    orderBy: [{ createdAt: "asc" }, { matchId: "asc" }],
+  });
+}
+
+export async function replaceAllPlayerRatings(
+  ratings: PlayerRatingRow[],
+  histories: Prisma.PlayerRatingHistoryCreateManyInput[],
+  tx: RepositoryContext,
+): Promise<void> {
+  await tx.playerRatingHistory.deleteMany();
+  await tx.playerRating.deleteMany();
+  await tx.playerRating.createMany({ data: ratings });
+  await tx.playerRatingHistory.createMany({ data: histories });
+}
+
+export function findPlayerRatingHistory(
+  matchId: string,
+  userId: string,
+  db: RepositoryContext = prisma,
+) {
+  return db.playerRatingHistory.findUnique({
+    where: { matchId_userId: { matchId, userId } },
+    select: { matchNumber: true, ratingChange: true, ratingAfter: true },
+  });
+}
+
+export function updatePlayerRating(
+  { userId, ...data }: PlayerRatingRow,
+  db: RepositoryContext = prisma,
+) {
+  return db.playerRating.update({ where: { userId }, data });
+}
+
+export function createPlayerRatingHistories(
+  data: Prisma.PlayerRatingHistoryCreateManyInput[],
+  db: RepositoryContext = prisma,
+) {
+  return db.playerRatingHistory.createMany({ data });
 }
 
 // ---------------------------------------------------------------------------

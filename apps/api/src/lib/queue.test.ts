@@ -39,6 +39,7 @@ vi.mock("../modules/bookings/bookings.service", () => ({
 vi.mock("../modules/matches/matches.service", () => ({
   processResultDeadlines: vi.fn(),
   finalizeConsensusWindows: vi.fn(),
+  keepLineupsAtKickOff: vi.fn(),
 }));
 
 vi.mock("../modules/notifications/notifications.service", () => ({
@@ -80,9 +81,9 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
       expect(backend.addJob).toHaveBeenCalledTimes(1);
     });
 
-    it("supports all 7 named lifecycle jobs and excludes notification-delivery", () => {
+    it("supports all 8 named lifecycle jobs and excludes notification-delivery", () => {
       expect((LIFECYCLE_JOB_NAMES as readonly string[])).not.toContain("notification-delivery");
-      expect(LIFECYCLE_JOB_NAMES).toHaveLength(7);
+      expect(LIFECYCLE_JOB_NAMES).toHaveLength(8);
 
       const deadline = "2026-11-01T15:30:00.000Z";
       const resourceId = "resource-abc";
@@ -284,6 +285,19 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
         new Date("2026-10-25T17:00:00.000Z"),
       );
       expect(result).toEqual({ finalizedCount: 1 });
+    });
+
+    it("routes lineup-lock to matchesService.keepLineupsAtKickOff", async () => {
+      vi.mocked(matchesService.keepLineupsAtKickOff).mockResolvedValue({ keptTeamIds: ["team-1"] });
+
+      const job = makeJob("lineup-lock", "match-1", "2026-10-25T18:00:00.000Z");
+      const result = await handleLifecycleJob(job);
+
+      expect(matchesService.keepLineupsAtKickOff).toHaveBeenCalledWith(
+        "match-1",
+        new Date("2026-10-25T18:00:00.000Z"),
+      );
+      expect(result).toEqual({ keptTeamIds: ["team-1"] });
     });
 
     it("routes match-reminder to notificationsService.createNotification when payload is provided", async () => {
