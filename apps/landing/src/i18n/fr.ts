@@ -5,8 +5,8 @@ import type { Messages } from "./en";
  * Glossary terms in French: Team = Équipe, Pitch = Terrain, Booking = Réservation de terrain is avoided in
  * favour of "réserver un terrain" as a verb ("demande" for a Booking request); Game Option = Formule,
  * Format = Format, Slot = Créneau, Captain = Capitaine, Pitch Owner = Propriétaire de terrain,
- * reliability = fiabilité, Unranked = Non classée, Operating Hours = horaires d'ouverture,
- * Duration = durée, Admin = administrateur FootConnect.
+ * reliability = fiabilité, Strength = niveau, Lineup = composition, Unranked = Non classée,
+ * Operating Hours = horaires d'ouverture, Duration = durée, Admin = administrateur FootConnect.
  */
 export const fr: Messages = {
   meta: {
@@ -58,7 +58,7 @@ export const fr: Messages = {
         },
         {
           title: "Recevez des adversaires",
-          body: "FootConnect recommande des équipes proches, à l'Elo voisin. Un capitaine lance le défi, l'autre l'accepte.",
+          body: "FootConnect recommande des équipes près de chez vous, d'un niveau proche. Un capitaine lance le défi, l'autre l'accepte.",
         },
         {
           title: "Réservez un terrain",
@@ -70,7 +70,7 @@ export const fr: Messages = {
         },
         {
           title: "L'Elo est mis à jour",
-          body: "Un résultat vérifié fait évoluer l'Elo et le bilan des deux équipes. Puis vous cherchez le prochain adversaire.",
+          body: "Un résultat vérifié fait évoluer l'Elo et le bilan des deux équipes, ainsi que l'Elo des joueurs de leurs compositions. Puis vous cherchez le prochain adversaire.",
         },
       ],
     },
@@ -82,13 +82,13 @@ export const fr: Messages = {
       screens: {
         opponents: {
           caption: "Adversaires recommandés",
-          body: "Chaque recommandation affiche l'Elo de l'équipe, la distance et sa fiabilité.",
+          body: "Chaque recommandation affiche le niveau de l'équipe, c'est-à-dire l'Elo moyen de ses meilleurs joueurs, la distance et sa fiabilité.",
           title: "Adversaires",
           challenge: "Défier",
           teams: [
-            { name: "Atlas Hydra", detail: "Elo 1 040 · 2 km · Fiabilité 96 %" },
-            { name: "Kouba Nord", detail: "Elo 985 · 4 km · Fiabilité 91 %" },
-            { name: "Bab Ezzouar Sept", detail: "Elo 1 012 · 6 km · Nouvelle" },
+            { name: "Atlas Hydra", detail: "Niveau 1\u00a0040 · 2\u00a0km · Fiabilité\u00a096\u00a0%" },
+            { name: "Kouba Nord", detail: "Niveau 985 · 4\u00a0km · Fiabilité\u00a091\u00a0%" },
+            { name: "Bab Ezzouar Sept", detail: "Niveau 1\u00a0012 · 6\u00a0km · Nouvelle" },
           ],
         },
         booking: {
@@ -126,8 +126,8 @@ export const fr: Messages = {
           body: "La fiabilité indique si une équipe honore les terrains qu'elle réserve. Jouer le match compte pour vous. Les annulations tardives et les absences comptent contre vous, et vos adversaires comme les propriétaires de terrain le voient.",
         },
         {
-          title: "On classe les équipes, pas les individus",
-          body: "L'Elo appartient à l'équipe. Une équipe reste « Non classée » jusqu'à son premier match vérifié.",
+          title: "Les équipes et les joueurs ont un Elo",
+          body: "Chaque équipe et chaque joueur a un Elo, et seul un résultat vérifié le fait évoluer. Une équipe reste «\u00a0Non classée\u00a0» jusqu'à son premier match vérifié.",
         },
       ],
     },

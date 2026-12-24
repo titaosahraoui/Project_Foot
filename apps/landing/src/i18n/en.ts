@@ -1,8 +1,8 @@
 /**
  * English copy. This file defines the shape every other language must match.
- * Use GLOSSARY.md terms: Team, Pitch, Booking, Game Option, Format, Slot, Captain, Pitch Owner.
- * Content rules (ADR 0003): shipped behaviour only. No individual player ratings, tiers, invented totals
- * or testimonials. Numbers appear only as interface examples, and are labelled as examples.
+ * Use GLOSSARY.md terms: Team, Pitch, Booking, Game Option, Format, Slot, Captain, Pitch Owner, Strength.
+ * Content rules (ADR 0003): shipped behaviour only, which includes Player Elo, Strength and Divisions. No
+ * invented totals or testimonials. Numbers appear only as interface examples, and are labelled as examples.
  */
 export const en = {
   meta: {
@@ -55,7 +55,7 @@ export const en = {
         },
         {
           title: "Get opponents",
-          body: "FootConnect recommends nearby Teams with a close Elo. One Captain sends a challenge, the other accepts.",
+          body: "FootConnect recommends nearby Teams with a close Strength. One Captain sends a challenge, the other accepts.",
         },
         {
           title: "Book a Pitch",
@@ -67,7 +67,7 @@ export const en = {
         },
         {
           title: "Elo updates",
-          body: "A verified result moves both Teams' Elo and records. Then you find the next opponent.",
+          body: "A verified result moves both Teams' Elo and records, and the Elo of the Players in their Lineups. Then you find the next opponent.",
         },
       ],
     },
@@ -79,13 +79,13 @@ export const en = {
       screens: {
         opponents: {
           caption: "Recommended opponents",
-          body: "Each recommendation shows the Team's Elo, the distance and its reliability.",
+          body: "Each recommendation shows the Team's Strength, which is the average Elo of its best Players, the distance and its reliability.",
           title: "Opponents",
           challenge: "Challenge",
           teams: [
-            { name: "Atlas Hydra", detail: "Elo 1 040 · 2 km · Reliability 96%" },
-            { name: "Kouba Nord", detail: "Elo 985 · 4 km · Reliability 91%" },
-            { name: "Bab Ezzouar Sept", detail: "Elo 1 012 · 6 km · New" },
+            { name: "Atlas Hydra", detail: "Strength 1\u00a0040 · 2\u00a0km · Reliability\u00a096%" },
+            { name: "Kouba Nord", detail: "Strength 985 · 4\u00a0km · Reliability\u00a091%" },
+            { name: "Bab Ezzouar Sept", detail: "Strength 1\u00a0012 · 6\u00a0km · New" },
           ],
         },
         booking: {
@@ -123,8 +123,8 @@ export const en = {
           body: "Reliability shows whether a Team honours its Bookings. Playing the match counts for you. Late cancellations and no-shows count against you, and opponents and Pitch Owners see it.",
         },
         {
-          title: "Teams are rated, not individuals",
-          body: "Elo belongs to the Team. A Team shows as Unranked until its first verified match.",
+          title: "Teams and Players are rated",
+          body: "Each Team and each Player has an Elo, and only a verified result moves it. A Team shows as Unranked until its first verified match.",
         },
       ],
     },
