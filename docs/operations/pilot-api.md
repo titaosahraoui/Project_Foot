@@ -50,7 +50,7 @@ To separate them again, create a new Supabase project and follow [Changing the d
 
 ## Deploy
 
-A merge to `main` deploys (`autoDeployTrigger: checksPass`). Merging to `dev` deploys nothing.
+A merge to `main` deploys, normally once CI passes (`autoDeployTrigger: checksPass`). [A merge that changes `render.yaml` may not wait](#when-renderyaml-changes). Merging to `dev` deploys nothing.
 
 1. The merge starts CI on `main`. If a check fails, or none runs, Render doesn't deploy.
 2. Once CI passes, Render builds `apps/api/Dockerfile` from that commit.
@@ -59,7 +59,14 @@ A merge to `main` deploys (`autoDeployTrigger: checksPass`). Merging to `dev` de
 
 The old version runs against the migrated database until step 4, so migrations must stay backwards compatible for one deploy.
 
-To deploy without a merge: Render dashboard → `footconnect-api` → **Manual Deploy → Deploy latest commit**. Changes to `render.yaml` also apply from `main`, through the Blueprint `footconnect-pilot`.
+To deploy without a merge: Render dashboard → `footconnect-api` → **Manual Deploy → Deploy latest commit**.
+
+### When `render.yaml` changes
+
+**A merge to `main` that changes `render.yaml` can deploy before CI finishes.** The Blueprint `footconnect-pilot` syncs on every push that changes the file, and the sync deploys the services it affects from that commit, code and migrations included. The v1.1.0 release went live this way: its deploy started 7 seconds after the merge, while CI was still running.
+
+- Before merging, check that CI passed on the release pull request and that it's up to date with `main`. Nothing else stops a bad commit from deploying, except a failed build, migration or `/health` check.
+- To make it wait, set **Auto Sync** to **No** in the Blueprint's **Settings** before merging. Once CI passes on `main`, click **Manual sync** on the Blueprint's page.
 
 ## Health and logs
 
