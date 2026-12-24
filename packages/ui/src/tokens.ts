@@ -302,6 +302,19 @@ export const crestPalette = [
   ["#2c6b38", "#173c1f"],
 ] as const;
 
+/**
+ * A Division's badge, by level from 1 to 6. Placeholders, like the Divisions' names, until the final
+ * artwork. None is lime, because lime is kept for the one primary action.
+ */
+export const divisionPalette = {
+  1: "#98a2ad",
+  2: "#d08a55",
+  3: "#cfd8e0",
+  4: "#6fd3dc",
+  5: "#3ecb93",
+  6: "#a9b8ff",
+} as const;
+
 export const motion = { fast: 120, base: 200, slow: 360 } as const;
 
 /**

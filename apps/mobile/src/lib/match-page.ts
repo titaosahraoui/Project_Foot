@@ -1,6 +1,7 @@
 import type { BookingDetailDto, MatchDetail, MatchResultViewerState } from "@footconnect/shared";
 import { FORMAT_LABEL } from "./booking-flow";
 import { formatDzd } from "./money";
+import { signedChange } from "./rating-display";
 import type { StatusKind } from "./status-words";
 import { formatClock, formatDue, formatDuration, formatWhen } from "./time-words";
 
@@ -35,9 +36,7 @@ export function scoreWords(home: number, away: number): string {
 
 /** "+12 Elo", "−9 Elo" with a minus sign, "±0 Elo". */
 export function eloChangeWords(change: number): string {
-  if (change > 0) return `+${change} Elo`;
-  if (change < 0) return `−${Math.abs(change)} Elo`;
-  return "±0 Elo";
+  return `${signedChange(change)} Elo`;
 }
 
 function toIso(value: string | Date): string {

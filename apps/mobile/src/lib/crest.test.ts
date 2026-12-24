@@ -1,12 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { CREST_COLORS, crestColors, crestGradientId, teamInitials } from "./crest";
-
-/** True when the colour is lime or close to it: a high red and green with little blue, as in #c3f400. */
-function looksLime(hex: string): boolean {
-  const n = parseInt(hex.slice(1), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  return g > 170 && r > 120 && b < 120;
-}
+import { looksLime } from "./looks-lime";
 
 describe("crestColors", () => {
   it("gives a Team the same colours every time", () => {

@@ -13,6 +13,13 @@ export interface RatingDisplay {
 
 export const UNRANKED_LABEL = "Unranked";
 
+/** An Elo change with its sign: "+12", "−9" with a minus sign, "±0". */
+export function signedChange(change: number): string {
+  if (change > 0) return `+${change}`;
+  if (change < 0) return `−${Math.abs(change)}`;
+  return "±0";
+}
+
 export function getRatingDisplay(
   competitive: { rating: number; matchesPlayed: number } | null | undefined,
   ratingChange?: number | null,
