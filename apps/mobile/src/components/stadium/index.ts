@@ -3,6 +3,7 @@ export { Badge } from "./Badge";
 export { Button, type ButtonVariant } from "./Button";
 export { Crest } from "./Crest";
 export { CountdownBar } from "./CountdownBar";
+export { DivisionBadge } from "./DivisionBadge";
 export { Dock } from "./Dock";
 export { glassAvailable, GlassSurface } from "./glass";
 export * as haptics from "./haptics";

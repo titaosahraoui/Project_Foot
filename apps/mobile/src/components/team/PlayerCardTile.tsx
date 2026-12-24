@@ -1,9 +1,11 @@
-import { PressBounce, SpringIn } from "@/components/stadium";
+import { DivisionBadge, PressBounce, SpringIn } from "@/components/stadium";
+import type { PlayerRatingSummary } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Image, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { teamInitials } from "../../lib/crest";
 import { CARD_RATIO, matchesPlayed, shirtName, type Line } from "../../lib/lineup";
+import { playerEloWords } from "../../lib/player-elo-words";
 import { FONT } from "../../theme/font-names";
 
 /** The band's colour by line: keeper amber, defence blue, midfield teal, attack red, bench grey. Never lime. */
@@ -20,14 +22,17 @@ export interface CardPlayer {
   displayName: string;
   avatarUrl: string | null;
   verifiedAppearances: number;
+  /** Missing when the API is older than Player Elo: the card then shows the position code alone. */
+  playerRating?: PlayerRatingSummary | undefined;
 }
 
 /**
- * A player card: portrait, with the position code in the big-number slot (until individual Elo
- * ships), the picture or initials, the surname as on a shirt, a C for the Captain and matches
- * played, over a band coloured by line. An empty position is a dashed outline with its code, and a
- * "+" when the Captain can fill it. It is one item for a screen reader, named by `label`; it
- * springs in when its Player changes.
+ * A player card: portrait, with the Player Elo in the big-number slot and the position code small
+ * under it, the picture or initials, the surname as on a shirt, a C for the Captain, the Division
+ * and matches played, over a band coloured by line. During Placement the position code keeps the big
+ * slot and "Placement 2 of 4" stands in for the Division. An empty position is a dashed outline
+ * with its code, and a "+" when the Captain can fill it. It is one item for a screen reader, named
+ * by `label`; it springs in when its Player changes.
  */
 export function PlayerCardTile({
   width,
@@ -54,6 +59,8 @@ export function PlayerCardTile({
 }) {
   const height = width * CARD_RATIO;
   const radius = Math.round(width * 0.12);
+  const elo = playerEloWords(player?.playerRating);
+  const division = player?.playerRating?.division ?? null;
   const face = player ? (
     <View
       style={{
@@ -71,9 +78,18 @@ export function PlayerCardTile({
       }}
     >
       <View style={{ flexDirection: "row", justifyContent: "space-between", paddingHorizontal: width * 0.08, paddingTop: width * 0.05 }}>
-        <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: width * 0.2, lineHeight: width * 0.22, color: BAND[line] }}>
-          {code}
-        </Text>
+        {elo.value ? (
+          <Text
+            allowFontScaling={false}
+            style={{ fontFamily: FONT.heading, fontSize: width * 0.24, lineHeight: width * 0.25, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}
+          >
+            {elo.value}
+          </Text>
+        ) : (
+          <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: width * 0.2, lineHeight: width * 0.22, color: BAND[line] }}>
+            {code}
+          </Text>
+        )}
         {isCaptain ? (
           <View
             style={{
@@ -92,7 +108,16 @@ export function PlayerCardTile({
         ) : null}
       </View>
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        <PlayerFace name={player.displayName} uri={player.avatarUrl} size={width * 0.42} />
+        <PlayerFace name={player.displayName} uri={player.avatarUrl} size={width * (elo.value ? 0.38 : 0.42)} />
+        {elo.value ? (
+          // Beside the face, under the Elo, so the card keeps its height.
+          <Text
+            allowFontScaling={false}
+            style={{ position: "absolute", left: width * 0.08, top: 0, fontFamily: FONT.heading, fontSize: width * 0.14, lineHeight: width * 0.16, color: BAND[line] }}
+          >
+            {code}
+          </Text>
+        ) : null}
       </View>
       <View style={{ alignItems: "center", paddingHorizontal: width * 0.06, paddingBottom: width * 0.06 }}>
         <Text
@@ -104,6 +129,19 @@ export function PlayerCardTile({
         >
           {shirtName(player.displayName)}
         </Text>
+        {division !== null ? (
+          <DivisionBadge level={division} size={width * 0.12} />
+        ) : elo.caption ? (
+          <Text
+            allowFontScaling={false}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.7}
+            style={{ fontFamily: FONT.heading, fontSize: width * 0.12, color: colors.textPrimary }}
+          >
+            {elo.caption}
+          </Text>
+        ) : null}
         <Text
           allowFontScaling={false}
           style={{ fontFamily: FONT.sansSemibold, fontSize: width * 0.1, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}

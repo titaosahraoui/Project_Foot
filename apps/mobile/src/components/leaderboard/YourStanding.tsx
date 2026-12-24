@@ -1,25 +1,31 @@
-import { Crest, Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
+import { Crest, DivisionBadge, Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
+import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
+import { teamEloLabel } from "../../lib/division-mark";
 import { rankWords } from "../../lib/standing";
 import { FONT } from "../../theme/font-names";
 
 /**
- * Your standing over the podium: your crest and Team, Rank "3 of 7" and Elo counting up, then the
- * gaps ("26 Elo to No. 2, Kouba Stars"), "Top of Algiers", or why an Unranked Team has no rank.
+ * Your standing over the podium: your crest and Team, Rank "3 of 7" and Elo counting up with its
+ * Division, then the gaps ("26 Elo to No. 2, Kouba Stars"), "Top of Algiers", or why an Unranked
+ * Team has no rank.
  */
 export function YourStanding({
   team,
   rank,
   rankedTeamsCount,
   elo,
+  division,
   lines,
 }: {
   team: { id: string; name: string };
   rank: number | null | undefined;
   rankedTeamsCount?: number;
   elo: number;
+  /** Null while the Team is Unranked. */
+  division: DivisionLevel | null;
   lines: readonly string[];
 }) {
   const words = rankWords({ rank, rankedTeamsCount });
@@ -27,7 +33,7 @@ export function YourStanding({
   return (
     <View
       accessible
-      accessibilityLabel={[`Your Team, ${team.name}`, words.label, `${elo} Elo`, ...lines].join(". ")}
+      accessibilityLabel={[`Your Team, ${team.name}`, words.label, teamEloLabel(elo, division), ...lines].join(". ")}
       style={[raisedSurface, { padding: 16, gap: 12 }]}
     >
       <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -51,6 +57,7 @@ export function YourStanding({
           <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 38, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
             {counted}
           </Text>
+          {division ? <DivisionBadge level={division} size="md" /> : null}
         </View>
       </View>
       {lines.length > 0 ? (

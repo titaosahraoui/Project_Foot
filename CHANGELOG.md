@@ -8,9 +8,15 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 
 - The home page plays a live 3D match in a full stadium, and the scroll moves the camera through it. Low-power devices and visitors who prefer reduced motion get still images of the same scenes.
 
+### Players (mobile app)
+
+- Player cards and Profile show your Player Elo with its Division, or "Placement 2 of 4" during your first four rated matches. On Profile it replaces Best Elo.
+- Home, the Team tab and the Leaderboard show each ranked Team's Division.
+- A verified match shows what it did to your own Player Elo, under the Team's change.
+
 ### Platform
 
-- A Verified Result now rates every Player in the two Lineups, along with both Teams. The API sends Player Elo and Divisions, and hides a Player's number during their first four rated matches. The app doesn't show them yet.
+- A Verified Result now rates every Player in the two Lineups, along with both Teams. The API sends Player Elo and Divisions, and hides a Player's number during their first four rated matches.
 - Opponents are chosen by Strength, the average Player Elo of a Team's best Players for the Format, instead of Team Elo. The same check runs when a challenge is sent. The app doesn't show Strength yet.
 - A match keeps a Team's saved Lineup at kick-off when its Captain submitted none.
 - A Team's starting Elo comes from its first Lineup.
