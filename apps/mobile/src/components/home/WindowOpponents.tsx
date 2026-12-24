@@ -3,27 +3,26 @@ import { Icon } from "@/components/ui/icon";
 import { Button, Crest, Panel, PressBounce } from "@/components/stadium";
 import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import { ArrowDown, ArrowUp, ChevronRight, Clock, Equal } from "lucide-react-native";
+import { ChevronRight, Clock } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
 import { distanceWords } from "../../lib/place-words";
-import { eloGap, type EloDirection } from "../../lib/standing";
+import { levelLabel } from "../../lib/strength-words";
 import { reliabilityWords } from "../../lib/team-words";
 import { formatWhenRange } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
+import { LevelNumber } from "../matchmaking";
 import { SectionHeading } from "./SectionHeading";
 
-const GAP_ICON: Record<EloDirection, typeof ArrowUp> = { above: ArrowUp, below: ArrowDown, level: Equal };
-
 /**
- * The next open window and its first opponents, each with its crest and Elo, or the step that gets
- * some. A tap opens the Team card. `opponents` is undefined while they load; `status` covers their
- * loading and errors. `myElo` is null while your Team has no Elo, and then no gap shows.
+ * The next open window and its first opponents, each with its crest, Strength and the gap to yours,
+ * or the step that gets some. A tap opens the Team card. `opponents` is undefined while they load;
+ * `status` covers their loading and errors. With `yourLevel` null, no gap shows.
  */
 function WindowOpponents({
   window,
   opponents,
-  myElo,
+  yourLevel,
   now,
   status,
   onOpenOpponent,
@@ -32,7 +31,7 @@ function WindowOpponents({
 }: {
   window: TeamAvailability | undefined;
   opponents: readonly OpponentRecommendation[] | undefined;
-  myElo: number | null;
+  yourLevel: number | null;
   now: Date;
   status?: React.ReactNode;
   onOpenOpponent: (opponent: OpponentRecommendation) => void;
@@ -69,7 +68,7 @@ function WindowOpponents({
           </Text>
         ) : (
           list.map((opponent, i) => (
-            <OpponentLine key={opponent.availabilityId} opponent={opponent} myElo={myElo} first={i === 0} onPress={() => onOpenOpponent(opponent)} />
+            <OpponentLine key={opponent.availabilityId} opponent={opponent} yourLevel={yourLevel} first={i === 0} onPress={() => onOpenOpponent(opponent)} />
           ))
         )}
       </Panel>
@@ -80,22 +79,20 @@ function WindowOpponents({
 
 function OpponentLine({
   opponent,
-  myElo,
+  yourLevel,
   first,
   onPress,
 }: {
   opponent: OpponentRecommendation;
-  myElo: number | null;
+  yourLevel: number | null;
   first: boolean;
   onPress: () => void;
 }) {
-  const elo = Math.round(opponent.team.elo);
-  const gap = eloGap(myElo, opponent.team.elo);
   const meta = [distanceWords(opponent.distanceKm), reliabilityWords(opponent.reliability).headline].join(" · ");
   return (
     <PressBounce
       role="button"
-      accessibilityLabel={[opponent.team.name, `${elo} Elo`, gap?.words, meta].filter(Boolean).join(", ")}
+      accessibilityLabel={[opponent.team.name, levelLabel(opponent.team, yourLevel), meta].join(", ")}
       accessibilityHint="Opens its Team card"
       onPress={onPress}
       scaleTo={0.98}
@@ -119,21 +116,7 @@ function OpponentLine({
           {meta}
         </Text>
       </View>
-      <View style={{ alignItems: "flex-end", gap: 1 }}>
-        <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 24, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-          {elo}
-        </Text>
-        {gap ? (
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 2 }}>
-            <Icon as={GAP_ICON[gap.direction]} aria-hidden color={colors.textSecondary} size={11} />
-            <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 11, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
-              {gap.direction === "level" ? "Level" : gap.gap}
-            </Text>
-          </View>
-        ) : (
-          <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 11, color: colors.textMuted }}>Elo</Text>
-        )}
-      </View>
+      <LevelNumber team={opponent.team} yourLevel={yourLevel} />
       <Icon as={ChevronRight} aria-hidden color={colors.textMuted} size={16} />
     </PressBounce>
   );

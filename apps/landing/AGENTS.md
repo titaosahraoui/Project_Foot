@@ -5,7 +5,7 @@ Public site for Players and Pitch Owners. Spec: issue #92. Decision: `docs/adr/0
 ## Rules
 
 - **Never call the API.** No imports from `@footconnect/api-client` or `@footconnect/shared` (ESLint enforces this). Visitor input goes to the form endpoint, WhatsApp or email from `src/lib/config.ts`.
-- **Promote only shipped behaviour**, in `GLOSSARY.md` terms. No individual player ratings, tiers, invented totals or testimonials.
+- **Promote only shipped behaviour**, in `GLOSSARY.md` terms. Player Elo, Strength and Divisions have shipped, so the site may describe them. No invented totals or testimonials.
 - **Design values come from tokens.** Colours, font families, type sizes, line heights, radii, page gutters, section spacing, easings and durations use the CSS variables that `src/lib/cssVars.ts` builds from `@footconnect/ui`. To add one, add it to the `marketing` section of `packages/ui/src/tokens.ts` first. Component-level layout (a gap between two items, a 44px touch target, a breakpoint) may be written directly in the stylesheet.
 - **All visible text lives in `src/i18n/`.** `en.ts` defines the shape; `fr.ts` must match it. French is the default language and its copy is a draft until the repository owner reviews it.
 - **Every animation needs a reduced-motion path**, and the 3D scene needs the lightweight path (no WebGL, low-power device).

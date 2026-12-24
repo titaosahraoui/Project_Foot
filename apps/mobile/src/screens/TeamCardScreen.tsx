@@ -17,7 +17,9 @@ import { problemFor } from "../lib/form-problems";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { checkChallengeMessage } from "../lib/matchmaking-forms";
 import { queryKeys } from "../lib/query-keys";
-import { eloGap, rankWords } from "../lib/standing";
+import { getRatingDisplay } from "../lib/rating-display";
+import { rankWords } from "../lib/standing";
+import { level, levelGap, levelLabel } from "../lib/strength-words";
 import { recordWords, reliabilityWords } from "../lib/team-words";
 import { formatWhenRange } from "../lib/time-words";
 import { cn } from "../lib/utils";
@@ -26,7 +28,8 @@ import type { SharedPagesParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<SharedPagesParamList, "TeamCard">;
 
-function Stat({ label, value, spoken, first }: { label: string; value: string; spoken: string; first?: boolean }) {
+/** One number of the card. A `word` in its place ("Unranked") is set smaller, so it fits the cell. */
+function Stat({ label, value, spoken, first, word }: { label: string; value: string; spoken: string; first?: boolean; word?: boolean }) {
   return (
     <View
       accessible
@@ -38,7 +41,7 @@ function Stat({ label, value, spoken, first }: { label: string; value: string; s
         allowFontScaling={false}
         numberOfLines={1}
         adjustsFontSizeToFit
-        style={{ fontFamily: FONT.heading, fontSize: 26, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}
+        style={{ fontFamily: FONT.heading, fontSize: word ? 19 : 26, lineHeight: 31, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}
       >
         {value}
       </Text>
@@ -47,13 +50,13 @@ function Stat({ label, value, spoken, first }: { label: string; value: string; s
 }
 
 /**
- * The Team card: another Team at a glance (crest, Elo, Rank, W-D-L, reliability), why it fits your
- * window, and the challenge's time and Format. Send challenge sends from here and opens the
+ * The Team card: another Team at a glance (its Strength with the gap to yours, then Elo, Rank, W-D-L
+ * and reliability), why it fits your window, and the challenge's time and Format. Send challenge sends from here and opens the
  * challenge in the tab you're in; Team page opens the full page. A native form sheet that never
  * opens another sheet: both buttons replace it.
  */
 export function TeamCardScreen({ route, navigation }: Props) {
-  const { recommendation, window } = route.params;
+  const { recommendation, window, yourLevel } = route.params;
   const team = recommendation.team;
   const insets = useSafeAreaInsets();
   const queryClient = useQueryClient();
@@ -64,14 +67,14 @@ export function TeamCardScreen({ route, navigation }: Props) {
   const now = new Date();
 
   const ratingQuery = useQuery({ queryKey: queryKeys.teamRating(team.id), queryFn: () => api.getTeamRating(team.id) });
-  const myTeamQuery = useQuery({ queryKey: queryKeys.team(window.teamId), queryFn: () => api.getTeam(window.teamId) });
 
-  const elo = Math.round(team.elo);
-  const rank = rankWords({ rank: ratingQuery.data?.rank, rankedTeamsCount: ratingQuery.data?.rankedTeamsCount });
+  const { value, unit } = level(team);
+  const gap = levelGap(yourLevel, value);
   const rating = ratingQuery.data;
+  const elo = rating ? getRatingDisplay(rating) : undefined;
+  const rank = rating ? rankWords(rating) : undefined;
   const reliability = reliabilityWords(recommendation.reliability);
   const percentage = recommendation.reliability?.percentage ?? null;
-  const gap = eloGap(myTeamQuery.data?.competitive?.rating ?? null, team.elo);
   const windowMinutes = Math.round((Date.parse(window.endAt) - Date.parse(window.startAt)) / 60_000);
   const when = formatWhenRange(recommendation.overlappingWindow.startAt, recommendation.overlappingWindow.endAt, now);
   const format = FORMAT_LABEL[recommendation.format];
@@ -136,19 +139,42 @@ export function TeamCardScreen({ route, navigation }: Props) {
         </View>
       </View>
 
-      <View style={[raisedSurface, { flexDirection: "row", paddingVertical: 14 }]}>
-        <Stat first label="Elo" value={String(elo)} spoken={[`Elo ${elo}`, gap?.words].filter(Boolean).join(", ")} />
-        <Stat label="Rank" value={ratingQuery.isPending ? "…" : rank.value} spoken={ratingQuery.isPending ? "Rank loading" : rank.label} />
-        <Stat
-          label="W-D-L"
-          value={rating ? `${rating.wins}-${rating.draws}-${rating.losses}` : "…"}
-          spoken={rating ? `Record: ${recordWords(rating).label}` : "Record loading"}
-        />
-        <Stat
-          label="Reliable"
-          value={percentage === null ? "New" : `${percentage}%`}
-          spoken={percentage === null ? "New Team, no completed match yet" : `${percentage}% reliable`}
-        />
+      <View style={[raisedSurface, { paddingVertical: 14, gap: 14 }]}>
+        <View accessible accessibilityLabel={levelLabel(team, yourLevel)} style={{ alignItems: "center", gap: 2 }}>
+          <Eyebrow>{unit}</Eyebrow>
+          <Text
+            allowFontScaling={false}
+            style={{ fontFamily: FONT.heading, fontSize: 56, lineHeight: 58, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}
+          >
+            {value}
+          </Text>
+          {gap ? (
+            <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>{gap}</Text>
+          ) : null}
+        </View>
+        <View style={{ flexDirection: "row" }}>
+          {/* Against an API that sends no Strength, the Elo is the number above. */}
+          {unit === "Strength" ? (
+            <Stat
+              first
+              label="Elo"
+              value={elo?.label ?? "…"}
+              word={elo?.isRated === false}
+              spoken={!elo ? "Elo loading" : elo.isRated ? `Elo ${elo.label}` : "Unranked, no Elo yet"}
+            />
+          ) : null}
+          <Stat first={unit === "Elo"} label="Rank" value={rank?.value ?? "…"} spoken={rank?.label ?? "Rank loading"} />
+          <Stat
+            label="W-D-L"
+            value={rating ? `${rating.wins}-${rating.draws}-${rating.losses}` : "…"}
+            spoken={rating ? `Record: ${recordWords(rating).label}` : "Record loading"}
+          />
+          <Stat
+            label="Reliable"
+            value={percentage === null ? "New" : `${percentage}%`}
+            spoken={percentage === null ? "New Team, no completed match yet" : `${percentage}% reliable`}
+          />
+        </View>
       </View>
 
       <View accessible style={{ gap: 6 }}>
@@ -157,7 +183,7 @@ export function TeamCardScreen({ route, navigation }: Props) {
           {describeFit(recommendation.explanation, windowMinutes)}
         </Text>
         <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary }}>
-          {[gap?.words, reliability.detail].filter(Boolean).join(" · ")}
+          {reliability.detail}
         </Text>
       </View>
 

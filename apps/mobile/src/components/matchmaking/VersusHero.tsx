@@ -1,26 +1,27 @@
 import { CountdownBar, Crest, Eyebrow, KindChip, raisedSurface } from "@/components/stadium";
-import type { MatchChallengeSummary } from "@footconnect/shared";
+import type { MatchChallengeSummary, RecommendedTeamSummary } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { versus } from "../../lib/challenge-board";
 import type { ChallengeSide, StatusWords } from "../../lib/challenge-words";
 import { deadlineCountdown } from "../../lib/countdown";
+import { level, levelLabel } from "../../lib/strength-words";
 import { formatClock, formatDay } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
 
-function Side({ team, tag }: { team: { id: string; name: string; elo: number }; tag: string }) {
-  const elo = Math.round(team.elo);
+function Side({ team, tag }: { team: RecommendedTeamSummary; tag: string }) {
+  const { value, unit } = level(team);
   return (
-    <View accessible accessibilityLabel={`${tag}: ${team.name}, ${elo} Elo`} style={{ flex: 1, alignItems: "center", gap: 6 }}>
+    <View accessible accessibilityLabel={`${tag}: ${team.name}, ${levelLabel(team, null)}`} style={{ flex: 1, alignItems: "center", gap: 6 }}>
       <Eyebrow>{tag}</Eyebrow>
       <Crest teamId={team.id} name={team.name} size={64} />
       <Text numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 19, color: colors.textPrimary, textAlign: "center" }}>
         {team.name}
       </Text>
       <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 24, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-        {elo}
-        <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 12, color: colors.textSecondary }}> Elo</Text>
+        {value}
+        <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 12, color: colors.textSecondary }}>{` ${unit}`}</Text>
       </Text>
     </View>
   );
@@ -28,7 +29,7 @@ function Side({ team, tag }: { team: { id: string; name: string; elo: number }; 
 
 /**
  * The Challenge page's hero: the status as a large chip with its line, both crests face to face
- * (You, Challenger or Opponent, each with its Elo), the kick-off between them and the Elo gap in
+ * (You, Challenger or Opponent, each with its Strength), the kick-off between them and the gap in
  * words. While it waits for an answer, a countdown drains to the response deadline.
  */
 function VersusHero({

@@ -4,7 +4,9 @@ import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { distanceWords } from "../../lib/place-words";
+import { levelLabel } from "../../lib/strength-words";
 import { FONT } from "../../theme/font-names";
+import { LevelNumber } from "./LevelNumber";
 
 /** The fit score, 0 to 100, as a number with a bar. The bar is hidden from screen readers. */
 function FitScore({ score }: { score: number }) {
@@ -26,14 +28,24 @@ function FitScore({ score }: { score: number }) {
   );
 }
 
-/** One opponent as a crest tile: mark, name, Elo, distance and the fit score. One item; a tap opens its Team card. */
-function OpponentTile({ opponent, onPress }: { opponent: OpponentRecommendation; onPress: () => void }) {
-  const elo = Math.round(opponent.team.elo);
+/**
+ * One opponent as a crest tile: mark, name, Strength with the gap to yours, distance and the fit
+ * score. One item; a tap opens its Team card.
+ */
+function OpponentTile({
+  opponent,
+  yourLevel,
+  onPress,
+}: {
+  opponent: OpponentRecommendation;
+  yourLevel: number | null;
+  onPress: () => void;
+}) {
   const distance = distanceWords(opponent.distanceKm);
   return (
     <PressBounce
       role="button"
-      accessibilityLabel={`${opponent.team.name}, ${elo} Elo, ${distance}, fit ${Math.round(opponent.score)} of 100`}
+      accessibilityLabel={`${opponent.team.name}, ${levelLabel(opponent.team, yourLevel)}, ${distance}, fit ${Math.round(opponent.score)} of 100`}
       accessibilityHint="Opens its Team card"
       onPress={onPress}
       scaleTo={0.97}
@@ -43,11 +55,9 @@ function OpponentTile({ opponent, onPress }: { opponent: OpponentRecommendation;
       <Text numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 14, color: colors.textPrimary, textAlign: "center" }}>
         {opponent.team.name}
       </Text>
-      <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 26, lineHeight: 28, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-        {elo}
-      </Text>
+      <LevelNumber team={opponent.team} yourLevel={yourLevel} size={26} align="center" />
       <Text numberOfLines={1} style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary }}>
-        {`Elo · ${distance}`}
+        {distance}
       </Text>
       <FitScore score={opponent.score} />
     </PressBounce>
@@ -57,9 +67,11 @@ function OpponentTile({ opponent, onPress }: { opponent: OpponentRecommendation;
 /** Opponents for your window as a strip of crest tiles that scrolls sideways. */
 function OpponentStrip({
   opponents,
+  yourLevel,
   onOpen,
 }: {
   opponents: readonly OpponentRecommendation[];
+  yourLevel: number | null;
   onOpen: (opponent: OpponentRecommendation) => void;
 }) {
   return (
@@ -71,7 +83,7 @@ function OpponentStrip({
       contentContainerStyle={{ gap: 12, paddingHorizontal: 16, paddingVertical: 6 }}
     >
       {opponents.map((o) => (
-        <OpponentTile key={o.availabilityId} opponent={o} onPress={() => onOpen(o)} />
+        <OpponentTile key={o.availabilityId} opponent={o} yourLevel={yourLevel} onPress={() => onOpen(o)} />
       ))}
     </ScrollView>
   );
