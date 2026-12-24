@@ -9,7 +9,7 @@ import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { PlayerCardTile } from "../components/team";
 import { api } from "../lib/api";
-import { matchesPlayedLabel, pickNote, positionFor } from "../lib/lineup";
+import { pickNote, playerCardLabel, positionFor } from "../lib/lineup";
 import { queryKeys } from "../lib/query-keys";
 import { isCaptainMember, orderTeamMembers } from "../lib/team-summary";
 import { FONT } from "../theme/font-names";
@@ -74,7 +74,7 @@ export function LineupPickScreen({ route, navigation }: Props) {
                   line={(now ? positionFor(format, now)?.line : undefined) ?? "bench"}
                   player={m}
                   isCaptain={captain}
-                  label={[m.displayName, captain ? "Captain" : undefined, matchesPlayedLabel(m.verifiedAppearances), note].filter(Boolean).join(", ")}
+                  label={`${playerCardLabel(m, captain)}, ${note}`}
                   hint={here ? undefined : `Chooses ${m.displayName} for ${position?.label ?? positionCode}`}
                   onPress={() => (here ? navigation.goBack() : choose(m.userId))}
                 />

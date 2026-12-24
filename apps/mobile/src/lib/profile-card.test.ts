@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { bioCount, positionBand, profileNumbers, skillPips } from "./profile-card";
 
-const team = (name: string, rating: number, matchesPlayed: number, captainId?: string) => ({
-  name,
-  competitive: { rating, matchesPlayed },
+const team = (captainId: string) => ({
   members: [
     { userId: "me", teamRole: captainId === "me" ? ("CAPTAIN" as const) : ("MEMBER" as const) },
     { userId: "other", teamRole: captainId === "other" ? ("CAPTAIN" as const) : ("MEMBER" as const) },
@@ -11,20 +9,12 @@ const team = (name: string, rating: number, matchesPlayed: number, captainId?: s
 });
 
 describe("profileNumbers", () => {
-  it("counts your Teams, the ones you captain, and the best Elo with its Team", () => {
-    const n = profileNumbers(
-      [team("Atlas Hydra FC", 1236, 9, "other"), team("Kouba Stars", 1262, 4, "me"), team("New FC", 1000, 0, "me")],
-      "me",
-    );
-    expect(n).toEqual({ teams: 3, captainOf: 2, bestElo: { elo: 1262, teamName: "Kouba Stars" } });
-  });
-
-  it("leaves out a Team with no verified match from Best Elo", () => {
-    expect(profileNumbers([team("New FC", 1500, 0, "me")], "me").bestElo).toBeNull();
+  it("counts your Teams and the ones you captain", () => {
+    expect(profileNumbers([team("other"), team("me"), team("me")], "me")).toEqual({ teams: 3, captainOf: 2 });
   });
 
   it("is all zeros with no Team", () => {
-    expect(profileNumbers([], "me")).toEqual({ teams: 0, captainOf: 0, bestElo: null });
+    expect(profileNumbers([], "me")).toEqual({ teams: 0, captainOf: 0 });
   });
 });
 

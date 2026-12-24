@@ -1,4 +1,4 @@
-import type { DivisionLevel } from "@footconnect/shared";
+import { divisionName, type DivisionLevel } from "@footconnect/shared";
 import { divisionPalette } from "@footconnect/ui";
 
 /**
@@ -22,6 +22,11 @@ const SHAPES: Record<DivisionLevel, Omit<DivisionMark, "color">> = {
   5: { chevrons: 2, plate: true },
   6: { chevrons: 3, plate: true },
 };
+
+/** A Division for a screen reader: "Platinum Division". */
+export function divisionLabel(level: DivisionLevel): string {
+  return `${divisionName(level)} Division`;
+}
 
 export function divisionMark(level: DivisionLevel): DivisionMark {
   return { ...SHAPES[level], color: divisionPalette[level] };

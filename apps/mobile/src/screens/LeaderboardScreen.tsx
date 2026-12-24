@@ -84,6 +84,7 @@ export function LeaderboardScreen() {
   const viewerElo = activeTeam
     ? Math.round(viewerRow?.rating ?? rating.data?.rating ?? activeTeam.competitive.rating)
     : 0;
+  const viewerDivision = viewerRow?.division ?? rating.data?.division ?? activeTeam?.competitive.division ?? null;
   const pin = pinnedRow({
     rows: view.rows,
     viewerIndex: view.viewerIndex,
@@ -112,6 +113,7 @@ export function LeaderboardScreen() {
                 rank={view.viewerUnranked ? null : (rating.data?.rank ?? viewerRow?.rank)}
                 rankedTeamsCount={rating.data?.rankedTeamsCount ?? board.data.total}
                 elo={viewerElo}
+                division={viewerDivision}
                 lines={standingLines(view.rows, view.viewerIndex, view.viewerUnranked)}
               />
             ) : null}
@@ -135,6 +137,7 @@ export function LeaderboardScreen() {
             rank={item.rank}
             team={item.team}
             rating={item.rating}
+            division={item.division ?? null}
             matchesPlayed={item.matchesPlayed}
             wins={item.wins}
             draws={item.draws}
@@ -158,6 +161,7 @@ export function LeaderboardScreen() {
             rank={pin.rank}
             team={activeTeam}
             rating={viewerElo}
+            division={viewerDivision}
             matchesPlayed={activeTeam.competitive.matchesPlayed}
             wins={activeTeam.competitive.wins}
             draws={activeTeam.competitive.draws}

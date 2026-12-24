@@ -192,7 +192,7 @@ describe("matchHero", () => {
       viewerIsCaptain: true,
       now: at("2026-12-14T10:00:00Z"),
     });
-    expect(hero.result).toEqual({ outcome: "WIN", elo: { before: 1011, after: 1023, change: "+12 Elo" } });
+    expect(hero.result).toEqual({ outcome: "WIN", elo: { before: 1011, after: 1023, change: "+12 Elo" }, player: null });
   });
 
   it("gives the away side's loss with a minus sign", () => {
@@ -207,12 +207,27 @@ describe("matchHero", () => {
       viewerIsCaptain: true,
       now: at("2026-12-14T10:00:00Z"),
     });
-    expect(hero.result).toEqual({ outcome: "LOSS", elo: { before: 1004, after: 992, change: "−12 Elo" } });
+    expect(hero.result).toEqual({ outcome: "LOSS", elo: { before: 1004, after: 992, change: "−12 Elo" }, player: null });
   });
 
   it("gives a draw without Elo when the match carries no rating change", () => {
     const hero = matchHero({ match: match({ status: "VERIFIED" }), view: view("verified"), result: verified(2, 2), viewerSide: "home", viewerIsCaptain: false, now: at("2026-12-14T10:00:00Z") });
-    expect(hero.result).toEqual({ outcome: "DRAW", elo: null });
+    expect(hero.result).toEqual({ outcome: "DRAW", elo: null, player: null });
+  });
+
+  it("adds what the match did to the viewer's own Elo", () => {
+    const hero = (viewerPlayerRating: MatchDetail["viewerPlayerRating"]) =>
+      matchHero({
+        match: match({ status: "VERIFIED", viewerPlayerRating }),
+        view: view("verified"),
+        result: verified(3, 1),
+        viewerSide: "home",
+        viewerIsCaptain: false,
+        now: at("2026-12-14T10:00:00Z"),
+      });
+    expect(hero({ matchNumber: 9, change: 14, after: 1040 }).result?.player).toBe("You +14");
+    expect(hero({ matchNumber: 2, change: null, after: null }).result?.player).toBe("Placement 2 of 4");
+    expect(hero(null).result?.player).toBeNull();
   });
 
   it("gives no result card before verification or to a viewer on neither side", () => {

@@ -2,7 +2,7 @@ import { divisionName, type DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { divisionMark } from "../../lib/division-mark";
+import { divisionLabel, divisionMark } from "../../lib/division-mark";
 import { FONT } from "../../theme/font-names";
 
 /** The word's size in points. */
@@ -45,11 +45,10 @@ function Mark({ level, size }: { level: DivisionLevel; size: number }) {
 export function DivisionBadge({ level, size = "sm" }: { level: DivisionLevel; size?: "sm" | "md" | number }) {
   const onCard = typeof size === "number";
   const fontSize = onCard ? size : WORD[size];
-  const word = divisionName(level);
   return (
     <View
       accessible
-      accessibilityLabel={`${word} Division`}
+      accessibilityLabel={divisionLabel(level)}
       style={{ flexDirection: "row", alignItems: "center", gap: fontSize * 0.35 }}
     >
       <Mark level={level} size={fontSize * 1.2} />
@@ -58,7 +57,7 @@ export function DivisionBadge({ level, size = "sm" }: { level: DivisionLevel; si
         numberOfLines={1}
         style={{ fontFamily: onCard ? FONT.heading : FONT.sansSemibold, fontSize, color: colors.textPrimary }}
       >
-        {word}
+        {divisionName(level)}
       </Text>
     </View>
   );

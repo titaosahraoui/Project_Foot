@@ -1,8 +1,10 @@
 import { Icon } from "@/components/ui/icon";
-import { Eyebrow, PressBounce, raisedSurface, useCountUp } from "@/components/stadium";
+import { DivisionBadge, Eyebrow, PressBounce, raisedSurface, useCountUp } from "@/components/stadium";
+import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { ChevronRight } from "lucide-react-native";
 import { Text, View } from "react-native";
+import { divisionLabel } from "../../lib/division-mark";
 import type { RatingDisplay } from "../../lib/rating-display";
 import type { FormLetter, RankWords, RecentForm } from "../../lib/standing";
 import { recordWords } from "../../lib/team-words";
@@ -39,11 +41,13 @@ function changeWords(change: number): { text: string; label: string; color: stri
 }
 
 /**
- * The Team's standing as a scoreboard: Elo, big and counting up, with its last change; Rank; then
- * form as W/D/L letters, the record and reliability. It reads as one item and opens the Leaderboard.
+ * The Team's standing as a scoreboard: Elo, big and counting up, with its Division and last change;
+ * Rank; then form as W/D/L letters, the record and reliability. It reads as one item and opens the
+ * Leaderboard.
  */
 function StandingBoard({
   rating,
+  division,
   change,
   rank,
   form,
@@ -52,6 +56,8 @@ function StandingBoard({
   onPress,
 }: {
   rating: RatingDisplay;
+  /** Null while the Team is Unranked, or when the API is older than Divisions. */
+  division: DivisionLevel | null;
   change: number | null;
   rank: RankWords;
   form: RecentForm;
@@ -65,6 +71,7 @@ function StandingBoard({
   const recordText = recordWords(record);
   const label = [
     rating.isRated ? `Team Elo ${rating.value}` : "Team Elo, Unranked",
+    division ? divisionLabel(division) : undefined,
     moved?.label,
     rank.label,
     form.label,
@@ -84,9 +91,10 @@ function StandingBoard({
       style={[raisedSurface, { padding: 18, gap: 14 }]}
     >
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
-        <View style={{ flexShrink: 1, gap: 2 }}>
+        <View style={{ flexShrink: 1, gap: 5 }}>
           <Eyebrow>Team Elo</Eyebrow>
           <Big value={rating.isRated ? String(elo ?? rating.value) : "—"} size={68} />
+          {division ? <DivisionBadge level={division} size="md" /> : null}
           {moved ? (
             <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: moved.color, fontVariant: ["tabular-nums"] }}>{moved.text}</Text>
           ) : (

@@ -1,13 +1,16 @@
-import { Crest, PressBounce } from "@/components/stadium";
+import { Crest, DivisionBadge, PressBounce } from "@/components/stadium";
+import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
+import { divisionLabel } from "../../lib/division-mark";
 import { recordWords } from "../../lib/team-words";
 import { FONT } from "../../theme/font-names";
 import { youBand, YouTag } from "./YouTag";
 
 /**
- * One Team in the table: rank, crest, name, matches played and W-D-L, and the Elo big. Your row
+ * One Team in the table: rank, crest, name, matches played and W-D-L, and the Elo big over the
+ * Division. Your row
  * has a band and left edge in your crest's colour, bolder type and a white YOU tag. `note` stands
  * in for the numbers when the row is pinned without a rank ("Unranked · …").
  */
@@ -15,6 +18,7 @@ export function LeaderboardRow({
   rank,
   team,
   rating,
+  division,
   matchesPlayed,
   wins,
   draws,
@@ -26,6 +30,7 @@ export function LeaderboardRow({
   rank: number | null;
   team: { id: string; name: string };
   rating: number;
+  division: DivisionLevel | null;
   matchesPlayed: number;
   wins: number;
   draws: number;
@@ -39,7 +44,10 @@ export function LeaderboardRow({
     isViewer ? "Your Team" : undefined,
     rank === null ? undefined : `No. ${rank}`,
     team.name,
-    note ?? `${rating} Elo, ${matchesPlayed} played, ${record.label}`,
+    note ??
+      [`${rating} Elo`, division ? divisionLabel(division) : undefined, `${matchesPlayed} played`, record.label]
+        .filter(Boolean)
+        .join(", "),
   ]
     .filter((part): part is string => Boolean(part))
     .join(", ");
@@ -83,11 +91,14 @@ export function LeaderboardRow({
         </Text>
       </View>
       {note ? null : (
-        <Text
-          style={{ fontFamily: FONT.heading, fontSize: isViewer ? 28 : 24, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}
-        >
-          {rating}
-        </Text>
+        <View style={{ alignItems: "flex-end" }}>
+          <Text
+            style={{ fontFamily: FONT.heading, fontSize: isViewer ? 28 : 24, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}
+          >
+            {rating}
+          </Text>
+          {division ? <DivisionBadge level={division} /> : null}
+        </View>
       )}
     </PressBounce>
   );

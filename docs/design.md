@@ -234,7 +234,7 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
-A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players, chooses opponents by Strength and sends all three with Divisions; the app doesn't show Player Elo and Divisions (#240) or Strength (#241) yet. _(spec #236)_
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players, chooses opponents by Strength and sends all three with Divisions; the app shows Player Elo and Divisions, but not Strength (#241) yet. _(spec #236)_
 
 ### Team Elo
 
@@ -287,6 +287,8 @@ Players and Teams share six Divisions. The names are placeholders. Limits and na
 - **Going up:** as soon as the Elo reaches the next band.
 - **Going down:** only when the Elo is more than 25 points below the current Division's lower limit. Platinum is kept down to 975.
 
+The badge is a shape with the Division's word, one item for a screen reader. The placeholder shape goes by level: one to three chevrons, then one to three on a solid hexagon. Colour only follows, and it is never lime.
+
 ## Product Experiences
 
 ### Player mobile app
@@ -301,7 +303,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Bars:** a glass top bar with the title and at most one action, over the stadium at night. The bar floats, so every page stops above it and the home indicator, except Home, which scrolls under both bars.
 
 - **Home** (Spec 16, #221): the active Team (the first one you captain, otherwise your first Team). Its top bar carries the Team's crest, Elo and Rank, and whether you're its Captain, next to the bell. Then, in order:
-  - **The standing, as a scoreboard:** Elo, big and counting up, with its last change; Rank as "3 of 7" ("Top of Algiers" for first place, "Ranked after its first verified match" while Unranked); form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
+  - **The standing, as a scoreboard:** Elo, big and counting up, with the Team's Division under it (none while Unranked) and its last change; Rank as "3 of 7" ("Top of Algiers" for first place, "Ranked after its first verified match" while Unranked); form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
   - **Needs your action** (Captains only): a deck of cards you swipe, from the viewer action queue (answer a challenge, book a Pitch or book again, submit or review the score, review a Booking outcome), soonest deadline first. The first card holds the screen's one lime button: the first action the app knows leads the deck. A kind it doesn't know is a plain card that opens Notifications. With nothing due, the deck holds "Find an opponent".
   - **Next match:** a matchday card with both crests, the kick-off with its day, the Pitch and Format, and the status, with Set lineup and Directions under it. With no match, an empty card; it holds an outline "Find an opponent" when the deck already has actions.
   - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Elo and the gap to your Elo. A tap opens the **Team card**.
@@ -309,7 +311,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Team** (Spec 16, #216): the same Team Home shows. Its top bar carries the Team's crest, name, number of Players and "You're the Captain", with one action, **Your Teams**: a native form sheet listing your Teams (a tap shows that Team), Invitations with its count, and New Team. Then, in order:
   - **The standing,** as Home's scoreboard. A tap opens the Leaderboard in the Team tab's stack.
   - **The Lineup:** "Lineup" with the formation code (1-2-1, 2-3-1, 4-4-2) and the Format chips (5v5, 7v7, 11v11). It opens on the next match's Format, otherwise the most recently saved Lineup's, otherwise 5v5. The pitch is drawn from above at night, taller than it is wide (0.62 for 5v5 and 7v7, 0.74 for 11v11), with a player card on every position and no two cards touching.
-  - **Player cards:** portrait. The big-number slot shows the position code until individual Elo ships. Each card holds the picture or initials, the surname as on a shirt, a **C** for the Captain and "N MP" (verified Appearances), over a band coloured by line: keeper amber, defence blue, midfield teal, attack red, bench grey, never lime. An empty position is a dashed outline with its code, plus a "+" for the Captain. Each card is one item for a screen reader.
+  - **Player cards:** portrait. The big-number slot shows the Player Elo, with the position code small under it. Each card holds the picture or initials, the surname as on a shirt, a **C** for the Captain, the Division badge and "N MP" (verified Appearances). During Placement the position code keeps the big slot, and "Placement 2 of 4" takes the badge's place. The card sits over a band coloured by line: keeper amber, defence blue, midfield teal, attack red, bench grey, never lime. An empty position is a dashed outline with its code, plus a "+" for the Captain. Each card is one item for a screen reader.
   - **Editing (Captain only):** a tap on a card opens the pick sheet with every Player's card, where each is now ("Now at LB. Choosing moves them here") and Clear position. The new card springs in with a haptic tick. **Save Lineup** floats above the tab bar as the screen's one lime button while the Lineup differs from the saved one; until it's complete it is grey and says what's missing ("4 of 5 positions chosen", "Choose a goalkeeper"), and a tap opens the position left to fill. A haptic confirms the save. A Player reads the Lineup: "The Captain's 1-2-1 Lineup", or "The Captain hasn't set a Lineup for this Format yet."
   - **Below the Lineup:** the bench as cards with its count, or "Every Player is in the Lineup"; the next match as a matchday card; the Captain's actions in a titled panel; and the roster as a list, with each Player's position in the Lineup or Bench.
   - **No Team:** "No Team yet", with Create a Team in lime and Invitations.
@@ -331,7 +333,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Match** (Spec 16, #218): Scoreboard.
   - **The hero:** the status chip; both crests, tagged You, Home or Away; between them the kick-off clock with its day and the time to go ("in 1d 2h"), LIVE with a pulsing dot while it's played, dashes while scores are due, or the agreed score with "Full time" once verified; and the state's line under them.
   - **Before kick-off:** "Lineup locks in" drains in the hero, from the Booking to the lineup deadline, amber in its last fifth. The Captain also reads "Your Lineup is what counts your Players' Appearances."
-  - **Verified:** a result card with WIN, DRAW or LOSS (the word carries it; the colour only follows). The viewer's Team's Elo counts up from `ratingBefore` to `ratingAfter`, then `ratingChange` appears with its sign ("+12 Elo", "−12 Elo").
+  - **Verified:** a result card with WIN, DRAW or LOSS (the word carries it; the colour only follows). The viewer's Team's Elo counts up from `ratingBefore` to `ratingAfter`, then `ratingChange` appears with its sign ("+12 Elo", "−12 Elo"). Under it, what the match did to the viewer's own Player Elo: "You +14", "Placement 3 of 4", or "Placement done, Elo 1040" for the match that ends Placement. There is no line when the viewer wasn't rated.
   - **Panels:** Lineups side by side (position codes and names, the formation code, and Change for the Captain while the Lineup can still be set); Booking (Pitch, Slot, Game Option, Price with payment, Directions and Cancel the Booking, which asks first); and the Timeline.
   - **Docked above the tab bar:** the state's one action. **Set lineup** or **Submit the score** in lime, or **Dispute** as an outline button (never lime). Before kick-off with nothing to do, **Directions**; a cancelled match offers **Open the challenge**.
   - **The score sheet:** a native form sheet with both crests and a big score under each, typed on the number pad or changed with − and +. Each change springs the number with a haptic tick. A read-back ("Atlas Hydra FC win 3–1", "… and … draw 2–2") sits above the lime **Submit the score**, which gives the success haptic when sent.
@@ -354,14 +356,14 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Opening one** marks it read and opens its page in the stack you're in. When its challenge, match or Booking answers 404, the card says "This is no longer available."; any other failure says "Couldn't open this. Try again."
   - No lime button on this screen.
 - **Profile** (Spec 16, #220): the Player card, the Profile tab's first screen.
-  - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, and the area with a pin; the bio; then Teams, Captain of and **Best Elo** (the highest Elo among your Teams with a verified match, with that Team's name) along the bottom, counting up.
+  - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, and the area with a pin; the bio; then Teams, Captain of and **Player Elo** with its Division badge along the bottom, counting up. During Placement the Elo is a dash over "Placement 2 of 4".
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; the area. The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No area yet:** the area callout (an icon, a title and a sentence that wraps) takes the lime **Add your area**, which opens the sheet on the area, and Edit profile becomes an outline button.
   - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first.
 - **Leaderboard** (Spec 16, #220): Podium and table, in the tab you're in.
-  - **Your standing:** your crest and Team, Rank "3 of 7" and Elo counting up, then the gaps ("26 Elo to No. 2, Kouba Stars", "21 Elo ahead of No. 4, …"), or "Top of Algiers", or "Ranked after its first verified match".
-  - **The podium:** the top three on plinths (2, 1, 3), with crests, names, Elo and the rank big on the plinth.
-  - **The table:** rank, crest, name, matches played and W-D-L, and Elo big.
+  - **Your standing:** your crest and Team, Rank "3 of 7" and Elo counting up with the Division under it, then the gaps ("26 Elo to No. 2, Kouba Stars", "21 Elo ahead of No. 4, …"), or "Top of Algiers", or "Ranked after its first verified match".
+  - **The podium:** the top three on plinths (2, 1, 3), with crests, names, Elo, Division and the rank big on the plinth.
+  - **The table:** rank, crest, name, matches played and W-D-L, and Elo big over the Division.
   - **Your row, never lime:** a band and left edge in your crest's colour, bolder type and a white **YOU** tag, the same on the podium. While it's off screen it is pinned above the tab bar; a Team below the rows loaded is pinned with its Rank from the Team's rating, and an Unranked Team with words instead of a rank.
 
 The mobile app shares the dashboard's **Stadium-at-Night** visual language and, from Spec 16, its own **Stadium** direction ([brief](design/player-app-stadium-2026-12.md)): glass bars, scoreboards, crests, and motion and haptics that Reduce Motion turns off. Sign in and Register are **Floodlit**: the mark, a big Barlow title and the form on a raised panel, with each field's problem under it and API problems in a red panel. Every screen has loading, error and empty states, readable text at large system font sizes, and touch targets that work pitch-side on small phones.

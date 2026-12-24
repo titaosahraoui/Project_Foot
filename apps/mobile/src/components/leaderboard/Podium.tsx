@@ -1,15 +1,16 @@
-import { Crest, Entrance, PressBounce } from "@/components/stadium";
+import { Crest, DivisionBadge, Entrance, PressBounce } from "@/components/stadium";
 import type { LeaderboardEntry } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
+import { divisionLabel } from "../../lib/division-mark";
 import { podium } from "../../lib/leaderboard-view";
 import { FONT } from "../../theme/font-names";
 import { youBand, YouTag } from "./YouTag";
 
 const PLINTH_HEIGHT: Record<number, number> = { 1: 86, 2: 62, 3: 46 };
 
-/** The top three on plinths, 2, 1, 3: crest, name and Elo over a plinth with the rank big. */
+/** The top three on plinths, 2, 1, 3: crest, name, Elo and Division over a plinth with the rank big. */
 export function Podium({
   rows,
   onOpen,
@@ -25,7 +26,13 @@ export function Podium({
         <Entrance key={r.team.id} index={i} style={{ flex: 1 }}>
           <PressBounce
             role="button"
-            accessibilityLabel={[r.isViewer ? "Your Team" : undefined, `No. ${r.rank}`, r.team.name, `${r.rating} Elo`]
+            accessibilityLabel={[
+              r.isViewer ? "Your Team" : undefined,
+              `No. ${r.rank}`,
+              r.team.name,
+              `${r.rating} Elo`,
+              r.division ? divisionLabel(r.division) : undefined,
+            ]
               .filter(Boolean)
               .join(", ")}
             onPress={() => onOpen(r.team.id)}
@@ -47,6 +54,7 @@ export function Podium({
             <Text style={{ fontFamily: FONT.heading, fontSize: 20, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
               {r.rating}
             </Text>
+            {r.division ? <DivisionBadge level={r.division} /> : null}
             <View
               style={[
                 {

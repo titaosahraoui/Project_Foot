@@ -2,8 +2,8 @@ import type { PlayerPosition, SkillLevel } from "@footconnect/shared";
 import { BIO_MAX } from "./profile-form";
 
 /**
- * The Player card on Profile: the position band, skill pips, the numbers along the bottom and the
- * bio's character count. Worked out in the app; the API sends no Player numbers.
+ * The Player card on Profile: the position band, skill pips, the Team counts along the bottom and
+ * the bio's character count. The Player Elo beside the counts is worded in `player-elo-words`.
  */
 
 const POSITION_WORD: Record<PlayerPosition, string> = {
@@ -48,28 +48,19 @@ export function skillPips(level: SkillLevel | null): { filled: number; word: str
 }
 
 interface CardTeam {
-  name: string;
-  competitive: { rating: number; matchesPlayed: number };
   members: readonly { userId: string; teamRole?: "CAPTAIN" | "MEMBER"; role?: "CAPTAIN" | "MEMBER" }[];
 }
 
-/**
- * The numbers along the card's bottom: your Teams, the ones you captain, and Best Elo, the highest
- * current Elo among your Teams with that Team's name. A Team with no verified match has no Elo to
- * show yet, so it's left out of Best Elo.
- */
+/** Your Teams and the ones you captain, along the card's bottom beside your Player Elo. */
 export function profileNumbers(
   teams: readonly CardTeam[],
   userId: string | undefined,
-): { teams: number; captainOf: number; bestElo: { elo: number; teamName: string } | null } {
-  const rated = teams.filter((t) => t.competitive.matchesPlayed > 0);
-  const best = rated.reduce<CardTeam | null>((top, t) => (!top || t.competitive.rating > top.competitive.rating ? t : top), null);
+): { teams: number; captainOf: number } {
   return {
     teams: teams.length,
     captainOf: userId
       ? teams.filter((t) => t.members.some((m) => m.userId === userId && (m.teamRole ?? m.role) === "CAPTAIN")).length
       : 0,
-    bestElo: best ? { elo: Math.round(best.competitive.rating), teamName: best.name } : null,
   };
 }
 

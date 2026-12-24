@@ -1,10 +1,11 @@
 import { Icon } from "@/components/ui/icon";
-import { Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
-import type { AuthUser, PlayerPosition } from "@footconnect/shared";
+import { DivisionBadge, Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
+import type { AuthUser, DivisionLevel, PlayerPosition, PlayerRatingSummary } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import { MapPin } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
+import { playerEloWords } from "../../lib/player-elo-words";
 import { positionBand, skillPips, type profileNumbers } from "../../lib/profile-card";
 import { FONT } from "../../theme/font-names";
 import { PlayerAvatar } from "../team";
@@ -19,7 +20,19 @@ const BAND: Record<PlayerPosition | "none", string> = {
   none: stadium.lineBench,
 };
 
-function CardNumber({ label, value, caption, spoken }: { label: string; value: number | null; caption?: string; spoken: string }) {
+function CardNumber({
+  label,
+  value,
+  division = null,
+  caption,
+  spoken,
+}: {
+  label: string;
+  value: number | null;
+  division?: DivisionLevel | null;
+  caption?: string;
+  spoken: string;
+}) {
   const counted = useCountUp(value);
   return (
     <View accessible accessibilityLabel={spoken} style={{ flex: 1, alignItems: "center", gap: 2, paddingHorizontal: 4 }}>
@@ -27,6 +40,7 @@ function CardNumber({ label, value, caption, spoken }: { label: string; value: n
       <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 32, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
         {value === null ? "—" : (counted ?? value)}
       </Text>
+      {division ? <DivisionBadge level={division} /> : null}
       {caption ? (
         <Text numberOfLines={2} style={{ textAlign: "center", fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary }}>
           {caption}
@@ -39,17 +53,24 @@ function CardNumber({ label, value, caption, spoken }: { label: string; value: n
 /**
  * You as a portrait card: a band with the position code big and its word, and the avatar; the name
  * big with the email; skill as four pips and a word, and the area with a pin; the bio; then Teams,
- * Captain of and Best Elo along the bottom, counting up.
+ * Captain of and your Player Elo with its Division along the bottom, counting up. During Placement
+ * the Elo is a dash over "Placement 2 of 4".
  */
 export function PlayerCard({
   profile,
   area,
   numbers,
+  rating,
+  ratingFailed,
 }: {
   profile: AuthUser;
   area: string | null;
   numbers: ReturnType<typeof profileNumbers> | null;
+  /** Your Player Elo, undefined until it loads. */
+  rating: PlayerRatingSummary | undefined;
+  ratingFailed: boolean;
 }) {
+  const elo = playerEloWords(rating);
   const band = positionBand(profile.position);
   const pips = skillPips(profile.skillLevel);
   const bio = profile.bio?.trim();
@@ -119,16 +140,12 @@ export function PlayerCard({
           spoken={numbers ? `Captain of ${numbers.captainOf}` : "Captain of, loading"}
         />
         <CardNumber
-          label="Best Elo"
-          value={numbers?.bestElo?.elo ?? null}
-          caption={numbers ? (numbers.bestElo?.teamName ?? "No verified match yet") : undefined}
-          spoken={
-            numbers?.bestElo
-              ? `Best Elo, ${numbers.bestElo.elo}, with ${numbers.bestElo.teamName}`
-              : numbers
-                ? "Best Elo, none yet, no verified match"
-                : "Best Elo loading"
-          }
+          label="Player Elo"
+          value={rating?.elo ?? null}
+          division={rating?.division ?? null}
+          // The badge carries the Division's word, so the caption is only for Placement.
+          caption={ratingFailed && !rating ? "Couldn't load" : rating?.division ? undefined : elo.caption}
+          spoken={rating ? `Your rating. ${elo.label}` : ratingFailed ? "Player Elo, couldn't load" : "Player Elo loading"}
         />
       </View>
     </View>

@@ -4,8 +4,9 @@
  * words on a player card. No React and no API calls.
  */
 
-import type { FormatCode } from "@footconnect/shared";
+import type { FormatCode, PlayerRatingSummary } from "@footconnect/shared";
 import { FORMAT_LABEL } from "./booking-flow";
+import { playerEloWords } from "./player-elo-words";
 
 /** The line a position plays in. It colours the band on its player card; the bench is grey. */
 export type Line = "keeper" | "defence" | "midfield" | "attack";
@@ -168,20 +169,36 @@ export function matchesPlayedLabel(appearances: number): string {
   return `${appearances} ${appearances === 1 ? "match" : "matches"} played`;
 }
 
-/** A player card's name for a screen reader, as one item: the position, the Player, the Captain, matches played. */
+interface LabelledPlayer {
+  displayName: string;
+  verifiedAppearances: number;
+  playerRating?: PlayerRatingSummary | undefined;
+}
+
+/** A Player as their card reads: the name, the Captain, the Elo and Division or Placement, matches played. */
+export function playerCardLabel(player: LabelledPlayer, isCaptain: boolean): string {
+  return [
+    player.displayName,
+    isCaptain ? "Captain" : undefined,
+    playerEloWords(player.playerRating).label,
+    matchesPlayedLabel(player.verifiedAppearances),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** A player card's name for a screen reader, as one item: the position, then its Player. */
 export function cardLabel({
   positionLabel,
   player,
   isCaptain,
 }: {
   positionLabel: string;
-  player: { displayName: string; verifiedAppearances: number } | undefined;
+  player: LabelledPlayer | undefined;
   isCaptain: boolean;
 }): string {
   if (!player) return `${positionLabel}, no Player chosen`;
-  return [positionLabel, player.displayName, isCaptain ? "Captain" : undefined, matchesPlayedLabel(player.verifiedAppearances)]
-    .filter(Boolean)
-    .join(", ");
+  return `${positionLabel}, ${playerCardLabel(player, isCaptain)}`;
 }
 
 /** Where a Player is now, under their card in the pick sheet for position `here`. */

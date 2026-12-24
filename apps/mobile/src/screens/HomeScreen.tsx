@@ -240,6 +240,7 @@ export function HomeScreen() {
             ) : (
               <StandingBoard
                 rating={rating}
+                division={activeTeam.competitive?.division ?? null}
                 change={lastChange(history)}
                 rank={rank}
                 form={recentForm(history)}

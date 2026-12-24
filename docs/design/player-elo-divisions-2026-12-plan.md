@@ -501,7 +501,7 @@ export function DivisionBadge(props: {
 }): JSX.Element; // a shape with the level's word
 ```
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 | Input                                            | Expected                                                                    |
 | ------------------------------------------------ | --------------------------------------------------------------------------- |
@@ -512,10 +512,10 @@ export function DivisionBadge(props: {
 | match 9, change 14 / −9 / 0                      | "You +14" / "You −9" / "You ±0"                                             |
 | `null` or `undefined`                            | `null`                                                                      |
 
-- [ ] **Step 2: Run them.** `pnpm --filter @footconnect/mobile exec vitest run src/lib/player-elo-words.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement.** Names come from `divisionName`. The badge is one item for a screen reader.
-- [ ] **Step 4: Run them again.** Expected: PASS.
-- [ ] **Step 5: Commit** `feat(mobile): Player Elo words and the Division badge [17.4]`.
+- [x] **Step 2: Run them.** `pnpm --filter @footconnect/mobile exec vitest run src/lib/player-elo-words.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement.** Names come from `divisionName`. The badge is one item for a screen reader.
+- [x] **Step 4: Run them again.** Expected: PASS.
+- [x] **Step 5: Commit** `feat(mobile): Player Elo words and the Division badge [17.4]`.
 
 ### Task 12: The screens
 
@@ -524,15 +524,15 @@ export function DivisionBadge(props: {
 - Modify: `components/team/{PlayerCardTile,LineupPitch,TeamPage}.tsx`, `screens/LineupPickScreen.tsx`, `components/profile/PlayerCard.tsx`, `lib/profile-card.ts`, `components/home/StandingBoard.tsx`, `components/leaderboard/{LeaderboardRow,Podium,YourStanding}.tsx`, `components/match/ResultCard.tsx`, `lib/match-scoreboard.ts`, `lib/query-keys.ts`, all under `apps/mobile/src/`, and `docs/design.md`
 - Test: `lib/profile-card.test.ts`, `lib/match-scoreboard.test.ts`
 
-- [ ] **Step 1: Write the failing tests:** `profileNumbers` returns `{ teams, captainOf }` without `bestElo`; `matchHero(...).result.player` is `matchChangeWords`' text, and null when the viewer wasn't rated.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement each screen**
+- [x] **Step 1: Write the failing tests:** `profileNumbers` returns `{ teams, captainOf }` without `bestElo`; `matchHero(...).result.player` is `matchChangeWords`' text, and null when the viewer wasn't rated.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement each screen**
   - **Player card:** a placed Player shows Elo in the big slot, with the position code smaller under it and a small badge. In Placement, the code stays big and the caption shows under the name.
   - **Profile:** Player Elo with its badge replaces Best Elo, read from `api.getPlayerRating`.
   - **Home and Leaderboard:** the badge beside Team Elo; none while Unranked.
   - **Match page:** the player line under the Team's change, shown once the count lands.
-- [ ] **Step 4: Run** `pnpm --filter @footconnect/mobile typecheck` and `pnpm --filter @footconnect/mobile test`. Expected: PASS.
-- [ ] **Step 5: Check on Expo web** at 390 × 844 on the local world: `captain.a`, `player.b6` (Placement 2 of 4), `captain.h` (nobody rated).
+- [x] **Step 4: Run** `pnpm --filter @footconnect/mobile typecheck` and `pnpm --filter @footconnect/mobile test`. Expected: PASS.
+- [x] **Step 5: Check on Expo web** at 390 × 844 on the local world: `captain.a`, `player.b6` (Placement 2 of 4), `captain.h` (nobody rated).
 - [ ] **Step 6: Commit** `feat(mobile): Player Elo, Placement and Divisions [17.4]`, run the slice's checks and open the PR with Spec 16's iPhone checklist, on the local world.
 
 ---

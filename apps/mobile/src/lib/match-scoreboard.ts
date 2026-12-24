@@ -1,6 +1,7 @@
 import type { MatchDetail, MatchResultViewerState } from "@footconnect/shared";
 import { deadlineCountdown } from "./countdown";
 import { eloChangeWords, scoreWords, type MatchPageView } from "./match-page";
+import { matchChangeWords } from "./player-elo-words";
 import { formatClock, formatDay } from "./time-words";
 
 type Side = "home" | "away";
@@ -90,6 +91,8 @@ export interface ResultCard {
   outcome: "WIN" | "DRAW" | "LOSS";
   /** The viewer's Team's Elo, counted up from before to after, then the change with its sign. */
   elo: { before: number; after: number; change: string } | null;
+  /** What the match did to the viewer's own Elo: "You +14". Null when they weren't rated. */
+  player: string | null;
 }
 
 export interface MatchHero {
@@ -163,7 +166,7 @@ function resultCard({
     before !== undefined && after !== undefined && change !== undefined
       ? { before, after, change: eloChangeWords(change) }
       : null;
-  return { outcome, elo };
+  return { outcome, elo, player: matchChangeWords(match.viewerPlayerRating) };
 }
 
 function heroCentre({

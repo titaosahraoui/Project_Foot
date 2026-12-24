@@ -1,3 +1,4 @@
+import type { PlayerRatingSummary } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import {
   bench,
@@ -161,6 +162,22 @@ describe("player card words", () => {
       cardLabel({ positionLabel: "Goalkeeper", player: { displayName: "Yacine Belkacem", verifiedAppearances: 1 }, isCaptain: true }),
     ).toBe("Goalkeeper, Yacine Belkacem, Captain, 1 match played");
     expect(cardLabel({ positionLabel: "Striker", player: undefined, isCaptain: false })).toBe("Striker, no Player chosen");
+  });
+
+  it("names a card with the Player's Elo and Division, or their Placement", () => {
+    const userId = "11111111-1111-4111-8111-111111111111";
+    const card = (playerRating: PlayerRatingSummary) =>
+      cardLabel({
+        positionLabel: "Left back",
+        player: { displayName: "Riad Mansouri", verifiedAppearances: 8, playerRating },
+        isCaptain: false,
+      });
+    expect(card({ userId, elo: 1040, division: 4, ratedMatches: 8 })).toBe(
+      "Left back, Riad Mansouri, Elo 1040, Platinum, 8 matches played",
+    );
+    expect(card({ userId, elo: null, division: null, ratedMatches: 2 })).toBe(
+      "Left back, Riad Mansouri, Placement, 2 of 4 matches, 8 matches played",
+    );
   });
 
   it("says where a Player is now in the pick sheet", () => {

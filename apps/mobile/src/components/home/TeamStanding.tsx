@@ -37,6 +37,7 @@ function TeamStanding({
   return (
     <StandingBoard
       rating={getRatingDisplay(team.competitive ?? undefined)}
+      division={team.competitive?.division ?? null}
       change={lastChange(items)}
       rank={rankWords({ rank: rating.data?.rank, rankedTeamsCount: rating.data?.rankedTeamsCount })}
       form={recentForm(items)}

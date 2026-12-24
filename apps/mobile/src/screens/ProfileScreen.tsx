@@ -37,6 +37,11 @@ export function ProfileScreen({ navigation, route }: Props) {
     enabled: Boolean(user),
   });
   const teams = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
+  const rating = useQuery({
+    queryKey: queryKeys.playerRating(user?.id ?? ""),
+    queryFn: () => api.getPlayerRating(user!.id),
+    enabled: Boolean(user),
+  });
 
   React.useEffect(() => {
     if (savedAt && Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions("Profile saved", { queue: true });
@@ -45,7 +50,7 @@ export function ProfileScreen({ navigation, route }: Props) {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([me.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.myTeams })]);
+      await Promise.all([me.refetch(), rating.refetch(), queryClient.invalidateQueries({ queryKey: queryKeys.myTeams })]);
     } finally {
       setRefreshing(false);
     }
@@ -64,7 +69,13 @@ export function ProfileScreen({ navigation, route }: Props) {
     return (
       <>
         <Entrance>
-          <PlayerCard profile={profile} area={area} numbers={teams.data ? profileNumbers(teams.data, user?.id) : null} />
+          <PlayerCard
+            profile={profile}
+            area={area}
+            numbers={teams.data ? profileNumbers(teams.data, user?.id) : null}
+            rating={rating.data}
+            ratingFailed={rating.isError}
+          />
         </Entrance>
 
         {/* The live region stays mounted; while empty it gives back the gap above it. */}
