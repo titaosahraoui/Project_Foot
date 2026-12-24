@@ -8,13 +8,15 @@ import { Text, View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
 import { challengeStatus, type BookStep, type ChallengeSide } from "../../lib/challenge-words";
 import { deadlineCountdown } from "../../lib/countdown";
+import { levelLabel } from "../../lib/strength-words";
 import { formatWhenRange } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
+import { LevelNumber } from "./LevelNumber";
 
 /**
  * One challenge in a list: the other Team's crest with FROM or TO, the time and Format, and the
  * status as a word plus an icon. While it waits for an answer, the time left to answer stands
- * where the Elo would. One item; a tap opens the Challenge page.
+ * where its Strength would. One item; a tap opens the Challenge page.
  */
 function ChallengeRow({
   challenge,
@@ -40,12 +42,11 @@ function ChallengeRow({
   const left = waiting
     ? deadlineCountdown({ fromIso: challenge.createdAt, deadlineIso: challenge.responseDeadline, now })
     : null;
-  const elo = Math.round(other.elo);
   const label = [
     `${direction} ${other.name}`,
     `${when}, ${format}`,
     status.label,
-    left?.left ? `${left.left} left to answer` : `${elo} Elo`,
+    left?.left ? `${left.left} left to answer` : levelLabel(other, null),
   ].join(", ");
 
   return (
@@ -92,12 +93,7 @@ function ChallengeRow({
             <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 11, color: colors.textMuted }}>to answer</Text>
           </>
         ) : (
-          <>
-            <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 22, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-              {elo}
-            </Text>
-            <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 11, color: colors.textMuted }}>Elo</Text>
-          </>
+          <LevelNumber team={other} size={22} />
         )}
       </View>
       <Icon as={ChevronRight} aria-hidden color={colors.textMuted} size={16} />

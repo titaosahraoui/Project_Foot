@@ -25,6 +25,7 @@ import { orderChallenges } from "../lib/challenge-board";
 import { bookStepFor, type ChallengeSide } from "../lib/challenge-words";
 import { nextScheduledMatches } from "../lib/next-match";
 import { queryKeys } from "../lib/query-keys";
+import { yourLevel } from "../lib/strength-words";
 import { useNow } from "../lib/use-now";
 import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
 import { orderWindows } from "../lib/window-list";
@@ -89,6 +90,7 @@ export function PlayScreen({ navigation }: Props) {
     queryFn: () => api.getRecommendations(window!.id, { page: 1, pageSize: 10 }),
     enabled: isCaptain && Boolean(window),
   });
+  const myLevel = yourLevel(opponentsQuery.data?.yourStrength, team);
   const queueQuery = useQuery({ queryKey: queryKeys.actionQueue, queryFn: () => api.getViewerActionQueue() });
   // The challenges of the Team in the top bar.
   const lists = useChallengeLists({ teamId: team?.id, pageSize: CHALLENGE_PAGE });
@@ -125,7 +127,7 @@ export function PlayScreen({ navigation }: Props) {
     navigation.navigate("RecommendedOpponents", { availabilityId: w.id, teamId: w.teamId, availability: w });
   const newWindow = () => navigation.navigate("LookingForMatchEditor", { teamId: team?.id });
   const openOpponent = (o: OpponentRecommendation) => {
-    if (window) navigation.navigate("TeamCard", { recommendation: o, window });
+    if (window) navigation.navigate("TeamCard", { recommendation: o, window, yourLevel: myLevel });
   };
 
   if (teamsQuery.isPending) {
@@ -224,7 +226,7 @@ export function PlayScreen({ navigation }: Props) {
               <PanelText>No opponents for this window yet. New ones appear as Teams publish windows.</PanelText>
             </RowsPanel>
           ) : (
-            <OpponentStrip opponents={opponentsQuery.data.items} onOpen={openOpponent} />
+            <OpponentStrip opponents={opponentsQuery.data.items} yourLevel={myLevel} onOpen={openOpponent} />
           )}
         </Entrance>
       ) : null}

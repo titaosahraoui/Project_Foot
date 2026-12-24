@@ -19,6 +19,7 @@ import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
 import { getRatingDisplay } from "../lib/rating-display";
 import { lastChange, rankWords, recentForm } from "../lib/standing";
+import { yourLevel } from "../lib/strength-words";
 import { floatingBarInset } from "../lib/tab-bar";
 import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
 import { FONT } from "../theme/font-names";
@@ -78,7 +79,7 @@ export function HomeScreen() {
     queryFn: () => api.getMyAvailability(),
     enabled: isCaptain,
   });
-  // The active Team's next open window: its opponents are measured against the active Team's Elo.
+  // The active Team's next open window: its opponents are measured against the active Team's Strength.
   const openWindow = (windowsQuery.data ?? [])
     .filter((w) => w.teamId === activeTeam?.id && w.status === "OPEN" && Date.parse(w.endAt) > now.getTime())
     .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))[0];
@@ -88,6 +89,7 @@ export function HomeScreen() {
     // Play loads the windows for a Player too, into the same cache entry.
     enabled: isCaptain && Boolean(openWindow),
   });
+  const myLevel = yourLevel(opponentsQuery.data?.yourStrength, activeTeam);
   const invitationsQuery = useQuery({
     queryKey: queryKeys.invitations,
     queryFn: () => api.getInvitations(),
@@ -180,7 +182,7 @@ export function HomeScreen() {
     nav.navigate("RecommendedOpponents", { availabilityId: openWindow.id, teamId: openWindow.teamId, availability: openWindow });
   };
   const openOpponent = (opponent: OpponentRecommendation) => {
-    if (openWindow) nav.navigate("TeamCard", { recommendation: opponent, window: openWindow });
+    if (openWindow) nav.navigate("TeamCard", { recommendation: opponent, window: openWindow, yourLevel: myLevel });
   };
 
   // "Find an opponent" appears once: the deck's lime card when nothing is due, otherwise an
@@ -303,7 +305,7 @@ export function HomeScreen() {
                 <WindowOpponents
                   window={openWindow}
                   opponents={opponentsQuery.data?.items}
-                  myElo={activeTeam.competitive?.rating ?? null}
+                  yourLevel={myLevel}
                   now={now}
                   status={
                     opponentsQuery.isPending ? (

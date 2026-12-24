@@ -93,15 +93,15 @@ describe("challengeDock", () => {
 
 describe("versus", () => {
   const challenge = {
-    challengerTeam: { id: "a", name: "Atlas Hydra FC", elo: 1011.4 },
-    opponentTeam: { id: "e", name: "El Biar Sporting", elo: 1051 },
+    challengerTeam: { id: "a", name: "Atlas Hydra FC", elo: 1000, strength: 1140 },
+    opponentTeam: { id: "e", name: "El Biar Sporting", elo: 990, strength: 1180 },
   };
 
   it("tags your Team You and the other by its part, on a challenge you sent", () => {
     expect(versus(challenge, "sent")).toEqual({
       challengerTag: "You",
       opponentTag: "Opponent",
-      gap: "El Biar Sporting is 40 Elo above you",
+      gap: "El Biar Sporting is 40 stronger than you",
     });
   });
 
@@ -109,12 +109,22 @@ describe("versus", () => {
     expect(versus(challenge, "received")).toEqual({
       challengerTag: "Challenger",
       opponentTag: "You",
-      gap: "Atlas Hydra FC is 40 Elo below you",
+      gap: "Atlas Hydra FC is 40 weaker than you",
     });
   });
 
   it("says when the Teams are level", () => {
-    const level = { ...challenge, opponentTeam: { ...challenge.opponentTeam, elo: 1011 } };
-    expect(versus(level, "sent").gap).toBe("Level on Elo");
+    const level = { ...challenge, opponentTeam: { ...challenge.opponentTeam, strength: 1140 } };
+    expect(versus(level, "sent").gap).toBe("Level on Strength");
+  });
+
+  it("gives the Elo gap against an API that sends no Strength", () => {
+    const older = {
+      challengerTeam: { name: "Atlas Hydra FC", elo: 1011.4 },
+      opponentTeam: { name: "El Biar Sporting", elo: 1051 },
+    };
+    expect(versus(older, "sent").gap).toBe("El Biar Sporting is 40 Elo above you");
+    expect(versus(older, "received").gap).toBe("Atlas Hydra FC is 40 Elo below you");
+    expect(versus({ ...older, opponentTeam: older.challengerTeam }, "sent").gap).toBe("Level on Elo");
   });
 });

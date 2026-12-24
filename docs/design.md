@@ -234,7 +234,7 @@ A result verifies only after both Team outcomes resolve as `COMPLETED`. Any othe
 
 ## Elo
 
-A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players, chooses opponents by Strength and sends all three with Divisions; the app shows Player Elo and Divisions, but not Strength (#241) yet. _(spec #236)_
+A Team has two numbers: **Team Elo**, earned from its results, and **Strength**, which says who is in it ([ADR 0007](adr/0007-a-team-has-two-visible-numbers.md)). Each Player has a **Player Elo**. The API rates Players and chooses opponents by Strength, and the app shows all three. _(spec #236)_
 
 ### Team Elo
 
@@ -268,7 +268,8 @@ A Team's starting Elo is set when its first result is verified: the rounded aver
 - A missing place counts as 1000, like a new Player.
 - It uses the whole roster, so leaving a strong Player out of the saved Lineup doesn't lower it.
 - It decides opponent eligibility and the level part of the fit score. Recommendations and challenges carry both Teams' Strength for their Format.
-- The range a Captain accepts is stored as `eloTolerance`, a name from when Team Elo picked opponents.
+- The range a Captain accepts is stored as `eloTolerance`, a name from when Team Elo picked opponents. The app calls it the Strength range, from "Within 50" to "Within 500".
+- The app shows Strength wherever a Captain chooses an opponent, with the gap in words ("40 above you"). Against an API that doesn't send Strength, it shows Team Elo and says so.
 
 ### Divisions _(spec #236)_
 
@@ -306,8 +307,8 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **The standing, as a scoreboard:** Elo, big and counting up, with the Team's Division under it (none while Unranked) and its last change; Rank as "3 of 7" ("Top of Algiers" for first place, "Ranked after its first verified match" while Unranked); form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
   - **Needs your action** (Captains only): a deck of cards you swipe, from the viewer action queue (answer a challenge, book a Pitch or book again, submit or review the score, review a Booking outcome), soonest deadline first. The first card holds the screen's one lime button: the first action the app knows leads the deck. A kind it doesn't know is a plain card that opens Notifications. With nothing due, the deck holds "Find an opponent".
   - **Next match:** a matchday card with both crests, the kick-off with its day, the Pitch and Format, and the status, with Set lineup and Directions under it. With no match, an empty card; it holds an outline "Find an opponent" when the deck already has actions.
-  - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Elo and the gap to your Elo. A tap opens the **Team card**.
-- **Team card:** a native form sheet that opens from every opponent, on Home and on Play. It shows the other Team's crest, Elo, Rank, W-D-L and reliability, then why it fits your window, then the challenge's time and Format. "Add a message" opens a field. The lime **Send challenge** sends from the sheet, gives the success haptic, and opens the challenge's page in the tab you're in; **Team page** opens the full page.
+  - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Strength and the gap to yours ("69 above you"). A tap opens the **Team card**.
+- **Team card:** a native form sheet that opens from every opponent, on Home and on Play. It shows the other Team's crest, then its Strength as the main number with the gap to yours, over Elo ("Unranked" before its first Verified Result), Rank, W-D-L and reliability. Then why it fits your window ("Close in level (Strength within 70), 3 km away, same Format and time"), and the challenge's time and Format. "Add a message" opens a field. The lime **Send challenge** sends from the sheet, gives the success haptic, and opens the challenge's page in the tab you're in; **Team page** opens the full page.
 - **Team** (Spec 16, #216): the same Team Home shows. Its top bar carries the Team's crest, name, number of Players and "You're the Captain", with one action, **Your Teams**: a native form sheet listing your Teams (a tap shows that Team), Invitations with its count, and New Team. Then, in order:
   - **The standing,** as Home's scoreboard. A tap opens the Leaderboard in the Team tab's stack.
   - **The Lineup:** "Lineup" with the formation code (1-2-1, 2-3-1, 4-4-2) and the Format chips (5v5, 7v7, 11v11). It opens on the next match's Format, otherwise the most recently saved Lineup's, otherwise 5v5. The pitch is drawn from above at night, taller than it is wide (0.62 for 5v5 and 7v7, 0.74 for 11v11), with a player card on every position and no two cards touching.
@@ -318,13 +319,14 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Team page:** any Team opened from elsewhere (the Leaderboard, a Team card, a new Team) shows the same page, read-only unless you captain it. Create Team and Invitations are restyled in the Stadium direction: the name on a raised panel, and each invitation as a card with the Team's crest, Join and Decline.
 - **Play** (Spec 16, #217): the Matchday hub, for the same Team Home shows. Its top bar carries the Team's crest, "Play", and the Team's name with "Captain". Then, in order:
   - **Your open window, as a scoreboard:** the kick-off big, then the day, the end time and the Format. A Captain also sees the number of opponents counting up and the screen's one lime button, **Find an opponent**, which opens the window's opponents, or the window editor when no window is open. A Player sees the window without the count or the button.
-  - **Opponents** (Captains only): a strip of crest tiles, each with the Team's name, Elo, distance and the fit score as a number with a bar. "See all" opens Opponents; a tile opens the Team card.
-  - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Elo. "All" opens Challenges, in the same order.
+  - **Opponents** (Captains only): a strip of crest tiles, each with the Team's name, Strength with the gap to yours, distance and the fit score as a number with a bar. "See all" opens Opponents; a tile opens the Team card.
+  - **The Opponents page:** the window as a scoreboard, then each opponent with its Strength, the gap to yours, the fit score and why it fits. With none, it says "No Team within 150 Strength yet." and offers **Change the window** in lime, which opens the window editor.
+  - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Strength. "All" opens Challenges, in the same order.
   - **Matches:** the next three, each with the kick-off big, both crests, the Pitch and the status. "All" opens Matches.
   - **Availability:** open windows with their opponent counts, New window and Past windows. Only a Captain opens a window's opponents; a Player's window board and rows don't open.
-  - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch.
+  - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch. The editor's **Strength range** says how far an opponent's Strength can be from yours.
 - **Challenge** (Spec 16, #217): Versus.
-  - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Elo; the kick-off and its day between them; and the Elo gap in words ("El Biar Sporting is 40 Elo above you", "Level on Elo").
+  - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Strength for the challenge's Format; the kick-off and its day between them; and the gap in words ("El Biar Sporting is 40 stronger than you", "Level on Strength").
   - **The deadline:** while it waits for an answer, a bar drains from when the challenge was sent to `responseDeadline`, amber in its last fifth. Words always say the time left ("You have 5 h 10 min left to answer").
   - **Facts:** Kick-off, Format, Area (with Open in Maps) and the challenger's message, each with an icon.
   - **Once accepted:** the Booking's status chip and line; while a Pitch is still to be booked, a bar counting down from the acceptance to `bookingDeadline`; the Pitch Owner's answer window; and Cancel the Booking, which asks first.

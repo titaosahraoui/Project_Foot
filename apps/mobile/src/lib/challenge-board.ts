@@ -1,3 +1,5 @@
+import { level } from "./strength-words";
+
 /**
  * The rules behind Play's Challenges panel and the Challenge page (Versus): the order of a list,
  * the docked action for each state, the Versus tags and gap, and the "Challenge accepted" moment.
@@ -71,11 +73,24 @@ export function challengeDock({
 interface VersusTeam {
   name: string;
   elo: number;
+  strength?: number;
+}
+
+/** The other Team against yours: "El Biar Sporting is 40 stronger than you", or "Level on Strength". */
+function versusGap(mine: VersusTeam, theirs: VersusTeam): string {
+  const { value, unit } = level(theirs);
+  const diff = value - level(mine).value;
+  if (diff === 0) return `Level on ${unit}`;
+  const words =
+    unit === "Strength"
+      ? `${Math.abs(diff)} ${diff > 0 ? "stronger" : "weaker"} than you`
+      : `${Math.abs(diff)} Elo ${diff > 0 ? "above" : "below"} you`;
+  return `${theirs.name} is ${words}`;
 }
 
 /**
- * The Versus hero's words: each crest's tag (You, Challenger or Opponent) and the Elo gap from
- * your side: "El Biar Sporting is 40 Elo above you", or "Level on Elo".
+ * The Versus hero's words: each crest's tag (You, Challenger or Opponent) and the gap from your
+ * side. Both Teams' Strength is for the challenge's Format.
  */
 export function versus(
   c: { challengerTeam: VersusTeam; opponentTeam: VersusTeam },
@@ -83,11 +98,9 @@ export function versus(
 ): { challengerTag: string; opponentTag: string; gap: string } {
   const mine = side === "sent" ? c.challengerTeam : c.opponentTeam;
   const theirs = side === "sent" ? c.opponentTeam : c.challengerTeam;
-  const diff = Math.round(theirs.elo - mine.elo);
-  const gap = diff === 0 ? "Level on Elo" : `${theirs.name} is ${Math.abs(diff)} Elo ${diff > 0 ? "above" : "below"} you`;
   return {
     challengerTag: side === "sent" ? "You" : "Challenger",
     opponentTag: side === "received" ? "You" : "Opponent",
-    gap,
+    gap: versusGap(mine, theirs),
   };
 }

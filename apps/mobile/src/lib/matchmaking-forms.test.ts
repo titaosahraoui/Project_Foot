@@ -37,7 +37,7 @@ describe("checkWindow", () => {
     });
   });
 
-  it("keeps the radius, the Elo tolerance and the message in range", () => {
+  it("keeps the radius, the Strength range and the message in range", () => {
     expect(checkWindow({ ...values, radiusKm: 60, eloTolerance: 20, message: "x".repeat(281) }, ctx)).toEqual({
       ok: false,
       problems: [

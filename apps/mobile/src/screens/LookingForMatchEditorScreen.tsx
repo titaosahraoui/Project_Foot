@@ -2,7 +2,12 @@ import { ApiProblem } from "@/components/auth";
 import { ScreenState } from "@/components/screen";
 import { Button, Panel } from "@/components/stadium";
 import { Textarea } from "@/components/ui/textarea";
-import { AVAILABILITY_MESSAGE_MAX_LENGTH, type MatchFormat, type TeamAvailability } from "@footconnect/shared";
+import {
+  AVAILABILITY_MAX_ELO_TOLERANCE,
+  AVAILABILITY_MESSAGE_MAX_LENGTH,
+  type MatchFormat,
+  type TeamAvailability,
+} from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
@@ -23,17 +28,18 @@ import {
   type WindowValues,
 } from "../lib/matchmaking-forms";
 import { queryKeys } from "../lib/query-keys";
+import { strengthRangeLabel } from "../lib/strength-words";
 import { teamsCaptainedBy } from "../lib/team-summary";
 import { cn } from "../lib/utils";
 import type { SharedPagesParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<SharedPagesParamList, "LookingForMatchEditor">;
 
-// The same choices as the editor this screen replaces.
 const FORMATS: MatchFormat[] = ["FIVE_A_SIDE", "SEVEN_A_SIDE", "ELEVEN_A_SIDE"];
 const DURATIONS = [60, 90, 120, 180, 240];
 const RADII = [5, 10, 15, 25, 50];
-const ELO_TOLERANCES = [50, 100, 150, 200, 300];
+// Up to the widest range the API accepts: a strong Team needs it to find anyone.
+const STRENGTH_RANGES = [50, 100, 150, 200, 300, AVAILABILITY_MAX_ELO_TOLERANCE];
 // The Team's position, else the Player's, else central Algiers.
 const ALGIERS_CENTRE = { lat: 36.7538, lng: 3.0588 };
 
@@ -41,7 +47,7 @@ const formatChoices: Choice[] = FORMATS.map((f) => ({ value: f, label: FORMAT_LA
 // Minutes alone, so five choices fit one row at 390 pt; the field says the unit.
 const durationChoices: Choice[] = DURATIONS.map((m) => ({ value: String(m), label: String(m) }));
 const radiusChoices: Choice[] = RADII.map((km) => ({ value: String(km), label: `${km} km` }));
-const eloChoices: Choice[] = ELO_TOLERANCES.map((n) => ({ value: String(n), label: `Within ${n} Elo` }));
+const strengthChoices: Choice[] = STRENGTH_RANGES.map((n) => ({ value: String(n), label: strengthRangeLabel(n) }));
 
 /** Adds the current value to a list of choices when the list doesn't offer it, so an edit keeps it. */
 function withValue(choices: Choice[], value: string, label = value): Choice[] {
@@ -75,7 +81,7 @@ function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now:
 
 /**
  * New window, and Edit window when given one to edit: When (Team, day, time, duration), the
- * match (Format, radius, Elo tolerance) and the message, each group on a raised panel, then the
+ * match (Format, radius, Strength range) and the message, each group on a raised panel, then the
  * screen's one lime button.
  */
 export function LookingForMatchEditorScreen({ route, navigation }: Props) {
@@ -173,7 +179,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   const times = withValue(timeChoices(), values.time);
   const durations = withValue(durationChoices, String(values.durationMinutes));
   const radii = withValue(radiusChoices, String(values.radiusKm), `${values.radiusKm} km`);
-  const elos = withValue(eloChoices, String(values.eloTolerance), `Within ${values.eloTolerance} Elo`);
+  const strengths = withValue(strengthChoices, String(values.eloTolerance), strengthRangeLabel(values.eloTolerance));
   const timeError = problemFor(problems, "time");
   const messageError = problemFor(problems, "message");
 
@@ -249,11 +255,16 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
               onChange={(km) => set("radiusKm", Number(km))}
             />
           </FormField>
-          <FormField label="Elo tolerance" nativeID="window-elo" error={problemFor(problems, "eloTolerance")}>
+          <FormField
+            label="Strength range"
+            nativeID="window-strength"
+            description="How far an opponent's Strength can be from yours."
+            error={problemFor(problems, "eloTolerance")}
+          >
             <ChoiceSelect
-              nativeID="window-elo"
-              label="Elo tolerance"
-              choices={elos}
+              nativeID="window-strength"
+              label="Strength range"
+              choices={strengths}
               value={String(values.eloTolerance)}
               onChange={(n) => set("eloTolerance", Number(n))}
             />

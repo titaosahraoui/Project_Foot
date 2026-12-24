@@ -12,6 +12,7 @@ import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { FORMAT_LABEL } from "../lib/booking-flow";
 import { queryKeys } from "../lib/query-keys";
+import { noOpponentsWords, yourLevel } from "../lib/strength-words";
 import { teamsCaptainedBy } from "../lib/team-summary";
 import { formatClock, formatDay } from "../lib/time-words";
 import { FONT } from "../theme/font-names";
@@ -22,8 +23,9 @@ type Props = NativeStackScreenProps<SharedPagesParamList, "RecommendedOpponents"
 const PAGE_SIZE = 10;
 
 /**
- * A window's opponents, each with its crest, Elo, fit score and why it fits, under the window as a
- * scoreboard with Edit window and Close window. A tap opens the Team card.
+ * A window's opponents, each with its crest, Strength and the gap to yours, fit score and why it
+ * fits, under the window as a scoreboard with Edit window and Close window. With no opponent, it
+ * names the Strength range and offers to change the window. A tap opens the Team card.
  */
 export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const { availabilityId, availability: passed } = route.params;
@@ -38,7 +40,8 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
   const window = windowsQuery.data?.find((w) => w.id === availabilityId) ?? passed;
   const isOpen = window?.status === "OPEN" && Date.parse(window.endAt) > now.getTime();
-  const isCaptain = teamsCaptainedBy(teamsQuery.data ?? [], user?.id).some((t) => t.id === window?.teamId);
+  const team = teamsCaptainedBy(teamsQuery.data ?? [], user?.id).find((t) => t.id === window?.teamId);
+  const isCaptain = Boolean(team);
 
   const opponentsQuery = useQuery({
     queryKey: queryKeys.recommendations(availabilityId, { page, pageSize: PAGE_SIZE }),
@@ -72,6 +75,13 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
   const windowMinutes = Math.round((Date.parse(window.endAt) - Date.parse(window.startAt)) / 60_000);
   const total = opponentsQuery.data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const myLevel = yourLevel(opponentsQuery.data?.yourStrength, team);
+  const editWindow = () =>
+    navigation.navigate("LookingForMatchEditor", {
+      teamId: window.teamId,
+      editAvailabilityId: window.id,
+      existingAvailability: window,
+    });
 
   const list = (() => {
     if (!isOpen) {
@@ -100,7 +110,8 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
         <ScreenState
           state="empty"
           title="No opponents yet"
-          message="No opponents for this window yet. New ones appear as Teams publish windows."
+          message={noOpponentsWords(window.eloTolerance)}
+          action={{ label: "Change the window", onPress: editWindow }}
         />
       );
     }
@@ -111,9 +122,10 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
             <OpponentRow
               key={opponent.availabilityId}
               opponent={opponent}
+              yourLevel={myLevel}
               windowMinutes={windowMinutes}
               first={i === 0}
-              onPress={() => navigation.navigate("TeamCard", { recommendation: opponent, window })}
+              onPress={() => navigation.navigate("TeamCard", { recommendation: opponent, window, yourLevel: myLevel })}
             />
           ))}
         </Panel>
@@ -158,13 +170,7 @@ export function RecommendedOpponentsScreen({ route, navigation }: Props) {
               label="Edit window"
               icon={PencilLine}
               style={{ flex: 1 }}
-              onPress={() =>
-                navigation.navigate("LookingForMatchEditor", {
-                  teamId: window.teamId,
-                  editAvailabilityId: window.id,
-                  existingAvailability: window,
-                })
-              }
+              onPress={editWindow}
             />
             <Button variant="outline" label="Close window" icon={X} busy={close.isPending} style={{ flex: 1 }} onPress={() => setConfirmClose(true)} />
           </View>
