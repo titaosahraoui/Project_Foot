@@ -42,6 +42,7 @@ describe("divisionProgress", () => {
 
   it("measures Iron, which has no lower limit, over its last 100 Elo", () => {
     expect(divisionProgress(1, 764)).toEqual({ words: "36 Elo to Bronze", ratio: 0.64 });
+    expect(divisionProgress(1, 799)).toEqual({ words: "1 Elo to Bronze", ratio: 0.99 });
     expect(divisionProgress(1, 640)).toEqual({ words: "160 Elo to Bronze", ratio: 0 });
   });
 
@@ -158,6 +159,10 @@ describe("playerStanding", () => {
   it("is the Elo and Division, or Placement", () => {
     expect(playerStanding({ userId, elo: 1043, division: 4, ratedMatches: 9 })).toEqual({ who: "player", elo: 1043, level: 4 });
     expect(playerStanding({ userId, elo: null, division: null, ratedMatches: 2 })).toEqual(placement(2));
+  });
+
+  it("takes the Division from the Elo when the API leaves it out", () => {
+    expect(playerStanding({ userId, elo: 1043, division: null, ratedMatches: 9 })).toEqual(player(4, 1043));
   });
 });
 

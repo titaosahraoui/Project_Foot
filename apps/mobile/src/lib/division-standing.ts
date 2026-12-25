@@ -33,6 +33,7 @@ function divisionAbove(level: DivisionLevel): { name: string; from: number } | n
   return above && above.from !== null ? { name: above.name, from: above.from } : null;
 }
 
+/** A Player past Placement always has a Division; the Elo gives one if the API ever leaves it out. */
 export function playerStanding(rating: PlayerRatingSummary): DivisionStanding {
   if (rating.elo === null) return { who: "player", level: null, elo: null, ratedMatches: rating.ratedMatches };
   return { who: "player", level: rating.division ?? divisionFor(rating.elo), elo: rating.elo };

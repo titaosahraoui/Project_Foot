@@ -25,7 +25,8 @@ export function YourStanding({
   lines: readonly string[];
   onOpenLadder: () => void;
 }) {
-  const words = rankWords({ rank, rankedTeamsCount });
+  // A ranked Team whose Rank hasn't loaded has no Rank to show, and is never called Unranked.
+  const words = rank === null || rank === undefined ? null : rankWords({ rank, rankedTeamsCount });
   return (
     <View style={[raisedSurface, { padding: 16, gap: 14 }]}>
       <View accessible accessibilityLabel={`Your standing, ${team.name}`} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
@@ -38,18 +39,20 @@ export function YourStanding({
         </View>
       </View>
       <StandingBlock standing={standing} size={84} onPress={onOpenLadder} />
-      {standing.level === null ? null : (
+      {standing.level === null || (!words && lines.length === 0) ? null : (
         <View
           accessible
-          accessibilityLabel={[words.label, ...lines].join(". ")}
+          accessibilityLabel={[words?.label, ...lines].filter(Boolean).join(". ")}
           style={{ gap: 4, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: 10 }}
         >
-          <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-            <Eyebrow>Rank</Eyebrow>
-            <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 28, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-              {words.value}
-            </Text>
-          </View>
+          {words ? (
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+              <Eyebrow>Rank</Eyebrow>
+              <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 28, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
+                {words.value}
+              </Text>
+            </View>
+          ) : null}
           {lines.map((line) => (
             <Text key={line} style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
               {line}

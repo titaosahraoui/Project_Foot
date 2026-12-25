@@ -258,7 +258,7 @@ A Team's starting Elo is set when its first result is verified: the rounded aver
 - A Player named in both Lineups of a match isn't rated and is left out of both averages.
 - Results count in the order they're verified, not the order the matches were played, as for Team Elo.
 
-**Placement** is a Player's first four rated matches. Until the fourth, the app shows "Placement 2 of 4" in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
+**Placement** is a Player's first four rated matches. Until the fourth, the app shows Placement ("Placement 2/4" on Profile, "Placement 2 of 4" on a player card) in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
 
 **The Lineup at kick-off:** if a Captain hasn't submitted a Lineup by kick-off, the match keeps the Team's saved Lineup for that Format, if it was last changed before kick-off. Players who have left the Team are dropped and their positions stay empty. With no saved Lineup, nothing is kept and nobody on that Team is rated.
 
