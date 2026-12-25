@@ -24,8 +24,8 @@ export const DIVISIONS: readonly {
   { level: 1, name: "Iron", from: null },
   { level: 2, name: "Bronze", from: 800 },
   { level: 3, name: "Silver", from: 900 },
-  { level: 4, name: "Platinum", from: 1000 },
-  { level: 5, name: "Emerald", from: 1100 },
+  { level: 4, name: "Gold", from: 1000 },
+  { level: 5, name: "Platinum", from: 1100 },
   { level: 6, name: "Diamond", from: 1200 },
 ];
 

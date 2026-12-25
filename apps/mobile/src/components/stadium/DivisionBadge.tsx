@@ -4,6 +4,8 @@ import { Text, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { divisionLabel, divisionMark } from "../../lib/division-mark";
 import { FONT } from "../../theme/font-names";
+import { BadgeArt } from "../prototype-badges/BadgeArt";
+import { useBadgeVariant } from "../prototype-badges/variant";
 
 /** The word's size in points. */
 const WORD = { sm: 12, md: 14 } as const;
@@ -45,13 +47,14 @@ function Mark({ level, size }: { level: DivisionLevel; size: number }) {
 export function DivisionBadge({ level, size = "sm" }: { level: DivisionLevel; size?: "sm" | "md" | number }) {
   const onCard = typeof size === "number";
   const fontSize = onCard ? size : WORD[size];
+  const { variant } = useBadgeVariant(); // PROTOTYPE: follows the switcher
   return (
     <View
       accessible
       accessibilityLabel={divisionLabel(level)}
       style={{ flexDirection: "row", alignItems: "center", gap: fontSize * 0.35 }}
     >
-      <Mark level={level} size={fontSize * 1.2} />
+      {variant === "0" ? <Mark level={level} size={fontSize * 1.2} /> : <BadgeArt direction={variant} level={level} size={fontSize * 1.45} />}
       <Text
         allowFontScaling={!onCard}
         numberOfLines={1}
