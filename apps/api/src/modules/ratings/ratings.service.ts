@@ -571,13 +571,12 @@ export async function applyVerifiedResult(
     const histories = await repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
     const promoted = ratedPlayers.flatMap((player) => {
       const kind = matchPromotion(player);
-      if (!kind) return [];
       const { userId, divisionAfter: division, after: elo, change } = player;
-      // A first Division never carries the change: it would give away the hidden Elo.
+      if (!kind || division === null) return [];
       return [{ userId, kind, division, elo, ...(kind === "PROMOTION" ? { change } : {}) }];
     });
     if (promoted.length > 0) {
-      const teamName = (teamId: string) => histories.find((h) => h.teamId === teamId)?.team.name;
+      const teamName = (teamId: string) => histories.find((h) => h.teamId === teamId)!.team.name;
       await notificationsService.recordOutboxEvent(
         `player:promoted:${parsed.matchId}`,
         "player.promoted",
@@ -588,7 +587,7 @@ export async function applyVerifiedResult(
           homeScore: parsed.homeScore,
           awayScore: parsed.awayScore,
           players: promoted,
-        },
+        } satisfies notificationsService.PlayerPromotedPayload,
         currentTx,
       );
     }

@@ -8,6 +8,7 @@ import {
   type MarkAllNotificationsReadResult,
   type NotificationDto,
   type PaginatedNotifications,
+  type PlayerPromotion,
 } from "@footconnect/shared";
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -161,6 +162,23 @@ async function resolveMatchCaptains(payload: any): Promise<{
     awayCaptainId = await resolveCaptainId(payload.awayTeamId);
   }
   return { homeCaptainId, awayCaptainId };
+}
+
+/** What `player.promoted` carries: one verified match, and everyone it promoted or placed. */
+export interface PlayerPromotedPayload {
+  matchId: string;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number;
+  awayScore: number;
+  players: {
+    userId: string;
+    kind: PlayerPromotion["kind"];
+    division: DivisionLevel;
+    elo: number;
+    /** Left out for a first Division: it would give away the Elo that Placement hid. */
+    change?: number;
+  }[];
 }
 
 export async function resolveEventNotifications(
@@ -551,14 +569,8 @@ export async function resolveEventNotifications(
       return results;
     }
     case "player.promoted": {
-      const { matchId, homeTeamName, awayTeamName, homeScore, awayScore } = payload;
-      const players: {
-        userId: string;
-        kind: "PROMOTION" | "FIRST_DIVISION";
-        division: DivisionLevel;
-        elo: number;
-        change?: number;
-      }[] = payload.players;
+      const { matchId, homeTeamName, awayTeamName, homeScore, awayScore, players } =
+        payload as PlayerPromotedPayload;
       return players.map(({ userId, kind, division, elo, change }) => ({
         recipientUserId: userId,
         type: kind,
