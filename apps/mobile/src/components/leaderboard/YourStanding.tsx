@@ -6,6 +6,8 @@ import { Text, View } from "react-native";
 import { teamEloLabel } from "../../lib/division-mark";
 import { rankWords } from "../../lib/standing";
 import { FONT } from "../../theme/font-names";
+import { BesideBlock, LadderStrip } from "../prototype-places/parts"; // PROTOTYPE
+import { usePlaces, type Standing } from "../prototype-places/places"; // PROTOTYPE
 
 /**
  * Your standing over the podium: your crest and Team, Rank "3 of 7" and Elo counting up with its
@@ -30,9 +32,12 @@ export function YourStanding({
 }) {
   const words = rankWords({ rank, rankedTeamsCount });
   const counted = useCountUp(elo) ?? elo;
+  // PROTOTYPE (#259): the Team's ladder opens from here in A, so the board is not one single item.
+  const { place } = usePlaces();
+  const standing: Standing = { who: "team", name: team.name, elo: division ? elo : null, level: division };
   return (
     <View
-      accessible
+      accessible={place !== "A" && place !== "B"}
       accessibilityLabel={[`Your Team, ${team.name}`, words.label, teamEloLabel(elo, division), ...lines].join(". ")}
       style={[raisedSurface, { padding: 16, gap: 12 }]}
     >
@@ -45,6 +50,17 @@ export function YourStanding({
           </Text>
         </View>
       </View>
+      {place === "A" ? (
+        <>
+          <View style={{ paddingVertical: 4 }}><BesideBlock standing={standing} size={84} label="Team Elo" /></View>
+          {division ? (
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: 10 }}>
+              <Eyebrow>Rank</Eyebrow>
+              <Text style={{ fontFamily: FONT.heading, fontSize: 26, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>{words.value}</Text>
+            </View>
+          ) : null}
+        </>
+      ) : (
       <View style={{ flexDirection: "row" }}>
         <View style={{ flex: 1, gap: 2 }}>
           <Eyebrow>Rank</Eyebrow>
@@ -60,7 +76,9 @@ export function YourStanding({
           {division ? <DivisionBadge level={division} size="md" /> : null}
         </View>
       </View>
-      {lines.length > 0 ? (
+      )}
+      {place === "B" ? <LadderStrip standing={standing} width={320} /> : null}
+      {lines.length > 0 && !(place === "A" && !division) ? (
         <View style={{ gap: 4 }}>
           {lines.map((line) => (
             <Text key={line} style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>

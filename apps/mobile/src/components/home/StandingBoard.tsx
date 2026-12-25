@@ -4,6 +4,8 @@ import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { ChevronRight } from "lucide-react-native";
 import { Text, View } from "react-native";
+import { EmptyLines, FullBadge, Halo, LadderStrip, NextLine } from "../prototype-places/parts"; // PROTOTYPE
+import { nameOf, toNext, usePlaces, type Standing } from "../prototype-places/places"; // PROTOTYPE
 import { divisionLabel } from "../../lib/division-mark";
 import type { RatingDisplay } from "../../lib/rating-display";
 import type { FormLetter, RankWords, RecentForm } from "../../lib/standing";
@@ -17,6 +19,10 @@ const LETTER_COLORS: Record<FormLetter, { fg: string; bg: string }> = {
   D: { fg: colors.draw, bg: colors.drawBg },
   L: { fg: colors.loss, bg: colors.lossBg },
 };
+
+function DivisionWord({ children }: { children: string }) {
+  return <Text style={{ fontFamily: FONT.heading, fontSize: 22, textTransform: "uppercase", color: colors.textPrimary }}>{children}</Text>;
+}
 
 function Big({ value, size }: { value: string; size: number }) {
   return (
@@ -69,9 +75,14 @@ function StandingBoard({
   const elo = useCountUp(rating.value);
   const moved = change === null ? null : changeWords(change);
   const recordText = recordWords(record);
+  // PROTOTYPE (#259)
+  const { place, french } = usePlaces();
+  const standing: Standing = { who: "team", elo: rating.isRated ? rating.value : null, level: rating.isRated ? division : null };
+  const known = division !== null || !rating.isRated;
   const label = [
     rating.isRated ? `Team Elo ${rating.value}` : "Team Elo, Unranked",
     division ? divisionLabel(division) : undefined,
+    place !== "0" ? toNext(standing, french).words : undefined, // PROTOTYPE
     moved?.label,
     rank.label,
     form.label,
@@ -90,11 +101,39 @@ function StandingBoard({
       scaleTo={0.98}
       style={[raisedSurface, { padding: 18, gap: 14 }]}
     >
+      {place === "A" && known ? (
+        <>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+            <View>
+              {standing.level ? <Halo level={standing.level} size={150} /> : null}
+              <FullBadge level={standing.level} size={92} />
+            </View>
+            {standing.level ? (
+              <View style={{ flex: 1, gap: 3 }}>
+                <Eyebrow>Team Elo</Eyebrow>
+                <Big value={String(elo ?? rating.value)} size={56} />
+                <DivisionWord>{nameOf(standing.level, french)}</DivisionWord>
+              </View>
+            ) : (
+              <View style={{ flex: 1 }}><EmptyLines standing={standing} size={30} /></View>
+            )}
+            {standing.level ? (
+              <View style={{ alignItems: "flex-end", gap: 3 }}>
+                <Eyebrow>Rank</Eyebrow>
+                <Big value={rank.value} size={32} />
+                <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary }}>{rank.caption}</Text>
+              </View>
+            ) : null}
+          </View>
+          {standing.level ? <NextLine standing={standing} /> : null}
+          {moved ? <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: moved.color, fontVariant: ["tabular-nums"], marginTop: -8 }}>{moved.text}</Text> : null}
+        </>
+      ) : (
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
         <View style={{ flexShrink: 1, gap: 5 }}>
           <Eyebrow>Team Elo</Eyebrow>
           <Big value={rating.isRated ? String(elo ?? rating.value) : "—"} size={68} />
-          {division ? <DivisionBadge level={division} size="md" /> : null}
+          {!division ? null : place === "B" ? <DivisionWord>{nameOf(division, french)}</DivisionWord> : <DivisionBadge level={division} size="md" />}
           {moved ? (
             <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: moved.color, fontVariant: ["tabular-nums"] }}>{moved.text}</Text>
           ) : (
@@ -107,6 +146,8 @@ function StandingBoard({
           <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary, textAlign: "right" }}>{rank.caption}</Text>
         </View>
       </View>
+      )}
+      {place === "B" && known ? <LadderStrip standing={standing} width={320} tappable={false} /> : null}
       <View style={{ height: 1, backgroundColor: colors.borderSubtle }} />
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <View style={{ gap: 6 }}>

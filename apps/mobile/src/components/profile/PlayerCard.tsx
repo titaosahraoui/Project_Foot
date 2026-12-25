@@ -8,6 +8,8 @@ import { Text, View } from "react-native";
 import { positionBand, skillPips, type ProfileElo, type profileNumbers } from "../../lib/profile-card";
 import { FONT } from "../../theme/font-names";
 import { PlayerAvatar } from "../team";
+import { BesideBlock, HeroBlock, StripBlock } from "../prototype-places/parts"; // PROTOTYPE
+import { usePlaces, type Standing } from "../prototype-places/places"; // PROTOTYPE
 
 /** The band's colour by the line the position plays in, as on the Lineup's player cards. Never lime. */
 const BAND: Record<PlayerPosition | "none", string> = {
@@ -69,7 +71,13 @@ export function PlayerCard({
   const band = positionBand(profile.position);
   const pips = skillPips(profile.skillLevel);
   const bio = profile.bio?.trim();
-  return (
+  // PROTOTYPE (#259): the Player Elo leaves the bottom row and gets room of its own.
+  const { place } = usePlaces();
+  const [width, setWidth] = React.useState(326);
+  const inPlacement = elo.caption.startsWith("Placement");
+  const roomy = place !== "0" && (elo.division !== null || inPlacement);
+  const standing: Standing = { who: "player", elo: elo.value, level: elo.division, placement: inPlacement ? Number(elo.caption.split(" ")[1]) : undefined };
+  const card = (
     <View style={[raisedSurface, { overflow: "hidden" }]}>
       <View
         accessible
@@ -127,6 +135,12 @@ export function PlayerCard({
         ) : null}
       </View>
 
+      {roomy && place !== "C" ? (
+        <View onLayout={(e) => setWidth(e.nativeEvent.layout.width - 32)} style={{ padding: 16, borderTopWidth: 1, borderTopColor: colors.borderSubtle, overflow: "hidden" }}>
+          {place === "A" ? <BesideBlock standing={standing} size={104} label="Player Elo" /> : <StripBlock standing={standing} width={width} label="Player Elo" />}
+        </View>
+      ) : null}
+
       <View style={{ flexDirection: "row", paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
         <CardNumber label="Teams" value={numbers?.teams ?? null} spoken={numbers ? `Teams, ${numbers.teams}` : "Teams loading"} />
         <CardNumber
@@ -134,8 +148,10 @@ export function PlayerCard({
           value={numbers?.captainOf ?? null}
           spoken={numbers ? `Captain of ${numbers.captainOf}` : "Captain of, loading"}
         />
-        <CardNumber label="Player Elo" {...elo} />
+        {roomy ? null : <CardNumber label="Player Elo" {...elo} />}
       </View>
     </View>
   );
+  if (!roomy || place !== "C") return card;
+  return <View style={{ gap: 18 }}><HeroBlock standing={standing} size={168} />{card}</View>;
 }
