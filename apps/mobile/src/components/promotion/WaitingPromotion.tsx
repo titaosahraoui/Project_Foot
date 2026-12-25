@@ -1,4 +1,3 @@
-import type { PlayerPromotion } from "@footconnect/shared";
 import type { NavigationContainerRefWithCurrent, ParamListBase } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
@@ -8,13 +7,8 @@ import { isGone } from "../../lib/notification-center";
 import { playerActivity } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
 import { isQuietMoment, SETTLE_MS } from "../../lib/quiet-moment";
-import { nextStep, promotionKey } from "../../lib/waiting-promotion";
+import { nextStep, promotionKey, type PlayStep } from "../../lib/waiting-promotion";
 import { PromotionStage } from "./PromotionStage";
-
-interface Waiting {
-  promotion: PlayerPromotion;
-  matchNumber: number;
-}
 
 /** The Promotions each Player has seen since the app started, so a failed mark never plays one twice. */
 const shownThisSession = new Map<string, Set<string>>();
@@ -43,14 +37,14 @@ export function WaitingPromotion({
   navigationRef: NavigationContainerRefWithCurrent<ParamListBase>;
 }) {
   const queryClient = useQueryClient();
-  const [playing, setPlaying] = React.useState<Waiting | null>(null);
+  const [playing, setPlaying] = React.useState<PlayStep | null>(null);
   const isPlaying = React.useRef(false);
   /** The match number to mark once the app is in front: the finished screen appeared behind it. */
   const markOnReturn = React.useRef<number | null>(null);
 
   React.useEffect(() => {
     let mounted = true;
-    let waiting: Waiting | null = null;
+    let waiting: PlayStep | null = null;
     let lastAsk = 0;
     let arrivedAt = 0;
     let settled: ReturnType<typeof setTimeout> | undefined;

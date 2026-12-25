@@ -5,9 +5,15 @@ import type { PlayerPromotion, WaitingPromotion } from "@footconnect/shared";
 /** Tells one Promotion from the next: the match that lifted the Player. */
 export const promotionKey = (promotion: PlayerPromotion): string => promotion.match.id;
 
+/** Play it at the next quiet moment, and mark `matchNumber` seen when its finished screen appears. */
+export interface PlayStep {
+  do: "play";
+  promotion: PlayerPromotion;
+  matchNumber: number;
+}
+
 export type PromotionStep =
-  /** Play it at the next quiet moment, and mark `matchNumber` seen when its finished screen appears. */
-  | { do: "play"; promotion: PlayerPromotion; matchNumber: number }
+  | PlayStep
   | { do: "markSeen"; matchNumber: number }
   | { do: "nothing" };
 

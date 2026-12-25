@@ -25,6 +25,10 @@ export function useOccupied(active: boolean): void {
       openThings -= 1;
     };
   }, [counts]);
+  // Closing it is a touch the root view can miss, because dialogs draw outside it. Leaving the page isn't.
+  useEffect(() => {
+    if (active) return noteTouch;
+  }, [active]);
 }
 
 export function noteTouch(): void {
