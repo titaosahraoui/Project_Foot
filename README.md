@@ -129,7 +129,7 @@ pnpm --filter @footconnect/api test:integration   # needs Docker
 pnpm gate:client                                  # desktop and landing builds, mobile typecheck
 ```
 
-CI runs the typecheck, lint, unit tests and builds on every pull request, and the Windows build when a change can affect the dashboard. The integration tests don't run in CI, so run them yourself when you change the API.
+CI runs the typecheck, lint, unit tests and builds on every pull request, and the Windows build when a change can affect the dashboard's Rust shell or installer. See [What CI runs](CONTRIBUTING.md#what-ci-runs). The integration tests don't run in CI, so run them yourself when you change the API.
 
 ## Documentation
 
