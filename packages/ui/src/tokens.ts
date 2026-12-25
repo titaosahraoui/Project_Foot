@@ -285,6 +285,11 @@ export const stadium = {
   /** A player card's face and the dashed outline of an empty position. */
   cardFace: "#1c231d",
   cardEmptyEdge: "rgba(255, 255, 255, 0.32)",
+  /** A Division badge: the disc behind the ball, and a panel still to earn, full size and small. */
+  badgeDisc: "#0c110d",
+  badgeEmpty: "#1a211c",
+  badgeEmptyEdge: "rgba(255, 255, 255, 0.2)",
+  badgeEmptyFlat: "rgba(255, 255, 255, 0.17)",
 } as const;
 
 /**
@@ -303,16 +308,17 @@ export const crestPalette = [
 ] as const;
 
 /**
- * A Division's badge, by level from 1 to 6. Placeholders, like the Divisions' names, until the final
- * artwork. None is lime, because lime is kept for the one primary action.
+ * The metal of a Division's badge, by level from 1 to 6: grey, bronze, silver, gold, teal and
+ * blue-violet, each from its highlight to its deepest shade. None is lime, because lime is kept for
+ * the one primary action.
  */
 export const divisionPalette = {
-  1: "#98a2ad",
-  2: "#d08a55",
-  3: "#cfd8e0",
-  4: "#6fd3dc",
-  5: "#3ecb93",
-  6: "#a9b8ff",
+  1: { highlight: "#b9c2ca", light: "#86919c", mid: "#5f6a75", dark: "#3d464f", deep: "#22282e" },
+  2: { highlight: "#ffd6b3", light: "#e2965b", mid: "#b56737", dark: "#7b3f1f", deep: "#43200f" },
+  3: { highlight: "#ffffff", light: "#e3eaf0", mid: "#b0bcc7", dark: "#76838f", deep: "#3f4953" },
+  4: { highlight: "#fff4c9", light: "#ffd45c", mid: "#e6a520", dark: "#a26a0c", deep: "#543504" },
+  5: { highlight: "#efffff", light: "#a5eef0", mid: "#4fc0c8", dark: "#217c85", deep: "#0d4047" },
+  6: { highlight: "#ffffff", light: "#d3dbff", mid: "#93a2ff", dark: "#5459dc", deep: "#29256f" },
 } as const;
 
 export const motion = { fast: 120, base: 200, slow: 360 } as const;

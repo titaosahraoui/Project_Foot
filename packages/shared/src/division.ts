@@ -13,7 +13,7 @@ export type DivisionLevel = z.infer<typeof divisionLevelSchema>;
 
 /**
  * Divisions: named bands of Elo, the same six for Players and Teams.
- * This list is the only place that holds a limit or a name. The names are placeholders.
+ * This list is the only place that holds a limit or a name.
  * `from` is the lowest Elo in the Division; the first has no lower limit.
  */
 export const DIVISIONS: readonly {
@@ -24,8 +24,8 @@ export const DIVISIONS: readonly {
   { level: 1, name: "Iron", from: null },
   { level: 2, name: "Bronze", from: 800 },
   { level: 3, name: "Silver", from: 900 },
-  { level: 4, name: "Platinum", from: 1000 },
-  { level: 5, name: "Emerald", from: 1100 },
+  { level: 4, name: "Gold", from: 1000 },
+  { level: 5, name: "Platinum", from: 1100 },
   { level: 6, name: "Diamond", from: 1200 },
 ];
 

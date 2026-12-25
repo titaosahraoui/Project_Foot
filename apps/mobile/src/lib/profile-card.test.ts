@@ -23,7 +23,7 @@ describe("profileElo", () => {
 
   it("gives the Elo with its Division, whose badge carries the word", () => {
     const rating = { userId, elo: 1040, division: 4 as const, ratedMatches: 9 };
-    expect(profileElo(rating, false)).toEqual({ value: 1040, division: 4, caption: "", spoken: "Player Elo 1040, Platinum" });
+    expect(profileElo(rating, false)).toEqual({ value: 1040, division: 4, caption: "", spoken: "Player Elo 1040, Gold" });
   });
 
   it("gives how far through Placement you are, with no number", () => {
