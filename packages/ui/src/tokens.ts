@@ -290,6 +290,11 @@ export const stadium = {
   badgeEmpty: "#1a211c",
   badgeEmptyEdge: "rgba(255, 255, 255, 0.2)",
   badgeEmptyFlat: "rgba(255, 255, 255, 0.17)",
+  /** The light that crosses a new badge once: its brightest line, and its clear edges. */
+  badgeShine: "rgba(255, 255, 255, 0.5)",
+  badgeShineEdge: "rgba(255, 255, 255, 0)",
+  /** The seam of light between the old metal and the new, as it spreads over the ball. */
+  badgeSeam: "#ffffff",
 } as const;
 
 /**

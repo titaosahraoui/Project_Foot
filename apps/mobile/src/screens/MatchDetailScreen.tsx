@@ -1,4 +1,5 @@
 import { ConfirmDialog, ScreenState } from "@/components/screen";
+import { PromotionStage } from "@/components/promotion";
 import { Button, Dock, Entrance, Panel } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
@@ -7,6 +8,7 @@ import { ClipboardList, Flag, Navigation, PenLine, Swords } from "lucide-react-n
 import * as React from "react";
 import { AccessibilityInfo, Linking, Platform, RefreshControl, ScrollView, View } from "react-native";
 import {
+  DivisionLine,
   LineupsPanel,
   MatchBookingPanel,
   MatchLineupEditor,
@@ -21,6 +23,7 @@ import { useIdempotencyKey } from "../lib/idempotency";
 import { matchTimeline, presentMatchPage, viewerSideOf } from "../lib/match-page";
 import { matchDock, matchHero } from "../lib/match-scoreboard";
 import { mapsUrl } from "../lib/place-words";
+import { matchDivisionLine } from "../lib/promotion-words";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
 import type { SharedPagesParamList } from "../navigation";
@@ -34,7 +37,7 @@ function errorText(err: unknown): string {
 /**
  * The Match page, Scoreboard: the hero (status, both crests tagged You, Home or Away, and the
  * kick-off clock, LIVE, dashes or the agreed score between them, with "Lineup locks in" before
- * kick-off), the result card once verified, then Lineups, Booking and Timeline as panels. The
+ * kick-off), the result card once verified with what it did to the viewer's Division, then Lineups, Booking and Timeline as panels. The
  * state's one action is docked above the tab bar.
  */
 export function MatchDetailScreen({ route, navigation }: Props) {
@@ -44,6 +47,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const [refreshing, setRefreshing] = React.useState(false);
   const [lineupOpen, setLineupOpen] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
+  const [replaying, setReplaying] = React.useState(false);
   // A retry of the same cancel keeps its key, so it can't apply twice.
   const { idempotencyKey: cancelKey } = useIdempotencyKey();
 
@@ -110,6 +114,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const view = presentMatchPage({ match, result, viewerSide: side, booking, now });
   const hero = matchHero({ match, view, result, viewerSide: side, viewerIsCaptain, now });
   const dock = matchDock(view, { canOpenChallenge: Boolean(booking?.challengeId) });
+  const divisionLine = matchDivisionLine(match, result?.result ?? null);
   const steps = matchTimeline({ match, booking, result, now });
 
   const captainTeamId = side === "home" ? match.homeTeamId : match.awayTeamId;
@@ -142,7 +147,13 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           </Entrance>
         ) : null}
 
-        <Entrance index={2}>
+        {divisionLine ? (
+          <Entrance index={2}>
+            <DivisionLine line={divisionLine} onReplay={() => setReplaying(true)} />
+          </Entrance>
+        ) : null}
+
+        <Entrance index={3}>
           {lineupsQuery.isError ? (
             <Panel title="Lineups">
               <ScreenState state="error" onRetry={() => void lineupsQuery.refetch()} />
@@ -156,7 +167,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           )}
         </Entrance>
 
-        <Entrance index={3}>
+        <Entrance index={4}>
           <MatchBookingPanel
             match={match}
             now={now}
@@ -167,7 +178,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           />
         </Entrance>
 
-        <Entrance index={4}>
+        <Entrance index={5}>
           <Panel title="Timeline">
             <MatchTimeline steps={steps} />
           </Panel>
@@ -203,6 +214,10 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           captainTeamName={captainTeamName}
           currentCaptainSnapshot={captainSnapshot}
         />
+      ) : null}
+
+      {replaying && divisionLine?.replay ? (
+        <PromotionStage promotion={divisionLine.replay} onClose={() => setReplaying(false)} />
       ) : null}
 
       <ConfirmDialog

@@ -1,3 +1,4 @@
+export { DivisionLine } from "./DivisionLine";
 export { LineupsPanel } from "./LineupsPanel";
 export { MatchBookingPanel } from "./MatchBookingPanel";
 export { MatchLineupEditor } from "./MatchLineupEditor";

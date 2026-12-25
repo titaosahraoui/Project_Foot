@@ -13,7 +13,7 @@ The owner tried four prototypes in Expo Go on an iPhone 15 Pro and chose **Stadi
 - Dark only. Inter and Barlow Condensed.
 - Lime for the one primary action on a screen, plus the active tab. Team crests are never lime.
 - A status is a word plus an icon, never colour alone.
-- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup, choosing a Player for a Lineup position (a tick), changing a goal on the score sheet (a tick), and Sign in. With Reduce Motion on, haptics do nothing, and every spring, bounce, count-up, pulse and entrance animation is off.
+- No sound. Haptics only on tab switches, the lime button, Accept, Send challenge, Send Booking request, Submit the score, Save Lineup, choosing a Player for a Lineup position (a tick), changing a goal on the score sheet (a tick), Sign in, and the Promotion (Spec 18: success when its last panel lands, a tick for each earlier one, none after a skip). With Reduce Motion on, haptics do nothing, and every spring, bounce, count-up, pulse and entrance animation is off.
 - Layouts leave room for French strings about 30% longer, and nothing clips one step above the default text size.
 - Colours come from `@footconnect/ui` (`colors`, `stadium`, `crestPalette`) and `global.css`, never literals in a component.
 - Sheets are native form sheets, never the kit's Dialog. A kit part that portals inside a sheet needs a named `PortalHost` inside it. One sheet at a time.
