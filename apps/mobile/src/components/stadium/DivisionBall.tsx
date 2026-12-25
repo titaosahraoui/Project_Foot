@@ -19,14 +19,15 @@ function Shape({ shape }: { shape: BallShape }) {
 
 /**
  * A Division's badge without its word: the Stitched ball, with one panel per Division above Iron.
+ * With no Division (Placement, or an Unranked Team) it is the empty ball, all dashed outlines.
  * Under 28 points it is the flat drawing. It is hidden from screen readers, so whatever shows it
  * says the Division. Each one has its own gradient id, which on web is global to the page.
  */
-export function DivisionBall({ level, size }: { level: DivisionLevel; size: number }) {
+export function DivisionBall({ level, size }: { level: DivisionLevel | null; size: number }) {
   const face = `division-face-${React.useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
   const drawing = ballDrawing(size);
   const { ring, panels, pentagon, star } = divisionBall(level, drawing, `url(#${face})`);
-  const metal = divisionPalette[level];
+  const metal = divisionPalette[level ?? 1];
   return (
     <Svg aria-hidden width={size} height={size} viewBox="0 0 100 100">
       {drawing === "full" ? (

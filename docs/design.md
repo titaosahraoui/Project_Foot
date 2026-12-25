@@ -258,7 +258,7 @@ A Team's starting Elo is set when its first result is verified: the rounded aver
 - A Player named in both Lineups of a match isn't rated and is left out of both averages.
 - Results count in the order they're verified, not the order the matches were played, as for Team Elo.
 
-**Placement** is a Player's first four rated matches. Until the fourth, the app shows "Placement 2 of 4" in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
+**Placement** is a Player's first four rated matches. Until the fourth, the app shows Placement ("Placement 2/4" on Profile, "Placement 2 of 4" on a player card) in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
 
 **The Lineup at kick-off:** if a Captain hasn't submitted a Lineup by kick-off, the match keeps the Team's saved Lineup for that Format, if it was last changed before kick-off. Players who have left the Team are dropped and their positions stay empty. With no saved Lineup, nothing is kept and nobody on that Team is rated.
 
@@ -292,6 +292,10 @@ The badge is the **Stitched ball** beside the Division's word, one item for a sc
 
 It has two drawings: a flat one under 28 points, and a full one from there, with raised, stitched panels, a ring, empty panels as dashed outlines, and a star in the middle of Diamond.
 
+**The full badge beside the number** shows on Profile, Home's scoreboard (also on a Team's page) and Your standing, with the Division's word, a bar in the badge's metal and the distance to the next Division. Diamond says "The top Division", with no bar. Inside the 25-point cushion the bar is empty and the distance counts from the real Elo. Iron's bar covers its last 100 Elo. With no Division yet, it is an empty ball: "Placement 2/4" with four pips for a Player, "Unranked" for a Team. The pips are never panels, because a panel means a Division.
+
+**The ladder** is a native form sheet with the six Divisions, Diamond first, each with its badge and Elo range. Profile opens the Player's, Your standing the Team's. Yours is bigger, with your Elo, the bar and the distance; the higher ones say how far they are ("+157"). It ends with "You keep Gold down to 975 Elo" ("The Team keeps …"), except in Iron. In Placement or Unranked, the empty ball's words are on top and no row is marked. Its rules live in `apps/mobile/src/lib/division-standing.ts`.
+
 ## Product Experiences
 
 ### Player mobile app
@@ -306,7 +310,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Bars:** a glass top bar with the title and at most one action, over the stadium at night. The bar floats, so every page stops above it and the home indicator, except Home, which scrolls under both bars.
 
 - **Home** (Spec 16, #221): the active Team (the first one you captain, otherwise your first Team). Its top bar carries the Team's crest, Elo and Rank, and whether you're its Captain, next to the bell. Then, in order:
-  - **The standing, as a scoreboard:** Elo, big and counting up, with the Team's Division under it (none while Unranked) and its last change; Rank as "3 of 7" ("Top of Algiers" for first place, "Ranked after its first verified match" while Unranked); form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
+  - **The standing, as a scoreboard:** the full Division badge (92 points) beside the Elo, big and counting up, with the Division's word; Rank as "3 of 7" ("Top of Algiers" for first place); the bar and "57 Elo to Platinum", and the last change; form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. An Unranked Team has the empty ball, "Unranked" and "First Division after one verified match" in place of the Elo and Rank. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
   - **Needs your action** (Captains only): a deck of cards you swipe, from the viewer action queue (answer a challenge, book a Pitch or book again, submit or review the score, review a Booking outcome), soonest deadline first. The first card holds the screen's one lime button: the first action the app knows leads the deck. A kind it doesn't know is a plain card that opens Notifications. With nothing due, the deck holds "Find an opponent".
   - **Next match:** a matchday card with both crests, the kick-off with its day, the Pitch and Format, and the status, with Set lineup and Directions under it. With no match, an empty card; it holds an outline "Find an opponent" when the deck already has actions.
   - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Strength and the gap to yours ("69 above you"). A tap opens the **Team card**.
@@ -360,12 +364,12 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Opening one** marks it read and opens its page in the stack you're in. When its challenge, match or Booking answers 404, the card says "This is no longer available."; any other failure says "Couldn't open this. Try again."
   - No lime button on this screen.
 - **Profile** (Spec 16, #220): the Player card, the Profile tab's first screen.
-  - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, and the area with a pin; the bio; then Teams, Captain of and **Player Elo** with its Division badge along the bottom, counting up. During Placement the Elo is a dash over "Placement 2 of 4".
+  - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, and the area with a pin; the bio; then **Player Elo** in a block of its own, counting up beside the full Division badge (104 points), with the Division's word, the bar and "57 Elo to Platinum"; then Teams and Captain of along the bottom. During Placement the block shows the empty ball, "Placement 2/4", four pips and "2 more matches to your first Division". A tap on the block opens the Player's **ladder**.
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; the area. The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No area yet:** the area callout (an icon, a title and a sentence that wraps) takes the lime **Add your area**, which opens the sheet on the area, and Edit profile becomes an outline button.
   - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first.
 - **Leaderboard** (Spec 16, #220): Podium and table, in the tab you're in.
-  - **Your standing:** your crest and Team, Rank "3 of 7" and Elo counting up with the Division under it, then the gaps ("26 Elo to No. 2, Kouba Stars", "21 Elo ahead of No. 4, …"), or "Top of Algiers", or "Ranked after its first verified match".
+  - **Your standing:** your crest and Team; the full Division badge (84 points) beside the Team Elo, counting up, with the Division's word, the bar and the distance to the next, which opens the Team's **ladder**; then Rank "3 of 7" with the gaps ("26 Elo to No. 2, Kouba Stars", "21 Elo ahead of No. 4, …"), or "Top of Algiers". An Unranked Team has the empty ball and its words, and no Rank.
   - **The podium:** the top three on plinths (2, 1, 3), with crests, names, Elo, Division and the rank big on the plinth.
   - **The table:** rank, crest, name, matches played and W-D-L, and Elo big over the Division.
   - **Your row, never lime:** a band and left edge in your crest's colour, bolder type and a white **YOU** tag, the same on the podium. While it's off screen it is pinned above the tab bar; a Team below the rows loaded is pinned with its Rank from the Team's rating, and an Unranked Team with words instead of a rank.

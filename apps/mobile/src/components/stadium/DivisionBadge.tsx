@@ -5,19 +5,18 @@ import { divisionLabel } from "../../lib/division-words";
 import { FONT } from "../../theme/font-names";
 import { DivisionBall } from "./DivisionBall";
 
-/** The word's size in points. */
-const WORD = { sm: 12, md: 14 } as const;
+/** The word's size in points, beside a number in a row. */
+const WORD = 12;
 
 /**
  * A Division as its small badge with its word, for a Player or a Team. The badge's panels carry the
  * level and its colour only follows; it is never lime. One item for a screen reader.
  *
- * `size` is "sm" beside a number in a row, "md" in a hero. A player card passes the word's size in
- * points instead: its type scales with the pitch, not with the phone's text size.
+ * A player card passes `size`, the word's size in points: its type scales with the pitch, not with the phone's text size.
  */
-export function DivisionBadge({ level, size = "sm" }: { level: DivisionLevel; size?: "sm" | "md" | number }) {
-  const onCard = typeof size === "number";
-  const fontSize = onCard ? size : WORD[size];
+export function DivisionBadge({ level, size }: { level: DivisionLevel; size?: number }) {
+  const onCard = size !== undefined;
+  const fontSize = size ?? WORD;
   return (
     <View
       accessible

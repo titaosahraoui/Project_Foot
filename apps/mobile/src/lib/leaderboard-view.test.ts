@@ -42,30 +42,26 @@ const board = [
 
 describe("standingLines", () => {
   it("gives the Elo to the Team above and ahead of the Team below", () => {
-    expect(standingLines(board, 2, false)).toEqual([
+    expect(standingLines(board, 2)).toEqual([
       "26 Elo to No. 2, Kouba Stars",
       "21 Elo ahead of No. 4, Bab El Oued Club",
     ]);
   });
 
   it("is top of Algiers in first place", () => {
-    expect(standingLines(board, 0, false)).toEqual(["Top of Algiers", "28 Elo ahead of No. 2, Kouba Stars"]);
+    expect(standingLines(board, 0)).toEqual(["Top of Algiers", "28 Elo ahead of No. 2, Kouba Stars"]);
   });
 
   it("says level when the Elo is the same", () => {
-    expect(standingLines([row(1, "A", 1200), row(2, "B", 1200)], 1, false)).toEqual(["Level with No. 1, A"]);
+    expect(standingLines([row(1, "A", 1200), row(2, "B", 1200)], 1)).toEqual(["Level with No. 1, A"]);
   });
 
   it("has no Team below in last place", () => {
-    expect(standingLines(board, 3, false)).toEqual(["21 Elo to No. 3, Atlas Hydra FC"]);
+    expect(standingLines(board, 3)).toEqual(["21 Elo to No. 3, Atlas Hydra FC"]);
   });
 
-  it("explains an Unranked Team", () => {
-    expect(standingLines(board, null, true)).toEqual(["Ranked after its first verified match"]);
-  });
-
-  it("has no gaps for a Team below the rows loaded", () => {
-    expect(standingLines(board, null, false)).toEqual([]);
+  it("has no gaps for an Unranked Team, or one below the rows loaded", () => {
+    expect(standingLines(board, null)).toEqual([]);
   });
 });
 

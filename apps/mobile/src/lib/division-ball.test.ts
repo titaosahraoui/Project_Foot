@@ -56,6 +56,16 @@ describe("divisionBall", () => {
     expect(levels.filter((level) => divisionBall(level, "flat", FACE).star)).toEqual([]);
   });
 
+  it("is an empty ball with no Division: every panel and the pentagon still to earn", () => {
+    const ball = divisionBall(null, "full", FACE);
+    expect(ball.panels.map((p) => p.earned)).toEqual([false, false, false, false, false]);
+    expect(ball.star).toBeNull();
+    expect(ball.ring).not.toBeNull();
+    expect(shapesOf(ball)).toHaveLength(6);
+    for (const level of levels) expect(inMetal(level, shapesOf(ball))).toBe(false);
+    for (const shape of shapesOf(ball)) expect(shape.dash).toBeDefined();
+  });
+
   it("has a ring in the full drawing only", () => {
     expect(divisionBall(4, "full", FACE).ring).not.toBeNull();
     expect(divisionBall(4, "flat", FACE).ring).toBeNull();
