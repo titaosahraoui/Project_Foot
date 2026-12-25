@@ -133,23 +133,29 @@ function pentagon(level: DivisionLevel, metal: Metal, drawing: BallDrawing): Bal
   return [...facets, { points: points(pentagonCorners(12.2)), fill: level === 6 ? metal.highlight : metal.deep }];
 }
 
-/** The drawing of a Division's badge. `faceFill` is the gradient the full drawing's raised panels use. */
-export function divisionBall(level: DivisionLevel, drawing: BallDrawing, faceFill: string): BallArtwork {
-  const metal = divisionPalette[level];
+/** The pentagon while there is no Division: still to earn, like the panels around it. */
+function emptyPentagon(drawing: BallDrawing): BallShape {
+  return emptyPanel(pentagonCorners(drawing === "flat" ? 20 : 18.5), drawing);
+}
+
+/** The drawing of a Division's badge, or the empty ball while there is none. `faceFill` is the gradient the full drawing's raised panels use. */
+export function divisionBall(level: DivisionLevel | null, drawing: BallDrawing, faceFill: string): BallArtwork {
+  const metal = divisionPalette[level ?? 1];
   const full = drawing === "full";
+  const filled = level === null ? 0 : level - 1;
   return {
     ring: full ? { fill: stadium.badgeDisc, stroke: metal.dark } : null,
     panels: FIFTHS.map((i) => {
       const middle = -54 + i * 72;
       const corners = panelCorners(middle, drawing);
-      const earned = i < level - 1;
+      const earned = i < filled;
       if (!earned) return { earned, shapes: [emptyPanel(corners, drawing)] };
       return {
         earned,
         shapes: full ? raisedPanel(metal, middle, corners, faceFill) : [{ points: points(corners), fill: metal.light }],
       };
     }),
-    pentagon: pentagon(level, metal, drawing),
+    pentagon: level === null ? [emptyPentagon(drawing)] : pentagon(level, metal, drawing),
     star: full && level === 6 ? { points: points(STAR), fill: metal.dark } : null,
   };
 }

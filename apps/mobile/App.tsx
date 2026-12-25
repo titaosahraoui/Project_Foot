@@ -68,6 +68,7 @@ import { LineupPickScreen } from "./src/screens/LineupPickScreen";
 import { YourTeamsScreen } from "./src/screens/YourTeamsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
+import { DivisionLadderScreen } from "./src/screens/DivisionLadderScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 
 // The app has one theme. RNR's components use dark: classes, so force dark before the first render.
@@ -158,6 +159,7 @@ const SHARED_SCREENS: Record<
   CreateTeam: { component: CreateTeamScreen, options: { title: "New Team" } },
   Invitations: { component: InvitationsScreen, options: { title: "Invitations" } },
   LineupPick: { component: LineupPickScreen, options: { title: "Choose a Player", ...sheetOptions } },
+  DivisionLadder: { component: DivisionLadderScreen, options: { title: "Divisions", ...sheetOptions } },
 };
 
 /**

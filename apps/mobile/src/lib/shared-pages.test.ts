@@ -29,6 +29,10 @@ describe("SHARED_PAGES", () => {
     expect(SHARED_PAGES).toContain("LineupPick");
   });
 
+  it("holds the ladder, which Profile and every tab's Leaderboard open", () => {
+    expect(SHARED_PAGES).toContain("DivisionLadder");
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

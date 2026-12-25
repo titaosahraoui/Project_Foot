@@ -8,6 +8,7 @@ import { FlatList, RefreshControl, View, type ListViewToken } from "react-native
 import { LeaderboardRow, Podium, YourStanding } from "../components/leaderboard";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
+import { teamStanding } from "../lib/division-standing";
 import { leaderboardView, pinnedRow, standingLines } from "../lib/leaderboard-view";
 import { queryKeys } from "../lib/query-keys";
 import { activeTeam as pickActiveTeam } from "../lib/team-summary";
@@ -85,6 +86,11 @@ export function LeaderboardScreen() {
     ? Math.round(viewerRow?.rating ?? rating.data?.rating ?? activeTeam.competitive.rating)
     : 0;
   const viewerDivision = viewerRow?.division ?? rating.data?.division ?? activeTeam?.competitive.division ?? null;
+  const viewerStanding = teamStanding({
+    rating: viewerElo,
+    division: viewerDivision,
+    matchesPlayed: viewerRow?.matchesPlayed ?? activeTeam?.competitive.matchesPlayed ?? 0,
+  });
   const pin = pinnedRow({
     rows: view.rows,
     viewerIndex: view.viewerIndex,
@@ -112,9 +118,9 @@ export function LeaderboardScreen() {
                 team={activeTeam}
                 rank={view.viewerUnranked ? null : (rating.data?.rank ?? viewerRow?.rank)}
                 rankedTeamsCount={rating.data?.rankedTeamsCount ?? board.data.total}
-                elo={viewerElo}
-                division={viewerDivision}
-                lines={standingLines(view.rows, view.viewerIndex, view.viewerUnranked)}
+                standing={viewerStanding}
+                lines={standingLines(view.rows, view.viewerIndex)}
+                onOpenLadder={() => navigation.navigate("DivisionLadder", { standing: viewerStanding })}
               />
             ) : null}
             <Podium rows={view.rows} onOpen={openTeam} />

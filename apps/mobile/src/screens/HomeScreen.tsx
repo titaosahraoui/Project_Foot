@@ -17,6 +17,7 @@ import { nextScheduledMatch } from "../lib/next-match";
 import { mapsUrl } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
+import { teamStanding } from "../lib/division-standing";
 import { getRatingDisplay } from "../lib/rating-display";
 import { lastChange, rankWords, recentForm } from "../lib/standing";
 import { yourLevelFrom } from "../lib/strength-words";
@@ -241,8 +242,7 @@ export function HomeScreen() {
               <ScreenState state="loading" skeleton={cardSkeleton} />
             ) : (
               <StandingBoard
-                rating={rating}
-                division={activeTeam.competitive?.division ?? null}
+                standing={teamStanding(activeTeam.competitive)}
                 change={lastChange(history)}
                 rank={rank}
                 form={recentForm(history)}

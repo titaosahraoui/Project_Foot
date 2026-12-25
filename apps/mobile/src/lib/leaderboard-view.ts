@@ -36,15 +36,13 @@ function gapLine(mine: number, other: RankedRow, side: "above" | "below"): strin
 
 /**
  * The lines under your standing: the Elo to the Team above and ahead of the Team below, "Top of
- * Algiers" in first place, or why an Unranked Team has no rank. A Team below the rows loaded has
- * no neighbours to compare with, so no lines.
+ * Algiers" in first place. An Unranked Team, or one below the rows loaded, has no neighbours to
+ * compare with, so no lines.
  */
 export function standingLines(
   rows: readonly RankedRow[],
   viewerIndex: number | null,
-  unranked: boolean,
 ): string[] {
-  if (unranked) return ["Ranked after its first verified match"];
   if (viewerIndex === null) return [];
   const mine = rows[viewerIndex]!.rating;
   const above = rows[viewerIndex - 1];

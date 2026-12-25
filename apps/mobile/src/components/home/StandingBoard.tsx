@@ -1,11 +1,19 @@
 import { Icon } from "@/components/ui/icon";
-import { DivisionBadge, Eyebrow, PressBounce, raisedSurface, useCountUp } from "@/components/stadium";
-import type { DivisionLevel } from "@footconnect/shared";
+import {
+  DivisionProgress,
+  DivisionWord,
+  EmptyStanding,
+  Eyebrow,
+  FullBadge,
+  PressBounce,
+  raisedSurface,
+  useCountUp,
+} from "@/components/stadium";
 import { colors } from "@footconnect/ui";
 import { ChevronRight } from "lucide-react-native";
 import { Text, View } from "react-native";
+import { divisionProgress, standingLabel, type DivisionStanding } from "../../lib/division-standing";
 import { divisionLabel } from "../../lib/division-words";
-import type { RatingDisplay } from "../../lib/rating-display";
 import type { FormLetter, RankWords, RecentForm } from "../../lib/standing";
 import { recordWords } from "../../lib/team-words";
 import { FONT } from "../../theme/font-names";
@@ -41,13 +49,12 @@ function changeWords(change: number): { text: string; label: string; color: stri
 }
 
 /**
- * The Team's standing as a scoreboard: Elo, big and counting up, with its Division and last change;
- * Rank; then form as W/D/L letters, the record and reliability. It reads as one item and opens the
+ * The Team's standing as a scoreboard: the full Division badge beside the Elo, big and counting up,
+ * and Rank; the way to the next Division and the last change; or the empty ball while Unranked. Then form as W/D/L letters, the record and reliability. It reads as one item and opens the
  * Leaderboard.
  */
 function StandingBoard({
-  rating,
-  division,
+  standing,
   change,
   rank,
   form,
@@ -55,9 +62,7 @@ function StandingBoard({
   reliability,
   onPress,
 }: {
-  rating: RatingDisplay;
-  /** Null while the Team is Unranked, or when the API is older than Divisions. */
-  division: DivisionLevel | null;
+  standing: DivisionStanding;
   change: number | null;
   rank: RankWords;
   form: RecentForm;
@@ -66,14 +71,19 @@ function StandingBoard({
   reliability: number | null;
   onPress: () => void;
 }) {
-  const elo = useCountUp(rating.value);
+  const elo = useCountUp(standing.elo);
   const moved = change === null ? null : changeWords(change);
   const recordText = recordWords(record);
   const label = [
-    rating.isRated ? `Team Elo ${rating.value}` : "Team Elo, Unranked",
-    division ? divisionLabel(division) : undefined,
-    moved?.label,
-    rank.label,
+    // Elo and Rank come first, as on the board. An Unranked Team has no Rank to read.
+    ...(standing.level === null
+      ? [standingLabel(standing)]
+      : [
+          `Team Elo ${standing.elo}, ${divisionLabel(standing.level)}`,
+          rank.label,
+          divisionProgress(standing.level, standing.elo).words,
+          moved?.label,
+        ]),
     form.label,
     `Record: ${recordText.label}`,
     reliability === null ? "New Team, no completed match yet" : `${reliability}% reliable`,
@@ -90,23 +100,35 @@ function StandingBoard({
       scaleTo={0.98}
       style={[raisedSurface, { padding: 18, gap: 14 }]}
     >
-      <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 }}>
-        <View style={{ flexShrink: 1, gap: 5 }}>
-          <Eyebrow>Team Elo</Eyebrow>
-          <Big value={rating.isRated ? String(elo ?? rating.value) : "—"} size={68} />
-          {division ? <DivisionBadge level={division} size="md" /> : null}
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <FullBadge level={standing.level} size={92} />
+        {standing.level === null ? (
+          <View style={{ flex: 1 }}>
+            <EmptyStanding standing={standing} />
+          </View>
+        ) : (
+          <>
+            <View style={{ flex: 1, gap: 3 }}>
+              <Eyebrow>Team Elo</Eyebrow>
+              <Big value={String(elo ?? standing.elo)} size={56} />
+              <DivisionWord level={standing.level} size={22} />
+            </View>
+            <View style={{ alignItems: "flex-end", gap: 3, flexShrink: 1 }}>
+              <Eyebrow>Rank</Eyebrow>
+              <Big value={rank.value} size={32} />
+              <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary, textAlign: "right" }}>{rank.caption}</Text>
+            </View>
+          </>
+        )}
+      </View>
+      {standing.level === null ? null : (
+        <View style={{ gap: 6 }}>
+          <DivisionProgress level={standing.level} elo={standing.elo} />
           {moved ? (
             <Text style={{ fontFamily: FONT.sansBold, fontSize: 13, color: moved.color, fontVariant: ["tabular-nums"] }}>{moved.text}</Text>
-          ) : (
-            <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary }}>No verified match yet</Text>
-          )}
+          ) : null}
         </View>
-        <View style={{ alignItems: "flex-end", gap: 2, flexShrink: 1 }}>
-          <Eyebrow>Rank</Eyebrow>
-          <Big value={rank.value} size={40} />
-          <Text style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary, textAlign: "right" }}>{rank.caption}</Text>
-        </View>
-      </View>
+      )}
       <View style={{ height: 1, backgroundColor: colors.borderSubtle }} />
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start", gap: 12, flexWrap: "wrap" }}>
         <View style={{ gap: 6 }}>
