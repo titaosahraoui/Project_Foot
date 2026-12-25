@@ -17,7 +17,7 @@ export interface BallShape {
   dash?: string;
 }
 
-export interface DivisionBall {
+export interface BallArtwork {
   /** The disc behind the full drawing, with its edge. */
   ring: { fill: string; stroke: string } | null;
   /** The five panels, clockwise from the upper right. The empty ones stay visible. */
@@ -134,7 +134,7 @@ function pentagon(level: DivisionLevel, metal: Metal, drawing: BallDrawing): Bal
 }
 
 /** The drawing of a Division's badge. `faceFill` is the gradient the full drawing's raised panels use. */
-export function divisionBall(level: DivisionLevel, drawing: BallDrawing, faceFill: string): DivisionBall {
+export function divisionBall(level: DivisionLevel, drawing: BallDrawing, faceFill: string): BallArtwork {
   const metal = divisionPalette[level];
   const full = drawing === "full";
   return {

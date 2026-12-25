@@ -1,7 +1,7 @@
 import { DIVISIONS, type DivisionLevel } from "@footconnect/shared";
 import { colors, divisionPalette } from "@footconnect/ui";
 import { describe, expect, it } from "vitest";
-import { ballDrawing, divisionBall, type BallShape, type DivisionBall } from "./division-ball";
+import { ballDrawing, divisionBall, type BallShape, type BallArtwork } from "./division-ball";
 import { looksLime } from "./looks-lime";
 
 const levels = DIVISIONS.map((d) => d.level);
@@ -15,7 +15,7 @@ function middle(shapes: BallShape[]): { x: number; y: number } {
   return { x: mean(0), y: mean(1) };
 }
 
-function shapesOf(ball: DivisionBall): BallShape[] {
+function shapesOf(ball: BallArtwork): BallShape[] {
   return [...ball.panels.flatMap((p) => p.shapes), ...ball.pentagon, ...(ball.star ? [ball.star] : [])];
 }
 
