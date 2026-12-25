@@ -30,6 +30,14 @@ export interface BallArtwork {
 /** "full" has raised, stitched panels and a ring; "flat" is for a badge beside a word. */
 export type BallDrawing = "flat" | "full";
 
+/** An earned piece of the ball: the pentagon, or a panel, 0 to 4 clockwise from the upper right. */
+export type BallPieceName = "pentagon" | 0 | 1 | 2 | 3 | 4;
+
+/** The way a panel points from the middle of the ball, in degrees, clockwise from the right. */
+export function panelAngle(panel: number): number {
+  return -54 + panel * 72;
+}
+
 /** The smallest size, in points, at which the full drawing's stitches can be seen. */
 const FULL_FROM = 28;
 
@@ -146,7 +154,7 @@ export function divisionBall(level: DivisionLevel | null, drawing: BallDrawing, 
   return {
     ring: full ? { fill: stadium.badgeDisc, stroke: metal.dark } : null,
     panels: FIFTHS.map((i) => {
-      const middle = -54 + i * 72;
+      const middle = panelAngle(i);
       const corners = panelCorners(middle, drawing);
       const earned = i < filled;
       if (!earned) return { earned, shapes: [emptyPanel(corners, drawing)] };

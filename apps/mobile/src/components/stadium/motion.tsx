@@ -45,7 +45,10 @@ const CLOCK_DELAY_MS = 150;
 export function useClock(endMs: number, still: boolean) {
   const clock = useSharedValue(still ? endMs : 0);
   React.useEffect(() => {
-    clock.value = still ? endMs : withDelay(CLOCK_DELAY_MS, withTiming(endMs, { duration: endMs, easing: Easing.linear }));
+    const target = springTarget(endMs, still);
+    clock.value = target.animated
+      ? withDelay(CLOCK_DELAY_MS, withTiming(target.value, { duration: endMs, easing: Easing.linear }))
+      : target.value;
     return () => cancelAnimation(clock);
   }, [clock, endMs, still]);
   const finish = () => {

@@ -17,6 +17,7 @@ export { Panel } from "./Panel";
 export { Scoreboard, type ScoreCell } from "./Scoreboard";
 export { Segmented, type Segment } from "./Segmented";
 export { StatusChip, type ChipTone } from "./StatusChip";
+export { useSvgId } from "./svg-id";
 export { TabBar } from "./TabBar";
 export { BarButton, BellButton, stadiumHeader, TOP_BAR_HEIGHT, TopBar } from "./TopBar";
 export { raisedSurface } from "./raised";

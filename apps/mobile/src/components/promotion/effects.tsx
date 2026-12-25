@@ -1,3 +1,4 @@
+import { useSvgId } from "@/components/stadium";
 import type { DivisionLevel } from "@footconnect/shared";
 import { divisionPalette, stadium } from "@footconnect/ui";
 import { LinearGradient } from "expo-linear-gradient";
@@ -14,8 +15,6 @@ import { backOut, easeIn, easeOut, elapsedPart } from "../../lib/promotion-timel
 
 export type Clock = SharedValue<number>;
 
-const useSvgId = () => `promotion-${React.useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
-
 /** A square of `size` points on the middle of its parent. */
 const centred = (size: number): ViewStyle => ({
   position: "absolute",
@@ -29,7 +28,7 @@ const centred = (size: number): ViewStyle => ({
 
 /** The soft light behind the badge, in its metal. It rises at the last landing, then stays, dimmer. */
 export function Glow({ clock, landed, level, size }: { clock: Clock; landed: number; level: DivisionLevel; size: number }) {
-  const id = useSvgId();
+  const id = useSvgId("promotion");
   const metal = divisionPalette[level];
   const style = useAnimatedStyle(() => {
     const up = easeOut(elapsedPart(clock.value, landed - 60, landed + 160));
@@ -66,7 +65,7 @@ function beamsPath(count: number, size: number): string {
 
 /** Floodlight beams, from Gold up. They turn a little as they open, then hold still. */
 export function Beams({ clock, landed, level, size }: { clock: Clock; landed: number; level: DivisionLevel; size: number }) {
-  const id = useSvgId();
+  const id = useSvgId("promotion");
   const style = useAnimatedStyle(() => {
     const open = easeOut(elapsedPart(clock.value, landed, landed + 1100));
     return {

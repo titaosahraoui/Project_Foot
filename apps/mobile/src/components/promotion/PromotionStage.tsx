@@ -140,7 +140,8 @@ function Stage({ promotion, still, onClose }: { promotion: PlayerPromotion; stil
 
 /**
  * The moment a Player reaches a higher Division, or their first: full screen over everything, tab
- * bar included. It plays once, a tap skips to the finished screen, and only Continue closes it.
+ * bar included. It plays once, a tap skips to the finished screen, and it never closes by
+ * itself: Continue does, or the phone's own way back.
  * With Reduce Motion or a screen reader it is the finished screen at once, with no haptics.
  * Mount it to play it.
  */
@@ -148,7 +149,7 @@ export function PromotionStage({ promotion, onClose }: { promotion: PlayerPromot
   const still = useStillVersion();
   if (still === null) return null;
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType="fade" onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType={still ? "none" : "fade"} onRequestClose={onClose}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
         <Stage promotion={promotion} still={still} onClose={onClose} />
       </SafeAreaProvider>

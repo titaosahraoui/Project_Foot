@@ -4,6 +4,7 @@ import { stadium } from "@footconnect/ui";
 import * as React from "react";
 import { View } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { panelAngle, type BallPieceName } from "../../lib/division-ball";
 import {
   bump,
   easeIn,
@@ -13,18 +14,13 @@ import {
   FLIGHT_MS,
   landingPieces,
   promotionTimeline,
-  type BallPieceName,
+  SPREAD_MS,
 } from "../../lib/promotion-timeline";
 import { Beams, Glow, Shine, Sparks, type Clock } from "./effects";
 
-const SPREAD_MS = 460;
-
-/** The way a panel points from the middle of the ball, in degrees, clockwise from the right. */
-const pointing = (panel: number) => -54 + panel * 72;
-
 /** One piece, from outside the ball to its seam. The pentagon drops straight in. */
 function FlyingPiece({ clock, at, piece, level, size }: { clock: Clock; at: number; piece: BallPieceName; level: DivisionLevel; size: number }) {
-  const angle = piece === "pentagon" ? null : (pointing(piece) * Math.PI) / 180;
+  const angle = piece === "pentagon" ? null : (panelAngle(piece) * Math.PI) / 180;
   const dx = angle === null ? 0 : Math.cos(angle);
   const dy = angle === null ? 0 : Math.sin(angle);
   const style = useAnimatedStyle(() => {
@@ -98,10 +94,9 @@ export const Stitch = React.memo(function Stitch({
   to: DivisionLevel;
   size: number;
 }) {
-  const { lands, landed } = React.useMemo(() => promotionTimeline({ from, to }), [from, to]);
+  const { lands, landed, spread, shine } = React.useMemo(() => promotionTimeline({ from, to }), [from, to]);
   const pieces = landingPieces({ from, to });
   const last = pieces[pieces.length - 1]!;
-  const spread = landed + 40;
   const whole = useAnimatedStyle(() => {
     const now = clock.value;
     let hit = 0;
@@ -120,8 +115,8 @@ export const Stitch = React.memo(function Stitch({
           <FlyingPiece key={piece} clock={clock} at={lands[i]!} piece={piece} level={to} size={size} />
         ))}
         {/* It runs from the piece that just landed across to the far side. */}
-        <SpreadingMetal clock={clock} from={spread} angle={last === "pentagon" ? 90 : pointing(last) + 180} level={to} size={size} />
-        <Shine clock={clock} at={spread + SPREAD_MS + 20} size={size} />
+        <SpreadingMetal clock={clock} from={spread} angle={last === "pentagon" ? 90 : panelAngle(last) + 180} level={to} size={size} />
+        <Shine clock={clock} at={shine} size={size} />
       </Animated.View>
       <Sparks clock={clock} landed={landed} level={to} size={size} />
     </View>

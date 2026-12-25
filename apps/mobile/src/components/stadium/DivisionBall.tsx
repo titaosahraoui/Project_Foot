@@ -1,9 +1,8 @@
 import type { DivisionLevel } from "@footconnect/shared";
 import { divisionPalette } from "@footconnect/ui";
-import * as React from "react";
 import Svg, { Circle, Defs, LinearGradient, Polygon, Stop } from "react-native-svg";
-import { ballDrawing, divisionBall, type BallShape } from "../../lib/division-ball";
-import type { BallPieceName } from "../../lib/promotion-timeline";
+import { ballDrawing, divisionBall, type BallPieceName, type BallShape } from "../../lib/division-ball";
+import { useSvgId } from "./svg-id";
 
 function Shape({ shape }: { shape: BallShape }) {
   return (
@@ -16,11 +15,6 @@ function Shape({ shape }: { shape: BallShape }) {
       strokeDasharray={shape.dash}
     />
   );
-}
-
-/** Each drawing has its own gradient id, which on web is global to the page. */
-function useFaceId(): string {
-  return `division-face-${React.useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
 }
 
 /** The gradient on a raised panel's face, in the Division's metal. */
@@ -44,7 +38,7 @@ function FaceGradient({ id, level }: { id: string; level: DivisionLevel }) {
  * says the Division.
  */
 export function DivisionBall({ level, size }: { level: DivisionLevel | null; size: number }) {
-  const face = useFaceId();
+  const face = useSvgId("division-face");
   const drawing = ballDrawing(size);
   const { ring, panels, pentagon, star } = divisionBall(level, drawing, `url(#${face})`);
   return (
@@ -60,7 +54,7 @@ export function DivisionBall({ level, size }: { level: DivisionLevel | null; siz
 
 /** One earned piece of the full drawing, where it sits on the ball and with nothing around it, so the Promotion can fly it in. */
 export function BallPiece({ level, size, piece }: { level: DivisionLevel; size: number; piece: BallPieceName }) {
-  const face = useFaceId();
+  const face = useSvgId("division-face");
   const { panels, pentagon } = divisionBall(level, "full", `url(#${face})`);
   const shapes = piece === "pentagon" ? pentagon : panels[piece]!.shapes;
   return (

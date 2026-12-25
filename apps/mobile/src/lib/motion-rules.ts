@@ -17,7 +17,7 @@ export function pressScale({
   return pressed && !reduceMotion ? scaleTo : 1;
 }
 
-/** Where a spring goes, and whether it springs there or jumps. */
+/** Where a spring or a clock goes, and whether it moves there or jumps. */
 export function springTarget(value: number, reduceMotion: boolean): { value: number; animated: boolean } {
   return { value, animated: !reduceMotion };
 }
