@@ -30,7 +30,7 @@ Name a working branch `<type>/<short-name>`, with the slice number when there is
 ### Rules for `main` and `dev`
 
 - Every change goes through a pull request. Nobody pushes directly.
-- The `build` and `desktop` checks pass before merging.
+- The `build`, `changes` and `desktop` checks pass before merging. A skipped `desktop` counts as passed: see [What CI runs](#what-ci-runs).
 - Every review conversation is resolved.
 - No force pushes, and neither branch can be deleted.
 
@@ -58,6 +58,25 @@ pnpm gate:client                                  # client or shared package cha
 ```
 
 For a Player app change, also check it in Expo Go on a real phone. For a dashboard flow, run `pnpm --filter @footconnect/desktop test:e2e` on Windows.
+
+## What CI runs
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every pull request, and on every push to `dev` and `main`. A new push to a pull request cancels the run it replaces.
+
+| Job       | What it does                                      | When                                                                     | Time                                                       |
+| --------- | ------------------------------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `build`   | Typecheck, lint, unit tests and builds, on Ubuntu | Always                                                                   | About 1 minute if no package changed, 3 if all of them did |
+| `changes` | Decides whether `desktop` runs                    | Always                                                                   | Seconds                                                    |
+| `desktop` | Debug installer and Rust tests, on Windows        | `apps/desktop/src-tauri`, an `@tauri-apps/*` version or `ci.yml` changed | About 7 minutes without a cache                            |
+
+What keeps it fast, and what to preserve when you edit it:
+
+- **Runs on `dev` fill the caches.** A pull request can only read caches saved by its own runs, its base branch or the default branch. Without the `dev` trigger, every pull request starts from nothing.
+- **Turbo skips unchanged packages.** Their typecheck, tests and build come from the cache. If a task starts reading a file outside its own package, declare it in the task's `inputs` in `turbo.json`, or CI can reuse an outdated result.
+- **Windows runs only when it can find something new.** `build` already checks the dashboard's frontend.
+- **Only `dev` saves the Rust cache.** It is large, and copies saved by pull requests would push the shared ones out of the repository's 10 GB. GitHub also deletes a cache after 7 days without use.
+
+Pull requests never build the optimised installer. That happens in `desktop-release.yml`, on a `desktop-v*` tag, so a problem only in that version shows up there.
 
 ## Commits and pull requests
 

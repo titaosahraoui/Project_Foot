@@ -28,6 +28,7 @@
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
           { "context": "build", "integration_id": 15368 },
+          { "context": "changes", "integration_id": 15368 },
           { "context": "desktop", "integration_id": 15368 }
         ]
       }
