@@ -4,19 +4,21 @@ The development world built by the reset-and-seed command (spec #103). The sourc
 
 ## The local world
 
-One command starts a private copy of this world for the Player app: PostgreSQL, Redis, the API and the lifecycle worker. It needs Docker.
+One command starts a private copy of this world for the Player app: PostgreSQL, Redis, the API, the lifecycle worker and Expo. It needs Docker.
 
 ```bash
 pnpm local-world           # the first start seeds it; later starts keep its data
 pnpm local-world --fresh   # deletes its data and seeds it again
 ```
 
-Then, in a second terminal, run `pnpm --filter @footconnect/mobile dev` and scan the code in Expo Go, with the phone on the same Wi-Fi. Leave `EXPO_PUBLIC_API_URL` at `http://localhost:4000`: the app finds this computer's address by itself.
+When the QR code appears, scan it with the phone on the same Wi-Fi to open the app in Expo Go. Press `c` to show the code again. The app always uses this world's API, whatever `EXPO_PUBLIC_API_URL` says in a `.env`.
 
 - It ignores the database and Redis in `.env`, which may point at the live pilot.
 - It shares nothing with the integration tests, so running them never touches its data.
-- It uses port 4000, so stop `pnpm dev` first. Ctrl+C stops the API and the worker.
+- It uses port 4000, so stop `pnpm dev` first. Ctrl+C stops Expo, the API and the worker.
 - On Windows, stop it before `pnpm typecheck` or `pnpm install`: a running API locks the Prisma file they regenerate.
+- The API shows only warnings and errors, so the QR code stays on screen.
+- `pnpm dev` is different: it uses the database in `.env` and applies no migrations.
 - PostgreSQL and Redis keep running in Docker. To stop them: `docker compose -f apps/api/docker-compose.local.yml stop`.
 - "After a fresh seed" in an iPhone checklist means `pnpm local-world --fresh`.
 
