@@ -21,7 +21,7 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
-import { BadgePrototype } from "./src/components/prototype-badges/Gallery"; // PROTOTYPE
+import { PromotionPrototype } from "./src/components/prototype-promotion/Setup"; // PROTOTYPE
 import { BadgeVariantProvider } from "./src/components/prototype-badges/variant"; // PROTOTYPE
 import { BellButton, Backdrop, stadiumHeader, TabBar } from "@/components/stadium";
 import { bookingHeaderTitle } from "@/components/booking";
@@ -349,7 +349,7 @@ export default function App() {
           <StatusBar style="light" />
           <NavigationRoot />
           <PortalHost />
-          <BadgePrototype />
+          <PromotionPrototype />
         </AuthProvider>
         </BadgeVariantProvider>
       </QueryClientProvider>

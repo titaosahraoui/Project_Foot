@@ -45,13 +45,18 @@ function facet(m: Ramp, deg: number): string {
 
 // ---------------------------------------------------------------- A: Stitched ball
 
-function ball(level: Level, id: string, small: boolean): string {
+/** PROTOTYPE (#253): which pieces of the Stitched ball to draw, so the Promotion can move them. */
+export type BallParts = { panels?: number[]; core?: boolean | "empty"; base?: boolean };
+
+export function ball(level: Level, id: string, small: boolean, parts: BallParts = {}): string {
   const m = METAL[level];
   const filled = level - 1;
+  const base = parts.base ?? true;
+  const coreMode = parts.core ?? true;
   const inner = small ? 20 : 18.5;
   const gap = small ? 4.2 : 2.6;
   let out = `<defs>${lin(`${id}c`, [[0, m.light], [0.5, m.mid], [1, m.dark]])}</defs>`;
-  if (!small) out += `<circle cx="50" cy="50" r="48.5" fill="#0c110d" stroke="${m.dark}" stroke-width="1.4"/>`;
+  if (!small && base) out += `<circle cx="50" cy="50" r="48.5" fill="#0c110d" stroke="${m.dark}" stroke-width="1.4"/>`;
   for (let i = 0; i < 5; i += 1) {
     const mid = -54 + i * 72;
     const [a, b] = [mid - 36, mid + 36];
@@ -61,8 +66,9 @@ function ball(level: Level, id: string, small: boolean): string {
     const o0 = push(polar(small ? 40 : 39, a + 5));
     const o1 = push(polar(small ? 40 : 39, b - 5));
     const tip = polar(small ? 50 : 46, mid);
-    const lit = i < filled;
+    const lit = parts.panels ? parts.panels.includes(i) : i < filled;
     if (!lit) {
+      if (!base) continue;
       out += poly([p0, o0, tip, o1, p1], small
         ? `fill="#ffffff" fill-opacity="0.17"`
         : `fill="#1a211c" stroke="#ffffff" stroke-opacity="0.2" stroke-width="0.9" stroke-dasharray="2.4 2"`);
@@ -86,6 +92,10 @@ function ball(level: Level, id: string, small: boolean): string {
   }
   const core = [0, 1, 2, 3, 4].map((k) => polar(inner, -90 + k * 72));
   if (small) return wrap(out + poly(core, `fill="${filled === 0 ? m.hi : m.hi}"`));
+  if (coreMode === false) return wrap(out);
+  if (coreMode === "empty") {
+    return wrap(out + poly(core, `fill="#1a211c" stroke="#ffffff" stroke-opacity="0.28" stroke-width="0.9" stroke-dasharray="2.4 2"`));
+  }
   core.forEach((p, k) => {
     const q = core[(k + 1) % 5]!;
     out += poly([p, q, [50, 50]], `fill="${facet(m, -54 + k * 72)}"`);
