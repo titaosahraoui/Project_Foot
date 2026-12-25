@@ -117,7 +117,9 @@ pnpm dev                                               # API, Player app and mar
 pnpm --filter @footconnect/api worker:dev              # in a second terminal: deadlines and reminders
 ```
 
-> **Check the target before every `--confirm`.** The seed empties whatever database `.env` points at, including the shared test one.
+> **The seed wipes the database `.env` points at.** It refuses any database or Redis that isn't on your computer.
+
+For the Player app on a phone, `pnpm local-world` starts a seeded database, Redis, API and worker in one command and ignores the connections in `.env`: see [The local world](docs/seed-accounts.md#the-local-world).
 
 Sign in to the Player app as `captain.a@footconnect.local` with `password123`. The [onboarding guide](docs/onboarding.md#set-up-your-machine) covers phones, the desktop app and the other accounts.
 

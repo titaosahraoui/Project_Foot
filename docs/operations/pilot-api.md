@@ -17,7 +17,7 @@ Everything on Render is described by `render.yaml` at the repository root and bu
 
 The pilot first had its own Supabase project, `footconnect-pilot`. It was deleted in December 2026, and since 2026-12-22 the pilot uses `FootConnect`, the project the maintainer's `.env` points at. So, from any machine whose `.env` points at Supabase:
 
-- `prisma:seed --confirm` **wipes the live pilot**. The seed's guard reads the local `NODE_ENV`, so it doesn't stop this.
+- `prisma:seed` refuses to run, even with `--confirm`: it accepts only a database and Redis on the same computer. Use `pnpm local-world` for a private seeded world.
 - `prisma:migrate` applies migrations to the live pilot, including ones not merged yet.
 - A local API or worker reads and writes the pilot's data.
 - The database holds the seeded accounts, Admin included, and their shared password is in `docs/seed-accounts.md`. Remove them, or change their passwords, before real venues sign in.
@@ -105,5 +105,5 @@ The API URL is built into each desktop installer. To move: bring up the new URL,
 
 ## Never
 
-- Never run `prisma:seed --confirm` or the integration tests against the pilot database.
+- Never point the integration tests at the pilot database, or work around the seed's refusal to run against it.
 - Never commit its credentials. They belong in Render, the password manager and your own `.env`, which git ignores.
