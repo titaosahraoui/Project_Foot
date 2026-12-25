@@ -32,7 +32,7 @@ async function main(): Promise<void> {
   // Before anything reads `.env`. Child processes inherit these too.
   Object.assign(process.env, LOCAL_WORLD_ENV);
 
-  // Checked first, so --fresh never deletes the data under a local world that is running.
+  // Checked first, so --fresh never deletes the data under an API that is using it.
   if (!(await isPortFree(Number(LOCAL_WORLD_ENV.API_PORT)))) {
     throw new Error(
       `Port ${LOCAL_WORLD_ENV.API_PORT} is in use, probably by \`pnpm dev\` or another local world. ` +
@@ -40,7 +40,8 @@ async function main(): Promise<void> {
     );
   }
 
-  const compose = "docker compose -f docker-compose.local.yml";
+  // -p: a COMPOSE_PROJECT_NAME in the shell would otherwise replace the file's project name.
+  const compose = "docker compose -p footconnect-local -f docker-compose.local.yml";
   if (values.fresh) run(`${compose} down --volumes`);
   run(`${compose} up -d --wait`);
   run("npx prisma migrate deploy");

@@ -133,7 +133,7 @@ cp .env.example .env                              # Supabase + Upstash credentia
 pnpm --filter @footconnect/api prisma:migrate     # apply migrations
 pnpm local-world                                  # private world for the phone: Postgres, Redis, API and worker, migrated and seeded. Ignores the database and Redis in .env. Needs Docker
 pnpm local-world --fresh                          # the same, after deleting its data and seeding again
-pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and lifecycle queue, then rebuilds the dev world (docs/seed-accounts.md). Refuses any database or Redis that is not on this computer
+pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and lifecycle queue, then rebuilds the dev world (docs/seed-accounts.md). Without --confirm it only reports the target. Refuses any database or Redis that is not on this computer
 pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>   # first Admin on a fresh environment; idempotent
 pnpm dev                                          # all apps
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
