@@ -1,15 +1,24 @@
 name: CI
 
+# `dev` is here to fill the caches. A pull request can only read caches saved by its own runs, its
+# base branch or the default branch (`dev`), so without a run on `dev` every pull request starts cold.
 on:
   push:
-    branches: [main]
+    branches: [main, dev]
   pull_request:
 
-# The `desktop` job runs only for changes that can affect the Windows app (see its `changes` step).
+permissions:
+  contents: read
+
+# A new push to a pull request cancels the run it replaces. Pushes to `main` and `dev` always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -19,6 +28,15 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+
+      # Turbo skips a task when nothing it reads has changed since a cached run. The lockfile and
+      # this file are in the key so the cache starts again, instead of growing, when they change.
+      - name: Restore Turbo cache
+        uses: actions/cache/restore@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/ci.yml') }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/ci.yml') }}-
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -35,63 +53,83 @@ jobs:
       - name: Build
         run: pnpm build
 
-  desktop:
-    runs-on: windows-latest
+      # Also after a failure, so the next push only repeats the tasks that did not pass.
+      - name: Save Turbo cache
+        if: ${{ !cancelled() }}
+        uses: actions/cache/save@v4
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml', '.github/workflows/ci.yml') }}-${{ github.sha }}
+
+  # Decides whether the Windows job runs. The `build` job already typechecks, tests and builds the
+  # dashboard's frontend, so Windows is only for what can break the Rust shell or the installer:
+  # `src-tauri`, or a new version of a Tauri npm package (the Tauri CLI rejects a build whose npm
+  # and Rust plugin versions differ). If the diff cannot be read, the Windows job runs.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      desktop: ${{ steps.detect.outputs.desktop }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      # A job-level `if` cannot read changed paths, and a path filter on the workflow would also
-      # skip the Ubuntu job, so the filter lives here.
-      - name: Does this change touch the desktop app?
-        id: changes
-        shell: bash
+      - name: Does this change touch the Windows shell?
+        id: detect
         env:
-          EVENT: ${{ github.event_name }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          # A pull request is checked out as a merge commit, whose first parent is the base branch.
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || github.event.before }}
         run: |
-          pattern='^(apps/desktop/|packages/|pnpm-lock\.yaml$|\.github/workflows/ci\.yml$)'
-          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif git diff --name-only "$BASE_SHA" "$GITHUB_SHA" | grep -Eq "$pattern"; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
+          desktop=false
+          if ! files=$(git diff --name-only "$BASE" HEAD); then
+            desktop=true
+          elif grep -Eq '^(apps/desktop/src-tauri/|\.github/workflows/ci\.yml$)' <<< "$files"; then
+            desktop=true
+          elif git diff -U0 "$BASE" HEAD -- pnpm-lock.yaml | grep -Eq '^[+-].*@tauri-apps/'; then
+            desktop=true
           fi
+          echo "Windows job: $desktop"
+          echo "desktop=$desktop" >> "$GITHUB_OUTPUT"
 
-      - if: steps.changes.outputs.run == 'true'
-        uses: pnpm/action-setup@v4
+  desktop:
+    needs: changes
+    if: needs.changes.outputs.desktop == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Smaller, faster builds: nobody attaches a debugger to a CI binary.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+    steps:
+      - uses: actions/checkout@v4
 
-      - if: steps.changes.outputs.run == 'true'
-        uses: actions/setup-node@v4
+      - uses: pnpm/action-setup@v4
+
+      # No pnpm cache: on Windows, unpacking it takes as long as downloading the packages.
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
 
-      - if: steps.changes.outputs.run == 'true'
-        uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@stable
 
-      - if: steps.changes.outputs.run == 'true'
-        uses: swatinem/rust-cache@v2
+      # Only `dev` saves: a pull request's copy is unreadable to every other pull request, and it
+      # pushes shared caches out of the repository's 10 GB.
+      - uses: swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
 
-      - if: steps.changes.outputs.run == 'true'
-        name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter "@footconnect/desktop..."
 
-      # Build only: no release, no signing key, so updater artifacts are switched off here.
-      - if: steps.changes.outputs.run == 'true'
-        uses: tauri-apps/tauri-action@v1
+      # A debug build, so it shares its compiled crates with `cargo test`; the optimised build
+      # happens in desktop-release.yml. Updater artifacts are off: CI has no signing key.
+      - name: Build the installer
         env:
           VITE_API_URL: https://api.example.invalid
-        with:
-          projectPath: apps/desktop
-          args: --config src-tauri/tauri.ci.conf.json
+        run: pnpm --filter @footconnect/desktop tauri build --ci --debug --config src-tauri/tauri.ci.conf.json
 
       # After the build: the Rust crate embeds the built frontend (`frontendDist`), which the build creates.
-      - if: steps.changes.outputs.run == 'true'
-        name: Rust tests
+      - name: Rust tests
         working-directory: apps/desktop/src-tauri
-        run: cargo test
+        run: cargo test --locked
