@@ -292,6 +292,8 @@ model PlayerRating {
   matchesPlayed Int      @default(0)
   /// Division level, 1 to 6 (packages/shared/src/division.ts). Null during Placement.
   division      Int?
+  /// How many of their rated matches the Player has seen the result of. Never above matchesPlayed.
+  seenMatches   Int      @default(0)
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
@@ -300,19 +302,23 @@ model PlayerRating {
 
 /// One row per rated Player per verified match.
 model PlayerRatingHistory {
-  id            String   @id @default(uuid())
-  userId        String
-  teamId        String
-  matchId       String
-  ratingBefore  Int
-  expectedScore Decimal  @db.Decimal(6, 4)
-  actualScore   Decimal  @db.Decimal(6, 4)
-  kFactor       Int
-  ratingChange  Int
-  ratingAfter   Int
+  id             String   @id @default(uuid())
+  userId         String
+  teamId         String
+  matchId        String
+  ratingBefore   Int
+  expectedScore  Decimal  @db.Decimal(6, 4)
+  actualScore    Decimal  @db.Decimal(6, 4)
+  kFactor        Int
+  ratingChange   Int
+  ratingAfter    Int
   /// Which rated match this was for the Player, from 1. The first four are Placement.
-  matchNumber   Int
-  createdAt     DateTime @default(now())
+  matchNumber    Int
+  /// Null for matches 1 to 4, and for matches older than this column.
+  divisionBefore Int?
+  /// Null for matches 1 to 3. Of the matches older than this column, only each Player's latest has one.
+  divisionAfter  Int?
+  createdAt      DateTime @default(now())
 
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)

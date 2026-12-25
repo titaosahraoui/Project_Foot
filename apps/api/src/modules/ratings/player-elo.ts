@@ -118,8 +118,10 @@ export interface PlayerRecord extends RatedPlayer {
 }
 
 export interface PlayerMatchRating extends PlayerEloChange {
-  /** The Division after the match. */
-  division: DivisionLevel | null;
+  /** Null up to the match that ends Placement. */
+  divisionBefore: DivisionLevel | null;
+  /** Null during Placement. */
+  divisionAfter: DivisionLevel | null;
 }
 
 const newPlayer = (userId: string): PlayerRecord => ({
@@ -169,7 +171,9 @@ export function rateMatch(input: {
   });
   const withDivision = (change: PlayerEloChange): PlayerMatchRating => ({
     ...change,
-    division:
+    divisionBefore:
+      change.matchNumber <= PLACEMENT_MATCHES ? null : record(change.userId).division,
+    divisionAfter:
       change.matchNumber < PLACEMENT_MATCHES
         ? null
         : nextDivision(record(change.userId).division, change.after),

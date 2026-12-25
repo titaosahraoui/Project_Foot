@@ -22,6 +22,27 @@ When the QR code appears, scan it with the phone on the same Wi-Fi to open the a
 - PostgreSQL and Redis keep running in Docker. To stop them: `docker compose -f apps/api/docker-compose.local.yml stop`.
 - "After a fresh seed" in an iPhone checklist means `pnpm local-world --fresh`.
 
+## Test Promotions
+
+Gives a Player a Promotion to look at (spec #260). Start the local world first, then in another terminal:
+
+```bash
+pnpm test-promotion --player player.a2 --case up
+```
+
+| Case | What happens | What is waiting |
+| --- | --- | --- |
+| `up` | One Division up, Silver to Gold | A Promotion |
+| `up-two` | Silver to Platinum over two matches | One Promotion, two Divisions up |
+| `first` | The fourth rated match, a win | A first Division, Gold |
+| `diamond` | Platinum to Diamond | A Promotion |
+| `drop` | Gold to Silver | Nothing |
+| `up-and-down` | Silver to Gold and back to Silver | Nothing |
+
+- It puts the Player's Elo just short of the line, then verifies real matches with full Lineups, so the match page and the notifications are real too. Everyone else in both Lineups is rated as well.
+- Any Player with a Team works, in any order and as often as you like. It rewrites that Player's rating: `first` removes their matches after the third from it, and a new Player plays the missing ones first.
+- It always uses the local world, never the database in `.env`. It refuses a database or Redis that isn't on this computer.
+
 ## The seed command
 
 The local world runs this for you. Use it for a local database of your own, set in `.env`.

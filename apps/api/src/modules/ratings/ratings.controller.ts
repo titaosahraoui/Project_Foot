@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import {
   idSchema,
   leaderboardQuerySchema,
+  markMatchesSeenInputSchema,
   paginationQuerySchema,
 } from "@footconnect/shared";
 import * as service from "./ratings.service";
@@ -31,6 +32,21 @@ export async function getPlayerRatingHandler(
 ): Promise<void> {
   const userId = idSchema.parse(req.params.userId);
   res.json(await service.getPlayerRating(userId));
+}
+
+export async function getMyPromotionHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  res.json(await service.getWaitingPromotion(req.userId!));
+}
+
+export async function markMyMatchesSeenHandler(
+  req: Request,
+  res: Response,
+): Promise<void> {
+  const { matchNumber } = markMatchesSeenInputSchema.parse(req.body);
+  res.json(await service.markMatchesSeen(req.userId!, matchNumber));
 }
 
 export async function getLeaderboardHandler(

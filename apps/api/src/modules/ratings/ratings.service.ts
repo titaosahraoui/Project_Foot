@@ -12,9 +12,11 @@ import {
   type PaginatedLeaderboard,
   type PaginatedRatingHistory,
   type PlayerRatingSummary,
+  type PlayerSeenMatches,
   type TeamCompetitiveSummary,
   type TeamRatingSummary,
   type ViewerPlayerRating,
+  type WaitingPromotion,
 } from "@footconnect/shared";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -31,6 +33,7 @@ import {
   type PlayerRecord,
   type RatedPlayer,
 } from "./player-elo";
+import { matchPromotion, waitingPromotion } from "./promotion";
 import * as repo from "./ratings.repository";
 
 /** A Team without a rating yet starts at 1000, Unranked. */
@@ -306,12 +309,66 @@ export async function getPlayerMatchChange(
 ): Promise<ViewerPlayerRating | null> {
   const history = await repo.findPlayerRatingHistory(matchId, userId, tx);
   if (!history) return null;
-  const { matchNumber, ratingChange, ratingAfter } = history;
+  const { matchNumber, ratingChange, ratingAfter, divisionBefore, divisionAfter } = history;
   return {
     matchNumber,
     change: matchNumber > PLACEMENT_MATCHES ? ratingChange : null,
     after: matchNumber >= PLACEMENT_MATCHES ? ratingAfter : null,
+    divisionBefore: toDivision(divisionBefore),
+    divisionAfter: toDivision(divisionAfter),
   };
+}
+
+/** The Team a match rated the Player for, or null when it didn't rate them. */
+export async function getRatedTeamId(
+  matchId: string,
+  userId: string,
+  tx?: RepositoryContext,
+): Promise<string | null> {
+  return (await repo.findPlayerRatingHistory(matchId, userId, tx))?.teamId ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Promotions (Spec 18)
+// ---------------------------------------------------------------------------
+
+const NOTHING_RATED: PlayerSeenMatches = { matchNumber: 0, seenMatches: 0 };
+
+/** The Promotion or first Division the Player hasn't seen yet, and what to mark once they have. */
+export async function getWaitingPromotion(
+  userId: string,
+  tx?: RepositoryContext,
+): Promise<WaitingPromotion> {
+  const rating = await repo.findSeenPlayerRating(userId, tx);
+  if (!rating) return { ...NOTHING_RATED, promotion: null };
+  const { matchesPlayed, seenMatches } = rating;
+  // Bounded by the rating just read: a result verified since then waits for the next call.
+  const histories = await repo.findPlayerRatingHistories(
+    userId,
+    { from: seenMatches, to: matchesPlayed },
+    tx,
+  );
+
+  const seen: PlayerSeenMatches = { matchNumber: matchesPlayed, seenMatches };
+  const waiting = waitingPromotion({ ...toPlayerRecord(rating), seenMatches }, histories);
+  if (!waiting) return { ...seen, promotion: null };
+  const { matchId, ...promotion } = waiting;
+  const match = await repo.findRatedMatchResult(matchId, userId, tx);
+  if (!match?.result) return { ...seen, promotion: null };
+  const { id, homeTeam, awayTeam, result } = match;
+  return { ...seen, promotion: { ...promotion, match: { id, homeTeam, awayTeam, ...result } } };
+}
+
+/** Marks the Player's matches as seen up to `matchNumber`. A repeated or late call changes nothing. */
+export async function markMatchesSeen(
+  userId: string,
+  matchNumber: number,
+): Promise<PlayerSeenMatches> {
+  await repo.raiseSeenMatches(userId, matchNumber);
+  const rating = await repo.findSeenPlayerRating(userId);
+  return rating
+    ? { matchNumber: rating.matchesPlayed, seenMatches: rating.seenMatches }
+    : NOTHING_RATED;
 }
 
 function toPlayerHistory(
@@ -329,6 +386,8 @@ function toPlayerHistory(
     ratingChange: player.change,
     ratingAfter: player.after,
     matchNumber: player.matchNumber,
+    divisionBefore: player.divisionBefore,
+    divisionAfter: player.divisionAfter,
     createdAt,
   };
 }
@@ -446,13 +505,14 @@ export async function applyVerifiedResult(
       currentTx,
     );
 
-    for (const player of [...playerRatings.home, ...playerRatings.away]) {
+    const ratedPlayers = [...playerRatings.home, ...playerRatings.away];
+    for (const player of ratedPlayers) {
       await repo.updatePlayerRating(
         {
           userId: player.userId,
           rating: player.after,
           matchesPlayed: player.matchNumber,
-          division: player.division,
+          division: player.divisionAfter,
         },
         currentTx,
       );
@@ -508,7 +568,30 @@ export async function applyVerifiedResult(
       currentTx,
     );
 
-    return repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+    const histories = await repo.findRatingHistoriesByMatchId(parsed.matchId, currentTx);
+    const promoted = ratedPlayers.flatMap((player) => {
+      const kind = matchPromotion(player);
+      const { userId, divisionAfter: division, after: elo, change } = player;
+      if (!kind || division === null) return [];
+      return [{ userId, kind, division, elo, ...(kind === "PROMOTION" ? { change } : {}) }];
+    });
+    if (promoted.length > 0) {
+      const teamName = (teamId: string) => histories.find((h) => h.teamId === teamId)!.team.name;
+      await notificationsService.recordOutboxEvent(
+        `player:promoted:${parsed.matchId}`,
+        "player.promoted",
+        {
+          matchId: parsed.matchId,
+          homeTeamName: teamName(parsed.homeTeamId),
+          awayTeamName: teamName(parsed.awayTeamId),
+          homeScore: parsed.homeScore,
+          awayScore: parsed.awayScore,
+          players: promoted,
+        } satisfies notificationsService.PlayerPromotedPayload,
+        currentTx,
+      );
+    }
+    return histories;
   };
 
   try {
@@ -552,20 +635,27 @@ export class PlayerRatingLedger {
       [rated.away, match.awayTeamId],
     ] as const) {
       for (const player of side) {
-        const { userId, after, matchNumber, division } = player;
-        this.players.set(userId, { userId, elo: after, ratedMatches: matchNumber, division });
+        const { userId, after, matchNumber, divisionAfter } = player;
+        this.players.set(userId, {
+          userId,
+          elo: after,
+          ratedMatches: matchNumber,
+          division: divisionAfter,
+        });
         this.histories.push(toPlayerHistory(player, { matchId: match.matchId, teamId, createdAt }));
       }
     }
     return rated;
   }
 
-  get ratings(): repo.PlayerRatingRow[] {
+  /** Every match counts as seen: replaying the past promotes nobody. */
+  get ratings(): repo.SeenPlayerRatingRow[] {
     return [...this.players.values()].map(({ userId, elo, ratedMatches, division }) => ({
       userId,
       rating: elo,
       matchesPlayed: ratedMatches,
       division,
+      seenMatches: ratedMatches,
     }));
   }
 }
@@ -573,7 +663,7 @@ export class PlayerRatingLedger {
 export interface PlayerRatingsReplay {
   /** How many of the matches rated at least one Player. */
   matches: number;
-  ratings: repo.PlayerRatingRow[];
+  ratings: repo.SeenPlayerRatingRow[];
   histories: Prisma.PlayerRatingHistoryCreateManyInput[];
 }
 

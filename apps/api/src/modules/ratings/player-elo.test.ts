@@ -243,7 +243,7 @@ describe("rateMatch", () => {
 
   it("counts a Player it has no record of as new", () => {
     const rated = rateMatch({ ...match, players: new Map() });
-    expect(rated.home[0]).toMatchObject({ before: 1000, change: 32, matchNumber: 1, division: null });
+    expect(rated.home[0]).toMatchObject({ before: 1000, change: 32, matchNumber: 1, divisionBefore: null, divisionAfter: null });
   });
 
   it.each([
@@ -254,10 +254,10 @@ describe("rateMatch", () => {
       ...match,
       players: new Map([...records(home, 1000, ratedMatches), ...records(away, 1000)]),
     });
-    expect(rated.home[0]).toMatchObject({ after, division });
+    expect(rated.home[0]).toMatchObject({ after, divisionAfter: division });
   });
 
   it("keeps a Division within the cushion", () => {
-    expect(rateMatch(match).away[0]).toMatchObject({ after: 984, division: 4 });
+    expect(rateMatch(match).away[0]).toMatchObject({ after: 984, divisionBefore: 4, divisionAfter: 4 });
   });
 });

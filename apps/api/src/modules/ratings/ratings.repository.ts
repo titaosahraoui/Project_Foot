@@ -116,6 +116,11 @@ export interface PlayerRatingRow {
   division: number | null;
 }
 
+export interface SeenPlayerRatingRow extends PlayerRatingRow {
+  /** How many of their rated matches the Player has seen the result of. */
+  seenMatches: number;
+}
+
 /**
  * Locks each Player's rating until the transaction ends, creating the missing ones first.
  * Always in id order, so two results that share Players wait for each other, never deadlock.
@@ -164,7 +169,7 @@ export function findRatingHistoriesInOrder(db: RepositoryContext = prisma) {
 }
 
 export async function replaceAllPlayerRatings(
-  ratings: PlayerRatingRow[],
+  ratings: SeenPlayerRatingRow[],
   histories: Prisma.PlayerRatingHistoryCreateManyInput[],
   tx: RepositoryContext,
 ): Promise<void> {
@@ -181,8 +186,80 @@ export function findPlayerRatingHistory(
 ) {
   return db.playerRatingHistory.findUnique({
     where: { matchId_userId: { matchId, userId } },
-    select: { matchNumber: true, ratingChange: true, ratingAfter: true },
+    select: {
+      teamId: true,
+      matchNumber: true,
+      ratingChange: true,
+      ratingAfter: true,
+      divisionBefore: true,
+      divisionAfter: true,
+    },
   });
+}
+
+export function findSeenPlayerRating(
+  userId: string,
+  db: RepositoryContext = prisma,
+): Promise<SeenPlayerRatingRow | null> {
+  return db.playerRating.findUnique({
+    where: { userId },
+    select: { userId: true, rating: true, matchesPlayed: true, division: true, seenMatches: true },
+  });
+}
+
+/** A Player's rated matches from one match number to another, both included, in order. */
+export function findPlayerRatingHistories(
+  userId: string,
+  { from, to }: { from: number; to: number },
+  db: RepositoryContext = prisma,
+) {
+  return db.playerRatingHistory.findMany({
+    where: { userId, matchNumber: { gte: from, lte: to } },
+    orderBy: { matchNumber: "asc" },
+    select: {
+      matchId: true,
+      matchNumber: true,
+      ratingAfter: true,
+      divisionBefore: true,
+      divisionAfter: true,
+    },
+  });
+}
+
+/** The Teams and score of a match that rated the Player. */
+export async function findRatedMatchResult(
+  matchId: string,
+  userId: string,
+  db: RepositoryContext = prisma,
+) {
+  const team = { select: { id: true, name: true, logoUrl: true } };
+  const history = await db.playerRatingHistory.findUnique({
+    where: { matchId_userId: { matchId, userId } },
+    select: {
+      match: {
+        select: {
+          id: true,
+          homeTeam: team,
+          awayTeam: team,
+          result: { select: { homeScore: true, awayScore: true } },
+        },
+      },
+    },
+  });
+  return history?.match ?? null;
+}
+
+/** Raises `seenMatches` in one statement, so calls that race can't lower it or pass the matches played. */
+export async function raiseSeenMatches(
+  userId: string,
+  matchNumber: number,
+  db: RepositoryContext = prisma,
+): Promise<void> {
+  await db.$executeRaw`
+    UPDATE player_ratings
+    SET "seenMatches" = GREATEST("seenMatches", LEAST(${matchNumber}::int, "matchesPlayed"))
+    WHERE "userId" = ${userId}
+  `;
 }
 
 export function updatePlayerRating(

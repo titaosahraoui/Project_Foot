@@ -51,7 +51,10 @@ import type {
   PaginatedMatches,
   PaginatedNotifications,
   PaginatedRatingHistory,
+  MarkMatchesSeenInput,
   PlayerRatingSummary,
+  PlayerSeenMatches,
+  WaitingPromotion,
   PaginatedRecommendations,
   PaginationQuery,
   GameOption,
@@ -352,6 +355,10 @@ export interface ApiClient {
   ): Promise<PaginatedRatingHistory>;
   getLeaderboard(query?: LeaderboardQuery): Promise<PaginatedLeaderboard>;
   getPlayerRating(userId: string): Promise<PlayerRatingSummary>;
+  /** The signed-in Player's waiting Promotion or first Division, if there is one. */
+  getMyPromotion(): Promise<WaitingPromotion>;
+  /** Marks the signed-in Player's matches as seen, up to and including `matchNumber`. */
+  markMyMatchesSeen(matchNumber: number): Promise<PlayerSeenMatches>;
 
   // Notifications (Milestone 13)
   getNotifications(query?: ListNotificationsQuery): Promise<PaginatedNotifications>;
@@ -814,6 +821,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
     getPlayerRating: (userId: string) =>
       request<PlayerRatingSummary>(`/api/v1/ratings/players/${userId}`),
+    getMyPromotion: () => request<WaitingPromotion>("/api/v1/ratings/me/promotion"),
+    markMyMatchesSeen: (matchNumber: number) =>
+      post<PlayerSeenMatches>("/api/v1/ratings/me/seen", {
+        matchNumber,
+      } satisfies MarkMatchesSeenInput),
 
     // Notifications (Milestone 13)
     getNotifications: (query?: ListNotificationsQuery) => {

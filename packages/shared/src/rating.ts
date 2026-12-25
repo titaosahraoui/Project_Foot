@@ -43,6 +43,57 @@ export const playerRatingSummarySchema = z.object({
 export type PlayerRatingSummary = z.infer<typeof playerRatingSummarySchema>;
 
 // ---------------------------------------------------------------------------
+// Promotions (Spec 18)
+// ---------------------------------------------------------------------------
+
+const promotionTeamSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  logoUrl: z.string().nullable(),
+});
+
+/** A Promotion, or a first Division, that the Player hasn't seen yet. */
+export const playerPromotionSchema = z.object({
+  kind: z.enum(["PROMOTION", "FIRST_DIVISION"]),
+  /** The Division last seen. Null for a first Division. */
+  divisionFrom: divisionLevelSchema.nullable(),
+  /** The Division held now. */
+  divisionTo: divisionLevelSchema,
+  /** The Elo last seen. Null for a first Division: it was hidden during Placement. */
+  eloFrom: z.number().int().nullable(),
+  /** The Elo now. It can be below the Division's lower limit, inside the cushion. */
+  eloTo: z.number().int(),
+  /** The match that lifted the Player. */
+  match: z.object({
+    id: z.string().uuid(),
+    homeTeam: promotionTeamSchema,
+    awayTeam: promotionTeamSchema,
+    homeScore: z.number().int().nonnegative(),
+    awayScore: z.number().int().nonnegative(),
+  }),
+});
+export type PlayerPromotion = z.infer<typeof playerPromotionSchema>;
+
+export const playerSeenMatchesSchema = z.object({
+  /** The number of the Player's latest rated match, or 0. Send this one to mark it as seen. */
+  matchNumber: z.number().int().nonnegative(),
+  /** How many of their rated matches the Player has seen the result of. */
+  seenMatches: z.number().int().nonnegative(),
+});
+export type PlayerSeenMatches = z.infer<typeof playerSeenMatchesSchema>;
+
+export const waitingPromotionSchema = playerSeenMatchesSchema.extend({
+  promotion: playerPromotionSchema.nullable(),
+});
+export type WaitingPromotion = z.infer<typeof waitingPromotionSchema>;
+
+export const markMatchesSeenInputSchema = z.object({
+  /** The `matchNumber` the app was given, so a late call can't hide a newer Promotion. */
+  matchNumber: z.number().int().positive().max(2_147_483_647),
+});
+export type MarkMatchesSeenInput = z.infer<typeof markMatchesSeenInputSchema>;
+
+// ---------------------------------------------------------------------------
 // Rating History Entry Schema (M12-T02)
 // ---------------------------------------------------------------------------
 

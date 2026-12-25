@@ -9,7 +9,7 @@ import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
 /**
  * Teams, saved Lineups and matches written straight to the database, for tests of what happens
  * from kick-off to a Verified Result. Everything belongs to users this file creates, so
- * `clearMatchWorld` removes it all.
+ * `clearMatchWorld` removes it all. The test Promotions command plays its matches with them too.
  */
 
 const HOUR_MS = 3_600_000;
@@ -104,6 +104,11 @@ export async function saveTestLineup(
 /** The Lineup a Captain submitted for a match. */
 export async function submitTestLineup(matchId: string, team: TestTeam, playerIds = team.playerIds): Promise<void> {
   const formation = SUPPORTED_FORMATIONS.FIVE_A_SIDE;
+  const users = await prisma.user.findMany({
+    where: { id: { in: playerIds } },
+    select: { id: true, displayName: true, avatarUrl: true, position: true },
+  });
+  const byId = new Map(users.map((user) => [user.id, user]));
   await prisma.matchLineupSnapshot.create({
     data: {
       matchId,
@@ -113,7 +118,9 @@ export async function submitTestLineup(matchId: string, team: TestTeam, playerId
       players: {
         create: playerIds.map((userId, i) => ({
           userId,
-          displayName: `Player ${i + 1}`,
+          displayName: byId.get(userId)!.displayName,
+          avatarUrl: byId.get(userId)!.avatarUrl,
+          primaryPosition: byId.get(userId)!.position,
           positionCode: formation.positions[i]!,
           sortOrder: i,
         })),
@@ -151,6 +158,7 @@ export async function createTestMatch(
       lat: 36.75,
       lng: 3.05,
       surface: "ARTIFICIAL_TURF",
+      isActive: false, // nobody can book it
       currency: "DZD",
     },
   });

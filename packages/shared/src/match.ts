@@ -5,6 +5,7 @@ import {
   offlinePaymentStatusSchema,
 } from "./booking";
 import { paginationQuerySchema } from "./common";
+import { divisionLevelSchema } from "./division";
 import { playerPositionSchema } from "./user";
 
 export const matchStatusSchema = z.enum([
@@ -151,6 +152,13 @@ export const viewerPlayerRatingSchema = z.object({
   matchNumber: z.number().int().positive(),
   change: z.number().int().nullable(),
   after: z.number().int().nullable(),
+  /** The Division before the match. Null up to match 4, and for matches from before Spec 18. */
+  divisionBefore: divisionLevelSchema.nullable().optional(),
+  /**
+   * The Division after the match. Null for matches 1 to 3. A match from before Spec 18 can have
+   * one with no `divisionBefore`: only match 4 is a first Division.
+   */
+  divisionAfter: divisionLevelSchema.nullable().optional(),
 });
 export type ViewerPlayerRating = z.infer<typeof viewerPlayerRatingSchema>;
 
