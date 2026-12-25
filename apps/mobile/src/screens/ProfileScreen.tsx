@@ -81,6 +81,7 @@ export function ProfileScreen({ navigation, route }: Props) {
             area={area}
             numbers={teams.data ? profileNumbers(teams.data, user?.id) : null}
             elo={profileElo(rating.data, rating.isError)}
+            onOpenLadder={(standing) => navigation.navigate("DivisionLadder", { standing })}
           />
         </Entrance>
 

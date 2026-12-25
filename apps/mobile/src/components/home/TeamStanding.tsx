@@ -3,8 +3,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { TeamCompetitiveSummary } from "@footconnect/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";
+import { teamStanding } from "../../lib/division-standing";
 import { queryKeys } from "../../lib/query-keys";
-import { getRatingDisplay } from "../../lib/rating-display";
 import { lastChange, rankWords, recentForm } from "../../lib/standing";
 import { StandingBoard } from "./StandingBoard";
 
@@ -36,8 +36,7 @@ function TeamStanding({
   const items = history.data?.items ?? [];
   return (
     <StandingBoard
-      rating={getRatingDisplay(team.competitive ?? undefined)}
-      division={team.competitive?.division ?? null}
+      standing={teamStanding(team.competitive)}
       change={lastChange(items)}
       rank={rankWords({ rank: rating.data?.rank, rankedTeamsCount: rating.data?.rankedTeamsCount })}
       form={recentForm(items)}

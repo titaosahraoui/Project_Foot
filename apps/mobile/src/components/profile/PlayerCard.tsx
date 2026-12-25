@@ -1,10 +1,11 @@
 import { Icon } from "@/components/ui/icon";
-import { DivisionBadge, Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
-import type { AuthUser, DivisionLevel, PlayerPosition } from "@footconnect/shared";
+import { Eyebrow, raisedSurface, StandingBlock, useCountUp } from "@/components/stadium";
+import type { AuthUser, PlayerPosition } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import { MapPin } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
+import type { DivisionStanding } from "../../lib/division-standing";
 import { positionBand, skillPips, type ProfileElo, type profileNumbers } from "../../lib/profile-card";
 import { FONT } from "../../theme/font-names";
 import { PlayerAvatar } from "../team";
@@ -22,14 +23,10 @@ const BAND: Record<PlayerPosition | "none", string> = {
 function CardNumber({
   label,
   value,
-  division = null,
-  caption,
   spoken,
 }: {
   label: string;
   value: number | null;
-  division?: DivisionLevel | null;
-  caption?: string;
   spoken: string;
 }) {
   const counted = useCountUp(value);
@@ -39,11 +36,27 @@ function CardNumber({
       <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 32, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
         {value === null ? "—" : (counted ?? value)}
       </Text>
-      {division ? <DivisionBadge level={division} /> : null}
-      {caption ? (
-        <Text numberOfLines={2} style={{ textAlign: "center", fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary }}>
-          {caption}
-        </Text>
+    </View>
+  );
+}
+
+/** The full badge's size on the card, in points. */
+const BADGE = 104;
+
+/** The Player Elo's block. It keeps its height while it loads, so the card doesn't jump. */
+function PlayerElo({ elo, onOpenLadder }: { elo: ProfileElo; onOpenLadder: (standing: DivisionStanding) => void }) {
+  if (elo.standing) {
+    const { standing } = elo;
+    return <StandingBlock standing={standing} size={BADGE} onPress={() => onOpenLadder(standing)} />;
+  }
+  return (
+    <View accessible accessibilityLabel={elo.spoken} style={{ minHeight: BADGE, justifyContent: "center", gap: 2 }}>
+      <Eyebrow>Player Elo</Eyebrow>
+      <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 44, lineHeight: 46, color: colors.textPrimary }}>
+        —
+      </Text>
+      {elo.caption ? (
+        <Text style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary }}>{elo.caption}</Text>
       ) : null}
     </View>
   );
@@ -51,20 +64,22 @@ function CardNumber({
 
 /**
  * You as a portrait card: a band with the position code big and its word, and the avatar; the name
- * big with the email; skill as four pips and a word, and the area with a pin; the bio; then Teams,
- * Captain of and your Player Elo with its Division along the bottom, counting up. During Placement
- * the Elo is a dash over "Placement 2 of 4".
+ * big with the email; skill as four pips and a word, and the area with a pin; the bio; then
+ * the full Division badge beside your Player Elo, which opens the ladder; then Teams and Captain of
+ * along the bottom, counting up. During Placement the badge is the empty ball.
  */
 export function PlayerCard({
   profile,
   area,
   numbers,
   elo,
+  onOpenLadder,
 }: {
   profile: AuthUser;
   area: string | null;
   numbers: ReturnType<typeof profileNumbers> | null;
   elo: ProfileElo;
+  onOpenLadder: (standing: DivisionStanding) => void;
 }) {
   const band = positionBand(profile.position);
   const pips = skillPips(profile.skillLevel);
@@ -127,6 +142,10 @@ export function PlayerCard({
         ) : null}
       </View>
 
+      <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: colors.borderSubtle, overflow: "hidden" }}>
+        <PlayerElo elo={elo} onOpenLadder={onOpenLadder} />
+      </View>
+
       <View style={{ flexDirection: "row", paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.borderSubtle }}>
         <CardNumber label="Teams" value={numbers?.teams ?? null} spoken={numbers ? `Teams, ${numbers.teams}` : "Teams loading"} />
         <CardNumber
@@ -134,7 +153,6 @@ export function PlayerCard({
           value={numbers?.captainOf ?? null}
           spoken={numbers ? `Captain of ${numbers.captainOf}` : "Captain of, loading"}
         />
-        <CardNumber label="Player Elo" {...elo} />
       </View>
     </View>
   );

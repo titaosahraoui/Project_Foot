@@ -5,6 +5,7 @@ export { Crest } from "./Crest";
 export { CountdownBar } from "./CountdownBar";
 export { DivisionBadge } from "./DivisionBadge";
 export { DivisionBall } from "./DivisionBall";
+export { DivisionProgress, DivisionWord, EmptyStanding, FullBadge, StandingBlock } from "./DivisionStanding";
 export { Dock } from "./Dock";
 export { glassAvailable, GlassSurface } from "./glass";
 export * as haptics from "./haptics";

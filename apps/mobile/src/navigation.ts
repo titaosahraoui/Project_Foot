@@ -1,5 +1,6 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import type { FormatCode, MatchChallengeDetail, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
+import type { DivisionStanding } from "./lib/division-standing";
 
 /**
  * What the Lineup's pick sheet hands back to the page that opened it: the Player chosen for a
@@ -72,6 +73,8 @@ export type SharedPagesParamList = {
     draft: [string, string][];
     sourceKey: string;
   };
+  /** The ladder: a sheet with the six Divisions, from Profile for you and from Your standing for your Team. */
+  DivisionLadder: { standing: DivisionStanding };
 };
 
 export type HomeStackParamList = SharedPagesParamList & {

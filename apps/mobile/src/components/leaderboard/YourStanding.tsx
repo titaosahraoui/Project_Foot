@@ -1,42 +1,35 @@
-import { Crest, DivisionBadge, Eyebrow, raisedSurface, useCountUp } from "@/components/stadium";
-import type { DivisionLevel } from "@footconnect/shared";
+import { Crest, Eyebrow, raisedSurface, StandingBlock } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
-import * as React from "react";
 import { Text, View } from "react-native";
-import { teamEloLabel } from "../../lib/division-words";
+import type { DivisionStanding } from "../../lib/division-standing";
 import { rankWords } from "../../lib/standing";
 import { FONT } from "../../theme/font-names";
 
 /**
- * Your standing over the podium: your crest and Team, Rank "3 of 7" and Elo counting up with its
- * Division, then the gaps ("26 Elo to No. 2, Kouba Stars"), "Top of Algiers", or why an Unranked
- * Team has no rank.
+ * Your standing over the podium: your crest and Team; the full Division badge beside the Team Elo,
+ * which opens the Team's ladder; then Rank "3 of 7" with the gaps ("26 Elo to No. 2, Kouba Stars")
+ * or "Top of Algiers". An Unranked Team has the empty ball and its words, and no Rank.
  */
 export function YourStanding({
   team,
   rank,
   rankedTeamsCount,
-  elo,
-  division,
+  standing,
   lines,
+  onOpenLadder,
 }: {
   team: { id: string; name: string };
   rank: number | null | undefined;
   rankedTeamsCount?: number;
-  elo: number;
-  /** Null while the Team is Unranked. */
-  division: DivisionLevel | null;
+  standing: DivisionStanding;
   lines: readonly string[];
+  onOpenLadder: () => void;
 }) {
-  const words = rankWords({ rank, rankedTeamsCount });
-  const counted = useCountUp(elo) ?? elo;
+  // A ranked Team whose Rank hasn't loaded has no Rank to show, and is never called Unranked.
+  const words = rank === null || rank === undefined ? null : rankWords({ rank, rankedTeamsCount });
   return (
-    <View
-      accessible
-      accessibilityLabel={[`Your Team, ${team.name}`, words.label, teamEloLabel(elo, division), ...lines].join(". ")}
-      style={[raisedSurface, { padding: 16, gap: 12 }]}
-    >
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+    <View style={[raisedSurface, { padding: 16, gap: 14 }]}>
+      <View accessible accessibilityLabel={`Your standing, ${team.name}`} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
         <Crest teamId={team.id} name={team.name} size={44} />
         <View style={{ flex: 1, gap: 2 }}>
           <Eyebrow>Your standing</Eyebrow>
@@ -45,30 +38,28 @@ export function YourStanding({
           </Text>
         </View>
       </View>
-      <View style={{ flexDirection: "row" }}>
-        <View style={{ flex: 1, gap: 2 }}>
-          <Eyebrow>Rank</Eyebrow>
-          <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 38, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-            {words.value}
-          </Text>
-        </View>
-        <View style={{ flex: 1, gap: 2, borderLeftWidth: 1, borderLeftColor: colors.borderSubtle, paddingLeft: 14 }}>
-          <Eyebrow>Elo</Eyebrow>
-          <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 38, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-            {counted}
-          </Text>
-          {division ? <DivisionBadge level={division} size="md" /> : null}
-        </View>
-      </View>
-      {lines.length > 0 ? (
-        <View style={{ gap: 4 }}>
+      <StandingBlock standing={standing} size={84} onPress={onOpenLadder} />
+      {standing.level === null || (!words && lines.length === 0) ? null : (
+        <View
+          accessible
+          accessibilityLabel={[words?.label, ...lines].filter(Boolean).join(". ")}
+          style={{ gap: 4, borderTopWidth: 1, borderTopColor: colors.borderSubtle, paddingTop: 10 }}
+        >
+          {words ? (
+            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
+              <Eyebrow>Rank</Eyebrow>
+              <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 28, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
+                {words.value}
+              </Text>
+            </View>
+          ) : null}
           {lines.map((line) => (
             <Text key={line} style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
               {line}
             </Text>
           ))}
         </View>
-      ) : null}
+      )}
     </View>
   );
 }
