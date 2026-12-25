@@ -4,6 +4,8 @@ Map #250, ticket #259. Throwaway: never merge this branch. It builds on `prototy
 
 **Question:** which places give the Stitched ball room, what about Placement and Unranked, and can a Player see the whole ladder?
 
+**Answer (25 December 2026): A, Beside the number**, with the ladder as a sheet for Players and Teams.
+
 - **A, Beside the number:** full badge on Profile, Home and Your standing; the ladder is a sheet
 - **B, Ladder on the card:** a strip of all six; no extra page
 - **C, One big moment:** a hero on Profile only; the ladder is a page to climb
