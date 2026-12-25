@@ -3,7 +3,7 @@ import { PressBounce, raisedSurface } from "@/components/stadium";
 import type { NotificationDto } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import type { LucideIcon } from "lucide-react-native";
-import { Bell, Calendar, CalendarClock, CircleAlert, ShieldCheck, Swords, TrendingUp, Users } from "lucide-react-native";
+import { Bell, Calendar, CalendarClock, CircleAlert, Medal, ShieldCheck, Swords, TrendingUp, Users } from "lucide-react-native";
 import * as React from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
@@ -19,6 +19,7 @@ const ICONS: Record<NotificationIconName, LucideIcon> = {
   "calendar-clock": CalendarClock,
   "shield-check": ShieldCheck,
   "trending-up": TrendingUp,
+  medal: Medal,
   users: Users,
   bell: Bell,
 };
@@ -30,6 +31,7 @@ const KIND_COLOR: Record<NotificationKind, string> = {
   match: stadium.kindMatch,
   outcome: stadium.kindOutcome,
   elo: stadium.kindElo,
+  division: stadium.kindDivision,
   team: stadium.kindTeam,
   other: stadium.kindOther,
 };

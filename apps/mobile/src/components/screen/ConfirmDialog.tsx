@@ -9,6 +9,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Text } from "@/components/ui/text";
+import { useOccupied } from "../../lib/player-activity";
 
 /**
  * Asks before a destructive command: Close window, Decline, Cancel. The confirm button is
@@ -33,6 +34,7 @@ function ConfirmDialog({
   onConfirm: () => void;
   portalHost?: string;
 }) {
+  useOccupied(open);
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent portalHost={portalHost}>

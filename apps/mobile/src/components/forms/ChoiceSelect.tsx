@@ -1,3 +1,4 @@
+import * as React from "react";
 import { Platform } from "react-native";
 import {
   Select,
@@ -8,6 +9,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Choice } from "../../lib/matchmaking-forms";
+import { useOccupied } from "../../lib/player-activity";
 
 /**
  * A Select over a list of choices, named by its FormField's label. The trigger gets
@@ -30,10 +32,13 @@ function ChoiceSelect({
   invalid?: boolean;
   portalHost?: string;
 }) {
+  const [open, setOpen] = React.useState(false);
+  useOccupied(open);
   const selected = choices.find((c) => c.value === value);
   return (
     <Select
       value={selected ? { value: selected.value, label: selected.label } : undefined}
+      onOpenChange={setOpen}
       onValueChange={(option) => option && onChange(option.value)}
     >
       <SelectTrigger

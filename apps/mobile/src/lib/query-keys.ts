@@ -45,6 +45,8 @@ export const queryKeys = {
   teamRating: (teamId: string) => ["teamRating", teamId] as const,
   /** A Player's own Elo and Division, or how far through Placement they are. */
   playerRating: (userId: string) => ["playerRating", userId] as const,
+  /** The Player's waiting Promotion or first Division. */
+  waitingPromotion: (userId: string) => ["waitingPromotion", userId] as const,
   /** A Booking outcome, for a Captain to review. */
   teamOutcome: (id: string) => ["team-outcome", id] as const,
   team: (id: string) => ["team", id] as const,
