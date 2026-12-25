@@ -7,6 +7,7 @@ config({ path: resolve(__dirname, "../../../.env") });
 /**
  * Reset-and-seed command (spec #103). Empties the database and the lifecycle queue, then
  * rebuilds the development world. Without --confirm it only reports what it would wipe.
+ * It refuses, with or without --confirm, unless the database and Redis are on this computer.
  *
  *   pnpm --filter @footconnect/api prisma:seed            # dry run: target and row counts
  *   pnpm --filter @footconnect/api prisma:seed --confirm  # wipe and rebuild
@@ -18,6 +19,8 @@ async function main() {
 
   // Loaded after dotenv so the Prisma client and the queue see the connection settings.
   const { env } = await import("../src/config/env");
+  const { assertLocalServices } = await import("../src/dev/local-only");
+  assertLocalServices(env);
   const { prisma } = await import("../src/lib/prisma");
   const { assertSeedAllowed, clearLifecycleQueue, resetAndSeed } = await import("../src/dev/seed");
   const { SEED_PASSWORD } = await import("../src/dev/seed-world");

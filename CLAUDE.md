@@ -32,6 +32,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 15   | #179  | Mobile revamp: kit, shell, Home, Play, Booking flow, match page and the remaining screens |
 | 16   | #213  | Player app redesign in the Stadium direction: game-style shell, four tabs, Lineup cards, every screen |
 | 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team |
+| 18   | #260  | Division badges, the ladder and the Promotion animation, checked on a private local world |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
@@ -130,7 +131,9 @@ The dashboard (desktop) and the mobile app call the API only through `@footconne
 pnpm install
 cp .env.example .env                              # Supabase + Upstash credentials
 pnpm --filter @footconnect/api prisma:migrate     # apply migrations
-pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and lifecycle queue, then rebuilds the dev world (docs/seed-accounts.md). Without --confirm it only reports the target
+pnpm local-world                                  # private world for the phone: Postgres, Redis, API and worker, migrated and seeded, then Expo with its QR code. Ignores the database and Redis in .env. Needs Docker
+pnpm local-world --fresh                          # the same, after deleting its data and seeding again
+pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and lifecycle queue, then rebuilds the dev world (docs/seed-accounts.md). Without --confirm it only reports the target. Refuses any database or Redis that is not on this computer
 pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>   # first Admin on a fresh environment; idempotent
 pnpm dev                                          # all apps
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
@@ -150,7 +153,7 @@ pnpm --filter @footconnect/desktop test:e2e       # desktop end-to-end smoke sui
 
 API health: `GET http://localhost:4000/health` reports DB, Redis and worker status.
 
-Pilot API (Render free plan: API and worker in one process, Render Key Value): `docs/operations/pilot-api.md`, described by `render.yaml`. A merge to `main` deploys it once CI passes and applies pending migrations. It shares the Supabase project `FootConnect` with local development, so `prisma:seed --confirm` and `prisma:migrate` from a `.env` that points at Supabase change the live pilot. Ask before running either.
+Pilot API (Render free plan: API and worker in one process, Render Key Value): `docs/operations/pilot-api.md`, described by `render.yaml`. A merge to `main` deploys it once CI passes and applies pending migrations. It shares the Supabase project `FootConnect` with local development, so `prisma:migrate` from a `.env` that points at Supabase changes the live pilot. Ask before running it. `prisma:seed` refuses to run there. To try the Player app, use `pnpm local-world`.
 
 ## Working agreements
 

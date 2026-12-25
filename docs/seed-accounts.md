@@ -2,15 +2,40 @@
 
 The development world built by the reset-and-seed command (spec #103). The source of truth is `apps/api/src/dev/seed-world.ts`; update this page when it changes.
 
+## The local world
+
+One command starts a private copy of this world for the Player app: PostgreSQL, Redis, the API, the lifecycle worker and Expo. It needs Docker.
+
+```bash
+pnpm local-world           # the first start seeds it; later starts keep its data
+pnpm local-world --fresh   # deletes its data and seeds it again
+```
+
+When the QR code appears, scan it with the phone on the same Wi-Fi to open the app in Expo Go. Press `c` to show the code again. The app always uses this world's API, whatever `EXPO_PUBLIC_API_URL` says in a `.env`.
+
+- It ignores the database and Redis in `.env`, which may point at the live pilot.
+- It shares nothing with the integration tests, so running them never touches its data.
+- It uses port 4000, so stop `pnpm dev` first. Ctrl+C stops Expo, the API and the worker.
+- On Windows, stop it before `pnpm typecheck` or `pnpm install`: a running API locks the Prisma file they regenerate.
+- The API shows only warnings and errors, so the QR code stays on screen.
+- `pnpm dev` is different: it uses the database in `.env` and applies no migrations.
+- PostgreSQL and Redis keep running in Docker. To stop them: `docker compose -f apps/api/docker-compose.local.yml stop`.
+- "After a fresh seed" in an iPhone checklist means `pnpm local-world --fresh`.
+
+## The seed command
+
+The local world runs this for you. Use it for a local database of your own, set in `.env`.
+
 ```bash
 pnpm --filter @footconnect/api prisma:seed            # dry run: shows the target database and row counts
 pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and the lifecycle queue, then rebuilds
 ```
 
+- It refuses any database or Redis that isn't on this computer, even with `--confirm`.
 - Every account uses the password **`password123`**.
 - Every account holds exactly one Role. Players sign in on the mobile app, Pitch Owners and the Admin on the desktop dashboard.
-- Dates are relative to the day the command runs. Re-run it when the in-flight states have lapsed.
-- Restart the lifecycle worker after seeding so it schedules the seeded deadlines.
+- Dates are relative to the day the command runs. Re-run it when the in-flight states have lapsed (`pnpm local-world --fresh` in the local world).
+- If you run the command yourself, restart the lifecycle worker afterwards so it schedules the seeded deadlines.
 - The command refuses to run unless `NODE_ENV` is `development` or `test`.
 
 ## Staff

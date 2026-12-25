@@ -1,0 +1,17 @@
+const DATABASE_URL = "postgresql://local:local@127.0.0.1:54331/footconnect_local";
+
+/**
+ * The settings `pnpm local-world` runs with. They are set in the process before `.env` is read, and
+ * dotenv never replaces a variable that is already set, so the connections in `.env` are ignored.
+ * The ports are those in `docker-compose.local.yml`.
+ */
+export const LOCAL_WORLD_ENV = {
+  NODE_ENV: "development",
+  DATABASE_URL,
+  DIRECT_URL: DATABASE_URL,
+  REDIS_URL: "redis://127.0.0.1:63801",
+  API_PORT: "4000",
+  // On a phone, the Player app replaces `localhost` with this computer's address (its lib/api.ts).
+  EXPO_PUBLIC_API_URL: "http://localhost:4000",
+  RUN_WORKER_IN_PROCESS: "true",
+} as const;

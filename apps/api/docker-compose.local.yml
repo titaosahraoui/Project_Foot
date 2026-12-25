@@ -1,0 +1,40 @@
+# The private local world (`pnpm local-world`): PostgreSQL and Redis for trying the apps, on a phone
+# or on this computer. Its own project name, ports and volumes keep it apart from the integration
+# tests' containers (docker-compose.test.yml). Data survives restarts until `pnpm local-world --fresh`.
+name: footconnect-local
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: local
+      POSTGRES_PASSWORD: local
+      POSTGRES_DB: footconnect_local
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    # 127.0.0.1: the phone only ever talks to the API, so the network can't reach the database.
+    ports:
+      - "127.0.0.1:54331:5432"
+    healthcheck:
+      # Over TCP: while the image sets itself up, PostgreSQL answers on its socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U local -d footconnect_local"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes:
+      - redis-data:/data
+    ports:
+      - "127.0.0.1:63801:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  postgres-data:
+  redis-data:

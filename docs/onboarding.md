@@ -164,7 +164,7 @@ Check the API with `http://localhost:4000/health`. It says `degraded` until the 
 | Dashboard      | `pnpm --filter @footconnect/desktop tauri dev`         | Its own window          |
 | Marketing site | `pnpm --filter @footconnect/landing dev`               | `http://localhost:3100` |
 
-To use a real phone, install Expo Go, join the same Wi-Fi as your computer and scan the code Expo prints. If the app can't reach the API, set `EXPO_PUBLIC_API_URL` to your computer's network address, for example `http://192.168.1.20:4000`, and restart Expo.
+To use a real phone, start the [local world](seed-accounts.md#the-local-world) with `pnpm local-world` instead of `pnpm dev`. Install Expo Go, join the same Wi-Fi as your computer and scan the code it shows. If the app can't reach the API, set `EXPO_PUBLIC_API_URL` to your computer's network address, for example `http://192.168.1.20:4000`, and restart Expo.
 
 ## Try the loop yourself
 
@@ -204,7 +204,7 @@ The seed builds a small world with one live example of each stage. Every passwor
 
 ## Things that catch people out
 
-- **The seed wipes the database.** `prisma:seed --confirm` empties whatever `.env` points at. If that is Supabase, it wipes the live pilot. Run it without `--confirm` first and read the target.
+- **The seed wipes the database.** `prisma:seed --confirm` empties the local database `.env` points at. It refuses any database that isn't on your computer, so it can't wipe the live pilot.
 - **The pilot shares its database.** Local containers are yours. The Supabase project `FootConnect` serves both local development and the live **pilot** API, so a change there is live. Upstash is only for development; the pilot has its own Redis on Render.
 - **Versions are very new.** Expo 58, Vite 8 and Tauri 2 are newer than most tutorials, and than most AI assistants' training. Check the docs for the exact version.
 - **Some files are generated.** Never edit `apps/desktop/src/routeTree.gen.ts`, or anything in a `components/ui/` folder, by hand.

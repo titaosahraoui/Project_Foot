@@ -99,7 +99,7 @@ Issue: #220. Pull request: [#230](https://github.com/titaosahraoui/Project_Foot/
 
 ## The shared iPhone checklist
 
-Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm --filter @footconnect/api prisma:seed --confirm` against the test database), with Expo Go's tools button hidden. The agent runs an Expo web preview first; it only narrows problems. The owner ticks each item and drags one screenshot per changed screen and state into the PR (not into `docs/design/`). A failure is fixed in the same PR and only the failed items are re-checked; a failure from the kit or Expo Go gets its own issue and doesn't block the merge.
+Run in Expo Go on the owner's iPhone 15 Pro, after a fresh seed (`pnpm local-world --fresh`, see [the local world](../seed-accounts.md#the-local-world)), with Expo Go's tools button hidden. The agent runs an Expo web preview first; it only narrows problems. The owner ticks each item and drags one screenshot per changed screen and state into the PR (not into `docs/design/`). A failure is fixed in the same PR and only the failed items are re-checked; a failure from the kit or Expo Go gets its own issue and doesn't block the merge.
 
 1. **Data:** each changed screen with the seeded in-flight data, as `captain.a` and as `player.a2`, and empty wherever it has an empty state.
 2. **Bars:** nothing under the floating tab bar or the home indicator, including docked buttons on pages pushed in Home's and Play's stacks.
