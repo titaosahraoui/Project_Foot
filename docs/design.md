@@ -147,8 +147,8 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 
 - `TeamRating`: current Team Elo, matches played, wins, draws and losses, and the Team's Division, empty while Unranked _(spec #236)_.
 - `RatingHistory`: one row per participating Team per verified match, with the rating before, expected score, actual score, change and rating after. A unique match-and-Team constraint prevents applying a rating twice.
-- `PlayerRating`: current Player Elo, Division (empty during Placement) and rated matches played. No row means 1000 and no rated matches. _(spec #236)_
-- `PlayerRatingHistory`: one row per rated Player per verified match, with the Team they played for, the K-factor and which rated match it was for them. A unique match-and-Player constraint prevents rating a Player twice. _(spec #236)_
+- `PlayerRating`: current Player Elo, Division (empty during Placement) and rated matches played. No row means 1000 and no rated matches. _(spec #236)_ `seenMatches` is how many of those matches the Player has seen the result of. _(spec #260)_
+- `PlayerRatingHistory`: one row per rated Player per verified match, with the Team they played for, the K-factor and which rated match it was for them. A unique match-and-Player constraint prevents rating a Player twice. _(spec #236)_ It also keeps the Division before and after the match: both empty for matches 1 to 3, and no Division before for match 4. _(spec #260)_
 
 ## Opponent Recommendation
 
@@ -292,6 +292,26 @@ The badge is the **Stitched ball** beside the Division's word, one item for a sc
 
 It has two drawings: a flat one under 28 points, and a full one from there, with raised, stitched panels, a ring, empty panels as dashed outlines, and a star in the middle of Diamond.
 
+### Promotions _(spec #260)_
+
+A Promotion is a move to a higher Division. A Player's first Division, at the end of Placement, isn't one, but it waits to be seen in the same way.
+
+The history row whose match number equals `seenMatches` holds the Division and Elo the Player last saw. Something is waiting when the Division they hold now is higher, or when they hold one and `seenMatches` is below 4. What happened in between doesn't count: going up and back down is nothing, and two Divisions up over two matches is one Promotion. If a row this needs is missing or has no Division, nothing is waiting.
+
+The match shown is the latest unseen one that lifted the Player from below their current Division to it or above. For a first Division with no later rise, it's the match that ended Placement.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /ratings/me/promotion` | The waiting Promotion or first Division, or null: the kind, the Divisions, the Elo last seen and now, the match, both Teams and the score. It always gives the Player's latest match number and `seenMatches`. A first Division has no earlier Elo, and nothing is sent during Placement |
+| `POST /ratings/me/seen` | Takes the match number the app was given and raises `seenMatches` to it. Never lower, and never past the matches played, so a repeated or late call can't hide a newer Promotion |
+| `GET /matches/:id` | `viewerPlayerRating` carries `divisionBefore` and `divisionAfter` for that match |
+
+Both `/ratings/me` endpoints are for Players only. The API sends Division levels, never names.
+
+- **A Player rated in a match can always view it,** with its Lineups and scores, even after leaving the Team. They can do nothing else there.
+- **Matches from before this shipped** count as seen. Only each Player's latest has a Division after, and none has one before, so "no Division before" means a first Division only for match 4.
+- `rebuild-player-ratings` and the seed fill both Divisions, leave everything seen and notify nobody.
+
 ## Product Experiences
 
 ### Player mobile app
@@ -398,7 +418,8 @@ Events include:
 - Score requested and deadline approaching
 - Majority awaiting dispute
 - Result disputed and resolved
-- Elo updated
+- Team Elo updated, to both Captains
+- A Promotion or a first Division, to that Player, Captain or not. One event per match lists them all, and each gets one notification that opens the match, with that match's own Elo. A first Division leaves the change out, because it would reveal the Elo that Placement hid. A drop or an ordinary result sends none. _(spec #260)_
 
 ## Error Handling and Recovery
 

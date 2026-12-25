@@ -95,7 +95,7 @@ DATABASE_URL='<session pooler URI>' DIRECT_URL='<session pooler URI>' \
   pnpm --filter @footconnect/api rebuild-player-ratings
 ```
 
-That only prints the database host and how many Players and Verified Results it would cover. Adding `--confirm` replaces every Player rating in that database, in one transaction: results verified meanwhile wait for it.
+That only prints the database host and how many Players and Verified Results it would cover. Adding `--confirm` replaces every Player rating in that database, in one transaction: results verified meanwhile wait for it. Every match then counts as seen, so a Promotion a Player hasn't opened the app for is never shown, and nobody is notified.
 
 **Only the owner decides to run it with `--confirm` against the pilot database.** Deploy the version that rates Players first.
 

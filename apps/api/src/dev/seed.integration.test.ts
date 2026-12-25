@@ -5,7 +5,7 @@ import { verifyPassword } from "../lib/password";
 import { parseRedisConnection } from "../lib/queue";
 import { getVerifiedAppearancesBatch } from "../modules/matches/matches.service";
 import { calculateReliability } from "../modules/bookings/reliability";
-import { getPlayerElos } from "../modules/ratings/ratings.service";
+import { getPlayerElos, getWaitingPromotion } from "../modules/ratings/ratings.service";
 import { rebuildPlayerRatings } from "./rebuild-player-ratings";
 import {
   assertSeedAllowed,
@@ -253,6 +253,21 @@ describe("development world", () => {
         ratings.filter((r) => best.includes(r.userId) === inTeam).map((r) => r.rating);
       expect(elos(true)).toHaveLength(5);
       expect(Math.min(...elos(true))).toBeGreaterThan(Math.max(...elos(false)));
+    });
+
+    it("leaves everything seen, with a Division before and after every match past Placement", async () => {
+      const ratings = await db.playerRating.findMany();
+      expect(ratings.length).toBeGreaterThan(0);
+      for (const { userId, matchesPlayed, seenMatches } of ratings) {
+        expect(seenMatches).toBe(matchesPlayed);
+        expect((await getWaitingPromotion(userId, db)).promotion).toBeNull();
+      }
+      for (const h of await db.playerRatingHistory.findMany()) {
+        expect([h.divisionBefore !== null, h.divisionAfter !== null]).toEqual([
+          h.matchNumber > 4,
+          h.matchNumber >= 4,
+        ]);
+      }
     });
 
     it("leaves one Player of Casbah United in Placement", async () => {

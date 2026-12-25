@@ -374,11 +374,12 @@ describe("a Player's own change on the match page", () => {
   };
 
   it.each([
-    [0, { matchNumber: 1, change: null, after: null }],
-    [2, { matchNumber: 3, change: null, after: null }],
+    [0, { matchNumber: 1, change: null, after: null, divisionBefore: null, divisionAfter: null }],
+    [2, { matchNumber: 3, change: null, after: null, divisionBefore: null, divisionAfter: null }],
     // The change would give away the Elo before it, which was hidden.
-    [3, { matchNumber: 4, change: null, after: 1032 }],
-    [4, { matchNumber: 5, change: 16, after: 1016 }],
+    [3, { matchNumber: 4, change: null, after: 1032, divisionBefore: null, divisionAfter: 4 }],
+    // No Division before it, because this Player was set up without one.
+    [4, { matchNumber: 5, change: 16, after: 1016, divisionBefore: null, divisionAfter: 4 }],
   ])("after %i rated matches", async (ratedMatches, expected) => {
     const players = await createTestPlayers(5, { elo: 1000, ratedMatches });
     const team = await createTestTeam(players, ESTABLISHED);

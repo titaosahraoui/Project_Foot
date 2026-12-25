@@ -503,6 +503,26 @@ describe("ApiClient - Matches methods", () => {
       expect(res.matchesPlayed).toBe(8);
     });
 
+    it("reads the waiting Promotion, and marks seen the match number it was given", async () => {
+      const calls: [url: string, method: string, body: unknown][] = [];
+      global.fetch = vi.fn().mockImplementation(async (url, init) => {
+        calls.push([String(url), init?.method ?? "GET", init?.body ? JSON.parse(init.body) : undefined]);
+        return {
+          ok: true,
+          text: async () => JSON.stringify({ matchNumber: 7, seenMatches: 5, promotion: null }),
+        } as Response;
+      });
+
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const { matchNumber } = await client.getMyPromotion();
+      await client.markMyMatchesSeen(matchNumber);
+
+      expect(calls).toEqual([
+        ["https://api.test/api/v1/ratings/me/promotion", "GET", undefined],
+        ["https://api.test/api/v1/ratings/me/seen", "POST", { matchNumber: 7 }],
+      ]);
+    });
+
     it("getTeamRatingHistory sends GET with pagination query", async () => {
       let capturedUrl = "";
 

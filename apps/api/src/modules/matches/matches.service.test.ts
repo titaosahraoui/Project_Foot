@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 import { HttpError } from "../../middleware/error-handler";
 import * as repo from "./matches.repository";
 import * as matchesService from "./matches.service";
+import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import { prisma } from "../../lib/prisma";
 import * as queue from "../../lib/queue";
@@ -82,6 +83,7 @@ describe("matches.service (unit)", () => {
       ...dummyMatch, resultSubmissions: [], result: null, resultDisputes: [], consensusWindow: null,
     } as any);
     const member = vi.spyOn(teamsService, "isActiveTeamMember").mockResolvedValue(false);
+    vi.spyOn(ratingsService, "getRatedTeamId").mockResolvedValue(null);
     await expect(matchesService.getMatchResultViewerState("cap-home", "match-123")).resolves.toMatchObject({ viewerRole: "HOME_CAPTAIN" });
     await expect(matchesService.getMatchResultViewerState("owner-1", "match-123")).resolves.toMatchObject({ viewerRole: "PITCH_OWNER" });
     await expect(matchesService.getMatchResultViewerState("admin", "match-123", undefined, ["ADMIN"])).resolves.toMatchObject({ viewerRole: null });
@@ -690,6 +692,7 @@ describe("getMatchLineupsView (M09-T03 unit)", () => {
   it("throws 403 when user is not authorized to view the match", async () => {
     vi.spyOn(repo, "findMatchDetailById").mockResolvedValueOnce(matchFixture as any);
     vi.spyOn(prisma.teamMembership, "findMany").mockResolvedValueOnce([]);
+    vi.spyOn(ratingsService, "getRatedTeamId").mockResolvedValueOnce(null);
 
     await expect(
       matchesService.getMatchLineupsView(outsiderId, [], matchId),

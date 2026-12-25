@@ -1,7 +1,9 @@
 import {
   createNotificationInputSchema,
+  divisionName,
   listNotificationsQuerySchema,
   type CreateNotificationInput,
+  type DivisionLevel,
   type ListNotificationsQuery,
   type MarkAllNotificationsReadResult,
   type NotificationDto,
@@ -526,8 +528,8 @@ export async function resolveEventNotifications(
         results.push({
           recipientUserId: homeCaptainId,
           type: "ELO_APPLIED",
-          title: "Elo Rating Updated",
-          body: `Match verified! Rating change: ${sign}${delta} points.`,
+          title: "Team Elo updated",
+          body: `Match verified! Team Elo change: ${sign}${delta} points.`,
           resourceType: "match",
           resourceId: payload.matchId,
           eventKey: `${eventKey}:${homeCaptainId}`,
@@ -539,14 +541,35 @@ export async function resolveEventNotifications(
         results.push({
           recipientUserId: awayCaptainId,
           type: "ELO_APPLIED",
-          title: "Elo Rating Updated",
-          body: `Match verified! Rating change: ${sign}${delta} points.`,
+          title: "Team Elo updated",
+          body: `Match verified! Team Elo change: ${sign}${delta} points.`,
           resourceType: "match",
           resourceId: payload.matchId,
           eventKey: `${eventKey}:${awayCaptainId}`,
         });
       }
       return results;
+    }
+    case "player.promoted": {
+      const { matchId, homeTeamName, awayTeamName, homeScore, awayScore } = payload;
+      const players: {
+        userId: string;
+        kind: "PROMOTION" | "FIRST_DIVISION";
+        division: DivisionLevel;
+        elo: number;
+        change?: number;
+      }[] = payload.players;
+      return players.map(({ userId, kind, division, elo, change }) => ({
+        recipientUserId: userId,
+        type: kind,
+        title: `${kind === "PROMOTION" ? "Promoted to" : "You start in"} ${divisionName(division)}`,
+        body:
+          `${homeTeamName} ${homeScore}, ${awayTeamName} ${awayScore}. ` +
+          `Your Elo is ${elo}${change === undefined ? "" : `, up ${change}`}.`,
+        resourceType: "match",
+        resourceId: matchId,
+        eventKey: `${eventKey}:${userId}`,
+      }));
     }
     default:
       throw new Error(`Unhandled event type: ${eventType}`);

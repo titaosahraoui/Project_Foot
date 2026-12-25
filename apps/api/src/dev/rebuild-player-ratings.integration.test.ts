@@ -11,6 +11,7 @@ import {
   verifyTestMatch,
   type TestTeam,
 } from "../test/match-world";
+import { getWaitingPromotion } from "../modules/ratings/ratings.service";
 import { rebuildPlayerRatings } from "./rebuild-player-ratings";
 
 const DAY_MS = 86_400_000;
@@ -107,6 +108,20 @@ describe("rebuilding Player ratings", () => {
 
     expect(await playerRows()).toEqual(live);
     expect(await teamRows()).toEqual(liveTeams);
+  });
+
+  it("leaves nothing waiting, and notifies nobody", async () => {
+    await prisma.playerRating.updateMany({ where: { userId: { in: players } }, data: { seenMatches: 0 } });
+    const events = await prisma.notificationOutbox.count();
+
+    await rebuildPlayerRatings({ confirm: true });
+
+    for (const player of players) {
+      const { matchNumber, seenMatches, promotion } = await getWaitingPromotion(player);
+      expect(seenMatches).toBe(matchNumber);
+      expect(promotion).toBeNull();
+    }
+    expect(await prisma.notificationOutbox.count()).toBe(events);
   });
 
   it("gives the same rows when it runs again, and drops ratings no result supports", async () => {

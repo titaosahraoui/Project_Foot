@@ -403,7 +403,8 @@ export async function cancelMatchByBookingId(
 
 /**
  * Gets detailed match view with viewer permission validation.
- * Player access requires active membership in either participating team;
+ * Player access requires active membership in either participating team, or having been
+ * rated in the match: they keep it after leaving the Team, to view only (Spec 18);
  * designated captains retain access even if their membership later changes;
  * pitch owner and ADMIN have scoped access.
  */
@@ -443,6 +444,11 @@ export async function getMatchDetail(
         activeMembership.teamId === match.homeTeamId
           ? "HOME_PLAYER"
           : "AWAY_PLAYER";
+    } else {
+      const ratedTeamId = await ratingsService.getRatedTeamId(matchId, actorId);
+      if (ratedTeamId) {
+        userRoleInMatch = ratedTeamId === match.homeTeamId ? "HOME_PLAYER" : "AWAY_PLAYER";
+      }
     }
   }
 
@@ -788,7 +794,7 @@ export async function getMatchLineups(
  * Retrieves match lineups for home and away teams.
  * Authorization:
  * - Match viewer check: actor must be ADMIN, pitch owner, home captain, away captain,
- *   or active member of home or away team. Otherwise 403.
+ *   active member of home or away team, or a Player rated in the match. Otherwise 403.
  * Visibility:
  * - Current public lineup is visible to all authorized viewers.
  * - Latest snapshot and version history are visible ONLY to the owning team captain or an admin.
@@ -824,7 +830,11 @@ export async function getMatchLineupsView(
     isHomePlayer = activeMemberships.some((m) => m.teamId === match.homeTeamId);
     isAwayPlayer = activeMemberships.some((m) => m.teamId === match.awayTeamId);
 
-    if (!isHomePlayer && !isAwayPlayer) {
+    if (
+      !isHomePlayer &&
+      !isAwayPlayer &&
+      !(await ratingsService.getRatedTeamId(matchId, actorId))
+    ) {
       throw new HttpError(
         403,
         "You do not have permission to view this match fixture",
@@ -1367,11 +1377,12 @@ export async function getMatchResultViewerState(
   }
 
   if (!viewerRole && !actorRoles.includes("ADMIN")) {
-    const isMember = actorId && (
+    const canView = actorId && (
       await teamsService.isActiveTeamMember(match.homeTeamId, actorId, tx) ||
-      await teamsService.isActiveTeamMember(match.awayTeamId, actorId, tx)
+      await teamsService.isActiveTeamMember(match.awayTeamId, actorId, tx) ||
+      await ratingsService.getRatedTeamId(matchId, actorId, tx)
     );
-    if (!isMember) throw new HttpError(403, "Forbidden", "FORBIDDEN");
+    if (!canView) throw new HttpError(403, "Forbidden", "FORBIDDEN");
   }
 
   return formatMatchResultViewerState({
