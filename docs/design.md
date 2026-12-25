@@ -316,6 +316,22 @@ Both `/ratings/me` endpoints are for Players only. The API sends Division levels
 - **Matches from before this shipped** count as seen. Only each Player's latest has a Division after, and none has one before, so "no Division before" means a first Division only for match 4.
 - `rebuild-player-ratings` and the seed fill both Divisions, leave everything seen and notify nobody.
 
+**The stitch** is the Promotion's animation, full screen over everything. For now it plays only from the match page; playing by itself is issue #266.
+
+1. The Elo counts past the line.
+2. The new panel flies in and is stitched on. Several land one after another, 0.17 seconds apart.
+3. Its metal spreads over the whole ball.
+4. "Promoted to Gold", "93 Elo to Platinum" and the lime Continue arrive, about 1.4 seconds in for one Division up. The last sparks settle about a second later.
+
+- **One sequence for all Divisions.** Only the finish grows: more sparks each time, floodlight beams from Gold up, a second burst for Diamond, which says "The top Division".
+- **A first Division** says "Placement done" and "You start in Gold". It starts from the empty ball: the pentagon lands, then each panel. The Elo appears at the last landing, without counting and with no change, because it was hidden during Placement.
+- **An Elo below the new Division's lower limit,** inside the cushion, also appears without counting and with no change.
+- **Ending:** a tap anywhere skips to the finished screen. It never closes by itself, and nothing loops.
+- **Haptics:** success when the last panel lands, a tick for each earlier one, none after a skip.
+- **Reduce Motion or a screen reader:** the finished screen at once, with no landing haptics. It reads as one item, then Continue: "Promoted to Gold, up from Silver. Elo 1007, up 15. 93 Elo to Platinum. Atlas Hydra FC 3, Kouba Stars 1."
+
+Its lengths live in `apps/mobile/src/lib/promotion-timeline.ts` and its words in `promotion-words.ts`.
+
 ## Product Experiences
 
 ### Player mobile app
@@ -362,6 +378,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **The hero:** the status chip; both crests, tagged You, Home or Away; between them the kick-off clock with its day and the time to go ("in 1d 2h"), LIVE with a pulsing dot while it's played, dashes while scores are due, or the agreed score with "Full time" once verified; and the state's line under them.
   - **Before kick-off:** "Lineup locks in" drains in the hero, from the Booking to the lineup deadline, amber in its last fifth. The Captain also reads "Your Lineup is what counts your Players' Appearances."
   - **Verified:** a result card with WIN, DRAW or LOSS (the word carries it; the colour only follows). The viewer's Team Elo counts up from `ratingBefore` to `ratingAfter`, then `ratingChange` appears with its sign ("+12 Elo", "−12 Elo"). Under it, what the match did to the viewer's own Player Elo: "You +14", "Placement 3 of 4", or "Placement done, Elo 1040" for the match that ends Placement. There is no line when the viewer wasn't rated.
+  - **Your Division,** under the result card, only when the match changed the viewer's own Division: "Promoted to Gold" or "You start in Gold", which replay the stitch with that match's own numbers, or "Down to Silver", which doesn't open. A replay can be opened any time and marks nothing as seen. A match from before Promotions shipped shows no line, because "You start in" needs match 4. _(spec #260)_
   - **Panels:** Lineups side by side (position codes and names, the formation code, and Change for the Captain while the Lineup can still be set); Booking (Pitch, Slot, Game Option, Price with payment, Directions and Cancel the Booking, which asks first); and the Timeline.
   - **Docked above the tab bar:** the state's one action. **Set lineup** or **Submit the score** in lime, or **Dispute** as an outline button (never lime). Before kick-off with nothing to do, **Directions**; a cancelled match offers **Open the challenge**.
   - **The score sheet:** a native form sheet with both crests and a big score under each, typed on the number pad or changed with − and +. Each change springs the number with a haptic tick. A read-back ("Atlas Hydra FC win 3–1", "… and … draw 2–2") sits above the lime **Submit the score**, which gives the success haptic when sent.

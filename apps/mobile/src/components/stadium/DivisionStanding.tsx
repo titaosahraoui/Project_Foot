@@ -10,10 +10,11 @@ import { FONT } from "../../theme/font-names";
 import { DivisionBall } from "./DivisionBall";
 import { Eyebrow } from "./Eyebrow";
 import { PressBounce, useCountUp } from "./motion";
+import { useSvgId } from "./svg-id";
 
 /** A still, soft light in the badge's metal, behind it. */
 function Halo({ level, size }: { level: DivisionLevel; size: number }) {
-  const id = `division-halo-${React.useId().replace(/[^A-Za-z0-9_-]/g, "")}`;
+  const id = useSvgId("division-halo");
   const metal = divisionPalette[level];
   return (
     <View

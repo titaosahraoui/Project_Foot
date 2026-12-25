@@ -1,11 +1,11 @@
 import { colors, stadium } from "@footconnect/ui";
-import * as React from "react";
 import { StyleSheet, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
+import { useSvgId } from "./svg-id";
 
 /** The stadium at night: the dark base with floodlight glows at the top and turf at the bottom. Behind every screen. */
 export function Backdrop() {
-  const id = React.useId().replace(/[^A-Za-z0-9_-]/g, "");
+  const id = useSvgId("backdrop");
   return (
     <View
       pointerEvents="none"

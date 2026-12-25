@@ -5,7 +5,7 @@ import { runHaptic } from "../../lib/motion-rules";
 /*
  * Haptics fire only where the design calls for them: tab switches, a lime button that has no
  * result to wait for, and the success of a command (Sign in, Accept, Send challenge, Send
- * Booking request, Submit the score, Save Lineup). With
+ * Booking request, Submit the score, Save Lineup), and the panels landing in a Promotion. With
  * Reduce Motion on they do nothing. They are silent on web and when the phone refuses.
  */
 

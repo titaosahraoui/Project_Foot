@@ -136,6 +136,12 @@ function ScreenLayout({
   );
 }
 
+/**
+ * React Navigation calls `screenLayout` as a plain function, once per open page, while the navigator
+ * renders. Return an element, so ScreenLayout's hooks belong to ScreenLayout and not to the navigator.
+ */
+const screenLayout = (props: React.ComponentProps<typeof ScreenLayout>) => <ScreenLayout {...props} />;
+
 /** A shared page's screen and options. The record's type makes the compiler list every page in SHARED_PAGES. */
 const SHARED_SCREENS: Record<
   SharedPage,
@@ -189,7 +195,7 @@ function HomeBell() {
 
 function HomeNavigator() {
   return (
-    <HomeStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+    <HomeStack.Navigator screenOptions={stackScreenOptions} screenLayout={screenLayout}>
       <HomeStack.Screen
         name="HomeMain"
         component={HomeScreen}
@@ -203,7 +209,7 @@ function HomeNavigator() {
 
 function TeamNavigator() {
   return (
-    <TeamStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+    <TeamStack.Navigator screenOptions={stackScreenOptions} screenLayout={screenLayout}>
       <TeamStack.Screen name="TeamsList" component={TeamsListScreen} options={{ title: "Team" }} />
       <TeamStack.Screen name="YourTeams" component={YourTeamsScreen} options={{ title: "Your Teams", ...sheetOptions }} />
       {sharedPages(TeamStack)}
@@ -213,7 +219,7 @@ function TeamNavigator() {
 
 function PlayNavigator() {
   return (
-    <PlayStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+    <PlayStack.Navigator screenOptions={stackScreenOptions} screenLayout={screenLayout}>
       <PlayStack.Screen name="PlayHome" component={PlayScreen} options={{ title: "Play" }} />
       <PlayStack.Screen name="LookingForMatchList" component={LookingForMatchListScreen} options={{ title: "Availability" }} />
       <PlayStack.Screen name="Challenges" component={ChallengesScreen} options={{ title: "Challenges" }} />
@@ -224,7 +230,7 @@ function PlayNavigator() {
 
 function ProfileNavigator() {
   return (
-    <ProfileStack.Navigator screenOptions={stackScreenOptions} screenLayout={ScreenLayout}>
+    <ProfileStack.Navigator screenOptions={stackScreenOptions} screenLayout={screenLayout}>
       <ProfileStack.Screen name="ProfileMain" component={ProfileScreen} options={{ title: "Profile" }} />
       {/* The whole form is taller than the screen, so the sheet opens full height and scrolls. */}
       <ProfileStack.Screen

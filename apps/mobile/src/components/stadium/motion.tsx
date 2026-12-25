@@ -1,10 +1,13 @@
 import * as React from "react";
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
+  cancelAnimation,
+  Easing,
   FadeInDown,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withRepeat,
   withSpring,
   withTiming,
@@ -29,6 +32,29 @@ export function useSpringValue(value: number, config = { damping: 16, stiffness:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, reduce, shared]);
   return shared;
+}
+
+/** Lets the screen it plays on show before the clock starts. */
+const CLOCK_DELAY_MS = 150;
+
+/**
+ * One clock, in milliseconds from 0 to `endMs`, for a sequence whose every style is a function of
+ * it. It runs once. `finish` puts it at its end, where a `still` one starts and stays: pass `still`
+ * with Reduce Motion on.
+ */
+export function useClock(endMs: number, still: boolean) {
+  const clock = useSharedValue(still ? endMs : 0);
+  React.useEffect(() => {
+    const target = springTarget(endMs, still);
+    clock.value = target.animated
+      ? withDelay(CLOCK_DELAY_MS, withTiming(target.value, { duration: endMs, easing: Easing.linear }))
+      : target.value;
+    return () => cancelAnimation(clock);
+  }, [clock, endMs, still]);
+  const finish = () => {
+    clock.value = endMs;
+  };
+  return { clock, finish };
 }
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
