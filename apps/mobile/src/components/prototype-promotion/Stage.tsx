@@ -38,12 +38,20 @@ export function words(scene: Scene, french: boolean) {
     : { eyebrow: "Verified result", title: `Promoted to ${name}`, elo, done: "Continue", match: MATCH };
 }
 
+/** How far the next Division is: "93 Elo to Platinum". Diamond has none above it. */
+export function nextWords(scene: Scene, french = false): string {
+  const next = DIVISIONS[scene.to];
+  if (!next) return french ? "La plus haute Division" : "The top Division";
+  const gap = next.from! - AFTER[scene.to][0];
+  return french ? `${gap} Elo avant la Division ${FR[next.level - 1]}` : `${gap} Elo to ${next.name}`;
+}
+
 export function spoken(scene: Scene): string {
   const [elo, change] = AFTER[scene.to];
   const match = "Atlas Hydra FC 3, Kouba Stars 1.";
   return scene.from === null
-    ? `Placement done. You start in ${divisionName(scene.to)}. Elo ${elo}. ${match}`
-    : `Promoted to ${divisionName(scene.to)}, up from ${divisionName(scene.from)}. Elo ${elo}, up ${change}. ${match}`;
+    ? `Placement done. You start in ${divisionName(scene.to)}. Elo ${elo}. ${nextWords(scene)}. ${match}`
+    : `Promoted to ${divisionName(scene.to)}, up from ${divisionName(scene.from)}. Elo ${elo}, up ${change}. ${nextWords(scene)}. ${match}`;
 }
 
 export function Stage({
@@ -136,8 +144,7 @@ export function Stage({
   };
 
   const Version = { A: Stitch, B: Strike, C: Climb }[variant];
-  const next = DIVISIONS[scene.to];
-  const ahead = variant !== "C" ? null : !next ? "The top Division" : `${next.from! - after} Elo to ${next.name}`;
+  const ahead = variant === "B" ? null : nextWords(scene, french);
   const eloRow = (
     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: 8 }}>
       <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 14, color: colors.textSecondary }}>Elo</Text>

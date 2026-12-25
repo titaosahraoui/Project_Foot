@@ -4,6 +4,8 @@ Map #250, ticket #253. Throwaway: never merge this branch. It builds on `prototy
 
 **Question:** what does the Promotion look and feel like?
 
+**Answer (25 December 2026): A, The stitch**, with C's line to the next Division ("93 Elo to Platinum") under the title.
+
 Three versions, all with the Stitched ball:
 
 - **A, The stitch:** Elo counts past the line, the new panel flies in, its metal spreads over the ball
