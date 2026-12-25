@@ -58,20 +58,21 @@ describe("nextDivision", () => {
 });
 
 describe("Division names and levels", () => {
-  it("names the six placeholder Divisions in order", () => {
+  it("names the six Divisions in order", () => {
     expect(DIVISIONS.map((division) => division.name)).toEqual([
       "Iron",
       "Bronze",
       "Silver",
+      "Gold",
       "Platinum",
-      "Emerald",
       "Diamond",
     ]);
   });
 
   it("gives the name of a level", () => {
     expect(divisionName(1)).toBe("Iron");
-    expect(divisionName(4)).toBe("Platinum");
+    expect(divisionName(4)).toBe("Gold");
+    expect(divisionName(5)).toBe("Platinum");
     expect(divisionName(6)).toBe("Diamond");
   });
 

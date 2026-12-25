@@ -15,8 +15,8 @@ describe("playerEloWords", () => {
   it("gives the Elo and the Division once a Player is placed", () => {
     expect(playerEloWords({ userId, elo: 1040, division: 4, ratedMatches: 9 })).toEqual({
       value: "1040",
-      caption: "Platinum",
-      label: "Elo 1040, Platinum",
+      caption: "Gold",
+      label: "Elo 1040, Gold",
     });
   });
 

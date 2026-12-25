@@ -3,7 +3,7 @@ import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { teamEloLabel } from "../../lib/division-mark";
+import { teamEloLabel } from "../../lib/division-words";
 import { recordWords } from "../../lib/team-words";
 import { FONT } from "../../theme/font-names";
 import { youBand, YouTag } from "./YouTag";

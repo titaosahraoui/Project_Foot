@@ -271,24 +271,26 @@ A Team's starting Elo is set when its first result is verified: the rounded aver
 - The range a Captain accepts is stored as `eloTolerance`, a name from when Team Elo picked opponents. The app calls it the Strength range, from "Within 50" to "Within 500".
 - The app shows Strength wherever a Captain chooses an opponent, with the gap in words ("40 above you"). Against an API that doesn't send Strength, it shows Team Elo and says so.
 
-### Divisions _(spec #236)_
+### Divisions _(spec #236, badges spec #260)_
 
-Players and Teams share six Divisions. The names are placeholders. Limits and names live in `packages/shared/src/division.ts`.
+Players and Teams share six Divisions. Limits and names live in `packages/shared/src/division.ts`.
 
 | Level | Name     | Elo            |
 | ----- | -------- | -------------- |
 | 1     | Iron     | below 800      |
 | 2     | Bronze   | 800 to 899     |
 | 3     | Silver   | 900 to 999     |
-| 4     | Platinum | 1000 to 1099   |
-| 5     | Emerald  | 1100 to 1199   |
+| 4     | Gold     | 1000 to 1099   |
+| 5     | Platinum | 1100 to 1199   |
 | 6     | Diamond  | 1200 and above |
 
 - **First Division:** a Player's comes from their Elo after the fourth rated match, a Team's after its first Verified Result.
 - **Going up:** as soon as the Elo reaches the next band.
-- **Going down:** only when the Elo is more than 25 points below the current Division's lower limit. Platinum is kept down to 975.
+- **Going down:** only when the Elo is more than 25 points below the current Division's lower limit. Gold is kept down to 975.
 
-The badge is a shape with the Division's word, one item for a screen reader. The placeholder shape goes by level: one to three chevrons, then one to three on a solid hexagon. Colour only follows, and it is never lime.
+The badge is the **Stitched ball** beside the Division's word, one item for a screen reader ("Gold Division"). A pentagon gains one football panel per Division, clockwise from the upper right: Iron is the pentagon alone, Bronze has one panel, and Diamond is the whole ball. Empty panels stay visible. The number of panels tells Divisions apart; the colour only follows the metal (grey, bronze, silver, gold, teal, blue-violet), and it is never lime.
+
+It has two drawings: a flat one under 28 points, and a full one from there, with raised, stitched panels, a ring, empty panels as dashed outlines, and a star in the middle of Diamond.
 
 ## Product Experiences
 

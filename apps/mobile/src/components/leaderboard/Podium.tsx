@@ -3,7 +3,7 @@ import type { LeaderboardEntry } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { teamEloLabel } from "../../lib/division-mark";
+import { teamEloLabel } from "../../lib/division-words";
 import { podium } from "../../lib/leaderboard-view";
 import { FONT } from "../../theme/font-names";
 import { youBand, YouTag } from "./YouTag";

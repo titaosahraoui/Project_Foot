@@ -4,7 +4,7 @@ import type { DivisionLevel } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { ChevronRight } from "lucide-react-native";
 import { Text, View } from "react-native";
-import { divisionLabel } from "../../lib/division-mark";
+import { divisionLabel } from "../../lib/division-words";
 import type { RatingDisplay } from "../../lib/rating-display";
 import type { FormLetter, RankWords, RecentForm } from "../../lib/standing";
 import { recordWords } from "../../lib/team-words";

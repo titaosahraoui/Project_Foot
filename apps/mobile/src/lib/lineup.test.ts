@@ -173,7 +173,7 @@ describe("player card words", () => {
         isCaptain: false,
       });
     expect(card({ userId, elo: 1040, division: 4, ratedMatches: 8 })).toBe(
-      "Left back, Riad Mansouri, Elo 1040, Platinum, 8 matches played",
+      "Left back, Riad Mansouri, Elo 1040, Gold, 8 matches played",
     );
     expect(card({ userId, elo: null, division: null, ratedMatches: 2 })).toBe(
       "Left back, Riad Mansouri, Placement, 2 of 4 matches, 8 matches played",

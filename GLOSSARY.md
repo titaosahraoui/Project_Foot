@@ -111,6 +111,10 @@ _Avoid_: Calibration, provisional
 A named band of Elo, shown as a badge on a Player or a Team.
 _Avoid_: Rank (the Leaderboard position), tier, league
 
+**Promotion**:
+A Player or a Team reaching a higher Division. A Player's first Division, at the end of Placement, isn't one.
+_Avoid_: Rank up, level up
+
 **Rank**:
 A Team's position on the Algiers Leaderboard, among Teams with at least one Verified Result. A higher Team Elo ranks first; between equal Team Elo, the Team with more wins.
 _Avoid_: Position (taken by the Lineup), standing (as the counted term)
