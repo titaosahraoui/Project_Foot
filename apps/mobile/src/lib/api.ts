@@ -1,13 +1,7 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
-import { createApiClient } from "@footconnect/api-client";
-
-// Access token lives in memory; the auth context updates it via setAccessToken.
-let accessToken: string | null = null;
-
-export function setAccessToken(token: string | null): void {
-  accessToken = token;
-}
+import { createPlayerSession } from "./player-session";
+import * as storage from "./token-storage";
 
 /**
  * Resolves the backend API base URL depending on platform and runtime environment.
@@ -61,10 +55,5 @@ export function resolveApiBaseUrl(): string {
 
 export const apiBaseUrl = resolveApiBaseUrl();
 
-export const api = createApiClient({
-  baseUrl: apiBaseUrl,
-  getToken: () => accessToken,
-  // The mobile app is the Player app; the API refuses Pitch Owner and Admin accounts here.
-  surface: "mobile",
-});
-
+export const playerSession = createPlayerSession(apiBaseUrl, storage);
+export const api = playerSession.api;

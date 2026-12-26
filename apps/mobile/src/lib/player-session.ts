@@ -1,0 +1,145 @@
+import { createApiClient } from "@footconnect/api-client";
+import {
+  getWrongAppMessage,
+  hasStatus,
+  type AuthResponse,
+  type AuthUser,
+  type LoginInput,
+  type RegisterInput,
+} from "@footconnect/shared";
+
+type Storage = Pick<
+  typeof import("./token-storage"),
+  "getRefreshToken" | "saveRefreshToken" | "clearRefreshToken"
+>;
+type Listener = (user: AuthUser | null, notice: string | null) => void;
+
+interface Session {
+  token: string;
+  refreshToken: string;
+  renew: (token: string) => Promise<void>;
+}
+
+export function createPlayerSession(baseUrl: string, storage: Storage) {
+  // Login and refresh must never try to renew themselves.
+  const auth = createApiClient({ baseUrl, surface: "mobile" });
+  let current: Session | null = null;
+  let listener: Listener | undefined;
+  let restoring: Promise<void> | undefined;
+  let writes = Promise.resolve();
+
+  // SecureStore writes cannot be cancelled. A later logout or login must win.
+  function persist(token: string | null) {
+    const write = writes.then(() =>
+      token ? storage.saveRefreshToken(token) : storage.clearRefreshToken(),
+    );
+    writes = write.catch(() => undefined);
+    return write;
+  }
+
+  function end(notice: string | null) {
+    current = null;
+    listener?.(null, notice);
+    return persist(null);
+  }
+
+  async function rotate(session: Session) {
+    let result: AuthResponse;
+    try {
+      result = await auth.refresh(session.refreshToken);
+    } catch (error) {
+      if (current !== session) return;
+      const wrongApp = getWrongAppMessage(error);
+      if (wrongApp || (hasStatus(error) && error.status === 401)) {
+        await end(wrongApp ?? "Your session has ended. Please sign in again.");
+        return;
+      }
+      throw error;
+    }
+    if (current !== session) {
+      // Logout may have revoked the old token just after the server rotated it.
+      if (result.refreshToken)
+        void auth.logout(result.refreshToken).catch(() => undefined);
+      return;
+    }
+    session.token = result.accessToken;
+    if (result.refreshToken) {
+      session.refreshToken = result.refreshToken;
+      await persist(result.refreshToken);
+    }
+    if (current === session) listener?.(result.user, null);
+  }
+
+  function start(refreshToken: string, token: string) {
+    let pending: Promise<void> | undefined;
+    const session: Session = {
+      token,
+      refreshToken,
+      async renew(rejectedToken) {
+        // A late 401 from before the rotation can already use the new token.
+        if (current !== session || session.token !== rejectedToken) return;
+        pending ??= rotate(session).finally(() => {
+          pending = undefined;
+        });
+        await pending;
+      },
+    };
+    current = session;
+    return session;
+  }
+
+  async function signIn(result: AuthResponse) {
+    if (!result.refreshToken) throw new Error("Missing refresh token");
+    const session = start(result.refreshToken, result.accessToken);
+    await persist(result.refreshToken);
+    if (current === session) listener?.(result.user, null);
+  }
+
+  async function restoreStored() {
+    // Claim this attempt before even reading storage. Logout can race that read.
+    const session = start("", "");
+    try {
+      const token = await storage.getRefreshToken();
+      if (current !== session) return;
+      if (!token) {
+        current = null;
+        return;
+      }
+      session.refreshToken = token;
+      await session.renew("");
+    } catch (error) {
+      if (current === session) current = null;
+      throw error;
+    }
+  }
+
+  return {
+    api: createApiClient({
+      baseUrl,
+      surface: "mobile",
+      getSession: () => current,
+    }),
+    subscribe(callback: Listener) {
+      listener = callback;
+      return () => {
+        listener = undefined;
+      };
+    },
+    restore() {
+      if (restoring) return restoring;
+      if (current) return Promise.resolve();
+      restoring = restoreStored().finally(() => {
+        restoring = undefined;
+      });
+      return restoring;
+    },
+    login: async (input: LoginInput) => signIn(await auth.login(input)),
+    register: async (input: RegisterInput) =>
+      signIn(await auth.register(input)),
+    async logout() {
+      const token = current?.refreshToken;
+      await end(null);
+      if (token) await auth.logout(token).catch(() => undefined);
+    },
+  };
+}
