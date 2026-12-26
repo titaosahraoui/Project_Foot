@@ -27,8 +27,9 @@ describe("the local world's settings", () => {
     expect(env.RUN_WORKER_IN_PROCESS).toBe(true);
   });
 
-  it("send the Player app to the local world's API, whatever its own .env says", () => {
+  it("send the Player app and the dashboard to the local world's API, whatever their own .env says", () => {
     expect(LOCAL_WORLD_ENV.EXPO_PUBLIC_API_URL).toBe("http://localhost:4000");
+    expect(LOCAL_WORLD_ENV.VITE_API_URL).toBe("http://localhost:4000");
     expect(LOCAL_WORLD_ENV.API_PORT).toBe("4000");
   });
 

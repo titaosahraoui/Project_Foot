@@ -1,20 +1,26 @@
-import { execSync, spawn } from "node:child_process";
+import { execSync, spawn, spawnSync } from "node:child_process";
+import { openSync } from "node:fs";
 import { createServer } from "node:net";
-import { resolve } from "node:path";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { LOCAL_WORLD_ENV } from "../src/dev/local-world";
 
 /**
- * A private world for trying the Player app on a phone: PostgreSQL and Redis in Docker, the API with
- * the lifecycle worker in this process, and Expo, which shows the QR code to scan. It never uses the database or Redis in `.env`, and
- * shares nothing with the integration tests.
+ * A private world for trying the whole product: PostgreSQL and Redis in Docker, the API with the
+ * lifecycle worker in this process, the dashboard in its own window, and Expo, which shows the QR
+ * code to scan with a phone. It never uses the database or Redis in `.env`, and shares nothing with
+ * the integration tests.
  *
- *   pnpm local-world           # start it; the first start seeds it, later ones keep its data
- *   pnpm local-world --fresh   # delete its data and seed again
+ *   pnpm local-world                # start it; the first start seeds it, later ones keep its data
+ *   pnpm local-world --fresh        # delete its data and seed again
+ *   pnpm local-world --no-desktop   # without the dashboard
  */
 const apiDir = resolve(__dirname, "..");
 const repoDir = resolve(apiDir, "../..");
 const mobileDir = resolve(apiDir, "../mobile");
+const desktopDir = resolve(apiDir, "../desktop");
+const DESKTOP_VITE_PORT = 1420; // fixed in apps/desktop/vite.config.ts
 const API_START_TIMEOUT_MS = 60_000;
 
 function run(command: string, cwd = apiDir): void {
@@ -39,6 +45,49 @@ async function waitForApi(): Promise<void> {
   throw new Error(`The API did not start within ${API_START_TIMEOUT_MS / 1000} seconds.`);
 }
 
+/**
+ * Opens the dashboard with `tauri dev`. Its output goes to a file, so the QR code stays on screen.
+ * The Player app works without it, so a problem here is reported and the world carries on.
+ */
+async function startDesktop(): Promise<void> {
+  if (process.platform !== "win32") {
+    console.warn("Dashboard not started: it runs on Windows only.");
+    return;
+  }
+  if (spawnSync("cargo", ["--version"], { stdio: "ignore" }).status !== 0) {
+    console.warn("Dashboard not started: it needs Rust. Set it up with apps/desktop/AGENTS.md, under Running.");
+    return;
+  }
+  if (!(await isPortFree(DESKTOP_VITE_PORT))) {
+    console.warn(`Dashboard not started: port ${DESKTOP_VITE_PORT} is in use, probably by another \`tauri dev\`.`);
+    return;
+  }
+
+  const logPath = join(tmpdir(), "footconnect-local-world-desktop.log");
+  const log = openSync(logPath, "w");
+  const tauriCli = require.resolve("@tauri-apps/cli/tauri.js", { paths: [desktopDir] });
+  const desktop = spawn(process.execPath, [tauriCli, "dev"], { cwd: desktopDir, stdio: ["ignore", log, log] });
+
+  let stopping = false;
+  process.once("SIGINT", () => (stopping = true));
+  // The whole tree: tauri starts Vite and the window as processes of their own.
+  process.on("exit", () => {
+    if (desktop.pid && desktop.exitCode === null) {
+      spawnSync("taskkill", ["/pid", String(desktop.pid), "/T", "/F"], { stdio: "ignore" });
+    }
+  });
+  desktop.on("error", (error) => console.warn(`Dashboard could not start: ${error.message}`));
+  desktop.on("exit", (code) => {
+    if (stopping) return;
+    console.warn(
+      code === 0
+        ? "Dashboard closed. The local world is still running."
+        : `Dashboard stopped with an error. The local world is still running. Log: ${logPath}`,
+    );
+  });
+  console.info(`\nThe dashboard is opening in its own window. The first build takes a few minutes. Log: ${logPath}`);
+}
+
 /** Expo owns the terminal: it draws the QR code and reads the keys. Closing it stops the world. */
 function startExpo(): void {
   const expoCli = require.resolve("expo/bin/cli", { paths: [mobileDir] });
@@ -53,7 +102,12 @@ function startExpo(): void {
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { fresh: { type: "boolean", default: false } } });
+  const { values } = parseArgs({
+    options: {
+      fresh: { type: "boolean", default: false },
+      "no-desktop": { type: "boolean", default: false },
+    },
+  });
 
   // Before anything reads `.env`. Child processes inherit these too.
   Object.assign(process.env, LOCAL_WORLD_ENV);
@@ -87,6 +141,7 @@ async function main(): Promise<void> {
   logger.level = "warn";
   await import("../src/main");
   await waitForApi();
+  if (!values["no-desktop"]) await startDesktop();
 
   console.info(
     "\nLocal world ready. Scan the QR code with the phone on the same Wi-Fi (press c to show it again)." +
