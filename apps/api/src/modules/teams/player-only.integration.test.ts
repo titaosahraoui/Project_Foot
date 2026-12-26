@@ -42,7 +42,7 @@ describe("Teams, invitations and Challenges are Player-only", () => {
     const created = await request(app)
       .post("/api/v1/teams")
       .set(authHeader(player))
-      .send({ name: `PO Read ${Date.now()}`, city: "Algiers" });
+      .send({ name: `PO Read ${Date.now()}` });
     expect(created.status).toBe(201);
     const { accessToken: owner } = await createTestUserWithRoles(app, ["PITCH_OWNER"]);
     const res = await request(app).get(`/api/v1/teams/${created.body.id}`).set(authHeader(owner));

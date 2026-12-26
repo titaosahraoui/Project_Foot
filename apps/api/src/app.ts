@@ -9,6 +9,7 @@ import { requestId } from "./middleware/request-id";
 import { healthRouter } from "./modules/health/health.routes";
 import { authRouter } from "./modules/auth/auth.routes";
 import { usersRouter } from "./modules/users/users.routes";
+import { citiesRouter } from "./modules/cities/cities.routes";
 import { teamsRouter } from "./modules/teams/teams.routes";
 import { pitchesRouter } from "./modules/pitches/pitches.routes";
 import { bookingsRouter } from "./modules/bookings/bookings.routes";
@@ -67,6 +68,7 @@ export function createApp(): Express {
   const api = express.Router();
   api.use("/auth", authRouter);
   api.use("/users", usersRouter);
+  api.use("/cities", citiesRouter);
   api.use("/teams", teamsRouter);
   api.use("/pitches", pitchesRouter);
   api.use("/matchmaking", matchmakingRouter);

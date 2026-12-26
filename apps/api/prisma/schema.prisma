@@ -32,6 +32,13 @@ enum PlayerPosition {
   FLEX
 }
 
+/// Mirrored by `citySchema` in packages/shared.
+enum City {
+  ALGIERS
+  BLIDA
+  ORAN
+}
+
 model User {
   id                 String          @id @default(uuid())
   email              String          @unique
@@ -42,8 +49,11 @@ model User {
   mustChangePassword Boolean         @default(false)
   skillLevel         SkillLevel?
   position           PlayerPosition?
+  /// Rounded before it is saved (toApproximateArea). Only the account itself ever sees it.
   lat                Float?
   lng                Float?
+  /// Where the Player plays, in the order they chose. Empty until the app has asked.
+  cities             City[]          @default([])
   bio                String?
   avatarUrl          String?
   createdAt          DateTime        @default(now())
@@ -218,6 +228,8 @@ model Team {
   logoUrl   String?
   lat       Float?
   lng       Float?
+  /// The home city.
+  city      City       @default(ALGIERS)
   status    TeamStatus @default(ACTIVE)
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
@@ -414,6 +426,8 @@ model TeamAvailability {
   format       MatchFormat
   originLat    Float
   originLng    Float
+  /// Null for a window saved with only an origin.
+  city         City?
   radiusKm     Int                @default(10)
   eloTolerance Int                @default(150)
   message      String?            @db.VarChar(280)

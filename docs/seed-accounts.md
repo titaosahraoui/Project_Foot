@@ -19,6 +19,7 @@ When the QR code appears, scan it with the phone on the same Wi-Fi to open the a
 - It uses port 4000, so stop `pnpm dev` first. Ctrl+C stops Expo, the dashboard, the API and the worker. Closing the dashboard window leaves the rest running.
 - On Windows, stop it before `pnpm typecheck` or `pnpm install`: a running API locks the Prisma file they regenerate.
 - The API shows only warnings and errors, so the QR code stays on screen.
+- All three cities are open, whatever `OPEN_CITIES` says in `.env`.
 - `pnpm dev` is different: it uses the database in `.env` and applies no migrations.
 - The dashboard uses port 1420, and writes its output to a log file whose path is shown at the start.
 - PostgreSQL and Redis keep running in Docker. To stop them: `docker compose -f apps/api/docker-compose.local.yml stop`.

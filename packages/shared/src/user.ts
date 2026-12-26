@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { playerCitiesSchema } from "./city";
 
 /** Mirrors the Prisma `UserRole` enum so clients don't depend on Prisma. */
 export const userRoleSchema = z.enum(["PLAYER", "PITCH_OWNER", "ADMIN"]);
@@ -38,6 +39,7 @@ export const updateProfileSchema = z
     lat: z.number().min(-90).max(90).nullable().optional(),
     lng: z.number().min(-180).max(180).nullable().optional(),
     avatarUrl: avatarUrlSchema.nullable().optional(),
+    cities: playerCitiesSchema.optional(),
   })
   .refine(hasPairedCoordinates, {
     message: "Latitude and longitude must be provided together",

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { citySchema } from "./city";
 import {
   avatarUrlSchema,
   displayNameSchema,
@@ -77,6 +78,8 @@ export const authUserSchema = z
     lng: z.number().min(-180).max(180).nullable(),
     bio: z.string().max(500).nullable(),
     avatarUrl: avatarUrlSchema.nullable(),
+    /** Where the Player plays, in the order they chose. Empty until the app has asked. */
+    cities: z.array(citySchema),
     createdAt: z.string(),
   })
   .refine((value) => (value.lat === null) === (value.lng === null), {

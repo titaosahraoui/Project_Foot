@@ -5,6 +5,7 @@ import {
   isLateCancellation,
   disputeBookingOutcomeSchema,
   reportBookingOutcomeSchema,
+  toApproximateArea,
   type BookingTeamOutcome,
   type BookingOutcomeReport,
   type BookingTeamOutcomeType,
@@ -141,6 +142,7 @@ export function toBookingDetailDto(
   const challenge = booking.challenge;
   let comparison: AcceptedConditionComparison | undefined;
   if (challenge && booking.pitch) {
+    const agreedArea = toApproximateArea({ lat: challenge.originLat, lng: challenge.originLng });
     const pitchLat = booking.pitch.lat ?? null;
     const pitchLng = booking.pitch.lng ?? null;
     let distanceKm: number | null = null;
@@ -181,8 +183,8 @@ export function toBookingDetailDto(
       withinWindow:
         new Date(bStart).getTime() >= new Date(cStart).getTime() &&
         new Date(bEnd).getTime() <= new Date(cEnd).getTime(),
-      agreedOriginLat: challenge.originLat,
-      agreedOriginLng: challenge.originLng,
+      agreedOriginLat: agreedArea.lat,
+      agreedOriginLng: agreedArea.lng,
       agreedRadiusKm: challenge.radiusKm,
       pitchLat,
       pitchLng,

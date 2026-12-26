@@ -42,6 +42,7 @@ import type {
   MatchLineupSnapshot,
   MatchLineupsResponse,
   MatchResultDispute,
+  OpenCitiesResponse,
   MatchResultViewerState,
   MarkAllNotificationsReadResult,
   NotificationDto,
@@ -163,6 +164,10 @@ export interface ApiClient {
   // Users
   getMyProfile(): Promise<AuthUser>;
   updateMyProfile(input: UpdateProfileInput): Promise<AuthUser>;
+
+  // Cities
+  /** The cities Players and Teams can choose now. The rest are coming soon. */
+  getOpenCities(): Promise<OpenCitiesResponse>;
 
   // Teams
   createTeam(input: CreateTeamInput): Promise<TeamDetail>;
@@ -444,6 +449,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
+    getOpenCities: () => request<OpenCitiesResponse>("/api/v1/cities"),
     createTeam: (input) => post<TeamDetail>("/api/v1/teams", input),
     getMyTeams: () => request<TeamDetail[]>("/api/v1/teams/mine"),
     getTeam: (teamId) => request<TeamDetail>(`/api/v1/teams/${teamId}`),

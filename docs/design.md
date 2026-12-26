@@ -1,7 +1,7 @@
 # FootConnect Product Design
 
 **Status:** Living design. The core loop is built; sections marked _(spec #n)_ are in progress.
-**Pilot market:** Algiers, Algeria
+**Pilot market:** Algiers, Algeria. Blida and Oran are planned next _(spec #282)_
 **Vocabulary:** [`GLOSSARY.md`](../GLOSSARY.md) · **Decisions:** [`adr/`](adr/) · **System shape:** [`architecture.md`](architecture.md)
 
 ## Purpose
@@ -43,12 +43,13 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Dynamic pitch pricing
 - Owner employees, staff permissions, invoices or advanced CRM
 - Self-service Pitch Owner sign-up or emailed invite links
-- Multi-city launch optimization
+- One search across several cities, and cities other than Algiers, Blida and Oran _(spec #282)_
 - Full Arabic or French localization during the pilot
 
 ## Pilot Constraints and Defaults
 
 - The pilot market is Algiers. Distance is shown in kilometres.
+- FootConnect knows three [cities](#cities-spec-282). Which of them are open is API configuration: the pilot opens Algiers only. _(spec #282)_
 - Prices use DZD. Money is stored as an integer minor-unit amount with an explicit currency code.
 - Timestamps are stored in UTC and shown in `Africa/Algiers`.
 - Players and Teams start at 1000 Elo. Once Players are rated, a Team starts at its Lineup's average Player Elo instead. _(spec #236)_ A Team with no verified match shows **Unranked**.
@@ -102,7 +103,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 
 ### Team and identity
 
-- `Team`: identity, logo, home location, preferred Formats and active Captain.
+- `Team`: identity, logo, home city _(spec #282)_, home location, preferred Formats and active Captain.
 - `TeamMembership`: active or historical membership and Team role.
 - `Invitation`: a pending invitation for a Player to join a Team.
 - `TeamLineup`: formation and ordered player positions for the Team.
@@ -110,9 +111,23 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 
 Player cards show profile information, verified appearances, the Player Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
 
+### Cities _(spec #282)_
+
+| City    | Centre (lat, lng) | Starting radius |
+| ------- | ----------------- | --------------- |
+| Algiers | 36.7538, 3.0588   | 25 km           |
+| Blida   | 36.4700, 2.8300   | 15 km           |
+| Oran    | 35.6971, -0.6308  | 20 km           |
+
+- A Player says where they play: one to three cities, in the order they chose. An empty list means the app hasn't asked yet.
+- A Team has one home city, chosen when it's created. A Team created without one is in Algiers, as are all Teams from before cities.
+- The API refuses a city that isn't open.
+- **The centre for a search in a city:** the Captain's saved position if it's within the city's starting radius of its centre, otherwise the city's centre.
+- A Player's saved position is optional and rounded to two decimals (about 1 km) before it's stored. Their profile returns it to them alone.
+
 ### Matchmaking
 
-- `TeamAvailability`: Team, creator, time window, Format, origin, radius, Strength range, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
+- `TeamAvailability`: Team, creator, time window, Format, city (empty when only an origin was sent) _(spec #282)_, origin, radius, Strength range, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
 - `MatchChallenge`: challenger, challenged Team, both availability records, Organizer, snapshotted agreed conditions, response deadline, booking deadline and status (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`).
 
 Acceptance means the Teams agreed to play within the stored conditions. It doesn't reserve a Pitch or create a match.

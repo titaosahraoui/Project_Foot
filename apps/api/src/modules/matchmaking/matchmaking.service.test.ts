@@ -23,6 +23,7 @@ const record: TeamAvailabilityRecord = {
   format: "SEVEN_A_SIDE",
   originLat: 36.7538,
   originLng: 3.0588,
+  city: null,
   radiusKm: 10,
   eloTolerance: 150,
   message: "Friendly but competitive",

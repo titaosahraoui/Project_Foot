@@ -23,6 +23,7 @@ export default defineConfig({
       // files (one client, 127.0.0.1) never trip it. The email limit stays at its default.
       RATE_LIMIT_KEY_PREFIX: `rl-test:${randomUUID()}`,
       AUTH_RATE_LIMIT_PER_IP: "1000000",
+      OPEN_CITIES: "ALGIERS",
       REDIS_URL: "redis://localhost:63799",
     },
   },

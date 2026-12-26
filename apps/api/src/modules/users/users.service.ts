@@ -2,11 +2,13 @@ import type { User } from "@prisma/client";
 import {
   authUserSchema,
   pitchOwnerAccountSchema,
+  toApproximateArea,
   type AuthUser,
   type PitchOwnerAccount,
   type UpdateProfileInput,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
+import { assertCitiesOpen } from "../cities/cities.service";
 import * as repo from "./users.repository";
 
 /** Map a Prisma User to the public, safe-to-expose shape. Reused by the auth module. */
@@ -23,6 +25,7 @@ export function toAuthUser(u: User): AuthUser {
     lng: u.lng,
     bio: u.bio,
     avatarUrl: u.avatarUrl,
+    cities: u.cities,
     createdAt: u.createdAt.toISOString(),
   });
 }
@@ -45,6 +48,10 @@ export async function getProfile(userId: string): Promise<AuthUser> {
 }
 
 export async function updateProfile(userId: string, input: UpdateProfileInput): Promise<AuthUser> {
-  const user = await repo.updateProfile(userId, input);
+  assertCitiesOpen(input.cities ?? []);
+  // The exact position is never stored.
+  const position =
+    input.lat != null && input.lng != null ? toApproximateArea({ lat: input.lat, lng: input.lng }) : {};
+  const user = await repo.updateProfile(userId, { ...input, ...position });
   return toAuthUser(user);
 }

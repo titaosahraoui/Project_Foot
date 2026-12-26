@@ -15,6 +15,7 @@ const user: User = {
   lng: 3.0588,
   bio: null,
   avatarUrl: "https://example.com/avatar.png",
+  cities: ["ALGIERS"],
   createdAt: new Date("2026-08-12T12:00:00.000Z"),
   updatedAt: new Date("2026-08-12T12:00:00.000Z"),
 };

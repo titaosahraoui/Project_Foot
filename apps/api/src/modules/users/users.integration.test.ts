@@ -1,6 +1,7 @@
 import request from "supertest";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { createApp } from "../../app";
+import { env } from "../../config/env";
 import { prisma } from "../../lib/prisma";
 import {
   authHeader,
@@ -20,6 +21,11 @@ beforeAll(async () => {
   accessToken = registered.accessToken;
 });
 
+const openCities = env.OPEN_CITIES;
+afterEach(() => {
+  env.OPEN_CITIES = openCities;
+});
+
 afterAll(async () => {
   if (userId) await prisma.user.deleteMany({ where: { id: userId } });
   await disconnectTestDependencies();
@@ -35,6 +41,35 @@ describe("player profile API (integration)", () => {
       expect(response.body.code).toBe("UNAUTHENTICATED");
     },
   );
+
+  const patchMe = (body: object) =>
+    request(app).patch("/api/v1/users/me").set(authHeader(accessToken)).send(body);
+
+  it("starts a Player with no cities, then saves and returns the ones they choose, in order", async () => {
+    env.OPEN_CITIES = ["ALGIERS", "ORAN"];
+    const before = await request(app).get("/api/v1/users/me").set(authHeader(accessToken));
+    expect(before.body.cities).toEqual([]);
+
+    const saved = await patchMe({ cities: ["ORAN", "ALGIERS"] });
+    expect(saved.status).toBe(200);
+    expect(saved.body.cities).toEqual(["ORAN", "ALGIERS"]);
+
+    // Today's app edits the profile without sending cities.
+    const edited = await patchMe({ bio: "Left foot." });
+    expect(edited.status).toBe(200);
+    expect(edited.body.cities).toEqual(["ORAN", "ALGIERS"]);
+  });
+
+  it("refuses a city that isn't open and saves nothing", async () => {
+    await patchMe({ cities: ["ALGIERS"], bio: "Before" });
+
+    const refused = await patchMe({ cities: ["ALGIERS", "ORAN"], bio: "After" });
+
+    expect(refused.status).toBe(422);
+    expect(refused.body.message).toBe("Oran isn't open yet.");
+    const profile = await request(app).get("/api/v1/users/me").set(authHeader(accessToken));
+    expect(profile.body).toMatchObject({ cities: ["ALGIERS"], bio: "Before" });
+  });
 
   it("returns a safe canonical profile", async () => {
     const response = await request(app)
@@ -53,7 +88,7 @@ describe("player profile API (integration)", () => {
     expect(response.body).not.toHaveProperty("refreshSessions");
   });
 
-  it("updates canonical profile fields and trims displayName", async () => {
+  it("updates canonical profile fields, trims displayName and rounds the position it saves", async () => {
     const response = await request(app)
       .patch("/api/v1/users/me")
       .set(authHeader(accessToken))
@@ -74,9 +109,11 @@ describe("player profile API (integration)", () => {
       skillLevel: "ADVANCED",
       bio: "Available for evening matches.",
       avatarUrl: "https://example.com/amina.png",
-      lat: 36.7538,
-      lng: 3.0588,
+      lat: 36.75,
+      lng: 3.06,
     });
+    const row = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
+    expect([row.lat, row.lng]).toEqual([36.75, 3.06]);
   });
 
   it("clears nullable profile fields explicitly", async () => {

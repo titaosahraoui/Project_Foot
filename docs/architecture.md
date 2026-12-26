@@ -70,6 +70,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | --------------- | ----------------------------------------------------------------------------------------- |
 | `auth`          | Registration (Players only), login, refresh sessions, app-surface enforcement             |
 | `users`         | Profiles and the account's single Role                                                    |
+| `cities`        | Which cities are open, from configuration. The list itself is in `packages/shared`        |
 | `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
@@ -103,4 +104,4 @@ A module calls another module only through its `*.service.ts`. It never imports 
 
 ## Deferred
 
-Social feed, follows, chat, online payments, tournaments and leagues, dynamic pricing, owner staff accounts, multi-city launch, and full Arabic or French localization.
+Social feed, follows, chat, online payments, tournaments and leagues, dynamic pricing, owner staff accounts, one search across several cities, cities other than Algiers, Blida and Oran, and full Arabic or French localization.

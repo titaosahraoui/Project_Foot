@@ -30,6 +30,14 @@ describe("playerPositionSchema", () => {
 });
 
 describe("updateProfileSchema", () => {
+  it("takes the Player's cities, and works without them as today's app does", () => {
+    expect(updateProfileSchema.parse({ cities: ["ALGIERS", "ORAN"] })).toEqual({
+      cities: ["ALGIERS", "ORAN"],
+    });
+    expect(updateProfileSchema.parse({ bio: "Hi" })).toEqual({ bio: "Hi" });
+    expect(updateProfileSchema.safeParse({ cities: [] }).success).toBe(false);
+  });
+
   it("trims display names before enforcing their bounds", () => {
     expect(updateProfileSchema.parse({ displayName: "  Amina  " })).toEqual({
       displayName: "Amina",
