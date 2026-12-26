@@ -9,6 +9,7 @@ The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It repla
 - **Design values only from token variables.** Colours, radii and fonts come from the CSS variables `src/lib/themeVars.ts` builds from `@footconnect/ui`. To add one, add the token to `packages/ui/src/tokens.ts` first, then map it in `themeVars.ts` and `index.css`. Tailwind's default palette is switched off, so `bg-zinc-800` does not exist.
 - **shadcn primitives are added with the CLI, never hand-edited**: `pnpm dlx shadcn@latest add <name>` from `apps/desktop`. They land in `src/components/ui/` and pick up the theme by themselves. Wrap or compose them in `components/<feature>/` instead of changing them.
 - **`invoke` only in `src/lib/credentials.ts`** (ESLint enforces this). It is the only bridge to Rust.
+- **The window only through `src/lib/appWindow.ts`** (ESLint enforces this): minimize, maximize, close and whether it is maximized.
 - **Gates are for UX.** `beforeLoad` redirects keep users on pages that make sense for them; the API's role checks are what refuse access (ADR 0002).
 - **Typed links**: `<Link to="/pitches/$id" params={…}>` and `navigate({ to })`, never string `href`s built by hand.
 - **`src/routeTree.gen.ts` is generated** by the router plugin when Vite runs. It is committed; never edit it.
@@ -43,8 +44,9 @@ apps/desktop/
 │   ├── components/
 │   │   ├── ui/             shadcn primitives (CLI only)
 │   │   ├── brand/          LogoLockup (the kick-off mark and wordmark)
-│   │   ├── layout/         OwnerShell (SidebarProvider + <main id="main-content">), AppSidebar, AccountMenu,
-│   │   │                   PageHeader, CommandMenu (Ctrl+K), AlgiersClock
+│   │   ├── layout/         WindowChrome (window buttons, drag strip), AppBar, OwnerShell (app bar, sidebar and
+│   │   │                   <main id="main-content">), PlainScreen (screens without a sidebar), AppSidebar,
+│   │   │                   AccountMenu, PageHeader, CommandMenu (Ctrl+K), AlgiersClock
 │   │   └── <feature>/      feature components
 │   └── lib/                api, auth/, credentials, queryKeys, themeVars, pure helpers + tests
 ├── e2e/                    end-to-end smoke suite (see below)
@@ -63,7 +65,14 @@ apps/desktop/
 
 **Live data.** `components/bookings/NewRequestAlert.tsx`, mounted once in `_authenticated.tsx`, refreshes the action queue and raises the new-request alert. Booking lists refresh through `refetchInterval: LIVE_REFRESH_MS` (`lib/liveRefresh.ts`); use it for any new Booking list.
 
-**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the sidebar toggle, the title, the breadcrumb or a context line such as Today's date, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
+
+**The window (#278).** The window has no Windows title bar (`decorations` is off); the app draws its own.
+
+- `WindowChrome` holds the window buttons and a strip that moves the window. `main.tsx` mounts it in a React root of its own (`#window-chrome`), so the window can be closed even when the app fails to render.
+- `--app-bar-height` and `--window-controls-width` in `index.css` are the space it takes. `OwnerShell` fills it with `AppBar`; every screen without a sidebar wraps itself in `PlainScreen`, which leaves it empty and shows the update banner below it.
+- The document never scrolls. `<main id="main-content">` does, so the scrollbar stays clear of the window buttons. `OwnerShell` sends page keys there when nothing has the focus (`lib/pageScroll.ts`) and returns to the top on a new page.
+- Stacking order: drag strip 30, app bar 40, dialogs, sheets, menus and the skip link 50, window buttons 60. `index.css` starts dialogs' backdrops and sheets below the app bar, and turns off its buttons (`data-app-bar-tool`) while one is open, so the bar then only moves the window.
 
 Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
 
@@ -119,7 +128,7 @@ The runner (`e2e/runner/run.ts`) does two things at once. It builds a debug app 
 
 - **One window** (`e2e/fixtures.ts`): no test opens or closes the app. A test starts with `dashboard.as(accounts.pitchOwner)`, which loads Today afresh and signs in only if another account, or none, is signed in, or with `dashboard.signedOut()`. Playwright projects group the tests by account, so stay on the group's account where you can. A reload stands in for a restart: it restores the session from Credential Manager the same way. The run stops after three failures. `testSession.isStored()` reads Credential Manager through `cmdkey`. `testApi` does setup the app has no screen for; it is the one place outside `src/lib/api.ts` that calls the API with `fetch`, because it stands in for another client, not the app. Seeded accounts and the seed password are named once, in `fixtures.ts`; update them with `docs/seed-accounts.md`.
 - **Tests** are `e2e/*.e2e.ts`. Select by role and visible text; use `data-testid` only where text is ambiguous. The runner's pure parts (`e2e/runner/config.ts`) have Vitest tests that run with `pnpm test`.
-- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest; `new-request.e2e.ts`, which makes a new Booking request, runs after that. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
+- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest; `new-request.e2e.ts`, which makes a new Booking request, runs after that. `window-close.e2e.ts` closes the shared window, so it runs last of all. A test that maximizes or resizes the window puts it back. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
 - **When to run it:** before a PR that changes a desktop flow, and as the cutover gate (Spec 12, #131). It is not part of `pnpm test`, Turbo or CI.
 - A debug build never checks for updates, so the suite does not reach GitHub.
 
