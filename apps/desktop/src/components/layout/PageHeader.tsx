@@ -31,7 +31,7 @@ interface PageHeaderProps {
  */
 export function PageHeader({ title, context, breadcrumb }: PageHeaderProps) {
   return (
-    <header className="sticky top-0 z-20 flex min-h-16 items-center gap-4 border-b border-border bg-background/80 px-6 py-3 backdrop-blur-md">
+    <header className="sticky top-0 z-30 flex min-h-16 items-center gap-4 border-b border-border bg-background/80 px-6 py-3 backdrop-blur-md">
       <div className="min-w-0 flex-1">
         <h1 className="m-0 truncate font-heading text-[32px] leading-tight font-bold text-foreground">{title}</h1>
         {breadcrumb ? (

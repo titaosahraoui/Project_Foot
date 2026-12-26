@@ -73,6 +73,8 @@
 
 :root {
   color-scheme: dark;
+  /* The browser's own scrollbars are light grey, which stands out on the dark surfaces. */
+  scrollbar-color: var(--border-strong) transparent;
   /* The strip across the top that stands in for the Windows title bar (WindowChrome, AppBar). */
   --app-bar-height: 44px;
   --window-controls-width: 138px;
