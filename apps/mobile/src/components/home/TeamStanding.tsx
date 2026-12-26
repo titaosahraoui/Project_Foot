@@ -1,5 +1,5 @@
 import { ScreenState } from "@/components/screen";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import type { TeamCompetitiveSummary } from "@footconnect/shared";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../../lib/api";

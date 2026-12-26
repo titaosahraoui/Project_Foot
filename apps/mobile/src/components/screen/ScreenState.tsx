@@ -1,5 +1,5 @@
 import { Button } from "@/components/stadium";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import { Text } from "@/components/ui/text";
 import * as React from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";

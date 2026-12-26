@@ -1,6 +1,6 @@
 import { ScreenState } from "@/components/screen";
 import { Button, Entrance, Panel, Segmented } from "@/components/stadium";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";

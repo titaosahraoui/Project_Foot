@@ -1,3 +1,4 @@
+import { Platform } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { colors } from "@footconnect/ui";
 
@@ -22,9 +23,13 @@ export function Logo({ size = 64, mono = false }: { size?: number; mono?: boolea
       xml={mono ? KICKOFF_MARK_MONO : KICKOFF_MARK}
       width={size}
       height={size}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel="FootConnect"
+      {...(Platform.OS === "web"
+        ? { role: "img" as const, "aria-label": "FootConnect" }
+        : {
+            accessible: true,
+            accessibilityRole: "image" as const,
+            accessibilityLabel: "FootConnect",
+          })}
     />
   );
 }

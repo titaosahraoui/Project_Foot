@@ -1,6 +1,6 @@
 import { ListRow, ScreenState } from "@/components/screen";
 import { Button, Entrance, TOP_BAR_HEIGHT } from "@/components/stadium";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import type { MatchSummary, OpponentRecommendation } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { useNavigation } from "@react-navigation/native";

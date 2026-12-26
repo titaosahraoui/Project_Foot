@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import { View } from "react-native";
 
 /** The identity block and player card, while the profile loads. */

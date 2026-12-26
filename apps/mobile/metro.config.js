@@ -11,6 +11,24 @@ const workspaceRoot = path.resolve(projectRoot, "../..");
 const config = getDefaultConfig(projectRoot);
 
 config.watchFolders = [workspaceRoot];
+// Stopping Expo on Windows can interrupt an in-place file map rewrite.
+// Keep the startup snapshot and let Metro reconcile changes on the next run.
+if (process.platform === "win32") {
+  config.watcher.unstable_autoSaveCache = { enabled: false };
+}
+
+// Skip nested checkouts and Rust build output from the dashboard running alongside Expo.
+// The crawler uses native paths, but the Windows watcher tests forward slashes.
+const escapedRoot = workspaceRoot
+  .split(path.sep)
+  .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+  .join(String.raw`[\\/]`);
+config.resolver.blockList = [
+  ...config.resolver.blockList,
+  new RegExp(
+    String.raw`^${escapedRoot}[\\/](?:\.worktrees|\.claude[\\/]worktrees|apps[\\/]desktop[\\/]src-tauri[\\/]target)(?:[\\/]|$)`,
+  ),
+];
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, "node_modules"),
   path.resolve(workspaceRoot, "node_modules"),
