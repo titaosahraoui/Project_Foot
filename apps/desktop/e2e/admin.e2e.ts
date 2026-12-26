@@ -146,3 +146,24 @@ test("an Admin reaches the Admin area", async ({ dashboard }) => {
   await expect(page.getByRole("heading", { name: "Pitch Owners" })).toBeVisible();
   expect(new URL(page.url()).pathname).toBe("/admin/pitch-owners");
 });
+
+test("an Admin page opens at its top", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.admin);
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "Pitch Owners" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Pitch Owners" })).toBeVisible();
+
+  const main = page.locator("#main-content");
+  const scrolled = await main.evaluate((element) => {
+    const filler = document.createElement("div");
+    filler.style.cssText = "height: 2000px; flex-shrink: 0";
+    element.append(filler);
+    element.scrollTop = 300;
+    return element.scrollTop;
+  });
+  expect(scrolled).toBe(300);
+
+  await nav.getByRole("link", { name: "Disputes" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: /dispute queue/i })).toBeVisible();
+  expect(await main.evaluate((element) => element.scrollTop)).toBe(0);
+});

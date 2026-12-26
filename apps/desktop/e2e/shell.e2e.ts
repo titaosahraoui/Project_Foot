@@ -36,3 +36,84 @@ test("the sidebar stays collapsed after the owner collapsed it and changed page"
   await expect(page.getByRole("heading", { level: 1, name: "Pitches" })).toBeVisible();
   await expect(sidebar).toHaveAttribute("data-state", "collapsed");
 });
+
+const SMALLEST_WINDOW = { width: 1024, height: 640 };
+
+test.afterEach(async ({ dashboard }) => {
+  await dashboard.page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test("the app bar holds the logo, the sidebar toggle, Search and the clock", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
+
+  const bar = page.locator('[data-slot="app-bar"]');
+  await expect(bar.getByText("FootConnect", { exact: true })).toBeVisible();
+  await expect(bar.getByRole("button", { name: "Toggle Sidebar" })).toBeVisible();
+  await expect(bar.getByText(/^\d{2}:\d{2} in Algiers$/)).toBeVisible();
+
+  const main = page.locator("#main-content");
+  await expect(main.getByRole("button", { name: /^Search/ })).toHaveCount(0);
+  await expect(main.getByText(/in Algiers$/)).toHaveCount(0);
+
+  await bar.getByRole("button", { name: /^Search/ }).click();
+  await expect(page.getByPlaceholder("Search pages and Pitches")).toBeVisible();
+});
+
+test("nothing in the app bar overlaps at the smallest window", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
+  await page.setViewportSize(SMALLEST_WINDOW);
+  const bar = page.locator('[data-slot="app-bar"]');
+  const parts = [
+    bar.getByText("FootConnect", { exact: true }),
+    bar.getByRole("button", { name: "Toggle Sidebar" }),
+    bar.getByRole("button", { name: /^Search/ }),
+    bar.getByText(/in Algiers$/),
+    page.getByRole("button", { name: "Minimize", exact: true }),
+    page.getByRole("button", { name: "Maximize", exact: true }),
+    page.getByRole("button", { name: "Close", exact: true }),
+  ];
+  const expectInOrder = async () => {
+    let edge = 0;
+    for (const part of parts) {
+      const box = (await part.boundingBox())!;
+      expect(box.x).toBeGreaterThanOrEqual(edge);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height).toBeLessThanOrEqual(44);
+      edge = box.x + box.width;
+    }
+    expect(edge).toBeLessThanOrEqual(SMALLEST_WINDOW.width);
+  };
+  await expectInOrder();
+  await bar.getByRole("button", { name: "Toggle Sidebar" }).click();
+  await expect(page.locator('[data-slot="sidebar"][data-state]')).toHaveAttribute("data-state", "collapsed");
+  await expectInOrder();
+});
+
+test("Page Down scrolls the page panel", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
+  await page.setViewportSize(SMALLEST_WINDOW);
+  await expect(page.getByRole("region", { name: "Pitches today" })).toBeVisible();
+
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => page.locator("#main-content").evaluate((main) => main.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeInViewport();
+});
+
+test("the page header covers what scrolls under it, with a quiet scrollbar", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
+  await page.setViewportSize(SMALLEST_WINDOW);
+  await expect(page.getByRole("region", { name: "Pitches today" })).toBeVisible();
+
+  // The board's hour column passes behind the page title.
+  const covered = await page.locator("#main-content").evaluate((main) => {
+    main.scrollTop = main.scrollHeight;
+    const gutter = main.querySelector("section .sticky.left-0")!.getBoundingClientRect();
+    const header = main.querySelector("header")!;
+    const { top, bottom } = header.getBoundingClientRect();
+    return gutter.top < bottom && header.contains(document.elementFromPoint(gutter.left + gutter.width / 2, (top + bottom) / 2));
+  });
+  expect(covered).toBe(true);
+  // A transparent track: the browser's own is light grey on the dark page.
+  expect(await page.locator("#main-content").evaluate((main) => getComputedStyle(main).scrollbarColor)).toMatch(/rgba\(0, 0, 0, 0\)$/);
+});
