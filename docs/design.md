@@ -332,11 +332,11 @@ Both `/ratings/me` endpoints are for Players only. The API sends Division levels
 
 Its lengths live in `apps/mobile/src/lib/promotion-timeline.ts` and its words in `promotion-words.ts`.
 
-**When it plays.** The app asks for a waiting Promotion when it opens and when it comes back from the background, and holds the answer until a quiet moment.
+**When it plays.** The app asks for a waiting Promotion when it opens and when it comes back from the background, and waits for a quiet moment. If the page changes while a Promotion is waiting or the request is in flight, the app checks again on the next quiet page. Another device may have shown it, or a later result may have erased the rise.
 
 - **A quiet moment** is the first three seconds or so after opening the app, coming back to it or arriving on a normal page, once the page has settled and before the Player touches it. After that they are taken to be reading, and it waits for the next arrival.
 - **Never** during sign-in, on a form or a sheet, or in the Booking flow. A dialog, an open choice list, the match Lineup editor, a half-filled Captain's action, an unsaved Lineup or the keyboard also hold it back on a normal page.
-- **Seen** means the finished screen appeared, played through or skipped. The app then sends the match number it was given. If the app closes before that, it plays next time. The phone's own way back skips first, so the finished screen always appears.
+- **Seen** means the finished screen appeared, played through or skipped. If the app is inactive or in the background at the finish, it waits until the finished screen is in front again before remembering it and sending the match number it was given. Otherwise it does both immediately. If the app closes before that, it plays next time. The phone's own way back skips first, so the finished screen always appears.
 - **With nothing waiting** and unseen matches, the app marks those seen when it asks. That records a drop.
 - **If marking fails,** it doesn't play again until the app is reopened. The app marks it again the next time it asks.
 - **Another Player** signing in on the same phone starts from nothing: what was asked for the last one is dropped.
