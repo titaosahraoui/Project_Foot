@@ -551,6 +551,8 @@ describe("Bookings Workflow API (integration - M08-T07)", () => {
       expect(comp.withinWindow).toBe(true);
       expect(comp.agreedRadiusKm).toBe(15);
       expect(comp.withinRadius).toBe(true);
+      // The window can be centred on the Captain's own position, so nobody gets it unrounded.
+      expect([comp.agreedOriginLat, comp.agreedOriginLng]).toEqual([36.75, 3.06]);
 
       // Viewer permissions for organizer
       expect(detail.viewerPermissions).toMatchObject({

@@ -74,6 +74,7 @@ describe("Challenge Transitions (table-driven transition tests)", () => {
       format: "FIVE_A_SIDE" as const,
       originLat: 36.7538,
       originLng: 3.0588,
+      city: null,
       radiusKm: 10,
       eloTolerance: 150,
       message: null,

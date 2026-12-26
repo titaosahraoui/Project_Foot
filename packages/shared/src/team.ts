@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { citySchema } from "./city";
 import { playerPositionSchema } from "./user";
 import { teamReliabilitySummarySchema } from "./booking";
 import { divisionLevelSchema } from "./division";
@@ -20,6 +21,8 @@ export const createTeamSchema = z.object({
   name: z.string().min(2).max(50),
   lat: z.number().min(-90).max(90).optional(),
   lng: z.number().min(-180).max(180).optional(),
+  /** The home city. Older apps send none, which means Algiers. */
+  city: citySchema.optional(),
 });
 export type CreateTeamInput = z.infer<typeof createTeamSchema>;
 
@@ -77,6 +80,8 @@ export const teamSchema = z.object({
   logoUrl: z.string().nullable(),
   lat: z.number().nullable(),
   lng: z.number().nullable(),
+  /** The home city. */
+  city: citySchema,
   status: teamStatusSchema,
   competitive: teamCompetitiveSummarySchema,
   memberCount: z.number(),

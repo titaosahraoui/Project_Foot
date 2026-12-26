@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import type { UpdateTeamInput } from "@footconnect/shared";
+import { DEFAULT_CITY, type CreateTeamInput, type UpdateTeamInput } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
@@ -33,7 +33,7 @@ export type TeamLineupWithSlots = Prisma.TeamLineupGetPayload<{ include: typeof 
 
 export function createTeamWithCaptain(
   userId: string,
-  data: { name: string; lat?: number; lng?: number },
+  data: CreateTeamInput,
   db: RepositoryContext = prisma,
 ): Promise<TeamWithMembers> {
   return db.team.create({
@@ -41,6 +41,7 @@ export function createTeamWithCaptain(
       name: data.name,
       lat: data.lat ?? null,
       lng: data.lng ?? null,
+      city: data.city ?? DEFAULT_CITY,
       status: "ACTIVE",
       members: { create: { userId, role: "CAPTAIN", status: "ACTIVE" } },
     },

@@ -1,6 +1,7 @@
 import { config } from "dotenv";
 import { resolve } from "node:path";
 import { z } from "zod";
+import { citySchema, DEFAULT_CITY, type City } from "@footconnect/shared";
 
 // Load the monorepo-root .env (cwd is the api package dir when run via pnpm/turbo),
 // then fall back to any local .env / process environment.
@@ -73,6 +74,17 @@ function normalizeDirectUrl(rawUrl: string): string {
   return rawUrl;
 }
 
+/** A comma-separated list of cities. Missing or blank means Algiers only. */
+const openCitiesSchema = z
+  .string()
+  .default("")
+  .transform((value): string[] => (value.trim() ? value.split(",").map((city) => city.trim()) : [DEFAULT_CITY]))
+  .pipe(
+    z.array(citySchema).refine((cities: City[]) => new Set(cities).size === cities.length, {
+      message: "OPEN_CITIES must list each city once",
+    }),
+  );
+
 const DEV_ACCESS_SECRET = "dev-access-secret-change-me";
 const DEV_REFRESH_SECRET = "dev-refresh-secret-change-me";
 // Host of the shared test Redis (Upstash). Development may use it; production must not.
@@ -105,6 +117,9 @@ export const envSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((v) => v === "true"),
+
+  // Cities Players and Teams can choose. The app shows the others as "Coming soon".
+  OPEN_CITIES: openCitiesSchema,
 
   // Sign-in / register / refresh rate limits (sliding window).
   AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),

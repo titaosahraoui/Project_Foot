@@ -15,6 +15,7 @@ import type {
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
+import { assertCitiesOpen } from "../cities/cities.service";
 import * as ratingsService from "../ratings/ratings.service";
 import * as bookingsService from "../bookings/bookings.service";
 import { SUPPORTED_FORMATIONS, validateLineup } from "./lineup-rules";
@@ -59,6 +60,7 @@ function toTeamDetail(
     logoUrl: t.logoUrl,
     lat: t.lat,
     lng: t.lng,
+    city: t.city,
     status: t.status,
     competitive: rating,
     memberCount: t.members.length,
@@ -174,6 +176,7 @@ export async function getActiveCaptainId(
 }
 
 export async function createTeam(userId: string, input: CreateTeamInput): Promise<TeamDetail> {
+  if (input.city) assertCitiesOpen([input.city]);
   return withTransaction(async (tx) => {
     const team = await repo.createTeamWithCaptain(userId, input, tx);
     const rating = await ratingsService.createInitialTeamRating(team.id, tx);

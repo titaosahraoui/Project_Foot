@@ -64,6 +64,18 @@ describe("RUN_WORKER_IN_PROCESS", () => {
   });
 });
 
+describe("OPEN_CITIES", () => {
+  it.each([["missing", {}], ["blank", { OPEN_CITIES: " " }]])("opens Algiers only when it is %s", (_name, setting) => {
+    expect(envSchema.parse({ ...base, ...setting }).OPEN_CITIES).toEqual(["ALGIERS"]);
+  });
+  it("reads a comma-separated list", () => {
+    expect(envSchema.parse({ ...base, OPEN_CITIES: "ALGIERS, ORAN" }).OPEN_CITIES).toEqual(["ALGIERS", "ORAN"]);
+  });
+  it.each(["ALGIERS,PARIS", "ALGIERS,ALGIERS"])("refuses %s", (OPEN_CITIES) => {
+    expect(envSchema.safeParse({ ...base, OPEN_CITIES }).success).toBe(false);
+  });
+});
+
 describe("Supabase settings removed", () => {
   it("does not define SUPABASE_URL, SUPABASE_ANON_KEY, or SUPABASE_PUBLISHABLE_KEY in envSchema", () => {
     const parsed = envSchema.parse(base) as Record<string, unknown>;

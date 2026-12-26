@@ -33,6 +33,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 16   | #213  | Player app redesign in the Stadium direction: game-style shell, four tabs, Lineup cards, every screen |
 | 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team |
 | 18   | #260  | Division badges, the ladder and the Promotion animation, checked on a private local world |
+| 19   | #282  | Cities and phone location in place of coordinates: Algiers, Blida and Oran               |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
@@ -81,7 +82,7 @@ Request flow: `route → middleware → controller → service → repository`. 
 
 A sub-feature with its own routes and rules may live in a nested folder that follows the same naming, for example `modules/pitches/game-options/game-options.{routes,controller,service,repository}.ts`. The parent module re-exports its service; other modules still import only through `*.service.ts`.
 
-Modules: `auth`, `users`, `teams`, `pitches`, `matchmaking`, `bookings`, `matches`, `ratings`, `notifications`, `admin`, `health`. `social` is a deferred `501` stub.
+Modules: `auth`, `users`, `cities`, `teams`, `pitches`, `matchmaking`, `bookings`, `matches`, `ratings`, `notifications`, `admin`, `health`. `social` is a deferred `501` stub.
 
 ### Rules
 

@@ -1,6 +1,6 @@
-import type { Coordinates } from "@footconnect/shared";
+import { haversineKm, type Coordinates } from "@footconnect/shared";
 
-export const EARTH_RADIUS_KM = 6371;
+export { haversineKm };
 
 export interface ScoreRecommendationInput {
   strengthDifference: number;
@@ -57,31 +57,6 @@ export interface RecommendationEligibilityResult {
   strengthDifference?: number;
   mutualRadiusKm?: number;
   mutualStrengthRange?: number;
-}
-
-/**
- * Calculates the great-circle distance between two geographic coordinates
- * using the Haversine formula, returning distance in kilometres.
- */
-export function haversineKm(a: Coordinates, b: Coordinates): number {
-  if (a.lat === b.lat && a.lng === b.lng) {
-    return 0;
-  }
-
-  const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-  const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-  const sinDLat2 = Math.sin(dLat / 2);
-  const sinDLng2 = Math.sin(dLng / 2);
-
-  const h =
-    sinDLat2 * sinDLat2 +
-    Math.cos((a.lat * Math.PI) / 180) *
-      Math.cos((b.lat * Math.PI) / 180) *
-      sinDLng2 *
-      sinDLng2;
-
-  const c = 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
-  return EARTH_RADIUS_KM * c;
 }
 
 function toEpochMs(val: Date | string | number): number {

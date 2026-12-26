@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { citySchema } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import { envSchema } from "../config/env";
 import { assertLocalServices } from "./local-only";
@@ -30,6 +31,12 @@ describe("the local world's settings", () => {
   it("send the Player app to the local world's API, whatever its own .env says", () => {
     expect(LOCAL_WORLD_ENV.EXPO_PUBLIC_API_URL).toBe("http://localhost:4000");
     expect(LOCAL_WORLD_ENV.API_PORT).toBe("4000");
+  });
+
+  it("open every city, whatever its own .env says", () => {
+    const dotEnv: Record<string, string> = { OPEN_CITIES: "ALGIERS" };
+    const env = envSchema.parse({ ...dotEnv, ...LOCAL_WORLD_ENV });
+    expect(env.OPEN_CITIES).toEqual(citySchema.options);
   });
 
   it("use the local world's containers and none of the integration tests' ports", () => {

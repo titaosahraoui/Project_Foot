@@ -39,6 +39,16 @@ _Avoid_: Manager, moderator
 **Organizer**:
 The Captain of the challenging team, who requests the Booking for an agreed match.
 
+### Places
+
+**City**:
+A place FootConnect knows, with a centre and a starting radius for searches: Algiers, Blida or Oran. A City is open or coming soon, and only an open one can be chosen.
+_Avoid_: Area, region, wilaya
+
+**Home city**:
+The one City a Team belongs to, chosen when the Team is created. A Player has no Home city: they choose one to three Cities where they play.
+_Avoid_: Base, location
+
 ### Pitch inventory
 
 **Pitch**:

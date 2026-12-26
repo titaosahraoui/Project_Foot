@@ -1,3 +1,5 @@
+import { citySchema } from "@footconnect/shared";
+
 const DATABASE_URL = "postgresql://local:local@127.0.0.1:54331/footconnect_local";
 
 /**
@@ -10,6 +12,7 @@ export const LOCAL_WORLD_ENV = {
   DATABASE_URL,
   DIRECT_URL: DATABASE_URL,
   REDIS_URL: "redis://127.0.0.1:63801",
+  OPEN_CITIES: citySchema.options.join(","),
   API_PORT: "4000",
   // On a phone, the Player app replaces `localhost` with this computer's address (its lib/api.ts).
   EXPO_PUBLIC_API_URL: "http://localhost:4000",

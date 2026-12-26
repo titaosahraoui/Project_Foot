@@ -1,6 +1,7 @@
 export * from "./common";
 export * from "./domain";
 export * from "./health";
+export * from "./city";
 export * from "./user";
 export * from "./auth";
 export * from "./team";

@@ -927,3 +927,18 @@ describe("ApiClient - password and Pitch Owner accounts", () => {
     expect(reset.temporaryPassword).toBe("Zr8nPq4wTbYc");
   });
 });
+
+describe("ApiClient - Cities", () => {
+  it("getOpenCities reads which cities are open", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      text: async () => JSON.stringify({ openCities: ["ALGIERS"] }),
+    } as Response);
+    global.fetch = fetchMock;
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
+
+    expect(await client.getOpenCities()).toEqual({ openCities: ["ALGIERS"] });
+    expect(String(fetchMock.mock.calls[0]![0])).toBe("https://api.test/api/v1/cities");
+  });
+});
