@@ -95,6 +95,11 @@ export interface ApiClientOptions {
   baseUrl: string;
   /** Optional token provider for the Authorization header. */
   getToken?: () => string | null | undefined | Promise<string | null | undefined>;
+  /** Keep the same object across token rotations, replace it on account changes. */
+  getSession?: () => {
+    token: string;
+    renew: (rejectedToken: string) => Promise<void>;
+  } | null;
   /**
    * Which FootConnect app this client belongs to. Sent on sign-in, registration and
    * refresh; the API refuses accounts whose Role does not belong on this app.
@@ -373,12 +378,22 @@ export interface ApiClient {
  */
 export function createApiClient(options: ApiClientOptions): ApiClient {
   async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    const token = options.getToken ? await options.getToken() : undefined;
+    const session = options.getSession?.();
+    const token = session?.token ?? (await options.getToken?.());
     const headers = new Headers(init.headers);
     headers.set("Content-Type", "application/json");
     if (token) headers.set("Authorization", `Bearer ${token}`);
 
-    const res = await fetch(`${options.baseUrl}${path}`, { ...init, headers });
+    const send = () => fetch(`${options.baseUrl}${path}`, { ...init, headers });
+    let res = await send();
+    if (res.status === 401 && session && token) {
+      await session.renew(token);
+      // Never replay an earlier Player's command under a different account.
+      if (options.getSession?.() === session) {
+        headers.set("Authorization", `Bearer ${session.token}`);
+        res = await send();
+      }
+    }
     const text = await res.text();
     const body: unknown = text ? JSON.parse(text) : undefined;
 

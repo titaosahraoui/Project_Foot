@@ -21,7 +21,7 @@ const WRONG_APP_TITLE = "This app is for Players";
 type ApiProblem = { message: string; wrongApp: boolean };
 
 export function LoginScreen({ navigation }: Props) {
-  const { login, notice } = useAuth();
+  const { login, notice, retryRestore } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [attempted, setAttempted] = useState(false);
@@ -128,6 +128,10 @@ export function LoginScreen({ navigation }: Props) {
 
       <ApiProblem title={apiProblem ? (apiProblem.wrongApp ? WRONG_APP_TITLE : "Couldn't sign you in") : undefined} message={apiProblem?.message} />
       {!apiProblem ? <Notice message={notice || null} /> : null}
+
+      {retryRestore ? (
+        <Button variant="outline" label="Retry session" disabled={submitting} onPress={retryRestore} />
+      ) : null}
 
       <Button variant="lime" haptic="none" label="Sign in" busy={submitting} onPress={onSubmit} />
     </FloodlitPage>
