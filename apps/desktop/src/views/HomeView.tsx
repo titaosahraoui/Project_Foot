@@ -14,6 +14,7 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatAlgiersLongDate } from "@/lib/formatTime";
+import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { summarizeNeedsAction } from "@/lib/needsAction";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAlgiersDay } from "@/lib/useAlgiersDay";
@@ -39,6 +40,7 @@ export function HomeView() {
   const bookingsQuery = useQuery({
     queryKey: queryKeys.ownerTodayBookings(null, today.from, today.to),
     queryFn: () => api.getOwnerBookings({ page: 1, pageSize: 100, from: today.from, to: today.to }),
+    refetchInterval: LIVE_REFRESH_MS,
   });
   const bookings = (bookingsQuery.data?.items ?? []) as BookingDetailDto[];
 

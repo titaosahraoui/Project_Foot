@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { getSurfaceLabel } from "@/lib/formatPitch";
 import { getTodayBoundaries, getWeekBoundaries } from "@/lib/formatTime";
+import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
 import { buildPitchWeekSchedule } from "@/lib/scheduleCalendar";
 import { resolveSchedulePitchId } from "@/lib/scheduleSearch";
@@ -48,6 +49,7 @@ export function ScheduleView() {
   const bookingsQuery = useQuery({
     queryKey: queryKeys.ownerScheduleBookings(selectedPitchId, week.from, week.to),
     queryFn: () => api.getOwnerBookings({ pitchId: selectedPitchId as string, from: week.from, to: week.to, pageSize: 100 }),
+    refetchInterval: LIVE_REFRESH_MS,
     enabled: !!selectedPitchId,
   });
 

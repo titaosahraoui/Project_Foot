@@ -61,6 +61,8 @@ apps/desktop/
     └── tauri.conf.json
 ```
 
+**Live data.** `components/bookings/NewRequestAlert.tsx`, mounted once in `_authenticated.tsx`, refreshes the action queue and raises the new-request alert. Booking lists refresh through `refetchInterval: LIVE_REFRESH_MS` (`lib/liveRefresh.ts`); use it for any new Booking list.
+
 **Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the sidebar toggle, the title, the breadcrumb or a context line such as Today's date, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
 
 Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
@@ -117,7 +119,7 @@ The runner (`e2e/runner/run.ts`) builds a debug app with the test API baked in (
 
 - **Fixtures** (`e2e/fixtures.ts`): `desktop.launch()` starts the app with its own WebView2 profile and connects over CDP; each test starts and ends with no stored session. `testSession.isStored()` reads Credential Manager through `cmdkey`. `testApi` does setup the app has no screen for; it is the one place outside `src/lib/api.ts` that calls the API with `fetch`, because it stands in for another client, not the app. Seeded accounts and the seed password are named once, in `fixtures.ts`; update them with `docs/seed-accounts.md`.
 - **Tests** are `e2e/*.e2e.ts`. Select by role and visible text; use `data-testid` only where text is ambiguous. The runner's pure parts (`e2e/runner/config.ts`) have Vitest tests that run with `pnpm test`.
-- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
+- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest; `new-request.e2e.ts`, which makes a new Booking request, runs after that. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
 - **When to run it:** before a PR that changes a desktop flow, and as the cutover gate (Spec 12, #131). It is not part of `pnpm test`, Turbo or CI.
 - A debug build never checks for updates, so the suite does not reach GitHub.
 

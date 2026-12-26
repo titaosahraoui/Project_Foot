@@ -1,4 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { test as base, chromium, expect, type Browser, type Page } from "@playwright/test";
 import { appLaunchEnv, credentialListed, credentialTarget, readSuiteSettings } from "./runner/config";
 
@@ -91,11 +92,11 @@ export const testSession = {
 
 /** Calls the test API directly, for setup the app has no screen for yet. */
 export const testApi = {
-  async signIn(email: string, password = SEED_PASSWORD): Promise<string> {
+  async signIn(email: string, password = SEED_PASSWORD, surface: "desktop" | "mobile" = "desktop"): Promise<string> {
     const response = await fetch(`${settings.apiUrl}/api/v1/auth/login`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ email, password, surface: "desktop" }),
+      body: JSON.stringify({ email, password, surface }),
     });
     if (!response.ok) throw new Error(`Sign-in as ${email} failed with ${response.status}`);
     return ((await response.json()) as { accessToken: string }).accessToken;
@@ -114,6 +115,41 @@ export const testApi = {
       .filter((b) => b.matchId && (b.challengerTeam?.name === teamName || b.opponentTeam?.name === teamName))
       .sort((a, b) => b.startAt.localeCompare(a.startAt))
       .map((b) => b.matchId as string);
+  },
+  /**
+   * A Captain requests a Booking for their accepted challenge, as the Player app does: the first
+   * free Slot of the named Pitch's first Game Option that the challenge accepts.
+   */
+  async requestBooking(captainEmail: string, pitchName: string): Promise<void> {
+    const token = await testApi.signIn(captainEmail, SEED_PASSWORD, "mobile");
+    const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
+      const response = await fetch(`${settings.apiUrl}/api/v1${path}`, {
+        ...init,
+        headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...init.headers },
+      });
+      if (!response.ok) throw new Error(`${path} failed with ${response.status}: ${await response.text()}`);
+      return (await response.json()) as T;
+    };
+    const { items } = await call<{ items: { type: string; challengeId?: string }[] }>("/bookings/action-queue");
+    const challengeId = items.find((item) => item.type === "CAPTAIN_BOOK")?.challengeId;
+    if (!challengeId) throw new Error(`${captainEmail} has no accepted challenge to book`);
+    const { overlappingWindow, format } = await call<{
+      overlappingWindow: { startAt: string; endAt: string };
+      format: string;
+    }>(`/matchmaking/challenges/${challengeId}`);
+    const pitches = await call<{ id: string; name: string }[]>("/pitches");
+    const pitchId = pitches.find((pitch) => pitch.name === pitchName)?.id;
+    const { gameOptions } = await call<{ gameOptions: { id: string; format: string }[] }>(`/pitches/${pitchId}`);
+    const gameOptionId = gameOptions.find((option) => option.format === format)?.id;
+    if (!gameOptionId) throw new Error(`${pitchName} has no Game Option for ${format}`);
+    const slotQuery = new URLSearchParams({ from: overlappingWindow.startAt, to: overlappingWindow.endAt, gameOptionId });
+    const [slot] = await call<{ startAt: string }[]>(`/pitches/${pitchId}/available-slots?${slotQuery}`);
+    if (!slot) throw new Error(`${pitchName} has no free Slot in the challenge's window`);
+    await call("/bookings", {
+      method: "POST",
+      headers: { "Idempotency-Key": randomUUID() },
+      body: JSON.stringify({ challengeId, pitchId, gameOptionId, startAt: slot.startAt }),
+    });
   },
   /** A new Pitch Owner with a temporary password, as an Admin creates one. */
   async createPitchOwner(email: string, displayName: string): Promise<string> {
