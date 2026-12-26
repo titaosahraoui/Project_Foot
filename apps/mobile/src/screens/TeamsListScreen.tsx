@@ -1,7 +1,7 @@
 import { ListRow, ScreenState } from "@/components/screen";
 import { Badge, BarButton, Button } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";

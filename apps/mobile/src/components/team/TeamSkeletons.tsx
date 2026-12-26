@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import { View } from "react-native";
 
 /** The Team page's standing card and roster, while it loads. */

@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from "@/components/stadium/motion";
 import { Entrance } from "@/components/stadium";
 import type { PitchDetail } from "@footconnect/shared";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";

@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import * as React from "react";
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import Animated, {
@@ -174,16 +175,42 @@ export function SpringIn({
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
 }
 
-/** Content that pulses, dimming and brightening, such as the LIVE dot. It holds still with Reduce Motion. */
-export function Pulse({ style, children }: { style?: StyleProp<ViewStyle>; children: React.ReactNode }) {
+function usePulseStyle(duration: number, minimum = 0) {
   const reduce = useReducedMotion();
   const opacity = useSharedValue(1);
   React.useEffect(() => {
     const pulse = pulseOpacity(reduce);
     opacity.value = pulse.animated
-      ? withRepeat(withTiming(pulse.to, { duration: 700 }), -1, true)
+      ? withRepeat(
+          withTiming(Math.max(minimum, pulse.to), { duration }),
+          -1,
+          true,
+        )
       : pulse.from;
-  }, [reduce, opacity]);
-  const animated = useAnimatedStyle(() => ({ opacity: opacity.value }));
+    return () => cancelAnimation(opacity);
+  }, [reduce, opacity, duration, minimum]);
+  return useAnimatedStyle(() => ({ opacity: opacity.value }));
+}
+
+/** Content that pulses, dimming and brightening, such as the LIVE dot. It holds still with Reduce Motion. */
+export function Pulse({
+  style,
+  children,
+}: {
+  style?: StyleProp<ViewStyle>;
+  children: React.ReactNode;
+}) {
+  const animated = usePulseStyle(700);
   return <Animated.View style={[style, animated]}>{children}</Animated.View>;
+}
+
+/** Match the kit's loading pulse without passing web dependencies to native Reanimated. */
+export function Skeleton({ className }: { className?: string }) {
+  const animated = usePulseStyle(1000, 0.5);
+  return (
+    <Animated.View
+      className={cn("bg-secondary dark:bg-muted rounded-md", className)}
+      style={animated}
+    />
+  );
 }
