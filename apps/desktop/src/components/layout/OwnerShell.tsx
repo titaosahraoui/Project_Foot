@@ -50,6 +50,9 @@ export function OwnerShell({ children, mainClassName = "flex flex-col pb-8", bus
   );
 }
 
+/** What surrounds the page. None of it scrolls, so the page keys pressed there are the page's. */
+const FRAME = '#window-chrome, [data-slot="app-bar"], [data-slot="sidebar"]';
+
 /** Makes the page panel scroll as the document would: from its top on a new page, and with the keyboard. */
 function usePageScroll(panel: RefObject<HTMLElement | null>) {
   const { pathname } = useLocation();
@@ -59,17 +62,33 @@ function usePageScroll(panel: RefObject<HTMLElement | null>) {
     if (panel.current) panel.current.scrollTop = 0;
   }, [panel, pathname]);
 
-  // With nothing focused the browser scrolls the document, which never moves here.
+  // The browser scrolls whatever holds the focus or, with nothing focused, the last click. Outside
+  // the panel that ends at the document, which never moves here.
   useEffect(() => {
+    let pressed: EventTarget | null = null;
+    function onMouseDown(event: MouseEvent) {
+      pressed = event.target;
+    }
     function onKeyDown(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey) return;
-      if (!panel.current || document.activeElement !== document.body) return;
+      if (!panel.current) return;
+      const focused = document.activeElement;
+      if (focused === document.body) {
+        // The browser scrolls from the click itself: the Pitch board first, then the page.
+        if (pressed instanceof Node && panel.current.contains(pressed)) return;
+      } else if (!focused?.closest(FRAME) || event.key === " ") {
+        return; // Space presses the focused button.
+      }
       const target = pageScrollTarget(event, panel.current);
       if (target === null) return;
       event.preventDefault();
       panel.current.scrollTop = target;
     }
+    window.addEventListener("mousedown", onMouseDown, true);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onMouseDown, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
   }, [panel]);
 }

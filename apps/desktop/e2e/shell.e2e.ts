@@ -100,6 +100,45 @@ test("Page Down scrolls the page panel", async ({ dashboard }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeInViewport();
 });
 
+test("Page Down scrolls the page after a click on the app's frame", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
+  await page.setViewportSize(SMALLEST_WINDOW);
+  await expect(page.getByRole("region", { name: "Pitches today" })).toBeVisible();
+  const main = page.locator("#main-content");
+
+  const frame = [
+    page.locator('[data-slot="app-bar"]').getByRole("button", { name: "Toggle Sidebar" }),
+    page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "TODAY" }),
+    page.getByRole("button", { name: "Maximize", exact: true }),
+  ];
+  for (const part of frame) {
+    await main.evaluate((element) => (element.scrollTop = 0));
+    // Focus as a click leaves it, without collapsing the sidebar or resizing the window.
+    await part.focus();
+    await page.keyboard.press("PageDown");
+    await expect.poll(() => main.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  }
+});
+
+test("Page Down scrolls the Pitch board after a click on it", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
+  await page.setViewportSize(SMALLEST_WINDOW);
+  const hours = page.getByRole("region", { name: "Pitches today" }).locator(".sticky.left-0").first();
+  await expect(hours).toBeVisible();
+  const board = hours.locator("xpath=../..");
+  await board.evaluate((element) => {
+    element.scrollIntoView({ block: "center" });
+    element.scrollTop = 0;
+  });
+
+  const box = (await board.boundingBox())!;
+  await page.mouse.click(box.x + 20, box.y + 100);
+  const before = await page.locator("#main-content").evaluate((main) => main.scrollTop);
+  await page.keyboard.press("PageDown");
+  await expect.poll(() => board.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  expect(await page.locator("#main-content").evaluate((main) => main.scrollTop)).toBe(before);
+});
+
 test("the page header covers what scrolls under it, with a quiet scrollbar", async ({ dashboard }) => {
   const page = await dashboard.as(accounts.pitchOwner);
   await page.setViewportSize(SMALLEST_WINDOW);

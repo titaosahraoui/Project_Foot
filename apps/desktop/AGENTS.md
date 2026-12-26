@@ -71,7 +71,7 @@ apps/desktop/
 
 - `WindowChrome` holds the window buttons and a strip that moves the window. `main.tsx` mounts it in a React root of its own (`#window-chrome`), so the window can be closed even when the app fails to render.
 - `--app-bar-height` and `--window-controls-width` in `index.css` are the space it takes. `OwnerShell` fills it with `AppBar`; every screen without a sidebar wraps itself in `PlainScreen`, which leaves it empty and shows the update banner below it.
-- The document never scrolls. `<main id="main-content">` does, so the scrollbar stays clear of the window buttons. `OwnerShell` sends page keys there when nothing has the focus (`lib/pageScroll.ts`) and returns to the top on a new page.
+- The document never scrolls. `<main id="main-content">` does, so the scrollbar stays clear of the window buttons. `OwnerShell` sends page keys there when the focus is on the app bar, the sidebar or nothing (`lib/pageScroll.ts`), and leaves them to the browser after a click inside the page, so the Pitch board still scrolls, and returns to the top on a new page.
 - Stacking order: drag strip 30, app bar 40, dialogs, sheets, menus and the skip link 50, window buttons 60. `index.css` starts dialogs' backdrops and sheets below the app bar, and turns off its buttons (`data-app-bar-tool`) while one is open, so the bar then only moves the window.
 
 Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
