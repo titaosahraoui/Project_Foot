@@ -1,4 +1,4 @@
-import type { MatchFormat } from "@footconnect/shared";
+import type { City, MatchFormat } from "@footconnect/shared";
 
 /**
  * Every query key in the app. Each key keeps today's literal as its prefix, so screens that
@@ -36,14 +36,15 @@ export const queryKeys = {
     params === undefined
       ? (["recommendations", availabilityId] as const)
       : (["recommendations", availabilityId, params] as const),
-  leaderboard: (area: string, params?: { pageSize: number }): readonly unknown[] =>
-    params === undefined ? (["leaderboard", area] as const) : (["leaderboard", area, params] as const),
+  /** A city's Leaderboard. */
+  leaderboard: (city: City, params?: { pageSize: number }): readonly unknown[] =>
+    params === undefined ? (["leaderboard", city] as const) : (["leaderboard", city, params] as const),
   teamRatingHistory: (teamId: string, params?: { pageSize: number }): readonly unknown[] =>
     params === undefined
       ? (["teamRatingHistory", teamId] as const)
       : (["teamRatingHistory", teamId, params] as const),
   teamReliability: (teamId: string) => ["teamReliability", teamId] as const,
-  /** A Team's Elo, record and Rank among the ranked Teams of Algiers. */
+  /** A Team's Elo, record and Rank among the ranked Teams of its home city. */
   teamRating: (teamId: string) => ["teamRating", teamId] as const,
   /** A Player's own Elo and Division, or how far through Placement they are. */
   playerRating: (userId: string) => ["playerRating", userId] as const,

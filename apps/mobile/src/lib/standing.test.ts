@@ -36,7 +36,7 @@ describe("lastChange", () => {
 });
 
 describe("rankWords", () => {
-  it("reads a ranked Team as its place out of the ranked Teams", () => {
+  it("reads a ranked Team as its place out of the ranked Teams, in Algiers when the API names no city", () => {
     expect(rankWords({ rank: 3, rankedTeamsCount: 7 })).toEqual({
       value: "3 of 7",
       caption: "in Algiers",
@@ -49,6 +49,17 @@ describe("rankWords", () => {
       value: "1 of 7",
       caption: "Top of Algiers",
       label: "Rank 1 of 7, top of Algiers",
+    });
+  });
+
+  it("names the Team's own city", () => {
+    expect(rankWords({ rank: 3, rankedTeamsCount: 7, city: "BLIDA" })).toMatchObject({
+      caption: "in Blida",
+      label: "Rank 3 of 7 in Blida",
+    });
+    expect(rankWords({ rank: 1, rankedTeamsCount: 7, city: "ORAN" })).toMatchObject({
+      caption: "Top of Oran",
+      label: "Rank 1 of 7, top of Oran",
     });
   });
 

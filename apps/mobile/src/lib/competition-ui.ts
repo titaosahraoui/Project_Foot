@@ -1,7 +1,9 @@
+import { CITIES, type City } from "@footconnect/shared";
+
 /**
  * Competition UI Utilities for Elo, Standings, and Verification (Milestone 12 - T05)
  *
- * Formats rating movements (e.g. 1292 → +24 → 1316), Algiers rank resolution,
+ * Formats rating movements (e.g. 1292 → +24 → 1316), city rank resolution,
  * verification methods, and NEW reliability states.
  */
 
@@ -122,7 +124,7 @@ export function getReliabilityBadgeInfo(
   };
 }
 
-export interface AlgiersRankDisplay {
+export interface CityRankDisplay {
   rank: number | null;
   isRanked: boolean;
   displayText: string;
@@ -130,18 +132,20 @@ export interface AlgiersRankDisplay {
 }
 
 /**
- * Resolves a team's Algiers rank from the leaderboard entries.
+ * Resolves a team's rank from its city's leaderboard entries.
  */
-export function getAlgiersRankDisplay(
-  teamId?: string | null,
-  leaderboardItems?: Array<{ rank: number; team: { id: string } }> | null,
-): AlgiersRankDisplay {
+export function getCityRankDisplay(
+  teamId: string | null | undefined,
+  leaderboardItems: Array<{ rank: number; team: { id: string } }> | null | undefined,
+  city: City,
+): CityRankDisplay {
+  const { name } = CITIES[city];
   if (!teamId || !leaderboardItems || leaderboardItems.length === 0) {
     return {
       rank: null,
       isRanked: false,
       displayText: "UNRANKED",
-      subtext: "Play 1 match to enter Algiers standings",
+      subtext: `Play 1 match to enter ${name} standings`,
     };
   }
 
@@ -151,14 +155,14 @@ export function getAlgiersRankDisplay(
       rank: null,
       isRanked: false,
       displayText: "UNRANKED",
-      subtext: "Play 1 match to enter Algiers standings",
+      subtext: `Play 1 match to enter ${name} standings`,
     };
   }
 
   return {
     rank: found.rank,
     isRanked: true,
-    displayText: `#${found.rank} ALGIERS`,
-    subtext: `Ranked #${found.rank} in Algiers`,
+    displayText: `#${found.rank} ${name.toUpperCase()}`,
+    subtext: `Ranked #${found.rank} in ${name}`,
   };
 }

@@ -119,7 +119,7 @@ export function HomeScreen() {
   };
 
   const rating = getRatingDisplay(activeTeam?.competitive);
-  const rank = rankWords({ rank: ratingQuery.data?.rank, rankedTeamsCount: ratingQuery.data?.rankedTeamsCount });
+  const rank = rankWords(ratingQuery.data ?? {});
   const history = historyQuery.data?.items ?? [];
   const isActiveCaptain = Boolean(activeTeam) && captainTeams.includes(activeTeam!);
 

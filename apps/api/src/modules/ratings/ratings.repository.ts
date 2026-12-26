@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type City } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
@@ -407,45 +407,21 @@ export function countRatingHistoriesByTeamId(
 export function findTeamForRating(teamId: string, db: RepositoryContext = prisma) {
   return db.team.findUnique({
     where: { id: teamId },
-    select: { id: true, name: true, status: true },
+    select: { id: true, name: true, status: true, city: true },
   });
 }
 
 export interface LeaderboardQueryOptions {
-  area?: string;
+  city: City;
   skip?: number;
   take?: number;
 }
 
-export function buildLeaderboardWhere(area?: string): Prisma.TeamRatingWhereInput {
-  const isAlgiers = !area || area.trim().toLowerCase() === "algiers";
-  if (isAlgiers) {
-    return {
-      matchesPlayed: { gt: 0 },
-      team: {
-        status: "ACTIVE",
-        OR: [
-          { lat: null },
-          {
-            lat: { gte: 36.4, lte: 37.1 },
-            lng: { gte: 2.5, lte: 3.6 },
-          },
-        ],
-      },
-    };
-  }
-  if (area?.trim().toLowerCase() === "oran") {
-    return {
-      matchesPlayed: { gt: 0 },
-      team: {
-        status: "ACTIVE",
-        lat: { gte: 35.4, lte: 36.0 },
-        lng: { gte: -0.9, lte: -0.3 },
-      },
-    };
-  }
+/** The ranked Teams of a city: active, with a Verified Result, and it is their home city. */
+function rankedTeamsOf(city: City): Prisma.TeamRatingWhereInput {
   return {
-    teamId: "unrecognized_area_no_match",
+    matchesPlayed: { gt: 0 },
+    team: { status: "ACTIVE", city },
   };
 }
 
@@ -453,7 +429,7 @@ export function findLeaderboardEntries(
   options: LeaderboardQueryOptions,
   db: RepositoryContext = prisma,
 ) {
-  const where = buildLeaderboardWhere(options.area);
+  const where = rankedTeamsOf(options.city);
   return db.teamRating.findMany({
     where,
     orderBy: [
@@ -469,8 +445,6 @@ export function findLeaderboardEntries(
           id: true,
           name: true,
           logoUrl: true,
-          lat: true,
-          lng: true,
           _count: {
             select: {
               members: {
@@ -485,21 +459,22 @@ export function findLeaderboardEntries(
 }
 
 export function countLeaderboardEntries(
-  options: { area?: string },
+  city: City,
   db: RepositoryContext = prisma,
 ) {
-  const where = buildLeaderboardWhere(options.area);
-  return db.teamRating.count({ where });
+  return db.teamRating.count({ where: rankedTeamsOf(city) });
 }
 
-export async function findAlgiersRank(
+/** A Team's Rank on a city's Leaderboard, in the Leaderboard's order, and how many Teams it ranks. */
+export async function findCityRank(
   teamId: string,
+  city: City,
   db: RepositoryContext = prisma,
 ) {
-  const where = buildLeaderboardWhere("algiers");
+  const where = rankedTeamsOf(city);
   const [team, rankedTeamsCount] = await Promise.all([
     db.teamRating.findFirst({ where: { AND: [where, { teamId }] } }),
-    countLeaderboardEntries({ area: "algiers" }, db),
+    countLeaderboardEntries(city, db),
   ]);
   if (!team) return { rank: null, rankedTeamsCount };
 

@@ -126,7 +126,7 @@ A Player or a Team reaching a higher Division. A Player's first Division, at the
 _Avoid_: Rank up, level up
 
 **Rank**:
-A Team's position on the Algiers Leaderboard, among Teams with at least one Verified Result. A higher Team Elo ranks first; between equal Team Elo, the Team with more wins.
+A Team's position on its Home city's Leaderboard, among Teams with at least one Verified Result. A higher Team Elo ranks first; between equal Team Elo, the Team with more wins.
 _Avoid_: Position (taken by the Lineup), standing (as the counted term)
 
 **Unranked**:

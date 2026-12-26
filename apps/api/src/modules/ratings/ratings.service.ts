@@ -1,11 +1,14 @@
 import { Prisma, type TeamRating } from "@prisma/client";
 import {
   applyVerifiedResultInputSchema,
+  citySchema,
+  DEFAULT_CITY,
   leaderboardQuerySchema,
   nextDivision,
   PLACEMENT_MATCHES,
   STARTING_ELO,
   type ApplyVerifiedResultInput,
+  type City,
   type DivisionLevel,
   type LeaderboardEntry,
   type LeaderboardQuery,
@@ -67,10 +70,11 @@ export async function getTeamRatingSummary(
   }
   const [rating, placement] = await Promise.all([
     repo.findRatingByTeamId(teamId, tx),
-    repo.findAlgiersRank(teamId, tx),
+    repo.findCityRank(teamId, team.city, tx),
   ]);
   return {
     teamId: team.id,
+    city: team.city,
     ...placement,
     ...toCompetitiveSummary(rating),
     createdAt: rating?.createdAt ? (rating.createdAt instanceof Date ? rating.createdAt.toISOString() : String(rating.createdAt)) : undefined,
@@ -190,6 +194,11 @@ export async function getTeamRatingHistory(
   };
 }
 
+/** The city an `area` names, in any letter case. Older apps send "algiers", or none. */
+function cityOf(area: string): City | null {
+  return citySchema.safeParse(area.trim().toUpperCase() || DEFAULT_CITY).data ?? null;
+}
+
 export async function getLeaderboard(
   query: LeaderboardQuery,
   tx?: RepositoryContext,
@@ -200,9 +209,12 @@ export async function getLeaderboard(
   const skip = (page - 1) * pageSize;
   const take = pageSize;
 
+  const city = cityOf(parsed.area);
+  if (!city) return { items: [], total: 0, page, pageSize };
+
   const [rows, total] = await Promise.all([
-    repo.findLeaderboardEntries({ area: parsed.area, skip, take }, tx),
-    repo.countLeaderboardEntries({ area: parsed.area }, tx),
+    repo.findLeaderboardEntries({ city, skip, take }, tx),
+    repo.countLeaderboardEntries(city, tx),
   ]);
 
   const teamIds = rows.map((r) => r.teamId);

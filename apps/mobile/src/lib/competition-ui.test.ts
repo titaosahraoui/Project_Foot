@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   formatRatingMovement,
   formatVerificationMethod,
-  getAlgiersRankDisplay,
+  getCityRankDisplay,
   getReliabilityBadgeInfo,
 } from "./competition-ui";
 
@@ -11,7 +11,7 @@ describe("Competition UI Utilities (M12-T05)", () => {
   describe("Manual Check Scenario: No Team", () => {
     it("handles null teamId gracefully by returning UNRANKED", () => {
       const mockLeaderboard = [{ rank: 1, team: { id: "some-team" } }];
-      const rank = getAlgiersRankDisplay(null, mockLeaderboard);
+      const rank = getCityRankDisplay(null, mockLeaderboard, "ALGIERS");
       expect(rank.isRanked).toBe(false);
       expect(rank.rank).toBeNull();
       expect(rank.displayText).toBe("UNRANKED");
@@ -36,10 +36,10 @@ describe("Competition UI Utilities (M12-T05)", () => {
     ];
 
     it("excludes new team with 0 matches from leaderboard and shows UNRANKED", () => {
-      const rank = getAlgiersRankDisplay("new-team-id", mockLeaderboard);
+      const rank = getCityRankDisplay("new-team-id", mockLeaderboard, "ORAN");
       expect(rank.isRanked).toBe(false);
       expect(rank.displayText).toBe("UNRANKED");
-      expect(rank.subtext).toBe("Play 1 match to enter Algiers standings");
+      expect(rank.subtext).toBe("Play 1 match to enter Oran standings");
     });
 
     it("displays NEW reliability for new team with 0 matches", () => {
@@ -65,12 +65,12 @@ describe("Competition UI Utilities (M12-T05)", () => {
       { rank: 3, team: { id: "kouba-knights" } },
     ];
 
-    it("displays verified Algiers rank for ranked team", () => {
-      const rank = getAlgiersRankDisplay("el-khelij-fc", mockLeaderboard);
+    it("displays a ranked team's verified rank in its city", () => {
+      const rank = getCityRankDisplay("el-khelij-fc", mockLeaderboard, "BLIDA");
       expect(rank.isRanked).toBe(true);
       expect(rank.rank).toBe(2);
-      expect(rank.displayText).toBe("#2 ALGIERS");
-      expect(rank.subtext).toBe("Ranked #2 in Algiers");
+      expect(rank.displayText).toBe("#2 BLIDA");
+      expect(rank.subtext).toBe("Ranked #2 in Blida");
     });
 
     it("displays established reliability for active team", () => {
@@ -150,7 +150,7 @@ describe("Competition UI Utilities (M12-T05)", () => {
     it("preserves integrity of long team names without runtime formatting errors", () => {
       expect(longName.length).toBeGreaterThan(50);
       const mockLeaderboard = [{ rank: 1, team: { id: "long-name-team", name: longName } }];
-      const rank = getAlgiersRankDisplay("long-name-team", mockLeaderboard);
+      const rank = getCityRankDisplay("long-name-team", mockLeaderboard, "ALGIERS");
       expect(rank.isRanked).toBe(true);
       expect(rank.displayText).toBe("#1 ALGIERS");
     });
