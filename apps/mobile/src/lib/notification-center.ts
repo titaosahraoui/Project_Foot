@@ -9,6 +9,7 @@ export type NotificationIconName =
   | "calendar-clock"
   | "shield-check"
   | "trending-up"
+  | "medal"
   | "users"
   | "bell";
 
@@ -16,7 +17,7 @@ export type NotificationIconName =
  * The kind of a notification: it picks the icon tile's colour (never lime) and the word read with
  * it, so the colour is never the only cue.
  */
-export type NotificationKind = "challenge" | "booking" | "match" | "outcome" | "elo" | "team" | "other";
+export type NotificationKind = "challenge" | "booking" | "match" | "outcome" | "elo" | "division" | "team" | "other";
 
 export interface NotificationMeta {
   kind: NotificationKind;
@@ -44,6 +45,7 @@ export function getNotificationMeta(type: string): NotificationMeta {
   if (MATCH_KINDS.some((prefix) => type.startsWith(prefix))) return { kind: "match", icon: "calendar-clock", word: "Match" };
   if (type.startsWith("OUTCOME_")) return { kind: "outcome", icon: "shield-check", word: "Booking outcome" };
   if (type.startsWith("ELO_") || type.includes("RATING")) return { kind: "elo", icon: "trending-up", word: "Elo" };
+  if (type === "PROMOTION" || type === "FIRST_DIVISION") return { kind: "division", icon: "medal", word: "Division" };
   if (type.startsWith("TEAM_")) return { kind: "team", icon: "users", word: "Team" };
   return { kind: "other", icon: "bell", word: "Notification" };
 }

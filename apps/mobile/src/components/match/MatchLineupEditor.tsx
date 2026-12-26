@@ -10,6 +10,7 @@ import { FORMATION_CONFIGS, FormationBoard } from "../team/FormationBoard";
 import { LineupPlayerList } from "../team/LineupPlayerList";
 import { api } from "../../lib/api";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
+import { useOccupied } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
 
 /** The Captain's lineup for one match, in a sheet: tap a position, then choose its Player. */
@@ -30,6 +31,7 @@ export function MatchLineupEditor({
 }) {
   const matchId = match.id;
   const queryClient = useQueryClient();
+  useOccupied(open);
   const [selectedPosition, setSelectedPosition] = useState<string | null>(null);
   const [draftSlots, setDraftSlots] = useState<Map<string, string>>(new Map());
   const [lineupError, setLineupError] = useState<string | null>(null);

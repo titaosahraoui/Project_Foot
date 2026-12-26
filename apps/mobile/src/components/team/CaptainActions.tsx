@@ -10,6 +10,7 @@ import * as React from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
 import { api } from "../../lib/api";
 import { problemCountAnnouncement, problemFor } from "../../lib/form-problems";
+import { useOccupied } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
 import { checkInvite } from "../../lib/team-forms";
 
@@ -53,6 +54,7 @@ function InviteForm({ teamId }: { teamId: string }) {
   const [attempted, setAttempted] = React.useState(false);
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const ref = React.useRef<InputRef>(null);
+  useOccupied(email !== "");
   const invite = useMutation({
     mutationFn: (to: string) => api.inviteToTeam(teamId, to),
     onSuccess: (_data, to) => {
@@ -127,6 +129,7 @@ function MemberActionForm({
   const [attempted, setAttempted] = React.useState(false);
   const [asking, setAsking] = React.useState(false);
   const [done, setDone] = React.useState<string | null>(null);
+  useOccupied(userId !== "");
   const player = others.find((p) => p.userId === userId);
   const action = useMutation({
     mutationFn: (p: PlayerCard) => run(p),

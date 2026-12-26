@@ -9,7 +9,9 @@ import { StatusBar } from "expo-status-bar";
 import {
   NavigationContainer,
   useNavigation,
+  useNavigationContainerRef,
   type NavigationProp,
+  type ParamListBase,
   type Theme as NavTheme,
 } from "@react-navigation/native";
 import { createNativeStackNavigator, type NativeStackNavigationOptions } from "@react-navigation/native-stack";
@@ -21,12 +23,14 @@ import * as SplashScreen from "expo-splash-screen";
 
 import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
+import { WaitingPromotion } from "@/components/promotion";
 import { BellButton, Backdrop, stadiumHeader, TabBar } from "@/components/stadium";
 import { bookingHeaderTitle } from "@/components/booking";
 import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
 import { SHARED_PAGES, type SharedPage } from "./src/lib/shared-pages";
 import { floatingBarInset } from "./src/lib/tab-bar";
+import { noteTouch } from "./src/lib/player-activity";
 import { queryKeys } from "./src/lib/query-keys";
 import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
@@ -302,8 +306,15 @@ function MainTabs() {
   );
 }
 
+/** Notes every touch on its way down, and takes none. */
+const watchTouch = () => {
+  noteTouch();
+  return false;
+};
+
 function NavigationRoot() {
   const { user, loading } = useAuth();
+  const navigationRef = useNavigationContainerRef<ParamListBase>();
 
   if (loading) {
     return (
@@ -321,16 +332,20 @@ function NavigationRoot() {
   }
 
   return (
-    <NavigationContainer theme={navTheme}>
-      {user ? (
-        <MainTabs />
-      ) : (
-        <AuthStack.Navigator screenOptions={{ headerShown: false }}>
-          <AuthStack.Screen name="Login" component={LoginScreen} />
-          <AuthStack.Screen name="Register" component={RegisterScreen} />
-        </AuthStack.Navigator>
-      )}
-    </NavigationContainer>
+    <View style={{ flex: 1 }} onStartShouldSetResponderCapture={watchTouch}>
+      <NavigationContainer ref={navigationRef} theme={navTheme}>
+        {user ? (
+          <MainTabs />
+        ) : (
+          <AuthStack.Navigator screenOptions={{ headerShown: false }}>
+            <AuthStack.Screen name="Login" component={LoginScreen} />
+            <AuthStack.Screen name="Register" component={RegisterScreen} />
+          </AuthStack.Navigator>
+        )}
+      </NavigationContainer>
+      {/* A new Player is a new start: nothing asked for the last one can play. */}
+      {user ? <WaitingPromotion key={user.id} userId={user.id} navigationRef={navigationRef} /> : null}
+    </View>
   );
 }
 

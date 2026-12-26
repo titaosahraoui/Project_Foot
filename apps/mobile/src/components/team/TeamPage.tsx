@@ -26,6 +26,7 @@ import {
 } from "../../lib/lineup";
 import { nextScheduledMatch } from "../../lib/next-match";
 import { mapsUrl } from "../../lib/place-words";
+import { useOccupied } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
 import { isCaptainMember, summarizeTeamDetail, teamTitleDetails } from "../../lib/team-summary";
 import type { LineupPickResult } from "../../navigation";
@@ -138,6 +139,12 @@ export function TeamPage({
   const members = summary?.members ?? [];
   const progress = lineupProgress(format, draft, members.length);
   const changed = editable && lineupChanged(draft, saved?.slots ?? []);
+
+  // Every Format's edits, not only the one shown.
+  const unsaved = (Object.keys(edits) as FormatCode[]).some((f) =>
+    lineupChanged(edits[f]!, lineups?.find((l) => l.format === f)?.slots ?? []),
+  );
+  useOccupied(editable && unsaved);
 
   const save = useMutation({
     mutationFn: () => {

@@ -316,7 +316,7 @@ Both `/ratings/me` endpoints are for Players only. The API sends Division levels
 - **Matches from before this shipped** count as seen. Only each Player's latest has a Division after, and none has one before, so "no Division before" means a first Division only for match 4.
 - `rebuild-player-ratings` and the seed fill both Divisions, leave everything seen and notify nobody.
 
-**The stitch** is the Promotion's animation, full screen over everything. For now it plays only from the match page; playing by itself is issue #266.
+**The stitch** is the Promotion's animation, full screen over everything. It plays by itself, once, and again from the match page.
 
 1. The Elo counts past the line.
 2. The new panel flies in and is stitched on. Several land one after another, 0.17 seconds apart.
@@ -331,6 +331,18 @@ Both `/ratings/me` endpoints are for Players only. The API sends Division levels
 - **Reduce Motion or a screen reader:** the finished screen at once, with no landing haptics. It reads as one item, then Continue: "Promoted to Gold, up from Silver. Elo 1007, up 15. 93 Elo to Platinum. Atlas Hydra FC 3, Kouba Stars 1."
 
 Its lengths live in `apps/mobile/src/lib/promotion-timeline.ts` and its words in `promotion-words.ts`.
+
+**When it plays.** The app asks for a waiting Promotion when it opens and when it comes back from the background, and holds the answer until a quiet moment.
+
+- **A quiet moment** is the first three seconds or so after opening the app, coming back to it or arriving on a normal page, once the page has settled and before the Player touches it. After that they are taken to be reading, and it waits for the next arrival.
+- **Never** during sign-in, on a form or a sheet, or in the Booking flow. A dialog, an open choice list, the match Lineup editor, a half-filled Captain's action, an unsaved Lineup or the keyboard also hold it back on a normal page.
+- **Seen** means the finished screen appeared, played through or skipped. The app then sends the match number it was given. If the app closes before that, it plays next time. The phone's own way back skips first, so the finished screen always appears.
+- **With nothing waiting** and unseen matches, the app marks those seen when it asks. That records a drop.
+- **If marking fails,** it doesn't play again until the app is reopened. The app marks it again the next time it asks.
+- **Another Player** signing in on the same phone starts from nothing: what was asked for the last one is dropped.
+- **An API without these endpoints** plays nothing.
+
+The rules live in `apps/mobile/src/lib/quiet-moment.ts` and `waiting-promotion.ts`.
 
 ## Product Experiences
 
@@ -395,9 +407,9 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Booking review:** a native form sheet with both crests and the Slot's kick-off between them, the Price big with "Pay at the Pitch", then the Pitch and the Game Option as rows with icons. The lime **Send Booking request** gives the success haptic and a "Request sent" moment, then the Challenge page shows the new state. On a failure, a red panel says why and the lime button becomes the way out: "Choose another Slot", "Choose another Game Option", "Choose another Pitch" or "Back to the challenge" (or Send Booking request again after a network failure). **Not now** is an outline button.
 - **Booking outcome:** a native form sheet with what the Pitch Owner reported for your Team, the deadline, the owner's note and your Team's reliability now. The lime **Accept** gives the success haptic; **Dispute** (outline) asks what happened, for an Admin.
 - **Matches:** Upcoming and Past behind a switch, each row with the kick-off big, both crests, the Pitch and the status. A past row adds its result and the Elo change at the time.
-- **Notifications** (Spec 16, #220): the Inbox, behind Home's bell in Home's stack. Challenge, Booking, outcome, score, dispute and Elo events, each linking to the action it needs.
+- **Notifications** (Spec 16, #220): the Inbox, behind Home's bell in Home's stack. Challenge, Booking, outcome, score, dispute, Elo and Division events, each linking to the action it needs.
   - **The scoreboard:** "Unread 2 of 3", the count counting up, with an outline **Mark all as read**, or "You're all caught up".
-  - **Cards** grouped by Today, Yesterday and Earlier, by the Algiers day. Each has an icon tile in its kind's colour (challenge, Booking, match, Booking outcome, Elo, Team, or a plain bell for a kind the app doesn't know; never lime), the kind and the time, the title and the body. An unread card is raised, with a white dot and **NEW**; it reads as "New, Challenge, …".
+  - **Cards** grouped by Today, Yesterday and Earlier, by the Algiers day. Each has an icon tile in its kind's colour (challenge, Booking, match, Booking outcome, Elo, Division, Team, or a plain bell for a kind the app doesn't know; never lime), the kind and the time, the title and the body. An unread card is raised, with a white dot and **NEW**; it reads as "New, Challenge, …".
   - **Opening one** marks it read and opens its page in the stack you're in. When its challenge, match or Booking answers 404, the card says "This is no longer available."; any other failure says "Couldn't open this. Try again."
   - No lime button on this screen.
 - **Profile** (Spec 16, #220): the Player card, the Profile tab's first screen.

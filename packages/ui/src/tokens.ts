@@ -280,6 +280,7 @@ export const stadium = {
   kindMatch: "#2ec4b6",
   kindOutcome: "#a78bfa",
   kindElo: "#3ddc97",
+  kindDivision: "#f58ac2",
   kindTeam: "#ffb200",
   kindOther: "#7d8574",
   /** A player card's face and the dashed outline of an empty position. */

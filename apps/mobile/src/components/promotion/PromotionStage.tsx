@@ -54,7 +54,24 @@ function CountedElo({ clock, from, to, until }: { clock: Clock; from: number | n
   );
 }
 
-function Stage({ promotion, still, onClose }: { promotion: PlayerPromotion; still: boolean; onClose: () => void }) {
+/** What `PromotionStage` takes. `onFinished` runs once, when the finished screen appears: played through or skipped. */
+interface PromotionStageProps {
+  promotion: PlayerPromotion;
+  onFinished?: () => void;
+  onClose: () => void;
+}
+
+function Stage({
+  promotion,
+  still,
+  onFinished,
+  onClose,
+  backRef,
+}: PromotionStageProps & {
+  still: boolean;
+  /** What the phone's own way back does now. */
+  backRef: React.RefObject<() => void>;
+}) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const { divisionFrom: from, divisionTo: to } = promotion;
@@ -87,6 +104,17 @@ function Stage({ promotion, still, onClose }: { promotion: PlayerPromotion; stil
     finish();
     setCanContinue(true);
   };
+  // Going back early skips, like a tap, so the finished screen always appears.
+  const back = canContinue ? onClose : skip;
+
+  const finished = React.useRef(onFinished);
+  React.useEffect(() => {
+    backRef.current = back;
+    finished.current = onFinished;
+  });
+  React.useEffect(() => {
+    if (canContinue) finished.current?.();
+  }, [canContinue]);
 
   const elo = (
     <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "center", gap: 8 }}>
@@ -101,7 +129,7 @@ function Stage({ promotion, still, onClose }: { promotion: PlayerPromotion; stil
   );
 
   return (
-    <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={{ flex: 1, overflow: "hidden" }}>
+    <View accessibilityViewIsModal onAccessibilityEscape={back} style={{ flex: 1, overflow: "hidden" }}>
       <Backdrop />
       <View style={{ flex: 1, paddingTop: insets.top + 48, paddingBottom: Math.max(insets.bottom, 16) + 8, paddingHorizontal: 20 }}>
         <View accessible accessibilityRole="header" accessibilityLabel={words.spoken} style={{ flex: 1, alignItems: "center" }}>
@@ -141,17 +169,18 @@ function Stage({ promotion, still, onClose }: { promotion: PlayerPromotion; stil
 /**
  * The moment a Player reaches a higher Division, or their first: full screen over everything, tab
  * bar included. It plays once, a tap skips to the finished screen, and it never closes by
- * itself: Continue does, or the phone's own way back.
+ * itself: Continue does, or the phone's own way back once it has finished.
  * With Reduce Motion or a screen reader it is the finished screen at once, with no haptics.
  * Mount it to play it.
  */
-export function PromotionStage({ promotion, onClose }: { promotion: PlayerPromotion; onClose: () => void }) {
+export function PromotionStage(props: PromotionStageProps) {
   const still = useStillVersion();
+  const backRef = React.useRef(props.onClose);
   if (still === null) return null;
   return (
-    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType={still ? "none" : "fade"} onRequestClose={onClose}>
+    <Modal transparent statusBarTranslucent navigationBarTranslucent animationType={still ? "none" : "fade"} onRequestClose={() => backRef.current()}>
       <SafeAreaProvider initialMetrics={initialWindowMetrics}>
-        <Stage promotion={promotion} still={still} onClose={onClose} />
+        <Stage {...props} still={still} backRef={backRef} />
       </SafeAreaProvider>
     </Modal>
   );

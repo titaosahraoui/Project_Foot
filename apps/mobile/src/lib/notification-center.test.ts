@@ -19,6 +19,8 @@ describe("Notification Center Utilities (M13-T05)", () => {
       expect(getNotificationMeta("OUTCOME_REPORTED").icon).toBe("shield-check");
       expect(getNotificationMeta("ELO_APPLIED").icon).toBe("trending-up");
       expect(getNotificationMeta("TEAM_INVITATION").icon).toBe("users");
+      expect(getNotificationMeta("PROMOTION").icon).toBe("medal");
+      expect(getNotificationMeta("FIRST_DIVISION").icon).toBe("medal");
       expect(getNotificationMeta("SOMETHING_NEW").icon).toBe("bell");
     });
 
@@ -29,6 +31,8 @@ describe("Notification Center Utilities (M13-T05)", () => {
       expect(getNotificationMeta("OUTCOME_REPORTED")).toMatchObject({ kind: "outcome", word: "Booking outcome" });
       expect(getNotificationMeta("ELO_APPLIED")).toMatchObject({ kind: "elo", word: "Elo" });
       expect(getNotificationMeta("TEAM_INVITATION")).toMatchObject({ kind: "team", word: "Team" });
+      expect(getNotificationMeta("PROMOTION")).toMatchObject({ kind: "division", word: "Division" });
+      expect(getNotificationMeta("FIRST_DIVISION")).toMatchObject({ kind: "division", word: "Division" });
       expect(getNotificationMeta("SYSTEM_ALERT")).toMatchObject({ kind: "other", icon: "bell", word: "Notification" });
     });
   });
@@ -133,6 +137,16 @@ describe("Notification Center Utilities (M13-T05)", () => {
         params: { matchId: "match-456" },
         requiresPreflight: true,
       });
+    });
+
+    it.each(["PROMOTION", "FIRST_DIVISION"])("opens the match a %s came from", (type) => {
+      const link = resolveNotificationDeepLink({
+        ...baseNotification,
+        type,
+        resourceType: "match",
+        resourceId: "match-456",
+      });
+      expect(link).toEqual({ screen: "MatchDetail", params: { matchId: "match-456" }, requiresPreflight: true });
     });
 
     it("resolves a booking to UpcomingMatches, with preflight", () => {

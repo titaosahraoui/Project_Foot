@@ -23,6 +23,7 @@ import { useIdempotencyKey } from "../lib/idempotency";
 import { matchTimeline, presentMatchPage, viewerSideOf } from "../lib/match-page";
 import { matchDock, matchHero } from "../lib/match-scoreboard";
 import { mapsUrl } from "../lib/place-words";
+import { useOccupied } from "../lib/player-activity";
 import { matchDivisionLine } from "../lib/promotion-words";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
@@ -48,6 +49,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const [lineupOpen, setLineupOpen] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
   const [replaying, setReplaying] = React.useState(false);
+  useOccupied(replaying);
   // A retry of the same cancel keeps its key, so it can't apply twice.
   const { idempotencyKey: cancelKey } = useIdempotencyKey();
 
