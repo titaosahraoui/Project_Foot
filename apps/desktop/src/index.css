@@ -86,3 +86,22 @@
     @apply bg-background text-foreground font-sans antialiased;
   }
 }
+
+/*
+ * Dialogs, sheets and their backdrops open below the app bar, so they never cover the window
+ * buttons. Outside any layer, to win over the utility classes of the generated components.
+ */
+[data-slot="dialog-overlay"],
+[data-slot="alert-dialog-overlay"],
+[data-slot="sheet-overlay"],
+[data-slot="sheet-content"] {
+  top: var(--app-bar-height);
+}
+[data-slot="sheet-content"] {
+  height: calc(100% - var(--app-bar-height));
+}
+/* While one is open the whole app bar only moves the window: a press goes through its buttons. */
+body:has([data-slot="dialog-overlay"], [data-slot="alert-dialog-overlay"], [data-slot="sheet-overlay"])
+  [data-app-bar-tool] {
+  pointer-events: none;
+}
