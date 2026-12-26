@@ -9,6 +9,7 @@ import { createRouter, RouterProvider } from "@tanstack/react-router";
 import { StrictMode, useEffect, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { StartupScreen } from "@/components/auth/StartupScreen";
+import { WindowChrome } from "@/components/layout/WindowChrome";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { UpdateBanner } from "@/components/updates/UpdateBanner";
@@ -64,6 +65,13 @@ function App() {
 }
 
 void auth.restore();
+
+// First, and in a root of its own: the window can be moved and closed whatever happens to the app.
+createRoot(document.getElementById("window-chrome")!).render(
+  <StrictMode>
+    <WindowChrome />
+  </StrictMode>,
+);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

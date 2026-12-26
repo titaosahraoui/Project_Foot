@@ -73,6 +73,9 @@
 
 :root {
   color-scheme: dark;
+  /* The strip across the top that stands in for the Windows title bar (WindowChrome, AppBar). */
+  --app-bar-height: 44px;
+  --window-controls-width: 138px;
 }
 
 @layer base {
