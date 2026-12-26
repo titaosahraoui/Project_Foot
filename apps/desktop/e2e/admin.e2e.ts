@@ -1,11 +1,9 @@
-import { accounts, expect, expectSignedInAs, openPath, signIn, signOut, test } from "./fixtures";
+import { accounts, expect, expectSignedInAs, openAccountMenu, openPath, signIn, signOut, test } from "./fixtures";
 
 /** Admin layout, Pitch Owners list, password reset, and Create Pitch Owner (#127). */
 
-test("an Admin manages Pitch Owners, resets a temporary password, and the new owner hits change-password", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.admin.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("an Admin manages Pitch Owners, resets a temporary password, and the new owner hits change-password", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.admin);
 
   // /admin redirects to /admin/pitch-owners inside the Admin layout.
   await openPath(page, "/admin");
@@ -79,10 +77,8 @@ test("an Admin manages Pitch Owners, resets a temporary password, and the new ow
   await expect(page.getByRole("heading", { level: 1, name: "Choose a new password" })).toBeVisible();
 });
 
-test("an Admin inspects Booking Outcome Disputes and resolves the seeded Match Result Dispute (#128)", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.admin.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("an Admin inspects Booking Outcome Disputes and resolves the seeded Match Result Dispute (#128)", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.admin);
 
   const mainNav = page.getByRole("navigation", { name: "Main navigation" });
   await mainNav.getByRole("link", { name: "DISPUTES" }).click();
@@ -125,4 +121,28 @@ test("an Admin inspects Booking Outcome Disputes and resolves the seeded Match R
   await expect(page.getByText("DISPUTE OFFICIALLY RESOLVED (ADMIN_RESOLVED)")).toBeVisible();
   await expect(page.getByText(`"${reason}"`)).toBeVisible();
   await expect(page.getByText("3 - 2").first()).toBeVisible();
+});
+
+test("an Admin sees the Admin section and the Admin Role in the account menu", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.admin);
+  await openAccountMenu(page, accounts.admin.name);
+  await expect(page.getByRole("menu")).toContainText("Admin");
+  await page.keyboard.press("Escape");
+
+  const nav = page.getByRole("navigation", { name: "Main navigation" });
+  await nav.getByRole("link", { name: "DISPUTES" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "BOOKING OUTCOME DISPUTE QUEUE" })).toBeVisible();
+  await expect(nav.getByRole("link", { name: "DISPUTES" })).toHaveAttribute("aria-current", "page");
+});
+
+test("an Admin reaches the Admin area", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.admin);
+
+  await page.getByRole("link", { name: "PITCH OWNERS" }).click();
+  await expect(page.getByRole("heading", { name: "Pitch Owners" })).toBeVisible();
+
+  // The Admin area opens on Pitch Owners.
+  await openPath(page, "/admin");
+  await expect(page.getByRole("heading", { name: "Pitch Owners" })).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe("/admin/pitch-owners");
 });

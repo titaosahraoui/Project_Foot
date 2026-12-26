@@ -4,23 +4,31 @@ The development world built by the reset-and-seed command (spec #103). The sourc
 
 ## The local world
 
-One command starts a private copy of this world for the Player app: PostgreSQL, Redis, the API, the lifecycle worker and Expo. It needs Docker.
+One command starts a private copy of this world for both apps: PostgreSQL, Redis, the API, the lifecycle worker, the dashboard and Expo. It needs Docker. The dashboard also needs Windows and Rust (`apps/desktop/AGENTS.md`, under Running); without them, the rest still starts.
 
 ```bash
-pnpm local-world           # the first start seeds it; later starts keep its data
-pnpm local-world --fresh   # deletes its data and seeds it again
+pnpm local-world                # the first start seeds it; later starts keep its data
+pnpm local-world --fresh        # deletes its data and seeds it again
+pnpm local-world --no-desktop   # without the dashboard
 ```
 
-When the QR code appears, scan it with the phone on the same Wi-Fi to open the app in Expo Go. Press `c` to show the code again. The app always uses this world's API, whatever `EXPO_PUBLIC_API_URL` says in a `.env`.
+When the QR code appears, scan it with the phone on the same Wi-Fi to open the app in Expo Go. Press `c` to show the code again. The dashboard opens in its own window; the first build takes a few minutes. Both apps always use this world's API, whatever their `.env` files say.
 
 - It ignores the database and Redis in `.env`, which may point at the live pilot.
 - It shares nothing with the integration tests, so running them never touches its data.
-- It uses port 4000, so stop `pnpm dev` first. Ctrl+C stops Expo, the API and the worker.
+- It uses port 4000, so stop `pnpm dev` first. Ctrl+C stops Expo, the dashboard, the API and the worker. Closing the dashboard window leaves the rest running.
 - On Windows, stop it before `pnpm typecheck` or `pnpm install`: a running API locks the Prisma file they regenerate.
 - The API shows only warnings and errors, so the QR code stays on screen.
 - `pnpm dev` is different: it uses the database in `.env` and applies no migrations.
+- The dashboard uses port 1420, and writes its output to a log file whose path is shown at the start.
 - PostgreSQL and Redis keep running in Docker. To stop them: `docker compose -f apps/api/docker-compose.local.yml stop`.
 - "After a fresh seed" in an iPhone checklist means `pnpm local-world --fresh`.
+
+### Follow a Booking through both apps
+
+1. On the phone, sign in as `captain.a@footconnect.local`. Atlas Hydra FC has an accepted challenge against El Biar Sporting: book Hydra Arena for it.
+2. In the dashboard, sign in as `owner@footconnect.local` and stay on Today. Within about 15 seconds of the request, an alert names the two Teams. Open Requests from it and confirm the Booking.
+3. On the phone, the bell on Home shows the confirmation within about 35 seconds. El Biar Sporting's Captain (`captain.e@footconnect.local`) gets it too.
 
 ## Test Promotions
 

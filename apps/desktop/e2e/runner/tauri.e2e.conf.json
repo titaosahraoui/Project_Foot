@@ -1,0 +1,3 @@
+{
+  "build": { "beforeBuildCommand": "pnpm vite build" }
+}

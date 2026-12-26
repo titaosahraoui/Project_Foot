@@ -1,4 +1,4 @@
-import { accounts, expect, openPath, signIn, test, testApi } from "./fixtures";
+import { accounts, expect, openPath, test, testApi } from "./fixtures";
 
 /**
  * Match fixture (#126): the played match from the seed (state 6, Atlas Hydra FC v Ben Aknoun Tigers
@@ -7,10 +7,8 @@ import { accounts, expect, openPath, signIn, test, testApi } from "./fixtures";
  * form itself can't be driven from seed data without moving the clock.
  */
 
-test("a Pitch Owner opens a played match's fixture and sees the score they submitted", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("a Pitch Owner opens a played match's fixture and sees the score they submitted", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
 
   const [matchId] = await testApi.ownerMatchIdsWithTeam(accounts.pitchOwner.email, "Ben Aknoun Tigers");
   await openPath(page, `/matches/${matchId}`);

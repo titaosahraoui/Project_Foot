@@ -8,6 +8,7 @@ import { responseCountdown, sortByResponseDeadline } from "@/lib/bookingPresenta
 import { formatDzd } from "@/lib/formatMoney";
 import { getFormatBadge, getSurfaceLabel } from "@/lib/formatPitch";
 import { formatAlgiersDate, formatAlgiersTime } from "@/lib/formatTime";
+import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
 import { TeamReliabilityBadge } from "@/components/teams/TeamReliabilityBadge";
 import { BookingSheet } from "./BookingSheet";
@@ -23,6 +24,7 @@ export function PendingBookingsQueue() {
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKeys.ownerBookings({ status: "PENDING_OWNER_CONFIRMATION" }),
     queryFn: () => api.getOwnerBookings({ status: "PENDING_OWNER_CONFIRMATION", page: 1, pageSize: 50 }),
+    refetchInterval: LIVE_REFRESH_MS,
   });
 
   // The count comes from the action queue, the same source as the navigation badge.
