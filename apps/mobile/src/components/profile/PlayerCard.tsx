@@ -2,10 +2,11 @@ import { Icon } from "@/components/ui/icon";
 import { Eyebrow, raisedSurface, StandingBlock, useCountUp } from "@/components/stadium";
 import type { AuthUser, PlayerPosition } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
-import { MapPin } from "lucide-react-native";
+import { LocateFixed, LocateOff, MapPin } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
 import type { DivisionStanding } from "../../lib/division-standing";
+import type { WhereYouPlayWords } from "../../lib/where-you-play";
 import { positionBand, skillPips, type ProfileElo, type profileNumbers } from "../../lib/profile-card";
 import { FONT } from "../../theme/font-names";
 import { PlayerAvatar } from "../team";
@@ -64,19 +65,19 @@ function PlayerElo({ elo, onOpenLadder }: { elo: ProfileElo; onOpenLadder: (stan
 
 /**
  * You as a portrait card: a band with the position code big and its word, and the avatar; the name
- * big with the email; skill as four pips and a word, and the area with a pin; the bio; then
+ * big with the email; skill as four pips and a word, the cities with a pin and whether location is on; the bio; then
  * the full Division badge beside your Player Elo, which opens the ladder; then Teams and Captain of
  * along the bottom, counting up. During Placement the badge is the empty ball.
  */
 export function PlayerCard({
   profile,
-  area,
+  place,
   numbers,
   elo,
   onOpenLadder,
 }: {
   profile: AuthUser;
-  area: string | null;
+  place: WhereYouPlayWords;
   numbers: ReturnType<typeof profileNumbers> | null;
   elo: ProfileElo;
   onOpenLadder: (standing: DivisionStanding) => void;
@@ -127,11 +128,21 @@ export function PlayerCard({
             </View>
             <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 14, color: colors.textPrimary }}>{pips.word}</Text>
           </View>
-          <View accessible accessibilityLabel={`Area, ${area ?? "not set"}`} style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
-            <Icon as={MapPin} aria-hidden color={colors.textSecondary} size={15} />
-            <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 14, color: area ? colors.textPrimary : colors.textMuted, flexShrink: 1 }}>
-              {area ?? "No area yet"}
-            </Text>
+          <View accessible accessibilityLabel={place.spoken} style={{ flexDirection: "row", flexWrap: "wrap", columnGap: 16, rowGap: 8, flexShrink: 1 }}>
+            {place.cities ? (
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
+                <Icon as={MapPin} aria-hidden color={colors.textSecondary} size={15} />
+                <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 14, color: place.unanswered ? colors.textMuted : colors.textPrimary, flexShrink: 1 }}>
+                  {place.cities}
+                </Text>
+              </View>
+            ) : null}
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 5, flexShrink: 1 }}>
+              <Icon as={place.location === "Location on" ? LocateFixed : LocateOff} aria-hidden color={colors.textSecondary} size={15} />
+              <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 14, color: place.location === "Location on" ? colors.textPrimary : colors.textMuted, flexShrink: 1 }}>
+                {place.location}
+              </Text>
+            </View>
           </View>
         </View>
 

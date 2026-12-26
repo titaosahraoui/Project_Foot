@@ -75,6 +75,8 @@ export type SharedPagesParamList = {
   };
   /** The ladder: a sheet with the six Divisions, from Profile for you and from Your standing for your Team. */
   DivisionLadder: { standing: DivisionStanding };
+  /** "Where do you play?": a sheet that comes up by itself for a Player with no cities. */
+  WhereYouPlay: undefined;
 };
 
 export type HomeStackParamList = SharedPagesParamList & {
@@ -99,8 +101,8 @@ export type PlayStackParamList = SharedPagesParamList & {
 export type ProfileStackParamList = SharedPagesParamList & {
   /** The Player card. `savedAt` comes back from the edit sheet and shows "Profile saved". */
   ProfileMain: { savedAt?: number } | undefined;
-  /** Edit profile, a form sheet. `focusArea` comes from "Add your area". */
-  ProfileEdit: { focusArea?: boolean } | undefined;
+  /** Edit profile, a form sheet. `focusCities` comes from "Choose your cities". */
+  ProfileEdit: { focusCities?: boolean } | undefined;
 };
 
 export type TabParamList = {

@@ -34,11 +34,15 @@ export function watchPromotions(
   route: () => { key: string; name: string } | undefined,
   isActive: () => boolean,
   setPlaying: (stage: Playback | null) => void,
+  /** Runs at a quiet moment when the API has said no Promotion waits. It may run more than once. */
+  onNothingWaits: () => void = () => undefined,
 ) {
   let isPlaying = false;
   let finished: PlayStep | null = null;
   let mounted = true;
   let waiting: PlayStep | "recheck" | "asking" | null = null;
+  /** The API has answered, so an empty `waiting` means there is no Promotion. */
+  let answered = false;
   let lastAsk = 0;
   let arrivedAt = 0;
   let settled: ReturnType<typeof setTimeout> | undefined;
@@ -53,7 +57,7 @@ export function watchPromotions(
   };
 
   const playIfQuiet = () => {
-    if (!waiting || waiting === "asking" || isPlaying || route()?.key !== page) return;
+    if (!mounted || (!waiting && !answered) || waiting === "asking" || isPlaying || route()?.key !== page) return;
     const quiet = isQuietMoment({
       ...playerActivity(),
       route: route()?.name,
@@ -62,6 +66,10 @@ export function watchPromotions(
       now: Date.now(),
     });
     if (!quiet) return;
+    if (!waiting) {
+      onNothingWaits();
+      return;
+    }
     if (waiting === "recheck") {
       void ask();
       return;
@@ -77,6 +85,8 @@ export function watchPromotions(
       onClose: () => {
         finished = null;
         isPlaying = false;
+        // One thing by itself per arrival: whatever else waits gets the next page.
+        arrivedAt = 0;
         setPlaying(null);
       },
     });
@@ -101,18 +111,22 @@ export function watchPromotions(
       .fetchQuery({
         queryKey,
         queryFn: () => api.getMyPromotion(),
-        // An API without this endpoint answers 404. Then nothing plays.
+        // An API without this endpoint answers 404. Then nothing plays, and nothing waits.
         retry: (failures, error) => failures < 2 && !isGone(error),
         gcTime: 0,
       })
-      .catch(() => null);
+      .catch((error: unknown) => (isGone(error) ? "none" : null));
     if (!mounted || thisAsk !== lastAsk || isPlaying) return;
     waiting = null;
+    answered = answer !== null;
     if (!answer) return;
+    if (answer === "none") {
+      playIfQuiet();
+      return;
+    }
     const step = nextStep(answer, shownTo(userId));
     if (step.do === "markSeen") markSeen(step.matchNumber);
-    if (step.do !== "play") return;
-    waiting = step;
+    if (step.do === "play") waiting = step;
     playIfQuiet();
   };
 
@@ -149,6 +163,8 @@ export function watchPromotions(
   return {
     changePage,
     changeState,
+    /** Looks again, for when what `onNothingWaits` opens has only just become ready. */
+    recheck: playIfQuiet,
     dispose() {
       mounted = false;
       clearTimeout(settled);

@@ -29,6 +29,7 @@ describe("pageKind", () => {
     ["ProfileEdit", "sheet"],
     ["YourTeams", "sheet"],
     ["DivisionLadder", "sheet"],
+    ["WhereYouPlay", "sheet"],
     ["ChoosePitch", "booking"],
     ["ChooseGameOption", "booking"],
     ["ChooseSlot", "booking"],

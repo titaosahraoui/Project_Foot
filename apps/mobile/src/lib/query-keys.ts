@@ -10,6 +10,8 @@ export const queryKeys = {
   myTeams: ["myTeams"] as const,
   /** The signed-in Player's profile. */
   me: (userId: string) => ["me", userId] as const,
+  /** The cities a Player can choose now. */
+  openCities: ["openCities"] as const,
   invitations: ["invitations"] as const,
   /** Every notifications query: the list and the badge. "Mark all as read" invalidates it. */
   notifications: ["notifications"] as const,

@@ -7,13 +7,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, LogOut, PenLine } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
-import { AreaCallout, PlayerCard, ProfileSkeleton, TeamCrestRow } from "../components/profile";
+import { CitiesCallout, PlayerCard, ProfileSkeleton, TeamCrestRow } from "../components/profile";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { profileElo, profileNumbers } from "../lib/profile-card";
-import { describeLocation } from "../lib/profile-location";
 import { queryKeys } from "../lib/query-keys";
 import { summarizeTeamForList } from "../lib/team-summary";
+import { describeWhereYouPlay } from "../lib/where-you-play";
 import type { ProfileStackParamList } from "../navigation";
 import { FONT } from "../theme/font-names";
 
@@ -21,8 +21,8 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileMain">;
 
 /**
  * Profile, the Player card: you as a portrait card with your numbers, Edit profile (a sheet in
- * Profile's stack), your Teams as crest rows, and Sign out, which asks first. While you have no
- * area, the area callout takes the lime button and Edit profile is an outline button.
+ * Profile's stack), your Teams as crest rows, and Sign out, which asks first. While you have
+ * chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
  */
 export function ProfileScreen({ navigation, route }: Props) {
   const { user, logout } = useAuth();
@@ -63,22 +63,22 @@ export function ProfileScreen({ navigation, route }: Props) {
     }
   };
 
-  const edit = (focusArea = false) => {
+  const edit = (focusCities = false) => {
     navigation.setParams({ savedAt: undefined });
-    navigation.navigate("ProfileEdit", focusArea ? { focusArea } : undefined);
+    navigation.navigate("ProfileEdit", focusCities ? { focusCities } : undefined);
   };
 
   const body = (() => {
     if (me.isError && !me.data) return <ScreenState state="error" onRetry={() => void me.refetch()} />;
     if (!me.data) return <ScreenState state="loading" skeleton={<ProfileSkeleton />} />;
     const profile = me.data;
-    const area = describeLocation(profile.lat, profile.lng);
+    const place = describeWhereYouPlay(profile);
     return (
       <>
         <Entrance>
           <PlayerCard
             profile={profile}
-            area={area}
+            place={place}
             numbers={teams.data ? profileNumbers(teams.data, user?.id) : null}
             elo={profileElo(rating.data, rating.isError)}
             onOpenLadder={(standing) => navigation.navigate("DivisionLadder", { standing })}
@@ -90,8 +90,8 @@ export function ProfileScreen({ navigation, route }: Props) {
           {savedAt ? <StatusChip word="Profile saved" icon={CircleCheck} tone="good" /> : null}
         </View>
 
-        {area === null ? <AreaCallout onAdd={() => edit(true)} /> : null}
-        <Button variant={area === null ? "outline" : "lime"} label="Edit profile" icon={PenLine} onPress={() => edit()} />
+        {place.unanswered ? <CitiesCallout onChoose={() => edit(true)} /> : null}
+        <Button variant={place.unanswered ? "outline" : "lime"} label="Edit profile" icon={PenLine} onPress={() => edit()} />
 
         <Panel title="Your Teams">
           {teams.isPending ? (
