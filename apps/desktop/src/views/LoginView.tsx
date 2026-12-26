@@ -4,6 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 import { ApiStatus } from "@/components/auth/ApiStatus";
 import { LogoLockup } from "@/components/brand/LogoLockup";
 import { FormErrorSummary } from "@/components/forms/FormErrorSummary";
+import { PlainScreen } from "@/components/layout/PlainScreen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,89 +60,87 @@ export function LoginView() {
   }
 
   return (
-    <main id="main-content" className="flex min-h-screen flex-col items-center justify-center gap-4 p-6">
-      <div className="flex w-full max-w-[400px] flex-col gap-6">
-        <div className="flex flex-col gap-3">
-          <LogoLockup />
-          <h1 className="font-heading text-3xl font-bold text-foreground">Sign in</h1>
-          <p className="text-sm text-muted-foreground">For Pitch Owners and Admins. Players use the FootConnect mobile app.</p>
-        </div>
-
-        <Card>
-          <CardContent>
-            <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
-              {notice && !error && (
-                <Alert role="status">
-                  <AlertDescription className="text-warning">{notice}</AlertDescription>
-                </Alert>
-              )}
-              <FormErrorSummary ref={summaryRef} problems={problems} action="sign in" />
-
-              <FieldGroup>
-                <Field data-invalid={!!emailProblem}>
-                  <FieldLabel htmlFor="login-email">Email</FieldLabel>
-                  <Input
-                    id="login-email"
-                    type="email"
-                    autoComplete="username"
-                    spellCheck={false}
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    aria-invalid={!!emailProblem}
-                    aria-describedby={emailProblem ? "login-email-error" : undefined}
-                  />
-                  {emailProblem && <FieldError id="login-email-error">{emailProblem}</FieldError>}
-                </Field>
-
-                <Field data-invalid={!!passwordProblem}>
-                  <FieldLabel htmlFor="login-password">Password</FieldLabel>
-                  <InputGroup>
-                    <InputGroupInput
-                      id="login-password"
-                      type={showPassword ? "text" : "password"}
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      aria-invalid={!!passwordProblem}
-                      aria-describedby={passwordProblem ? "login-password-error" : undefined}
-                    />
-                    <InputGroupAddon align="inline-end">
-                      <InputGroupButton
-                        type="button"
-                        size="sm"
-                        aria-pressed={showPassword}
-                        aria-controls="login-password"
-                        onClick={() => setShowPassword((shown) => !shown)}
-                      >
-                        {showPassword ? "Hide" : "Show"}
-                      </InputGroupButton>
-                    </InputGroupAddon>
-                  </InputGroup>
-                  {passwordProblem && <FieldError id="login-password-error">{passwordProblem}</FieldError>}
-                </Field>
-              </FieldGroup>
-
-              {error?.kind === "wrong-app" && (
-                <Alert>
-                  <AlertTitle className="text-warning">This is a Player account</AlertTitle>
-                  <AlertDescription>{error.message}</AlertDescription>
-                </Alert>
-              )}
-              {error?.kind === "other" && (
-                <Alert variant="destructive">
-                  <AlertDescription>{error.message}</AlertDescription>
-                </Alert>
-              )}
-
-              <Button type="submit" disabled={submitting} className="h-10 w-full">
-                {submitting ? "Signing in" : "Sign in"}
-              </Button>
-              <p className="text-sm text-muted-foreground">Forgot your password? Ask your FootConnect Admin for a new temporary password.</p>
-            </form>
-          </CardContent>
-        </Card>
-        <ApiStatus />
+    <PlainScreen>
+      <div className="flex flex-col gap-3">
+        <LogoLockup />
+        <h1 className="font-heading text-3xl font-bold text-foreground">Sign in</h1>
+        <p className="text-sm text-muted-foreground">For Pitch Owners and Admins. Players use the FootConnect mobile app.</p>
       </div>
-    </main>
+
+      <Card>
+        <CardContent>
+          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-5">
+            {notice && !error && (
+              <Alert role="status">
+                <AlertDescription className="text-warning">{notice}</AlertDescription>
+              </Alert>
+            )}
+            <FormErrorSummary ref={summaryRef} problems={problems} action="sign in" />
+
+            <FieldGroup>
+              <Field data-invalid={!!emailProblem}>
+                <FieldLabel htmlFor="login-email">Email</FieldLabel>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="username"
+                  spellCheck={false}
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={!!emailProblem}
+                  aria-describedby={emailProblem ? "login-email-error" : undefined}
+                />
+                {emailProblem && <FieldError id="login-email-error">{emailProblem}</FieldError>}
+              </Field>
+
+              <Field data-invalid={!!passwordProblem}>
+                <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                <InputGroup>
+                  <InputGroupInput
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    aria-invalid={!!passwordProblem}
+                    aria-describedby={passwordProblem ? "login-password-error" : undefined}
+                  />
+                  <InputGroupAddon align="inline-end">
+                    <InputGroupButton
+                      type="button"
+                      size="sm"
+                      aria-pressed={showPassword}
+                      aria-controls="login-password"
+                      onClick={() => setShowPassword((shown) => !shown)}
+                    >
+                      {showPassword ? "Hide" : "Show"}
+                    </InputGroupButton>
+                  </InputGroupAddon>
+                </InputGroup>
+                {passwordProblem && <FieldError id="login-password-error">{passwordProblem}</FieldError>}
+              </Field>
+            </FieldGroup>
+
+            {error?.kind === "wrong-app" && (
+              <Alert>
+                <AlertTitle className="text-warning">This is a Player account</AlertTitle>
+                <AlertDescription>{error.message}</AlertDescription>
+              </Alert>
+            )}
+            {error?.kind === "other" && (
+              <Alert variant="destructive">
+                <AlertDescription>{error.message}</AlertDescription>
+              </Alert>
+            )}
+
+            <Button type="submit" disabled={submitting} className="h-10 w-full">
+              {submitting ? "Signing in" : "Sign in"}
+            </Button>
+            <p className="text-sm text-muted-foreground">Forgot your password? Ask your FootConnect Admin for a new temporary password.</p>
+          </form>
+        </CardContent>
+      </Card>
+      <ApiStatus />
+    </PlainScreen>
   );
 }

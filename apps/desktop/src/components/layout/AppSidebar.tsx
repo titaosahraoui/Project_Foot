@@ -8,14 +8,12 @@ import {
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
-  SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
 } from "@/components/ui/sidebar";
-import { LogoLockup } from "@/components/brand/LogoLockup";
 import { UpdateBanner } from "@/components/updates/UpdateBanner";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth/AuthContext";
@@ -57,10 +55,12 @@ export function AppSidebar() {
   const adminItems = getAdminNavItems(user?.roles);
 
   return (
-    <Sidebar variant="inset" collapsible="icon">
-      <SidebarHeader>
-        <LogoLockup />
-      </SidebarHeader>
+    <Sidebar
+      variant="inset"
+      collapsible="icon"
+      // The sidebar is fixed to the window: start it under the app bar.
+      className="top-(--app-bar-height) h-[calc(100svh-var(--app-bar-height))] pt-0"
+    >
       <SidebarContent>
         <nav aria-label="Main navigation">
           <SidebarGroup>
