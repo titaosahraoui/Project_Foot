@@ -56,12 +56,7 @@ describe("appLaunchEnv", () => {
 
 describe("suite settings", () => {
   it("reach Playwright through the environment unchanged", () => {
-    const settings = {
-      appPath: "C:/fc/footconnect-dashboard.exe",
-      apiUrl: "http://localhost:4100",
-      cdpPort: 9333,
-      profileDir: "C:/tmp/profile",
-    };
+    const settings = { apiUrl: "http://localhost:4100", cdpPort: 9333 };
     expect(readSuiteSettings(suiteEnv(settings))).toEqual(settings);
   });
 

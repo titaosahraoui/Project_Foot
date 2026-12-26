@@ -89,34 +89,28 @@ export function appLaunchEnv({ cdpPort, profileDir }: { cdpPort: number; profile
   };
 }
 
-/** What the Playwright fixtures need from the runner. */
+/** What the Playwright fixtures need from the runner, which has already opened the app. */
 export type SuiteSettings = {
-  appPath: string;
   apiUrl: string;
   cdpPort: number;
-  profileDir: string;
 };
 
 export function suiteEnv(settings: SuiteSettings): Record<string, string> {
   return {
-    FOOTCONNECT_E2E_APP: settings.appPath,
     FOOTCONNECT_E2E_API_URL: settings.apiUrl,
     FOOTCONNECT_E2E_CDP_PORT: String(settings.cdpPort),
-    FOOTCONNECT_E2E_PROFILE_DIR: settings.profileDir,
   };
 }
 
 export function readSuiteSettings(env: Record<string, string | undefined>): SuiteSettings {
-  const appPath = env.FOOTCONNECT_E2E_APP;
   const apiUrlValue = env.FOOTCONNECT_E2E_API_URL;
   const cdpPort = Number(env.FOOTCONNECT_E2E_CDP_PORT);
-  const profileDir = env.FOOTCONNECT_E2E_PROFILE_DIR;
-  if (!appPath || !apiUrlValue || !Number.isInteger(cdpPort) || !profileDir) {
+  if (!apiUrlValue || !Number.isInteger(cdpPort)) {
     throw new Error(
       "The end-to-end suite runs through its runner: pnpm --filter @footconnect/desktop test:e2e",
     );
   }
-  return { appPath, apiUrl: apiUrlValue, cdpPort, profileDir };
+  return { apiUrl: apiUrlValue, cdpPort };
 }
 
 /** The Credential Manager service, as in `src-tauri/src/credentials.rs`. */

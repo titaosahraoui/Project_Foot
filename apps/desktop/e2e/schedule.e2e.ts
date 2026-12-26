@@ -1,11 +1,9 @@
-import { accounts, expect, signIn, test } from "./fixtures";
+import { accounts, expect, test } from "./fixtures";
 
 /** Schedule (#123): a Pitch's week renders, and a Booking in it opens. */
 
-test("the Schedule shows a Pitch's week and opens a Booking", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("the Schedule shows a Pitch's week and opens a Booking", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "SCHEDULE" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Pitch Schedule" })).toBeVisible();

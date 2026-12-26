@@ -1,11 +1,9 @@
-import { accounts, expect, signIn, test } from "./fixtures";
+import { accounts, expect, test } from "./fixtures";
 
 /** Requests (#121): the seeded Booking awaiting the owner is confirmed from the queue. */
 
-test("a Pitch Owner confirms a pending Booking request", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("a Pitch Owner confirms a pending Booking request", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByTestId("requests-badge")).toHaveText("1");

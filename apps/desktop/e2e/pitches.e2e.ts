@@ -1,11 +1,9 @@
-import { accounts, expect, signIn, test } from "./fixtures";
+import { accounts, expect, test } from "./fixtures";
 
 /** Pitches (#124): create a Pitch with two Game Options, then edit its details and Booking Settings. */
 
-test("a Pitch Owner creates a Pitch, then edits it", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("a Pitch Owner creates a Pitch, then edits it", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
 
   await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "PITCHES" }).click();
   await page.getByRole("link", { name: "New Pitch" }).click();
