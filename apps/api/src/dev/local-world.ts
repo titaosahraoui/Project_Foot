@@ -16,5 +16,7 @@ export const LOCAL_WORLD_ENV = {
   API_PORT: "4000",
   // On a phone, the Player app replaces `localhost` with this computer's address (its lib/api.ts).
   EXPO_PUBLIC_API_URL: "http://localhost:4000",
+  // The dashboard's Vite config prefers this to the one in apps/desktop/.env.
+  VITE_API_URL: "http://localhost:4000",
   RUN_WORKER_IN_PROCESS: "true",
 } as const;

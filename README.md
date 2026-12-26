@@ -119,7 +119,7 @@ pnpm --filter @footconnect/api worker:dev              # in a second terminal: d
 
 > **The seed wipes the database `.env` points at.** It refuses any database or Redis that isn't on your computer.
 
-For the Player app on a phone, `pnpm local-world` starts a seeded database, Redis, API, worker and Expo in one command and ignores the connections in `.env`: see [The local world](docs/seed-accounts.md#the-local-world).
+To try both apps together, `pnpm local-world` starts a seeded database, Redis, API, worker, the dashboard and Expo (for the Player app on a phone) in one command and ignores the connections in `.env`: see [The local world](docs/seed-accounts.md#the-local-world).
 
 Sign in to the Player app as `captain.a@footconnect.local` with `password123`. The [onboarding guide](docs/onboarding.md#set-up-your-machine) covers phones, the desktop app and the other accounts.
 

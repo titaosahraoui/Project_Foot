@@ -1,11 +1,9 @@
-import { accounts, expect, signIn, test } from "./fixtures";
+import { accounts, expect, test } from "./fixtures";
 
 /** Today (#169): the day's numbers, the Pitch board with its list, and what needs the owner. */
 
-test("Today shows the day's numbers, the Pitch board and what needs the owner", async ({ desktop }) => {
-  const { page } = await desktop.launch();
-  await signIn(page, accounts.pitchOwner.email);
-  await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+test("Today shows the day's numbers, the Pitch board and what needs the owner", async ({ dashboard }) => {
+  const page = await dashboard.as(accounts.pitchOwner);
   await expect(page.getByRole("region", { name: "Today's numbers" })).toContainText("Bookings today");
 
   // The seeded request (Casbah United v Bab El Oued FC, seed state 4) opens in the Booking panel.

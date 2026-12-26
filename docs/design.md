@@ -450,6 +450,8 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
 4. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
 5. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
 
+The dashboard refreshes its Bookings and the Requests badge every 15 seconds. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_
+
 Every Booking opens into one shared detail view. That view holds every action: confirm or decline, payment marking, owner cancellation, outcome report and score submission.
 
 ## Notifications and Deadlines
