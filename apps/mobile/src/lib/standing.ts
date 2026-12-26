@@ -1,3 +1,5 @@
+import { CITIES, DEFAULT_CITY, type City } from "@footconnect/shared";
+
 /**
  * A Team's standing in words and numbers, for Home's scoreboard, its top bar and the Team card:
  * Rank, form and the last Elo change.
@@ -40,8 +42,11 @@ export interface RankWords {
   label: string;
 }
 
-/** A Team's Rank: "3 of 7" on the scoreboard, with a caption under it and one spoken label. */
-export function rankWords(r: { rank?: number | null; rankedTeamsCount?: number }): RankWords {
+/**
+ * A Team's Rank in its home city: "3 of 7" on the scoreboard, with a caption under it and one
+ * spoken label. An API from before cities names none, and ranks Algiers only.
+ */
+export function rankWords(r: { rank?: number | null; rankedTeamsCount?: number; city?: City }): RankWords {
   if (r.rank === null || r.rank === undefined) {
     return {
       value: "—",
@@ -50,6 +55,7 @@ export function rankWords(r: { rank?: number | null; rankedTeamsCount?: number }
     };
   }
   const value = r.rankedTeamsCount ? `${r.rank} of ${r.rankedTeamsCount}` : `No. ${r.rank}`;
-  if (r.rank === 1) return { value, caption: "Top of Algiers", label: `Rank ${value}, top of Algiers` };
-  return { value, caption: "in Algiers", label: `Rank ${value} in Algiers` };
+  const city = CITIES[r.city ?? DEFAULT_CITY].name;
+  if (r.rank === 1) return { value, caption: `Top of ${city}`, label: `Rank ${value}, top of ${city}` };
+  return { value, caption: `in ${city}`, label: `Rank ${value} in ${city}` };
 }

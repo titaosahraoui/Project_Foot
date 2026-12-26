@@ -1,3 +1,28 @@
+import { CITIES, citySchema, DEFAULT_CITY, type City } from "@footconnect/shared";
+
+/**
+ * Which city's Leaderboard shows, and the cities to switch between: the open ones and the viewer's
+ * Team's home city, in one fixed order. It opens on the home city. `isHome` says whether the
+ * viewer's Team is ranked there: in any other city it has no standing, and isn't Unranked either.
+ * An API from before cities sends no open cities and a Team without a city, which means Algiers.
+ */
+export function cityChoice({
+  openCities,
+  team,
+  chosen,
+}: {
+  openCities: readonly City[] | undefined;
+  team: { city?: City } | undefined;
+  /** The city the viewer switched to, or null before they do. */
+  chosen: City | null;
+}): { cities: City[]; city: City; isHome: boolean } {
+  const home = team ? (team.city ?? DEFAULT_CITY) : undefined;
+  const offered = new Set([...(openCities ?? [DEFAULT_CITY]), home]);
+  const cities = citySchema.options.filter((option) => offered.has(option));
+  const city = chosen ?? home ?? cities[0] ?? DEFAULT_CITY;
+  return { cities, city, isHome: city === home };
+}
+
 /**
  * The leaderboard as the viewer sees it: every row knows whether it's the viewer's Team, and
  * the screen learns where that row is.
@@ -36,18 +61,19 @@ function gapLine(mine: number, other: RankedRow, side: "above" | "below"): strin
 
 /**
  * The lines under your standing: the Elo to the Team above and ahead of the Team below, "Top of
- * Algiers" in first place. An Unranked Team, or one below the rows loaded, has no neighbours to
+ * Oran" in first place. An Unranked Team, or one below the rows loaded, has no neighbours to
  * compare with, so no lines.
  */
 export function standingLines(
   rows: readonly RankedRow[],
   viewerIndex: number | null,
+  city: City,
 ): string[] {
   if (viewerIndex === null) return [];
   const mine = rows[viewerIndex]!.rating;
   const above = rows[viewerIndex - 1];
   const below = rows[viewerIndex + 1];
-  const lines: string[] = [above ? gapLine(mine, above, "above") : "Top of Algiers"];
+  const lines: string[] = [above ? gapLine(mine, above, "above") : `Top of ${CITIES[city].name}`];
   if (below) lines.push(gapLine(mine, below, "below"));
   return lines;
 }

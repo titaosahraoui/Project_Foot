@@ -38,7 +38,7 @@ function TeamStanding({
     <StandingBoard
       standing={teamStanding(team.competitive)}
       change={lastChange(items)}
-      rank={rankWords({ rank: rating.data?.rank, rankedTeamsCount: rating.data?.rankedTeamsCount })}
+      rank={rankWords(rating.data ?? {})}
       form={recentForm(items)}
       record={{
         wins: team.competitive?.wins ?? 0,

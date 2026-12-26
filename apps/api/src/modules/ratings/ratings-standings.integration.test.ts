@@ -18,7 +18,7 @@
  *    - Correct 1-based sequential rank calculation across pages.
  *    - Zero-match exclusion (teams with 0 matches played omitted).
  *    - Archived team exclusion (inactive teams omitted).
- *    - Area filtering (Algiers teams included, Oran teams excluded when area=algiers).
+ *    - One Leaderboard per city, by the Team's home city and never its position (Spec 19).
  *    - Pagination (page and pageSize).
  *    - Privacy: No personal credentials, emails, or member rosters leaked in public responses.
  *    - No N+1 repository calls: Uses bookingsService.getTeamReliabilityBatch exactly once.
@@ -48,7 +48,7 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
   let teamDeltaId: string; // 1200 rating, 2 wins (tied with Gamma, broken by ID)
   let teamZeroId: string;  // 1000 rating, 0 matches
   let teamArchivedId: string; // 1250 rating, ARCHIVED
-  let teamOranId: string;  // 1400 rating, Oran location
+  let teamOranId: string;  // 1400 rating, home city Oran
 
   let matchFixtureId: string;
   let bookingFixtureId: string;
@@ -233,10 +233,11 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
       },
     });
 
-    // Team Oran: 1400 rating, 8 matches, Oran coordinates (35.69, -0.63)
+    // Team Oran: 1400 rating, 8 matches, home city Oran
     const teamOran = await prisma.team.create({
       data: {
         name: `Oran Coastal ${runId}`,
+        city: "ORAN",
         lat: 35.6971,
         lng: -0.6308,
         status: "ACTIVE",
@@ -494,7 +495,7 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
   describe("Spec 16 standings and match details", () => {
     it("returns null Rank for Unranked Teams and the same ranks and total as the Leaderboard", async () => {
       const leaderboard = await request(app).get("/api/v1/ratings/leaderboard");
-      for (const teamId of [teamAlphaId, teamBetaId, teamGammaId, teamDeltaId, teamZeroId, teamArchivedId, teamOranId]) {
+      for (const teamId of [teamAlphaId, teamBetaId, teamGammaId, teamDeltaId, teamZeroId, teamArchivedId]) {
         const response = await request(app).get(`/api/v1/ratings/teams/${teamId}`);
         const row = leaderboard.body.items.find((entry: any) => entry.team.id === teamId);
         expect(response.body.rank).toBe(row?.rank ?? null);
@@ -709,16 +710,6 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
       expect(ids).not.toContain(teamArchivedId);
     });
 
-    it("excludes teams outside Algiers (e.g. Oran) when querying area=algiers", async () => {
-      const res = await request(app)
-        .get("/api/v1/ratings/leaderboard")
-        .query({ area: "algiers", pageSize: 50 });
-
-      expect(res.status).toBe(200);
-      const ids = res.body.items.map((i: any) => i.team.id);
-      expect(ids).not.toContain(teamOranId);
-    });
-
     it("paginates leaderboard and assigns correct sequential rank across pages", async () => {
       const resPage1 = await request(app)
         .get("/api/v1/ratings/leaderboard")
@@ -796,6 +787,96 @@ describe("ratings and leaderboard competitive standings (integration - M12-T04)"
       expect(alphaEntry.reliability).toBeDefined();
       expect(alphaEntry.reliability.label).toBe("RELIABLE");
       expect(alphaEntry.reliability.percentage).toBe(100);
+    });
+  });
+
+  // ---------------------------------------------------------------------------
+  // 4. One Leaderboard per city (Spec 19, #286)
+  // ---------------------------------------------------------------------------
+  describe("a Leaderboard for each city", () => {
+    const ORAN = { lat: 35.6971, lng: -0.6308 };
+    const HYDRA = { lat: 36.75, lng: 3.05 };
+    const name = (label: string) => `${label} ${runId}`;
+    const teams = [
+      { name: name("Oran no position"), city: "ORAN", rating: 1500, wins: 5 },
+      { name: name("Oran in Algiers"), city: "ORAN", rating: 1450, wins: 5, ...HYDRA },
+      { name: name("Blida in the old Algiers box"), city: "BLIDA", rating: 1500, wins: 5, lat: 36.47, lng: 2.83 },
+      { name: name("Blida no position"), city: "BLIDA", rating: 1350, wins: 5 },
+      { name: name("Blida Unranked"), city: "BLIDA", rating: 1000, wins: 0 },
+      { name: name("Algiers no position"), city: "ALGIERS", rating: 1250, wins: 5 },
+      { name: name("Algiers seen in Oran"), city: "ALGIERS", rating: 1240, wins: 5, ...ORAN },
+    ] as const;
+    const ids = new Map<string, string>();
+
+    beforeAll(async () => {
+      for (const { rating, wins, ...team } of teams) {
+        const created = await prisma.team.create({
+          data: { ...team, rating: { create: { rating, wins, matchesPlayed: wins } } },
+        });
+        ids.set(team.name, created.id);
+      }
+    });
+
+    afterAll(async () => {
+      await prisma.team.deleteMany({ where: { id: { in: [...ids.values()] } } });
+    });
+
+    const board = async (area?: string) => {
+      const res = await request(app).get("/api/v1/ratings/leaderboard").query({ area, pageSize: 100 });
+      expect(res.status).toBe(200);
+      return res.body as { items: { rank: number; team: { id: string; name: string } }[]; total: number };
+    };
+    /** This run's Teams on a board, in order: another file's Teams may share the database. */
+    const names = async (area?: string) =>
+      (await board(area)).items.map((entry) => entry.team.name).filter((n) => n.endsWith(runId));
+
+    const ALGIERS_ORDER = () => [
+      name("Alpha Hydra"),
+      name("Algiers no position"),
+      name("Algiers seen in Oran"),
+      name("Beta ElBiar"),
+      ...[
+        { id: teamGammaId, name: name("Gamma Kouba") },
+        { id: teamDeltaId, name: name("Delta Birkhadem") },
+      ]
+        .sort((a, b) => (a.id < b.id ? -1 : 1))
+        .map((team) => team.name),
+    ];
+
+    it("lists only the Teams whose home city it is, wherever their position says they are", async () => {
+      expect(await names("algiers")).toEqual(ALGIERS_ORDER());
+      expect(await names("blida")).toEqual([name("Blida in the old Algiers box"), name("Blida no position")]);
+      expect(await names("oran")).toEqual([name("Oran no position"), name("Oran in Algiers"), name("Oran Coastal")]);
+    });
+
+    it("is the Algiers one when an older app names no area, or sends it empty", async () => {
+      expect(await names()).toEqual(ALGIERS_ORDER());
+      expect(await names("")).toEqual(ALGIERS_ORDER());
+    });
+
+    it("takes a city in any letter case, and has no Teams for a place it doesn't know", async () => {
+      expect(await names("ORAN")).toEqual(await names("oran"));
+      expect(await names(" Algiers ")).toEqual(ALGIERS_ORDER());
+      expect(await board("paris")).toMatchObject({ items: [], total: 0 });
+    });
+
+    it("gives each Team its Rank and the number of ranked Teams in its own city, with the city", async () => {
+      for (const city of ["ALGIERS", "BLIDA", "ORAN"] as const) {
+        const { items, total } = await board(city);
+        for (const team of teams.filter((t) => t.city === city)) {
+          const id = ids.get(team.name)!;
+          const res = await request(app).get(`/api/v1/ratings/teams/${id}`);
+          expect(res.body).toMatchObject({
+            city,
+            rank: items.find((entry) => entry.team.id === id)?.rank ?? null,
+            rankedTeamsCount: total,
+          });
+        }
+      }
+      const unranked = await request(app).get(`/api/v1/ratings/teams/${ids.get(name("Blida Unranked"))}`);
+      expect(unranked.body.rank).toBeNull();
+      const second = await request(app).get(`/api/v1/ratings/teams/${ids.get(name("Blida no position"))}`);
+      expect(second.body.rank).toBeGreaterThan(1);
     });
   });
 });

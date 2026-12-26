@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { leaderboardView, pinnedRow, podium, standingLines } from "./leaderboard-view";
+import { cityChoice, leaderboardView, pinnedRow, podium, standingLines } from "./leaderboard-view";
 
 const entry = (id: string) => ({ team: { id } });
 
@@ -40,28 +40,69 @@ const board = [
   row(4, "Bab El Oued Club", 1215),
 ];
 
+describe("cityChoice", () => {
+  const open = ["ORAN", "ALGIERS", "BLIDA"] as const;
+
+  it("opens on the Team's home city, among the open cities in one fixed order", () => {
+    expect(cityChoice({ openCities: open, team: { city: "ORAN" }, chosen: null })).toEqual({
+      cities: ["ALGIERS", "BLIDA", "ORAN"],
+      city: "ORAN",
+      isHome: true,
+    });
+  });
+
+  it("follows the viewer to another city, which isn't their Team's", () => {
+    expect(cityChoice({ openCities: open, team: { city: "ORAN" }, chosen: "BLIDA" })).toMatchObject({
+      city: "BLIDA",
+      isHome: false,
+    });
+  });
+
+  it("opens on the first open city without a Team, and is nobody's home", () => {
+    expect(cityChoice({ openCities: open, team: undefined, chosen: null })).toMatchObject({
+      city: "ALGIERS",
+      isHome: false,
+    });
+  });
+
+  it("is Algiers alone on an API from before cities", () => {
+    expect(cityChoice({ openCities: undefined, team: {}, chosen: null })).toEqual({
+      cities: ["ALGIERS"],
+      city: "ALGIERS",
+      isHome: true,
+    });
+  });
+
+  it("keeps the Team's home city when it isn't open", () => {
+    expect(cityChoice({ openCities: ["ALGIERS"], team: { city: "ORAN" }, chosen: null })).toMatchObject({
+      cities: ["ALGIERS", "ORAN"],
+      city: "ORAN",
+    });
+  });
+});
+
 describe("standingLines", () => {
   it("gives the Elo to the Team above and ahead of the Team below", () => {
-    expect(standingLines(board, 2)).toEqual([
+    expect(standingLines(board, 2, "ALGIERS")).toEqual([
       "26 Elo to No. 2, Kouba Stars",
       "21 Elo ahead of No. 4, Bab El Oued Club",
     ]);
   });
 
-  it("is top of Algiers in first place", () => {
-    expect(standingLines(board, 0)).toEqual(["Top of Algiers", "28 Elo ahead of No. 2, Kouba Stars"]);
+  it("is top of its city in first place", () => {
+    expect(standingLines(board, 0, "ORAN")).toEqual(["Top of Oran", "28 Elo ahead of No. 2, Kouba Stars"]);
   });
 
   it("says level when the Elo is the same", () => {
-    expect(standingLines([row(1, "A", 1200), row(2, "B", 1200)], 1)).toEqual(["Level with No. 1, A"]);
+    expect(standingLines([row(1, "A", 1200), row(2, "B", 1200)], 1, "ALGIERS")).toEqual(["Level with No. 1, A"]);
   });
 
   it("has no Team below in last place", () => {
-    expect(standingLines(board, 3)).toEqual(["21 Elo to No. 3, Atlas Hydra FC"]);
+    expect(standingLines(board, 3, "ALGIERS")).toEqual(["21 Elo to No. 3, Atlas Hydra FC"]);
   });
 
   it("has no gaps for an Unranked Team, or one below the rows loaded", () => {
-    expect(standingLines(board, null)).toEqual([]);
+    expect(standingLines(board, null, "ALGIERS")).toEqual([]);
   });
 });
 

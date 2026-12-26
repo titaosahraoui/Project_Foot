@@ -29,8 +29,8 @@ This document details the complete end-to-end user verification checklist for th
   - Verify squad starts with provisional **1200 ELO** rating and **NEW** reliability status.
   - Invite squad members by email (`InvitationsScreen`).
   - Open `Squad Tactical` (`TeamDetailScreen`), select formation (e.g. 5v5 `2-1-1`), and set default tactical positions on the pitch formation board.
-- [ ] **Algiers Leaderboard**:
-  - Open `Algiers Leaderboard` (`LeaderboardScreen`).
+- [ ] **Leaderboard**:
+  - Open `Leaderboard` (`LeaderboardScreen`).
   - Verify squad ranking position, win/draw/loss records, and ELO rating badges.
 
 ---

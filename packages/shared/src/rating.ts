@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { citySchema } from "./city";
 import { paginationQuerySchema } from "./common";
 import { teamReliabilitySummarySchema } from "./booking";
 import { divisionLevelSchema } from "./division";
@@ -15,6 +16,8 @@ export const PLACEMENT_MATCHES = 4;
 
 export const teamRatingSummarySchema = z.object({
   teamId: z.string().uuid().optional(),
+  /** The home city, whose ranked Teams `rank` and `rankedTeamsCount` count. */
+  city: citySchema.optional(),
   rank: z.number().int().positive().nullable().optional(),
   rankedTeamsCount: z.number().int().nonnegative().optional(),
   rating: z.number().int(),
@@ -172,6 +175,7 @@ export const leaderboardEntrySchema = z.object({
 export type LeaderboardEntry = z.infer<typeof leaderboardEntrySchema>;
 
 export const leaderboardQuerySchema = paginationQuerySchema.extend({
+  /** A city, in any letter case. Older apps send "algiers", or none, which means Algiers. */
   area: z.string().optional().default("algiers"),
 });
 export type LeaderboardQuery = z.infer<typeof leaderboardQuerySchema>;

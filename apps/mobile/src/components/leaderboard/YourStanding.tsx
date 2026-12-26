@@ -1,4 +1,5 @@
 import { Crest, Eyebrow, raisedSurface, StandingBlock } from "@/components/stadium";
+import type { City } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { Text, View } from "react-native";
 import type { DivisionStanding } from "../../lib/division-standing";
@@ -8,12 +9,13 @@ import { FONT } from "../../theme/font-names";
 /**
  * Your standing over the podium: your crest and Team; the full Division badge beside the Team Elo,
  * which opens the Team's ladder; then Rank "3 of 7" with the gaps ("26 Elo to No. 2, Kouba Stars")
- * or "Top of Algiers". An Unranked Team has the empty ball and its words, and no Rank.
+ * or "Top of Oran". An Unranked Team has the empty ball and its words, and no Rank.
  */
 export function YourStanding({
   team,
   rank,
   rankedTeamsCount,
+  city,
   standing,
   lines,
   onOpenLadder,
@@ -21,12 +23,14 @@ export function YourStanding({
   team: { id: string; name: string };
   rank: number | null | undefined;
   rankedTeamsCount?: number;
+  /** The Team's home city, which the Rank counts. */
+  city: City;
   standing: DivisionStanding;
   lines: readonly string[];
   onOpenLadder: () => void;
 }) {
   // A ranked Team whose Rank hasn't loaded has no Rank to show, and is never called Unranked.
-  const words = rank === null || rank === undefined ? null : rankWords({ rank, rankedTeamsCount });
+  const words = rank === null || rank === undefined ? null : rankWords({ rank, rankedTeamsCount, city });
   return (
     <View style={[raisedSurface, { padding: 16, gap: 14 }]}>
       <View accessible accessibilityLabel={`Your standing, ${team.name}`} style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
