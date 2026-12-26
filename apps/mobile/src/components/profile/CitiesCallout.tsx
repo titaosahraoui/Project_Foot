@@ -7,10 +7,10 @@ import { Text, View } from "react-native";
 import { FONT } from "../../theme/font-names";
 
 /**
- * Shown while you have no area: an icon, a title and a sentence with room to wrap, then the
- * screen's lime "Add your area". Edit profile steps down to an outline button meanwhile.
+ * Shown while you have chosen no cities: an icon, a title and a sentence with room to wrap, then the
+ * screen's lime "Choose your cities". Edit profile steps down to an outline button meanwhile.
  */
-export function AreaCallout({ onAdd }: { onAdd: () => void }) {
+export function CitiesCallout({ onChoose }: { onChoose: () => void }) {
   return (
     <View style={[raisedSurface, { padding: 16, gap: 14 }]}>
       <View accessible style={{ flexDirection: "row", gap: 12 }}>
@@ -19,14 +19,14 @@ export function AreaCallout({ onAdd }: { onAdd: () => void }) {
         </View>
         <View style={{ flex: 1, gap: 4 }}>
           <Text accessibilityRole="header" style={{ fontFamily: FONT.sansSemibold, fontSize: 16, color: colors.textPrimary }}>
-            Add your area
+            Where do you play?
           </Text>
           <Text style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>
-            Opponents are matched by distance, so your Teams need to know where you play.
+            Choose the cities you play in, so your Teams can look for opponents there.
           </Text>
         </View>
       </View>
-      <Button variant="lime" label="Add your area" icon={MapPin} onPress={onAdd} />
+      <Button variant="lime" label="Choose your cities" icon={MapPin} onPress={onChoose} />
     </View>
   );
 }

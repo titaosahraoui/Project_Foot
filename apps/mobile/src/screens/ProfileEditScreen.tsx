@@ -4,7 +4,7 @@ import { Button, Eyebrow, haptics } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import type { PlayerPosition, SkillLevel, UpdateProfileInput } from "@footconnect/shared";
+import type { City, Coordinates, PlayerPosition, SkillLevel, UpdateProfileInput } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,13 +12,14 @@ import { CircleAlert } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChoiceTiles, ProfileLocationFields } from "../components/profile";
+import { ChoiceTiles, WhereYouPlayFields } from "../components/profile";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { bioCount, POSITIONS, positionWord, SKILL_LEVELS, skillWord } from "../lib/profile-card";
 import { checkProfile } from "../lib/profile-form";
 import { queryKeys } from "../lib/query-keys";
+import { saveProblem } from "../lib/save-problem";
 import type { ProfileStackParamList } from "../navigation";
 import { FONT } from "../theme/font-names";
 
@@ -29,8 +30,8 @@ const SKILL_CHOICES = SKILL_LEVELS.map((value) => ({ value, label: skillWord(val
 
 /**
  * Edit profile, a form sheet in Profile's stack: Name; Position and Skill level as tiles; About you
- * with its count; Picture link; the area. The lime Save gives the success haptic and returns to the
- * Player card with "Profile saved". "Add your area" opens it with the area focused.
+ * with its count; Picture link; where you play. The lime Save gives the success haptic and returns to
+ * the Player card with "Profile saved". "Choose your cities" opens it at where you play.
  */
 export function ProfileEditScreen({ navigation, route }: Props) {
   const { user, setUser } = useAuth();
@@ -49,24 +50,29 @@ export function ProfileEditScreen({ navigation, route }: Props) {
   const [skillLevel, setSkillLevel] = React.useState<SkillLevel | null>(profile?.skillLevel ?? null);
   const [bio, setBio] = React.useState(profile?.bio ?? "");
   const [avatarUrl, setAvatarUrl] = React.useState(profile?.avatarUrl ?? "");
-  const [latitude, setLatitude] = React.useState(profile?.lat?.toString() ?? "");
-  const [longitude, setLongitude] = React.useState(profile?.lng?.toString() ?? "");
+  // Undefined until touched, so a save sends only what the Player changed here.
+  const [cities, setCities] = React.useState<City[]>();
+  const [location, setLocation] = React.useState<Coordinates | null>();
   const [attempted, setAttempted] = React.useState(false);
   const refs = {
     displayName: React.useRef<InputRef>(null),
     bio: React.useRef<InputRef>(null),
     avatarUrl: React.useRef<InputRef>(null),
-    latitude: React.useRef<InputRef>(null),
-    longitude: React.useRef<InputRef>(null),
+  };
+  const scroll = React.useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const placeRef = React.useRef<React.ComponentRef<typeof View>>(null);
+  const placeY = React.useRef(0);
+  const showPlace = () => {
+    scroll.current?.scrollTo({ y: Math.max(placeY.current - 16, 0), animated: true });
+    if (Platform.OS !== "web" && placeRef.current) AccessibilityInfo.sendAccessibilityEvent(placeRef.current, "focus");
   };
 
   React.useEffect(() => {
-    if (!route.params?.focusArea) return;
-    // Wait for the sheet to finish opening before raising the keyboard.
-    const timer = setTimeout(() => refs.latitude.current?.focus(), 450);
+    if (!route.params?.focusCities) return;
+    // Wait for the sheet to finish opening before scrolling to the cities.
+    const timer = setTimeout(showPlace, 450);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [route.params?.focusArea]);
+  }, [route.params?.focusCities]);
 
   const save = useMutation({
     mutationFn: (input: UpdateProfileInput) => api.updateMyProfile(input),
@@ -86,7 +92,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
   if (!profile) return <ScreenState state="loading" />;
 
   // Problems appear after the first Save, then update as the Player types.
-  const checked = checkProfile({ displayName, bio, position, skillLevel, avatarUrl, latitude, longitude });
+  const checked = checkProfile({ displayName, bio, position, skillLevel, avatarUrl, savedCities: profile.cities, cities, location });
   const problems = attempted && !checked.ok ? checked.problems : [];
   const error = (field: string) => problemFor(problems, field);
   const count = bioCount(bio);
@@ -95,7 +101,9 @@ export function ProfileEditScreen({ navigation, route }: Props) {
     if (save.isPending) return;
     setAttempted(true);
     if (!checked.ok) {
-      refs[checked.problems[0]!.field as keyof typeof refs]?.current?.focus();
+      const first = checked.problems[0]!.field;
+      if (first === "cities") showPlace();
+      else refs[first as keyof typeof refs]?.current?.focus();
       if (Platform.OS !== "web") {
         AccessibilityInfo.announceForAccessibilityWithOptions(problemCountAnnouncement(checked.problems.length), {
           queue: true,
@@ -108,6 +116,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
 
   return (
     <ScrollView
+      ref={scroll}
       className="bg-background"
       keyboardShouldPersistTaps="handled"
       // iOS: the field being typed in stays above the keyboard, and the sheet still scrolls.
@@ -168,19 +177,24 @@ export function ProfileEditScreen({ navigation, route }: Props) {
         />
       </FormField>
 
-      <View style={{ gap: 8 }}>
-        <Text style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>
-          Your area. Opponents are matched by distance.
-        </Text>
-        <ProfileLocationFields
-          latitude={latitude}
-          longitude={longitude}
-          latitudeError={error("latitude")}
-          longitudeError={error("longitude")}
-          latitudeRef={refs.latitude}
-          longitudeRef={refs.longitude}
-          onLatitudeChange={setLatitude}
-          onLongitudeChange={setLongitude}
+      <View
+        style={{ gap: 12 }}
+        onLayout={(event) => {
+          placeY.current = event.nativeEvent.layout.y;
+        }}
+      >
+        <View ref={placeRef} accessible accessibilityRole="header">
+          <Text style={{ fontFamily: FONT.heading, fontSize: 20, letterSpacing: 0.4, textTransform: "uppercase", color: colors.textPrimary }}>
+            Where you play
+          </Text>
+        </View>
+        <WhereYouPlayFields
+          profile={profile}
+          cities={cities ?? profile.cities}
+          onCitiesChange={setCities}
+          location={location}
+          onLocationChange={setLocation}
+          error={error("cities")}
         />
       </View>
 
@@ -190,7 +204,7 @@ export function ProfileEditScreen({ navigation, route }: Props) {
             <Icon as={CircleAlert} aria-hidden color={colors.loss} size={18} />
             <View style={{ flex: 1, gap: 2 }}>
               <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textPrimary }}>Couldn't save your profile</Text>
-              <Text style={{ fontFamily: FONT.sans, fontSize: 14, color: colors.textSecondary }}>Your changes are still here. Try again.</Text>
+              <Text style={{ fontFamily: FONT.sans, fontSize: 14, color: colors.textSecondary }}>{saveProblem(save.error)}</Text>
             </View>
           </View>
         ) : null}

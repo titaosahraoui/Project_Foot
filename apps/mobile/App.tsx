@@ -10,6 +10,7 @@ import {
   NavigationContainer,
   useNavigation,
   useNavigationContainerRef,
+  type NavigationContainerRefWithCurrent,
   type NavigationProp,
   type ParamListBase,
   type Theme as NavTheme,
@@ -21,6 +22,7 @@ import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-quer
 import { useFonts } from "expo-font";
 import * as SplashScreen from "expo-splash-screen";
 
+import type { AuthUser } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { fontMap } from "./src/theme/fonts";
 import { WaitingPromotion } from "@/components/promotion";
@@ -36,6 +38,7 @@ import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
+import { useWhereYouPlayQuestion } from "./src/lib/use-where-you-play-question";
 import type {
   AuthStackParamList,
   HomeStackParamList,
@@ -74,6 +77,7 @@ import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
 import { DivisionLadderScreen } from "./src/screens/DivisionLadderScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
+import { WhereYouPlayScreen } from "./src/screens/WhereYouPlayScreen";
 
 // The app has one theme. RNR's components use dark: classes, so force dark before the first render.
 Uniwind.setTheme("dark");
@@ -170,6 +174,18 @@ const SHARED_SCREENS: Record<
   Invitations: { component: InvitationsScreen, options: { title: "Invitations" } },
   LineupPick: { component: LineupPickScreen, options: { title: "Choose a Player", ...sheetOptions } },
   DivisionLadder: { component: DivisionLadderScreen, options: { title: "Divisions", ...sheetOptions } },
+  // What it says about location changes its height, so the sheet opens full height and scrolls.
+  // It needs an answer, so it has no grabber and no swipe.
+  WhereYouPlay: {
+    component: WhereYouPlayScreen,
+    options: {
+      title: "Where do you play?",
+      ...sheetOptions,
+      sheetAllowedDetents: [1],
+      sheetGrabberVisible: false,
+      gestureEnabled: false,
+    },
+  },
 };
 
 /**
@@ -306,6 +322,20 @@ function MainTabs() {
   );
 }
 
+/** What comes up by itself: a waiting Promotion first, then "Where do you play?". */
+function QuietMoments({
+  user,
+  navigationRef,
+}: {
+  user: AuthUser;
+  navigationRef: NavigationContainerRefWithCurrent<ParamListBase>;
+}) {
+  // The container hands this to the stack in front, so the sheet opens over the page the Player is on.
+  const open = useCallback(() => navigationRef.navigate("WhereYouPlay"), [navigationRef]);
+  const question = useWhereYouPlayQuestion(user, open);
+  return <WaitingPromotion userId={user.id} navigationRef={navigationRef} onNothingWaits={question} />;
+}
+
 /** Notes every touch on its way down, and takes none. */
 const watchTouch = () => {
   noteTouch();
@@ -344,7 +374,7 @@ function NavigationRoot() {
         )}
       </NavigationContainer>
       {/* A new Player is a new start: nothing asked for the last one can play. */}
-      {user ? <WaitingPromotion key={user.id} userId={user.id} navigationRef={navigationRef} /> : null}
+      {user ? <QuietMoments key={user.id} user={user} navigationRef={navigationRef} /> : null}
     </View>
   );
 }

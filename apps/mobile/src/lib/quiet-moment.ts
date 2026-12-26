@@ -7,7 +7,8 @@ import type {
 } from "../navigation";
 
 /**
- * When something may appear by itself over the app, such as a Promotion (Spec 18). This is the one
+ * When something may appear by itself over the app, such as a Promotion (Spec 18) or
+ * "Where do you play?" (Spec 19). This is the one
  * place that decides. No React and no navigation calls.
  */
 
@@ -51,6 +52,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
   TeamCard: "sheet",
   LineupPick: "sheet",
   DivisionLadder: "sheet",
+  WhereYouPlay: "sheet",
 
   ChoosePitch: "booking",
   ChooseGameOption: "booking",

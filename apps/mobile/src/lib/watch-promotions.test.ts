@@ -41,15 +41,20 @@ function open(player: string, initial = "HomeMain") {
   let page = initial;
   let state: AppStateStatus = "active";
   const show = vi.fn<(stage: Playback | null) => void>();
+  const nothingWaits = vi.fn<() => void>();
   const watcher = watchPromotions(
     player,
     new QueryClient(),
     () => ({ key: page, name: page }),
     () => state === "active",
     show,
+    nothingWaits,
   );
   return {
     show,
+    nothingWaits,
+    recheck: watcher.recheck,
+    close: () => show.mock.calls[0][0]!.onClose(),
     finish: () => show.mock.calls[0][0]!.onFinished(),
     go(name: string) {
       page = name;
@@ -178,5 +183,70 @@ describe("automatic Promotion playback", () => {
     await settle();
     expect(reopened.show).toHaveBeenCalledTimes(1);
     expect(mark).not.toHaveBeenCalled();
+  });
+
+  describe("something else that wants a quiet moment", () => {
+    const nothing = { promotion: null, matchNumber: 7, seenMatches: 7 };
+
+    it("gets one when no Promotion waits", async () => {
+      get.mockResolvedValue(nothing);
+      const app = open("clear");
+      await settle();
+      expect(app.nothingWaits).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for a Promotion, while it plays and after it closes, until the next page", async () => {
+      const app = open("promotion-first");
+      await settle();
+      expect(app.show).toHaveBeenCalledTimes(1);
+      app.recheck();
+      app.finish();
+      app.close();
+      app.recheck();
+      expect(app.nothingWaits).not.toHaveBeenCalled();
+      app.go("PlayHome");
+      await settle();
+      expect(app.nothingWaits).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits for the answer about a Promotion", async () => {
+      const resolve = delayNextAnswer();
+      const app = open("still-asking");
+      await settle();
+      app.recheck();
+      expect(app.nothingWaits).not.toHaveBeenCalled();
+      resolve(nothing);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(app.nothingWaits).toHaveBeenCalledTimes(1);
+    });
+
+    it("waits when the app couldn't find out", async () => {
+      get.mockRejectedValue(new TypeError("Network request failed"));
+      const app = open("offline");
+      await vi.advanceTimersByTimeAsync(10_000);
+      app.go("PlayHome");
+      await settle();
+      expect(app.nothingWaits).not.toHaveBeenCalled();
+    });
+
+    it("isn't held back by an API from before Promotions", async () => {
+      get.mockRejectedValue({ status: 404 });
+      const app = open("old-api");
+      await settle();
+      expect(app.nothingWaits).toHaveBeenCalledTimes(1);
+    });
+
+    it("gets no moment over a form, or once the Player is busy", async () => {
+      get.mockResolvedValue(nothing);
+      const app = open("busy", "CreateTeam");
+      await settle();
+      app.recheck();
+      app.go("HomeMain");
+      vi.mocked(playerActivity).mockReturnValueOnce({ occupied: true, touchedAt: null });
+      await settle();
+      expect(app.nothingWaits).not.toHaveBeenCalled();
+      app.recheck();
+      expect(app.nothingWaits).toHaveBeenCalledTimes(1);
+    });
   });
 });

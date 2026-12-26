@@ -1,33 +1,24 @@
 import {
   avatarUrlSchema,
   updateProfileSchema,
+  type City,
+  type Coordinates,
   type PlayerPosition,
   type SkillLevel,
   type UpdateProfileInput,
 } from "@footconnect/shared";
 import { displayNameProblem } from "./auth-forms";
 import type { FieldProblem, FormCheck } from "./form-problems";
+import { citiesChange, locationInput, NO_CITY_PROBLEM } from "./where-you-play";
 
 /** The longest "About you" the API accepts. */
 export const BIO_MAX = 500;
 
-/** A coordinate typed as text: empty, a number within its range, or a problem. */
-function coordinate(
-  text: string,
-  name: "latitude" | "longitude",
-  limit: number,
-): { value: number | null } | { problem: string } {
-  const trimmed = text.trim();
-  if (trimmed === "") return { value: null };
-  const n = Number(trimmed);
-  if (!Number.isFinite(n) || Math.abs(n) > limit) return { problem: `Enter a ${name} from -${limit} to ${limit}.` };
-  return { value: n };
-}
-
 /**
  * The profile form's values, checked in the order of its fields: name, position, skill
- * level, bio, picture, then the area as latitude and longitude. An empty optional field
- * clears its value.
+ * level, bio, picture, then the cities. An empty optional field clears its value. Cities and
+ * the location are sent only when they changed, so a Player who hasn't said where they play can
+ * still save the rest.
  */
 export function checkProfile(v: {
   displayName: string;
@@ -35,8 +26,11 @@ export function checkProfile(v: {
   position?: PlayerPosition | null;
   skillLevel?: SkillLevel | null;
   avatarUrl?: string;
-  latitude?: string;
-  longitude?: string;
+  savedCities?: readonly City[];
+  /** The cities chosen, or undefined while the tiles are untouched. */
+  cities?: readonly City[];
+  /** A location found since the form opened, null for one removed, undefined for no change. */
+  location?: Coordinates | null;
 }): FormCheck<UpdateProfileInput> {
   const problems: FieldProblem[] = [];
 
@@ -51,17 +45,8 @@ export function checkProfile(v: {
     problems.push({ field: "avatarUrl", message: "Enter a picture link that starts with https://." });
   }
 
-  const lat = coordinate(v.latitude ?? "", "latitude", 90);
-  const lng = coordinate(v.longitude ?? "", "longitude", 180);
-  if ("problem" in lat) problems.push({ field: "latitude", message: lat.problem });
-  if ("problem" in lng) problems.push({ field: "longitude", message: lng.problem });
-  if ("value" in lat && "value" in lng) {
-    if (lat.value === null && lng.value !== null) {
-      problems.push({ field: "latitude", message: "Enter a latitude, or clear the longitude." });
-    } else if (lat.value !== null && lng.value === null) {
-      problems.push({ field: "longitude", message: "Enter a longitude, or clear the latitude." });
-    }
-  }
+  const cities = citiesChange(v.savedCities ?? [], v.cities);
+  if (cities?.length === 0) problems.push(NO_CITY_PROBLEM);
 
   if (problems.length > 0) return { ok: false, problems };
   return {
@@ -72,8 +57,8 @@ export function checkProfile(v: {
       skillLevel: v.skillLevel ?? null,
       bio: bio === "" ? null : bio,
       avatarUrl: avatarUrl === "" ? null : avatarUrl,
-      lat: "value" in lat ? lat.value : null,
-      lng: "value" in lng ? lng.value : null,
+      ...(cities ? { cities } : {}),
+      ...locationInput(v.location),
     }),
   };
 }

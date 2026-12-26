@@ -33,6 +33,10 @@ describe("SHARED_PAGES", () => {
     expect(SHARED_PAGES).toContain("DivisionLadder");
   });
 
+  it("holds Where do you play?, which opens over whichever tab is in front", () => {
+    expect(SHARED_PAGES).toContain("WhereYouPlay");
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

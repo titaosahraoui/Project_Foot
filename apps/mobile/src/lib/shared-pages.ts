@@ -3,7 +3,8 @@
  * returns to where you were. The Match page opens its score sheets, so they come with it.
  * Home's links (Find an opponent, a window's opponents, the Team card, Create a Team, Invitations)
  * are here too, so they open in Home's stack. The Lineup's pick sheet opens from the Team tab
- * and from the Team page. The ladder opens from Profile and from the Leaderboard. `App.tsx` registers these names on each tab's stack;
+ * and from the Team page. The ladder opens from Profile and from the Leaderboard.
+ * "Where do you play?" opens by itself, over whichever tab is in front. `App.tsx` registers these names on each tab's stack;
  * a test keeps the list honest.
  */
 export const SHARED_PAGES = [
@@ -26,6 +27,7 @@ export const SHARED_PAGES = [
   "Invitations",
   "LineupPick",
   "DivisionLadder",
+  "WhereYouPlay",
 ] as const;
 
 export type SharedPage = (typeof SHARED_PAGES)[number];

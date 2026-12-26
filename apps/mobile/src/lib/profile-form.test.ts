@@ -18,35 +18,47 @@ describe("checkProfile", () => {
       displayName: " ",
       bio: "x".repeat(501),
       avatarUrl: "http://example.com/me.png",
-      latitude: "36.7",
-      longitude: "",
+      savedCities: ["ALGIERS"],
+      cities: [],
     });
     expect(checked.ok).toBe(false);
-    expect(!checked.ok && checked.problems.map((p) => p.field)).toEqual(["displayName", "bio", "avatarUrl", "longitude"]);
+    expect(!checked.ok && checked.problems.map((p) => p.field)).toEqual(["displayName", "bio", "avatarUrl", "cities"]);
   });
 
-  it("asks for both halves of a location", () => {
-    expect(checkProfile({ displayName: "Yacine", bio: "", latitude: "", longitude: "3.05" })).toEqual({
+  it("asks a Player who had cities to keep at least one", () => {
+    expect(checkProfile({ displayName: "Yacine", bio: "", savedCities: ["ALGIERS"], cities: [] })).toEqual({
       ok: false,
-      problems: [{ field: "latitude", message: "Enter a latitude, or clear the longitude." }],
+      problems: [{ field: "cities", message: "Choose at least one city." }],
     });
-    expect(checkProfile({ displayName: "Yacine", bio: "", latitude: "99", longitude: "3.05" })).toEqual({
-      ok: false,
-      problems: [{ field: "latitude", message: "Enter a latitude from -90 to 90." }],
-    });
+  });
+
+  it("lets a Player who hasn't said where they play save the rest", () => {
+    const checked = checkProfile({ displayName: "Yacine", bio: "", savedCities: [], cities: [] });
+    expect(checked.ok && "cities" in checked.input).toBe(false);
   });
 
   it("sends empty fields as cleared", () => {
     expect(
-      checkProfile({ displayName: " Yacine ", bio: " ", position: "MID", skillLevel: null, avatarUrl: "", latitude: "", longitude: "" }),
+      checkProfile({ displayName: " Yacine ", bio: " ", position: "MID", skillLevel: null, avatarUrl: "" }),
     ).toEqual({
       ok: true,
-      input: { displayName: "Yacine", bio: null, position: "MID", skillLevel: null, avatarUrl: null, lat: null, lng: null },
+      input: { displayName: "Yacine", bio: null, position: "MID", skillLevel: null, avatarUrl: null },
     });
   });
 
-  it("sends a location as numbers", () => {
-    const checked = checkProfile({ displayName: "Yacine", bio: "", latitude: "36.75", longitude: "3.06" });
-    expect(checked.ok && checked.input).toMatchObject({ lat: 36.75, lng: 3.06 });
+  it("sends cities only when they changed", () => {
+    const same = checkProfile({ displayName: "Yacine", bio: "", savedCities: ["ALGIERS"], cities: ["ALGIERS"] });
+    expect(same.ok && "cities" in same.input).toBe(false);
+    const more = checkProfile({ displayName: "Yacine", bio: "", savedCities: ["ALGIERS"], cities: ["ALGIERS", "ORAN"] });
+    expect(more.ok && more.input).toMatchObject({ cities: ["ALGIERS", "ORAN"] });
+  });
+
+  it("sends a location only when it was found or removed", () => {
+    const found = checkProfile({ displayName: "Yacine", bio: "", position: null, location: { lat: 36.75, lng: 3.06 } });
+    expect(found.ok && found.input).toMatchObject({ lat: 36.75, lng: 3.06 });
+    const removed = checkProfile({ displayName: "Yacine", bio: "", location: null });
+    expect(removed.ok && removed.input).toMatchObject({ lat: null, lng: null });
+    const untouched = checkProfile({ displayName: "Yacine", bio: "" });
+    expect(untouched.ok && ("lat" in untouched.input || "lng" in untouched.input)).toBe(false);
   });
 });
