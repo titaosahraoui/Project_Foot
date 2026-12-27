@@ -26,11 +26,7 @@ async function hit(key: string, windowMs: number): Promise<number> {
  * Counts this request under each key and refuses it once one is over its limit.
  * Redis trouble fails open with a warning so an outage never locks everyone out.
  */
-async function limit(
-  checks: { key: string; max: number }[],
-  res: Response,
-  next: NextFunction,
-): Promise<void> {
+async function enforce(checks: { key: string; max: number }[], res: Response): Promise<void> {
   const windowMs = env.AUTH_RATE_LIMIT_WINDOW_SECONDS * 1000;
   try {
     const counts = await Promise.all(checks.map((c) => hit(c.key, windowMs)));
@@ -42,11 +38,23 @@ async function limit(
       });
     }
   } catch (err) {
-    if (err instanceof HttpError) return next(err);
+    if (err instanceof HttpError) throw err;
     logger.warn({ err }, "Rate limit skipped: Redis unreachable");
   }
-  next();
 }
+
+function limit(
+  checks: { key: string; max: number }[],
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  return enforce(checks, res).then(() => next(), next);
+}
+
+const emailCheck = (email: string) => ({
+  key: `${env.RATE_LIMIT_KEY_PREFIX}:email:${email}`,
+  max: env.AUTH_RATE_LIMIT_PER_EMAIL,
+});
 
 /** Limits auth endpoints per normalised email (when the body has one) and per client IP. */
 export function authRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
@@ -54,11 +62,17 @@ export function authRateLimit(req: Request, res: Response, next: NextFunction): 
   const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
   const checks = [
     { key: `${env.RATE_LIMIT_KEY_PREFIX}:ip:${req.ip}`, max: env.AUTH_RATE_LIMIT_PER_IP },
-    ...(email
-      ? [{ key: `${env.RATE_LIMIT_KEY_PREFIX}:email:${email}`, max: env.AUTH_RATE_LIMIT_PER_EMAIL }]
-      : []),
+    ...(email ? [emailCheck(email)] : []),
   ];
   return limit(checks, res, next);
+}
+
+/**
+ * Counts a password given for this address during a Google or Apple sign-in, together with the
+ * attempts to sign in with it. Throws once there are too many.
+ */
+export function limitPasswordAttempts(email: string, res: Response): Promise<void> {
+  return enforce([emailCheck(email)], res);
 }
 
 /**

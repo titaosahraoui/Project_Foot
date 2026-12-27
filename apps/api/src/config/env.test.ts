@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { envSchema } from "./env";
 
@@ -73,6 +74,61 @@ describe("OPEN_CITIES", () => {
   });
   it.each(["ALGIERS,PARIS", "ALGIERS,ALGIERS"])("refuses %s", (OPEN_CITIES) => {
     expect(envSchema.safeParse({ ...base, OPEN_CITIES }).success).toBe(false);
+  });
+});
+
+describe("Google and Apple sign-in", () => {
+  const privateKey = generateKeyPairSync("ec", { namedCurve: "P-256" }).privateKey.export({
+    type: "pkcs8",
+    format: "pem",
+  }) as string;
+  const google = { GOOGLE_SIGN_IN_PLATFORMS: "android, ios", GOOGLE_CLIENT_IDS: "one, two" };
+  const apple = {
+    APPLE_SIGN_IN_PLATFORMS: "ios",
+    APPLE_BUNDLE_ID: "com.footconnect.mobile",
+    APPLE_TEAM_ID: "TEAM123456",
+    APPLE_KEY_ID: "KEY1234567",
+    // As a hosting dashboard keeps it, on one line.
+    APPLE_PRIVATE_KEY: privateKey.replaceAll("\n", "\\n"),
+    APPLE_TOKEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
+  };
+  const refusedFor = (settings: object) =>
+    envSchema.safeParse({ ...base, ...settings }).error?.issues.map((issue) => issue.path[0]);
+
+  it("are off by default, and blank settings change nothing", () => {
+    for (const settings of [{}, { GOOGLE_SIGN_IN_PLATFORMS: "", APPLE_SIGN_IN_PLATFORMS: " ", APPLE_BUNDLE_ID: "" }]) {
+      const parsed = envSchema.parse({ ...base, ...real, NODE_ENV: "production", ...settings });
+      expect(parsed.GOOGLE_SIGN_IN_PLATFORMS).toEqual([]);
+      expect(parsed.APPLE_SIGN_IN_PLATFORMS).toEqual([]);
+    }
+  });
+
+  it("can be on in production once they are set up", () => {
+    const parsed = envSchema.parse({ ...base, ...real, NODE_ENV: "production", ...google, ...apple });
+    expect(parsed.GOOGLE_SIGN_IN_PLATFORMS).toEqual(["android", "ios"]);
+    expect(parsed.GOOGLE_CLIENT_IDS).toEqual(["one", "two"]);
+    expect(parsed.APPLE_PRIVATE_KEY).toBe(privateKey.trim());
+  });
+
+  it.each<[string, object, string]>([
+    ["Google without client IDs", { ...google, GOOGLE_CLIENT_IDS: "" }, "GOOGLE_CLIENT_IDS"],
+    ["an unknown platform", { ...google, GOOGLE_SIGN_IN_PLATFORMS: "web" }, "GOOGLE_SIGN_IN_PLATFORMS"],
+    ["Apple on Android", { ...apple, APPLE_SIGN_IN_PLATFORMS: "android" }, "APPLE_SIGN_IN_PLATFORMS"],
+    ["Apple without the app's identifier", { ...apple, APPLE_BUNDLE_ID: "" }, "APPLE_BUNDLE_ID"],
+    ["Expo Go as the app", { ...apple, APPLE_BUNDLE_ID: "host.exp.Exponent" }, "APPLE_BUNDLE_ID"],
+    ["Apple without its team", { ...apple, APPLE_TEAM_ID: "" }, "APPLE_TEAM_ID"],
+    ["Apple with a broken key", { ...apple, APPLE_PRIVATE_KEY: "nonsense" }, "APPLE_PRIVATE_KEY"],
+    ["Apple with a short encryption key", { ...apple, APPLE_TOKEN_ENCRYPTION_KEY: "c2hvcnQ=" }, "APPLE_TOKEN_ENCRYPTION_KEY"],
+  ])("refuses %s", (_name, settings, key) => {
+    expect(refusedFor(settings)).toEqual([key]);
+  });
+
+  it("accept Expo Go in the local world only", () => {
+    const expoGo = { APPLE_SIGN_IN_PLATFORMS: "ios", APPLE_ACCEPT_EXPO_GO: "true" };
+    expect(refusedFor(expoGo)).toBeUndefined();
+    expect(refusedFor({ ...expoGo, ...real, NODE_ENV: "production" })).toEqual(["APPLE_ACCEPT_EXPO_GO"]);
+    const remote = "postgresql://u:p@aws-1-eu-west-1.pooler.supabase.com:6543/postgres";
+    expect(refusedFor({ ...expoGo, DATABASE_URL: remote })).toEqual(["APPLE_ACCEPT_EXPO_GO"]);
   });
 });
 

@@ -38,19 +38,22 @@ export async function findSessionState(userId: string, sessionId: string) {
 
 /**
  * Store the new password, clear any required change, and sign out every session of the account
- * except `keepSessionId`, all in one transaction.
+ * except `keepSessionId`, all in one transaction. Null, and nothing changes, if the password is no
+ * longer the one that was checked: whoever changed or removed it must not be overruled.
  */
 export function replacePasswordAndRevokeOtherSessions(input: {
   userId: string;
+  currentPasswordHash: string;
   passwordHash: string;
   keepSessionId: string;
-}): Promise<User> {
+}): Promise<User | null> {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
-    const user = await tx.user.update({
-      where: { id: input.userId, deletedAt: null },
+    const { count } = await tx.user.updateMany({
+      where: { id: input.userId, deletedAt: null, passwordHash: input.currentPasswordHash },
       data: { passwordHash: input.passwordHash, mustChangePassword: false },
     });
+    if (count !== 1) return null;
     await tx.refreshSession.updateMany({
       where: {
         userId: input.userId,
@@ -59,7 +62,7 @@ export function replacePasswordAndRevokeOtherSessions(input: {
       },
       data: { revokedAt: now, lastUsedAt: now },
     });
-    return user;
+    return tx.user.findUniqueOrThrow({ where: { id: input.userId } });
   });
 }
 
@@ -117,13 +120,37 @@ export function createUserWithRefreshSession(input: {
   });
 }
 
-export function createRefreshSession(input: {
+interface NewRefreshSession {
   jti: string;
   userId: string;
   surface: ClientSurface;
   expiresAt: Date;
-}) {
-  return prisma.refreshSession.create({ data: input });
+}
+
+export async function createRefreshSession(
+  session: NewRefreshSession,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.refreshSession.create({ data: session });
+}
+
+/**
+ * A session for someone who gave this password. False if the account no longer has it: checking takes
+ * long enough for the address to be taken over meanwhile, which ends the sessions there are.
+ */
+export function createRefreshSessionWithPassword(
+  session: NewRefreshSession,
+  passwordHash: string,
+): Promise<boolean> {
+  return prisma.$transaction(async (tx) => {
+    const accounts = await tx.$queryRaw<unknown[]>`
+      SELECT 1 FROM "users"
+      WHERE "id" = ${session.userId} AND "passwordHash" = ${passwordHash} FOR SHARE
+    `;
+    if (accounts.length === 0) return false;
+    await createRefreshSession(session, tx);
+    return true;
+  });
 }
 
 /** The session behind a refresh token, if it is still usable. */
@@ -143,6 +170,8 @@ export function rotateRefreshSession(input: {
 }): Promise<boolean> {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
+    // First the account, as when its address is taken over: that waits for the new session and ends it.
+    await tx.$queryRaw`SELECT 1 FROM "users" WHERE "id" = ${input.userId} FOR KEY SHARE`;
     const consumed = await tx.refreshSession.updateMany({
       where: {
         jti: input.currentJti,

@@ -4,6 +4,7 @@ import { logLifecycleTransition } from "../../../lib/observability";
 import { withTransaction } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as authService from "../../auth/auth.service";
+import * as externalSignInService from "../../auth/external-sign-in/external-sign-in.service";
 import * as bookingsService from "../../bookings/bookings.service";
 import * as matchesService from "../../matches/matches.service";
 import * as matchmakingService from "../../matchmaking/matchmaking.service";
@@ -17,8 +18,8 @@ export async function deleteOwnAccount(
   { password, newCaptains }: DeleteAccountDto,
   now: Date = new Date(),
 ): Promise<void> {
-  await authService.assertCurrentPassword(userId, password);
-  await deleteAccount(userId, newCaptains, now);
+  const passwordHash = await authService.assertCurrentPassword(userId, password);
+  await deleteAccount(userId, passwordHash, newCaptains, now);
 }
 
 export interface PlayerDeletionPlan {
@@ -91,12 +92,17 @@ export async function deletePlayer(plan: PlayerDeletionPlan, now: Date = new Dat
  */
 async function deleteAccount(
   userId: string,
+  passwordHash: string,
   newCaptains: DeleteAccountDto["newCaptains"],
   now: Date,
 ): Promise<void> {
   await withTransaction(async (tx) => {
     const account = await repo.lockAccount(userId, tx);
     if (!account || account.deletedAt) throw new HttpError(401, "User no longer exists");
+    // Taken over since the password was checked (ADR 0009): the account is someone else's now.
+    if (account.passwordHash !== passwordHash) {
+      throw new HttpError(409, "Your password changed meanwhile. Try again.");
+    }
 
     const { captains, emptyTeamIds } = await teamsService.leaveAllTeams(userId, newCaptains, tx);
 
@@ -116,6 +122,7 @@ async function deleteAccount(
     await matchesService.eraseMatchTraces(userId, now, tx);
     await notificationsService.deleteNotificationsOf(userId, tx);
     await deleteIdempotentResults(userId, tx);
+    await externalSignInService.disconnectAll(userId, now, tx);
     await authService.endAllSessions(userId, tx);
     await repo.eraseAccount(userId, now, tx);
   });

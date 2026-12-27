@@ -192,11 +192,21 @@ Format and availability are hard eligibility rules, not score padding. Each resu
 
 Sending a challenge runs the same eligibility check again on current data. Accepting one doesn't.
 
+## Signing in with Google or Apple
+
+For Players only. Each method can be off, per platform. _(spec #296, [ADR 0009](adr/0009-a-proven-address-beats-an-unverified-password.md))_
+
+- One Google or Apple account opens one FootConnect account. It's recognised by its permanent identifier, so a changed address changes nothing. An account has at most one of each.
+- The first sign-in creates a Player, with the name Google or Apple gives. When none arrives, the app asks.
+- **The address already has a password account:** its password connects the two, and both work from then on. If the Player doesn't know it and Google runs the address (Gmail or Google Workspace), they can take the address over: the password, every session and every other connected account are removed.
+- An account that has no password is never handed over: the sign-in is refused. The Player signs in the way they did before.
+- The address of a Pitch Owner or Admin is refused, and that account doesn't change.
+
 ## Deleting an account
 
 A Player deletes their own account in the app, after giving their password. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
 
-**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, notifications, and the messages and reasons they wrote. The reason in an open dispute stays until an Admin resolves it, then goes too.
+**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, connected Google and Apple accounts, notifications, and the messages and reasons they wrote. Apple is told that FootConnect is disconnected. The reason in an open dispute stays until an Admin resolves it, then goes too.
 
 **What stays:** Bookings, matches, submitted scores, results, and Elo and rating history. Past Lineups and matches show **Deleted player**. A score they submitted still counts towards Result Consensus.
 
@@ -523,6 +533,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody, and is never given to anyone else. _(spec #296)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
+- An identity token from Google or Apple signs in once. It must be made for our own app and carry a code the API issued in the last 15 minutes.
 - Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning

@@ -64,6 +64,57 @@ export const logoutSchema = z.object({
 });
 export type LogoutInput = z.infer<typeof logoutSchema>;
 
+export const mobilePlatformSchema = z.enum(["ios", "android"]);
+export type MobilePlatform = z.infer<typeof mobilePlatformSchema>;
+
+const platformSignInMethodsSchema = z.object({ google: z.boolean(), apple: z.boolean() });
+
+/** Whether the Player app can offer Google and Apple on each platform. A password always works. */
+export const signInMethodsResponseSchema = z.object({
+  ios: platformSignInMethodsSchema,
+  android: platformSignInMethodsSchema,
+});
+export type SignInMethodsResponse = z.infer<typeof signInMethodsResponseSchema>;
+
+/** The app passes the nonce to Google or Apple, which puts it in the identity token. It signs in once. */
+export const signInNonceResponseSchema = z.object({
+  nonce: z.string(),
+  expiresAt: z.string(),
+});
+export type SignInNonceResponse = z.infer<typeof signInNonceResponseSchema>;
+
+/**
+ * Sign in with a Google identity token. When the API refuses with DISPLAY_NAME_REQUIRED or
+ * ADDRESS_HAS_ACCOUNT, the app sends the same token again with what was missing.
+ */
+export const googleSignInSchema = z
+  .object({
+    identityToken: z.string().min(1),
+    platform: mobilePlatformSchema,
+    /** Only for a new account. Replaces the name in the token. */
+    displayName: displayNameSchema.optional(),
+    /** The password of the account that already has this address, to connect the two. */
+    password: z.string().min(1).optional(),
+    /** The Player doesn't know that password: remove it, because Google proves the address (ADR 0009). */
+    takeOverAddress: z.literal(true).optional(),
+  })
+  .strict();
+export type GoogleSignInDto = z.infer<typeof googleSignInSchema>;
+
+/** The same with Apple, which never proves an address. Apple gives the name to the app, not in the token. */
+export const appleSignInSchema = googleSignInSchema
+  .omit({ takeOverAddress: true })
+  .extend({ authorizationCode: z.string().min(1) })
+  .strict();
+export type AppleSignInDto = z.infer<typeof appleSignInSchema>;
+
+/** The `details` of an ADDRESS_HAS_ACCOUNT refusal: which ways into that account are left. */
+export const addressHasAccountDetailsSchema = z.object({
+  canUsePassword: z.boolean(),
+  canTakeOver: z.boolean(),
+});
+export type AddressHasAccountDetails = z.infer<typeof addressHasAccountDetailsSchema>;
+
 /** Public, safe-to-expose user shape (never includes passwordHash). */
 export const authUserSchema = z
   .object({

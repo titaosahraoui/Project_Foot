@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./modules/notifications/notifications.service", () => ({ processOutbox: mocks.processOutbox }));
+vi.mock("./modules/auth/external-sign-in/external-sign-in.service", () => ({ revokeDueAppleTokens: vi.fn() }));
 vi.mock("./lib/observability", () => ({ recordWorkerHeartbeat: mocks.heartbeat }));
 vi.mock("./lib/queue", () => ({ closeLifecycleQueue: mocks.closeQueue }));
 vi.mock("./lib/logger", () => ({ logger: { info: vi.fn(), warn: mocks.warn, error: mocks.error } }));
