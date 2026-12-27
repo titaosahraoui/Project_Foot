@@ -1,11 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { distanceWords, mapsUrl, radiusWords } from "./place-words";
+import { agreedAreaWords, distanceWords, mapsUrl, radiusWords } from "./place-words";
 
 describe("radiusWords", () => {
   it("writes the radius", () => {
     expect(radiusWords(15)).toBe("Within 15 km");
     expect(radiusWords(5)).toBe("Within 5 km");
     expect(radiusWords(7.5)).toBe("Within 7.5 km");
+  });
+});
+
+describe("agreedAreaWords", () => {
+  it("names the city in place of a point", () => {
+    expect(agreedAreaWords({ city: "ORAN", radiusKm: 20 })).toBe("Oran, within 20 km of the centre");
+    expect(agreedAreaWords({ radiusKm: 10 })).toBe("Within 10 km");
   });
 });
 

@@ -41,6 +41,7 @@ describe("createChallenge (unit)", () => {
     format: "FIVE_A_SIDE" as const,
     originLat: 36.7538,
     originLng: 3.0588,
+    city: null,
     radiusKm: 10,
     eloTolerance: 150,
     message: null,
@@ -61,6 +62,7 @@ describe("createChallenge (unit)", () => {
     format: "FIVE_A_SIDE" as const,
     originLat: 36.755,
     originLng: 3.06,
+    city: null,
     radiusKm: 10,
     eloTolerance: 150,
     message: null,
@@ -76,6 +78,7 @@ describe("createChallenge (unit)", () => {
     id: challengerTeamId,
     name: "Challenger FC",
     logoUrl: null,
+    city: "ALGIERS",
     status: "ACTIVE",
     members: [{ userId: actorId, teamRole: "CAPTAIN" as const }],
   };
@@ -84,6 +87,7 @@ describe("createChallenge (unit)", () => {
     id: opponentTeamId,
     name: "Opponent FC",
     logoUrl: null,
+    city: "ALGIERS",
     status: "ACTIVE",
     members: [{ userId: "other-captain", teamRole: "CAPTAIN" as const }],
   };

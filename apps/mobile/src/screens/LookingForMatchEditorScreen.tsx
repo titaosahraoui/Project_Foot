@@ -5,6 +5,8 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   AVAILABILITY_MAX_ELO_TOLERANCE,
   AVAILABILITY_MESSAGE_MAX_LENGTH,
+  CITIES,
+  type City,
   type MatchFormat,
   type TeamAvailability,
 } from "@footconnect/shared";
@@ -22,7 +24,9 @@ import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import {
   checkWindow,
   dayChoices,
+  searchStartWords,
   timeChoices,
+  windowCities,
   windowDefaults,
   type Choice,
   type WindowValues,
@@ -30,6 +34,7 @@ import {
 import { queryKeys } from "../lib/query-keys";
 import { strengthRangeLabel } from "../lib/strength-words";
 import { teamsCaptainedBy } from "../lib/team-summary";
+import { useOpenCities } from "../lib/use-open-cities";
 import { cn } from "../lib/utils";
 import type { SharedPagesParamList } from "../navigation";
 
@@ -37,11 +42,9 @@ type Props = NativeStackScreenProps<SharedPagesParamList, "LookingForMatchEditor
 
 const FORMATS: MatchFormat[] = ["FIVE_A_SIDE", "SEVEN_A_SIDE", "ELEVEN_A_SIDE"];
 const DURATIONS = [60, 90, 120, 180, 240];
-const RADII = [5, 10, 15, 25, 50];
+const RADII = [5, 10, 15, 20, 25, 50];
 // Up to the widest range the API accepts: a strong Team needs it to find anyone.
 const STRENGTH_RANGES = [50, 100, 150, 200, 300, AVAILABILITY_MAX_ELO_TOLERANCE];
-// The Team's position, else the Player's, else central Algiers.
-const ALGIERS_CENTRE = { lat: 36.7538, lng: 3.0588 };
 
 const formatChoices: Choice[] = FORMATS.map((f) => ({ value: f, label: FORMAT_LABEL[f] }));
 // Minutes alone, so five choices fit one row at 390 pt; the field says the unit.
@@ -54,14 +57,16 @@ function withValue(choices: Choice[], value: string, label = value): Choice[] {
   return choices.some((c) => c.value === value) ? choices : [{ value, label }, ...choices];
 }
 
-function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now: Date): WindowValues {
+/** Until the Captain chooses, the city is the Team's and the radius the city's own. */
+type FormValues = Omit<WindowValues, "city" | "radiusKm"> & Partial<Pick<WindowValues, "city" | "radiusKm">>;
+
+function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now: Date): FormValues {
   if (!existing) {
     return {
       teamId,
       format: "FIVE_A_SIDE",
       ...windowDefaults(now),
       durationMinutes: 90,
-      radiusKm: 10,
       eloTolerance: 150,
       message: "",
     };
@@ -73,6 +78,7 @@ function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now:
     day: start.dateStr,
     time: start.timeStr,
     durationMinutes: Math.round((Date.parse(existing.endAt) - Date.parse(existing.startAt)) / 60_000),
+    city: existing.city,
     radiusKm: existing.radiusKm,
     eloTolerance: existing.eloTolerance,
     message: existing.message ?? "",
@@ -81,7 +87,7 @@ function valuesFrom(existing: TeamAvailability | undefined, teamId: string, now:
 
 /**
  * New window, and Edit window when given one to edit: When (Team, day, time, duration), the
- * match (Format, radius, Strength range) and the message, each group on a raised panel, then the
+ * match (Format, city, radius, Strength range) and the message, each group on a raised panel, then the
  * screen's one lime button.
  */
 export function LookingForMatchEditorScreen({ route, navigation }: Props) {
@@ -93,8 +99,9 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
 
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
   const captainTeams = teamsCaptainedBy(teamsQuery.data ?? [], user?.id);
+  const openCities = useOpenCities(true);
 
-  const [values, setValues] = React.useState<WindowValues>(() =>
+  const [values, setValues] = React.useState<FormValues>(() =>
     valuesFrom(existing, route.params?.teamId ?? "", now),
   );
   const [attempted, setAttempted] = React.useState(false);
@@ -107,21 +114,21 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   // The Team defaults to the first one the viewer captains, once the Teams load.
   const teamId = values.teamId || captainTeams[0]?.id || "";
   const team = captainTeams.find((t) => t.id === teamId);
-  const origin =
-    team?.lat != null && team?.lng != null
-      ? { lat: team.lat, lng: team.lng }
-      : user?.lat != null && user?.lng != null
-        ? { lat: user.lat, lng: user.lng }
-        : ALGIERS_CENTRE;
+  const cities = windowCities({
+    teamCity: team?.city,
+    playerCities: user?.cities,
+    openCities: openCities.data?.openCities,
+  });
+  const city = values.city ?? cities[0]!;
 
-  const current = { ...values, teamId };
+  const current: WindowValues = { ...values, teamId, city, radiusKm: values.radiusKm ?? CITIES[city].startingRadiusKm };
   const check =
-    editId && existing ? checkWindow(current, { origin, now: new Date() }, existing) : checkWindow(current, { origin, now: new Date() });
+    editId && existing ? checkWindow(current, { now: new Date() }, existing) : checkWindow(current, { now: new Date() });
   const problems = attempted && !check.ok ? check.problems : [];
 
   const save = useMutation({
     mutationFn: async () => {
-      const ctx = { origin, now: new Date() };
+      const ctx = { now: new Date() };
       if (editId && existing) {
         const edit = checkWindow(current, ctx, existing);
         if (!edit.ok) throw new Error(edit.problems[0]?.message);
@@ -149,6 +156,13 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
 
   const set = <K extends keyof WindowValues>(key: K, value: WindowValues[K]) =>
     setValues((v) => ({ ...v, [key]: value }));
+  // Another city starts again from its own radius, and another Team from its own city.
+  const chooseCity = (next: City) => {
+    if (next !== city) setValues((v) => ({ ...v, city: next, radiusKm: undefined }));
+  };
+  const chooseTeam = (id: string) => {
+    if (id !== teamId) setValues((v) => ({ ...v, teamId: id, city: undefined, radiusKm: undefined }));
+  };
 
   const submit = () => {
     if (save.isPending) return;
@@ -165,7 +179,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
     save.mutate();
   };
 
-  if (teamsQuery.isPending) return <ScreenState state="loading" />;
+  if (teamsQuery.isPending || openCities.isPending) return <ScreenState state="loading" />;
   if (teamsQuery.isError) return <ScreenState state="error" onRetry={() => void teamsQuery.refetch()} />;
   if (captainTeams.length === 0) {
     return (
@@ -178,7 +192,15 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
   const days = withValue(dayChoices(now), values.day);
   const times = withValue(timeChoices(), values.time);
   const durations = withValue(durationChoices, String(values.durationMinutes));
-  const radii = withValue(radiusChoices, String(values.radiusKm), `${values.radiusKm} km`);
+  const cityChoices = withValue(
+    cities.map((c) => ({ value: c, label: CITIES[c].name })),
+    city,
+    CITIES[city].name,
+  );
+  const savedLocation = user && user.lat !== null && user.lng !== null ? { lat: user.lat, lng: user.lng } : null;
+  // An edit that keeps the city keeps where the search starts, which only the API knows.
+  const cityWords = existing && existing.city === city ? undefined : searchStartWords(city, savedLocation);
+  const radii = withValue(radiusChoices, String(current.radiusKm), `${current.radiusKm} km`);
   const strengths = withValue(strengthChoices, String(values.eloTolerance), strengthRangeLabel(values.eloTolerance));
   const timeError = problemFor(problems, "time");
   const messageError = problemFor(problems, "message");
@@ -197,7 +219,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
                 label="Team"
                 choices={captainTeams.map((t) => ({ value: t.id, label: t.name }))}
                 value={teamId}
-                onChange={(id) => set("teamId", id)}
+                onChange={chooseTeam}
               />
             </FormField>
           ) : null}
@@ -246,12 +268,26 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
               onChange={(f) => set("format", f as MatchFormat)}
             />
           </FormField>
-          <FormField label="Radius" nativeID="window-radius" error={problemFor(problems, "radiusKm")}>
+          <FormField label="City" nativeID="window-city" description={cityWords}>
+            <ChoiceToggle
+              nativeID="window-city"
+              label="City"
+              choices={cityChoices}
+              value={city}
+              onChange={(c) => chooseCity(c as City)}
+            />
+          </FormField>
+          <FormField
+            label="Radius"
+            nativeID="window-radius"
+            description="How far an opponent can be. You can book a Pitch anywhere in the city."
+            error={problemFor(problems, "radiusKm")}
+          >
             <ChoiceSelect
               nativeID="window-radius"
               label="Radius"
               choices={radii}
-              value={String(values.radiusKm)}
+              value={String(current.radiusKm)}
               onChange={(km) => set("radiusKm", Number(km))}
             />
           </FormField>

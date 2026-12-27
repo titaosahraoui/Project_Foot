@@ -652,9 +652,8 @@ describe("GET /api/v1/matchmaking/availability/:id/recommendations", { timeout: 
     expect(typeof rec.overlappingWindow.startAt).toBe("string");
     expect(typeof rec.overlappingWindow.endAt).toBe("string");
 
-    // Distance rounded
-    expect(rec.distanceKm).toBeGreaterThan(1.7);
-    expect(rec.distanceKm).toBeLessThan(2.0);
+    // Whole kilometres: 1.8 km apart
+    expect(rec.distanceKm).toBe(2);
 
     // Score 0-100 integer
     expect(rec.score).toBeGreaterThanOrEqual(0);

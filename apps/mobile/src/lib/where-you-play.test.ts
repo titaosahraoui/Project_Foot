@@ -3,6 +3,7 @@ import {
   checkWhereYouPlay,
   citiesChange,
   cityTiles,
+  defaultHomeCity,
   describeWhereYouPlay,
   isAwayFromCities,
   mayAskWhereYouPlay,
@@ -62,6 +63,23 @@ describe("cityTiles", () => {
       comingSoon: true,
       disabled: false,
     });
+  });
+});
+
+describe("defaultHomeCity", () => {
+  it("is the Captain's first city that is open", () => {
+    expect(defaultHomeCity(["ORAN", "ALGIERS"], ["ALGIERS", "BLIDA", "ORAN"])).toBe("ORAN");
+    expect(defaultHomeCity(["ORAN", "BLIDA"], ["ALGIERS", "BLIDA"])).toBe("BLIDA");
+  });
+
+  it("is the first open city for a Captain with none that is open", () => {
+    expect(defaultHomeCity(["ORAN"], ["ALGIERS"])).toBe("ALGIERS");
+    expect(defaultHomeCity([], ["ALGIERS"])).toBe("ALGIERS");
+  });
+
+  it("is still the Captain's first city when the open ones couldn't load", () => {
+    expect(defaultHomeCity(["ORAN"], undefined)).toBe("ORAN");
+    expect(defaultHomeCity(undefined, undefined)).toBeUndefined();
   });
 });
 

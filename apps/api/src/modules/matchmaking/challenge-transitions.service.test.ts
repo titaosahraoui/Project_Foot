@@ -49,6 +49,7 @@ describe("Challenge Transitions (table-driven transition tests)", () => {
       format: "FIVE_A_SIDE" as const,
       startAt: matchStart,
       endAt: matchEnd,
+      city: "ALGIERS" as const,
       originLat: 36.7538,
       originLng: 3.0588,
       radiusKm: 10,

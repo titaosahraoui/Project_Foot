@@ -8,7 +8,12 @@ import {
   AVAILABILITY_MIN_LEAD_TIME_HOURS,
   AVAILABILITY_MIN_RADIUS_KM,
   buildCreateTeamAvailabilitySchema,
+  CITIES,
+  DEFAULT_CITY,
+  isInCity,
   updateTeamAvailabilitySchema,
+  type City,
+  type Coordinates,
   type CreateTeamAvailabilityInput,
   type MatchFormat,
   type TeamAvailability,
@@ -27,6 +32,7 @@ export interface WindowValues {
   /** HH:mm in Algiers */
   time: string;
   durationMinutes: number;
+  city: City;
   radiusKm: number;
   eloTolerance: number;
   message: string;
@@ -44,22 +50,47 @@ function algiersStartMs(day: string, time: string): number {
   }
 }
 
-type Ctx = { origin: { lat: number; lng: number }; now: Date };
+type Ctx = { now: Date };
+
+/**
+ * The cities a window can search in: its Team's, then the Captain's own, those that are open. An API
+ * from before cities sends none. A Team whose city closed still has it, so the API can say why not.
+ */
+export function windowCities({
+  teamCity = DEFAULT_CITY,
+  playerCities = [],
+  openCities,
+}: {
+  teamCity: City | undefined;
+  playerCities: readonly City[] | undefined;
+  openCities: readonly City[] | undefined;
+}): City[] {
+  const open = [...new Set([teamCity, ...playerCities])].filter((city) => openCities?.includes(city) ?? true);
+  return open.length > 0 ? open : [teamCity];
+}
+
+/** Where the API starts a search in a city, in words: the Captain's location only when they're in it. */
+export function searchStartWords(city: City, saved: Coordinates | null): string {
+  return saved && isInCity(saved, city)
+    ? "The search starts from your location."
+    : `The search starts from the centre of ${CITIES[city].name}.`;
+}
 
 /**
  * Checks a window before it's published or saved. A new window starts at least 6 h from now.
  * An edited window may keep its start as long as it hasn't passed; a changed start needs the 6 h.
+ * An edit sends the city only when it changed: it moves where the search starts.
  */
 export function checkWindow(v: WindowValues, ctx: Ctx): FormCheck<CreateTeamAvailabilityInput>;
 export function checkWindow(
   v: WindowValues,
   ctx: Ctx,
-  existing: Pick<TeamAvailability, "startAt">,
+  existing: Pick<TeamAvailability, "startAt" | "city">,
 ): FormCheck<UpdateTeamAvailabilityInput>;
 export function checkWindow(
   v: WindowValues,
   ctx: Ctx,
-  existing?: Pick<TeamAvailability, "startAt">,
+  existing?: Pick<TeamAvailability, "startAt" | "city">,
 ): FormCheck<CreateTeamAvailabilityInput | UpdateTeamAvailabilityInput> {
   const problems: FieldProblem[] = [];
   const startMs = algiersStartMs(v.day, v.time);
@@ -94,14 +125,18 @@ export function checkWindow(
 
   const shared = { startAt, endAt, format: v.format, radiusKm: v.radiusKm, eloTolerance: v.eloTolerance };
   if (existing) {
-    const input: UpdateTeamAvailabilityInput = { ...shared, message: message || null };
+    const input: UpdateTeamAvailabilityInput = {
+      ...shared,
+      ...(v.city !== existing.city ? { city: v.city } : {}),
+      message: message || null,
+    };
     const parsed = updateTeamAvailabilitySchema.safeParse(input);
     return parsed.success ? { ok: true, input } : { ok: false, problems: [{ field: "time", message: "Check the window's time." }] };
   }
   const input: CreateTeamAvailabilityInput = {
     ...shared,
     teamId: v.teamId,
-    origin: ctx.origin,
+    city: v.city,
     ...(message ? { message } : {}),
   };
   const parsed = buildCreateTeamAvailabilitySchema(() => ctx.now).safeParse(input);

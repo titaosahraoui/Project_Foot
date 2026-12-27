@@ -9,7 +9,7 @@ import { MatchStrip, PitchCard, StepMeter, useBookingChallenge } from "../compon
 import { ScreenState } from "../components/screen";
 import { api } from "../lib/api";
 import { FORMAT_LABEL, orderPitches, pitchDistance, stepAfterPitch } from "../lib/booking-flow";
-import { radiusWords } from "../lib/place-words";
+import { agreedAreaWords } from "../lib/place-words";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
 import type { SharedPagesParamList } from "../navigation";
@@ -84,7 +84,7 @@ export function ChoosePitchScreen({ route, navigation }: Props) {
       <ScreenState
         state="empty"
         title="No Pitch in the agreed area"
-        message={`No Pitch takes ${FORMAT_LABEL[challenge.format]} ${radiusWords(challenge.radiusKm).toLowerCase()} of the agreed area. Pull down to check again later.`}
+        message={`No Pitch takes ${FORMAT_LABEL[challenge.format]} in the agreed area: ${agreedAreaWords(challenge)}. Pull down to check again later.`}
       />
     );
   } else {

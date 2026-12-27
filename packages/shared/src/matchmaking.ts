@@ -5,6 +5,7 @@ import {
   type Coordinates,
   type PaginationQuery,
 } from "./common";
+import { CITIES, citySchema, type City } from "./city";
 import { matchFormatSchema, utcDateTimeSchema } from "./domain";
 import {
   teamReliabilitySummarySchema,
@@ -75,6 +76,14 @@ export function toApproximateArea(origin: Coordinates): ApproximateArea {
   return { lat: roundToArea(origin.lat), lng: roundToArea(origin.lng) };
 }
 
+/**
+ * The centre published for a city, and the exact point a challenge agreed in it finds and checks
+ * Pitches from, so an app that searches from what it was sent sees what the Booking check accepts.
+ */
+export function cityArea(city: City): ApproximateArea {
+  return toApproximateArea(CITIES[city].centre);
+}
+
 // ---------------------------------------------------------------------------
 // Create command
 // ---------------------------------------------------------------------------
@@ -92,13 +101,17 @@ export function buildCreateTeamAvailabilitySchema(
       startAt: utcDateTimeSchema,
       endAt: utcDateTimeSchema,
       format: matchFormatSchema,
-      origin: coordinatesSchema,
+      /** Where to search. The API works out the centre. */
+      city: citySchema.optional(),
+      /** Only from apps that don't send a city. */
+      origin: coordinatesSchema.optional(),
+      /** Left out, it is the city's starting radius. */
       radiusKm: z
         .number()
         .int()
         .min(AVAILABILITY_MIN_RADIUS_KM)
         .max(AVAILABILITY_MAX_RADIUS_KM)
-        .default(AVAILABILITY_DEFAULT_RADIUS_KM),
+        .optional(),
       eloTolerance: z
         .number()
         .int()
@@ -108,6 +121,10 @@ export function buildCreateTeamAvailabilitySchema(
       message: z.string().trim().max(AVAILABILITY_MESSAGE_MAX_LENGTH).optional(),
     })
     .superRefine((data, ctx) => {
+      if (!data.city && !data.origin) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["city"], message: "Choose a city" });
+      }
+
       const start = Date.parse(data.startAt);
       const end = Date.parse(data.endAt);
       const durationMinutes = (end - start) / MINUTE_MS;
@@ -132,7 +149,13 @@ export function buildCreateTeamAvailabilitySchema(
           message: `Availability must start at least ${AVAILABILITY_MIN_LEAD_TIME_HOURS} hours from now`,
         });
       }
-    });
+    })
+    .transform((data) => ({
+      ...data,
+      radiusKm:
+        data.radiusKm ??
+        (data.city ? CITIES[data.city].startingRadiusKm : AVAILABILITY_DEFAULT_RADIUS_KM),
+    }));
 }
 
 export const createTeamAvailabilitySchema = buildCreateTeamAvailabilitySchema();
@@ -159,6 +182,9 @@ export function buildUpdateTeamAvailabilitySchema(
       startAt: utcDateTimeSchema.optional(),
       endAt: utcDateTimeSchema.optional(),
       format: matchFormatSchema.optional(),
+      /** Another city moves the centre, and the radius too unless one is sent. */
+      city: citySchema.optional(),
+      /** Only from older apps, and only for a window without a city. */
       origin: coordinatesSchema.optional(),
       radiusKm: z
         .number()
@@ -215,6 +241,9 @@ export const teamAvailabilitySchema = z
     startAt: z.string(),
     endAt: z.string(),
     format: matchFormatSchema,
+    /** Its own, or its Team's home city when it was published without one. */
+    city: citySchema.optional(),
+    /** The city's centre. */
     approximateArea: approximateAreaSchema,
     radiusKm: z.number().int(),
     eloTolerance: z.number().int(),
@@ -237,6 +266,8 @@ export const publicTeamAvailabilitySchema = z
     startAt: z.string(),
     endAt: z.string(),
     format: matchFormatSchema,
+    city: citySchema.optional(),
+    /** The city's centre. */
     approximateArea: approximateAreaSchema,
     message: z.string().nullable(),
   })
@@ -299,6 +330,7 @@ export const opponentRecommendationSchema = z
     teamSummary: recommendedTeamSummarySchema,
     overlappingWindow: overlappingWindowSchema,
     format: matchFormatSchema,
+    /** Whole kilometres: a more exact one would help to find a Captain's saved location. */
     distanceKm: z.number(),
     eloDifference: z.number(),
     score: z.number().int().min(0).max(100),
@@ -383,6 +415,7 @@ export const matchChallengeConditionsSchema = z
     format: matchFormatSchema,
     startAt: utcDateTimeSchema,
     endAt: utcDateTimeSchema,
+    city: citySchema.optional(),
     approximateArea: approximateAreaSchema,
     radiusKm: z
       .number()
@@ -438,6 +471,9 @@ export const matchChallengeResponseSchema = z
     format: matchFormatSchema,
     startAt: utcDateTimeSchema,
     endAt: utcDateTimeSchema,
+    /** Where to find a Pitch. Always sent; optional for apps that meet an older API. */
+    city: citySchema.optional(),
+    /** The city's centre. */
     approximateArea: approximateAreaSchema,
     radiusKm: z.number().int(),
     responseDeadline: utcDateTimeSchema,
@@ -471,6 +507,9 @@ export const matchChallengeSummarySchema = z
     format: matchFormatSchema,
     startAt: utcDateTimeSchema,
     endAt: utcDateTimeSchema,
+    /** Where to find a Pitch. Always sent; optional for apps that meet an older API. */
+    city: citySchema.optional(),
+    /** The city's centre. */
     approximateArea: approximateAreaSchema,
     radiusKm: z.number().int(),
     responseDeadline: utcDateTimeSchema,

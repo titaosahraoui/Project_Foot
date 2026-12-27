@@ -297,11 +297,11 @@ describe("bookingDock", () => {
 
 describe("pitchDistance", () => {
   const centre = { lat: 36.75, lng: 3.05 };
-  it("measures from the challenge's area centre, one decimal under 10 km", () => {
+  it("measures from the city centre, one decimal under 10 km", () => {
     expect(pitchDistance(centre, { lat: 36.76, lng: 3.05 })).toEqual({
       value: "1.1",
       unit: "km",
-      words: "1.1 km from the agreed area",
+      words: "1.1 km from the city centre",
     });
   });
   it("rounds to whole kilometres from 10 km", () => {

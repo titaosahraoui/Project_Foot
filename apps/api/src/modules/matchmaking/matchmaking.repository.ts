@@ -1,6 +1,7 @@
 import type {
   AvailabilityStatus,
   ChallengeStatus,
+  City,
   MatchChallenge,
   MatchFormat,
   Prisma,
@@ -18,6 +19,8 @@ export interface CreateAvailabilityRecord {
   startAt: Date;
   endAt: Date;
   format: MatchFormat;
+  /** Left out when only an origin was sent. */
+  city?: City;
   originLat: number;
   originLng: number;
   /** Omit to use the database default of 10 km. */
@@ -32,6 +35,7 @@ export interface UpdateAvailabilityRecord {
   format?: MatchFormat;
   startAt?: Date;
   endAt?: Date;
+  city?: City;
   originLat?: number;
   originLng?: number;
   radiusKm?: number;
@@ -65,6 +69,7 @@ export function createAvailability(
       startAt: data.startAt,
       endAt: data.endAt,
       format: data.format,
+      city: data.city,
       originLat: data.originLat,
       originLng: data.originLng,
       radiusKm: data.radiusKm,
@@ -113,6 +118,7 @@ export function updateAvailability(
       ...(data.format !== undefined && { format: data.format }),
       ...(data.startAt !== undefined && { startAt: data.startAt }),
       ...(data.endAt !== undefined && { endAt: data.endAt }),
+      ...(data.city !== undefined && { city: data.city }),
       ...(data.originLat !== undefined && { originLat: data.originLat }),
       ...(data.originLng !== undefined && { originLng: data.originLng }),
       ...(data.radiusKm !== undefined && { radiusKm: data.radiusKm }),
@@ -180,6 +186,7 @@ export interface CreateChallengeRecord {
   format: MatchFormat;
   startAt: Date;
   endAt: Date;
+  city: City;
   originLat: number;
   originLng: number;
   radiusKm: number;
@@ -203,6 +210,7 @@ export function createChallenge(
       format: data.format,
       startAt: data.startAt,
       endAt: data.endAt,
+      city: data.city,
       originLat: data.originLat,
       originLng: data.originLng,
       radiusKm: data.radiusKm,
