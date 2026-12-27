@@ -376,7 +376,7 @@ describe("the notifications", () => {
 
     expect(await received([player])).toEqual([]);
     const keys = matchIds.map((id) => `player:promoted:${id}`);
-    expect(await prisma.notificationOutbox.count({ where: { eventKey: keys[0] } })).toBe(0);
+    expect(await prisma.notificationOutbox.count({ where: { eventKey: { in: keys } } })).toBe(0);
   });
 
   it("sends no second one on a retry, before or after delivery", async () => {
@@ -445,6 +445,16 @@ describe("a Player who left the Team", () => {
     expect((await post(`/matches/${rated}/results/dispute`, { reason: "The score is wrong" })).status).toBe(403);
     // A match of the same Team that didn't rate them stays closed.
     expect((await get(`/matches/${unrated}`)).status).toBe(403);
+  });
+
+  it("still sees the match from the Team it rated them for, after joining the opponent", async () => {
+    await startIn(SILVER, 950);
+    const matchId = await playAt(990, WIN);
+    await prisma.teamMembership.deleteMany({ where: { teamId: home.id, userId: player } });
+    await prisma.teamMembership.create({ data: { teamId: away.id, userId: player } });
+
+    const detail = await get(`/matches/${matchId}`);
+    expect(detail.body.viewerActions).toMatchObject({ role: "HOME_PLAYER", allowedActions: [] });
   });
 
   it("is let in by the rating alone: someone never rated still gets a 403", async () => {

@@ -147,6 +147,16 @@ describe("automatic Promotion playback", () => {
     expect(mark).not.toHaveBeenCalled();
   });
 
+  it("asks again on the next page when the app couldn't find out", async () => {
+    get.mockRejectedValue(new TypeError("Network request failed"));
+    const app = open("back-online");
+    await vi.advanceTimersByTimeAsync(10_000);
+    get.mockResolvedValue(waiting);
+    app.go("PlayHome");
+    await settle();
+    expect(app.show).toHaveBeenCalledTimes(1);
+  });
+
   it("suppresses a visible finish for this Player even if marking fails", async () => {
     const app = open("seen");
     await settle();
