@@ -117,8 +117,9 @@ export function watchPromotions(
       })
       .catch((error: unknown) => (isGone(error) ? "none" : null));
     if (!mounted || thisAsk !== lastAsk || isPlaying) return;
-    waiting = null;
     answered = answer !== null;
+    // Offline, or the API is still waking up: the next page asks again.
+    waiting = answer ? null : "recheck";
     if (!answer) return;
     if (answer === "none") {
       playIfQuiet();

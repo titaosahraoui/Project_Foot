@@ -430,25 +430,20 @@ export async function getMatchDetail(
   } else if (match.awayCaptainId === actorId) {
     userRoleInMatch = "AWAY_CAPTAIN";
   } else {
-    // Check if player has ACTIVE membership in home or away team
-    const activeMembership = await prisma.teamMembership.findFirst({
-      where: {
-        userId: actorId,
-        teamId: { in: [match.homeTeamId, match.awayTeamId] },
-        status: "ACTIVE",
-      },
-    });
-
-    if (activeMembership) {
-      userRoleInMatch =
-        activeMembership.teamId === match.homeTeamId
-          ? "HOME_PLAYER"
-          : "AWAY_PLAYER";
-    } else {
-      const ratedTeamId = await ratingsService.getRatedTeamId(matchId, actorId);
-      if (ratedTeamId) {
-        userRoleInMatch = ratedTeamId === match.homeTeamId ? "HOME_PLAYER" : "AWAY_PLAYER";
-      }
+    // The Team they were rated for comes first: they may have joined the opponent since.
+    let teamId = await ratingsService.getRatedTeamId(matchId, actorId);
+    if (!teamId) {
+      const activeMembership = await prisma.teamMembership.findFirst({
+        where: {
+          userId: actorId,
+          teamId: { in: [match.homeTeamId, match.awayTeamId] },
+          status: "ACTIVE",
+        },
+      });
+      teamId = activeMembership?.teamId ?? null;
+    }
+    if (teamId) {
+      userRoleInMatch = teamId === match.homeTeamId ? "HOME_PLAYER" : "AWAY_PLAYER";
     }
   }
 
