@@ -39,8 +39,8 @@ export function CreateTeamScreen({ navigation }: Props) {
   const [name, setName] = React.useState("");
   const [chosenCity, setChosenCity] = React.useState<City>();
   const homeCity = chosenCity ?? defaultHomeCity(user?.cities, openCities.data?.openCities);
-  // The city can't be changed later, so never let the API pick one the Captain hasn't seen.
-  const cityUnknown = !homeCity && !isGone(openCities.error);
+  // The city can't be changed later, so never send or default to one the Captain hasn't seen.
+  const citiesUnseen = !openCities.data && !isGone(openCities.error);
   const [attempted, setAttempted] = React.useState(false);
   const nameRef = React.useRef<InputRef>(null);
 
@@ -72,7 +72,7 @@ export function CreateTeamScreen({ navigation }: Props) {
       }
       return;
     }
-    if (cityUnknown) return;
+    if (citiesUnseen) return;
     create.mutate({ ...checked.input, ...(homeCity ? { city: homeCity } : {}) });
   };
   const nameError = problemFor(problems, "name");
@@ -126,7 +126,7 @@ export function CreateTeamScreen({ navigation }: Props) {
             )}
           </FormField>
         )}
-        <Button variant="lime" label="Create Team" busy={create.isPending} disabled={cityUnknown} onPress={submit} />
+        <Button variant="lime" label="Create Team" busy={create.isPending} disabled={citiesUnseen} onPress={submit} />
       </Panel>
     </ScrollView>
   );
