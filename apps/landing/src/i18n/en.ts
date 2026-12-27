@@ -296,7 +296,7 @@ export const en = {
           "Players signed in to the app can see your name, picture, position, Teams, Elo and the Lineups you played in.",
           "Other Teams see your Team's city and a distance rounded up to a whole kilometre, never your location.",
           "When you request a Booking as Captain, the Pitch Owner and the Players of both Teams can see your name and email.",
-        "Your Team can read the message on its availability. Both Teams can read your challenge messages and the reasons you give, and the Pitch Owner can read the reasons about their Bookings and matches.",
+          "Your Team can read the message on its availability. Both Teams can read your challenge messages and the reasons you give, and the Pitch Owner can read the reasons about their Bookings and matches.",
           "FootConnect staff can see your data when they need to: to settle a dispute, answer you or fix a problem.",
           "Only you and FootConnect staff can see your bio, skill level, chosen cities and approximate location.",
         ],
@@ -347,10 +347,10 @@ export const en = {
         body: "Some things belong to other people too, so they stay without your name. They show Deleted player instead, and only a random number links them together.",
         points: [
           "Availability and challenges, without your messages or the area you searched from.",
-        "Bookings, matches, the Lineups you were in and the scores you submitted, because they are also the other Players' matches.",
+          "Bookings, matches, the Lineups you were in and the scores you submitted, because they are also the other Players' matches.",
           "Your Elo history, because other Players' Elo was calculated from it.",
           "Your Teams, with their name, logo and the invitations you sent for them. A Team with nobody left in it is archived, and its unanswered invitations are deleted.",
-        "An empty account record, with the dates it was created and deleted.",
+          "An empty account record, with the dates it was created and deleted.",
         ],
       },
       {

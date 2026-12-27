@@ -296,7 +296,7 @@ export const fr: Messages = {
           "Les joueurs connectés à l'application peuvent voir votre nom, votre photo, votre poste, vos équipes, votre Elo et les compositions où vous avez joué.",
           "Les autres équipes voient la ville de votre équipe et une distance arrondie au kilomètre supérieur, jamais votre position.",
           "Quand vous demandez à réserver un terrain en tant que capitaine, le propriétaire du terrain et les joueurs des deux équipes peuvent voir votre nom et votre e-mail.",
-        "Votre équipe peut lire le message de ses disponibilités. Les deux équipes peuvent lire les messages de vos défis et les motifs que vous donnez, et le propriétaire du terrain peut lire les motifs liés à ses créneaux et à ses matchs.",
+          "Votre équipe peut lire le message de ses disponibilités. Les deux équipes peuvent lire les messages de vos défis et les motifs que vous donnez, et le propriétaire du terrain peut lire les motifs liés à ses créneaux et à ses matchs.",
           "L'équipe de FootConnect peut voir vos données quand c'est nécessaire\u00a0: pour régler un litige, vous répondre ou corriger un problème.",
           "Seuls vous et l'équipe de FootConnect pouvez voir votre bio, votre niveau de jeu, les villes choisies et votre position approximative.",
         ],
@@ -347,10 +347,10 @@ export const fr: Messages = {
         body: "Certaines données appartiennent aussi à d'autres\u00a0: elles restent, sans votre nom. L'application affiche «\u00a0Deleted player\u00a0» à la place, et seul un numéro aléatoire les relie entre elles.",
         points: [
           "Les disponibilités et les défis, sans vos messages ni la zone où vous cherchiez.",
-        "Les terrains réservés, les matchs, les compositions où vous étiez et les scores que vous avez saisis, car ce sont aussi les matchs des autres joueurs.",
+          "Les terrains réservés, les matchs, les compositions où vous étiez et les scores que vous avez saisis, car ce sont aussi les matchs des autres joueurs.",
           "L'historique de votre Elo, car l'Elo d'autres joueurs a été calculé à partir de lui.",
           "Vos équipes, avec leur nom, leur logo et les invitations que vous avez envoyées pour elles. Une équipe qui n'a plus aucun joueur est archivée, et ses invitations sans réponse sont supprimées.",
-        "Une fiche de compte vide, avec ses dates de création et de suppression.",
+          "Une fiche de compte vide, avec ses dates de création et de suppression.",
         ],
       },
       {
