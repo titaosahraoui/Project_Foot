@@ -139,6 +139,7 @@ pnpm local-world --no-desktop                     # the same, without the dashbo
 pnpm test-promotion --player player.a2 --case up  # give a Player of the local world a Promotion (docs/seed-accounts.md)
 pnpm --filter @footconnect/api prisma:seed --confirm   # WIPES the database and lifecycle queue, then rebuilds the dev world (docs/seed-accounts.md). Without --confirm it only reports the target. Refuses any database or Redis that is not on this computer
 pnpm --filter @footconnect/api create-admin --email <email> --name <name> --password <password>   # first Admin on a fresh environment; idempotent
+pnpm --filter @footconnect/api delete-player --email <email>   # delete a Player's account for someone without the app. Only reports without --confirm (docs/operations/pilot-api.md)
 pnpm dev                                          # all apps
 pnpm --filter @footconnect/api worker:dev         # lifecycle worker (deadlines, reminders)
 pnpm --filter @footconnect/desktop tauri dev      # desktop app (needs Rust + MSVC, see apps/desktop/AGENTS.md); not part of `pnpm dev`

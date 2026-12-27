@@ -8,7 +8,7 @@ export const LOCALES = ["fr", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "fr";
 
-export const PAGES = ["home", "pitchOwners"] as const;
+export const PAGES = ["home", "pitchOwners", "privacy", "deleteAccount"] as const;
 export type PageId = (typeof PAGES)[number];
 
 export type Route = { locale: Locale; page: PageId };
@@ -19,6 +19,8 @@ export type PageTarget = { route: Route | null; locale: Locale };
 const PAGE_SLUGS: Record<PageId, string> = {
   home: "",
   pitchOwners: "pitch-owners",
+  privacy: "privacy",
+  deleteAccount: "delete-account",
 };
 
 /** The canonical path of a page in a language, for example `/en/pitch-owners`. */

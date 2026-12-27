@@ -52,9 +52,18 @@ describe("switchLocale", () => {
 });
 
 describe("allRoutes", () => {
-  it("lists four distinct paths", () => {
+  it("lists every page in both languages, each at its own path", () => {
     const paths = allRoutes().map((route) => route.path);
-    expect(new Set(paths).size).toBe(4);
+    expect(paths).toEqual([
+      "/",
+      "/pitch-owners",
+      "/privacy",
+      "/delete-account",
+      "/en",
+      "/en/pitch-owners",
+      "/en/privacy",
+      "/en/delete-account",
+    ]);
   });
 });
 

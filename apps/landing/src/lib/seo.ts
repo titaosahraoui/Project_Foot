@@ -31,6 +31,8 @@ export type PageHead = {
 const SHARE_IMAGE_NAMES: Record<PageId, string> = {
   home: "home",
   pitchOwners: "pitch-owners",
+  privacy: "privacy",
+  deleteAccount: "delete-account",
 };
 
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
@@ -39,6 +41,8 @@ export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
 const PAGE_META: Record<PageId, { title: keyof Messages["meta"]; description: keyof Messages["meta"] }> = {
   home: { title: "homeTitle", description: "homeDescription" },
   pitchOwners: { title: "pitchOwnersTitle", description: "pitchOwnersDescription" },
+  privacy: { title: "privacyTitle", description: "privacyDescription" },
+  deleteAccount: { title: "deleteAccountTitle", description: "deleteAccountDescription" },
 };
 
 const OG_LOCALES: Record<Locale, string> = { fr: "fr_FR", en: "en_US" };

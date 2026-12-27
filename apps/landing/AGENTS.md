@@ -10,6 +10,10 @@ Public site for Players and Pitch Owners. Spec: issue #92. Decision: `docs/adr/0
 - **All visible text lives in `src/i18n/`.** `en.ts` defines the shape; `fr.ts` must match it. French is the default language and its copy is a draft until the repository owner reviews it.
 - **Every animation needs a reduced-motion path**, and the 3D scene needs the lightweight path (no WebGL, low-power device).
 
+## The privacy policy
+
+`privacy` in `src/i18n/` says what the API stores, who sees it and what deleting an account keeps. A change to `apps/api/prisma/schema.prisma`, to who can see a Player's data, to the hosts or to what deletion erases changes the policy too, in both languages, with its date. **The owner approves every change before it's published.** The app and the stores link to `/privacy` and `/delete-account`, so those paths don't change.
+
 ## Stack
 
 Vite 8, React 19, TypeScript, `three` with `@react-three/fiber` and `@react-three/drei`, `motion`, `lenis`. These versions are newer than most training data: check the installed package's types or docs before using an API.
@@ -45,11 +49,11 @@ Add `?scene=light` or `?scene=full` to any home URL to force a path while checki
 
 ## Routes
 
-French at the root, English under `/en`: `/`, `/pitch-owners`, `/en`, `/en/pitch-owners`. Routes are defined in `src/lib/routes.ts`. There is no redirect based on browser language.
+French at the root, English under `/en`: `/`, `/pitch-owners`, `/privacy`, `/delete-account`, and the same four under `/en`. Routes are defined in `src/lib/routes.ts`. There is no redirect based on browser language.
 
 ## Prerendering and SEO
 
-`pnpm build` ends by running `src/prerender.tsx` in Node. It writes one HTML file per route into `dist/` (`index.html`, `pitch-owners/index.html`, `en/index.html`, `en/pitch-owners/index.html`), plus `404.html`, `sitemap.xml` and `robots.txt`. The browser then hydrates that HTML (`main.tsx`).
+`pnpm build` ends by running `src/prerender.tsx` in Node. It writes one HTML file per route into `dist/` (`index.html`, `privacy/index.html`, `en/index.html`, `en/privacy/index.html`, …), plus `404.html`, `sitemap.xml` and `robots.txt`. The browser then hydrates that HTML (`main.tsx`).
 
 - **Anything a component renders must give the same markup on the server and on the first browser render.** Read `window`, `navigator` or a media query in an effect, not during render. `PitchBackdrop` and `MotionProvider` show how: they render one fixed state first and switch after mounting.
 - The prerendered page is the full-motion page behind its preloader. A script in `index.html` sets `<html data-motion>` before the first paint, and the stylesheet shows the preloader only when it says `full`.

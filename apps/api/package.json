@@ -24,6 +24,7 @@
     "test-promotion": "tsx scripts/test-promotion.ts",
     "prisma:studio": "tsx scripts/studio.ts",
     "create-admin": "tsx scripts/create-admin.ts",
+    "delete-player": "tsx scripts/delete-player.ts",
     "rebuild-player-ratings": "tsx scripts/rebuild-player-ratings.ts"
   },
   "dependencies": {

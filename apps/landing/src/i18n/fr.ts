@@ -12,11 +12,17 @@ export const fr: Messages = {
   meta: {
     homeTitle: "FootConnect : trouvez une équipe à battre",
     pitchOwnersTitle: "FootConnect pour les propriétaires de terrain",
+    privacyTitle: "Politique de confidentialité | FootConnect",
+    deleteAccountTitle: "Supprimer votre compte | FootConnect",
     notFoundTitle: "Page introuvable | FootConnect",
     homeDescription:
       "Football amateur compétitif à Alger. FootConnect trouve à votre équipe un adversaire à son niveau, vous permet de réserver le terrain et veille à l'honnêteté du score.",
     pitchOwnersDescription:
       "Des demandes d'équipes qui ont déjà convenu d'un match, des formules à prix fixe et un paiement sur votre terrain. FootConnect crée votre compte.",
+    privacyDescription:
+      "Ce que FootConnect conserve sur les joueurs et les propriétaires de terrain, pourquoi, qui le voit, et ce que la suppression d'un compte efface et conserve.",
+    deleteAccountDescription:
+      "Comment supprimer votre compte FootConnect, dans l'application ou en nous écrivant, ce qui est effacé et ce qui reste.",
     notFoundDescription: "Cette page n'existe pas. Revenez à l'accueil de FootConnect.",
   },
   nav: {
@@ -244,6 +250,165 @@ export const fr: Messages = {
       unavailable: "Coordonnées bientôt disponibles",
     },
   },
+  privacy: {
+    headline: "Politique de confidentialité",
+    lead: "Ce que FootConnect conserve sur vous, pourquoi, qui le voit, et ce qui se passe quand vous supprimez votre compte.",
+    updated: "Dernière mise à jour\u00a0: 27 décembre 2026",
+    sections: [
+      {
+        title: "Ce que vous nous donnez",
+        body: "L'essentiel de ce que nous conservons vient de vous\u00a0:",
+        points: [
+          "Votre nom, votre e-mail et votre mot de passe. Le mot de passe est enregistré sous une forme qui ne permet pas de le relire.",
+          "Votre profil, si vous le remplissez\u00a0: un lien vers une photo, une bio, votre poste, votre niveau de jeu et les villes où vous jouez.",
+          "Votre position approximative, si vous appuyez sur «\u00a0Use my location\u00a0». Nous l'arrondissons à environ un kilomètre avant de l'enregistrer, et nous ne conservons jamais votre position exacte. Vous pouvez la supprimer à tout moment.",
+          "Vos équipes\u00a0: leur nom, leur logo et leur ville, leurs joueurs, leurs compositions enregistrées et les invitations envoyées.",
+          "Ce que vous écrivez\u00a0: les messages qui accompagnent vos disponibilités et vos défis, et les motifs que vous donnez pour annuler un terrain réservé, remplacer une composition ou contester un score ou un bilan de match.",
+        ],
+      },
+      {
+        title: "Ce que nous enregistrons quand vous jouez",
+        body: "L'application garde l'historique qui rend un match et son résultat fiables\u00a0:",
+        points: [
+          "Les disponibilités de votre équipe, la zone où elle cherche, ses défis et les terrains qu'elle réserve, avec leur prix et l'indication du paiement par le propriétaire. Vous payez sur place\u00a0: nous ne voyons jamais de carte ni de compte bancaire.",
+          "Vos matchs, compositions, scores saisis et résultats, votre Elo et votre division, ainsi que l'Elo et la fiabilité de vos équipes.",
+          "Les notifications que nous vous avons envoyées, et si vous les avez lues.",
+          "Vos connexions\u00a0: quelle application, quand elles ont commencé et quand elles ont servi pour la dernière fois.",
+          "Une copie de notre réponse à certaines de vos demandes, pour qu'une demande envoyée deux fois ne soit traitée qu'une fois.",
+          "Les journaux techniques des requêtes envoyées à notre service\u00a0: l'heure, la page ou l'action, votre adresse IP et le type d'appareil ou d'application. Notre hébergeur les supprime au bout de 7 jours.",
+          "Votre adresse IP et l'e-mail saisi à la connexion, pendant environ une minute, pour empêcher de deviner les mots de passe.",
+        ],
+      },
+      {
+        title: "Pourquoi nous les utilisons",
+        body: "Vos données servent à faire fonctionner FootConnect, et à rien d'autre. Nous ne les vendons pas et nous n'affichons aucune publicité.",
+        points: [
+          "Pour vous connecter et protéger votre compte.",
+          "Pour trouver des adversaires près de votre équipe, d'un niveau proche.",
+          "Pour réserver un terrain et prévenir les personnes concernées de ce qui change.",
+          "Pour établir un score, classer les équipes et les joueurs, et régler les litiges.",
+        ],
+      },
+      {
+        title: "Qui voit quoi",
+        body: "Les autres ne voient que ce qu'il faut pour jouer avec vous\u00a0:",
+        points: [
+          "Les joueurs connectés à l'application peuvent voir votre nom, votre photo, votre poste, vos équipes, votre Elo et les compositions où vous avez joué.",
+          "Les autres équipes voient la ville de votre équipe et une distance arrondie au kilomètre supérieur, jamais votre position.",
+          "Quand vous demandez à réserver un terrain en tant que capitaine, votre nom et votre e-mail sont transmis au propriétaire du terrain et à l'autre capitaine.",
+          "L'équipe de FootConnect peut voir vos données quand c'est nécessaire\u00a0: pour régler un litige, vous répondre ou corriger un problème.",
+          "Seuls vous et l'équipe de FootConnect pouvez voir votre bio, votre niveau de jeu, les villes choisies et votre position approximative.",
+        ],
+      },
+      {
+        title: "Où elles sont conservées",
+        body: "Deux entreprises hébergent FootConnect pour nous. Elles conservent vos données pour fournir ce service, pas pour leur propre usage.",
+        points: [
+          "Supabase héberge la base de données, en Irlande.",
+          "Render fait fonctionner le service, en Allemagne.",
+        ],
+      },
+      {
+        title: "Ce site web",
+        body: "Vous pouvez lire ce site sans compte, et il ne dépose aucun cookie.",
+        points: [
+          "Vercel l'héberge et compte les visites sans cookie\u00a0: la page, le site d'où vous venez, votre pays, votre région et votre ville, et votre type d'appareil et de navigateur.",
+          "Si vous laissez votre e-mail pour être prévenu du lancement, un service de formulaire nous le transmet. Il ne sert qu'à ce message.",
+          "Si vous nous écrivez par e-mail ou sur WhatsApp, ce que vous envoyez nous sert à vous répondre.",
+        ],
+      },
+      {
+        title: "Si vous êtes propriétaire de terrain",
+        body: "Un administrateur FootConnect crée votre compte. Nous conservons\u00a0:",
+        points: [
+          "Votre nom, votre e-mail et votre mot de passe, ainsi que vos connexions.",
+          "Vos terrains\u00a0: nom, adresse, position, photos, horaires d'ouverture, fermetures, formules et prix. Ces informations sont publiques, y compris le motif que vous donnez pour une fermeture.",
+          "Vos réponses aux demandes, les bilans et les scores que vous saisissez, et vos notes.",
+          "Pour fermer votre compte, écrivez-nous.",
+        ],
+      },
+      {
+        title: "Combien de temps",
+        body: "Nous gardons vos données tant que vous avez un compte. Un joueur peut supprimer le sien à tout moment, dans l'application.",
+        points: [],
+      },
+      {
+        title: "Ce que la suppression du compte efface",
+        body: "Ces données sont effacées immédiatement et définitivement\u00a0:",
+        points: [
+          "Votre nom, e-mail, mot de passe, photo, bio, poste, niveau de jeu, villes et position.",
+          "Vos connexions, vos notifications et vos invitations.",
+          "Vos messages et les motifs que vous avez écrits. Si un litige est encore ouvert, son motif reste jusqu'à ce qu'un administrateur le règle, puis il est effacé.",
+        ],
+      },
+      {
+        title: "Ce que la suppression du compte conserve",
+        body: "Certaines données appartiennent aussi à d'autres\u00a0: elles restent, sans votre nom. L'application affiche «\u00a0Deleted player\u00a0» à la place, et seul un numéro aléatoire les relie entre elles.",
+        points: [
+          "Les terrains réservés, les matchs, les compositions où vous étiez et les scores que vous avez saisis, car ce sont aussi les matchs des autres joueurs.",
+          "L'historique de votre Elo, car l'Elo d'autres joueurs a été calculé à partir de lui.",
+          "Vos équipes, avec leur nom et leur logo. Une équipe qui n'a plus aucun joueur est archivée.",
+        ],
+      },
+      {
+        title: "Vos choix",
+        body: "Vous gardez la main sur vos données\u00a0:",
+        points: [
+          "Vous pouvez lire et modifier votre profil dans l'application.",
+          "Vous pouvez refuser l'accès à la position. L'application cherche alors depuis le centre de votre ville.",
+          "Vous pouvez nous écrire pour demander une copie de vos données, leur correction ou leur suppression.",
+        ],
+      },
+      {
+        title: "Modifications",
+        body: "Quand ce que nous conservons change, nous mettons à jour cette page et la date indiquée en haut.",
+        points: [],
+      },
+    ],
+    contact: {
+      title: "Nous contacter",
+      body: "Pour toute question sur vos données, écrivez-nous.",
+      subject: "Mes données sur FootConnect",
+    },
+  },
+  deleteAccount: {
+    headline: "Supprimer votre compte",
+    lead: "Un joueur peut supprimer son compte FootConnect à tout moment. C'est immédiat et irréversible.",
+    inApp: {
+      title: "Dans l'application",
+      steps: [
+        "Ouvrez l'application FootConnect et connectez-vous.",
+        "Ouvrez l'onglet «\u00a0Profile\u00a0».",
+        "En bas de la page, appuyez sur «\u00a0Delete account\u00a0».",
+        "Si vous êtes capitaine, choisissez qui prend la suite dans chaque équipe.",
+        "Saisissez votre mot de passe, appuyez sur «\u00a0Delete account\u00a0», puis confirmez.",
+      ],
+      note: "Vous pourrez vous réinscrire avec le même e-mail, mais vous repartirez de zéro.",
+    },
+    withoutApp: {
+      title: "Si vous n'avez plus l'application",
+      body: "Écrivez-nous depuis l'adresse e-mail de votre compte, en indiquant que vous souhaitez le supprimer. Si vous êtes capitaine, dites-nous qui prend la suite dans chaque équipe.",
+      subject: "Supprimer mon compte FootConnect",
+    },
+    sections: [
+      {
+        title: "Ce qui est effacé",
+        body: "Votre nom, e-mail, mot de passe, photo, bio, poste, niveau de jeu, villes, position, connexions, notifications, messages et les motifs que vous avez écrits. Le motif d'un litige encore ouvert est effacé quand un administrateur le règle. Les journaux techniques sont supprimés au bout de 7 jours.",
+        points: [],
+      },
+      {
+        title: "Ce qui reste, sans votre nom",
+        body: "Les terrains réservés, les matchs, les compositions, les scores saisis et l'historique d'Elo, car ils appartiennent aussi aux autres joueurs. L'application affiche «\u00a0Deleted player\u00a0» à la place de votre nom.",
+        points: [],
+      },
+      {
+        title: "Vos équipes",
+        body: "Si vous êtes capitaine et que votre équipe a d'autres joueurs, l'un d'eux devient capitaine. Une équipe où il n'y a personne d'autre est archivée, et ses défis ouverts et ses matchs à venir sont annulés.",
+        points: [],
+      },
+    ],
+  },
+  contactPending: "Notre adresse de contact sera publiée ici avant l'ouverture de l'application.",
   notFound: {
     headline: "Hors du terrain.",
     lead: "Cette page n'existe pas.",
@@ -253,7 +418,6 @@ export const fr: Messages = {
     description: "Football amateur compétitif à Alger. Le paiement se fait sur place, au terrain.",
     navAria: "Pied de page",
     contact: "Contact",
-    legal: "Conditions et politique de confidentialité : bientôt disponibles",
     rights: "FootConnect · Alger",
   },
 };

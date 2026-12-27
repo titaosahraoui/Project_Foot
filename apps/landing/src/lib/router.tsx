@@ -8,7 +8,7 @@ import {
 import { localeOf, resolveRoute, type Locale, type Route } from "./routes";
 
 /**
- * A minimal client router for the site's four routes. It renders the page for the current URL and
+ * A minimal client router for the site's routes. It renders the page for the current URL and
  * keeps in-site navigation from reloading the page. Each route is also prerendered to static HTML
  * (`prerender.tsx`), where there is no URL to read: the path comes from `PrerenderPath` instead.
  */

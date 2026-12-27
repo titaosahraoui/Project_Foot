@@ -1,6 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { DELETED_PLAYER_NAME } from "@footconnect/shared";
+import { prisma } from "../../../lib/prisma";
 import type { RepositoryContext } from "../../../lib/transaction";
+
+/** The account that signs in with this email. A deleted one has given its email up. */
+export function findAccountByEmail(email: string) {
+  return prisma.user.findUnique({
+    where: { email, deletedAt: null },
+    select: { id: true, displayName: true, roles: true },
+  });
+}
 
 /**
  * Locks the account until the transaction ends, so it is deleted once. Null if it doesn't exist.

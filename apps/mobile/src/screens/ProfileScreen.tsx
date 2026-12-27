@@ -1,4 +1,4 @@
-import { ConfirmDialog, ScreenState } from "@/components/screen";
+import { ConfirmDialog, PrivacyPolicyLink, ScreenState } from "@/components/screen";
 import { Button, Entrance, Eyebrow, Panel, StatusChip } from "@/components/stadium";
 import { colors } from "@footconnect/ui";
 import { useFocusEffect } from "@react-navigation/native";
@@ -21,8 +21,8 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileMain">;
 
 /**
  * Profile, the Player card: you as a portrait card with your numbers, Edit profile (a sheet in
- * Profile's stack), your Player code, your Teams as crest rows, Sign out, which asks first, and Delete account, which
- * opens its own page. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
+ * Profile's stack), your Player code, your Teams as crest rows, Sign out, which asks first, Delete account, which
+ * opens its own page, and the privacy policy. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
  */
 export function ProfileScreen({ navigation, route }: Props) {
   const { user, logout } = useAuth();
@@ -127,6 +127,7 @@ export function ProfileScreen({ navigation, route }: Props) {
           <Eyebrow>Account</Eyebrow>
           <Button variant="outline" label="Sign out" icon={LogOut} onPress={() => setAskSignOut(true)} />
           <Button variant="plain" label="Delete account" onPress={() => navigation.navigate("DeleteAccount")} />
+          <PrivacyPolicyLink />
         </View>
         <ConfirmDialog
           open={askSignOut}
