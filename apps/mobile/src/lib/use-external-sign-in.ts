@@ -9,8 +9,10 @@ import {
   externalSignInProblem,
   isMethodOff,
   methodState,
+  requestCredential,
   startSignIn,
   WRONG_APP_TITLE,
+  type Credential,
   type MethodState,
   type PendingSignIn,
   type Provider,
@@ -71,6 +73,32 @@ export function announceProblem({ message, wrongApp }: SignInProblem) {
   });
 }
 
+/** False once the Player has left the page: no sheet or page may open for it any more. */
+function useHere() {
+  const here = React.useRef(true);
+  React.useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
+  return here;
+}
+
+/**
+ * For a Player who is signed in: opens Google's or Apple's sheet and returns what it gives. Null if
+ * they closed it, or left the page.
+ */
+export function useAskProvider(): (provider: Provider) => Promise<Credential | null> {
+  const here = useHere();
+  return async (provider) => {
+    const sheet = SHEETS[provider];
+    const open = async (nonce: string) => (here.current ? sheet.open(nonce) : null);
+    const credential = await requestCredential(api, provider, { ...sheet, open });
+    return here.current ? credential : null;
+  };
+}
+
 /** Runs a Google or Apple button: its sheet, then the session, a question for the Player or a problem. */
 export function useStartSignIn({
   onStart,
@@ -83,14 +111,7 @@ export function useStartSignIn({
 }) {
   const queryClient = useQueryClient();
   const [running, setRunning] = React.useState<Provider | null>(null);
-  // Once the Player has left the page, no sheet or page may open for it.
-  const here = React.useRef(true);
-  React.useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useHere();
 
   async function start(provider: Provider) {
     if (running) return;

@@ -130,10 +130,10 @@ async function planSignIn(identity: ExternalIdentity, input: ExternalSignInInput
  * The encrypted token that lets us disconnect from Apple when the account is deleted. A new connection
  * needs it. An account that is already connected opens without: Apple being down must not lock it out.
  */
-async function appleRefreshToken(
+export async function appleRefreshToken(
   identity: ExternalIdentity,
   authorizationCode: string | undefined,
-  plan: Plan,
+  alreadyConnected: boolean,
 ): Promise<string | null> {
   // Only Expo's own Apple account could exchange a code made in Expo Go.
   if (identity.provider !== "APPLE" || identity.fromExpoGo || !authorizationCode) return null;
@@ -143,11 +143,11 @@ async function appleRefreshToken(
     refreshToken = await exchangeAuthorizationCode(authorizationCode, identity.subject);
   } catch (err) {
     logger.warn({ err }, "Could not exchange an Apple authorization code");
-    if (plan.kind === "open") return null;
+    if (alreadyConnected) return null;
     throw new HttpError(503, "Apple can't be reached right now. Try again.");
   }
   if (refreshToken) return encrypt(refreshToken, env.APPLE_TOKEN_ENCRYPTION_KEY);
-  if (plan.kind === "open") return null;
+  if (alreadyConnected) return null;
   throw invalidSignIn("APPLE");
 }
 
@@ -202,7 +202,7 @@ function accountChanged(): HttpError {
  */
 export async function signIn(identity: ExternalIdentity, input: ExternalSignInInput): Promise<AuthResponse> {
   const plan = await planSignIn(identity, input);
-  const encryptedRefreshToken = await appleRefreshToken(identity, input.authorizationCode, plan);
+  const encryptedRefreshToken = await appleRefreshToken(identity, input.authorizationCode, plan.kind === "open");
 
   const jti = randomUUID();
   const now = new Date();

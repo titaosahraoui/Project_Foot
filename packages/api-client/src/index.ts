@@ -1,10 +1,13 @@
 import type {
+  AddPasswordDto,
   AdminBookingOutcomeDispute,
   AdminMatchResultDispute,
   AppleSignInDto,
   AuthResponse,
   AuthUser,
   ChangePasswordDto,
+  ConnectAppleDto,
+  ConnectGoogleDto,
   CreatePitchOwnerDto,
   CreatePitchOwnerResponse,
   PitchOwnerListResponse,
@@ -76,6 +79,8 @@ import type {
   ScheduledMatchSummary,
   SetPitchAvailabilityRulesInput,
   SetTeamLineupInput,
+  MySignInMethods,
+  SignInMethod,
   SignInMethodsResponse,
   SignInNonceResponse,
   SubmitMatchLineupInput,
@@ -172,6 +177,13 @@ export interface ApiClient {
   logout(refreshToken?: string): Promise<void>;
   /** Replace the password. Signs out the account's other sessions; the calling session stays signed in. */
   changePassword(input: ChangePasswordDto): Promise<AuthUser>;
+  /** The Sign-in methods the signed-in Player's account has. The other calls answer with what it has then. */
+  getMySignInMethods(): Promise<MySignInMethods>;
+  connectGoogle(input: ConnectGoogleDto): Promise<MySignInMethods>;
+  connectApple(input: ConnectAppleDto): Promise<MySignInMethods>;
+  addPassword(input: AddPasswordDto): Promise<MySignInMethods>;
+  /** Signs out the account's other sessions. Refused for the last method. */
+  removeSignInMethod(method: SignInMethod): Promise<MySignInMethods>;
 
   // Users
   getMyProfile(): Promise<AuthUser>;
@@ -461,6 +473,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     },
     changePassword: (input) =>
       post<AuthUser>("/api/v1/auth/change-password", input),
+    getMySignInMethods: () => request<MySignInMethods>("/api/v1/auth/my-methods"),
+    connectGoogle: (input) => post<MySignInMethods>("/api/v1/auth/my-methods/google", input),
+    connectApple: (input) => post<MySignInMethods>("/api/v1/auth/my-methods/apple", input),
+    addPassword: (input) => post<MySignInMethods>("/api/v1/auth/my-methods/password", input),
+    removeSignInMethod: (method) =>
+      request<MySignInMethods>(`/api/v1/auth/my-methods/${method}`, { method: "DELETE" }),
     getMyProfile: () => request<AuthUser>("/api/v1/users/me"),
     updateMyProfile: (input) =>
       request<AuthUser>("/api/v1/users/me", {

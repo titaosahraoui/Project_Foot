@@ -10,9 +10,13 @@ import * as React from "react";
 import { AccessibilityInfo, Platform, ScrollView, Text } from "react-native";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
+import { PROVIDER_NAMES } from "../lib/external-sign-in";
 import { captainField, checkDeleteAccount, deletionPlan, listNames } from "../lib/delete-account";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
+import { CANT_CONFIRM, howToConfirm, toProof } from "../lib/my-sign-in-methods";
 import { queryKeys } from "../lib/query-keys";
+import { phonePlatform, useAskProvider, useMethodStates } from "../lib/use-external-sign-in";
+import { useMySignInMethods } from "../lib/use-my-sign-in-methods";
 import { FONT } from "../theme/font-names";
 
 const PROBLEM_TITLE = "Couldn't delete your account";
@@ -29,7 +33,8 @@ function Body({ children }: { children: React.ReactNode }) {
 
 /**
  * Delete account: what goes, what stays, a new Captain for each Team that has other Players, and
- * the password. It asks once more before deleting. Afterwards the sign-in screen says it's done.
+ * the password, or a fresh Google or Apple sign-in for a Player without one. It asks once more before
+ * deleting. Afterwards the sign-in screen says it's done.
  */
 export function DeleteAccountScreen() {
   const { user, deleteAccount } = useAuth();
@@ -38,26 +43,43 @@ export function DeleteAccountScreen() {
     queryFn: () => api.getMyTeams(),
     refetchOnMount: "always",
   });
+  const methods = useMySignInMethods();
+  const states = useMethodStates();
+  const askProvider = useAskProvider();
   const [newCaptains, setNewCaptains] = React.useState<Record<string, string>>({});
   const [password, setPassword] = React.useState("");
   const [attempted, setAttempted] = React.useState(false);
   const [asking, setAsking] = React.useState(false);
   const passwordRef = React.useRef<InputRef>(null);
 
+  const confirmWith = methods.data ? howToConfirm(methods.data, states) : "checking";
+  const provider = confirmWith === "google" || confirmWith === "apple" ? confirmWith : null;
+
   const remove = useMutation({
-    mutationFn: (input: DeleteAccountInput) => deleteAccount(input),
+    mutationFn: async (input: DeleteAccountInput) => {
+      if (provider === null) return deleteAccount(input);
+      const credential = await askProvider(provider);
+      if (credential) await deleteAccount({ ...input, signIn: toProof(credential, phonePlatform) });
+    },
     onError: (error) => {
-      // A Team may have changed since the page opened.
+      // A Team or a Sign-in method may have changed since the page opened.
       void teams.refetch();
+      void methods.refetch();
       if (Platform.OS === "ios") {
         AccessibilityInfo.announceForAccessibilityWithOptions(`${PROBLEM_TITLE}. ${errorText(error)}`, { queue: true });
       }
     },
   });
 
-  if (!teams.data) {
-    return teams.isError ? (
-      <ScreenState state="error" onRetry={() => void teams.refetch()} />
+  if (!teams.data || !methods.data || confirmWith === "checking") {
+    return teams.isError || methods.isError ? (
+      <ScreenState
+        state="error"
+        onRetry={() => {
+          void teams.refetch();
+          void methods.refetch();
+        }}
+      />
     ) : (
       <ScreenState state="loading" />
     );
@@ -65,7 +87,10 @@ export function DeleteAccountScreen() {
 
   const plan = deletionPlan(teams.data, user?.id);
   // Problems appear after the first submit, then update as the Player answers.
-  const checked = checkDeleteAccount(plan, { password, newCaptains });
+  const checked = checkDeleteAccount(plan, {
+    password: confirmWith === "password" ? password : undefined,
+    newCaptains,
+  });
   const problems = attempted && !checked.ok ? checked.problems : [];
 
   const submit = () => {
@@ -137,19 +162,25 @@ export function DeleteAccountScreen() {
 
       <Panel title="Delete for good">
         <Body>This can't be undone. You can register again with the same email, but you start from zero.</Body>
-        <PasswordField
-          nativeID="delete-account-password"
-          inputRef={passwordRef}
-          value={password}
-          onChangeText={setPassword}
-          error={problemFor(problems, "password")}
-          placeholder="Your password"
-          autoComplete="current-password"
-          textContentType="password"
-          onSubmitEditing={submit}
-        />
+        {confirmWith === "password" ? (
+          <PasswordField
+            nativeID="delete-account-password"
+            inputRef={passwordRef}
+            value={password}
+            onChangeText={setPassword}
+            error={problemFor(problems, "password")}
+            placeholder="Your password"
+            autoComplete="current-password"
+            textContentType="password"
+            onSubmitEditing={submit}
+          />
+        ) : provider ? (
+          <Body>{`You'll sign in with ${PROVIDER_NAMES[provider]} once more, to show it's you.`}</Body>
+        ) : (
+          <Body>{CANT_CONFIRM}</Body>
+        )}
         <ApiProblem title={PROBLEM_TITLE} message={remove.isError ? errorText(remove.error) : undefined} />
-        <Button variant="outline" label="Delete account" icon={Trash2} busy={remove.isPending} onPress={submit} />
+        <Button variant="outline" label="Delete account" icon={Trash2} busy={remove.isPending} disabled={confirmWith === null} onPress={submit} />
       </Panel>
 
       <ConfirmDialog

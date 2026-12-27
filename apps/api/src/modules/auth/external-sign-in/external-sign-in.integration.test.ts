@@ -142,6 +142,21 @@ const login = (email: string, givenPassword = password) =>
   request(app).post("/api/v1/auth/login").send({ email, password: givenPassword, surface: "mobile" });
 const profile = (accessToken: string) => request(app).get("/api/v1/users/me").set(authHeader(accessToken));
 
+const deleteAccount = (accessToken: string, confirmation: object) =>
+  request(app).post("/api/v1/users/me/deletion").set(authHeader(accessToken)).send(confirmation);
+
+/** A fresh sign-in, given as a confirmation. */
+const googleProof = async (who: Person) => ({
+  provider: "google",
+  identityToken: await googleToken(who),
+  platform: "android",
+});
+const appleProof = async (who: Person) => ({
+  provider: "apple",
+  identityToken: await appleToken(who),
+  platform: "ios",
+});
+
 // ---- The tests ----
 
 describe("Google sign-in (integration, #300)", () => {
@@ -354,16 +369,8 @@ describe("Apple sign-in (integration, #300)", () => {
     expect(await storedToken(ada.sub)).toBeTruthy();
     expect(await storedToken(ada.sub)).not.toContain(refreshToken);
 
-    // Deleting needs a password until [20.6].
-    await prisma.user.update({
-      where: { id: created.body.user.id },
-      data: { passwordHash: await hashPassword(password) },
-    });
     apple.down = true;
-    const deleted = await request(app)
-      .post("/api/v1/users/me/deletion")
-      .set(authHeader(created.body.accessToken))
-      .send({ password });
+    const deleted = await deleteAccount(created.body.accessToken, { signIn: await appleProof(ada) });
     expect(deleted.status).toBe(204);
     expect(await prisma.connectedAccount.count({ where: { userId: created.body.user.id } })).toBe(0);
 
@@ -442,5 +449,154 @@ describe("which methods are on (integration, #300)", () => {
     const off = { google: false, apple: false };
     expect(await methods()).toEqual({ ios: off, android: off });
     expect((await request(app).post("/api/v1/auth/nonce").send({})).status).toBe(403);
+  });
+});
+
+describe("the signed-in Player's Sign-in methods (integration, #302)", () => {
+  const myMethods = async (accessToken: string) =>
+    (await request(app).get("/api/v1/auth/my-methods").set(authHeader(accessToken))).body;
+  const add = (accessToken: string, method: string, input: object) =>
+    request(app).post(`/api/v1/auth/my-methods/${method}`).set(authHeader(accessToken)).send(input);
+  const remove = (accessToken: string, method: string) =>
+    request(app).delete(`/api/v1/auth/my-methods/${method}`).set(authHeader(accessToken));
+
+  const connectGoogle = async (accessToken: string, who: Person, confirmation: object) =>
+    add(accessToken, "google", { identityToken: await googleToken(who), platform: "android", confirmation });
+  async function connectApple(accessToken: string, who: Person, confirmation: object) {
+    const authorizationCode = randomUUID();
+    const refreshToken = `refresh-${randomUUID()}`;
+    apple.codes.set(authorizationCode, { subject: who.sub, refreshToken });
+    const identityToken = await appleToken(who);
+    const input = { identityToken, authorizationCode, platform: "ios", confirmation };
+    return { refreshToken, response: await add(accessToken, "apple", input) };
+  }
+
+  const only = (method: "password" | "google" | "apple", canAddPassword = false) => ({
+    password: false,
+    google: false,
+    apple: false,
+    canAddPassword,
+    [method]: true,
+  });
+
+  it("adds Apple to a password account, then removes it and revokes its token", async () => {
+    const { user, accessToken } = await registerTestUser(app);
+    const elsewhere = await login(user.email);
+    const ada = person(uniqueEmail("another-address"));
+
+    const { response } = await connectApple(accessToken, ada, { password });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ ...only("password"), apple: true });
+    const opening = appleSignIn(ada, await appleToken(ada));
+    const opened = await opening.response;
+    expect(opened.body.user).toMatchObject({ id: user.id, email: user.email });
+
+    const removed = await remove(accessToken, "apple");
+    expect(removed.status).toBe(200);
+    expect(removed.body).toEqual(only("password"));
+    await revokeDueAppleTokens();
+    expect(apple.revoked).toEqual([opening.refreshToken]);
+
+    // The session it was removed from goes on. The others end.
+    expect(await myMethods(accessToken)).toEqual(only("password"));
+    for (const other of [elsewhere, opened]) expect((await profile(other.body.accessToken)).status).toBe(401);
+    expect((await appleSignIn(ada, await appleToken(ada), { displayName: "Ada" }).response).body.user.id).not.toBe(user.id);
+  });
+
+  it("needs a confirmation to connect, which is not a sign-in with the account being added", async () => {
+    const { user, accessToken } = await registerTestUser(app);
+    const mallory = person(gmail());
+    const refused = [
+      await connectGoogle(accessToken, mallory, {}),
+      await connectGoogle(accessToken, mallory, { password: "wrong-password" }),
+      await connectGoogle(accessToken, mallory, { signIn: await googleProof(mallory) }),
+    ];
+    expect(refused.map(({ status }) => status)).toEqual([400, 400, 400]);
+    expect(await prisma.connectedAccount.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it("refuses an account connected to another Player, also when both connect it at once", async () => {
+    const [a, b] = [await registerTestUser(app), await registerTestUser(app)];
+    const shared = person(gmail());
+    const together = await Promise.all([a, b].map((p) => connectGoogle(p.accessToken, shared, { password })));
+    expect(together.map(({ status }) => status).sort()).toEqual([200, 409]);
+
+    const loser = together[0]!.status === 409 ? a : b;
+    expect((await connectGoogle(loser.accessToken, shared, { password })).status).toBe(409);
+    const theirs = person(uniqueEmail("apple"));
+    expect((await connectApple(a.accessToken, theirs, { password })).response.status).toBe(200);
+    const refused = await connectApple(b.accessToken, theirs, { password });
+    expect(refused.response.status).toBe(409);
+    // Apple was never asked, so there's no token nobody would revoke.
+    expect(apple.codes.size).toBe(1);
+  });
+
+  it("has one Google account at most", async () => {
+    const { accessToken } = await registerTestUser(app);
+    expect((await connectGoogle(accessToken, person(gmail()), { password })).status).toBe(200);
+    expect((await connectGoogle(accessToken, person(gmail()), { password })).status).toBe(409);
+  });
+
+  it("never loses the last one, even to two requests at once", async () => {
+    const { accessToken } = await registerTestUser(app);
+    expect((await remove(accessToken, "password")).status).toBe(409);
+    expect((await connectGoogle(accessToken, person(gmail()), { password })).status).toBe(200);
+
+    const together = await Promise.all([remove(accessToken, "password"), remove(accessToken, "google")]);
+    expect(together.map(({ status }) => status).sort()).toEqual([200, 409]);
+    const left = await myMethods(accessToken);
+    expect([left.password, left.google].filter(Boolean)).toHaveLength(1);
+  });
+
+  it("adds a password after a fresh Google sign-in, which works once", async () => {
+    const ada = person(gmail(), "Ada");
+    const { accessToken } = (await google(await googleToken(ada))).body;
+    expect(await myMethods(accessToken)).toEqual(only("google", true));
+
+    const newPassword = "a-new-password";
+    expect((await add(accessToken, "password", { newPassword })).status).toBe(400);
+    const stranger = await googleProof(person(gmail()));
+    expect((await add(accessToken, "password", { newPassword, signIn: stranger })).status).toBe(400);
+
+    const signIn = await googleProof(ada);
+    expect((await add(accessToken, "password", { newPassword, signIn })).body).toEqual({
+      ...only("google"),
+      password: true,
+    });
+    expect((await login(ada.email!, newPassword)).status).toBe(200);
+    // Not a 401: the app would renew its session.
+    expect(await add(accessToken, "password", { newPassword, signIn })).toMatchObject({
+      status: 400,
+      body: { code: "SIGN_IN_EXPIRED" },
+    });
+    expect((await add(accessToken, "password", { newPassword, signIn: await googleProof(ada) })).status).toBe(409);
+  });
+
+  it("adds Google but no password while Apple hides the address", async () => {
+    const ada = person(`${randomUUID()}@privaterelay.appleid.com`);
+    const { accessToken } = (await appleSignIn(ada, await appleToken(ada), { displayName: "Ada" }).response).body;
+    const refused = await add(accessToken, "password", { newPassword: password, signIn: await appleProof(ada) });
+    expect(refused.status).toBe(409);
+
+    const connected = await connectGoogle(accessToken, person(gmail()), { signIn: await appleProof(ada) });
+    expect(connected.status).toBe(200);
+    expect(connected.body).toEqual({ ...only("google"), apple: true });
+  });
+
+  it("lets a Player without a password delete their account with a fresh sign-in of their own", async () => {
+    const ada = person(gmail(), "Ada");
+    const { accessToken, user } = (await google(await googleToken(ada))).body;
+    for (const confirmation of [{}, { password }, { signIn: await googleProof(person(gmail())) }]) {
+      expect((await deleteAccount(accessToken, confirmation)).status).toBe(400);
+    }
+    expect((await profile(accessToken)).status).toBe(200);
+
+    expect((await deleteAccount(accessToken, { signIn: await googleProof(ada) })).status).toBe(204);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).deletedAt).not.toBeNull();
+  });
+
+  it("is for Players only", async () => {
+    const owner = await createTestUserWithRoles(app, ["PITCH_OWNER"]);
+    expect((await connectGoogle(owner.accessToken, person(gmail()), { password })).status).toBe(403);
   });
 });

@@ -54,15 +54,21 @@ export function replacePasswordAndRevokeOtherSessions(input: {
       data: { passwordHash: input.passwordHash, mustChangePassword: false },
     });
     if (count !== 1) return null;
-    await tx.refreshSession.updateMany({
-      where: {
-        userId: input.userId,
-        revokedAt: null,
-        jti: { not: input.keepSessionId },
-      },
-      data: { revokedAt: now, lastUsedAt: now },
-    });
+    await revokeOtherSessions(input.userId, input.keepSessionId, now, tx);
     return tx.user.findUniqueOrThrow({ where: { id: input.userId } });
+  });
+}
+
+/** Signs the account out everywhere except in this session. */
+export async function revokeOtherSessions(
+  userId: string,
+  keepSessionId: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.refreshSession.updateMany({
+    where: { userId, revokedAt: null, jti: { not: keepSessionId } },
+    data: { revokedAt: now, lastUsedAt: now },
   });
 }
 

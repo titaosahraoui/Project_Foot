@@ -45,6 +45,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
   LookingForMatchEditor: "form",
   CreateTeam: "form",
   DeleteAccount: "form",
+  SignInMethods: "form",
 
   YourTeams: "sheet",
   ProfileEdit: "sheet",

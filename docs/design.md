@@ -204,9 +204,19 @@ For Players only. Each method can be off, per platform. _(spec #296, [ADR 0009](
 - The buttons are above the email form on Sign in and Create account: Apple then Google on iPhone, Google on Android. A method that is off, or that this build can't run, is greyed out with "Coming soon". When the API can't be reached the button stays usable, and says so when tapped. Closing Google's or Apple's sheet shows no error.
 - "What's your name?" and "You already have an account" are one page after the button. Taking an address over asks once more first. _(#301)_
 
+### Sign-in methods in Profile
+
+A Player can add and remove Google, Apple and a password. _(#302)_
+
+- **The last one can't be removed**, even by two requests at once.
+- **Adding one takes a confirmation**: the account's password, or a fresh sign-in with a Google or Apple account already connected to it. So an open session isn't enough to add another way in.
+- A Google or Apple account already connected to another Player is refused. Its address doesn't have to match the account's.
+- **A password** is added after a fresh Google or Apple sign-in. An account whose email is hidden by Apple can't have one, because nobody could type the address.
+- **Removing one** signs out the account's other sessions. Removing Apple also tells Apple that FootConnect is disconnected.
+
 ## Deleting an account
 
-A Player deletes their own account in the app, after giving their password. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
+A Player deletes their own account in the app, after giving their password, or signing in with Google or Apple once more if they have none. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
 
 **What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, connected Google and Apple accounts, notifications, and the messages and reasons they wrote. Apple is told that FootConnect is disconnected. The reason in an open dispute stays until an Admin resolves it, then goes too.
 
@@ -467,8 +477,9 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; where you play (the city tiles, then **Use my location**). The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No cities yet:** a callout (an icon, a title and a sentence that wraps) takes the lime **Choose your cities**, which opens the sheet at where you play, and Edit profile becomes an outline button.
   - **Player code** (Spec 20, #299): the code big in its own panel, with outline **Copy** and **Share** buttons. A screen reader spells it out.
-  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first, with a plain **Delete account** button and a **Privacy policy** link under it. Create account has the same link.
-- **Delete account** (Spec 20, #297): opened from Profile, in Profile's stack. It says what goes and what stays, names the Teams that will be archived, and asks for a new Captain for each Team that has other Players. Then comes the password and an outline **Delete account**, which asks once more. Afterwards sign-in says "Your account was deleted."
+  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and outline **Sign-in methods** and **Sign out**, which asks first, with a plain **Delete account** button and a **Privacy policy** link under it. Create account has the same link.
+- **Sign-in methods** (Spec 20, #302): opened from Profile, in Profile's stack. A row each for Apple, Google and the password, saying whether it's connected, with an outline **Add** or **Remove**. The last one has no Remove and says "Your only way to sign in"; one that is off says "Coming soon". Add opens a panel that asks for the password, or says which sign-in comes first, with a lime **Continue**. Remove asks once more and says what is left to sign in with.
+- **Delete account** (Spec 20, #297): opened from Profile, in Profile's stack. It says what goes and what stays, names the Teams that will be archived, and asks for a new Captain for each Team that has other Players. Then comes the password, or a line saying they sign in with Google or Apple once more, and an outline **Delete account**, which asks once more. Afterwards sign-in says "Your account was deleted."
 - **Where do you play?** (Spec 19, #284): a full-height sheet that comes up by itself for a Player with no cities: after sign-up, and for existing Players when they next open the app.
   - **When:** only at a quiet moment, and only once the API has said no Promotion waits. An API that has no cities, or can't list the open ones, means no question. Every Player needs a city, so it stays until one is saved: no grabber, swipe or back button. Only when saving fails does **Not now** appear; the question then comes back on a later page.
   - **The cities** as wide tiles: white with a check when chosen, or "Coming soon" and not selectable. At least one is needed to save.

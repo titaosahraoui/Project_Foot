@@ -48,6 +48,13 @@ describe("checkDeleteAccount", () => {
     expect(check.ok).toBe(false);
   });
 
+  it("asks a Player without a password for none", () => {
+    expect(checkDeleteAccount(plan, { password: undefined, newCaptains: { a: "sam" } })).toEqual({
+      ok: true,
+      input: { newCaptains: [{ teamId: "a", userId: "sam" }] },
+    });
+  });
+
   it("sends one Captain for each Team, and nothing for a Team no longer in the plan", () => {
     expect(checkDeleteAccount(plan, { password: "secret", newCaptains: { a: "sam", old: "sam" } })).toEqual({
       ok: true,
