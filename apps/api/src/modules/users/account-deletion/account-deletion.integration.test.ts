@@ -669,7 +669,7 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
     const stored = ({ id }: { id: string }) =>
       prisma.teamAvailability.findUniqueOrThrow({ where: { id } });
 
-    // The app sends the message back with every edit.
+    // Older apps send the message back with every edit.
     await edit(kept.id, { message: "Call me on 0550", radiusKm: 20 });
     await edit(rewritten.id, { message: "Call the new Captain" });
     expect(await stored(kept)).toMatchObject({ message: "Call me on 0550", radiusKm: 20 });

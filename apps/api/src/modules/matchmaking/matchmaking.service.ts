@@ -340,7 +340,7 @@ export async function updateAvailability(
   const takesOver = !isPublisher && (!message || message !== availability.message);
   let newCentre: Coordinates | undefined = givenOrigin;
   if (!isPublisher && !takesOver) {
-    newCentre = newCity || givenOrigin ? cityArea(newCity ?? currentCity) : undefined;
+    newCentre = newCity || givenOrigin ? searchCentre(newCity ?? currentCity, null) : undefined;
   } else if (newCity || (takesOver && !givenOrigin)) {
     newCentre = await searchCentreFor(actorId, newCity ?? currentCity);
   }

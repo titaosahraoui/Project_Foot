@@ -79,18 +79,19 @@ export function searchStartWords(city: City, saved: Coordinates | null): string 
 /**
  * Checks a window before it's published or saved. A new window starts at least 6 h from now.
  * An edited window may keep its start as long as it hasn't passed; a changed start needs the 6 h.
- * An edit sends the city only when it changed: it moves where the search starts.
+ * An edit sends the city and the message only when they changed. Another city moves where the search
+ * starts, and a message sent back from an old form could restore one that was erased.
  */
 export function checkWindow(v: WindowValues, ctx: Ctx): FormCheck<CreateTeamAvailabilityInput>;
 export function checkWindow(
   v: WindowValues,
   ctx: Ctx,
-  existing: Pick<TeamAvailability, "startAt" | "city">,
+  existing: Pick<TeamAvailability, "startAt" | "city" | "message">,
 ): FormCheck<UpdateTeamAvailabilityInput>;
 export function checkWindow(
   v: WindowValues,
   ctx: Ctx,
-  existing?: Pick<TeamAvailability, "startAt" | "city">,
+  existing?: Pick<TeamAvailability, "startAt" | "city" | "message">,
 ): FormCheck<CreateTeamAvailabilityInput | UpdateTeamAvailabilityInput> {
   const problems: FieldProblem[] = [];
   const startMs = algiersStartMs(v.day, v.time);
@@ -128,7 +129,7 @@ export function checkWindow(
     const input: UpdateTeamAvailabilityInput = {
       ...shared,
       ...(v.city !== existing.city ? { city: v.city } : {}),
-      message: message || null,
+      ...(message !== (existing.message ?? "") ? { message: message || null } : {}),
     };
     const parsed = updateTeamAvailabilitySchema.safeParse(input);
     return parsed.success ? { ok: true, input } : { ok: false, problems: [{ field: "time", message: "Check the window's time." }] };
