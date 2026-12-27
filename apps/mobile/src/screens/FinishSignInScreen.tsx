@@ -54,6 +54,8 @@ export function FinishSignInScreen({ navigation, route }: Props) {
         setAttempted(false);
       }
     } catch (err) {
+      // The Player went back meanwhile.
+      if (!navigation.isFocused()) return;
       const next = isExpired(err)
         ? { message: `That took too long. Go back and continue with ${provider} again.`, wrongApp: false }
         : externalSignInProblem(err, apiBaseUrl);

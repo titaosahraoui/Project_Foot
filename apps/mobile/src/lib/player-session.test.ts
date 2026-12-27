@@ -122,6 +122,19 @@ it("ignores and revokes a sign-in answered after a newer one", async () => {
   );
 });
 
+it("ignores a registration answered while a newer Google sign-in is still in its sheet", async () => {
+  const { session, changed, request } = await setup();
+  await session.logout();
+  let finish!: (value: Response) => void;
+  request.mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)));
+  const slow = session.register({ ...credentials, displayName: "Ada" });
+  request.mockResolvedValueOnce(Response.json({ nonce: "nonce", expiresAt: "" }));
+  await session.createSignInNonce();
+  finish(Response.json(tokens("slow")));
+  await slow;
+  expect(changed).toHaveBeenLastCalledWith(null, null);
+});
+
 it("reuses the rotated token when a previous request returns 401 late", async () => {
   const { api, renew, request } = await setup();
   let release!: (response: Response) => void;

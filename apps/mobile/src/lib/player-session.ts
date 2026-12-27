@@ -149,7 +149,11 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
     login: async (input: LoginInput) => signIn(auth.login(input)),
     register: async (input: RegisterInput) =>
       signIn(auth.register(input)),
-    createSignInNonce: () => auth.createSignInNonce(),
+    /** Starts a Google or Apple sign-in, so an older one no longer counts. */
+    createSignInNonce() {
+      latestSignIn++;
+      return auth.createSignInNonce();
+    },
     signInWithGoogle: async (input: GoogleSignInDto) =>
       signIn(auth.signInWithGoogle(input)),
     signInWithApple: async (input: AppleSignInDto) =>
