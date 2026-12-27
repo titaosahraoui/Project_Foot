@@ -10,10 +10,11 @@ import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
 import {
   BACKGROUND_FIXTURES,
+  CITY_FIXTURES,
+  CITY_TEAM_KEYS,
   CORE_FIXTURES,
   LATE_CANCELLATION_FIXTURE,
   NO_SHOW_FIXTURE,
-  SEED_CITY,
   SEED_FORMAT,
   SEED_PASSWORD,
   SEED_PITCHES,
@@ -33,7 +34,7 @@ import {
 /**
  * Development reset-and-seed (spec #103).
  *
- * Empties every table and rebuilds a known world: 44 single-Role accounts, 9 Teams, 4 Pitches,
+ * Empties every table and rebuilds a known world: 66 single-Role accounts, 13 Teams, 6 Pitches,
  * a verified match history and one live example of each stage of the competitive loop.
  *
  * History is inserted directly, because the services enforce Lead Time and deadlines and cannot
@@ -186,6 +187,20 @@ export async function resetAndSeed(
       lng: 3.0839,
       bio: "Owner of Kouba Five Center.",
     }),
+    owner3: addUser({
+      ...SEED_STAFF.owner3,
+      roles: ["PITCH_OWNER"],
+      lat: 35.7049,
+      lng: -0.6402,
+      bio: "Owner of Front de Mer Five in Oran.",
+    }),
+    owner4: addUser({
+      ...SEED_STAFF.owner4,
+      roles: ["PITCH_OWNER"],
+      lat: 36.4768,
+      lng: 2.8339,
+      bio: "Owner of Mitidja Five in Blida.",
+    }),
   };
 
   // ---- Teams, Players and saved lineups ------------------------------------------------------
@@ -198,6 +213,7 @@ export async function resetAndSeed(
     teams.push({
       id: teamId,
       name: def.name,
+      city: def.city,
       lat: def.lat,
       lng: def.lng,
       logoUrl: `https://api.dicebear.com/9.x/shapes/png?seed=${encodeURIComponent(def.name)}`,
@@ -212,6 +228,8 @@ export async function resetAndSeed(
         roles: ["PLAYER"],
         skillLevel: def.skillLevel,
         position: playerPosition(i),
+        // The Algiers Players have chosen no cities yet, so the app still asks them.
+        cities: def.city === "ALGIERS" ? [] : [def.city],
         // Players live within a few hundred metres of their Team's district centre.
         lat: def.lat + ((i % 3) - 1) * 0.002,
         lng: def.lng + (Math.floor(i / 3) - 1) * 0.002,
@@ -269,7 +287,7 @@ export async function resetAndSeed(
       name: def.name,
       description: def.description,
       address: def.address,
-      city: "Algiers",
+      city: CITIES[def.city].name,
       lat: def.lat,
       lng: def.lng,
       surface: def.surface,
@@ -358,6 +376,7 @@ export async function resetAndSeed(
     createdAt: Date;
     matchedAt?: Date;
     message?: string;
+    radiusKm?: number;
   }): string => {
     const id = randomUUID();
     const team = teamCtx[p.team];
@@ -368,10 +387,10 @@ export async function resetAndSeed(
       startAt: p.startAt,
       endAt: plus(p.startAt, 2 * HOUR_MS),
       format: SEED_FORMAT,
-      city: SEED_CITY,
+      city: team.def.city,
       originLat: team.def.lat,
       originLng: team.def.lng,
-      radiusKm: 15,
+      radiusKm: p.radiusKm ?? 15,
       eloTolerance: 200,
       message: p.message,
       status: p.status,
@@ -416,10 +435,10 @@ export async function resetAndSeed(
       format: SEED_FORMAT,
       startAt: p.startAt,
       endAt: p.endAt,
-      city: SEED_CITY,
-      originLat: cityArea(SEED_CITY).lat,
-      originLng: cityArea(SEED_CITY).lng,
-      radiusKm: CITIES[SEED_CITY].startingRadiusKm,
+      city: home.def.city,
+      originLat: cityArea(home.def.city).lat,
+      originLng: cityArea(home.def.city).lng,
+      radiusKm: CITIES[home.def.city].startingRadiusKm,
       responseDeadline:
         p.responseDeadline ??
         earlier(plus(p.createdAt, 24 * HOUR_MS), plus(p.startAt, -4 * HOUR_MS)),
@@ -699,7 +718,7 @@ export async function resetAndSeed(
 
   // ---- History --------------------------------------------------------------------------------
 
-  [...CORE_FIXTURES, ...BACKGROUND_FIXTURES].forEach(addVerifiedMatch);
+  [...CORE_FIXTURES, ...BACKGROUND_FIXTURES, ...CITY_FIXTURES].forEach(addVerifiedMatch);
 
   {
     // No-show: the away Team never turns up. The home Team keeps a clean record.
@@ -846,6 +865,17 @@ export async function resetAndSeed(
     status: "OPEN",
     createdAt: plus(now, -6 * HOUR_MS),
   });
+
+  // The same evening in Oran and Blida, so a search there finds both of the city's Teams.
+  for (const team of CITY_TEAM_KEYS) {
+    addAvailability({
+      team,
+      startAt: openEvening,
+      status: "OPEN",
+      createdAt: plus(now, -7 * HOUR_MS),
+      radiusKm: CITIES[teamCtx[team].def.city].startingRadiusKm,
+    });
+  }
 
   // 2. A challenge awaiting the opponent Captain's answer: Team C challenges Team B.
   {

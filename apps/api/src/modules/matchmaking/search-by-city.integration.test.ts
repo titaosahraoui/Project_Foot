@@ -255,6 +255,42 @@ describe("a challenge's agreed area (integration)", () => {
   });
 });
 
+describe("from a search to a Booking request in Oran (integration)", () => {
+  it("takes a Captain from Algiers to an Oran Team, and to a Pitch there", async () => {
+    const visitor = await captain({ saved: SAVED });
+    const [host, neighbour] = [await captain({ city: "ORAN" }), await captain()];
+    const mine = (await publish(visitor, { city: "ORAN" })).body.id;
+    const theirs = (await publish(host, { city: "ORAN" })).body.id;
+    // At the same time, but in Algiers: near the visitor's home, not near this search.
+    await publish(neighbour, { city: "ALGIERS" });
+
+    const found = await get(visitor, `${WINDOWS}/${mine}/recommendations`);
+    expect(found.status).toBe(200);
+    expect(found.body.items.map((item: { availabilityId: string }) => item.availabilityId)).toEqual([theirs]);
+
+    const sent = await challenge(visitor, mine, theirs);
+    expect(sent.status).toBe(201);
+    expect(sent.body).toMatchObject({ city: "ORAN", approximateArea: ORAN_AREA, radiusKm: 20 });
+    expect((await request(app).post(`${CHALLENGES}/${sent.body.id}/accept`).set(authHeader(host.token))).status).toBe(200);
+
+    const owner = await pitchOwner();
+    const inOran = await pitchAt(owner.userId, { lat: 35.7105, lng: -0.62 });
+    const inAlgiers = await pitchAt(owner.userId, SAVED);
+    const { lat, lng } = sent.body.approximateArea;
+    const listed = await get(
+      visitor,
+      `/api/v1/pitches?format=FIVE_A_SIDE&lat=${lat}&lng=${lng}&radiusKm=${sent.body.radiusKm}`,
+    );
+    const ids = listed.body.map((pitch: { id: string }) => pitch.id);
+    expect(ids).toContain(inOran.id);
+    expect(ids).not.toContain(inAlgiers.id);
+
+    const booking = await book(visitor, sent.body.id, inOran);
+    expect(booking.status).toBe(201);
+    expect(booking.body).toMatchObject({ pitchId: inOran.id, status: "PENDING_OWNER_CONFIRMATION" });
+  });
+});
+
 describe("a Captain's saved location (integration)", () => {
   /** Every number in a response, with the name it has there. */
   function numbers(body: unknown, name = ""): [string, number][] {

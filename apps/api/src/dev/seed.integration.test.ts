@@ -1,3 +1,4 @@
+import { CITIES, citySchema, haversineKm, isInCity, type City } from "@footconnect/shared";
 import { PrismaClient } from "@prisma/client";
 import { Queue } from "bullmq";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -5,7 +6,9 @@ import { verifyPassword } from "../lib/password";
 import { parseRedisConnection } from "../lib/queue";
 import { getVerifiedAppearancesBatch } from "../modules/matches/matches.service";
 import { calculateReliability } from "../modules/bookings/reliability";
-import { getPlayerElos, getWaitingPromotion } from "../modules/ratings/ratings.service";
+import { checkRecommendationEligibility } from "../modules/matchmaking/recommendation-score";
+import { getLeaderboard, getPlayerElos, getWaitingPromotion } from "../modules/ratings/ratings.service";
+import { getTeamStrengths, strengthKey } from "../modules/teams/teams.service";
 import { rebuildPlayerRatings } from "./rebuild-player-ratings";
 import {
   assertSeedAllowed,
@@ -16,6 +19,7 @@ import {
 } from "./seed";
 import {
   BACKGROUND_FIXTURES,
+  CITY_FIXTURES,
   CORE_FIXTURES,
   SEED_PASSWORD,
   SEED_STAFF,
@@ -85,7 +89,7 @@ describe("development world", () => {
   it("rebuilds the same world on every run, with no leftovers", async () => {
     expect(secondRun).toEqual(firstRun);
     expect(await db.team.count({ where: { name: "Leftover junk" } })).toBe(0);
-    expect(secondRun).toMatchObject({ users: 44, teams: 9, pitches: 4 });
+    expect(secondRun).toMatchObject({ users: 66, teams: 13, pitches: 6 });
   });
 
   it("gives every account exactly one Role and the shared password", async () => {
@@ -95,8 +99,8 @@ describe("development world", () => {
     const byRole = (role: string) => users.filter((u) => u.roles[0] === role).length;
     expect({ admins: byRole("ADMIN"), owners: byRole("PITCH_OWNER"), players: byRole("PLAYER") }).toEqual({
       admins: 1,
-      owners: 2,
-      players: 41,
+      owners: 4,
+      players: 61,
     });
 
     for (const email of [SEED_STAFF.admin.email, SEED_STAFF.owner.email, playerEmail("a", 0), playerEmail("b", 5), playerEmail("h", 4)]) {
@@ -184,7 +188,7 @@ describe("development world", () => {
     }
 
     expect(await db.match.count({ where: { status: "VERIFIED" } })).toBe(
-      CORE_FIXTURES.length + BACKGROUND_FIXTURES.length,
+      CORE_FIXTURES.length + BACKGROUND_FIXTURES.length + CITY_FIXTURES.length,
     );
     const newTeam = teams.find((t) => t.name === "Bir Mourad Rais FC")!;
     expect(newTeam.rating!.matchesPlayed).toBe(0);
@@ -240,7 +244,7 @@ describe("development world", () => {
         }),
       });
       const seeded = await read();
-      expect(seeded.histories).toHaveLength((CORE_FIXTURES.length + BACKGROUND_FIXTURES.length) * 10);
+      expect(seeded.histories).toHaveLength((CORE_FIXTURES.length + BACKGROUND_FIXTURES.length + CITY_FIXTURES.length) * 10);
 
       await rebuildPlayerRatings({ confirm: true }, db);
       expect(await read()).toEqual(seeded);
@@ -296,6 +300,81 @@ describe("development world", () => {
     });
     const window = team.availabilities.find((a) => a.status === "OPEN")!;
     expect(atlas.map((a) => a.startAt)).toContainEqual(window.startAt);
+  });
+
+  describe("cities", () => {
+    const OTHER_CITIES: City[] = ["BLIDA", "ORAN"];
+    const openWindows = (city: City) =>
+      db.teamAvailability.findMany({ where: { status: "OPEN", city }, include: { team: true } });
+
+    /** The Teams a window finds, by the same rule as the recommendations. */
+    async function opponentsOf(window: Awaited<ReturnType<typeof openWindows>>[number]): Promise<string[]> {
+      const windows = await db.teamAvailability.findMany({ where: { status: "OPEN" }, include: { team: true } });
+      const strengths = await getTeamStrengths(windows, db);
+      const side = (w: (typeof windows)[number]) => ({
+        team: { id: w.teamId, isActive: true, hasActiveCaptain: true, strength: strengths.get(strengthKey(w.teamId, w.format))! },
+        availability: { ...w, origin: { lat: w.originLat, lng: w.originLng } },
+      });
+      return windows
+        .filter((w) => checkRecommendationEligibility(side(window), side(w)).eligible)
+        .map((w) => w.team.name)
+        .sort();
+    }
+
+    it.each(OTHER_CITIES)("has two Teams in %s whose open windows find each other and nobody else", async (city) => {
+      const windows = await openWindows(city);
+      expect(windows).toHaveLength(2);
+      const [first, second] = windows as [(typeof windows)[number], (typeof windows)[number]];
+      expect([first.team.city, second.team.city]).toEqual([city, city]);
+      expect(await opponentsOf(first)).toEqual([second.team.name]);
+      expect(await opponentsOf(second)).toEqual([first.team.name]);
+    });
+
+    it("lets Atlas Hydra FC find both Oran Teams by moving its window to Oran", async () => {
+      const [window] = (await openWindows("ALGIERS")).filter((w) => w.team.name === "Atlas Hydra FC");
+      const { centre, startingRadiusKm } = CITIES.ORAN;
+      const moved = { ...window!, originLat: centre.lat, originLng: centre.lng, radiusKm: startingRadiusKm };
+      expect(await opponentsOf(moved)).toEqual((await openWindows("ORAN")).map((w) => w.team.name).sort());
+    });
+
+    it.each(OTHER_CITIES)("has a Pitch in %s with an owner of its own, that every Team can book", async (city) => {
+      const pitches = await db.pitch.findMany({
+        where: { city: CITIES[city].name, isActive: true },
+        include: { owner: { include: { pitches: true } }, gameOptions: true },
+      });
+      expect(pitches).toHaveLength(1);
+      expect(isInCity(pitches[0]!, city)).toBe(true);
+      expect(pitches[0]!.owner.pitches).toHaveLength(1);
+      expect(pitches[0]!.gameOptions.some((o) => o.isActive && o.format === "FIVE_A_SIDE")).toBe(true);
+    });
+
+    it("ranks only a city's own Teams on its Leaderboard", async () => {
+      const ranked: Partial<Record<City, string[]>> = {};
+      for (const city of citySchema.options) {
+        const { items } = await getLeaderboard({ area: city, page: 1, pageSize: 50 }, db);
+        ranked[city] = items.map((item) => item.team.name);
+      }
+      expect(ranked.ALGIERS).toHaveLength(7);
+      expect(ranked.ORAN!.sort()).toEqual(["Akid Lotfi Stars", "Sidi El Houari FC"]);
+      expect(ranked.BLIDA!.sort()).toEqual(["Bab Essebt FC", "Ouled Yaich United"]);
+    });
+
+    it("leaves the Algiers Players without cities, so the app still asks them", async () => {
+      const members = await db.teamMembership.findMany({ include: { user: true, team: true } });
+      for (const { user, team } of members) {
+        expect(user.cities, user.email).toEqual(team.city === "ALGIERS" ? [] : [team.city]);
+        expect(isInCity({ lat: user.lat!, lng: user.lng! }, team.city), user.email).toBe(true);
+      }
+    });
+
+    it("plays every match and challenge in the home Team's city", async () => {
+      const bookings = await db.booking.findMany({ include: { pitch: true, challenge: true, challengerTeam: true } });
+      for (const { pitch, challenge, challengerTeam } of bookings) {
+        expect(challenge!.city).toBe(challengerTeam!.city);
+        const agreed = { lat: challenge!.originLat, lng: challenge!.originLng };
+        expect(haversineKm(pitch, agreed)).toBeLessThanOrEqual(challenge!.radiusKm);
+      }
+    });
   });
 
   it("matches reliability counters to the seeded booking outcomes", async () => {

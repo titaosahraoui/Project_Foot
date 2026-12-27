@@ -10,18 +10,20 @@ export const SEED_PASSWORD = "password123";
 export const SEED_EMAIL_DOMAIN = "footconnect.local";
 export const STARTING_RATING = 1000;
 export const SEED_FORMAT: MatchFormat = "FIVE_A_SIDE";
-/** Every seeded Team, window and challenge is here. */
-export const SEED_CITY: City = "ALGIERS";
 
 export const seedEmail = (local: string) => `${local}@${SEED_EMAIL_DOMAIN}`;
 
-export const TEAM_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h", "i"] as const;
+export const TEAM_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"] as const;
 export type TeamKey = (typeof TEAM_KEYS)[number];
 export const CORE_TEAM_KEYS: readonly TeamKey[] = ["a", "b"];
+/** The Teams outside Algiers: two in Oran, then two in Blida. */
+export const CITY_TEAM_KEYS: readonly TeamKey[] = ["j", "k", "l", "m"];
 
 export interface SeedTeam {
   key: TeamKey;
   name: string;
+  /** The home city. */
+  city: City;
   district: string;
   lat: number;
   lng: number;
@@ -36,6 +38,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "a",
     name: "Atlas Hydra FC",
+    city: "ALGIERS",
     district: "Hydra",
     lat: 36.7436,
     lng: 3.0425,
@@ -45,6 +48,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "b",
     name: "Casbah United",
+    city: "ALGIERS",
     district: "Casbah",
     lat: 36.7845,
     lng: 3.0592,
@@ -54,6 +58,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "c",
     name: "Kouba Stars",
+    city: "ALGIERS",
     district: "Kouba",
     lat: 36.7275,
     lng: 3.0845,
@@ -63,6 +68,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "d",
     name: "Cheraga United",
+    city: "ALGIERS",
     district: "Cheraga",
     lat: 36.767,
     lng: 2.955,
@@ -72,6 +78,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "e",
     name: "El Biar Sporting",
+    city: "ALGIERS",
     district: "El Biar",
     lat: 36.7682,
     lng: 3.0312,
@@ -81,6 +88,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "f",
     name: "Bab El Oued FC",
+    city: "ALGIERS",
     district: "Bab El Oued",
     lat: 36.7905,
     lng: 3.0538,
@@ -90,6 +98,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
   {
     key: "g",
     name: "Ben Aknoun Tigers",
+    city: "ALGIERS",
     district: "Ben Aknoun",
     lat: 36.7565,
     lng: 3.0125,
@@ -100,6 +109,7 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
     // The "new Team" case: no matches, no reliability history.
     key: "h",
     name: "Bir Mourad Rais FC",
+    city: "ALGIERS",
     district: "Bir Mourad Rais",
     lat: 36.7325,
     lng: 3.0515,
@@ -110,12 +120,53 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
     // The "strong new Team" case: no matches of its own, and Players who win with Teams F and C.
     key: "i",
     name: "Algiers Select",
+    city: "ALGIERS",
     district: "Algiers Centre",
     lat: 36.7702,
     lng: 3.0581,
     skillLevel: "ADVANCED",
     players: [],
     borrowed: [["f", 1], ["f", 2], ["f", 3], ["c", 1], ["c", 2]],
+  },
+  {
+    key: "j",
+    name: "Sidi El Houari FC",
+    city: "ORAN",
+    district: "Sidi El Houari",
+    lat: 35.7052,
+    lng: -0.6561,
+    skillLevel: "INTERMEDIATE",
+    players: ["Houari Belarbi", "Kada Benhamou", "Nour Senouci", "Abdelhak Meddah", "Sofiane Bekkar"],
+  },
+  {
+    key: "k",
+    name: "Akid Lotfi Stars",
+    city: "ORAN",
+    district: "Akid Lotfi",
+    lat: 35.7139,
+    lng: -0.5925,
+    skillLevel: "INTERMEDIATE",
+    players: ["Reda Bouchikhi", "Ilyas Hamou", "Zinedine Tahar", "Amir Benyahia", "Walid Kerroum"],
+  },
+  {
+    key: "l",
+    name: "Bab Essebt FC",
+    city: "BLIDA",
+    district: "Bab Essebt",
+    lat: 36.4741,
+    lng: 2.8247,
+    skillLevel: "INTERMEDIATE",
+    players: ["Merouane Dahmani", "Hakim Sebti", "Islam Rouabah", "Fouad Zitouni", "Chakib Mahdi"],
+  },
+  {
+    key: "m",
+    name: "Ouled Yaich United",
+    city: "BLIDA",
+    district: "Ouled Yaich",
+    lat: 36.4993,
+    lng: 2.8602,
+    skillLevel: "INTERMEDIATE",
+    players: ["Billel Guenane", "Raouf Ameur", "Yanis Laribi", "Seif Boualem", "Mounir Hachemi"],
   },
 ];
 
@@ -134,10 +185,12 @@ export const SEED_STAFF = {
   admin: { email: seedEmail("admin"), displayName: "Nadia Benali" },
   owner: { email: seedEmail("owner"), displayName: "Karim Haddad" },
   owner2: { email: seedEmail("owner2"), displayName: "Samir Bouzid" },
+  owner3: { email: seedEmail("owner3"), displayName: "Abdelkrim Mansour" },
+  owner4: { email: seedEmail("owner4"), displayName: "Leila Ferroukhi" },
 } as const;
-export type OwnerKey = "owner" | "owner2";
+export type OwnerKey = Exclude<keyof typeof SEED_STAFF, "admin">;
 
-export const PITCH_KEYS = ["hydra", "casbah", "elbiar", "kouba"] as const;
+export const PITCH_KEYS = ["hydra", "casbah", "elbiar", "kouba", "oran", "blida"] as const;
 export type PitchKey = (typeof PITCH_KEYS)[number];
 
 export interface SeedGameOption {
@@ -153,6 +206,7 @@ export interface SeedPitch {
   name: string;
   description: string;
   address: string;
+  city: City;
   lat: number;
   lng: number;
   surface: PitchSurface;
@@ -160,7 +214,7 @@ export interface SeedPitch {
   photoCount: number;
   bufferMinutes: number;
   leadTimeMinutes: number;
-  /** Opening hours in Algiers local time. Days: 0 = Sunday to 6 = Saturday. */
+  /** Operating Hours, in local time. Days: 0 = Sunday to 6 = Saturday. */
   hours: { days: number[]; from: number; to: number }[];
   gameOptions: SeedGameOption[];
   /** A Pitch Block, in days from today and Algiers local hours. */
@@ -177,6 +231,7 @@ export const SEED_PITCHES: readonly SeedPitch[] = [
     name: "Hydra Arena",
     description: "Floodlit artificial turf in the heart of Hydra, with a dividable 7-a-side field.",
     address: "12 Rue Djamel Cherif, Hydra",
+    city: "ALGIERS",
     lat: 36.7441,
     lng: 3.0418,
     surface: "ARTIFICIAL_TURF",
@@ -199,6 +254,7 @@ export const SEED_PITCHES: readonly SeedPitch[] = [
     name: "Casbah Indoor Five",
     description: "Indoor parquet court near the Casbah. Evening sessions only.",
     address: "4 Boulevard de la Victoire, Casbah",
+    city: "ALGIERS",
     lat: 36.7839,
     lng: 3.0601,
     surface: "INDOOR_PARQUET",
@@ -216,6 +272,7 @@ export const SEED_PITCHES: readonly SeedPitch[] = [
     name: "El Biar Grass Park",
     description: "Full-size natural grass with a 7-a-side layout. Split weekday and weekend hours.",
     address: "30 Boulevard Bougara, El Biar",
+    city: "ALGIERS",
     lat: 36.7689,
     lng: 3.0305,
     surface: "NATURAL_GRASS",
@@ -241,6 +298,7 @@ export const SEED_PITCHES: readonly SeedPitch[] = [
     name: "Kouba Five Center",
     description: "Neighbourhood 5-a-side turf in Kouba.",
     address: "8 Avenue des Freres Abdeslami, Kouba",
+    city: "ALGIERS",
     lat: 36.7281,
     lng: 3.0839,
     surface: "ARTIFICIAL_TURF",
@@ -249,6 +307,46 @@ export const SEED_PITCHES: readonly SeedPitch[] = [
     bufferMinutes: 0,
     leadTimeMinutes: 120,
     hours: [{ days: EVERY_DAY, from: 16, to: 23 }],
+    gameOptions: [
+      { format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: 4500 },
+      { format: "FIVE_A_SIDE", durationMinutes: 90, priceDzd: 6500 },
+    ],
+  },
+  {
+    key: "oran",
+    owner: "owner3",
+    name: "Front de Mer Five",
+    description: "Floodlit 5-a-side turf a short walk from the Oran seafront.",
+    address: "21 Boulevard de l'ALN, Oran",
+    city: "ORAN",
+    lat: 35.7049,
+    lng: -0.6402,
+    surface: "ARTIFICIAL_TURF",
+    amenities: ["LIGHTING", "CHANGING_ROOMS", "PARKING"],
+    photoCount: 1,
+    bufferMinutes: 0,
+    leadTimeMinutes: 120,
+    hours: [{ days: EVERY_DAY, from: 9, to: 23 }],
+    gameOptions: [
+      { format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: 5000 },
+      { format: "FIVE_A_SIDE", durationMinutes: 90, priceDzd: 7000 },
+    ],
+  },
+  {
+    key: "blida",
+    owner: "owner4",
+    name: "Mitidja Five",
+    description: "5-a-side turf near the centre of Blida.",
+    address: "15 Avenue Kritli Mokhtar, Blida",
+    city: "BLIDA",
+    lat: 36.4768,
+    lng: 2.8339,
+    surface: "ARTIFICIAL_TURF",
+    amenities: ["LIGHTING", "CHANGING_ROOMS", "PARKING"],
+    photoCount: 1,
+    bufferMinutes: 0,
+    leadTimeMinutes: 120,
+    hours: [{ days: EVERY_DAY, from: 9, to: 23 }],
     gameOptions: [
       { format: "FIVE_A_SIDE", durationMinutes: 60, priceDzd: 4500 },
       { format: "FIVE_A_SIDE", durationMinutes: 90, priceDzd: 6500 },
@@ -314,6 +412,18 @@ export const BACKGROUND_FIXTURES: readonly SeedFixture[] = [
   fx(22, 17, "d", "e", 3, 1, "hydra"),
   fx(17, 20, "f", "g", 2, 0, "kouba"),
   fx(15, 20, "c", "f", 1, 2, "kouba"),
+];
+
+/** Four matches between the two Oran Teams and four between the two Blida Teams: all past Placement. */
+export const CITY_FIXTURES: readonly SeedFixture[] = [
+  fx(44, 19, "j", "k", 2, 1, "oran"),
+  fx(42, 19, "l", "m", 1, 1, "blida"),
+  fx(37, 19, "k", "j", 0, 0, "oran"),
+  fx(35, 19, "m", "l", 3, 1, "blida"),
+  fx(25, 19, "j", "k", 1, 3, "oran", 90),
+  fx(23, 19, "l", "m", 2, 0, "blida", 90),
+  fx(18, 19, "k", "j", 1, 2, "oran"),
+  fx(16, 19, "m", "l", 2, 1, "blida"),
 ];
 
 /** Reliability blemishes, both on background Teams. Scores are unused. */
