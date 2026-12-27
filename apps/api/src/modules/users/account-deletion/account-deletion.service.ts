@@ -101,7 +101,12 @@ async function deleteAccount(
   await withTransaction(async (tx) => {
     const account = await repo.lockAccount(userId, tx);
     if (!account || account.deletedAt) throw new HttpError(401, "User no longer exists");
-    if (confirmation) await mySignInMethodsService.redeemConfirmation(userId, confirmation, tx);
+    if (confirmation) {
+      if ("identity" in confirmation && account.passwordHash !== null) {
+        throw new HttpError(409, "Your account has a password. Confirm with that.");
+      }
+      await mySignInMethodsService.redeemConfirmation(userId, confirmation, tx);
+    }
 
     const { captains, emptyTeamIds } = await teamsService.leaveAllTeams(userId, newCaptains, tx);
 

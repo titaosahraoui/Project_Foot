@@ -570,6 +570,8 @@ describe("the signed-in Player's Sign-in methods (integration, #302)", () => {
       body: { code: "SIGN_IN_EXPIRED" },
     });
     expect((await add(accessToken, "password", { newPassword, signIn: await googleProof(ada) })).status).toBe(409);
+    // From now on the password confirms deleting the account.
+    expect((await deleteAccount(accessToken, { signIn: await googleProof(ada) })).status).toBe(409);
   });
 
   it("adds Google but no password while Apple hides the address", async () => {
