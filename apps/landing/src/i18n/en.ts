@@ -276,7 +276,7 @@ export const en = {
           "Your sign-ins: which app, when it started and when it was last used.",
           "A copy of our answer to some of your requests, so that a request sent twice is handled once.",
           "Technical logs of requests to our service: the time, the page or action, your IP address and the type of device or app. Our host deletes them after 7 days.",
-          "Your IP address and the email typed at sign-in, for about a minute, to stop people from guessing passwords.",
+          "Your IP address, and the email or account you use, for about a minute each time you register, sign in, stay signed in or give your password. It stops people from guessing passwords.",
         ],
       },
       {
@@ -295,7 +295,8 @@ export const en = {
         points: [
           "Players signed in to the app can see your name, picture, position, Teams, Elo and the Lineups you played in.",
           "Other Teams see your Team's city and a distance rounded up to a whole kilometre, never your location.",
-          "When you request a Booking as Captain, your name and email go to the Pitch Owner and the other Captain.",
+          "When you request a Booking as Captain, the Pitch Owner and the Players of both Teams can see your name and email.",
+        "Players signed in to the app can read the message on your availability. Both Teams can read your challenge messages and the reasons you give, and the Pitch Owner can read the reasons about their Bookings and matches.",
           "FootConnect staff can see your data when they need to: to settle a dispute, answer you or fix a problem.",
           "Only you and FootConnect staff can see your bio, skill level, chosen cities and approximate location.",
         ],
@@ -337,7 +338,7 @@ export const en = {
         body: "These are erased at once, for good:",
         points: [
           "Your name, email, password, picture, bio, position, skill level, cities and location.",
-          "Your sign-ins, notifications and invitations.",
+          "Your sign-ins, your notifications, the invitations you received and our saved answers to your requests.",
           "Your messages and the reasons you wrote. If a dispute is still open, its reason stays until an Admin resolves it, then it's erased.",
         ],
       },
@@ -345,9 +346,11 @@ export const en = {
         title: "What deleting your account keeps",
         body: "Some things belong to other people too, so they stay without your name. They show Deleted player instead, and only a random number links them together.",
         points: [
-          "Bookings, matches, the Lineups you were in and the scores you submitted, because they are also the other Players' matches.",
+          "Availability and challenges, without your messages or the area you searched from.",
+        "Bookings, matches, the Lineups you were in and the scores you submitted, because they are also the other Players' matches.",
           "Your Elo history, because other Players' Elo was calculated from it.",
-          "Your Teams, with their name and logo. A Team with nobody left in it is archived.",
+          "Your Teams, with their name, logo and the invitations you sent for them. A Team with nobody left in it is archived.",
+        "An empty account record, with the dates it was created and deleted.",
         ],
       },
       {
@@ -393,12 +396,12 @@ export const en = {
     sections: [
       {
         title: "What is erased",
-        body: "Your name, email, password, picture, bio, position, skill level, cities, location, sign-ins, notifications, messages and the reasons you wrote. The reason in a dispute that is still open goes once an Admin resolves it. Technical logs go after 7 days.",
+        body: "Your name, email, password, picture, bio, position, skill level, cities, location, sign-ins, notifications, received invitations, messages and the reasons you wrote. The reason in a dispute that is still open goes once an Admin resolves it. Technical logs go after 7 days.",
         points: [],
       },
       {
         title: "What stays, without your name",
-        body: "Bookings, matches, Lineups, submitted scores and Elo history, because they also belong to the other Players. They show Deleted player instead of your name.",
+        body: "Availability, challenges, Bookings, matches, Lineups, submitted scores and Elo history, because they also belong to the other Players. They show Deleted player instead of your name. An empty account record stays too.",
         points: [],
       },
       {

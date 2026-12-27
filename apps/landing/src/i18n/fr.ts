@@ -276,7 +276,7 @@ export const fr: Messages = {
           "Vos connexions\u00a0: quelle application, quand elles ont commencé et quand elles ont servi pour la dernière fois.",
           "Une copie de notre réponse à certaines de vos demandes, pour qu'une demande envoyée deux fois ne soit traitée qu'une fois.",
           "Les journaux techniques des requêtes envoyées à notre service\u00a0: l'heure, la page ou l'action, votre adresse IP et le type d'appareil ou d'application. Notre hébergeur les supprime au bout de 7 jours.",
-          "Votre adresse IP et l'e-mail saisi à la connexion, pendant environ une minute, pour empêcher de deviner les mots de passe.",
+          "Votre adresse IP, et l'e-mail ou le compte utilisé, pendant environ une minute chaque fois que vous vous inscrivez, vous connectez, restez connecté ou donnez votre mot de passe. Cela empêche de deviner les mots de passe.",
         ],
       },
       {
@@ -295,7 +295,8 @@ export const fr: Messages = {
         points: [
           "Les joueurs connectés à l'application peuvent voir votre nom, votre photo, votre poste, vos équipes, votre Elo et les compositions où vous avez joué.",
           "Les autres équipes voient la ville de votre équipe et une distance arrondie au kilomètre supérieur, jamais votre position.",
-          "Quand vous demandez à réserver un terrain en tant que capitaine, votre nom et votre e-mail sont transmis au propriétaire du terrain et à l'autre capitaine.",
+          "Quand vous demandez à réserver un terrain en tant que capitaine, le propriétaire du terrain et les joueurs des deux équipes peuvent voir votre nom et votre e-mail.",
+        "Les joueurs connectés à l'application peuvent lire le message de vos disponibilités. Les deux équipes peuvent lire les messages de vos défis et les motifs que vous donnez, et le propriétaire du terrain peut lire les motifs liés à ses créneaux et à ses matchs.",
           "L'équipe de FootConnect peut voir vos données quand c'est nécessaire\u00a0: pour régler un litige, vous répondre ou corriger un problème.",
           "Seuls vous et l'équipe de FootConnect pouvez voir votre bio, votre niveau de jeu, les villes choisies et votre position approximative.",
         ],
@@ -337,7 +338,7 @@ export const fr: Messages = {
         body: "Ces données sont effacées immédiatement et définitivement\u00a0:",
         points: [
           "Votre nom, e-mail, mot de passe, photo, bio, poste, niveau de jeu, villes et position.",
-          "Vos connexions, vos notifications et vos invitations.",
+          "Vos connexions, vos notifications, les invitations reçues et nos réponses enregistrées à vos demandes.",
           "Vos messages et les motifs que vous avez écrits. Si un litige est encore ouvert, son motif reste jusqu'à ce qu'un administrateur le règle, puis il est effacé.",
         ],
       },
@@ -345,9 +346,11 @@ export const fr: Messages = {
         title: "Ce que la suppression du compte conserve",
         body: "Certaines données appartiennent aussi à d'autres\u00a0: elles restent, sans votre nom. L'application affiche «\u00a0Deleted player\u00a0» à la place, et seul un numéro aléatoire les relie entre elles.",
         points: [
-          "Les terrains réservés, les matchs, les compositions où vous étiez et les scores que vous avez saisis, car ce sont aussi les matchs des autres joueurs.",
+          "Les disponibilités et les défis, sans vos messages ni la zone où vous cherchiez.",
+        "Les terrains réservés, les matchs, les compositions où vous étiez et les scores que vous avez saisis, car ce sont aussi les matchs des autres joueurs.",
           "L'historique de votre Elo, car l'Elo d'autres joueurs a été calculé à partir de lui.",
-          "Vos équipes, avec leur nom et leur logo. Une équipe qui n'a plus aucun joueur est archivée.",
+          "Vos équipes, avec leur nom, leur logo et les invitations que vous avez envoyées pour elles. Une équipe qui n'a plus aucun joueur est archivée.",
+        "Une fiche de compte vide, avec ses dates de création et de suppression.",
         ],
       },
       {
@@ -393,17 +396,17 @@ export const fr: Messages = {
     sections: [
       {
         title: "Ce qui est effacé",
-        body: "Votre nom, e-mail, mot de passe, photo, bio, poste, niveau de jeu, villes, position, connexions, notifications, messages et les motifs que vous avez écrits. Le motif d'un litige encore ouvert est effacé quand un administrateur le règle. Les journaux techniques sont supprimés au bout de 7 jours.",
+        body: "Votre nom, e-mail, mot de passe, photo, bio, poste, niveau de jeu, villes, position, connexions, notifications, invitations reçues, messages et les motifs que vous avez écrits. Le motif d'un litige encore ouvert est effacé quand un administrateur le règle. Les journaux techniques sont supprimés au bout de 7 jours.",
         points: [],
       },
       {
         title: "Ce qui reste, sans votre nom",
-        body: "Les terrains réservés, les matchs, les compositions, les scores saisis et l'historique d'Elo, car ils appartiennent aussi aux autres joueurs. L'application affiche «\u00a0Deleted player\u00a0» à la place de votre nom.",
+        body: "Les disponibilités, les défis, les terrains réservés, les matchs, les compositions, les scores saisis et l'historique d'Elo, car ils appartiennent aussi aux autres joueurs. L'application affiche «\u00a0Deleted player\u00a0» à la place de votre nom. Une fiche de compte vide reste aussi.",
         points: [],
       },
       {
         title: "Vos équipes",
-        body: "Si vous êtes capitaine et que votre équipe a d'autres joueurs, l'un d'eux devient capitaine. Une équipe où il n'y a personne d'autre est archivée, et ses défis ouverts et ses matchs à venir sont annulés.",
+        body: "Si vous êtes capitaine et que votre équipe a d'autres joueurs, l'un d'eux devient capitaine. Une équipe où il n'y a personne d'autre est archivée, et ses défis ouverts et ses prochains créneaux réservés sont annulés.",
         points: [],
       },
     ],
