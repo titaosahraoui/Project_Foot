@@ -4,6 +4,7 @@ import {
   avatarUrlSchema,
   displayNameSchema,
   emailSchema,
+  playerCodeSchema,
   playerPositionSchema,
   skillLevelSchema,
   userRoleSchema,
@@ -80,6 +81,8 @@ export const authUserSchema = z
     avatarUrl: avatarUrlSchema.nullable(),
     /** Where the Player plays, in the order they chose. Empty until the app has asked. */
     cities: z.array(citySchema),
+    /** What a Captain types to invite this Player. Null for Pitch Owners and Admins. */
+    playerCode: playerCodeSchema.nullable(),
     createdAt: z.string(),
   })
   .refine((value) => (value.lat === null) === (value.lng === null), {

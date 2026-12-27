@@ -31,6 +31,7 @@ import type {
   FormatCode,
   HealthStatus,
   Invitation,
+  InviteInput,
   LeaderboardQuery,
   ListBookingsInput,
   ListMatchesQuery,
@@ -186,7 +187,7 @@ export interface ApiClient {
     format: FormatCode,
     input: SetTeamLineupInput,
   ): Promise<TeamLineup>;
-  inviteToTeam(teamId: string, email: string): Promise<void>;
+  inviteToTeam(teamId: string, input: InviteInput): Promise<void>;
   getInvitations(): Promise<Invitation[]>;
   acceptInvitation(invitationId: string): Promise<TeamDetail>;
   declineInvitation(invitationId: string): Promise<void>;
@@ -469,8 +470,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     getTeamLineups: (teamId) => request<TeamLineup[]>(`/api/v1/teams/${teamId}/lineups`),
     setTeamLineup: (teamId, format, input) =>
       put<TeamLineup>(`/api/v1/teams/${teamId}/lineups/${format}`, input),
-    inviteToTeam: async (teamId, email) => {
-      await post<void>(`/api/v1/teams/${teamId}/invitations`, { email });
+    inviteToTeam: async (teamId, input) => {
+      await post<void>(`/api/v1/teams/${teamId}/invitations`, input);
     },
     getInvitations: () => request<Invitation[]>("/api/v1/teams/invitations"),
     acceptInvitation: (invitationId) =>

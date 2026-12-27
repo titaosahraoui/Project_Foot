@@ -16,7 +16,10 @@ export async function lockAccount(
   return rows[0] ?? null;
 }
 
-/** Empties the row of everything that says who the Player was, and frees their email. */
+/**
+ * Empties the row of everything that says who the Player was, and frees their email. The Player
+ * code stays, finding nobody, so it is never given to someone else.
+ */
 export async function eraseAccount(id: string, now: Date, db: RepositoryContext): Promise<void> {
   await db.user.update({
     where: { id },

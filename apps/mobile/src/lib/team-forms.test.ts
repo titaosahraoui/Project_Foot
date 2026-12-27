@@ -17,18 +17,21 @@ describe("checkTeamName", () => {
 });
 
 describe("checkInvite", () => {
-  it("checks an invitation's email", () => {
-    expect(checkInvite("")).toEqual({
-      ok: false,
-      problems: [{ field: "email", message: "Enter the Player's email address." }],
-    });
-    expect(checkInvite("yacine@")).toEqual({
-      ok: false,
-      problems: [{ field: "email", message: "Enter an email address like name@example.com." }],
-    });
+  const problem = (message: string) => ({ ok: false, problems: [{ field: "invitee", message }] });
+
+  it("checks what the Captain typed", () => {
+    expect(checkInvite(" ")).toEqual(problem("Enter the Player's email address or Player code."));
+    expect(checkInvite("yacine@")).toEqual(problem("Enter an email address like name@example.com."));
+    expect(checkInvite("K7M-4Q")).toEqual(problem("Enter an email address, or a Player code like K7M-4QX."));
   });
 
   it("sends the trimmed email", () => {
     expect(checkInvite(" yacine@example.com ")).toEqual({ ok: true, input: { email: "yacine@example.com" } });
+  });
+
+  it("sends a code typed in any case, with or without the dash", () => {
+    for (const typed of ["K7M-4QX", " k7m4qx "]) {
+      expect(checkInvite(typed)).toEqual({ ok: true, input: { playerCode: "K7M4QX" } });
+    }
   });
 });

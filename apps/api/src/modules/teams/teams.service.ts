@@ -2,6 +2,7 @@ import type {
   CreateTeamInput,
   FormatCode,
   Invitation,
+  InviteInput,
   PlayerCard,
   PlayerPosition,
   PlayerRatingSummary,
@@ -20,6 +21,7 @@ import * as ratingsService from "../ratings/ratings.service";
 import * as bookingsService from "../bookings/bookings.service";
 import { SUPPORTED_FORMATIONS, validateLineup } from "./lineup-rules";
 import * as matchesService from "../matches/matches.service";
+import { findPlayerByCode } from "../users/users.service";
 import { strength } from "./strength";
 import * as repo from "./teams.repository";
 import type {
@@ -430,10 +432,16 @@ export async function getSavedLineup(
   };
 }
 
-export async function invite(teamId: string, userId: string, email: string): Promise<void> {
+export async function invite(teamId: string, userId: string, input: InviteInput): Promise<void> {
   await assertActiveCaptain(teamId, userId);
-  const invitee = await repo.findUserByEmail(email);
-  if (!invitee) throw new HttpError(404, "No registered user with that email");
+  const byCode = "playerCode" in input;
+  const invitee = byCode
+    ? await findPlayerByCode(input.playerCode)
+    : await repo.findUserByEmail(input.email);
+  if (!invitee) {
+    const what = byCode ? "code" : "email address";
+    throw new HttpError(404, `No Player has that ${what}. Check it with them.`);
+  }
   const existing = await repo.findMembership(teamId, invitee.id);
   if (existing && existing.status === "ACTIVE") {
     throw new HttpError(409, "That user is already a team member");

@@ -1,18 +1,28 @@
 import { describe, expect, it } from "vitest";
 import { authUserSchema, registerSchema } from "./auth";
-import { createPitchOwnerSchema, playerPositionSchema, updateProfileSchema } from "./user";
+import { inviteSchema } from "./team";
+import {
+  createPitchOwnerSchema,
+  formatPlayerCode,
+  playerCodeSchema,
+  playerPositionSchema,
+  updateProfileSchema,
+} from "./user";
 
 const authUser = {
   id: "a3e71937-c162-4b16-a6c1-46272efd45f4",
   email: "player@example.com",
   displayName: "Player One",
   roles: ["PLAYER"],
+  mustChangePassword: false,
   skillLevel: "INTERMEDIATE",
   position: "MID",
   lat: 36.7538,
   lng: 3.0588,
   bio: null,
   avatarUrl: "https://example.com/avatar.png",
+  cities: ["ALGIERS"],
+  playerCode: "K7M4QX",
   createdAt: "2026-08-12T12:00:00.000Z",
 } as const;
 
@@ -26,6 +36,26 @@ describe("playerPositionSchema", () => {
 
   it("rejects free-form positions", () => {
     expect(playerPositionSchema.safeParse("ST").success).toBe(false);
+  });
+});
+
+describe("Player code", () => {
+  it.each(["K7M4QX", "K7M-4QX", " k7m-4qx ", "k7m 4qx"])("reads %j as one code", (typed) => {
+    expect(playerCodeSchema.parse(typed)).toBe("K7M4QX");
+  });
+
+  it.each(["", "K7M4Q", "K7M4QXA", "K0M4QX", "KIM4QX"])("refuses %j", (typed) => {
+    expect(playerCodeSchema.safeParse(typed).success).toBe(false);
+  });
+
+  it("is shown in two halves", () => {
+    expect(formatPlayerCode("K7M4QX")).toBe("K7M-4QX");
+  });
+
+  it("invites by email, as installed apps do, or by code", () => {
+    expect(inviteSchema.parse({ email: "a@b.dz" })).toEqual({ email: "a@b.dz" });
+    expect(inviteSchema.parse({ playerCode: "k7m-4qx" })).toEqual({ playerCode: "K7M4QX" });
+    expect(inviteSchema.safeParse({}).success).toBe(false);
   });
 });
 

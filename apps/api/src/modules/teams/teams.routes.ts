@@ -1,5 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
+import { inviteRateLimit } from "../../middleware/rate-limit";
 import { requireAuth } from "../../middleware/require-auth";
 import { requireRole } from "../../middleware/require-role";
 import * as c from "./teams.controller";
@@ -31,5 +32,5 @@ teamsRouter.post("/:id/archive", asyncHandler(c.archiveTeamHandler));
 teamsRouter.post("/:id/reactivate", asyncHandler(c.reactivateTeamHandler));
 teamsRouter.get("/:id/lineups", asyncHandler(c.getLineupsHandler));
 teamsRouter.put("/:id/lineups/:format", asyncHandler(c.setLineupHandler));
-teamsRouter.post("/:id/invitations", asyncHandler(c.inviteHandler));
+teamsRouter.post("/:id/invitations", inviteRateLimit, asyncHandler(c.inviteHandler));
 teamsRouter.delete("/:id/members/:userId", asyncHandler(c.removeMemberHandler));
