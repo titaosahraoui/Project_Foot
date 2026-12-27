@@ -84,8 +84,10 @@ export interface ExternalIdentity {
   fromExpoGo: boolean;
 }
 
+/** The code tells the app to start again, where a wrong password can be typed again. */
 export function invalidSignIn(provider: SignInProvider): HttpError {
-  return new HttpError(401, `That ${PROVIDER_NAMES[provider]} sign-in is no longer valid. Try again.`);
+  const message = `That ${PROVIDER_NAMES[provider]} sign-in is no longer valid. Try again.`;
+  return new HttpError(401, message, "SIGN_IN_EXPIRED");
 }
 
 /** Checks the token's signature, issuer, audience and expiry. The caller checks the nonce. */

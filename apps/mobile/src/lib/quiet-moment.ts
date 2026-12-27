@@ -25,6 +25,7 @@ type RouteName = keyof (AuthStackParamList &
 const PAGE_KINDS: Record<RouteName, PageKind> = {
   Login: "signIn",
   Register: "signIn",
+  FinishSignIn: "signIn",
 
   HomeMain: "page",
   Notifications: "page",

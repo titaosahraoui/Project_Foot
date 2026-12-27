@@ -82,17 +82,18 @@ export async function deletePlayer(plan: PlayerDeletionPlan, now: Date = new Dat
   const newCaptains = plan.toHandOver.flatMap(({ id, newCaptainId }) =>
     newCaptainId ? [{ teamId: id, userId: newCaptainId }] : [],
   );
-  await deleteAccount(plan.userId, newCaptains, now);
+  await deleteAccount(plan.userId, undefined, newCaptains, now);
 }
 
 /**
  * Erases the person and keeps the matches (ADR 0008). The Captain of each Team takes over what the
  * Player left unfinished there, and a Team left without a Player is archived and its upcoming
- * Bookings cancelled. All of it happens, or none.
+ * Bookings cancelled. All of it happens, or none. `checkedPasswordHash` is what the Player's password was
+ * checked against; staff give none.
  */
 async function deleteAccount(
   userId: string,
-  passwordHash: string,
+  checkedPasswordHash: string | undefined,
   newCaptains: DeleteAccountDto["newCaptains"],
   now: Date,
 ): Promise<void> {
@@ -100,7 +101,7 @@ async function deleteAccount(
     const account = await repo.lockAccount(userId, tx);
     if (!account || account.deletedAt) throw new HttpError(401, "User no longer exists");
     // Taken over since the password was checked (ADR 0009): the account is someone else's now.
-    if (account.passwordHash !== passwordHash) {
+    if (checkedPasswordHash !== undefined && account.passwordHash !== checkedPasswordHash) {
       throw new HttpError(409, "Your password changed meanwhile. Try again.");
     }
 

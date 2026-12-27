@@ -124,6 +124,15 @@ In Render: `footconnect-api` → **Environment**. Save and deploy. The API refus
 
 An Android token is made for the **web** client ID the app is configured with, not for the Android one.
 
+The app needs a build that includes Google's library. Set these as EAS environment variables for that build:
+
+| Variable                           | Value                                                    |
+| ---------------------------------- | -------------------------------------------------------- |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | The web client ID. Without it, no build has the library  |
+| `EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID` | The iOS client ID. Needed as well, for iPhone            |
+
+Builds without them, and Expo Go, keep the button greyed out even when the API says Google is on.
+
 ### Apple
 
 Needs the Apple Developer membership. iPhone only.

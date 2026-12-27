@@ -1,6 +1,7 @@
 import type {
   AdminBookingOutcomeDispute,
   AdminMatchResultDispute,
+  AppleSignInDto,
   AuthResponse,
   AuthUser,
   ChangePasswordDto,
@@ -29,6 +30,7 @@ import type {
   DisputeBookingOutcomeInput,
   DisputeMatchResultInput,
   FormatCode,
+  GoogleSignInDto,
   HealthStatus,
   Invitation,
   InviteInput,
@@ -74,6 +76,8 @@ import type {
   ScheduledMatchSummary,
   SetPitchAvailabilityRulesInput,
   SetTeamLineupInput,
+  SignInMethodsResponse,
+  SignInNonceResponse,
   SubmitMatchLineupInput,
   SubmitMatchResultInput,
   TeamAvailability,
@@ -159,6 +163,12 @@ export interface ApiClient {
   register(input: RegisterInput): Promise<AuthResponse>;
   login(input: LoginInput): Promise<AuthResponse>;
   refresh(refreshToken?: string): Promise<AuthResponse>;
+  /** Which of Google and Apple are on, per platform. */
+  getSignInMethods(): Promise<SignInMethodsResponse>;
+  /** The nonce to pass to Google or Apple. It signs in once. */
+  createSignInNonce(): Promise<SignInNonceResponse>;
+  signInWithGoogle(input: GoogleSignInDto): Promise<AuthResponse>;
+  signInWithApple(input: AppleSignInDto): Promise<AuthResponse>;
   logout(refreshToken?: string): Promise<void>;
   /** Replace the password. Signs out the account's other sessions; the calling session stays signed in. */
   changePassword(input: ChangePasswordDto): Promise<AuthUser>;
@@ -442,6 +452,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
           ? { refreshToken, surface: options.surface }
           : { surface: options.surface },
       ),
+    getSignInMethods: () => request<SignInMethodsResponse>("/api/v1/auth/methods"),
+    createSignInNonce: () => post<SignInNonceResponse>("/api/v1/auth/nonce"),
+    signInWithGoogle: (input) => post<AuthResponse>("/api/v1/auth/google", input),
+    signInWithApple: (input) => post<AuthResponse>("/api/v1/auth/apple", input),
     logout: async (refreshToken) => {
       await post<void>("/api/v1/auth/logout", refreshToken ? { refreshToken } : {});
     },

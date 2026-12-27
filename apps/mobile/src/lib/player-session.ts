@@ -2,9 +2,11 @@ import { createApiClient } from "@footconnect/api-client";
 import {
   getWrongAppMessage,
   hasStatus,
+  type AppleSignInDto,
   type AuthResponse,
   type AuthUser,
   type DeleteAccountInput,
+  type GoogleSignInDto,
   type LoginInput,
   type RegisterInput,
 } from "@footconnect/shared";
@@ -27,6 +29,7 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
   let current: Session | null = null;
   let listener: Listener | undefined;
   let restoring: Promise<void> | undefined;
+  let latestSignIn = 0;
   let writes = Promise.resolve();
 
   // SecureStore writes cannot be cancelled. A later logout or login must win.
@@ -89,8 +92,15 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
     return session;
   }
 
-  async function signIn(result: AuthResponse) {
+  /** The Player can leave a slow sign-in and start another: only the last one started counts. */
+  async function signIn(request: Promise<AuthResponse>) {
+    const attempt = ++latestSignIn;
+    const result = await request;
     if (!result.refreshToken) throw new Error("Missing refresh token");
+    if (attempt !== latestSignIn) {
+      void auth.logout(result.refreshToken).catch(() => undefined);
+      return;
+    }
     const session = start(result.refreshToken, result.accessToken);
     await persist(result.refreshToken);
     if (current === session) listener?.(result.user, null);
@@ -136,9 +146,18 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
       });
       return restoring;
     },
-    login: async (input: LoginInput) => signIn(await auth.login(input)),
+    login: async (input: LoginInput) => signIn(auth.login(input)),
     register: async (input: RegisterInput) =>
-      signIn(await auth.register(input)),
+      signIn(auth.register(input)),
+    /** Starts a Google or Apple sign-in, so an older one no longer counts. */
+    createSignInNonce() {
+      latestSignIn++;
+      return auth.createSignInNonce();
+    },
+    signInWithGoogle: async (input: GoogleSignInDto) =>
+      signIn(auth.signInWithGoogle(input)),
+    signInWithApple: async (input: AppleSignInDto) =>
+      signIn(auth.signInWithApple(input)),
     async logout() {
       const token = current?.refreshToken;
       await end(null);

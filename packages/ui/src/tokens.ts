@@ -298,6 +298,13 @@ export const stadium = {
   badgeSeam: "#ffffff",
 } as const;
 
+/** Google's sign-in button in its light theme, as Google's branding rules give it. Not ours to change. */
+export const googleButton = {
+  fill: "#ffffff",
+  stroke: "#747775",
+  text: "#1f1f1f",
+} as const;
+
 /**
  * Team crests: the top and bottom of each gradient. A Team's id picks one. None is lime, because
  * lime is kept for the one primary action.

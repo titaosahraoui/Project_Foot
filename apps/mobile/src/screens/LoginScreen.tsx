@@ -6,37 +6,47 @@ import { Button, haptics } from "@/components/stadium";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { ApiProblem, FloodlitPage, Notice } from "../components/auth";
+import { ApiProblem, ExternalSignInButtons, FloodlitPage, Notice } from "../components/auth";
 import { FormField, PasswordField, type InputRef } from "../components/forms";
 import { checkSignIn } from "../lib/auth-forms";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { useAuth } from "../lib/auth-context";
+import { WRONG_APP_TITLE } from "../lib/external-sign-in";
+import { announceProblem, useStartSignIn, type SignInProblem } from "../lib/use-external-sign-in";
 import { apiBaseUrl } from "../lib/api";
 import type { AuthStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "Login">;
-
-const WRONG_APP_TITLE = "This app is for Players";
-
-type ApiProblem = { message: string; wrongApp: boolean };
 
 export function LoginScreen({ navigation }: Props) {
   const { login, notice, retryRestore } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [attempted, setAttempted] = useState(false);
-  const [apiProblem, setApiProblem] = useState<ApiProblem | null>(null);
+  const [apiProblem, setApiProblem] = useState<SignInProblem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
+
+  const external = useStartSignIn({
+    onStart: () => setApiProblem(null),
+    onPending: (pending) => navigation.navigate("FinishSignIn", { pending }),
+    onProblem: showProblem,
+  });
+  const busy = submitting || external.running !== null;
 
   const check = checkSignIn({ email, password });
   const problems = attempted && !check.ok ? check.problems : [];
   const emailError = problemFor(problems, "email");
   const passwordError = problemFor(problems, "password");
 
+  function showProblem(problem: SignInProblem) {
+    setApiProblem(problem);
+    announceProblem(problem);
+  }
+
   async function onSubmit() {
-    if (submitting) return;
+    if (busy) return;
     setAttempted(true);
     setApiProblem(null);
     if (!check.ok) {
@@ -60,15 +70,7 @@ export function LoginScreen({ navigation }: Props) {
     } catch (loginError) {
       const wrongApp = getWrongAppMessage(loginError);
       const message = wrongApp ?? getLoginErrorMessage(loginError, apiBaseUrl);
-      setApiProblem({ message, wrongApp: wrongApp !== null });
-      // Android reads the live region that holds the Alert. iOS needs an explicit announcement,
-      // once per failed attempt.
-      if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibilityWithOptions(
-          wrongApp ? `${WRONG_APP_TITLE}. ${message}` : message,
-          { queue: true },
-        );
-      }
+      showProblem({ message, wrongApp: wrongApp !== null });
     } finally {
       setSubmitting(false);
     }
@@ -84,12 +86,15 @@ export function LoginScreen({ navigation }: Props) {
             variant="plain"
             role="link"
             label="No account? Create one"
+            disabled={busy}
             onPress={() => navigation.navigate("Register")}
           />
           {__DEV__ ? <Text className="text-muted-foreground text-center text-xs">API: {apiBaseUrl}</Text> : null}
         </View>
       }
     >
+      <ExternalSignInButtons running={external.running} disabled={busy} onPress={external.start} />
+
       <View className="gap-4">
         <FormField label="Email" nativeID="sign-in-email" error={emailError}>
           <Input
@@ -130,10 +135,10 @@ export function LoginScreen({ navigation }: Props) {
       {!apiProblem ? <Notice message={notice || null} /> : null}
 
       {retryRestore ? (
-        <Button variant="outline" label="Retry session" disabled={submitting} onPress={retryRestore} />
+        <Button variant="outline" label="Retry session" disabled={busy} onPress={retryRestore} />
       ) : null}
 
-      <Button variant="lime" haptic="none" label="Sign in" busy={submitting} onPress={onSubmit} />
+      <Button variant="lime" haptic="none" label="Sign in" busy={submitting} disabled={busy} onPress={onSubmit} />
     </FloodlitPage>
   );
 }

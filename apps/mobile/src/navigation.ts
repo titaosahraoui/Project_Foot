@@ -1,6 +1,7 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
 import type { FormatCode, MatchChallengeDetail, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import type { DivisionStanding } from "./lib/division-standing";
+import type { PendingSignIn } from "./lib/external-sign-in";
 
 /**
  * What the Lineup's pick sheet hands back to the page that opened it: the Player chosen for a
@@ -17,6 +18,8 @@ export type LineupPickResult = {
 export type AuthStackParamList = {
   Login: undefined;
   Register: undefined;
+  /** What a Google or Apple sign-in still needs: a name, or the way into the account with that address. */
+  FinishSignIn: { pending: PendingSignIn };
 };
 
 /**
