@@ -9,6 +9,7 @@ import {
   calculateChallengeBookingDeadline,
   calculateChallengeResponseDeadline,
   challengeStatusSchema,
+  cityArea,
   createMatchChallengeSchema,
   createTeamAvailabilitySchema,
   matchChallengeConditionsSchema,
@@ -74,6 +75,19 @@ describe("createTeamAvailabilitySchema defaults", () => {
     expect(parsed.radiusKm).toBe(10);
     expect(parsed.eloTolerance).toBe(150);
     expect(parsed.message).toBeUndefined();
+  });
+
+  it("starts from the city's radius when the window has a city", () => {
+    const { origin: _origin, ...inOran } = validInput({ city: "ORAN" });
+    expect(schema.parse(inOran).radiusKm).toBe(20);
+    expect(schema.parse({ ...inOran, radiusKm: 5 }).radiusKm).toBe(5);
+  });
+
+  it("needs a city, or an origin from an older app", () => {
+    const { origin: _origin, ...neither } = validInput();
+    const result = schema.safeParse(neither);
+    expect(result.success).toBe(false);
+    if (!result.success) expect(result.error.issues.map((i) => i.path.join("."))).toEqual(["city"]);
   });
 
   it("exposes a default instance that validates against the real clock", () => {
@@ -216,6 +230,11 @@ describe("approximate public area", () => {
       lat: 36.75,
       lng: 3.06,
     });
+  });
+
+  it("publishes a city's centre rounded, as every approximate area is", () => {
+    expect(cityArea("ALGIERS")).toEqual({ lat: 36.75, lng: 3.06 });
+    expect(cityArea("ORAN")).toEqual({ lat: 35.7, lng: -0.63 });
   });
 
   it("accepts a rounded area", () => {

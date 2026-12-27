@@ -11,13 +11,17 @@ import {
   buildUpdateTeamAvailabilitySchema,
   calculateChallengeBookingDeadline,
   calculateChallengeResponseDeadline,
+  CITIES,
+  cityArea,
   createMatchChallengeSchema,
   matchChallengeDetailSchema,
   matchChallengeResponseSchema,
   matchChallengeSummarySchema,
+  searchCentre,
   STARTING_ELO,
-  toApproximateArea,
   type ChallengeAction,
+  type City,
+  type Coordinates,
   type CreateMatchChallengeInput,
   type CreateTeamAvailabilityInput,
   type MatchChallengeDetail,
@@ -42,10 +46,12 @@ import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
+import { assertCitiesOpen } from "../cities/cities.service";
 import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as usersService from "../users/users.service";
 import {
   assertCanCancelAvailability,
   assertNoOpenOverlap,
@@ -59,8 +65,18 @@ import {
 
 // Public surface of the matchmaking module.
 
-function approximateAreaOf(record: TeamAvailabilityRecord) {
-  return toApproximateArea({ lat: record.originLat, lng: record.originLng });
+/**
+ * A window's city: its own, or its Team's home city when an app that only sends an origin
+ * published it. Its origin may be a Captain's saved location, so no response is made from it.
+ */
+async function cityOf(window: Pick<TeamAvailabilityRecord, "city" | "teamId">): Promise<City> {
+  return window.city ?? (await teamsService.getTeam(window.teamId)).city;
+}
+
+/** Where a Captain's search in a city starts: their saved location if they're in it, else its centre. */
+async function searchCentreFor(captainId: string, city: City): Promise<Coordinates> {
+  const { lat, lng } = await usersService.getProfile(captainId);
+  return searchCentre(city, lat !== null && lng !== null ? { lat, lng } : null);
 }
 
 function isoOrNull(value: Date | null): string | null {
@@ -75,9 +91,10 @@ function strengthOf(
   return strengths.get(teamsService.strengthKey(teamId, format))!;
 }
 
-/** Own-team view. Raw origin coordinates are replaced by an approximate area. */
+/** Own-team view. The search's real centre is replaced by its city's. */
 export function toTeamAvailability(
   record: TeamAvailabilityRecord,
+  city: City,
 ): TeamAvailability {
   return {
     id: record.id,
@@ -86,7 +103,8 @@ export function toTeamAvailability(
     startAt: record.startAt.toISOString(),
     endAt: record.endAt.toISOString(),
     format: record.format,
-    approximateArea: approximateAreaOf(record),
+    city,
+    approximateArea: cityArea(city),
     radiusKm: record.radiusKm,
     eloTolerance: record.eloTolerance,
     message: record.message,
@@ -102,6 +120,7 @@ export function toTeamAvailability(
 /** Opponent-facing view: no creator, private preferences, or raw coordinates. */
 export function toPublicTeamAvailability(
   record: TeamAvailabilityRecord,
+  city: City,
 ): PublicTeamAvailability {
   return {
     id: record.id,
@@ -109,7 +128,8 @@ export function toPublicTeamAvailability(
     startAt: record.startAt.toISOString(),
     endAt: record.endAt.toISOString(),
     format: record.format,
-    approximateArea: approximateAreaOf(record),
+    city,
+    approximateArea: cityArea(city),
     message: record.message,
   };
 }
@@ -135,6 +155,11 @@ export async function createAvailability(
   const startAt = new Date(payload.startAt);
   const endAt = new Date(payload.endAt);
 
+  // The city decides the centre. Older apps send only an origin, which the schema then requires.
+  if (payload.city) assertCitiesOpen([payload.city]);
+  const centre = payload.city ? await searchCentreFor(actorId, payload.city) : payload.origin!;
+  const city = await cityOf({ teamId: payload.teamId, city: payload.city ?? null });
+
   const execute = async (client: RepositoryContext) => {
     // 3. Serialize concurrent creates for the same team via transaction-level advisory lock
     await repo.acquireTeamAvailabilityLock(payload.teamId, client);
@@ -155,8 +180,9 @@ export async function createAvailability(
         startAt,
         endAt,
         format: payload.format,
-        originLat: payload.origin.lat,
-        originLng: payload.origin.lng,
+        city: payload.city,
+        originLat: centre.lat,
+        originLng: centre.lng,
         radiusKm: payload.radiusKm,
         eloTolerance: payload.eloTolerance,
         message: payload.message,
@@ -165,7 +191,7 @@ export async function createAvailability(
       client,
     );
 
-    return toTeamAvailability(record);
+    return toTeamAvailability(record, city);
   };
 
   try {
@@ -210,7 +236,8 @@ export async function listMyAvailability(
     return [];
   }
   const records = await repo.listAvailabilityByTeams(teamIds, {}, tx);
-  return records.map(toTeamAvailability);
+  const homeCities = new Map(myTeams.map((team) => [team.id, team.city]));
+  return records.map((record) => toTeamAvailability(record, record.city ?? homeCities.get(record.teamId)!));
 }
 
 /**
@@ -227,18 +254,19 @@ export async function getAvailability(
   }
 
   const myTeams = await teamsService.getMyTeams(actorId);
-  const isMember = myTeams.some((t) => t.id === availability.teamId);
-  if (!isMember) {
+  const team = myTeams.find((t) => t.id === availability.teamId);
+  if (!team) {
     throw new HttpError(403, "You do not have access to this availability");
   }
 
-  return toTeamAvailability(availability);
+  return toTeamAvailability(availability, availability.city ?? team.city);
 }
 
 /**
  * Updates an OPEN team availability.
  * Only the active captain can update.
- * Allows adjusting format, time window, radius, Strength range (`eloTolerance`), or message.
+ * Allows adjusting format, time window, city, radius, Strength range (`eloTolerance`), or message.
+ * Another city moves the centre and the radius; any other edit leaves both alone.
  */
 export async function updateAvailability(
   actorId: string,
@@ -299,6 +327,16 @@ export async function updateAvailability(
     }
   }
 
+  const currentCity = await cityOf(availability);
+  const newCity = payload.city !== undefined && payload.city !== currentCity ? payload.city : undefined;
+  if (newCity) assertCitiesOpen([newCity]);
+  // Without a new city only an older app moves the centre, and only of a window without a city.
+  const newCentre = newCity
+    ? await searchCentreFor(actorId, newCity)
+    : availability.city === null
+      ? payload.origin
+      : undefined;
+
   const execute = async (client: RepositoryContext) => {
     await repo.acquireTeamAvailabilityLock(availability.teamId, client);
 
@@ -319,9 +357,10 @@ export async function updateAvailability(
         format: payload.format,
         startAt: newStartAt,
         endAt: newEndAt,
-        originLat: payload.origin?.lat,
-        originLng: payload.origin?.lng,
-        radiusKm: payload.radiusKm,
+        city: newCity,
+        originLat: newCentre?.lat,
+        originLng: newCentre?.lng,
+        radiusKm: payload.radiusKm ?? (newCity && CITIES[newCity].startingRadiusKm),
         eloTolerance: payload.eloTolerance,
         message: payload.message !== undefined ? payload.message : undefined,
         expiresAt: newStartAt,
@@ -329,7 +368,7 @@ export async function updateAvailability(
       client,
     );
 
-    return toTeamAvailability(updated);
+    return toTeamAvailability(updated, newCity ?? currentCity);
   };
 
   try {
@@ -381,7 +420,7 @@ export async function cancelAvailability(
   assertCanCancelAvailability(availability.status);
 
   if (availability.status === "CANCELLED") {
-    return toTeamAvailability(availability);
+    return toTeamAvailability(availability, await cityOf(availability));
   }
 
   const updated = await repo.updateAvailability(
@@ -390,7 +429,7 @@ export async function cancelAvailability(
     tx,
   );
 
-  return toTeamAvailability(updated);
+  return toTeamAvailability(updated, await cityOf(updated));
 }
 
 /**
@@ -534,7 +573,10 @@ export async function getRecommendations(
 
     const strengthDifference = check.strengthDifference!;
     const eloDifference = Math.abs(searchingElo - candidateElo);
-    const dist = check.distanceKm!;
+    // Whole kilometres before anything is worked out from it: the scores would give away a
+    // Captain's saved location as well as the distance would. Rounded up, because an opponent is
+    // eligible up to a whole radius: 5.3 km as "5" would leave a radius of 5 to say it's more.
+    const dist = Math.ceil(check.distanceKm!);
     const mutualRange = check.mutualStrengthRange!;
     const mutualRad = check.mutualRadiusKm!;
 
@@ -545,7 +587,6 @@ export async function getRecommendations(
       mutualRadiusKm: mutualRad,
     });
 
-    const roundedDistance = Math.round(dist * 10) / 10;
     const overlapStart = new Date(
       Math.max(searching.startAt.getTime(), candidate.startAt.getTime()),
     ).toISOString();
@@ -577,13 +618,13 @@ export async function getRecommendations(
         durationMinutes: overlapMins,
       },
       format: candidate.format,
-      distanceKm: roundedDistance,
+      distanceKm: dist,
       eloDifference,
       score,
       explanation: {
         eloDifference,
         strengthDifference,
-        distanceKm: roundedDistance,
+        distanceKm: dist,
         format: candidate.format,
         overlapMinutes: overlapMins,
         opponentReliability: candidateReliability?.label ?? "NEW",
@@ -635,10 +676,8 @@ export function toMatchChallengeResponse(
     format: record.format,
     startAt: record.startAt.toISOString(),
     endAt: record.endAt.toISOString(),
-    approximateArea: toApproximateArea({
-      lat: record.originLat,
-      lng: record.originLng,
-    }),
+    city: record.city,
+    approximateArea: cityArea(record.city),
     radiusKm: record.radiusKm,
     responseDeadline: record.responseDeadline.toISOString(),
     bookingDeadline: isoOrNull(record.bookingDeadline),
@@ -943,6 +982,10 @@ export async function createChallenge(
       );
     }
 
+    // The agreed area is the challenger window's city, never where its search started.
+    const city = challengerAvail.city ?? challengerTeam.city;
+    const agreedArea = cityArea(city);
+
     // Persist challenge: snapshotted agreed conditions, responseDeadline computed, bookingDeadline null.
     // Note: Availability state is NOT modified on send.
     const created = await repo.createChallenge(
@@ -955,9 +998,10 @@ export async function createChallenge(
         format: challengerAvail.format,
         startAt: overlapStart,
         endAt: overlapEnd,
-        originLat: challengerAvail.originLat,
-        originLng: challengerAvail.originLng,
-        radiusKm: Math.min(challengerAvail.radiusKm, opponentAvail.radiusKm),
+        city,
+        originLat: agreedArea.lat,
+        originLng: agreedArea.lng,
+        radiusKm: CITIES[city].startingRadiusKm,
         responseDeadline,
         bookingDeadline: null,
         status: "PENDING",
@@ -1530,10 +1574,8 @@ export function toMatchChallengeSummary(
     format: record.format,
     startAt: record.startAt.toISOString(),
     endAt: record.endAt.toISOString(),
-    approximateArea: toApproximateArea({
-      lat: record.originLat,
-      lng: record.originLng,
-    }),
+    city: record.city,
+    approximateArea: cityArea(record.city),
     radiusKm: record.radiusKm,
     responseDeadline: record.responseDeadline.toISOString(),
     bookingDeadline: isoOrNull(record.bookingDeadline),
@@ -1565,6 +1607,7 @@ export function toMatchChallengeDetail(
       format: record.format,
       startAt: record.startAt.toISOString(),
       endAt: record.endAt.toISOString(),
+      city: summary.city,
       approximateArea: summary.approximateArea,
       radiusKm: record.radiusKm,
     },

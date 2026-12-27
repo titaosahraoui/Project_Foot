@@ -10,17 +10,28 @@ import { FONT } from "../../theme/font-names";
 
 /**
  * The cities as wide tiles, any number of them chosen. A chosen tile is white with a check, never
- * lime, as in `ChoiceTiles`. A city that isn't open says "Coming soon" and can't be chosen.
+ * lime, as in `ChoiceTiles`. A city that isn't open says "Coming soon" and can't be chosen. With
+ * `single` the tiles are radios: one city, as for a Team's home city.
  */
-export function CityTiles({ tiles, onToggle }: { tiles: readonly CityTile[]; onToggle: (city: City) => void }) {
+export function CityTiles({
+  tiles,
+  onToggle,
+  label = "Cities",
+  single = false,
+}: {
+  tiles: readonly CityTile[];
+  onToggle: (city: City) => void;
+  label?: string;
+  single?: boolean;
+}) {
   return (
-    <View role="group" accessibilityLabel="Cities" style={{ gap: 8 }}>
+    <View role={single ? "radiogroup" : "group"} accessibilityLabel={label} style={{ gap: 8 }}>
       {tiles.map(({ city, name, chosen, comingSoon, disabled }) => {
         const fg = chosen ? colors.bgBase : disabled ? colors.textMuted : colors.textPrimary;
         return (
           <PressBounce
             key={city}
-            role="checkbox"
+            role={single ? "radio" : "checkbox"}
             accessibilityLabel={comingSoon ? `${name}, coming soon` : name}
             accessibilityState={{ checked: chosen, disabled }}
             disabled={disabled}

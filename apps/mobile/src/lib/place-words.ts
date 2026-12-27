@@ -1,6 +1,16 @@
+import { CITIES, type City } from "@footconnect/shared";
+
 /** A search radius as words: "Within 15 km". */
 export function radiusWords(radiusKm: number): string {
   return `Within ${radiusKm} km`;
+}
+
+/**
+ * Where a challenge's Pitches are: "Algiers, within 25 km of the centre". An API from before cities
+ * sends no city.
+ */
+export function agreedAreaWords({ city, radiusKm }: { city?: City; radiusKm: number }): string {
+  return city ? `${CITIES[city].name}, within ${radiusKm} km of the centre` : radiusWords(radiusKm);
 }
 
 export interface MapsPlace {

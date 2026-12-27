@@ -52,6 +52,15 @@ export function cityTiles(openCities: readonly City[], chosen: readonly City[]):
   });
 }
 
+/**
+ * A new Team's home city until the Captain chooses: their first city that is open, else the first
+ * open one. Undefined when nothing is known, and then the API decides.
+ */
+export function defaultHomeCity(cities: readonly City[] = [], openCities?: readonly City[]): City | undefined {
+  if (!openCities) return cities[0];
+  return cities.find((city) => openCities.includes(city)) ?? openCities[0];
+}
+
 /** Adds a city at the end, so the first one chosen stays first, or takes it back. */
 export function toggleCity(chosen: readonly City[], city: City): City[] {
   return chosen.includes(city) ? chosen.filter((c) => c !== city) : [...chosen, city];

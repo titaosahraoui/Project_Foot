@@ -6,7 +6,7 @@ import { formatClock, formatDay, formatDuration, formatWhenRange } from "./time-
 import type { PlayStackParamList } from "../navigation";
 
 /**
- * A Pitch's distance from the challenge's area centre, as the big number on its card: one
+ * A Pitch's distance from the centre of the challenge's city, as the big number on its card: one
  * decimal under 10 km, whole kilometres from there. `words` is what a screen reader hears.
  */
 export function pitchDistance(
@@ -15,7 +15,7 @@ export function pitchDistance(
 ): { value: string; unit: "km"; words: string } {
   const km = calculateDistanceKm(centre.lat, centre.lng, pitch.lat, pitch.lng);
   const value = km < 10 ? km.toFixed(1) : String(Math.round(km));
-  return { value, unit: "km", words: `${value} km from the agreed area` };
+  return { value, unit: "km", words: `${value} km from the city centre` };
 }
 
 function byDurationThenPrice(a: GameOption, b: GameOption): number {

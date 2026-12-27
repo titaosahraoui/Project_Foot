@@ -273,8 +273,8 @@ describe("createChallenge (integration)", () => {
     expect(challenge.startAt).toBe("2026-10-11T18:30:00.000Z");
     // endAt = min(challengerEnd 20:00, opponentEnd 20:30) = 20:00
     expect(challenge.endAt).toBe("2026-10-11T20:00:00.000Z");
-    // radiusKm = min(10, 15) = 10
-    expect(challenge.radiusKm).toBe(10);
+    // The city's starting radius, not the Captains' 10 and 15 km.
+    expect(challenge.radiusKm).toBe(25);
 
     // Response deadline calculation:
     // min(baseNow + 24h = Oct 11 10:00, overlapStart - 4h = Oct 11 14:30) = Oct 11 10:00

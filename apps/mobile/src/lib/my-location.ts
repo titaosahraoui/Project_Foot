@@ -143,7 +143,7 @@ export function locationView({
       title: unsaved ? "Location removed" : "Find closer matches",
       detail: unsaved
         ? "Save to finish. Searches will start from the city centre."
-        : "Optional. Searches start near you instead of the city centre. We save your area to about 1 km, and a challenge can show it to both Teams.",
+        : "Optional. Searches start near you instead of the city centre. We save your area to about 1 km. Other Teams see your city and a distance in whole kilometres.",
       action: "use",
       busy: false,
       canRemove: false,
@@ -151,7 +151,7 @@ export function locationView({
   }
   const where = away
     ? `You're outside ${listed(cities)}, so searches start from the city centre.`
-    : "Searches start near you. We save your area to about 1 km, and a challenge can show it to both Teams.";
+    : "Searches start near you. We save your area to about 1 km. Other Teams see your city and a distance in whole kilometres.";
   return {
     title: unsaved ? "Location found" : "Location on",
     detail: unsaved ? `Save to keep it. ${where}` : where,

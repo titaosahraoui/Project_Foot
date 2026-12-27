@@ -2,10 +2,10 @@ import {
   BOOKING_OUTCOME_REPORT_WINDOW_HOURS,
   MATCH_RESULT_SUBMISSION_WINDOW_HOURS,
   calculateOwnerResponseDeadline,
+  cityArea,
   isLateCancellation,
   disputeBookingOutcomeSchema,
   reportBookingOutcomeSchema,
-  toApproximateArea,
   type BookingTeamOutcome,
   type BookingOutcomeReport,
   type BookingTeamOutcomeType,
@@ -142,18 +142,19 @@ export function toBookingDetailDto(
   const challenge = booking.challenge;
   let comparison: AcceptedConditionComparison | undefined;
   if (challenge && booking.pitch) {
-    const agreedArea = toApproximateArea({ lat: challenge.originLat, lng: challenge.originLng });
+    const agreedArea = cityArea(challenge.city);
     const pitchLat = booking.pitch.lat ?? null;
     const pitchLng = booking.pitch.lng ?? null;
     let distanceKm: number | null = null;
+    let withinRadius = true;
     if (typeof pitchLat === "number" && typeof pitchLng === "number") {
-      distanceKm =
-        Math.round(
-          haversineKm(
-            { lat: challenge.originLat, lng: challenge.originLng },
-            { lat: pitchLat, lng: pitchLng },
-          ) * 10,
-        ) / 10;
+      const pitch = { lat: pitchLat, lng: pitchLng };
+      const exactKm = haversineKm(agreedArea, pitch);
+      distanceKm = Math.round(exactKm * 10) / 10;
+      // A challenge booked before it had a city was agreed around the challenger's own origin.
+      const oldCentre = { lat: challenge.originLat, lng: challenge.originLng };
+      withinRadius =
+        exactKm <= challenge.radiusKm || haversineKm(oldCentre, pitch) <= challenge.radiusKm;
     }
     const bStart =
       booking.startAt instanceof Date
@@ -189,8 +190,7 @@ export function toBookingDetailDto(
       pitchLat,
       pitchLng,
       pitchDistanceKm: distanceKm,
-      withinRadius:
-        distanceKm !== null ? distanceKm <= challenge.radiusKm : true,
+      withinRadius,
     };
   }
 
@@ -327,6 +327,8 @@ export async function createBooking(
       const reqEnd = new Date(reqStart.getTime() + gameOption.durationMinutes * 60 * 1000);
       const slot = await pitchesService.findBookableSlot(pitch, gameOption, reqStart, now, client);
 
+      // The area the challenge shows, which is also the one the app lists Pitches from.
+      const agreedArea = cityArea(challenge.city);
       const compatibility = assertBookingCompatible({
         challenge: {
           status: challenge.status,
@@ -336,8 +338,8 @@ export async function createBooking(
           format: challenge.format,
           startAt: challenge.startAt,
           endAt: challenge.endAt,
-          originLat: challenge.originLat,
-          originLng: challenge.originLng,
+          originLat: agreedArea.lat,
+          originLng: agreedArea.lng,
           radiusKm: challenge.radiusKm,
         },
         actorId,

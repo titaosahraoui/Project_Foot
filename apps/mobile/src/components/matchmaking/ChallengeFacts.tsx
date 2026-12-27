@@ -1,12 +1,12 @@
-import { Button, Panel } from "@/components/stadium";
+import { Panel } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
 import type { MatchChallengeSummary } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { Clock, MapPin, MessageSquare, Users } from "lucide-react-native";
 import * as React from "react";
-import { Linking, Platform, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
-import { mapsUrl, radiusWords } from "../../lib/place-words";
+import { agreedAreaWords } from "../../lib/place-words";
 import { formatWhenRange } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
 
@@ -24,28 +24,13 @@ function Fact({ icon, label, value }: { icon: React.ComponentProps<typeof Icon>[
   );
 }
 
-function mapsPlatform(): "ios" | "android" | "web" {
-  return Platform.OS === "ios" || Platform.OS === "android" ? Platform.OS : "web";
-}
-
-/** The challenge's facts, each with an icon: Kick-off, Format, Area (with Open in Maps) and the challenger's message. */
+/** The challenge's facts, each with an icon: Kick-off, Format, the Area to book a Pitch in, and the challenger's message. */
 function ChallengeFacts({ challenge, now }: { challenge: MatchChallengeSummary; now: Date }) {
-  const area = challenge.approximateArea;
   return (
     <Panel title="Facts">
       <Fact icon={Clock} label="Kick-off" value={formatWhenRange(challenge.startAt, challenge.endAt, now)} />
       <Fact icon={Users} label="Format" value={FORMAT_LABEL[challenge.format]} />
-      <View style={{ gap: 2 }}>
-        <Fact icon={MapPin} label="Area" value={radiusWords(challenge.radiusKm)} />
-        <Button
-          variant="plain"
-          label="Open in Maps"
-          accessibilityLabel="Open the agreed area in Maps"
-          role="link"
-          onPress={() => void Linking.openURL(mapsUrl({ label: "Agreed area", lat: area.lat, lng: area.lng }, mapsPlatform()))}
-          style={{ alignSelf: "flex-start", marginLeft: 20 }}
-        />
-      </View>
+      <Fact icon={MapPin} label="Area" value={agreedAreaWords(challenge)} />
       {challenge.message ? (
         <Fact icon={MessageSquare} label={`Message from ${challenge.challengerTeam.name}`} value={`“${challenge.message}”`} />
       ) : null}

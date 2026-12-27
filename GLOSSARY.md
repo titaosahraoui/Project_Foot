@@ -49,6 +49,10 @@ _Avoid_: Area, region, wilaya
 The one City a Team belongs to, chosen when the Team is created. A Player has no Home city: they choose one to three Cities where they play.
 _Avoid_: Base, location
 
+**Agreed area**:
+Where the Organizer can book a Pitch for a challenge: the challenger window's City, around its centre. It never depends on where a Captain is.
+_Avoid_: Origin, meeting point
+
 ### Pitch inventory
 
 **Pitch**:

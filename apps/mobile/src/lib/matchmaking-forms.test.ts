@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { checkChallengeMessage, checkWindow, dayChoices, timeChoices, windowDefaults, type WindowValues } from "./matchmaking-forms";
+import {
+  checkChallengeMessage,
+  checkWindow,
+  dayChoices,
+  searchStartWords,
+  timeChoices,
+  windowCities,
+  windowDefaults,
+  type WindowValues,
+} from "./matchmaking-forms";
 
 const now = new Date("2026-12-11T20:00:00Z");
 
@@ -10,11 +19,12 @@ describe("checkWindow", () => {
     day: "2026-12-17",
     time: "19:00",
     durationMinutes: 120,
+    city: "ORAN",
     radiusKm: 15,
     eloTolerance: 150,
     message: "",
   };
-  const ctx = { origin: { lat: 36.75, lng: 3.06 }, now };
+  const ctx = { now };
 
   it("accepts a window and converts Algiers time to UTC", () => {
     expect(checkWindow(values, ctx)).toMatchObject({
@@ -49,7 +59,7 @@ describe("checkWindow", () => {
   });
 
   it("keeps an unchanged start when editing, even within 6 h", () => {
-    const existing = { startAt: "2026-12-12T00:00:00.000Z" }; // Sat 01:00 in Algiers, 4 h from now
+    const existing = { startAt: "2026-12-12T00:00:00.000Z", city: "ORAN" as const }; // Sat 01:00 in Algiers, 4 h from now
     expect(checkWindow({ ...values, day: "2026-12-12", time: "01:00" }, ctx, existing)).toMatchObject({
       ok: true,
       input: { startAt: "2026-12-12T00:00:00.000Z", endAt: "2026-12-12T02:00:00.000Z" },
@@ -68,8 +78,43 @@ describe("checkWindow", () => {
   });
 
   it("sends an edit without the Team", () => {
-    const edit = checkWindow(values, ctx, { startAt: "2026-12-17T18:00:00.000Z" });
+    const edit = checkWindow(values, ctx, { startAt: "2026-12-17T18:00:00.000Z", city: "ORAN" });
     expect(edit.ok && "teamId" in edit.input).toBe(false);
+  });
+
+  it("sends the city, never a position, and on an edit only when it changed", () => {
+    const created = checkWindow(values, ctx);
+    expect(created).toMatchObject({ ok: true, input: { city: "ORAN", radiusKm: 15 } });
+    expect(created.ok && "origin" in created.input).toBe(false);
+
+    const startAt = "2026-12-17T18:00:00.000Z";
+    const same = checkWindow(values, ctx, { startAt, city: "ORAN" });
+    expect(same.ok && "city" in same.input).toBe(false);
+    expect(checkWindow(values, ctx, { startAt, city: "ALGIERS" })).toMatchObject({ ok: true, input: { city: "ORAN" } });
+  });
+});
+
+describe("a window's city", () => {
+  it("is the Team's or one of the Captain's own, once each, the Team's first", () => {
+    const openCities = ["ALGIERS", "BLIDA", "ORAN"] as const;
+    expect(windowCities({ teamCity: "ORAN", playerCities: ["ALGIERS", "ORAN"], openCities })).toEqual(["ORAN", "ALGIERS"]);
+    expect(windowCities({ teamCity: "BLIDA", playerCities: [], openCities })).toEqual(["BLIDA"]);
+  });
+
+  it("leaves out a city that isn't open, unless there is no other", () => {
+    expect(windowCities({ teamCity: "ORAN", playerCities: ["ALGIERS"], openCities: ["ALGIERS"] })).toEqual(["ALGIERS"]);
+    expect(windowCities({ teamCity: "ORAN", playerCities: [], openCities: ["ALGIERS"] })).toEqual(["ORAN"]);
+  });
+
+  it("is Algiers with an API from before cities", () => {
+    expect(windowCities({ teamCity: undefined, playerCities: undefined, openCities: undefined })).toEqual(["ALGIERS"]);
+  });
+
+  it("says where the search starts, never as a coordinate", () => {
+    const hydra = { lat: 36.74, lng: 3.04 };
+    expect(searchStartWords("ALGIERS", hydra)).toBe("The search starts from your location.");
+    expect(searchStartWords("ORAN", hydra)).toBe("The search starts from the centre of Oran.");
+    expect(searchStartWords("ALGIERS", null)).toBe("The search starts from the centre of Algiers.");
   });
 });
 

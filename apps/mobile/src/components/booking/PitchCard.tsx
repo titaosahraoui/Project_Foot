@@ -23,8 +23,8 @@ function BigNumber({ eyebrow, value, unit }: { eyebrow: string; value: string; u
 }
 
 /**
- * A Pitch on step 1, and one tap target that moves on: the name and address, Distance and the
- * "From" price as big numbers, and the surface. A Pitch with no fitting Game Option stays listed,
+ * A Pitch on step 1, and one tap target that moves on: the name and address, the distance
+ * from the city centre and the "From" price as big numbers, and the surface. A Pitch with no fitting Game Option stays listed,
  * greyed, with a lock and the reason.
  */
 function PitchCard({
@@ -67,7 +67,7 @@ function PitchCard({
         {disabled ? null : <Icon as={ChevronRight} aria-hidden color={colors.textSecondary} size={20} />}
       </View>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 24 }}>
-        <BigNumber eyebrow="Distance" value={distance.value} unit={distance.unit} />
+        <BigNumber eyebrow="From city centre" value={distance.value} unit={distance.unit} />
         {priceNumber ? <BigNumber eyebrow="From" value={priceNumber} unit={priceUnit} /> : null}
       </View>
       <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary }}>{surface}</Text>

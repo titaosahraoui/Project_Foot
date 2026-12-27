@@ -414,7 +414,7 @@ enum AvailabilityStatus {
 }
 
 /// A captain-published looking-for-match window. Times are persisted in UTC.
-/// The origin is private: API responses expose only an approximate area.
+/// The origin is private, and only finds and ranks opponents: API responses show the city.
 /// Range rules are also enforced by CHECK constraints in the migration.
 model TeamAvailability {
   id           String             @id @default(uuid())
@@ -467,6 +467,10 @@ model MatchChallenge {
   format                   MatchFormat
   startAt                  DateTime
   endAt                    DateTime
+  /// Where to find a Pitch: the challenger window's city, else their Team's home city.
+  city                     City            @default(ALGIERS)
+  /// The city's centre. A challenge booked before `city` keeps the challenger's private origin,
+  /// so responses never read it: they use `cityArea(city)`.
   originLat                Float
   originLng                Float
   radiusKm                 Int

@@ -49,6 +49,7 @@ it("makes existing Teams Algiers, leaves Players without cities, and rounds thei
         await tx.$executeRawUnsafe('ALTER TABLE "users" DROP COLUMN "cities"');
         await tx.$executeRawUnsafe('ALTER TABLE "teams" DROP COLUMN "city"');
         await tx.$executeRawUnsafe('ALTER TABLE "team_availabilities" DROP COLUMN "city"');
+        await tx.$executeRawUnsafe('ALTER TABLE "match_challenges" DROP COLUMN "city"');
         await tx.$executeRawUnsafe('DROP TYPE "City"');
         for (const [i, position] of positions.entries()) {
           await tx.$executeRaw`UPDATE "users" SET "lat" = ${position?.lat ?? null}, "lng" = ${position?.lng ?? null} WHERE "id" = ${userIds[i]}`;

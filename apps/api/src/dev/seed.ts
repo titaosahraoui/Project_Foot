@@ -4,7 +4,7 @@ import type { Queue } from "bullmq";
 import { hashPassword } from "../lib/password";
 import { calculateReliability } from "../modules/bookings/reliability";
 import { resolveEventNotifications } from "../modules/notifications/notifications.service";
-import { nextDivision, type DivisionLevel } from "@footconnect/shared";
+import { CITIES, cityArea, nextDivision, type DivisionLevel } from "@footconnect/shared";
 import { calculateEloDelta } from "../modules/ratings/elo";
 import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
@@ -13,6 +13,7 @@ import {
   CORE_FIXTURES,
   LATE_CANCELLATION_FIXTURE,
   NO_SHOW_FIXTURE,
+  SEED_CITY,
   SEED_FORMAT,
   SEED_PASSWORD,
   SEED_PITCHES,
@@ -367,6 +368,7 @@ export async function resetAndSeed(
       startAt: p.startAt,
       endAt: plus(p.startAt, 2 * HOUR_MS),
       format: SEED_FORMAT,
+      city: SEED_CITY,
       originLat: team.def.lat,
       originLng: team.def.lng,
       radiusKm: 15,
@@ -414,9 +416,10 @@ export async function resetAndSeed(
       format: SEED_FORMAT,
       startAt: p.startAt,
       endAt: p.endAt,
-      originLat: (home.def.lat + away.def.lat) / 2,
-      originLng: (home.def.lng + away.def.lng) / 2,
-      radiusKm: 15,
+      city: SEED_CITY,
+      originLat: cityArea(SEED_CITY).lat,
+      originLng: cityArea(SEED_CITY).lng,
+      radiusKm: CITIES[SEED_CITY].startingRadiusKm,
       responseDeadline:
         p.responseDeadline ??
         earlier(plus(p.createdAt, 24 * HOUR_MS), plus(p.startAt, -4 * HOUR_MS)),

@@ -45,6 +45,7 @@ const challengeRecord: MatchChallengeRecord = {
   format: "FIVE_A_SIDE",
   startAt: new Date("2026-11-01T17:00:00.000Z"),
   endAt: new Date("2026-11-01T18:30:00.000Z"),
+  city: "ORAN",
   originLat: 36.7538,
   originLng: 3.0588,
   radiusKm: 10,
@@ -60,13 +61,15 @@ const challengeRecord: MatchChallengeRecord = {
 
 describe("toTeamAvailability", () => {
   it("maps a record to the strict own-team contract with UTC ISO strings", () => {
-    const view = toTeamAvailability(record);
+    const view = toTeamAvailability(record, "ORAN");
 
     expect(teamAvailabilitySchema.parse(view)).toEqual(view);
     expect(view).toMatchObject({
       startAt: "2026-11-01T17:00:00.000Z",
       endAt: "2026-11-01T18:30:00.000Z",
-      approximateArea: { lat: 36.75, lng: 3.06 },
+      city: "ORAN",
+      // The city's centre, not the origin.
+      approximateArea: { lat: 35.7, lng: -0.63 },
       radiusKm: 10,
       eloTolerance: 150,
       matchedAt: null,
@@ -75,16 +78,17 @@ describe("toTeamAvailability", () => {
   });
 
   it("never exposes raw origin coordinates", () => {
-    const serialized = JSON.stringify(toTeamAvailability(record));
+    const serialized = JSON.stringify(toTeamAvailability(record, "ORAN"));
     expect(serialized).not.toContain("originLat");
-    expect(serialized).not.toContain("36.7538");
-    expect(serialized).not.toContain("3.0588");
+    expect(serialized).not.toContain("36.75");
+    expect(serialized).not.toContain("3.05");
+    expect(serialized).not.toContain("3.06");
   });
 });
 
 describe("toPublicTeamAvailability", () => {
   it("maps to the strict public contract without private preferences", () => {
-    const view = toPublicTeamAvailability(record);
+    const view = toPublicTeamAvailability(record, "ORAN");
 
     expect(publicTeamAvailabilitySchema.parse(view)).toEqual(view);
     expect(view).toEqual({
@@ -93,7 +97,9 @@ describe("toPublicTeamAvailability", () => {
       startAt: "2026-11-01T17:00:00.000Z",
       endAt: "2026-11-01T18:30:00.000Z",
       format: "SEVEN_A_SIDE",
-      approximateArea: { lat: 36.75, lng: 3.06 },
+      city: "ORAN",
+      // The city's centre, not the origin.
+      approximateArea: { lat: 35.7, lng: -0.63 },
       message: "Friendly but competitive",
     });
   });
@@ -111,7 +117,9 @@ describe("toMatchChallengeResponse", () => {
       format: "FIVE_A_SIDE",
       startAt: "2026-11-01T17:00:00.000Z",
       endAt: "2026-11-01T18:30:00.000Z",
-      approximateArea: { lat: 36.75, lng: 3.06 },
+      city: "ORAN",
+      // The city's centre, not the origin.
+      approximateArea: { lat: 35.7, lng: -0.63 },
       radiusKm: 10,
       status: "PENDING",
       bookingDeadline: null,
@@ -123,8 +131,9 @@ describe("toMatchChallengeResponse", () => {
   it("never exposes raw origin coordinates in challenge responses", () => {
     const serialized = JSON.stringify(toMatchChallengeResponse(challengeRecord));
     expect(serialized).not.toContain("originLat");
-    expect(serialized).not.toContain("36.7538");
-    expect(serialized).not.toContain("3.0588");
+    expect(serialized).not.toContain("36.75");
+    expect(serialized).not.toContain("3.05");
+    expect(serialized).not.toContain("3.06");
   });
 });
 

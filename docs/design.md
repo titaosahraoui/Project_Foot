@@ -53,7 +53,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Prices use DZD. Money is stored as an integer minor-unit amount with an explicit currency code.
 - Timestamps are stored in UTC and shown in `Africa/Algiers`.
 - Players and Teams start at 1000 Elo. Once Players are rated, a Team starts at its Lineup's average Player Elo instead. _(spec #236)_ A Team with no verified match shows **Unranked**.
-- The default opponent search radius is 10 km. The default Strength range is ±150.
+- An opponent search starts with its [city's](#cities-spec-282) radius, or 10 km from an older app that sends no city. _(spec #282)_ The default Strength range is ±150.
 - Formats are 5v5, 7v7 and 11v11.
 - Game Option Durations run from 30 to 180 minutes in 30-minute steps. _(spec #11)_
 - Operating Hours and Slots start on the half-hour. _(spec #11)_
@@ -122,13 +122,16 @@ Player cards show profile information, verified appearances, the Player Elo and 
 - A Player says where they play: one to three cities, in the order they chose. An empty list means the app hasn't asked yet.
 - A Team has one home city, chosen when it's created. A Team created without one is in Algiers, as are all Teams from before cities. It decides the Team's Leaderboard and Rank, whatever the Team's position. _(spec #282)_
 - The API refuses a city that isn't open.
-- **The centre for a search in a city:** the Captain's saved position if it's within the city's starting radius of its centre, otherwise the city's centre.
-- A Player's saved position is optional and rounded to two decimals (about 1 km) before it's stored. Their profile returns it to them alone.
+- **The centre for a search in a city:** the Captain's saved position if it's within the city's starting radius of its centre, otherwise the city's centre. The API works it out when a window is published or its city changes; any other edit leaves the centre and the radius alone.
+- **A window's city** starts as the Team's home city. The Captain can choose that or one of their own cities. Choosing another resets the radius to that city's.
+- **The agreed area of a challenge** is the challenger window's city: its centre (rounded to two decimals) and its starting radius. It lists the Pitches and checks the Booking, so the two always agree. The radius a Captain chooses limits opponents, not Pitches.
+- **Older apps** publish a window with an origin and no city. It shows its Team's home city, and so do its challenges. A Booking made before challenges had a city still counts as inside the area it was agreed in, though its distance is now from the city's centre.
+- A Player's saved position is optional and rounded to two decimals (about 1 km) before it's stored. Their profile returns it to them alone, and it's used only inside the API, to find and rank opponents.
 
 ### Matchmaking
 
 - `TeamAvailability`: Team, creator, time window, Format, city (empty when only an origin was sent) _(spec #282)_, origin, radius, Strength range, message and status (`OPEN`, `MATCHED`, `CANCELLED`, `EXPIRED`).
-- `MatchChallenge`: challenger, challenged Team, both availability records, Organizer, snapshotted agreed conditions, response deadline, booking deadline and status (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`).
+- `MatchChallenge`: challenger, challenged Team, both availability records, Organizer, snapshotted agreed conditions (time, Format, and the city with its centre and radius _(spec #282)_), response deadline, booking deadline and status (`PENDING`, `ACCEPTED`, `DECLINED`, `CANCELLED`, `EXPIRED`).
 
 Acceptance means the Teams agreed to play within the stored conditions. It doesn't reserve a Pitch or create a match.
 
@@ -182,7 +185,7 @@ An opponent is eligible when:
 Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × level + 0.35 × distance))`.
 
 - `level = 1 − min(strengthGap / mutualRange, 1)`
-- `distance = 1 − min(km / mutualRadius, 1)`
+- `distance = 1 − min(km / mutualRadius, 1)`, with `km` rounded up to whole kilometres, because the scores are public and would otherwise give away a Captain's saved position _(spec #282)_
 
 Format and availability are hard eligibility rules, not score padding. Each result explains the Strength gap, distance, Format, time overlap and the opponent's reliability label. It also carries the Team Elo gap, which picks nobody.
 
@@ -385,19 +388,20 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Editing (Captain only):** a tap on a card opens the pick sheet with every Player's card, where each is now ("Now at LB. Choosing moves them here") and Clear position. The new card springs in with a haptic tick. **Save Lineup** floats above the tab bar as the screen's one lime button while the Lineup differs from the saved one; until it's complete it is grey and says what's missing ("4 of 5 positions chosen", "Choose a goalkeeper"), and a tap opens the position left to fill. A haptic confirms the save. A Player reads the Lineup: "The Captain's 1-2-1 Lineup", or "The Captain hasn't set a Lineup for this Format yet."
   - **Below the Lineup:** the bench as cards with its count, or "Every Player is in the Lineup"; the next match as a matchday card; the Captain's actions in a titled panel; and the roster as a list, with each Player's position in the Lineup or Bench.
   - **No Team:** "No Team yet", with Create a Team in lime and Invitations.
-- **Team page:** any Team opened from elsewhere (the Leaderboard, a Team card, a new Team) shows the same page, read-only unless you captain it. Create Team and Invitations are restyled in the Stadium direction: the name on a raised panel, and each invitation as a card with the Team's crest, Join and Decline.
+- **Team page:** any Team opened from elsewhere (the Leaderboard, a Team card, a new Team) shows the same page, read-only unless you captain it. Create Team and Invitations are restyled in the Stadium direction: the name and the home city (the Captain's first city to start with) on a raised panel, and each invitation as a card with the Team's crest, Join and Decline.
 - **Play** (Spec 16, #217): the Matchday hub, for the same Team Home shows. Its top bar carries the Team's crest, "Play", and the Team's name with "Captain". Then, in order:
   - **Your open window, as a scoreboard:** the kick-off big, then the day, the end time and the Format. A Captain also sees the number of opponents counting up and the screen's one lime button, **Find an opponent**, which opens the window's opponents, or the window editor when no window is open. A Player sees the window without the count or the button.
   - **Opponents** (Captains only): a strip of crest tiles, each with the Team's name, Strength with the gap to yours, distance and the fit score as a number with a bar. "See all" opens Opponents; a tile opens the Team card.
   - **The Opponents page:** the window as a scoreboard, then each opponent with its Strength, the gap to yours, the fit score and why it fits. With none, it says "No Team within 150 Strength yet." and offers **Change the window** in lime, which opens the window editor.
   - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Strength. "All" opens Challenges, in the same order.
   - **Matches:** the next three, each with the kick-off big, both crests, the Pitch and the status. "All" opens Matches.
+  - **New window and Edit window** ask for the city (the Team's or one of the Captain's own) and say whether the search starts from the Captain's location or the city's centre. _(spec #282)_
   - **Availability:** open windows with their opponent counts, New window and Past windows. Only a Captain opens a window's opponents; a Player's window board and rows don't open.
   - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch. The editor's **Strength range** says how far an opponent's Strength can be from yours, and what Strength is.
 - **Challenge** (Spec 16, #217): Versus.
   - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Strength for the challenge's Format; the kick-off and its day between them; and the gap in words ("El Biar Sporting is 40 stronger than you", "Level on Strength").
   - **The deadline:** while it waits for an answer, a bar drains from when the challenge was sent to `responseDeadline`, amber in its last fifth. Words always say the time left ("You have 5 h 10 min left to answer").
-  - **Facts:** Kick-off, Format, Area (with Open in Maps) and the challenger's message, each with an icon.
+  - **Facts:** Kick-off, Format, Area ("Algiers, within 25 km of the centre") and the challenger's message, each with an icon.
   - **Once accepted:** the Booking's status chip and line; while a Pitch is still to be booked, a bar counting down from the acceptance to `bookingDeadline`; the Pitch Owner's answer window; and Cancel the Booking, which asks first.
   - **Docked above the tab bar:** the one lime button, **Accept** while it waits for your answer, then **Book a Pitch** (or **Book again**) when the Booking is yours to make. **Decline** and **Cancel challenge** are outline buttons, each asking first. A Player sees no docked buttons.
   - **Accept** gives the success haptic and a "Challenge accepted" card that says who books the Pitch, by when; VoiceOver announces it.
@@ -414,7 +418,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **a glass top bar:** "Book a Pitch" over "Step n of 3 · Choose a …". Steps keep their numbers, so a skipped Game Option step goes from 1 to 3.
   - **the match strip:** both crests, the kick-off big with its day, the Format and the end time. On step 1, "Book by" drains from the acceptance to `bookingDeadline`, amber in its last fifth.
   - **the step meter:** three segments, with "1. Pitch · 2. Game Option · 3. Slot" carrying the state, never lime. It reads as one item ("Step 2 of 3: Pitch, chosen. Game Option, now. Slot, next.").
-  - **Pitches:** cards with the name and address, Distance (from the challenge's area centre) and the "From" price as big numbers, and the surface. A Pitch with no fitting Game Option stays listed, greyed, with a lock and the reason. Tapping a Pitch moves on; step 1 has no docked button.
+  - **Pitches:** cards with the name and address, the distance "From city centre" and the "From" price as big numbers, and the surface. A Pitch with no fitting Game Option stays listed, greyed, with a lock and the reason. Tapping a Pitch moves on; step 1 has no docked button.
   - **Game Options:** tiles with the Format, the duration big and the price. One too long for the window is greyed with "Longer than your N-min window". When only one fits, the step is skipped.
   - **Slots:** big time tiles grouped by Algiers day, whatever the phone's time zone.
   - **A choice:** a white ring or fill, a check and the word "Chosen", never lime.
@@ -493,7 +497,7 @@ Events include:
 - Admin endpoints require the Admin Role and a human-readable reason.
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
 - Score submissions stay hidden until the viewer submits or the window closes.
-- Discovery exposes an approximate area and the calculated distance, never another user's coordinates.
+- Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Rate limits protect authentication, challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning

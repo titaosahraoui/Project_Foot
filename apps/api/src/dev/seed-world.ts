@@ -1,4 +1,4 @@
-import type { MatchFormat, PitchSurface, PlayerPosition, SkillLevel } from "@prisma/client";
+import type { City, MatchFormat, PitchSurface, PlayerPosition, SkillLevel } from "@prisma/client";
 
 /**
  * The static description of the development world: who exists, what the Pitches offer and
@@ -10,6 +10,8 @@ export const SEED_PASSWORD = "password123";
 export const SEED_EMAIL_DOMAIN = "footconnect.local";
 export const STARTING_RATING = 1000;
 export const SEED_FORMAT: MatchFormat = "FIVE_A_SIDE";
+/** Every seeded Team, window and challenge is here. */
+export const SEED_CITY: City = "ALGIERS";
 
 export const seedEmail = (local: string) => `${local}@${SEED_EMAIL_DOMAIN}`;
 

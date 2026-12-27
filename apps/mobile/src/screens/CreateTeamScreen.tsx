@@ -1,16 +1,23 @@
 import { FormField, type InputRef } from "@/components/forms";
 import { ApiProblem } from "@/components/auth";
+import { CityTiles } from "@/components/profile/CityTiles";
+import { ScreenState } from "@/components/screen";
 import { Button, Panel } from "@/components/stadium";
 import { Input } from "@/components/ui/input";
+import type { City, CreateTeamInput } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AccessibilityInfo, Platform, ScrollView, Text } from "react-native";
 import { api } from "../lib/api";
+import { useAuth } from "../lib/auth-context";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
+import { isGone } from "../lib/notification-center";
 import { queryKeys } from "../lib/query-keys";
 import { checkTeamName } from "../lib/team-forms";
+import { useOpenCities } from "../lib/use-open-cities";
+import { cityTiles, defaultHomeCity } from "../lib/where-you-play";
 import { FONT } from "../theme/font-names";
 import type { SharedPagesParamList } from "../navigation";
 
@@ -21,17 +28,22 @@ function errorText(err: unknown): string {
 }
 
 /**
- * New Team: one field, the Team's name, on a raised panel. You become its Captain. In the Team
- * tab the new Team then shows there; elsewhere its Team page replaces this one.
+ * New Team: the Team's name and its home city, on a raised panel. The city starts as the Captain's
+ * first. You become its Captain. In the Team tab the new Team then shows there; elsewhere its Team
+ * page replaces this one. With an API from before cities there is only the name.
  */
 export function CreateTeamScreen({ navigation }: Props) {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
+  const openCities = useOpenCities(true);
   const [name, setName] = React.useState("");
+  const [chosenCity, setChosenCity] = React.useState<City>();
+  const homeCity = chosenCity ?? defaultHomeCity(user?.cities, openCities.data?.openCities);
   const [attempted, setAttempted] = React.useState(false);
   const nameRef = React.useRef<InputRef>(null);
 
   const create = useMutation({
-    mutationFn: (input: { name: string }) => api.createTeam(input),
+    mutationFn: (input: CreateTeamInput) => api.createTeam(input),
     onSuccess: (team) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
       const routeNames: readonly string[] = navigation.getState().routeNames;
@@ -58,7 +70,7 @@ export function CreateTeamScreen({ navigation }: Props) {
       }
       return;
     }
-    create.mutate(checked.input);
+    create.mutate({ ...checked.input, ...(homeCity ? { city: homeCity } : {}) });
   };
   const nameError = problemFor(problems, "name");
 
@@ -91,6 +103,26 @@ export function CreateTeamScreen({ navigation }: Props) {
             maxLength={60}
           />
         </FormField>
+        {isGone(openCities.error) ? null : (
+          <FormField
+            label="Home city"
+            nativeID="team-city"
+            description="It decides the Team's Leaderboard and where it starts to search. You can't change it later."
+          >
+            {openCities.data ? (
+              <CityTiles
+                single
+                label="Home city"
+                tiles={cityTiles(openCities.data.openCities, homeCity ? [homeCity] : [])}
+                onToggle={setChosenCity}
+              />
+            ) : openCities.isError ? (
+              <ScreenState state="error" onRetry={() => void openCities.refetch()} />
+            ) : (
+              <ScreenState state="loading" />
+            )}
+          </FormField>
+        )}
         <Button variant="lime" label="Create Team" busy={create.isPending} onPress={submit} />
       </Panel>
     </ScrollView>
