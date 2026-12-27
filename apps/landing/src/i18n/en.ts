@@ -272,11 +272,12 @@ export const en = {
         points: [
           "Your Team's availability, the area it searches from, its challenges and its Bookings, with their price and whether the Pitch Owner marked them as paid. You pay at the Pitch, so we never see a card or a bank account.",
           "Your matches, Lineups, submitted scores and results, your Elo and Division, and your Teams' Elo and reliability.",
+          "Your Player code: six characters we give you, so that a Captain can invite you.",
           "The notifications we sent you and whether you read them.",
           "Your sign-ins: which app, when it started and when it was last used.",
           "A copy of our answer to some of your requests, so that a request sent twice is handled once.",
           "Technical logs of requests to our service: the time, the page or action, your IP address and the type of device or app. Our host deletes them after 7 days.",
-          "For about a minute, to stop people from guessing passwords: your IP address and email when you register or sign in, your IP address when the app renews your sign-in, and your account number when you give your password.",
+          "For about a minute, to stop people from guessing passwords: your IP address and email when you register or sign in, your IP address when the app renews your sign-in, and your account number when you give your password or invite a Player.",
         ],
       },
       {
@@ -298,7 +299,7 @@ export const en = {
           "When you request a Booking as Captain, the Pitch Owner and the Players of both Teams can see your name and email.",
           "Your Team can read the message on its availability. Both Teams can read your challenge messages and the reasons you give, and the Pitch Owner can read the reasons about their Bookings and matches.",
           "FootConnect staff can see your data when they need to: to settle a dispute, answer you or fix a problem.",
-          "Only you and FootConnect staff can see your bio, skill level, chosen cities and approximate location.",
+          "Only you and FootConnect staff can see your bio, skill level, chosen cities, approximate location and Player code, unless you share the code yourself.",
         ],
       },
       {
@@ -350,7 +351,7 @@ export const en = {
           "Bookings, matches, the Lineups you were in and the scores you submitted, because they are also the other Players' matches.",
           "Your Elo history, because other Players' Elo was calculated from it.",
           "Your Teams, with their name, logo and the invitations you sent for them. A Team with nobody left in it is archived, and its unanswered invitations are deleted.",
-          "An empty account record, with the dates it was created and deleted.",
+          "An empty account record, with the dates it was created and deleted, and your Player code. The code no longer finds anyone, and we keep it so that nobody else is given it.",
         ],
       },
       {
@@ -401,7 +402,7 @@ export const en = {
       },
       {
         title: "What stays, without your name",
-        body: "Availability, challenges, Bookings, matches, Lineups, submitted scores and Elo history, because they also belong to the other Players. They show Deleted player instead of your name. An empty account record stays too.",
+        body: "Availability, challenges, Availability, challenges, Bookings, matches, Lineups, submitted scores and Elo history, because they also belong to the other Players. They show Deleted player instead of your name. An empty account record stays too, with your Player code, so that nobody else is given it. The code no longer finds anyone. An empty account record stays too.",
         points: [],
       },
       {

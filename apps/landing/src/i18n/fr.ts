@@ -272,11 +272,12 @@ export const fr: Messages = {
         points: [
           "Les disponibilités de votre équipe, la zone où elle cherche, ses défis et les terrains qu'elle réserve, avec leur prix et l'indication du paiement par le propriétaire. Vous payez sur place\u00a0: nous ne voyons jamais de carte ni de compte bancaire.",
           "Vos matchs, compositions, scores saisis et résultats, votre Elo et votre division, ainsi que l'Elo et la fiabilité de vos équipes.",
+          "Votre code joueur\u00a0: six caractères que nous vous attribuons, pour qu'un capitaine puisse vous inviter.",
           "Les notifications que nous vous avons envoyées, et si vous les avez lues.",
           "Vos connexions\u00a0: quelle application, quand elles ont commencé et quand elles ont servi pour la dernière fois.",
           "Une copie de notre réponse à certaines de vos demandes, pour qu'une demande envoyée deux fois ne soit traitée qu'une fois.",
           "Les journaux techniques des requêtes envoyées à notre service\u00a0: l'heure, la page ou l'action, votre adresse IP et le type d'appareil ou d'application. Notre hébergeur les supprime au bout de 7 jours.",
-          "Pendant environ une minute, pour empêcher de deviner les mots de passe\u00a0: votre adresse IP et votre e-mail quand vous vous inscrivez ou vous connectez, votre adresse IP quand l'application renouvelle votre connexion, et votre numéro de compte quand vous donnez votre mot de passe.",
+          "Pendant environ une minute, pour empêcher de deviner les mots de passe\u00a0: votre adresse IP et votre e-mail quand vous vous inscrivez ou vous connectez, votre adresse IP quand l'application renouvelle votre connexion, et votre numéro de compte quand vous donnez votre mot de passe ou invitez un joueur.",
         ],
       },
       {
@@ -298,7 +299,7 @@ export const fr: Messages = {
           "Quand vous demandez à réserver un terrain en tant que capitaine, le propriétaire du terrain et les joueurs des deux équipes peuvent voir votre nom et votre e-mail.",
           "Votre équipe peut lire le message de ses disponibilités. Les deux équipes peuvent lire les messages de vos défis et les motifs que vous donnez, et le propriétaire du terrain peut lire les motifs liés à ses créneaux et à ses matchs.",
           "L'équipe de FootConnect peut voir vos données quand c'est nécessaire\u00a0: pour régler un litige, vous répondre ou corriger un problème.",
-          "Seuls vous et l'équipe de FootConnect pouvez voir votre bio, votre niveau de jeu, les villes choisies et votre position approximative.",
+          "Seuls vous et l'équipe de FootConnect pouvez voir votre bio, votre niveau de jeu, les villes choisies, votre position approximative et votre code joueur, sauf si vous partagez ce code vous-même.",
         ],
       },
       {
@@ -350,7 +351,7 @@ export const fr: Messages = {
           "Les terrains réservés, les matchs, les compositions où vous étiez et les scores que vous avez saisis, car ce sont aussi les matchs des autres joueurs.",
           "L'historique de votre Elo, car l'Elo d'autres joueurs a été calculé à partir de lui.",
           "Vos équipes, avec leur nom, leur logo et les invitations que vous avez envoyées pour elles. Une équipe qui n'a plus aucun joueur est archivée, et ses invitations sans réponse sont supprimées.",
-          "Une fiche de compte vide, avec ses dates de création et de suppression.",
+          "Une fiche de compte vide, avec ses dates de création et de suppression, et votre code joueur. Ce code ne permet plus de trouver personne, et nous le gardons pour qu'il ne soit attribué à personne d'autre.",
         ],
       },
       {
@@ -401,7 +402,7 @@ export const fr: Messages = {
       },
       {
         title: "Ce qui reste, sans votre nom",
-        body: "Les disponibilités, les défis, les terrains réservés, les matchs, les compositions, les scores saisis et l'historique d'Elo, car ils appartiennent aussi aux autres joueurs. L'application affiche «\u00a0Deleted player\u00a0» à la place de votre nom. Une fiche de compte vide reste aussi.",
+        body: "Les disponibilités, les défis, les terrains réservés, les matchs, les compositions, les scores saisis et l'historique d'Elo, car ils appartiennent aussi aux autres joueurs. L'application affiche «\u00a0Deleted player\u00a0» à la place de votre nom. Une fiche de compte vide reste aussi, avec votre code joueur, pour qu'il ne soit attribué à personne d'autre. Ce code ne permet plus de trouver personne.",
         points: [],
       },
       {
