@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Platform } from "react-native";
+import { AccessibilityInfo, Platform } from "react-native";
 import type { MobilePlatform } from "@footconnect/shared";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { haptics } from "@/components/stadium";
@@ -10,6 +10,7 @@ import {
   isMethodOff,
   methodState,
   startSignIn,
+  WRONG_APP_TITLE,
   type MethodState,
   type PendingSignIn,
   type Provider,
@@ -58,6 +59,17 @@ export function useMethodStates(): Record<Provider, MethodState> {
 }
 
 export type SignInProblem = ReturnType<typeof externalSignInProblem>;
+
+/**
+ * Android reads the live region that holds the problem. iOS needs an explicit announcement, once per
+ * failed attempt.
+ */
+export function announceProblem({ message, wrongApp }: SignInProblem) {
+  if (Platform.OS !== "ios") return;
+  AccessibilityInfo.announceForAccessibilityWithOptions(wrongApp ? `${WRONG_APP_TITLE}. ${message}` : message, {
+    queue: true,
+  });
+}
 
 /** Runs a Google or Apple button: its sheet, then the session, a question for the Player or a problem. */
 export function useStartSignIn({

@@ -5,4 +5,5 @@ export const FONT = {
   sansSemibold: "Inter_600SemiBold",
   sansBold: "Inter_700Bold",
   heading: "BarlowCondensed_700Bold",
+  googleButton: "GoogleSans_500Medium",
 } as const;

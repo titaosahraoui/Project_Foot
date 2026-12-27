@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
+import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Check, Circle } from "lucide-react-native";
 import { getRegistrationErrorMessage, PASSWORD_MIN_LENGTH } from "@footconnect/shared";
@@ -15,7 +16,7 @@ import { checkRegister } from "../lib/auth-forms";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { useAuth } from "../lib/auth-context";
 import { WRONG_APP_TITLE } from "../lib/external-sign-in";
-import { useStartSignIn, type SignInProblem } from "../lib/use-external-sign-in";
+import { announceProblem, useStartSignIn, type SignInProblem } from "../lib/use-external-sign-in";
 import { apiBaseUrl } from "../lib/api";
 import type { AuthStackParamList } from "../navigation";
 
@@ -39,6 +40,8 @@ export function RegisterScreen({ navigation }: Props) {
     onProblem: showProblem,
   });
   const busy = submitting || external.running !== null;
+  // Leaving wouldn't stop the request, which could then replace a sign-in started elsewhere.
+  usePreventRemove(busy, () => undefined);
 
   const check = checkRegister({ displayName, email, password });
   const problems = attempted && !check.ok ? check.problems : [];
@@ -50,14 +53,7 @@ export function RegisterScreen({ navigation }: Props) {
 
   function showProblem(problem: SignInProblem) {
     setApiProblem(problem);
-    // Android reads the live region that holds the Alert. iOS needs an explicit announcement,
-    // once per failed attempt.
-    if (Platform.OS === "ios") {
-      AccessibilityInfo.announceForAccessibilityWithOptions(
-        problem.wrongApp ? `${WRONG_APP_TITLE}. ${problem.message}` : problem.message,
-        { queue: true },
-      );
-    }
+    announceProblem(problem);
   }
 
   async function onSubmit() {

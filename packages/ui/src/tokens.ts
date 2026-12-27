@@ -303,10 +303,6 @@ export const googleButton = {
   fill: "#ffffff",
   stroke: "#747775",
   text: "#1f1f1f",
-  blue: "#4285f4",
-  green: "#34a853",
-  yellow: "#fbbc05",
-  red: "#ea4335",
 } as const;
 
 /**

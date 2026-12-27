@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { AccessibilityInfo, Platform, View } from "react-native";
+import { Platform, View } from "react-native";
+import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ConfirmDialog, PrivacyPolicyLink } from "@/components/screen";
 import { Button, haptics } from "@/components/stadium";
@@ -17,7 +18,7 @@ import {
   WRONG_APP_TITLE,
   type SignInAnswer,
 } from "../lib/external-sign-in";
-import { phonePlatform, type SignInProblem } from "../lib/use-external-sign-in";
+import { announceProblem, phonePlatform, type SignInProblem } from "../lib/use-external-sign-in";
 import type { AuthStackParamList } from "../navigation";
 
 type Props = NativeStackScreenProps<AuthStackParamList, "FinishSignIn">;
@@ -34,6 +35,8 @@ export function FinishSignInScreen({ navigation, route }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<SignInProblem | null>(null);
   const inputRef = useRef<InputRef>(null);
+  // Leaving wouldn't stop the request, which could then replace a sign-in started elsewhere.
+  usePreventRemove(submitting, () => undefined);
 
   const { credential, need } = pending;
   const provider = PROVIDER_NAMES[credential.provider];
@@ -58,10 +61,7 @@ export function FinishSignInScreen({ navigation, route }: Props) {
         ? { message: `That took too long. Go back and continue with ${provider} again.`, wrongApp: false }
         : externalSignInProblem(err, apiBaseUrl);
       setProblem(next);
-      // Android reads the live region that holds the problem. iOS needs an explicit announcement.
-      if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibilityWithOptions(next.message, { queue: true });
-      }
+      announceProblem(next);
     } finally {
       setSubmitting(false);
     }
