@@ -17,7 +17,7 @@ A Team with no other Player is archived, and its open windows, challenges and up
 ## Considered Options
 
 - **Delete the row**: rejected because it deletes other people's matches and results.
-- **A waiting period**, such as 14 days to change your mind: kinder after a mistake, but it needs a pending state on every screen and a scheduled job. We ask for the password instead.
+- **A waiting period**, such as 14 days to change your mind: kinder after a mistake, but it needs a pending state on every screen and a scheduled job. We ask for the password, or a fresh Google or Apple sign-in, instead.
 - **Refuse while the person is a Captain or has matches coming up**: rejected because both stores require that people can delete their account themselves, and a Captain could be stuck for weeks.
 
 ## Consequences

@@ -106,6 +106,8 @@ export type ProfileStackParamList = SharedPagesParamList & {
   ProfileMain: { savedAt?: number } | undefined;
   /** Edit profile, a form sheet. `focusCities` comes from "Choose your cities". */
   ProfileEdit: { focusCities?: boolean } | undefined;
+  /** The Player's Sign-in methods, with Add and Remove. */
+  SignInMethods: undefined;
   /** Deletes the Player's own account, after asking who takes over their Teams. */
   DeleteAccount: undefined;
 };

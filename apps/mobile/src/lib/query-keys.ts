@@ -14,6 +14,8 @@ export const queryKeys = {
   openCities: ["openCities"] as const,
   /** Whether Google and Apple are on, per platform. */
   signInMethods: ["signInMethods"] as const,
+  /** The Sign-in methods the signed-in Player has. */
+  mySignInMethods: ["mySignInMethods"] as const,
   invitations: ["invitations"] as const,
   /** Every notifications query: the list and the badge. "Mark all as read" invalidates it. */
   notifications: ["notifications"] as const,

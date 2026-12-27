@@ -93,6 +93,21 @@ async function send(
   }
 }
 
+/** What Google or Apple gives for a nonce of the API's, or null when the Player closes the sheet. */
+export async function requestCredential(
+  session: Pick<Session, "createSignInNonce">,
+  provider: Provider,
+  sheet: SignInSheet,
+): Promise<Credential | null> {
+  const { nonce } = await session.createSignInNonce();
+  try {
+    return await sheet.open(nonce);
+  } catch (error) {
+    if (error instanceof SheetProblem) throw error;
+    throw new SheetProblem(`${PROVIDER_NAMES[provider]} couldn't sign you in. Try again.`);
+  }
+}
+
 /** From the button to a session, a closed sheet, or a question for the Player. */
 export async function startSignIn(
   session: Session,
@@ -100,14 +115,7 @@ export async function startSignIn(
   sheet: SignInSheet,
   platform: MobilePlatform,
 ): Promise<SignInOutcome> {
-  const { nonce } = await session.createSignInNonce();
-  let credential: Credential | null;
-  try {
-    credential = await sheet.open(nonce);
-  } catch (error) {
-    if (error instanceof SheetProblem) throw error;
-    throw new SheetProblem(`${PROVIDER_NAMES[provider]} couldn't sign you in. Try again.`);
-  }
+  const credential = await requestCredential(session, provider, sheet);
   return credential ? send(session, credential, undefined, platform) : { kind: "closed" };
 }
 

@@ -6,6 +6,7 @@ const user: User = {
   id: "a3e71937-c162-4b16-a6c1-46272efd45f4",
   email: "player@example.com",
   passwordHash: "not-public",
+  emailTyped: true,
   displayName: "Player One",
   roles: ["PLAYER"],
   mustChangePassword: false,

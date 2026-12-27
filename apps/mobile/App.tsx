@@ -69,6 +69,7 @@ import { ChoosePitchScreen } from "./src/screens/ChoosePitchScreen";
 import { ChooseSlotScreen } from "./src/screens/ChooseSlotScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { ProfileEditScreen } from "./src/screens/ProfileEditScreen";
+import { SignInMethodsScreen } from "./src/screens/SignInMethodsScreen";
 import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
@@ -260,6 +261,7 @@ function ProfileNavigator() {
         component={ProfileEditScreen}
         options={{ title: "Edit profile", ...sheetOptions, sheetAllowedDetents: [1] }}
       />
+      <ProfileStack.Screen name="SignInMethods" component={SignInMethodsScreen} options={{ title: "Sign-in methods" }} />
       <ProfileStack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: "Delete account" }} />
       {sharedPages(ProfileStack)}
     </ProfileStack.Navigator>

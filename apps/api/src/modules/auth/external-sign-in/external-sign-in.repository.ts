@@ -48,11 +48,16 @@ export async function lockUser(id: string, tx: TransactionContext): Promise<User
 }
 
 export function createPlayer(data: { email: string; displayName: string }, tx: TransactionContext) {
-  return tx.user.create({ data });
+  return tx.user.create({ data: { ...data, emailTyped: false } });
 }
 
 export function removePassword(userId: string, tx: TransactionContext): Promise<User> {
   return tx.user.update({ where: { id: userId }, data: { passwordHash: null } });
+}
+
+/** The account is now its address's proven owner's: the password goes, and nobody can take it over again. */
+export function handOver(userId: string, tx: TransactionContext): Promise<User> {
+  return tx.user.update({ where: { id: userId }, data: { passwordHash: null, emailTyped: false } });
 }
 
 // ---- Connected accounts ----
@@ -76,15 +81,20 @@ export async function replaceRefreshToken(
   });
 }
 
-/** Removes every connection of the account, and leaves its Apple token to be revoked. */
-export async function removeConnections(userId: string, now: Date, tx: TransactionContext): Promise<void> {
-  const connections = await tx.connectedAccount.findMany({ where: { userId } });
+/** Removes the account's connections, or only this provider's, and leaves an Apple token to be revoked. */
+export async function removeConnections(
+  userId: string,
+  now: Date,
+  tx: TransactionContext,
+  provider?: SignInProvider,
+): Promise<void> {
+  const connections = await tx.connectedAccount.findMany({ where: { userId, provider } });
   await tx.appleTokenRevocation.createMany({
     data: connections.flatMap(({ encryptedRefreshToken }) =>
       encryptedRefreshToken ? [{ encryptedRefreshToken, nextAttemptAt: now }] : [],
     ),
   });
-  await tx.connectedAccount.deleteMany({ where: { userId } });
+  await tx.connectedAccount.deleteMany({ where: { userId, provider } });
 }
 
 // ---- Apple tokens to revoke ----

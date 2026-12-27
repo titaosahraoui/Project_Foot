@@ -4,7 +4,7 @@ import { colors } from "@footconnect/ui";
 import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { CircleCheck, LogOut, PenLine } from "lucide-react-native";
+import { CircleCheck, KeyRound, LogOut, PenLine } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
 import { CitiesCallout, PlayerCard, PlayerCodePanel, ProfileSkeleton, TeamCrestRow } from "../components/profile";
@@ -21,7 +21,7 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileMain">;
 
 /**
  * Profile, the Player card: you as a portrait card with your numbers, Edit profile (a sheet in
- * Profile's stack), your Player code, your Teams as crest rows, Sign out, which asks first, Delete account, which
+ * Profile's stack), your Player code, your Teams as crest rows, Sign-in methods, Sign out, which asks first, Delete account, which
  * opens its own page, and the privacy policy. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
  */
 export function ProfileScreen({ navigation, route }: Props) {
@@ -125,6 +125,12 @@ export function ProfileScreen({ navigation, route }: Props) {
 
         <View style={{ gap: 8 }}>
           <Eyebrow>Account</Eyebrow>
+          <Button
+            variant="outline"
+            label="Sign-in methods"
+            icon={KeyRound}
+            onPress={() => navigation.navigate("SignInMethods")}
+          />
           <Button variant="outline" label="Sign out" icon={LogOut} onPress={() => setAskSignOut(true)} />
           <Button variant="plain" label="Delete account" onPress={() => navigation.navigate("DeleteAccount")} />
           <PrivacyPolicyLink />
@@ -133,7 +139,7 @@ export function ProfileScreen({ navigation, route }: Props) {
           open={askSignOut}
           onOpenChange={setAskSignOut}
           title="Sign out?"
-          description="You'll need your email and password to sign in again."
+          description="You'll have to sign in again to use the app."
           confirmLabel="Sign out"
           cancelLabel="Stay signed in"
           onConfirm={() => void logout()}

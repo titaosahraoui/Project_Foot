@@ -146,7 +146,7 @@ Needs the Apple Developer membership. iPhone only.
 | `APPLE_TOKEN_ENCRYPTION_KEY` | 32 random bytes: `openssl rand -base64 32`. Keep it in the password manager                 |
 | `APPLE_SIGN_IN_PLATFORMS`    | `ios`                                                                                       |
 
-- The key disconnects FootConnect from a Player's Apple account when they delete theirs. The worker does it within a minute or so, and tries again, at most a day apart, for as long as Apple refuses. The log says `Could not revoke an Apple token`.
+- The key disconnects FootConnect from a Player's Apple account when they delete theirs or remove Apple from it. The worker does it within a minute or so, and tries again, at most a day apart, for as long as Apple refuses. The log says `Could not revoke an Apple token`.
 - **Don't change `APPLE_TOKEN_ENCRYPTION_KEY`.** Tokens saved with the old one can't be read any more, so those accounts can't be disconnected.
 - Never set `APPLE_ACCEPT_EXPO_GO`. It's for the local world, and the API refuses to start with it in production or with a database that isn't on the same computer.
 
@@ -156,7 +156,7 @@ Needs the Apple Developer membership. iPhone only.
 
 ### Switch it off again
 
-Empty the method's `…_PLATFORMS` variable and deploy. Players who have no password can't sign in again until it's back on; sessions they have keep working. Leave the other Apple variables set, or pending disconnections wait.
+Empty the method's `…_PLATFORMS` variable and deploy. Players who have no password can't sign in again, or delete their account in the app, until it's back on; sessions they have keep working. Leave the other Apple variables set, or pending disconnections wait.
 
 ## Changing the database
 

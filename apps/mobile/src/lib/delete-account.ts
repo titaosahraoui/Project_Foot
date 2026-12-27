@@ -36,10 +36,13 @@ export function deletionPlan(teams: readonly DeletionTeam[], userId: string | un
 /** The form's key for the new Captain of a Team. */
 export const captainField = (teamId: string): string => `captain-${teamId}`;
 
-/** `newCaptains` maps a Team's id to the Player chosen for it. */
+/**
+ * `newCaptains` maps a Team's id to the Player chosen for it. `password` is undefined for a Player
+ * without one, who confirms with Google or Apple afterwards.
+ */
 export function checkDeleteAccount(
   plan: DeletionPlan,
-  { password, newCaptains }: { password: string; newCaptains: Readonly<Record<string, string>> },
+  { password, newCaptains }: { password: string | undefined; newCaptains: Readonly<Record<string, string>> },
 ): FormCheck<DeleteAccountInput> {
   const chosen = plan.toHandOver.map(({ teamId, players }) => ({
     teamId,
@@ -52,7 +55,7 @@ export function checkDeleteAccount(
   if (password === "") problems.push({ field: "password", message: "Enter your password." });
   return problems.length > 0
     ? { ok: false, problems }
-    : { ok: true, input: { password, newCaptains: chosen } };
+    : { ok: true, input: { ...(password && { password }), newCaptains: chosen } };
 }
 
 /** "Hydra FC", "Hydra FC and Kouba United", "Hydra FC, Kouba United and Oran Stars". */

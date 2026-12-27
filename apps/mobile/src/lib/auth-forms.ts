@@ -36,6 +36,13 @@ export function checkSignIn(v: { email: string; password: string }): FormCheck<L
   return { ok: true, input: loginSchema.parse({ email: v.email, password: v.password }) };
 }
 
+/** The rules a new password is held to. */
+export function newPasswordProblem(password: string): string | undefined {
+  if (password.length < PASSWORD_MIN_LENGTH) return `Use at least ${PASSWORD_MIN_LENGTH} characters.`;
+  if (password.length > PASSWORD_MAX_LENGTH) return `Use ${PASSWORD_MAX_LENGTH} characters or fewer.`;
+  return undefined;
+}
+
 /** The register form's values, checked in the order of its fields. */
 export function checkRegister(v: {
   displayName: string;
@@ -47,11 +54,8 @@ export function checkRegister(v: {
   if (name) problems.push({ field: "displayName", message: name });
   const email = emailProblem(v.email);
   if (email) problems.push(email);
-  if (v.password.length < PASSWORD_MIN_LENGTH) {
-    problems.push({ field: "password", message: `Use at least ${PASSWORD_MIN_LENGTH} characters.` });
-  } else if (v.password.length > PASSWORD_MAX_LENGTH) {
-    problems.push({ field: "password", message: `Use ${PASSWORD_MAX_LENGTH} characters or fewer.` });
-  }
+  const password = newPasswordProblem(v.password);
+  if (password) problems.push({ field: "password", message: password });
   if (problems.length > 0) return { ok: false, problems };
   return {
     ok: true,

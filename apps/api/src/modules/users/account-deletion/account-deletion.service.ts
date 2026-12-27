@@ -5,6 +5,7 @@ import { withTransaction } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as authService from "../../auth/auth.service";
 import * as externalSignInService from "../../auth/external-sign-in/external-sign-in.service";
+import * as mySignInMethodsService from "../../auth/my-sign-in-methods/my-sign-in-methods.service";
 import * as bookingsService from "../../bookings/bookings.service";
 import * as matchesService from "../../matches/matches.service";
 import * as matchmakingService from "../../matchmaking/matchmaking.service";
@@ -12,14 +13,14 @@ import * as notificationsService from "../../notifications/notifications.service
 import * as teamsService from "../../teams/teams.service";
 import * as repo from "./account-deletion.repository";
 
-/** A Player deletes their own account, after giving their password. */
+/** A Player deletes their own account, after confirming it with a Sign-in method. */
 export async function deleteOwnAccount(
   userId: string,
-  { password, newCaptains }: DeleteAccountDto,
+  { newCaptains, ...input }: DeleteAccountDto,
   now: Date = new Date(),
 ): Promise<void> {
-  const passwordHash = await authService.assertCurrentPassword(userId, password);
-  await deleteAccount(userId, passwordHash, newCaptains, now);
+  const confirmation = await mySignInMethodsService.checkConfirmation(userId, input);
+  await deleteAccount(userId, confirmation, newCaptains, now);
 }
 
 export interface PlayerDeletionPlan {
@@ -88,21 +89,23 @@ export async function deletePlayer(plan: PlayerDeletionPlan, now: Date = new Dat
 /**
  * Erases the person and keeps the matches (ADR 0008). The Captain of each Team takes over what the
  * Player left unfinished there, and a Team left without a Player is archived and its upcoming
- * Bookings cancelled. All of it happens, or none. `checkedPasswordHash` is what the Player's password was
- * checked against; staff give none.
+ * Bookings cancelled. All of it happens, or none. `confirmation` is how the Player confirmed it;
+ * staff give none.
  */
 async function deleteAccount(
   userId: string,
-  checkedPasswordHash: string | undefined,
+  confirmation: mySignInMethodsService.CheckedConfirmation | undefined,
   newCaptains: DeleteAccountDto["newCaptains"],
   now: Date,
 ): Promise<void> {
   await withTransaction(async (tx) => {
     const account = await repo.lockAccount(userId, tx);
     if (!account || account.deletedAt) throw new HttpError(401, "User no longer exists");
-    // Taken over since the password was checked (ADR 0009): the account is someone else's now.
-    if (checkedPasswordHash !== undefined && account.passwordHash !== checkedPasswordHash) {
-      throw new HttpError(409, "Your password changed meanwhile. Try again.");
+    if (confirmation) {
+      if ("identity" in confirmation && account.passwordHash !== null) {
+        throw new HttpError(409, "Your account has a password. Confirm with that.");
+      }
+      await mySignInMethodsService.redeemConfirmation(userId, confirmation, tx);
     }
 
     const { captains, emptyTeamIds } = await teamsService.leaveAllTeams(userId, newCaptains, tx);

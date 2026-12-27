@@ -115,6 +115,77 @@ export const addressHasAccountDetailsSchema = z.object({
 });
 export type AddressHasAccountDetails = z.infer<typeof addressHasAccountDetailsSchema>;
 
+export const signInMethodSchema = z.enum(["password", "google", "apple"]);
+export type SignInMethod = z.infer<typeof signInMethodSchema>;
+
+/** The Sign-in methods the signed-in Player's account has. */
+export const mySignInMethodsSchema = z.object({
+  password: z.boolean(),
+  google: z.boolean(),
+  apple: z.boolean(),
+  /** False when there is one already, or Apple hides the account's address: nobody could type it. */
+  canAddPassword: z.boolean(),
+});
+export type MySignInMethods = z.infer<typeof mySignInMethodsSchema>;
+
+/** A fresh sign-in with a Google or Apple account that is already connected. */
+export const signInProofSchema = z
+  .object({
+    provider: z.enum(["google", "apple"]),
+    identityToken: z.string().min(1),
+    platform: mobilePlatformSchema,
+  })
+  .strict();
+export type SignInProof = z.infer<typeof signInProofSchema>;
+
+const confirmationFields = {
+  password: z.string().min(1).optional(),
+  signIn: signInProofSchema.optional(),
+};
+const confirmsOnce = (input: { password?: string; signIn?: SignInProof }) =>
+  (input.password === undefined) !== (input.signIn === undefined);
+const CONFIRM_ONCE = { message: "Confirm with your password, or with Google or Apple" };
+
+/** Shows that whoever holds the session is the Player: the password, or a fresh sign-in. */
+export const confirmationSchema = z.object(confirmationFields).strict().refine(confirmsOnce, CONFIRM_ONCE);
+export type ConfirmationDto = z.infer<typeof confirmationSchema>;
+
+/** Connects a Google account to the signed-in Player's account. */
+export const connectGoogleSchema = z
+  .object({
+    identityToken: z.string().min(1),
+    platform: mobilePlatformSchema,
+    confirmation: confirmationSchema,
+  })
+  .strict();
+export type ConnectGoogleDto = z.infer<typeof connectGoogleSchema>;
+
+export const connectAppleSchema = connectGoogleSchema.extend({ authorizationCode: z.string().min(1) }).strict();
+export type ConnectAppleDto = z.infer<typeof connectAppleSchema>;
+
+/** Gives a password to an account that has none. */
+export const addPasswordSchema = z.object({ newPassword: passwordSchema, signIn: signInProofSchema }).strict();
+export type AddPasswordDto = z.infer<typeof addPasswordSchema>;
+
+/**
+ * Deletes the signed-in Player's account for good. `newCaptains` names one Player for each Team
+ * they captain that has other Players, and nobody for the Teams they are alone in.
+ */
+export const deleteAccountSchema = z
+  .object({
+    ...confirmationFields,
+    newCaptains: z
+      .array(z.object({ teamId: z.string().uuid(), userId: z.string().uuid() }).strict())
+      .default([])
+      .refine((choices) => new Set(choices.map((c) => c.teamId)).size === choices.length, {
+        message: "Choose one new Captain for each Team",
+      }),
+  })
+  .strict()
+  .refine(confirmsOnce, CONFIRM_ONCE);
+export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;
+export type DeleteAccountDto = z.output<typeof deleteAccountSchema>;
+
 /** Public, safe-to-expose user shape (never includes passwordHash). */
 export const authUserSchema = z
   .object({
