@@ -330,6 +330,7 @@ export async function updateAvailability(
   const currentCity = await cityOf(availability);
   const newCity = payload.city !== undefined && payload.city !== currentCity ? payload.city : undefined;
   if (newCity) assertCitiesOpen([newCity]);
+  // Without a new city only an older app moves the centre, and only of a window without a city.
   const newCentre = newCity
     ? await searchCentreFor(actorId, newCity)
     : availability.city === null
@@ -573,8 +574,9 @@ export async function getRecommendations(
     const strengthDifference = check.strengthDifference!;
     const eloDifference = Math.abs(searchingElo - candidateElo);
     // Whole kilometres before anything is worked out from it: the scores would give away a
-    // Captain's saved location as well as the distance would.
-    const dist = Math.round(check.distanceKm!);
+    // Captain's saved location as well as the distance would. Rounded up, because an opponent is
+    // eligible up to a whole radius: 5.3 km as "5" would leave a radius of 5 to say it's more.
+    const dist = Math.ceil(check.distanceKm!);
     const mutualRange = check.mutualStrengthRange!;
     const mutualRad = check.mutualRadiusKm!;
 

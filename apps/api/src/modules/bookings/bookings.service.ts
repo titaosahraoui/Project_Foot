@@ -152,9 +152,9 @@ export function toBookingDetailDto(
       const exactKm = haversineKm(agreedArea, pitch);
       distanceKm = Math.round(exactKm * 10) / 10;
       // A challenge booked before it had a city was agreed around the challenger's own origin.
-      const agreedOrigin = { lat: challenge.originLat, lng: challenge.originLng };
+      const oldCentre = { lat: challenge.originLat, lng: challenge.originLng };
       withinRadius =
-        exactKm <= challenge.radiusKm || haversineKm(agreedOrigin, pitch) <= challenge.radiusKm;
+        exactKm <= challenge.radiusKm || haversineKm(oldCentre, pitch) <= challenge.radiusKm;
     }
     const bStart =
       booking.startAt instanceof Date

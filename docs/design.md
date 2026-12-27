@@ -125,7 +125,7 @@ Player cards show profile information, verified appearances, the Player Elo and 
 - **The centre for a search in a city:** the Captain's saved position if it's within the city's starting radius of its centre, otherwise the city's centre. The API works it out when a window is published or its city changes; any other edit leaves the centre and the radius alone.
 - **A window's city** starts as the Team's home city. The Captain can choose that or one of their own cities. Choosing another resets the radius to that city's.
 - **The agreed area of a challenge** is the challenger window's city: its centre (rounded to two decimals) and its starting radius. It lists the Pitches and checks the Booking, so the two always agree. The radius a Captain chooses limits opponents, not Pitches.
-- **Older apps** publish a window with an origin and no city. It shows its Team's home city, and so do its challenges.
+- **Older apps** publish a window with an origin and no city. It shows its Team's home city, and so do its challenges. A Booking made before challenges had a city still counts as inside the area it was agreed in, though its distance is now from the city's centre.
 - A Player's saved position is optional and rounded to two decimals (about 1 km) before it's stored. Their profile returns it to them alone, and it's used only inside the API, to find and rank opponents.
 
 ### Matchmaking
@@ -185,7 +185,7 @@ An opponent is eligible when:
 Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × level + 0.35 × distance))`.
 
 - `level = 1 − min(strengthGap / mutualRange, 1)`
-- `distance = 1 − min(km / mutualRadius, 1)`, with `km` in whole kilometres, because the scores are public and would otherwise give away a Captain's saved position _(spec #282)_
+- `distance = 1 − min(km / mutualRadius, 1)`, with `km` rounded up to whole kilometres, because the scores are public and would otherwise give away a Captain's saved position _(spec #282)_
 
 Format and availability are hard eligibility rules, not score padding. Each result explains the Strength gap, distance, Format, time overlap and the opponent's reliability label. It also carries the Team Elo gap, which picks nobody.
 
@@ -497,7 +497,7 @@ Events include:
 - Admin endpoints require the Admin Role and a human-readable reason.
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
 - Score submissions stay hidden until the viewer submits or the window closes.
-- Discovery shows the city and a distance in whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
+- Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Rate limits protect authentication, challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning

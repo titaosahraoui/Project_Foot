@@ -304,13 +304,24 @@ describe("a Captain's saved location (integration)", () => {
       }
     }
 
-    // 9.4 km away. The scores say no more than the whole kilometres do.
+    // 9.4 km away, rounded up. The scores say no more than the whole kilometres do.
     const [opponent] = recommendations.body.items;
-    expect(opponent.distanceKm).toBe(9);
-    expect(opponent.explanation.distanceKm).toBe(9);
-    expect(opponent.explanation.distanceScore).toBeCloseTo(1 - 9 / 15, 10);
-    expect(opponent.score).toBe(Math.round(65 + 35 * (1 - 9 / 15)));
+    expect(opponent.distanceKm).toBe(10);
+    expect(opponent.explanation.distanceKm).toBe(10);
+    expect(opponent.explanation.distanceScore).toBeCloseTo(1 - 10 / 15, 10);
+    expect(opponent.score).toBe(Math.round(65 + 35 * (1 - 10 / 15)));
     expect(bookingAreaOf(responses.bookingForOwner.body)).toEqual(ALGIERS_AREA);
+  });
+
+  it("can't be narrowed down by changing the search radius", async () => {
+    const [a, b] = [await captain({ saved: SAVED }), await captain()];
+    await publish(a, { city: "ALGIERS" });
+    const theirs = (await publish(b, { city: "ALGIERS", radiusKm: 10 })).body.id;
+    const found = async () => (await get(b, `${WINDOWS}/${theirs}/recommendations`)).body.items;
+    expect((await found())[0].distanceKm).toBe(10);
+    // Gone at 9 km is what "10" already says: more than 9.
+    await edit(b, theirs, { radiusKm: 9 });
+    expect(await found()).toEqual([]);
   });
 
   const bookingAreaOf = (body: { comparison: { agreedOriginLat: number; agreedOriginLng: number } }) => ({

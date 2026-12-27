@@ -10,9 +10,15 @@ SET "city" = COALESCE(w."city", t."city")
 FROM "team_availabilities" AS w, "teams" AS t
 WHERE w."id" = c."challengerAvailabilityId" AND t."id" = c."challengerTeamId";
 
+-- A Booking can still fall through and be made again, now from the city's centre, so every
+-- accepted challenge gets at least the city's starting radius.
+UPDATE "match_challenges"
+SET "radiusKm" = GREATEST("radiusKm", CASE "city" WHEN 'ALGIERS' THEN 25 WHEN 'BLIDA' THEN 15 WHEN 'ORAN' THEN 20 END)
+WHERE "status" = 'ACCEPTED';
+
 -- Challenges not yet booked move to that city's agreed area: its centre, rounded as
--- `cityArea` in packages/shared, and its starting radius. The others keep the area they were
--- booked in, which only checks that Booking: responses show the city's centre.
+-- `cityArea` in packages/shared, and its starting radius. The others keep the origin they were
+-- booked around, which only checks that Booking: responses show the city's centre.
 UPDATE "match_challenges" AS c
 SET "originLat" = area."lat",
     "originLng" = area."lng",

@@ -50,12 +50,12 @@ const cases: Case[] = [
   { name: "accepted", home: "ORAN", window: null, status: "ACCEPTED", after: agreedIn("ORAN") },
   { name: "window's city first", home: "ORAN", window: "BLIDA", status: "ACCEPTED", after: agreedIn("BLIDA") },
   { name: "refused by the Pitch", home: "ALGIERS", window: null, status: "ACCEPTED", booking: "DECLINED", after: agreedIn("ALGIERS") },
-  { name: "waiting", home: "ORAN", window: null, status: "ACCEPTED", booking: "PENDING_OWNER_CONFIRMATION", after: { ...SAVED, city: "ORAN" } },
-  { name: "booked", home: "ALGIERS", window: null, status: "ACCEPTED", booking: "CONFIRMED", after: { ...SAVED, city: "ALGIERS" } },
+  { name: "waiting", home: "ORAN", window: null, status: "ACCEPTED", booking: "PENDING_OWNER_CONFIRMATION", after: { ...SAVED, city: "ORAN", radiusKm: 20 } },
+  { name: "booked", home: "ALGIERS", window: null, status: "ACCEPTED", booking: "CONFIRMED", after: { ...SAVED, city: "ALGIERS", radiusKm: 25 } },
   { name: "over", home: "BLIDA", window: null, status: "EXPIRED", after: { ...SAVED, city: "BLIDA" } },
 ];
 
-it("moves challenges not yet booked to their city, and leaves the others where they were agreed", async () => {
+it("moves challenges not yet booked to their city, and keeps the origin of the others", async () => {
   userId = (await registerTestUser(app)).user.id;
   for (const city of [...cases.map((c) => c.home), "ALGIERS" as const]) {
     teamIds.push((await prisma.team.create({ data: { name: "Before Cities", city } })).id);
