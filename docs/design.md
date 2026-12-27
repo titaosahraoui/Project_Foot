@@ -519,7 +519,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Score submissions stay hidden until the viewer submits or the window closes.
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
-- Rate limits protect authentication, challenges, Booking requests, score submissions and disputes.
+- Rate limits protect authentication, including a signed-in account giving its password, challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning
   - Captain transfers

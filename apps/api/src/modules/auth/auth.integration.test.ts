@@ -9,6 +9,7 @@ import { prisma } from "../../lib/prisma";
 import {
   authHeader,
   disconnectTestDependencies,
+  registerTestUser,
   uniqueEmail,
 } from "../../test/integration-helpers";
 
@@ -317,5 +318,31 @@ describe("auth rate limiting (integration)", () => {
     expect(over.headers["retry-after"]).toBe("60");
 
     expect((await attempt(uniqueEmail("other"))).status).toBe(401);
+  });
+
+  it("limits password guesses from a signed-in account, over both routes that ask for it", async () => {
+    const [account, other] = await Promise.all([registerTestUser(app, { password }), registerTestUser(app)]);
+    const changePassword = (from: typeof account, currentPassword: string) =>
+      request(app)
+        .post("/api/v1/auth/change-password")
+        .set(authHeader(from.accessToken))
+        .send({ currentPassword, newPassword: "another-password-1" });
+    const deleteAccount = (password: string) =>
+      request(app)
+        .post("/api/v1/users/me/deletion")
+        .set(authHeader(account.accessToken))
+        .send({ password });
+
+    for (let i = 0; i < 5; i++) {
+      expect((await changePassword(account, "wrong-password")).status).toBe(400);
+      expect((await deleteAccount("wrong-password")).status).toBe(400);
+    }
+    // Refused even with the right password.
+    for (const over of [await changePassword(account, password), await deleteAccount(password)]) {
+      expect(over.status).toBe(429);
+      expect(over.body.code).toBe("RATE_LIMITED");
+    }
+
+    expect((await changePassword(other, "wrong-password")).status).toBe(400);
   });
 });

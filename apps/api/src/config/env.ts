@@ -121,7 +121,8 @@ export const envSchema = z.object({
   // Cities Players and Teams can choose. The app shows the others as "Coming soon".
   OPEN_CITIES: openCitiesSchema,
 
-  // Sign-in / register / refresh rate limits (sliding window).
+  // Sign-in / register / refresh rate limits (sliding window). The email limit also covers a
+  // signed-in account giving its password, to change it or to delete the account.
   AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
   AUTH_RATE_LIMIT_PER_EMAIL: z.coerce.number().int().positive().default(10),
   AUTH_RATE_LIMIT_PER_IP: z.coerce.number().int().positive().default(30),

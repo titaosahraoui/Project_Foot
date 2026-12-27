@@ -23,23 +23,15 @@ async function hit(key: string, windowMs: number): Promise<number> {
 }
 
 /**
- * Limits auth endpoints per normalised email (when the body has one) and per client IP.
+ * Counts this request under each key and refuses it once one is over its limit.
  * Redis trouble fails open with a warning so an outage never locks everyone out.
  */
-export async function authRateLimit(
-  req: Request,
+async function limit(
+  checks: { key: string; max: number }[],
   res: Response,
   next: NextFunction,
 ): Promise<void> {
   const windowMs = env.AUTH_RATE_LIMIT_WINDOW_SECONDS * 1000;
-  const rawEmail: unknown = req.body?.email;
-  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
-  const checks = [
-    { key: `${env.RATE_LIMIT_KEY_PREFIX}:ip:${req.ip}`, max: env.AUTH_RATE_LIMIT_PER_IP },
-    ...(email
-      ? [{ key: `${env.RATE_LIMIT_KEY_PREFIX}:email:${email}`, max: env.AUTH_RATE_LIMIT_PER_EMAIL }]
-      : []),
-  ];
   try {
     const counts = await Promise.all(checks.map((c) => hit(c.key, windowMs)));
     if (counts.some((count, i) => count > checks[i]!.max)) {
@@ -54,4 +46,26 @@ export async function authRateLimit(
     logger.warn({ err }, "Auth rate limit skipped: Redis unreachable");
   }
   next();
+}
+
+/** Limits auth endpoints per normalised email (when the body has one) and per client IP. */
+export function authRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const rawEmail: unknown = req.body?.email;
+  const email = typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
+  const checks = [
+    { key: `${env.RATE_LIMIT_KEY_PREFIX}:ip:${req.ip}`, max: env.AUTH_RATE_LIMIT_PER_IP },
+    ...(email
+      ? [{ key: `${env.RATE_LIMIT_KEY_PREFIX}:email:${email}`, max: env.AUTH_RATE_LIMIT_PER_EMAIL }]
+      : []),
+  ];
+  return limit(checks, res, next);
+}
+
+/**
+ * Limits how often a signed-in account can be asked for its password, over every route that asks.
+ * As many tries as signing in allows. Put it after the access token check.
+ */
+export function passwordRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const key = `${env.RATE_LIMIT_KEY_PREFIX}:password:${req.userId}`;
+  return limit([{ key, max: env.AUTH_RATE_LIMIT_PER_EMAIL }], res, next);
 }
