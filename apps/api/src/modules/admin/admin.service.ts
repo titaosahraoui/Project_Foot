@@ -16,6 +16,7 @@ import * as authService from "../auth/auth.service";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as usersService from "../users/users.service";
 import * as repo from "./admin.repository";
 
 export function toDisputeDto(d: repo.BookingOutcomeDisputeWithRelations) {
@@ -125,6 +126,7 @@ export async function resolveBookingOutcomeDispute(
   }
 
   return withTransaction(async (tx) => {
+    const captainDeleted = (await usersService.getDeletedUserIds([existing.captainId], tx)).size > 0;
     const fresh = await repo.findBookingOutcomeDisputeById(disputeId, tx);
     if (!fresh) {
       throw new HttpError(404, "Booking outcome dispute not found", "NOT_FOUND");
@@ -152,6 +154,7 @@ export async function resolveBookingOutcomeDispute(
         selectedOutcome: input.outcome,
         reason: trimmedReason,
         resolvedAt: now,
+        openingReason: captainDeleted ? usersService.ERASED_TEXT : undefined,
       },
       tx,
     );
@@ -166,7 +169,8 @@ export async function resolveBookingOutcomeDispute(
         outcomeId: fresh.teamOutcomeId,
         disputeId,
         pitchOwnerId: fresh.teamOutcome.report.ownerId,
-        captainId: fresh.captainId,
+        // Without one, the Team's Captain now is told.
+        captainId: captainDeleted ? null : fresh.captainId,
         teamId: fresh.teamOutcome.teamId,
       },
       tx,

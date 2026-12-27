@@ -34,6 +34,7 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team |
 | 18   | #260  | Division badges, the ladder and the Promotion animation, checked on a private local world |
 | 19   | #282  | Cities and phone location in place of coordinates: Algiers, Blida and Oran               |
+| 20   | #296  | Deleting an account, then Sign in with Apple and Google                                   |
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 

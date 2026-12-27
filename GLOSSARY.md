@@ -13,6 +13,18 @@ _Avoid_: Account type, user type
 **Player**:
 An account that plays on teams, challenges opponents and books pitches through the mobile app.
 
+**Sign-in method**:
+A way a Player gets into their account: a password, Google or Apple. One account can have several.
+_Avoid_: Login provider, social login
+
+**Player code**:
+A short code that identifies one Player. The Player shares it with a Captain, who uses it to invite them to a Team.
+_Avoid_: Friend code, user ID, username
+
+**Deleted player**:
+What a past Lineup or match shows in place of a Player who deleted their account. The person's details are gone; the match and its result stay.
+_Avoid_: Deactivated account, former player (someone who left a Team)
+
 **Team**:
 A group of Players who play matches together under one Captain.
 _Avoid_: Squad, club

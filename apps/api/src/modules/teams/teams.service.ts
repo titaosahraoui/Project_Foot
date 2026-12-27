@@ -281,6 +281,27 @@ export async function updateTeam(
   return toTeamDetailWithStats(updated, rating, reliability);
 }
 
+/** `repo.transferCaptain`, refusing when either membership changed meanwhile. */
+async function moveCaptaincy(
+  teamId: string,
+  fromUserId: string,
+  toUserId: string,
+  tx: RepositoryContext,
+): Promise<TeamWithMembers> {
+  try {
+    return await repo.transferCaptain(teamId, fromUserId, toUserId, tx);
+  } catch (err: unknown) {
+    if (
+      err instanceof Error &&
+      (err.message === "STALE_TRANSFER_DEMOTE_FAILED" ||
+        err.message === "STALE_TRANSFER_PROMOTE_FAILED")
+    ) {
+      throw new HttpError(409, "Captain transfer failed due to concurrent modification");
+    }
+    throw err;
+  }
+}
+
 export async function transferCaptain(
   teamId: string,
   userId: string,
@@ -296,25 +317,14 @@ export async function transferCaptain(
     throw new HttpError(409, "Target user is not an active member of this team");
   }
 
-  try {
-    const updatedTeam = await withTransaction(async (tx) => {
-      return repo.transferCaptain(teamId, userId, input.newCaptainUserId, tx);
-    });
-    const [rating, reliability] = await Promise.all([
-      ratingsService.getTeamRating(teamId),
-      bookingsService.getTeamReliabilitySummary(teamId),
-    ]);
-    return toTeamDetailWithStats(updatedTeam, rating, reliability);
-  } catch (err: unknown) {
-    if (
-      err instanceof Error &&
-      (err.message === "STALE_TRANSFER_DEMOTE_FAILED" ||
-        err.message === "STALE_TRANSFER_PROMOTE_FAILED")
-    ) {
-      throw new HttpError(409, "Captain transfer failed due to concurrent modification");
-    }
-    throw err;
-  }
+  const updatedTeam = await withTransaction((tx) =>
+    moveCaptaincy(teamId, userId, input.newCaptainUserId, tx),
+  );
+  const [rating, reliability] = await Promise.all([
+    ratingsService.getTeamRating(teamId),
+    bookingsService.getTeamReliabilitySummary(teamId),
+  ]);
+  return toTeamDetailWithStats(updatedTeam, rating, reliability);
 }
 
 export async function archiveTeam(teamId: string, userId: string): Promise<TeamDetail> {
@@ -510,4 +520,72 @@ export async function validateMatchLineup(
   }
   validateLineup(format, input as any, activeMemberIds);
   return activeMemberMap;
+}
+
+const TEAMS_CHANGED = "Your Teams changed. Check who takes over each one, then try again.";
+
+/** One Team's unfinished business, passing from a deleted account to the Team's Captain. */
+export interface CaptainHandover {
+  teamId: string;
+  fromUserId: string;
+  toUserId: string;
+}
+
+export interface TeamsLeft {
+  /** The Captain now of every other Team the Player is or was in. */
+  captains: { teamId: string; captainId: string }[];
+  /** Teams left without a Player, now archived. */
+  emptyTeamIds: string[];
+}
+
+/**
+ * Takes a Player who is deleting their account out of every Team (Spec 20). `newCaptains` must
+ * name an active member for each Team they captain that has other Players, and no other Team.
+ */
+export async function leaveAllTeams(
+  userId: string,
+  newCaptains: { teamId: string; userId: string }[],
+  tx: RepositoryContext,
+): Promise<TeamsLeft> {
+  const teams = await repo.findTeamsByIds(await repo.lockTeamsOfPlayer(userId, tx), tx);
+  const chosen = new Map(newCaptains.map((choice) => [choice.teamId, choice.userId]));
+  const left: TeamsLeft = { captains: [], emptyTeamIds: [] };
+
+  for (const team of teams) {
+    const membership = team.members.find((m) => m.userId === userId);
+    const others = team.members.filter((m) => m.userId !== userId);
+    let captainId = others.find((m) => m.role === "CAPTAIN")?.userId;
+
+    if (membership?.role === "CAPTAIN" && others.length > 0) {
+      captainId = chosen.get(team.id);
+      chosen.delete(team.id);
+      if (!captainId) {
+        throw new HttpError(409, `Choose a new Captain for ${team.name} first.`, "CONFLICT", {
+          teamId: team.id,
+        });
+      }
+      if (!others.some((m) => m.userId === captainId)) throw new HttpError(409, TEAMS_CHANGED);
+      await moveCaptaincy(team.id, userId, captainId, tx);
+    }
+
+    if (membership) {
+      const role = others.length > 0 ? "MEMBER" : "CAPTAIN";
+      if (!(await repo.endMembership(team.id, userId, role, tx))) {
+        throw new HttpError(409, TEAMS_CHANGED);
+      }
+    }
+    if (captainId) {
+      await repo.reassignPendingInvitations(team.id, userId, captainId, tx);
+      left.captains.push({ teamId: team.id, captainId });
+    } else if (membership) {
+      await repo.deletePendingInvitationsToTeam(team.id, tx);
+      await repo.updateTeamStatus(team.id, "ARCHIVED", tx);
+      left.emptyTeamIds.push(team.id);
+    }
+  }
+
+  // A choice for a Team they don't captain, or are now alone in: what they agreed to is out of date.
+  if (chosen.size > 0) throw new HttpError(409, TEAMS_CHANGED);
+  await repo.deleteInvitationsReceived(userId, tx);
+  return left;
 }

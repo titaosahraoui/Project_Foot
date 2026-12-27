@@ -4,6 +4,7 @@ import {
   hasStatus,
   type AuthResponse,
   type AuthUser,
+  type DeleteAccountInput,
   type LoginInput,
   type RegisterInput,
 } from "@footconnect/shared";
@@ -113,12 +114,14 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
     }
   }
 
+  const api = createApiClient({
+    baseUrl,
+    surface: "mobile",
+    getSession: () => current,
+  });
+
   return {
-    api: createApiClient({
-      baseUrl,
-      surface: "mobile",
-      getSession: () => current,
-    }),
+    api,
     subscribe(callback: Listener) {
       listener = callback;
       return () => {
@@ -140,6 +143,13 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
       const token = current?.refreshToken;
       await end(null);
       if (token) await auth.logout(token).catch(() => undefined);
+    },
+    /** Rejects, still signed in, when the API refuses. */
+    async deleteAccount(input: DeleteAccountInput) {
+      const session = current;
+      await api.deleteMyAccount(input);
+      // A request sent meanwhile may have found the session ended already, and said only that.
+      if (current === session || current === null) await end("Your account was deleted.");
     },
   };
 }

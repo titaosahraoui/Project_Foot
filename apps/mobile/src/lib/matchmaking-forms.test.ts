@@ -59,7 +59,7 @@ describe("checkWindow", () => {
   });
 
   it("keeps an unchanged start when editing, even within 6 h", () => {
-    const existing = { startAt: "2026-12-12T00:00:00.000Z", city: "ORAN" as const }; // Sat 01:00 in Algiers, 4 h from now
+    const existing = { startAt: "2026-12-12T00:00:00.000Z", city: "ORAN" as const, message: null }; // Sat 01:00 in Algiers, 4 h from now
     expect(checkWindow({ ...values, day: "2026-12-12", time: "01:00" }, ctx, existing)).toMatchObject({
       ok: true,
       input: { startAt: "2026-12-12T00:00:00.000Z", endAt: "2026-12-12T02:00:00.000Z" },
@@ -77,8 +77,20 @@ describe("checkWindow", () => {
     });
   });
 
+  it("sends an edit's message only when it changed, so a form left open can't bring erased text back", () => {
+    const existing = { startAt: "2026-12-17T18:00:00.000Z", city: "ORAN" as const, message: "Call me" };
+    const input = (message: string) => {
+      const edit = checkWindow({ ...values, message }, ctx, existing);
+      return edit.ok && edit.input;
+    };
+    expect(input("Call me")).toBeTruthy();
+    expect(input("Call me")).not.toHaveProperty("message");
+    expect(input("Call us")).toHaveProperty("message", "Call us");
+    expect(input("")).toHaveProperty("message", null);
+  });
+
   it("sends an edit without the Team", () => {
-    const edit = checkWindow(values, ctx, { startAt: "2026-12-17T18:00:00.000Z", city: "ORAN" });
+    const edit = checkWindow(values, ctx, { startAt: "2026-12-17T18:00:00.000Z", city: "ORAN", message: null });
     expect(edit.ok && "teamId" in edit.input).toBe(false);
   });
 
@@ -88,9 +100,9 @@ describe("checkWindow", () => {
     expect(created.ok && "origin" in created.input).toBe(false);
 
     const startAt = "2026-12-17T18:00:00.000Z";
-    const same = checkWindow(values, ctx, { startAt, city: "ORAN" });
+    const same = checkWindow(values, ctx, { startAt, city: "ORAN", message: null });
     expect(same.ok && "city" in same.input).toBe(false);
-    expect(checkWindow(values, ctx, { startAt, city: "ALGIERS" })).toMatchObject({ ok: true, input: { city: "ORAN" } });
+    expect(checkWindow(values, ctx, { startAt, city: "ALGIERS", message: null })).toMatchObject({ ok: true, input: { city: "ORAN" } });
   });
 });
 

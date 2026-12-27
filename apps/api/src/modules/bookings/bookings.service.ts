@@ -44,6 +44,7 @@ import * as matchesService from "../matches/matches.service";
 import * as matchmakingService from "../matchmaking/matchmaking.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
+import * as usersService from "../users/users.service";
 import * as notificationsService from "../notifications/notifications.service";
 import { haversineKm } from "../matchmaking/recommendation-score";
 import { assertBookingCompatible } from "./booking-compatibility";
@@ -941,6 +942,93 @@ export async function updateBookingPaymentStatus(
 }
 
 /**
+ * Writes a cancellation, cancels the match of a confirmed Booking and tells the others.
+ * False when the Booking changed meanwhile, and nothing was written.
+ */
+async function applyCancellation(
+  booking: repo.BookingWithRelations,
+  data: {
+    status: "CANCELLED_BY_OWNER" | "CANCELLED_BY_TEAM";
+    cancelledAt: Date;
+    cancelledByUserId: string;
+    responsibleTeamId: string | null;
+    cancellationReason: string | null;
+    isLateCancellation: boolean;
+  },
+  tx: RepositoryContext,
+): Promise<boolean> {
+  if (!(await repo.updateBookingIfStatus(booking.id, booking.status, data, tx))) return false;
+  if (booking.status === "CONFIRMED") {
+    await matchesService.cancelMatchByBookingId(booking.id, tx);
+  }
+  await notificationsService.recordOutboxEvent(
+    `booking:cancelled:${booking.id}`,
+    "booking.cancelled",
+    {
+      bookingId: booking.id,
+      pitchId: booking.pitchId,
+      pitchName: booking.pitch.name,
+      cancelledByRole: data.status === "CANCELLED_BY_OWNER" ? "OWNER" : "TEAM",
+      responsibleTeamId: data.responsibleTeamId,
+      pitchOwnerId: booking.pitch.ownerId,
+      challengerCaptainId: booking.organizerUserId,
+      challengerTeamId: booking.challengerTeamId,
+      opponentTeamId: booking.opponentTeamId,
+    },
+    tx,
+  );
+  return true;
+}
+
+/**
+ * Cancels every Booking a Team hasn't started playing, because its last Player deleted their
+ * account. A late cancellation counts against the Team as always. Returns the challenges booked.
+ */
+export async function cancelUpcomingBookingsOfTeam(
+  teamId: string,
+  actorId: string,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<Set<string>> {
+  const challengeIds = new Set<string>();
+  for (const id of await repo.lockUnfinishedBookingsOfTeam(teamId, now, tx)) {
+    const booking = await repo.findBookingById(id, tx);
+    if (!booking || booking.startAt <= now) continue;
+    await applyCancellation(
+      booking,
+      {
+        status: "CANCELLED_BY_TEAM",
+        cancelledAt: now,
+        cancelledByUserId: actorId,
+        responsibleTeamId: teamId,
+        cancellationReason: null,
+        isLateCancellation: isLateCancellation(booking.startAt, now),
+      },
+      tx,
+    );
+    challengeIds.add(booking.challengeId);
+  }
+  return challengeIds;
+}
+
+/** Makes a Team's unfinished Bookings the new Captain's, and their matches with them. */
+export async function handOverBookings(
+  handover: teamsService.CaptainHandover,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  const { teamId, fromUserId, toUserId } = handover;
+  await repo.lockUnfinishedBookingsOfTeam(teamId, now, tx);
+  await repo.reassignUnfinishedBookings(teamId, fromUserId, toUserId, tx);
+  await matchesService.handOverMatches(handover, tx);
+}
+
+/** Erases what a Player wrote about Bookings, except the reason of a dispute still open. */
+export function eraseBookingTexts(userId: string, tx: RepositoryContext): Promise<void> {
+  return repo.eraseBookingTexts(userId, usersService.ERASED_TEXT, tx);
+}
+
+/**
  * Cancels a booking before or after confirmation.
  * Before confirmation: Only organizer cancels.
  * After confirmation: Designated captain (challenger or opponent) or pitch owner cancels.
@@ -1011,9 +1099,8 @@ export async function cancelBooking(
         throw new HttpError(409, `Cannot cancel booking with status ${fresh.status}`, "STATE_CONFLICT");
       }
 
-      const applied = await repo.updateBookingIfStatus(
-        bookingId,
-        "PENDING_OWNER_CONFIRMATION",
+      const applied = await applyCancellation(
+        fresh,
         {
           status: "CANCELLED_BY_TEAM",
           cancelledAt: now,
@@ -1027,22 +1114,6 @@ export async function cancelBooking(
       if (!applied) {
         return resolveLostTransition(bookingId, "cancel", isCancelledBy(actorId), tx);
       }
-
-      await notificationsService.recordOutboxEvent(
-        `booking:cancelled:${fresh.id}`,
-        "booking.cancelled",
-        {
-          bookingId: fresh.id,
-          pitchId: fresh.pitchId,
-          pitchName: fresh.pitch.name,
-          cancelledByRole: "TEAM",
-          pitchOwnerId: fresh.pitch.ownerId,
-          challengerCaptainId: fresh.organizerUserId,
-          challengerTeamId: fresh.challengerTeamId,
-          opponentTeamId: fresh.opponentTeamId,
-        },
-        tx,
-      );
 
       const reloaded = await repo.findBookingById(bookingId, tx);
       return toBookingDto(reloaded ?? fresh);
@@ -1129,9 +1200,8 @@ export async function cancelBooking(
         throw new HttpError(409, "Cannot cancel a match that has already ended", "STATE_CONFLICT");
       }
 
-      const applied = await repo.updateBookingIfStatus(
-        bookingId,
-        "CONFIRMED",
+      const applied = await applyCancellation(
+        fresh,
         {
           status: targetStatus,
           cancelledAt: now,
@@ -1145,25 +1215,6 @@ export async function cancelBooking(
       if (!applied) {
         return resolveLostTransition(bookingId, "cancel", isCancelledBy(actorId), tx);
       }
-
-      // Cancel the match in the same transaction
-      await matchesService.cancelMatchByBookingId(bookingId, tx);
-
-      await notificationsService.recordOutboxEvent(
-        `booking:cancelled:${fresh.id}`,
-        "booking.cancelled",
-        {
-          bookingId: fresh.id,
-          pitchId: fresh.pitchId,
-          pitchName: fresh.pitch.name,
-          cancelledByRole: targetStatus === "CANCELLED_BY_OWNER" ? "OWNER" : "TEAM",
-          pitchOwnerId: fresh.pitch.ownerId,
-          challengerCaptainId: fresh.organizerUserId,
-          challengerTeamId: fresh.challengerTeamId,
-          opponentTeamId: fresh.opponentTeamId,
-        },
-        tx,
-      );
 
       const reloaded = await repo.findBookingById(bookingId, tx);
       return toBookingDto(reloaded ?? fresh);

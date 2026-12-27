@@ -190,3 +190,35 @@ it("finishes an in-flight storage write before clearing the signed-out session",
   expect(storage.clearRefreshToken).toHaveBeenCalledOnce();
   expect(changed).toHaveBeenLastCalledWith(null, null);
 });
+
+it("signs out and says so once the account is deleted", async () => {
+  const { session, storage, changed, request } = await setup();
+  request.mockResolvedValueOnce(new Response(null, { status: 204 }));
+  await session.deleteAccount({ password: "password123" });
+  expect(storage.clearRefreshToken).toHaveBeenCalledOnce();
+  expect(changed).toHaveBeenLastCalledWith(null, "Your account was deleted.");
+  expect(request).not.toHaveBeenCalledWith(expect.stringMatching(/logout$/), expect.anything());
+});
+
+it("says the account was deleted even if another request found the session ended first", async () => {
+  const { session, api, changed, request, renew } = await setup(async () => unauthorized());
+  let finish!: (value: Response) => void;
+  request.mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)));
+  const deleting = session.deleteAccount({ password: "password123" });
+  await expect(api.getMyPromotion()).rejects.toMatchObject({ status: 401 });
+  expect(renew).toHaveBeenCalledOnce();
+  finish(new Response(null, { status: 204 }));
+  await deleting;
+  expect(changed).toHaveBeenLastCalledWith(null, "Your account was deleted.");
+});
+
+it("stays signed in when the API refuses to delete the account", async () => {
+  const { session, storage, changed, request, renew } = await setup();
+  request.mockResolvedValueOnce(
+    Response.json({ code: "VALIDATION_ERROR", message: "Current password is incorrect" }, { status: 400 }),
+  );
+  await expect(session.deleteAccount({ password: "wrong" })).rejects.toThrow("Current password is incorrect");
+  expect(renew).not.toHaveBeenCalled();
+  expect(storage.clearRefreshToken).not.toHaveBeenCalled();
+  expect(changed).toHaveBeenCalledTimes(1);
+});

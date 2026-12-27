@@ -21,8 +21,8 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileMain">;
 
 /**
  * Profile, the Player card: you as a portrait card with your numbers, Edit profile (a sheet in
- * Profile's stack), your Teams as crest rows, and Sign out, which asks first. While you have
- * chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
+ * Profile's stack), your Teams as crest rows, Sign out, which asks first, and Delete account, which
+ * opens its own page. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
  */
 export function ProfileScreen({ navigation, route }: Props) {
   const { user, logout } = useAuth();
@@ -123,6 +123,7 @@ export function ProfileScreen({ navigation, route }: Props) {
         <View style={{ gap: 8 }}>
           <Eyebrow>Account</Eyebrow>
           <Button variant="outline" label="Sign out" icon={LogOut} onPress={() => setAskSignOut(true)} />
+          <Button variant="plain" label="Delete account" onPress={() => navigation.navigate("DeleteAccount")} />
         </View>
         <ConfirmDialog
           open={askSignOut}

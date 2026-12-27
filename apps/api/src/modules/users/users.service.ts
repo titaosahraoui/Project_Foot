@@ -7,9 +7,13 @@ import {
   type PitchOwnerAccount,
   type UpdateProfileInput,
 } from "@footconnect/shared";
+import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { assertCitiesOpen } from "../cities/cities.service";
 import * as repo from "./users.repository";
+
+/** Stands in for what a Player wrote where the text can't be empty, once their account is deleted. */
+export const ERASED_TEXT = "Removed because the account was deleted.";
 
 /** Map a Prisma User to the public, safe-to-expose shape. Reused by the auth module. */
 export function toAuthUser(u: User): AuthUser {
@@ -54,4 +58,15 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
     input.lat != null && input.lng != null ? toApproximateArea({ lat: input.lat, lng: input.lng }) : {};
   const user = await repo.updateProfile(userId, { ...input, ...position });
   return toAuthUser(user);
+}
+
+/**
+ * Which of these accounts their Player has deleted. Their rows stay (ADR 0008). In a transaction
+ * the answer holds until it ends, so ask before locking or reading anything a deletion changes.
+ */
+export async function getDeletedUserIds(
+  userIds: string[],
+  tx?: RepositoryContext,
+): Promise<Set<string>> {
+  return new Set(await repo.findDeletedIds(userIds, tx));
 }

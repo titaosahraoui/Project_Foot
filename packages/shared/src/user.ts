@@ -47,6 +47,27 @@ export const updateProfileSchema = z
   });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
+/** What the app shows in place of a Player who deleted their account. */
+export const DELETED_PLAYER_NAME = "Deleted player";
+
+/**
+ * Deletes the signed-in Player's account for good. `newCaptains` names one Player for each Team
+ * they captain that has other Players, and nobody for the Teams they are alone in.
+ */
+export const deleteAccountSchema = z
+  .object({
+    password: z.string().min(1),
+    newCaptains: z
+      .array(z.object({ teamId: z.string().uuid(), userId: z.string().uuid() }).strict())
+      .default([])
+      .refine((choices) => new Set(choices.map((c) => c.teamId)).size === choices.length, {
+        message: "Choose one new Captain for each Team",
+      }),
+  })
+  .strict();
+export type DeleteAccountInput = z.input<typeof deleteAccountSchema>;
+export type DeleteAccountDto = z.output<typeof deleteAccountSchema>;
+
 
 /** A Pitch Owner account as Admins see it. Never carries a password or its hash. */
 export const pitchOwnerAccountSchema = z.object({

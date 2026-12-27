@@ -13,6 +13,7 @@ import {
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as teamsService from "../teams/teams.service";
+import * as usersService from "../users/users.service";
 import * as repo from "./notifications.repository";
 
 // ---------------------------------------------------------------------------
@@ -125,6 +126,11 @@ export async function markAllNotificationsRead(
   return repo.markAllNotificationsRead(actorUserId, new Date(), tx);
 }
 
+/** Deletes every notification of a Player who deleted their account. */
+export function deleteNotificationsOf(userId: string, tx: RepositoryContext): Promise<void> {
+  return repo.deleteNotificationsOf(userId, tx);
+}
+
 // ---------------------------------------------------------------------------
 // Transactional Outbox Service & Event Resolvers (M13-T04)
 // ---------------------------------------------------------------------------
@@ -147,6 +153,19 @@ async function resolveCaptainId(teamId?: string | null): Promise<string | null> 
   } catch {
     return null;
   }
+}
+
+/** The one Captain an event is for. None if their Team has no Player left. */
+async function resolveOneCaptain(
+  field: string,
+  captainId: string | null | undefined,
+  teamId: string | null | undefined,
+): Promise<string[]> {
+  if (captainId) return [captainId];
+  if (!teamId) throw new Error(`Missing ${field} in payload`);
+  // Not `resolveCaptainId`: a failed read must fail the event, so it is tried again.
+  const team = await teamsService.getTeam(teamId);
+  return team.members.filter((m) => m.teamRole === "CAPTAIN").map((m) => m.userId);
 }
 
 async function resolveMatchCaptains(payload: any): Promise<{
@@ -188,72 +207,83 @@ export async function resolveEventNotifications(
 ): Promise<CreateNotificationInput[]> {
   switch (eventType) {
     case "challenge.received": {
-      const recipientUserId =
-        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
-      if (!recipientUserId) throw new Error("Missing opponentCaptainId in payload");
+      const recipients = await resolveOneCaptain(
+        "opponentCaptainId",
+        payload.opponentCaptainId,
+        payload.opponentTeamId,
+      );
       const teamName = payload.challengerTeamName ?? "An opponent team";
-      return [
-        {
-          recipientUserId,
-          type: "CHALLENGE_RECEIVED",
-          title: "New Match Challenge",
-          body: `Team ${teamName} challenged your team to a match.`,
-          resourceType: "challenge",
-          resourceId: payload.challengeId,
-          eventKey: `${eventKey}:${recipientUserId}`,
-        },
-      ];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "CHALLENGE_RECEIVED",
+        title: "New Match Challenge",
+        body: `Team ${teamName} challenged your team to a match.`,
+        resourceType: "challenge",
+        resourceId: payload.challengeId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
     }
     case "challenge.accepted": {
-      const recipientUserId =
-        payload.organizerUserId ?? (await resolveCaptainId(payload.challengerTeamId));
-      if (!recipientUserId) throw new Error("Missing organizerUserId in payload");
+      const recipients = await resolveOneCaptain(
+        "organizerUserId",
+        payload.organizerUserId,
+        payload.challengerTeamId,
+      );
       const opponentTeam = payload.opponentTeamName ?? "Opponent";
-      return [
-        {
-          recipientUserId,
-          type: "CHALLENGE_ACCEPTED",
-          title: "Challenge Accepted",
-          body: `Your match challenge against ${opponentTeam} was accepted!`,
-          resourceType: "challenge",
-          resourceId: payload.challengeId,
-          eventKey: `${eventKey}:${recipientUserId}`,
-        },
-      ];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "CHALLENGE_ACCEPTED",
+        title: "Challenge Accepted",
+        body: `Your match challenge against ${opponentTeam} was accepted!`,
+        resourceType: "challenge",
+        resourceId: payload.challengeId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
     }
     case "challenge.declined": {
-      const recipientUserId =
-        payload.organizerUserId ?? (await resolveCaptainId(payload.challengerTeamId));
-      if (!recipientUserId) throw new Error("Missing organizerUserId in payload");
+      const recipients = await resolveOneCaptain(
+        "organizerUserId",
+        payload.organizerUserId,
+        payload.challengerTeamId,
+      );
       const opponentTeam = payload.opponentTeamName ?? "Opponent";
-      return [
-        {
-          recipientUserId,
-          type: "CHALLENGE_DECLINED",
-          title: "Challenge Declined",
-          body: `Your match challenge was declined by ${opponentTeam}.`,
-          resourceType: "challenge",
-          resourceId: payload.challengeId,
-          eventKey: `${eventKey}:${recipientUserId}`,
-        },
-      ];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "CHALLENGE_DECLINED",
+        title: "Challenge Declined",
+        body: `Your match challenge was declined by ${opponentTeam}.`,
+        resourceType: "challenge",
+        resourceId: payload.challengeId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
     }
     case "challenge.cancelled": {
-      const recipientUserId =
-        payload.opponentCaptainId ?? (await resolveCaptainId(payload.opponentTeamId));
-      if (!recipientUserId) throw new Error("Missing opponentCaptainId in payload");
+      // The challenger cancels, unless the opponent's last Player deleted their account.
+      const byOpponent =
+        payload.cancelledByTeamId && payload.cancelledByTeamId === payload.opponentTeamId;
+      const recipients = byOpponent
+        ? await resolveOneCaptain(
+            "organizerUserId",
+            payload.organizerUserId,
+            payload.challengerTeamId,
+          )
+        : await resolveOneCaptain(
+            "opponentCaptainId",
+            payload.opponentCaptainId,
+            payload.opponentTeamId,
+          );
       const teamName = payload.challengerTeamName ?? "The challenger";
-      return [
-        {
-          recipientUserId,
-          type: "CHALLENGE_CANCELLED",
-          title: "Challenge Cancelled",
-          body: `The match challenge from ${teamName} was cancelled.`,
-          resourceType: "challenge",
-          resourceId: payload.challengeId,
-          eventKey: `${eventKey}:${recipientUserId}`,
-        },
-      ];
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "CHALLENGE_CANCELLED",
+        title: "Challenge Cancelled",
+        body: byOpponent
+          ? "Your accepted match challenge was cancelled by the other team."
+          : `The match challenge from ${teamName} was cancelled.`,
+        resourceType: "challenge",
+        resourceId: payload.challengeId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
     }
     case "challenge.expired": {
       const challengerCap =
@@ -342,7 +372,11 @@ export async function resolveEventNotifications(
         if (opponentCap) recipients.push(opponentCap);
       } else {
         if (payload.pitchOwnerId) recipients.push(payload.pitchOwnerId);
-        if (opponentCap) recipients.push(opponentCap);
+        // Either Team can cancel a confirmed Booking. The other one is told.
+        const byOpponent =
+          payload.responsibleTeamId && payload.responsibleTeamId === payload.opponentTeamId;
+        const otherCap = byOpponent ? challengerCap : opponentCap;
+        if (otherCap) recipients.push(otherCap);
       }
       return Array.from(new Set(recipients)).map((recipientUserId) => ({
         recipientUserId,
@@ -650,8 +684,12 @@ export async function processOutbox(
         record.eventKey,
       );
 
-      // Deliver notification to each recipient
+      // Deliver notification to each recipient whose account still exists
+      const deleted = await usersService.getDeletedUserIds(
+        notifications.map((notif) => notif.recipientUserId),
+      );
       for (const notif of notifications) {
+        if (deleted.has(notif.recipientUserId)) continue;
         await createNotification(notif);
       }
 

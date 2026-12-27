@@ -16,6 +16,7 @@ import type {
   SubmitMatchLineupInput,
 } from "@footconnect/shared";
 import {
+  DELETED_PLAYER_NAME,
   MATCH_RESULT_SUBMISSION_WINDOW_HOURS,
   formatMatchAlgiersLabels,
   formatMatchResultViewerState,
@@ -50,6 +51,7 @@ import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
+import * as usersService from "../users/users.service";
 import * as repo from "./matches.repository";
 import type {
   MatchLineupSnapshotWithPlayers,
@@ -1763,7 +1765,6 @@ export async function disputeMatchResult(
       "result.disputed",
       {
         matchId: match.id,
-        reason: parsed.reason,
         homeCaptainId: match.homeCaptainId,
         awayCaptainId: match.awayCaptainId,
         pitchOwnerId: match.pitchOwnerId,
@@ -1932,6 +1933,10 @@ export async function resolveMatchResultDispute(
   }
 
   const res = await withTransaction(async (tx) => {
+    const deleted = await usersService.getDeletedUserIds(
+      existing.openedById ? [existing.openedById] : [],
+      tx,
+    );
     const fresh = await repo.findMatchResultDisputeById(disputeId, tx);
     if (!fresh) {
       throw new HttpError(404, "Match result dispute not found", "NOT_FOUND");
@@ -1968,6 +1973,7 @@ export async function resolveMatchResultDispute(
     // 1. Update dispute with audit fields
     const updatedDispute = await repo.updateMatchResultDisputeResolution(
       {
+        openingReason: deleted.size > 0 ? usersService.ERASED_TEXT : undefined,
         disputeId,
         resolverId,
         homeScore: input.homeScore,
@@ -2195,4 +2201,33 @@ export async function getVerifiedAppearancesBatch(
   if (userIds.length === 0) return new Map();
   const counts = await repo.countVerifiedAppearancesByUserIds(userIds, tx);
   return new Map(counts.map(row => [row.userId, row._count._all]));
+}
+
+// ---------------------------------------------------------------------------
+// A deleted account (Spec 20)
+// ---------------------------------------------------------------------------
+
+/**
+ * Makes a Team's unfinished matches the new Captain's. A match otherwise keeps the Captain it was
+ * scheduled with: deletion is the one exception (ADR 0008).
+ */
+export function handOverMatches(
+  { teamId, fromUserId, toUserId }: teamsService.CaptainHandover,
+  tx: RepositoryContext,
+): Promise<void> {
+  return repo.reassignUnfinishedMatches(teamId, fromUserId, toUserId, tx);
+}
+
+/**
+ * Takes a Player out of Lineups still to be played, and leaves "Deleted player" in the others.
+ * What they wrote goes too, except the reason of a dispute still open.
+ */
+export async function eraseMatchTraces(
+  userId: string,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  await repo.removeFromUpcomingLineups(userId, now, tx);
+  await repo.eraseLineupPlayer(userId, DELETED_PLAYER_NAME, tx);
+  await repo.eraseMatchTexts(userId, usersService.ERASED_TEXT, tx);
 }

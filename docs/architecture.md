@@ -69,7 +69,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | Module          | Owns                                                                                      |
 | --------------- | ----------------------------------------------------------------------------------------- |
 | `auth`          | Registration (Players only), login, refresh sessions, app-surface enforcement             |
-| `users`         | Profiles and the account's single Role                                                    |
+| `users`         | Profiles, the account's single Role, and account deletion across every module             |
 | `cities`        | Which cities are open, from configuration. The list itself is in `packages/shared`        |
 | `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |

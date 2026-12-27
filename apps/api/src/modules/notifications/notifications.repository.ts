@@ -131,6 +131,13 @@ export async function markAllNotificationsRead(
   return { updatedCount: result.count };
 }
 
+export async function deleteNotificationsOf(
+  recipientUserId: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.notification.deleteMany({ where: { recipientUserId } });
+}
+
 // ---------------------------------------------------------------------------
 // Transactional Outbox Repository (M13-T04)
 // ---------------------------------------------------------------------------

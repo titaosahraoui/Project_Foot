@@ -1,5 +1,6 @@
 import type { ClientSurface, Prisma, User } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
+import type { RepositoryContext } from "../../lib/transaction";
 
 export function findByEmail(email: string) {
   return prisma.user.findUnique({ where: { email } });
@@ -19,9 +20,15 @@ export function createUser(data: Prisma.UserCreateInput) {
  */
 export async function findSessionState(userId: string, sessionId: string) {
   const rows = await prisma.$queryRaw<
-    { revokedAt: Date | null; replacedByJti: string | null; mustChangePassword: boolean }[]
+    {
+      revokedAt: Date | null;
+      replacedByJti: string | null;
+      mustChangePassword: boolean;
+      accountDeleted: boolean;
+    }[]
   >`
-    SELECT s."revokedAt", s."replacedByJti", u."mustChangePassword"
+    SELECT s."revokedAt", s."replacedByJti", u."mustChangePassword",
+      u."deletedAt" IS NOT NULL AS "accountDeleted"
     FROM "refresh_sessions" s
     JOIN "users" u ON u."id" = s."userId"
     WHERE s."jti" = ${sessionId} AND s."userId" = ${userId}
@@ -41,7 +48,7 @@ export function replacePasswordAndRevokeOtherSessions(input: {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.update({
-      where: { id: input.userId },
+      where: { id: input.userId, deletedAt: null },
       data: { passwordHash: input.passwordHash, mustChangePassword: false },
     });
     await tx.refreshSession.updateMany({
@@ -169,4 +176,8 @@ export async function revokeRefreshSession(jti: string): Promise<void> {
     where: { jti, revokedAt: null },
     data: { revokedAt: now, lastUsedAt: now },
   });
+}
+
+export async function deleteRefreshSessions(userId: string, db: RepositoryContext): Promise<void> {
+  await db.refreshSession.deleteMany({ where: { userId } });
 }

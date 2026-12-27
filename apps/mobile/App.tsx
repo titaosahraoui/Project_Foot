@@ -49,6 +49,7 @@ import type {
 } from "./src/navigation";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
+import { DeleteAccountScreen } from "./src/screens/DeleteAccountScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { PlayScreen } from "./src/screens/PlayScreen";
 import { UpcomingMatchesScreen } from "./src/screens/UpcomingMatchesScreen";
@@ -258,6 +259,7 @@ function ProfileNavigator() {
         component={ProfileEditScreen}
         options={{ title: "Edit profile", ...sheetOptions, sheetAllowedDetents: [1] }}
       />
+      <ProfileStack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: "Delete account" }} />
       {sharedPages(ProfileStack)}
     </ProfileStack.Navigator>
   );

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HttpError } from "../../middleware/error-handler";
 import * as bookingsService from "../bookings/bookings.service";
 import * as ratingsService from "../ratings/ratings.service";
+import * as usersService from "../users/users.service";
 import * as repo from "./matches.repository";
 import * as service from "./matches.service";
 
@@ -98,6 +99,7 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
     vi.spyOn(repo, "lockMatch").mockResolvedValue();
     vi.spyOn(repo, "findMatchById").mockResolvedValue(null);
     vi.spyOn(repo, "findCurrentLineupsByMatchId").mockResolvedValue([]);
+    vi.spyOn(usersService, "getDeletedUserIds").mockResolvedValue(new Set());
   });
 
   describe("POST /disputes (disputeMatchResult)", () => {
