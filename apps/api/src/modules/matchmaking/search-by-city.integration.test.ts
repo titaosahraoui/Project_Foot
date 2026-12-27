@@ -161,6 +161,8 @@ describe("a window's city (integration)", () => {
     expect(closed.status).toBe(422);
     expect(closed.body.message).toBe("Oran isn't open yet.");
     expect((await publish(by, {})).status).toBe(400);
+    // An older app names no city, so its Team's home city must be open.
+    expect((await publish(await captain({ city: "ORAN" }), { origin: SAVED })).status).toBe(422);
   });
 
   it("leaves the centre and the radius alone when only the time changes", async () => {
@@ -372,7 +374,8 @@ describe("a Captain's saved location (integration)", () => {
     const sent = (await challenge(a, mine, theirs)).body;
     await request(app).post(`${CHALLENGES}/${sent.id}/accept`).set(authHeader(b.token));
     const owner = await pitchOwner();
-    const booking = await book(a, sent.id, await pitchAt(owner.userId, { lat: 36.7, lng: 3.2 }));
+    const pitch = await pitchAt(owner.userId, { lat: 36.7, lng: 3.2 });
+    const booking = await book(a, sent.id, pitch);
     // As the released API left it: centred on the Captain, with the radius they chose.
     await prisma.matchChallenge.update({
       where: { id: sent.id },
@@ -385,5 +388,10 @@ describe("a Captain's saved location (integration)", () => {
     expect(detail.body.comparison.pitchDistanceKm).toBe(13.7);
     // It was inside the area agreed then, so the Pitch Owner gets no warning.
     expect(detail.body.comparison.withinRadius).toBe(true);
+
+    // The Pitch Owner can't find the Captain by moving the Pitch and watching for the warning.
+    await prisma.pitch.update({ where: { id: pitch.id }, data: { lat: 36.4, lng: 3.6 } });
+    const moved = await get({ token: owner.token }, `/api/v1/bookings/${booking.body.id}`);
+    expect(moved.body.comparison.withinRadius).toBe(true);
   });
 });
