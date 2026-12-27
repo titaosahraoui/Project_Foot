@@ -647,31 +647,40 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
     ).toMatchObject({ captainId: current!.user.id });
   });
 
-  it("erases what a Captain changed in a window a former Captain published", async () => {
+  it("erases a window's message with the account of whoever wrote it, after a transfer and an edit", async () => {
     const team = await newTeam(...(await players(2)));
     const [former, current] = team.members;
-    const window = await newWindow(team, new Date(Date.now() + 30 * HOUR), { message: "from the former" });
+    const startAt = Date.now() + 30 * HOUR;
+    const [kept, rewritten] = await Promise.all([
+      newWindow(team, new Date(startAt), { message: "Call me on 0550" }),
+      newWindow(team, new Date(startAt + 24 * HOUR), { message: "Call me on 0550" }),
+    ]);
     const home = { lat: 36.78, lng: 3.02 };
     await prisma.user.update({ where: { id: current!.user.id }, data: home });
     await post(former!, `/teams/${team.id}/captain-transfer`, {
       newCaptainUserId: current!.user.id,
     }).expect(200);
-    await request(app)
-      .patch(`/api/v1/matchmaking/availability/${window.id}`)
-      .set(authHeader(current!.accessToken))
-      .send({ message: "from the current" })
-      .expect(200);
-    const stored = () => prisma.teamAvailability.findUniqueOrThrow({ where: { id: window.id } });
-    expect(await stored()).toMatchObject({ originLat: home.lat, originLng: home.lng });
+    const edit = (id: string, body: object) =>
+      request(app)
+        .patch(`/api/v1/matchmaking/availability/${id}`)
+        .set(authHeader(current!.accessToken))
+        .send(body)
+        .expect(200);
+    const stored = ({ id }: { id: string }) =>
+      prisma.teamAvailability.findUniqueOrThrow({ where: { id } });
 
-    await deleteAccount(current!, [{ teamId: team.id, userId: former!.user.id }]).expect(204);
+    // The app sends the message back with every edit.
+    await edit(kept.id, { message: "Call me on 0550", radiusKm: 20 });
+    await edit(rewritten.id, { message: "Call the new Captain" });
+    expect(await stored(kept)).toMatchObject({ message: "Call me on 0550", radiusKm: 20 });
+    expect(await stored(rewritten)).toMatchObject({ originLat: home.lat, originLng: home.lng });
 
-    expect(await stored()).toMatchObject({
-      status: "OPEN",
-      createdById: former!.user.id,
-      message: null,
-      ...ALGIERS_AREA,
-    });
+    await deleteAccount(former!).expect(204);
+    expect(await stored(kept)).toMatchObject({ message: null, ...ALGIERS_AREA });
+    expect(await stored(rewritten)).toMatchObject({ message: "Call the new Captain" });
+
+    await deleteAccount(current!).expect(204);
+    expect(await stored(rewritten)).toMatchObject({ message: null, ...ALGIERS_AREA });
   });
 
   it("gives pending invitations to the new Captain and drops the ones the Player received", async () => {

@@ -267,8 +267,9 @@ export async function getAvailability(
  * Updates an OPEN team availability.
  * Only the active captain can update.
  * Allows adjusting format, time window, city, radius, Strength range (`eloTolerance`), or message.
- * Another city moves the centre and the radius; any other edit leaves both alone. A window a
- * former Captain published becomes the editor's, and is searched from where they are instead.
+ * Another city moves the centre and the radius; any other edit leaves both alone.
+ * A window holds one Captain's words and location, so deleting their account can erase them: one a
+ * former Captain published becomes the editor's, centre included, once none of its text is theirs.
  */
 export async function updateAvailability(
   actorId: string,
@@ -334,10 +335,15 @@ export async function updateAvailability(
   if (newCity) assertCitiesOpen([newCity]);
   // Without a new city only an older app moves the centre, and only of a window without a city.
   const givenOrigin = availability.city === null ? payload.origin : undefined;
-  const newCentre =
-    newCity || (!givenOrigin && availability.createdById !== actorId)
-      ? await searchCentreFor(actorId, newCity ?? currentCity)
-      : givenOrigin;
+  const message = payload.message === undefined ? availability.message : payload.message;
+  const isPublisher = availability.createdById === actorId;
+  const takesOver = !isPublisher && (!message || message !== availability.message);
+  let newCentre: Coordinates | undefined = givenOrigin;
+  if (!isPublisher && !takesOver) {
+    newCentre = newCity || givenOrigin ? cityArea(newCity ?? currentCity) : undefined;
+  } else if (newCity || (takesOver && !givenOrigin)) {
+    newCentre = await searchCentreFor(actorId, newCity ?? currentCity);
+  }
 
   const execute = async (client: RepositoryContext) => {
     await repo.acquireTeamAvailabilityLock(availability.teamId, client);
@@ -356,7 +362,7 @@ export async function updateAvailability(
     const updated = await repo.updateAvailability(
       availability.id,
       {
-        createdById: actorId,
+        createdById: takesOver ? actorId : undefined,
         format: payload.format,
         startAt: newStartAt,
         endAt: newEndAt,
