@@ -14,12 +14,15 @@ const authUser = {
   email: "player@example.com",
   displayName: "Player One",
   roles: ["PLAYER"],
+  mustChangePassword: false,
   skillLevel: "INTERMEDIATE",
   position: "MID",
   lat: 36.7538,
   lng: 3.0588,
   bio: null,
   avatarUrl: "https://example.com/avatar.png",
+  cities: ["ALGIERS"],
+  playerCode: "K7M4QX",
   createdAt: "2026-08-12T12:00:00.000Z",
 } as const;
 
