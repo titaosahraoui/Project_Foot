@@ -9,11 +9,13 @@ import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
-import { ApiProblem, FloodlitPage } from "../components/auth";
+import { ApiProblem, ExternalSignInButtons, FloodlitPage } from "../components/auth";
 import { FormField, PasswordField, type InputRef } from "../components/forms";
 import { checkRegister } from "../lib/auth-forms";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { useAuth } from "../lib/auth-context";
+import { WRONG_APP_TITLE } from "../lib/external-sign-in";
+import { useStartSignIn, type SignInProblem } from "../lib/use-external-sign-in";
 import { apiBaseUrl } from "../lib/api";
 import type { AuthStackParamList } from "../navigation";
 
@@ -25,11 +27,18 @@ export function RegisterScreen({ navigation }: Props) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [attempted, setAttempted] = useState(false);
-  const [apiError, setApiError] = useState<string | null>(null);
+  const [apiProblem, setApiProblem] = useState<SignInProblem | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const nameRef = useRef<InputRef>(null);
   const emailRef = useRef<InputRef>(null);
   const passwordRef = useRef<InputRef>(null);
+
+  const external = useStartSignIn({
+    onStart: () => setApiProblem(null),
+    onPending: (pending) => navigation.navigate("FinishSignIn", { pending }),
+    onProblem: showProblem,
+  });
+  const busy = submitting || external.running !== null;
 
   const check = checkRegister({ displayName, email, password });
   const problems = attempted && !check.ok ? check.problems : [];
@@ -39,10 +48,22 @@ export function RegisterScreen({ navigation }: Props) {
   const ruleMet = password.length >= PASSWORD_MIN_LENGTH;
   const ruleText = `At least ${PASSWORD_MIN_LENGTH} characters`;
 
+  function showProblem(problem: SignInProblem) {
+    setApiProblem(problem);
+    // Android reads the live region that holds the Alert. iOS needs an explicit announcement,
+    // once per failed attempt.
+    if (Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibilityWithOptions(
+        problem.wrongApp ? `${WRONG_APP_TITLE}. ${problem.message}` : problem.message,
+        { queue: true },
+      );
+    }
+  }
+
   async function onSubmit() {
-    if (submitting) return;
+    if (busy) return;
     setAttempted(true);
-    setApiError(null);
+    setApiProblem(null);
     if (!check.ok) {
       const first = check.problems[0]?.field;
       if (first === "displayName") nameRef.current?.focus();
@@ -63,13 +84,7 @@ export function RegisterScreen({ navigation }: Props) {
       await register(check.input);
       haptics.success();
     } catch (registrationError) {
-      const message = getRegistrationErrorMessage(registrationError, apiBaseUrl);
-      setApiError(message);
-      // Android reads the live region that holds the Alert. iOS needs an explicit announcement,
-      // once per failed attempt.
-      if (Platform.OS === "ios") {
-        AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
-      }
+      showProblem({ message: getRegistrationErrorMessage(registrationError, apiBaseUrl), wrongApp: false });
     } finally {
       setSubmitting(false);
     }
@@ -81,11 +96,13 @@ export function RegisterScreen({ navigation }: Props) {
       subtitle="One account for you and your Team."
       footer={
         <View className="items-center">
-          <Button variant="plain" role="link" label="Have an account? Sign in" onPress={() => navigation.navigate("Login")} />
+          <Button variant="plain" role="link" label="Have an account? Sign in" disabled={busy} onPress={() => navigation.navigate("Login")} />
           <PrivacyPolicyLink />
         </View>
       }
     >
+      <ExternalSignInButtons running={external.running} disabled={busy} onPress={external.start} />
+
       <View className="gap-4">
         <FormField label="Name" nativeID="register-name" error={nameError}>
           <Input
@@ -157,9 +174,9 @@ export function RegisterScreen({ navigation }: Props) {
         </PasswordField>
       </View>
 
-      <ApiProblem title={apiError ? "Couldn't create your account" : undefined} message={apiError ?? undefined} />
+      <ApiProblem title={apiProblem ? (apiProblem.wrongApp ? WRONG_APP_TITLE : "Couldn't create your account") : undefined} message={apiProblem?.message} />
 
-      <Button variant="lime" haptic="none" label="Create account" busy={submitting} onPress={onSubmit} />
+      <Button variant="lime" haptic="none" label="Create account" busy={submitting} disabled={busy} onPress={onSubmit} />
     </FloodlitPage>
   );
 }

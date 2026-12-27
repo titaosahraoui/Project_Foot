@@ -193,7 +193,7 @@ describe("Google sign-in (integration, #300)", () => {
     const token = await googleToken(person(gmail(), "Ada"));
     const together = await Promise.all([google(token), google(token)]);
     expect(together.filter(({ status }) => status === 200)).toHaveLength(1);
-    expect((await google(token)).status).toBe(401);
+    expect(await google(token)).toMatchObject({ status: 401, body: { code: "SIGN_IN_EXPIRED" } });
   });
 
   it("refuses a token whose nonce was issued too long ago", async () => {

@@ -47,6 +47,7 @@ import type {
   TabParamList,
   TeamsStackParamList,
 } from "./src/navigation";
+import { FinishSignInScreen } from "./src/screens/FinishSignInScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { DeleteAccountScreen } from "./src/screens/DeleteAccountScreen";
@@ -372,6 +373,7 @@ function NavigationRoot() {
           <AuthStack.Navigator screenOptions={{ headerShown: false }}>
             <AuthStack.Screen name="Login" component={LoginScreen} />
             <AuthStack.Screen name="Register" component={RegisterScreen} />
+            <AuthStack.Screen name="FinishSignIn" component={FinishSignInScreen} />
           </AuthStack.Navigator>
         )}
       </NavigationContainer>

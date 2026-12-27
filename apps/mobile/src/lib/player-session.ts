@@ -2,9 +2,11 @@ import { createApiClient } from "@footconnect/api-client";
 import {
   getWrongAppMessage,
   hasStatus,
+  type AppleSignInDto,
   type AuthResponse,
   type AuthUser,
   type DeleteAccountInput,
+  type GoogleSignInDto,
   type LoginInput,
   type RegisterInput,
 } from "@footconnect/shared";
@@ -139,6 +141,11 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
     login: async (input: LoginInput) => signIn(await auth.login(input)),
     register: async (input: RegisterInput) =>
       signIn(await auth.register(input)),
+    createSignInNonce: () => auth.createSignInNonce(),
+    signInWithGoogle: async (input: GoogleSignInDto) =>
+      signIn(await auth.signInWithGoogle(input)),
+    signInWithApple: async (input: AppleSignInDto) =>
+      signIn(await auth.signInWithApple(input)),
     async logout() {
       const token = current?.refreshToken;
       await end(null);

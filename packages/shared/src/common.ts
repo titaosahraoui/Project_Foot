@@ -68,6 +68,7 @@ export const apiErrorCodeSchema = z.enum([
   "WRONG_APP_SURFACE",
   "PASSWORD_CHANGE_REQUIRED",
   "SIGN_IN_METHOD_OFF",
+  "SIGN_IN_EXPIRED",
   "DISPLAY_NAME_REQUIRED",
   "ADDRESS_HAS_ACCOUNT",
 ]);

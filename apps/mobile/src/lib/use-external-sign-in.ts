@@ -1,0 +1,92 @@
+import * as React from "react";
+import { Platform } from "react-native";
+import type { MobilePlatform } from "@footconnect/shared";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { haptics } from "@/components/stadium";
+import { api, apiBaseUrl, playerSession } from "./api";
+import { appleSheet } from "./apple-sheet";
+import {
+  externalSignInProblem,
+  isMethodOff,
+  methodState,
+  startSignIn,
+  type MethodState,
+  type PendingSignIn,
+  type Provider,
+  type SignInSheet,
+} from "./external-sign-in";
+import { googleSheet } from "./google-sheet";
+import { isGone } from "./notification-center";
+import { queryKeys } from "./query-keys";
+
+const SHEETS: Record<Provider, SignInSheet> = { google: googleSheet, apple: appleSheet };
+
+/** The web preview stands in for an iPhone, which shows both buttons. */
+export const phonePlatform: MobilePlatform = Platform.OS === "android" ? "android" : "ios";
+
+/** Apple first, as Apple asks of iPhone apps. Android has Google only. */
+export const PROVIDERS: readonly Provider[] = phonePlatform === "ios" ? ["apple", "google"] : ["google"];
+
+export function useMethodStates(): Record<Provider, MethodState> {
+  // An API from before Google and Apple answers 404: both are off.
+  const methods = useQuery({
+    queryKey: queryKeys.signInMethods,
+    queryFn: () => api.getSignInMethods(),
+    retry: (failures, error) => failures < 2 && !isGone(error),
+  });
+  const [canOpen, setCanOpen] = React.useState<Partial<Record<Provider, boolean>>>({});
+  React.useEffect(() => {
+    for (const provider of PROVIDERS) {
+      void SHEETS[provider]
+        .canOpen()
+        .catch(() => false)
+        .then((can) => setCanOpen((all) => ({ ...all, [provider]: can })));
+    }
+  }, []);
+
+  const off = { google: false, apple: false };
+  const known = methods.data ?? (isGone(methods.error) ? { ios: off, android: off } : undefined);
+  const state = (provider: Provider) =>
+    methodState({
+      provider,
+      platform: phonePlatform,
+      canOpen: canOpen[provider],
+      methods: known,
+      unreachable: methods.isError,
+    });
+  return { google: state("google"), apple: state("apple") };
+}
+
+export type SignInProblem = ReturnType<typeof externalSignInProblem>;
+
+/** Runs a Google or Apple button: its sheet, then the session, a question for the Player or a problem. */
+export function useStartSignIn({
+  onStart,
+  onPending,
+  onProblem,
+}: {
+  onStart: () => void;
+  onPending: (pending: PendingSignIn) => void;
+  onProblem: (problem: SignInProblem) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [running, setRunning] = React.useState<Provider | null>(null);
+
+  async function start(provider: Provider) {
+    if (running) return;
+    setRunning(provider);
+    onStart();
+    try {
+      const outcome = await startSignIn(playerSession, provider, SHEETS[provider], phonePlatform);
+      if (outcome.kind === "done") haptics.success();
+      if (outcome.kind === "pending") onPending(outcome.pending);
+    } catch (error) {
+      if (isMethodOff(error)) void queryClient.invalidateQueries({ queryKey: queryKeys.signInMethods });
+      onProblem(externalSignInProblem(error, apiBaseUrl));
+    } finally {
+      setRunning(null);
+    }
+  }
+
+  return { running, start };
+}
