@@ -19,15 +19,16 @@ export function checkTeamName(name: string): FormCheck<{ name: string }> {
   return { ok: true, input: { name: createTeamSchema.shape.name.parse(trimmed) } };
 }
 
-/** The email address of the Player a Captain invites. */
-export function checkInvite(email: string): FormCheck<InviteInput> {
-  const trimmed = email.trim();
-  if (trimmed.length === 0) {
-    return { ok: false, problems: [{ field: "email", message: "Enter the Player's email address." }] };
-  }
-  const parsed = inviteSchema.safeParse({ email: trimmed });
-  if (!parsed.success) {
-    return { ok: false, problems: [{ field: "email", message: "Enter an email address like name@example.com." }] };
-  }
-  return { ok: true, input: parsed.data };
+/** The Player a Captain invites: anything with an @ is an email address, the rest a Player code. */
+export function checkInvite(typed: string): FormCheck<InviteInput> {
+  const trimmed = typed.trim();
+  const isEmail = trimmed.includes("@");
+  const parsed = inviteSchema.safeParse(isEmail ? { email: trimmed } : { playerCode: trimmed });
+  if (parsed.success) return { ok: true, input: parsed.data };
+  const message = !trimmed
+    ? "Enter the Player's email address or Player code."
+    : isEmail
+      ? "Enter an email address like name@example.com."
+      : "Enter an email address, or a Player code like K7M-4QX.";
+  return { ok: false, problems: [{ field: "invitee", message }] };
 }

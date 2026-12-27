@@ -47,6 +47,20 @@ export const updateProfileSchema = z
   });
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
+/**
+ * A Player code as stored: six characters, none of which look alike. A typed one may be in any
+ * case, with spaces or dashes. `generate_player_code()` in the database uses the same characters.
+ */
+export const playerCodeSchema = z
+  .string()
+  .transform((typed) => typed.replace(/[\s\-–—]/g, "").toUpperCase())
+  .pipe(z.string().regex(/^[34679ACDEFGHJKMNPQRTVWXY]{6}$/, "Enter a Player code like K7M-4QX"));
+
+/** A stored Player code as people read it: `K7M-4QX`. */
+export function formatPlayerCode(code: string): string {
+  return `${code.slice(0, 3)}-${code.slice(3)}`;
+}
+
 /** What the app shows in place of a Player who deleted their account. */
 export const DELETED_PLAYER_NAME = "Deleted player";
 

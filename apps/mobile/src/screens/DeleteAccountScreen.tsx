@@ -91,7 +91,7 @@ export function DeleteAccountScreen() {
     >
       <Panel title="What goes">
         <Body>
-          Your name, email, picture, bio, cities, location, messages and notifications. You're signed out everywhere, and
+          Your name, email, Player code, picture, bio, cities, location, messages and notifications. You're signed out everywhere, and
           you leave your Teams.
         </Body>
       </Panel>

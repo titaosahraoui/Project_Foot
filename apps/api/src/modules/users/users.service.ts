@@ -30,6 +30,7 @@ export function toAuthUser(u: User): AuthUser {
     bio: u.bio,
     avatarUrl: u.avatarUrl,
     cities: u.cities,
+    playerCode: u.roles.includes("PLAYER") ? u.playerCode : null,
     createdAt: u.createdAt.toISOString(),
   });
 }
@@ -58,6 +59,11 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
     input.lat != null && input.lng != null ? toApproximateArea({ lat: input.lat, lng: input.lng }) : {};
   const user = await repo.updateProfile(userId, { ...input, ...position });
   return toAuthUser(user);
+}
+
+/** The Player this code belongs to, or null. A deleted Player has no code. */
+export function findPlayerByCode(playerCode: string): Promise<{ id: string } | null> {
+  return repo.findPlayerByCode(playerCode);
 }
 
 /**

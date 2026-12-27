@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { citySchema } from "./city";
-import { playerPositionSchema } from "./user";
+import { playerCodeSchema, playerPositionSchema } from "./user";
 import { teamReliabilitySummarySchema } from "./booking";
 import { divisionLevelSchema } from "./division";
 import { playerRatingSummarySchema } from "./rating";
@@ -34,9 +34,11 @@ export const updateTeamSchema = z.object({
 });
 export type UpdateTeamInput = z.infer<typeof updateTeamSchema>;
 
-export const inviteSchema = z.object({
-  email: z.string().email(),
-});
+/** Who a Captain invites: an email, which is all that older apps send, or a Player code. */
+export const inviteSchema = z.union([
+  z.object({ email: z.string().email() }),
+  z.object({ playerCode: playerCodeSchema }),
+]);
 export type InviteInput = z.infer<typeof inviteSchema>;
 
 export const transferCaptainSchema = z.object({

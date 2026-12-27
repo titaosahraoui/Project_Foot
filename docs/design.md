@@ -196,7 +196,7 @@ Sending a challenge runs the same eligibility check again on current data. Accep
 
 A Player deletes their own account in the app, after giving their password. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
 
-**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, notifications, and the messages and reasons they wrote. The reason in an open dispute stays until an Admin resolves it, then goes too.
+**What goes:** name, email, password, Player code, picture, bio, position, skill level, cities, location, sessions, notifications, and the messages and reasons they wrote. The reason in an open dispute stays until an Admin resolves it, then goes too.
 
 **What stays:** Bookings, matches, submitted scores, results, and Elo and rating history. Past Lineups and matches show **Deleted player**. A score they submitted still counts towards Result Consensus.
 
@@ -452,6 +452,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, the cities with a pin and "Location on" or "Location off", never a coordinate; the bio; then **Player Elo** in a block of its own, counting up beside the full Division badge (104 points), with the Division's word, the bar and "57 Elo to Platinum"; then Teams and Captain of along the bottom. During Placement the block shows the empty ball, "Placement 2/4", four pips and "2 more matches to your first Division". A tap on the block opens the Player's **ladder**.
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; where you play (the city tiles, then **Use my location**). The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No cities yet:** a callout (an icon, a title and a sentence that wraps) takes the lime **Choose your cities**, which opens the sheet at where you play, and Edit profile becomes an outline button.
+  - **Player code** (Spec 20, #299): the code big in its own panel, with outline **Copy** and **Share** buttons. A screen reader spells it out.
   - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first, with a plain **Delete account** button under it.
 - **Delete account** (Spec 20, #297): opened from Profile, in Profile's stack. It says what goes and what stays, names the Teams that will be archived, and asks for a new Captain for each Team that has other Players. Then comes the password and an outline **Delete account**, which asks once more. Afterwards sign-in says "Your account was deleted."
 - **Where do you play?** (Spec 19, #284): a full-height sheet that comes up by itself for a Player with no cities: after sign-up, and for existing Players when they next open the app.
@@ -517,9 +518,10 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Admin endpoints require the Admin Role and a human-readable reason.
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
 - Score submissions stay hidden until the viewer submits or the window closes.
+- Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody. _(spec #296)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
-- Rate limits protect authentication, including a signed-in account giving its password, challenges, Booking requests, score submissions and disputes.
+- Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning
   - Captain transfers

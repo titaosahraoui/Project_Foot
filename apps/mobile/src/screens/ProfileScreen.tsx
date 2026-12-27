@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, LogOut, PenLine } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
-import { CitiesCallout, PlayerCard, ProfileSkeleton, TeamCrestRow } from "../components/profile";
+import { CitiesCallout, PlayerCard, PlayerCodePanel, ProfileSkeleton, TeamCrestRow } from "../components/profile";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { profileElo, profileNumbers } from "../lib/profile-card";
@@ -21,7 +21,7 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileMain">;
 
 /**
  * Profile, the Player card: you as a portrait card with your numbers, Edit profile (a sheet in
- * Profile's stack), your Teams as crest rows, Sign out, which asks first, and Delete account, which
+ * Profile's stack), your Player code, your Teams as crest rows, Sign out, which asks first, and Delete account, which
  * opens its own page. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
  */
 export function ProfileScreen({ navigation, route }: Props) {
@@ -92,6 +92,9 @@ export function ProfileScreen({ navigation, route }: Props) {
 
         {place.unanswered ? <CitiesCallout onChoose={() => edit(true)} /> : null}
         <Button variant={place.unanswered ? "outline" : "lime"} label="Edit profile" icon={PenLine} onPress={() => edit()} />
+
+        {/* An older API, or a profile saved before codes, has none. */}
+        {profile.playerCode ? <PlayerCodePanel playerCode={profile.playerCode} /> : null}
 
         <Panel title="Your Teams">
           {teams.isPending ? (

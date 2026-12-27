@@ -3,7 +3,7 @@ import { ConfirmDialog } from "@/components/screen";
 import { Button } from "@/components/stadium";
 import { Input } from "@/components/ui/input";
 import { Text } from "@/components/ui/text";
-import type { PlayerCard, TeamDetail } from "@footconnect/shared";
+import { formatPlayerCode, type InviteInput, type PlayerCard, type TeamDetail } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
@@ -50,21 +50,21 @@ function Outcome({ error, success }: { error?: string; success?: string }) {
 }
 
 function InviteForm({ teamId }: { teamId: string }) {
-  const [email, setEmail] = React.useState("");
+  const [invitee, setInvitee] = React.useState("");
   const [attempted, setAttempted] = React.useState(false);
   const [sentTo, setSentTo] = React.useState<string | null>(null);
   const ref = React.useRef<InputRef>(null);
-  useOccupied(email !== "");
+  useOccupied(invitee !== "");
   const invite = useMutation({
-    mutationFn: (to: string) => api.inviteToTeam(teamId, to),
-    onSuccess: (_data, to) => {
-      setEmail("");
+    mutationFn: (input: InviteInput) => api.inviteToTeam(teamId, input),
+    onSuccess: (_data, input) => {
+      setInvitee("");
       setAttempted(false);
-      setSentTo(to);
+      setSentTo("email" in input ? input.email : formatPlayerCode(input.playerCode));
     },
   });
   // Problems appear after the first submit, then update as the Captain types.
-  const checked = checkInvite(email);
+  const checked = checkInvite(invitee);
   const problems = attempted && !checked.ok ? checked.problems : [];
   const send = () => {
     setAttempted(true);
@@ -74,23 +74,24 @@ function InviteForm({ teamId }: { teamId: string }) {
       return;
     }
     setSentTo(null);
-    invite.mutate(checked.input.email);
+    invite.mutate(checked.input);
   };
-  const emailError = problemFor(problems, "email");
+  const inviteeError = problemFor(problems, "invitee");
   return (
     <View className="gap-3">
       <GroupTitle>Invite a Player</GroupTitle>
-      <FormField label="Email address" nativeID="invite-email" error={emailError}>
+      <FormField label="Email address or Player code" nativeID="invitee" error={inviteeError}>
         <Input
           ref={ref}
-          value={email}
-          onChangeText={setEmail}
-          aria-labelledby="invite-email"
-          accessibilityLabel="Email address"
-          aria-invalid={Boolean(emailError)}
-          className={emailError ? "border-destructive" : undefined}
+          value={invitee}
+          onChangeText={setInvitee}
+          aria-labelledby="invitee"
+          accessibilityLabel="Email address or Player code"
+          aria-invalid={Boolean(inviteeError)}
+          className={inviteeError ? "border-destructive" : undefined}
           autoCapitalize="none"
-          autoComplete="email"
+          autoComplete="off"
+          autoCorrect={false}
           keyboardType="email-address"
           returnKeyType="send"
           onSubmitEditing={send}

@@ -56,6 +56,8 @@ model User {
   cities             City[]          @default([])
   bio                String?
   avatarUrl          String?
+  /// What a Captain types to invite this Player. Every account gets one, but only a Player's is shown or finds anyone. It never changes, and goes when the account is deleted.
+  playerCode         String?         @unique @default(dbgenerated("generate_player_code()"))
   /// Set when the Player deleted their account (ADR 0008). The row stays for the matches that name it, with nothing left that says who they were.
   deletedAt          DateTime?
   createdAt          DateTime        @default(now())

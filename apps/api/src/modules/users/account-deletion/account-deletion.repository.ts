@@ -32,6 +32,7 @@ export async function eraseAccount(id: string, now: Date, db: RepositoryContext)
       cities: [],
       bio: null,
       avatarUrl: null,
+      playerCode: null,
       deletedAt: now,
     },
   });

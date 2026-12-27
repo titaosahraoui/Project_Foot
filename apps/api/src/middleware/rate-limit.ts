@@ -43,7 +43,7 @@ async function limit(
     }
   } catch (err) {
     if (err instanceof HttpError) return next(err);
-    logger.warn({ err }, "Auth rate limit skipped: Redis unreachable");
+    logger.warn({ err }, "Rate limit skipped: Redis unreachable");
   }
   next();
 }
@@ -68,4 +68,13 @@ export function authRateLimit(req: Request, res: Response, next: NextFunction): 
 export function passwordRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
   const key = `${env.RATE_LIMIT_KEY_PREFIX}:password:${req.userId}`;
   return limit([{ key, max: env.AUTH_RATE_LIMIT_PER_EMAIL }], res, next);
+}
+
+/**
+ * Limits how often a Captain can look Players up by inviting them, over all their Teams, so emails
+ * and Player codes can't be guessed. Put it after the access token check.
+ */
+export function inviteRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const key = `${env.RATE_LIMIT_KEY_PREFIX}:invite:${req.userId}`;
+  return limit([{ key, max: env.INVITE_RATE_LIMIT_PER_CAPTAIN }], res, next);
 }

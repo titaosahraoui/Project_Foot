@@ -52,8 +52,8 @@ export async function setLineupHandler(req: Request, res: Response): Promise<voi
 }
 
 export async function inviteHandler(req: Request, res: Response): Promise<void> {
-  const { email } = inviteSchema.parse(req.body);
-  await service.invite(req.params.id!, req.userId!, email);
+  const input = inviteSchema.parse(req.body);
+  await service.invite(req.params.id!, req.userId!, input);
   res.status(201).json({ ok: true });
 }
 

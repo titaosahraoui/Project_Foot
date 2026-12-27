@@ -6,6 +6,13 @@ export function findById(id: string) {
   return prisma.user.findUnique({ where: { id } });
 }
 
+export function findPlayerByCode(playerCode: string) {
+  return prisma.user.findUnique({
+    where: { playerCode, roles: { has: "PLAYER" }, deletedAt: null },
+    select: { id: true },
+  });
+}
+
 export function updateProfile(id: string, data: UpdateProfileInput) {
   // A request still under way when the account is deleted must not write to it again.
   return prisma.user.update({ where: { id, deletedAt: null }, data });
