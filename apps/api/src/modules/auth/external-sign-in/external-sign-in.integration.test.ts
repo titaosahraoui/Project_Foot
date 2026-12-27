@@ -298,6 +298,18 @@ describe("an address that already has an account (integration, #300)", () => {
     expect(refused.body.details).toEqual({ canUsePassword: false, canTakeOver: false });
   });
 
+  it("is not handed to a second Google account when the first one opened it", async () => {
+    const email = uniqueEmail("reassigned");
+    const first = person(email, "Ada");
+    expect((await google(await googleToken(first, { hd: "test.com" }))).status).toBe(200);
+
+    const second = await googleToken(person(email, "Bob"), { hd: "test.com" });
+    const refused = await google(second, { takeOverAddress: true });
+    expect(refused.status).toBe(409);
+    expect(refused.body.details).toEqual({ canUsePassword: false, canTakeOver: false });
+    expect((await google(await googleToken(first))).status).toBe(200);
+  });
+
   it("counts password guesses with those of the normal sign-in", async () => {
     const { user } = await registerTestUser(app);
     const token = await googleToken(person(user.email, "Ada"));

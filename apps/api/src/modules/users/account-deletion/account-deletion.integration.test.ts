@@ -14,6 +14,7 @@ import {
   uniqueEmail,
 } from "../../../test/integration-helpers";
 import { SUPPORTED_FORMATIONS } from "../../teams/lineup-rules";
+import * as authService from "../../auth/auth.service";
 import * as notificationsService from "../../notifications/notifications.service";
 
 const HOUR = 3_600_000;
@@ -464,6 +465,17 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
   });
 
   // ---- refusals ----
+
+  it("changes nothing when the password was removed after it was checked", async () => {
+    const ada = await player();
+    vi.spyOn(authService, "assertCurrentPassword").mockResolvedValue("the hash it had");
+    const refused = await request(app)
+      .post("/api/v1/users/me/deletion")
+      .set(authHeader(ada.accessToken))
+      .send({ password: "password123" });
+    expect(refused.status).toBe(409);
+    expect(await prisma.user.count({ where: { id: ada.user.id, deletedAt: null } })).toBe(1);
+  });
 
   it("refuses a wrong password, staff accounts and a Captain who chose nobody, changing nothing", async () => {
     const [captain, mate, stranger] = await players(3);

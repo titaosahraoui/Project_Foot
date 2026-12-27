@@ -115,6 +115,7 @@ describe("Google and Apple sign-in", () => {
     ["an unknown platform", { ...google, GOOGLE_SIGN_IN_PLATFORMS: "web" }, "GOOGLE_SIGN_IN_PLATFORMS"],
     ["Apple on Android", { ...apple, APPLE_SIGN_IN_PLATFORMS: "android" }, "APPLE_SIGN_IN_PLATFORMS"],
     ["Apple without the app's identifier", { ...apple, APPLE_BUNDLE_ID: "" }, "APPLE_BUNDLE_ID"],
+    ["Expo Go as the app", { ...apple, APPLE_BUNDLE_ID: "host.exp.Exponent" }, "APPLE_BUNDLE_ID"],
     ["Apple without its team", { ...apple, APPLE_TEAM_ID: "" }, "APPLE_TEAM_ID"],
     ["Apple with a broken key", { ...apple, APPLE_PRIVATE_KEY: "nonsense" }, "APPLE_PRIVATE_KEY"],
     ["Apple with a short encryption key", { ...apple, APPLE_TOKEN_ENCRYPTION_KEY: "c2hvcnQ=" }, "APPLE_TOKEN_ENCRYPTION_KEY"],

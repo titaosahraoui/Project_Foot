@@ -198,8 +198,8 @@ For Players only. Each method can be off, per platform. _(spec #296, [ADR 0009](
 
 - One Google or Apple account opens one FootConnect account. It's recognised by its permanent identifier, so a changed address changes nothing. An account has at most one of each.
 - The first sign-in creates a Player, with the name Google or Apple gives. When none arrives, the app asks.
-- **The address already has an account:** its password connects the two, and both work from then on. If the Player doesn't know it and Google runs the address (Gmail or Google Workspace), they can take the address over: the password, every session and every other connected account are removed.
-- With no password to give and no proof from Google, the sign-in is refused. The Player signs in the way they did before.
+- **The address already has a password account:** its password connects the two, and both work from then on. If the Player doesn't know it and Google runs the address (Gmail or Google Workspace), they can take the address over: the password, every session and every other connected account are removed.
+- An account that has no password is never handed over: the sign-in is refused. The Player signs in the way they did before.
 - The address of a Pitch Owner or Admin is refused, and that account doesn't change.
 
 ## Deleting an account

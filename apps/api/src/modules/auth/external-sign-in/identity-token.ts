@@ -3,12 +3,9 @@ import type { SignInProvider } from "@prisma/client";
 import { emailSchema } from "@footconnect/shared";
 import jwt from "jsonwebtoken";
 import { z } from "zod";
-import { env } from "../../../config/env";
+import { env, EXPO_GO_AUDIENCE } from "../../../config/env";
 import { logger } from "../../../lib/logger";
 import { HttpError } from "../../../middleware/error-handler";
-
-/** Expo Go signs in to Apple as itself, whichever project it has open. */
-const EXPO_GO_AUDIENCE = "host.exp.Exponent";
 
 export const PROVIDER_NAMES: Readonly<Record<SignInProvider, string>> = { GOOGLE: "Google", APPLE: "Apple" };
 

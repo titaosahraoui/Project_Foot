@@ -9,9 +9,9 @@ import type { RepositoryContext } from "../../../lib/transaction";
 export async function lockAccount(
   id: string,
   db: RepositoryContext,
-): Promise<{ deletedAt: Date | null } | null> {
-  const rows = await db.$queryRaw<{ deletedAt: Date | null }[]>`
-    SELECT "deletedAt" FROM "users" WHERE "id" = ${id} FOR NO KEY UPDATE
+): Promise<{ deletedAt: Date | null; passwordHash: string | null } | null> {
+  const rows = await db.$queryRaw<{ deletedAt: Date | null; passwordHash: string | null }[]>`
+    SELECT "deletedAt", "passwordHash" FROM "users" WHERE "id" = ${id} FOR NO KEY UPDATE
   `;
   return rows[0] ?? null;
 }

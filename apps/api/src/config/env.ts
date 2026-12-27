@@ -97,6 +97,9 @@ const flagSchema = z
   .default("false")
   .transform((value) => value === "true");
 
+/** Expo Go signs in to Apple as itself, whichever project it has open. */
+export const EXPO_GO_AUDIENCE = "host.exp.Exponent";
+
 const DEV_ACCESS_SECRET = "dev-access-secret-change-me";
 const DEV_REFRESH_SECRET = "dev-refresh-secret-change-me";
 // Host of the shared test Redis (Upstash). Development may use it; production must not.
@@ -172,6 +175,7 @@ export const envSchema = z.object({
   if (e.APPLE_SIGN_IN_PLATFORMS.length > 0 && !e.APPLE_BUNDLE_ID && !e.APPLE_ACCEPT_EXPO_GO) {
     refuse("APPLE_BUNDLE_ID", "must be set while Apple sign-in is on");
   }
+  if (e.APPLE_BUNDLE_ID === EXPO_GO_AUDIENCE) refuse("APPLE_BUNDLE_ID", "must be our own app's, not Expo Go's");
   if (e.APPLE_BUNDLE_ID) {
     for (const key of ["APPLE_TEAM_ID", "APPLE_KEY_ID"] as const) {
       if (!e[key]) refuse(key, "must be set with APPLE_BUNDLE_ID");
