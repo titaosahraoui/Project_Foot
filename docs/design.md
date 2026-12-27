@@ -208,6 +208,8 @@ A Player deletes their own account in the app, after giving their password. It h
 
 Everything happens in one transaction, or nothing does. Pitch Owners and Admins can't delete their own accounts.
 
+Someone who no longer has the app writes to the address on the site's "Delete your account" page. Staff then run the same deletion with [`delete-player`](operations/pilot-api.md#deleting-a-players-account), which refuses Pitch Owners and Admins. _(#298)_
+
 ## Matchmaking and Booking Lifecycle
 
 1. A Captain publishes Team availability.
@@ -453,7 +455,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; where you play (the city tiles, then **Use my location**). The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No cities yet:** a callout (an icon, a title and a sentence that wraps) takes the lime **Choose your cities**, which opens the sheet at where you play, and Edit profile becomes an outline button.
   - **Player code** (Spec 20, #299): the code big in its own panel, with outline **Copy** and **Share** buttons. A screen reader spells it out.
-  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first, with a plain **Delete account** button under it.
+  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first, with a plain **Delete account** button and a **Privacy policy** link under it. Create account has the same link.
 - **Delete account** (Spec 20, #297): opened from Profile, in Profile's stack. It says what goes and what stays, names the Teams that will be archived, and asks for a new Captain for each Team that has other Players. Then comes the password and an outline **Delete account**, which asks once more. Afterwards sign-in says "Your account was deleted."
 - **Where do you play?** (Spec 19, #284): a full-height sheet that comes up by itself for a Player with no cities: after sign-up, and for existing Players when they next open the app.
   - **When:** only at a quiet moment, and only once the API has said no Promotion waits. An API that has no cities, or can't list the open ones, means no question. Every Player needs a city, so it stays until one is saved: no grabber, swipe or back button. Only when saving fails does **Not now** appear; the question then comes back on a later page.

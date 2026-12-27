@@ -87,8 +87,12 @@ describe("sitemapXml", () => {
     expect(locations).toEqual([
       "https://footconnect.example/",
       "https://footconnect.example/pitch-owners",
+      "https://footconnect.example/privacy",
+      "https://footconnect.example/delete-account",
       "https://footconnect.example/en",
       "https://footconnect.example/en/pitch-owners",
+      "https://footconnect.example/en/privacy",
+      "https://footconnect.example/en/delete-account",
     ]);
     expect(xml).toContain(
       '<xhtml:link rel="alternate" hreflang="en" href="https://footconnect.example/en/pitch-owners" />',

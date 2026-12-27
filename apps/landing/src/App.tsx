@@ -6,13 +6,17 @@ import { I18nProvider } from "@/i18n";
 import { useRoute } from "@/lib/router";
 import { routeKey, type PageId } from "@/lib/routes";
 import { pageMeta } from "@/lib/seo";
+import { DeleteAccountPage } from "@/pages/DeleteAccountPage";
 import { HomePage } from "@/pages/HomePage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PitchOwnersPage } from "@/pages/PitchOwnersPage";
+import { PrivacyPage } from "@/pages/PrivacyPage";
 
 const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   home: HomePage,
   pitchOwners: PitchOwnersPage,
+  privacy: PrivacyPage,
+  deleteAccount: DeleteAccountPage,
 };
 
 export function App() {

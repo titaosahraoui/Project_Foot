@@ -31,7 +31,14 @@ export function SiteFooter() {
           )}
         </nav>
         <div className="site-footer__legal">
-          <p>{t.footer.legal}</p>
+          <div className="site-footer__links">
+            <Link to={pathFor("privacy", locale)} className="site-footer__link">
+              {t.privacy.headline}
+            </Link>
+            <Link to={pathFor("deleteAccount", locale)} className="site-footer__link">
+              {t.deleteAccount.headline}
+            </Link>
+          </div>
           {/* The year is written at build time; it may tick over before the next deploy. */}
           <p suppressHydrationWarning>
             © {new Date().getFullYear()} {t.footer.rights}

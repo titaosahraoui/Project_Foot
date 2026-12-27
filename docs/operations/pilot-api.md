@@ -130,6 +130,23 @@ That only prints the database host and how many Players and Verified Results it 
 
 **Only the owner decides to run it with `--confirm` against the pilot database.** Deploy the version that rates Players first.
 
+## Deleting a Player's account
+
+For a Player who no longer has the app and writes to the contact address. It does what **Delete account** does in the app, and can't be undone.
+
+1. **Check who is asking.** The request has to come from the account's own email address. Reply to it and wait for an answer, because a sender's address can be faked.
+2. Run it without `--confirm`. It prints the database host, the Player's name and what happens to each of their Teams, and changes nothing:
+
+   ```bash
+   DATABASE_URL='<session pooler URI>' DIRECT_URL='<session pooler URI>' \
+     pnpm --filter @footconnect/api delete-player --email <email>
+   ```
+
+3. If a Team needs a new Captain, ask the Player who takes over. Add the `--captain <team id>=<player id>` it prints for that person, once for each Team.
+4. Run it again with `--confirm`, then tell the Player it's done.
+
+It refuses Pitch Owners and Admins.
+
 ## Changing the URL or the host
 
 The API URL is built into each desktop installer. To move: bring up the new URL, set `VITE_API_URL`, ship a desktop release, and **keep the old URL working** until every venue has launched the Dashboard and taken the update.

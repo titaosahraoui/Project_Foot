@@ -3,6 +3,7 @@ import { AccessibilityInfo, Platform, View } from "react-native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Check, Circle } from "lucide-react-native";
 import { getRegistrationErrorMessage, PASSWORD_MIN_LENGTH } from "@footconnect/shared";
+import { PrivacyPolicyLink } from "@/components/screen";
 import { Button, haptics } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
@@ -81,6 +82,7 @@ export function RegisterScreen({ navigation }: Props) {
       footer={
         <View className="items-center">
           <Button variant="plain" role="link" label="Have an account? Sign in" onPress={() => navigation.navigate("Login")} />
+          <PrivacyPolicyLink />
         </View>
       }
     >

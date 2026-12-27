@@ -3,7 +3,7 @@ import { dirname, resolve } from "node:path";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
-import { siteUrl } from "./lib/config";
+import { siteConfig, siteUrl } from "./lib/config";
 import { buildRootCss } from "./lib/cssVars";
 import { PrerenderPath } from "./lib/router";
 import { allRoutes, localeOf, resolveRoute, routeKey } from "./lib/routes";
@@ -105,6 +105,11 @@ async function main(): Promise<void> {
   for (const { file, content } of files) await write(file, content);
 
   console.info(`prerender: wrote ${files.map(({ file }) => file).join(", ")} for ${site}`);
+  if (!siteConfig.contactEmail) {
+    console.warn(
+      "prerender: VITE_CONTACT_EMAIL is not set. The privacy policy and Delete your account say the address is coming.",
+    );
+  }
 }
 
 await main();

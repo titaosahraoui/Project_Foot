@@ -1,0 +1,49 @@
+/*
+ * The pages that are read rather than looked at: the privacy policy and "Delete your account".
+ * One column of text. They have no entrance animation, so there is nothing to reduce.
+ */
+
+.legal {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  padding-block: 48px var(--section-y);
+  color: var(--text-secondary);
+}
+
+.legal__header,
+.legal__section {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  max-width: 68ch;
+}
+
+.legal h1,
+.legal h2 {
+  color: var(--text);
+}
+
+.legal ul,
+.legal ol {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding-left: 24px;
+}
+
+.legal li::marker {
+  color: var(--brand);
+}
+
+.legal .text-link {
+  overflow-wrap: anywhere;
+}
+
+.legal__updated,
+.legal__pending {
+  font-size: var(--fs-small);
+  color: var(--text-muted);
+}

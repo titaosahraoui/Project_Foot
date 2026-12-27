@@ -21,6 +21,69 @@ export async function deleteOwnAccount(
   await deleteAccount(userId, newCaptains, now);
 }
 
+export interface PlayerDeletionPlan {
+  userId: string;
+  displayName: string;
+  /** Teams they captain that have other Players. `newCaptainId` is null until one is chosen. */
+  toHandOver: {
+    id: string;
+    name: string;
+    players: { userId: string; displayName: string }[];
+    newCaptainId: string | null;
+  }[];
+  /** Names of active Teams nobody else is in. */
+  toArchive: string[];
+  /** Names of the Teams they only leave. */
+  toLeave: string[];
+}
+
+/** What deleting this Player's account would do to their Teams, for staff. Changes nothing. */
+export async function planPlayerDeletion(
+  email: string,
+  newCaptains: DeleteAccountDto["newCaptains"],
+): Promise<PlayerDeletionPlan> {
+  const account = await repo.findAccountByEmail(email);
+  if (!account) throw new HttpError(404, `No account uses ${email}.`);
+  if (account.roles.some((role) => role !== "PLAYER")) {
+    throw new HttpError(403, `${email} isn't a Player. Only a Player's account can be deleted.`);
+  }
+
+  const plan: PlayerDeletionPlan = {
+    userId: account.id,
+    displayName: account.displayName,
+    toHandOver: [],
+    toArchive: [],
+    toLeave: [],
+  };
+  for (const { id, name, status, members } of await teamsService.getMyTeams(account.id)) {
+    const players = members.filter((member) => member.userId !== account.id);
+    const isCaptain = members.some(
+      (member) => member.userId === account.id && member.teamRole === "CAPTAIN",
+    );
+    if (!isCaptain) plan.toLeave.push(name);
+    else if (players.length > 0) plan.toHandOver.push({ id, name, players, newCaptainId: null });
+    else if (status === "ACTIVE") plan.toArchive.push(name);
+  }
+
+  for (const { teamId, userId } of newCaptains) {
+    const team = plan.toHandOver.find(({ id }) => id === teamId);
+    if (!team) throw new HttpError(409, `${teamId} isn't a Team that needs a new Captain.`);
+    if (!team.players.some((player) => player.userId === userId)) {
+      throw new HttpError(409, `${userId} isn't another Player of ${team.name}.`);
+    }
+    team.newCaptainId = userId;
+  }
+  return plan;
+}
+
+/** Deletes a Player's account for staff, as planned. Refused if their Teams changed meanwhile. */
+export async function deletePlayer(plan: PlayerDeletionPlan, now: Date = new Date()): Promise<void> {
+  const newCaptains = plan.toHandOver.flatMap(({ id, newCaptainId }) =>
+    newCaptainId ? [{ teamId: id, userId: newCaptainId }] : [],
+  );
+  await deleteAccount(plan.userId, newCaptains, now);
+}
+
 /**
  * Erases the person and keeps the matches (ADR 0008). The Captain of each Team takes over what the
  * Player left unfinished there, and a Team left without a Player is archived and its upcoming
