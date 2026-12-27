@@ -330,7 +330,7 @@ The match shown is the latest unseen one that lifted the Player from below their
 
 Both `/ratings/me` endpoints are for Players only. The API sends Division levels, never names.
 
-- **A Player rated in a match can always view it,** with its Lineups and scores, even after leaving the Team. They can do nothing else there.
+- **A Player rated in a match can always view it,** with its Lineups and scores, even after leaving the Team, and sees it from the side of the Team it rated them for. They can do nothing else there.
 - **Matches from before this shipped** count as seen. Only each Player's latest has a Division after, and none has one before, so "no Division before" means a first Division only for match 4.
 - `rebuild-player-ratings` and the seed fill both Divisions, leave everything seen and notify nobody.
 
@@ -350,7 +350,7 @@ Both `/ratings/me` endpoints are for Players only. The API sends Division levels
 
 Its lengths live in `apps/mobile/src/lib/promotion-timeline.ts` and its words in `promotion-words.ts`.
 
-**When it plays.** The app asks for a waiting Promotion when it opens and when it comes back from the background, and waits for a quiet moment. If the page changes while a Promotion is waiting or the request is in flight, the app checks again on the next quiet page. Another device may have shown it, or a later result may have erased the rise.
+**When it plays.** The app asks for a waiting Promotion when it opens and when it comes back from the background, and waits for a quiet moment. If the page changes while a Promotion is waiting or the request is in flight, the app checks again on the next quiet page. It does the same when the request fails. Another device may have shown it, or a later result may have erased the rise.
 
 - **A quiet moment** is the first three seconds or so after opening the app, coming back to it or arriving on a normal page, once the page has settled and before the Player touches it. After that they are taken to be reading, and it waits for the next arrival.
 - **Never** during sign-in, on a form or a sheet, or in the Booking flow. A dialog, an open choice list, the match Lineup editor, a half-filled Captain's action, an unsaved Lineup or the keyboard also hold it back on a normal page.
