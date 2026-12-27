@@ -148,3 +148,11 @@ export async function storeIdempotentResult(
     input.key,
   );
 }
+
+/** Forgets every stored response of an account that was deleted. */
+export async function deleteIdempotentResults(
+  actorId: string,
+  context: RepositoryContext,
+): Promise<void> {
+  await context.idempotencyRecord.deleteMany({ where: { actorId } });
+}

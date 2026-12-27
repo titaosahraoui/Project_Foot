@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   type AuthUser,
+  type DeleteAccountInput,
   type LoginInput,
   type RegisterInput,
 } from "@footconnect/shared";
@@ -23,6 +24,7 @@ interface AuthState {
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
+  deleteAccount: (input: DeleteAccountInput) => Promise<void>;
   setUser: (user: AuthUser) => void;
 }
 
@@ -58,7 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, [queryClient, restore]);
 
-  const { login, register, logout } = playerSession;
+  const { login, register, logout, deleteAccount } = playerSession;
   const retryRestore = restoreFailed ? restore : null;
   return (
     <AuthContext.Provider
@@ -70,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         login,
         register,
         logout,
+        deleteAccount,
         setUser: (updated) =>
           setUser((previous) =>
             previous?.id === updated.id ? updated : previous,

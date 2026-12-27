@@ -84,6 +84,7 @@ import type {
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
+  DeleteAccountInput,
   UpdateProfileInput,
   UpdateTeamAvailabilityInput,
   UpdateTeamInput,
@@ -164,6 +165,8 @@ export interface ApiClient {
   // Users
   getMyProfile(): Promise<AuthUser>;
   updateMyProfile(input: UpdateProfileInput): Promise<AuthUser>;
+  /** Delete the Player's own account for good. Every session ends, this one included. */
+  deleteMyAccount(input: DeleteAccountInput): Promise<void>;
 
   // Cities
   /** The cities Players and Teams can choose now. The rest are coming soon. */
@@ -449,6 +452,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
+    deleteMyAccount: (input) => post<void>("/api/v1/users/me/deletion", input),
     getOpenCities: () => request<OpenCitiesResponse>("/api/v1/cities"),
     createTeam: (input) => post<TeamDetail>("/api/v1/teams", input),
     getMyTeams: () => request<TeamDetail[]>("/api/v1/teams/mine"),

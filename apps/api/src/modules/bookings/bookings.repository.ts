@@ -916,3 +916,62 @@ export function findActiveOutcomesForReconciliation(
     orderBy: { id: "asc" },
   });
 }
+
+// ---- A deleted account (Spec 20) ----
+
+/**
+ * The Team's Bookings whose time isn't over, waiting for the Pitch Owner or confirmed. Locked
+ * until the transaction ends, so none is confirmed for the old Captain meanwhile.
+ */
+export async function lockUnfinishedBookingsOfTeam(
+  teamId: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<string[]> {
+  const rows = await db.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "bookings"
+    WHERE ("challengerTeamId" = ${teamId} OR "opponentTeamId" = ${teamId})
+      AND "status" IN ('PENDING_OWNER_CONFIRMATION', 'CONFIRMED')
+      AND "endAt" > ${now}
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+  return rows.map((row) => row.id);
+}
+
+/** Bookings the Player organised for the Team that still need, or may still need, its Captain. */
+export async function reassignUnfinishedBookings(
+  teamId: string,
+  fromUserId: string,
+  toUserId: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.booking.updateMany({
+    where: {
+      challengerTeamId: teamId,
+      organizerUserId: fromUserId,
+      status: { notIn: ["DECLINED", "EXPIRED"] },
+      OR: [
+        { outcomeReport: null },
+        { teamOutcomes: { some: { teamId, state: "PENDING_RESPONSE" } } },
+      ],
+    },
+    data: { organizerUserId: toUserId },
+  });
+}
+
+export async function eraseBookingTexts(
+  userId: string,
+  erasedText: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.booking.updateMany({
+    where: { cancelledByUserId: userId, cancellationReason: { not: null } },
+    data: { cancellationReason: null },
+  });
+  // An Admin still needs the reason of an open dispute. Resolving it erases it.
+  await db.bookingOutcomeDispute.updateMany({
+    where: { captainId: userId, status: "RESOLVED" },
+    data: { reason: erasedText },
+  });
+}

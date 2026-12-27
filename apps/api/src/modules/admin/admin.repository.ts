@@ -107,6 +107,8 @@ export async function updateDisputeAndOutcome(
     selectedOutcome: BookingTeamOutcomeType;
     reason: string;
     resolvedAt: Date;
+    /** Replaces what the Captain wrote, once their account is deleted. */
+    openingReason?: string;
   },
   db: RepositoryContext = prisma,
 ): Promise<BookingOutcomeDisputeWithRelations> {
@@ -126,6 +128,7 @@ export async function updateDisputeAndOutcome(
       resolvedById: data.resolverId,
       resolvedAt: data.resolvedAt,
       resolutionNotes: data.reason,
+      reason: data.openingReason,
     },
     include: disputeInclude,
   });

@@ -568,3 +568,101 @@ export function findActiveChallengesForReconciliation(
     orderBy: { id: "asc" },
   });
 }
+
+// ---------------------------------------------------------------------------
+// A deleted account (Spec 20)
+// ---------------------------------------------------------------------------
+
+/** Teams for which the Player published a window that has no city of its own. */
+export async function findTeamIdsOfWindowsWithoutCity(
+  createdById: string,
+  db: RepositoryContext,
+): Promise<string[]> {
+  const windows = await db.teamAvailability.findMany({
+    where: { createdById, city: null },
+    select: { teamId: true },
+    distinct: ["teamId"],
+  });
+  return windows.map((window) => window.teamId);
+}
+
+/** Empties the message and moves the origin of windows the Player published. */
+export async function eraseWindows(
+  where: { createdById: string; city: City } | { createdById: string; city: null; teamId: string },
+  origin: { lat: number; lng: number },
+  db: RepositoryContext,
+): Promise<void> {
+  await db.teamAvailability.updateMany({
+    where,
+    data: { message: null, originLat: origin.lat, originLng: origin.lng },
+  });
+}
+
+/** The same for challenges they sent. */
+export async function eraseChallenges(
+  where: { organizerUserId: string; city: City },
+  origin: { lat: number; lng: number },
+  db: RepositoryContext,
+): Promise<void> {
+  await db.matchChallenge.updateMany({
+    where,
+    data: { message: null, originLat: origin.lat, originLng: origin.lng },
+  });
+}
+
+export async function reassignWindows(
+  teamId: string,
+  fromUserId: string,
+  toUserId: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.teamAvailability.updateMany({
+    where: { teamId, createdById: fromUserId },
+    data: { createdById: toUserId },
+  });
+}
+
+export async function reassignUnfinishedChallenges(
+  teamId: string,
+  fromUserId: string,
+  toUserId: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.matchChallenge.updateMany({
+    where: {
+      challengerTeamId: teamId,
+      organizerUserId: fromUserId,
+      status: { in: ["PENDING", "ACCEPTED"] },
+      endAt: { gt: now },
+    },
+    data: { organizerUserId: toUserId },
+  });
+}
+
+export async function cancelOpenWindow(
+  id: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.teamAvailability.updateMany({
+    where: { id, status: "OPEN" },
+    data: { status: "CANCELLED", cancelledAt: now },
+  });
+}
+
+/** The Team's challenges, sent and received, whose time isn't over. Locked until the transaction ends. */
+export function lockUnfinishedChallengesOfTeam(
+  teamId: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<MatchChallenge[]> {
+  return db.$queryRaw<MatchChallenge[]>`
+    SELECT * FROM "match_challenges"
+    WHERE ("challengerTeamId" = ${teamId} OR "opponentTeamId" = ${teamId})
+      AND "status" IN ('PENDING', 'ACCEPTED')
+      AND "endAt" > ${now}
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+}

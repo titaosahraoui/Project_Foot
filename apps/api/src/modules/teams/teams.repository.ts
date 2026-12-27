@@ -144,7 +144,7 @@ export async function transferCaptain(
 }
 
 export function findUserByEmail(email: string, db: RepositoryContext = prisma) {
-  return db.user.findUnique({ where: { email } });
+  return db.user.findUnique({ where: { email, deletedAt: null } });
 }
 
 export function upsertInvitation(
@@ -299,4 +299,63 @@ export async function saveLineup(
   }
 
   return updated;
+}
+
+// ---- A deleted account leaving its Teams (Spec 20) ----
+
+/**
+ * Every Team the Player is or was in, locked until the transaction ends, with the pending
+ * invitations to them: someone accepting one at the same moment either is in the Team by the
+ * time this returns, or finds the Team as the deletion left it.
+ */
+export async function lockTeamsOfPlayer(userId: string, db: RepositoryContext): Promise<string[]> {
+  const teams = await db.$queryRaw<{ id: string }[]>`
+    SELECT t."id" FROM "teams" t
+    JOIN "team_memberships" m ON m."teamId" = t."id"
+    WHERE m."userId" = ${userId}
+    ORDER BY t."id"
+    FOR NO KEY UPDATE OF t
+  `;
+  const teamIds = teams.map((team) => team.id);
+  await db.$queryRaw`
+    SELECT "id" FROM "invitations"
+    WHERE "teamId" = ANY(${teamIds}::text[]) AND "status" = 'PENDING'
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+  return teamIds;
+}
+
+/** Ends an active membership that still has this role. False if it changed meanwhile. */
+export async function endMembership(
+  teamId: string,
+  userId: string,
+  role: "CAPTAIN" | "MEMBER",
+  db: RepositoryContext,
+): Promise<boolean> {
+  const { count } = await db.teamMembership.updateMany({
+    where: { teamId, userId, role, status: "ACTIVE" },
+    data: { role: "MEMBER", status: "LEFT" },
+  });
+  return count === 1;
+}
+
+export async function deletePendingInvitationsToTeam(teamId: string, db: RepositoryContext): Promise<void> {
+  await db.invitation.deleteMany({ where: { teamId, status: "PENDING" } });
+}
+
+export async function deleteInvitationsReceived(userId: string, db: RepositoryContext): Promise<void> {
+  await db.invitation.deleteMany({ where: { inviteeId: userId } });
+}
+
+export async function reassignPendingInvitations(
+  teamId: string,
+  fromUserId: string,
+  toUserId: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.invitation.updateMany({
+    where: { teamId, inviterId: fromUserId, status: "PENDING" },
+    data: { inviterId: toUserId },
+  });
 }

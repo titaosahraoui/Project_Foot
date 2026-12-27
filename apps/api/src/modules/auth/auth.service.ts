@@ -25,6 +25,7 @@ import {
   hashPassword,
   verifyPassword,
 } from "../../lib/password";
+import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { toAuthUser, toPitchOwnerAccount } from "../users/users.service";
 import * as repo from "./auth.repository";
@@ -192,7 +193,7 @@ export async function refresh(
   }
 
   const user = await repo.findById(payload.userId);
-  if (!user) throw new HttpError(401, "User no longer exists");
+  if (!user || user.deletedAt) throw new HttpError(401, "User no longer exists");
 
   // A session belongs to the app that created it, and only to a Role allowed there.
   // Sessions from before app-surface enforcement have no recorded app; the Role
@@ -221,6 +222,19 @@ export async function refresh(
   return { user: toAuthUser(user), ...tokens };
 }
 
+/** Refuses unless this is the account's password. Not a 401: the app would renew its session. */
+export async function assertCurrentPassword(userId: string, password: string): Promise<void> {
+  const user = await repo.findById(userId);
+  if (!user) throw new HttpError(401, "User no longer exists");
+  const ok = await verifyPassword(user.passwordHash, password);
+  if (!ok) throw new HttpError(400, "Current password is incorrect", "VALIDATION_ERROR");
+}
+
+/** Ends every session of a deleted account, access tokens included. */
+export function endAllSessions(userId: string, tx: RepositoryContext): Promise<void> {
+  return repo.deleteRefreshSessions(userId, tx);
+}
+
 /**
  * Replace the account's password. The current password must be given, and every other session of
  * the account is signed out; the session the change is made from stays signed in.
@@ -230,11 +244,7 @@ export async function changePassword(
   currentSessionId: string,
   input: ChangePasswordDto,
 ): Promise<AuthUser> {
-  const user = await repo.findById(userId);
-  if (!user) throw new HttpError(401, "User no longer exists");
-
-  const ok = await verifyPassword(user.passwordHash, input.currentPassword);
-  if (!ok) throw new HttpError(400, "Current password is incorrect", "VALIDATION_ERROR");
+  await assertCurrentPassword(userId, input.currentPassword);
 
   const passwordHash = await hashPassword(input.newPassword);
   const updated = await repo.replacePasswordAndRevokeOtherSessions({
@@ -256,7 +266,9 @@ export async function accountAccessState(
   sessionId: string,
 ): Promise<{ passwordChangeRequired: boolean; sessionEnded: boolean }> {
   const session = await repo.findSessionState(userId, sessionId);
-  if (!session) return { passwordChangeRequired: false, sessionEnded: true };
+  if (!session || session.accountDeleted) {
+    return { passwordChangeRequired: false, sessionEnded: true };
+  }
   const sessionEnded = session.revokedAt !== null && session.replacedByJti === null;
   return { passwordChangeRequired: session.mustChangePassword, sessionEnded };
 }

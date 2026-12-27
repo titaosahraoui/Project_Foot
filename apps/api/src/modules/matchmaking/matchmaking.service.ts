@@ -13,6 +13,7 @@ import {
   calculateChallengeResponseDeadline,
   CITIES,
   cityArea,
+  citySchema,
   createMatchChallengeSchema,
   matchChallengeDetailSchema,
   matchChallengeResponseSchema,
@@ -1971,4 +1972,86 @@ export async function getActiveChallengeDeadlines(
         ? item.bookingDeadline
         : item.responseDeadline,
   }));
+}
+
+// ---------------------------------------------------------------------------
+// A deleted account (Spec 20)
+// ---------------------------------------------------------------------------
+
+/**
+ * Erases the messages a Player wrote and the places they searched from, which may be near their
+ * home: every origin becomes its city's centre. Call it before `handOverMatchmaking`, after which
+ * the rows are the new Captain's.
+ */
+export async function eraseMatchmakingTraces(userId: string, tx: RepositoryContext): Promise<void> {
+  for (const city of citySchema.options) {
+    await repo.eraseWindows({ createdById: userId, city }, cityArea(city), tx);
+    await repo.eraseChallenges({ organizerUserId: userId, city }, cityArea(city), tx);
+  }
+  for (const teamId of await repo.findTeamIdsOfWindowsWithoutCity(userId, tx)) {
+    const { city } = await teamsService.getTeam(teamId);
+    await repo.eraseWindows({ createdById: userId, city: null, teamId }, cityArea(city), tx);
+  }
+}
+
+/** Makes a Team's windows and unfinished challenges the new Captain's. */
+export async function handOverMatchmaking(
+  { teamId, fromUserId, toUserId }: teamsService.CaptainHandover,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  await repo.reassignWindows(teamId, fromUserId, toUserId, tx);
+  await repo.reassignUnfinishedChallenges(teamId, fromUserId, toUserId, now, tx);
+}
+
+/**
+ * Closes a Team that has no Player left: its open windows, its upcoming Bookings and the
+ * challenges still to be played. A match under way goes on. The other Team hears once about
+ * each match.
+ */
+export async function closeTeamWithoutPlayers(
+  teamId: string,
+  lastCaptainId: string,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  // Same order as accepting a challenge: windows, then challenges, then Bookings.
+  const open = await repo.listAvailabilityByTeams([teamId], { statuses: ["OPEN"] }, tx);
+  for (const id of open.map((window) => window.id).sort()) {
+    await repo.acquireAvailabilityLock(id, tx);
+    await repo.cancelOpenWindow(id, now, tx);
+  }
+  const challenges = await repo.lockUnfinishedChallengesOfTeam(teamId, now, tx);
+  const booked = await bookingsService.cancelUpcomingBookingsOfTeam(teamId, lastCaptainId, now, tx);
+  const underWay = await bookingsService.getChallengeIdsWithBlockingBooking(
+    challenges.map((challenge) => challenge.id),
+    tx,
+  );
+
+  for (const challenge of challenges) {
+    if (underWay.has(challenge.id)) continue;
+    const received = challenge.opponentTeamId === teamId;
+    const declined = received && challenge.status === "PENDING";
+    await repo.updateChallenge(
+      challenge.id,
+      declined
+        ? { status: "DECLINED", respondedAt: now }
+        : { status: "CANCELLED", cancelledAt: now },
+      tx,
+    );
+    if (booked.has(challenge.id)) continue; // told about the Booking
+    const event = declined ? "declined" : "cancelled";
+    await notificationsService.recordOutboxEvent(
+      `challenge:${event}:${challenge.id}`,
+      `challenge.${event}`,
+      {
+        challengeId: challenge.id,
+        challengerTeamId: challenge.challengerTeamId,
+        opponentTeamId: challenge.opponentTeamId,
+        organizerUserId: challenge.organizerUserId,
+        cancelledByTeamId: declined ? undefined : teamId,
+      },
+      tx,
+    );
+  }
 }

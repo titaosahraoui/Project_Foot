@@ -74,6 +74,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 
 - Registers openly on mobile. Registration always creates a Player.
 - Manages their profile and player card, joins Teams and appears in lineups.
+- Can delete their own account at any time. See [Deleting an account](#deleting-an-account).
 - Can't challenge, book, submit Team scores or manage Team availability unless they're the Team's active Captain.
 
 ### Captain (a position on a Team, not a Role)
@@ -81,7 +82,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Manages the roster, formation, starting lineup and Team availability.
 - Sends and responds to challenges. Sending a challenge makes them the **Organizer** for that match.
 - Submits the Team's independent score and responds to booking-outcome disputes.
-- A Team has one active Captain. The Captain must transfer captaincy before leaving.
+- A Team has one active Captain. The Captain must transfer captaincy before leaving, or choose a new Captain while deleting their account.
 
 ### Pitch Owner (dashboard)
 
@@ -156,7 +157,7 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 
 ### Match and result
 
-- `Match`: Teams, confirmed Booking, scheduled window, designated Captain snapshots and state (`SCHEDULED`, `AWAITING_RESULTS`, `CONSENSUS_PENDING`, `VERIFIED`, `DISPUTED`, `CANCELLED`, `NO_SHOW`).
+- `Match`: Teams, confirmed Booking, scheduled window, designated Captain snapshots (they change only when that Captain deletes their account) and state (`SCHEDULED`, `AWAITING_RESULTS`, `CONSENSUS_PENDING`, `VERIFIED`, `DISPUTED`, `CANCELLED`, `NO_SHOW`).
 - `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner.
 - `MatchResult`: the verified or admin-resolved score and how it was verified.
 - `MatchResultDispute`: disputing party, reason, state and admin resolution.
@@ -190,6 +191,22 @@ Eligible Teams are ranked from 0 to 100: `round(100 × (0.65 × level + 0.35 × 
 Format and availability are hard eligibility rules, not score padding. Each result explains the Strength gap, distance, Format, time overlap and the opponent's reliability label. It also carries the Team Elo gap, which picks nobody.
 
 Sending a challenge runs the same eligibility check again on current data. Accepting one doesn't.
+
+## Deleting an account
+
+A Player deletes their own account in the app, after giving their password. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
+
+**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, notifications, and the messages and reasons they wrote. The reason in an open dispute stays until an Admin resolves it, then goes too.
+
+**What stays:** Bookings, matches, submitted scores, results, and Elo and rating history. Past Lineups and matches show **Deleted player**. A score they submitted still counts towards Result Consensus.
+
+**Their Teams:**
+
+- A Player who isn't Captain leaves the Team.
+- A Captain chooses a new Captain for each Team that has other Players. The new Captain takes over the Team's open windows, challenges, Bookings, scores still to submit and outcomes still to answer.
+- A Team with no other Player is archived. Its open windows and challenges are cancelled, and so are its Bookings that haven't started. The other Team and the Pitch Owner are told. A late cancellation counts against the archived Team, as it always does.
+
+Everything happens in one transaction, or nothing does. Pitch Owners and Admins can't delete their own accounts.
 
 ## Matchmaking and Booking Lifecycle
 
@@ -435,7 +452,8 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, the cities with a pin and "Location on" or "Location off", never a coordinate; the bio; then **Player Elo** in a block of its own, counting up beside the full Division badge (104 points), with the Division's word, the bar and "57 Elo to Platinum"; then Teams and Captain of along the bottom. During Placement the block shows the empty ball, "Placement 2/4", four pips and "2 more matches to your first Division". A tap on the block opens the Player's **ladder**.
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; where you play (the city tiles, then **Use my location**). The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No cities yet:** a callout (an icon, a title and a sentence that wraps) takes the lime **Choose your cities**, which opens the sheet at where you play, and Edit profile becomes an outline button.
-  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first.
+  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and an outline **Sign out** that asks first, with a plain **Delete account** button under it.
+- **Delete account** (Spec 20, #297): opened from Profile, in Profile's stack. It says what goes and what stays, names the Teams that will be archived, and asks for a new Captain for each Team that has other Players. Then comes the password and an outline **Delete account**, which asks once more. Afterwards sign-in says "Your account was deleted."
 - **Where do you play?** (Spec 19, #284): a full-height sheet that comes up by itself for a Player with no cities: after sign-up, and for existing Players when they next open the app.
   - **When:** only at a quiet moment, and only once the API has said no Promotion waits. An API that has no cities, or can't list the open ones, means no question. Every Player needs a city, so it stays until one is saved: no grabber, swipe or back button. Only when saving fails does **Not now** appear; the question then comes back on a later page.
   - **The cities** as wide tiles: white with a check when chosen, or "Coming soon" and not selectable. At least one is needed to save.
@@ -480,6 +498,8 @@ Events include:
 - Team Elo updated, to both Captains
 - A Promotion or a first Division, to that Player, Captain or not. One event per match lists them all, and each gets one notification that opens the match, with that match's own Elo. A first Division leaves the change out, because it would reveal the Elo that Placement hid. A drop or an ordinary result sends none. _(spec #260)_
 
+A deleted Player gets no notifications, not even those already on their way. After a Captain deletes their account, new events go to the Captain who took over.
+
 ## Error Handling and Recovery
 
 - Validation failures return field-level errors from the shared Zod contracts.
@@ -498,6 +518,7 @@ Events include:
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
 - Score submissions stay hidden until the viewer submits or the window closes.
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
+- Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
 - Rate limits protect authentication, challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning

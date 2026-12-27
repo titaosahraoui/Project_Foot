@@ -637,6 +637,8 @@ export async function updateMatchResultDisputeResolution(
     awayScore: number;
     reason: string;
     resolvedAt: Date;
+    /** Replaces what the person who opened it wrote, once their account is deleted. */
+    openingReason?: string;
   },
   db: RepositoryContext = prisma,
 ): Promise<MatchResultDisputeWithRelations> {
@@ -649,6 +651,7 @@ export async function updateMatchResultDisputeResolution(
       resolvedHomeScore: data.homeScore,
       resolvedAwayScore: data.awayScore,
       resolutionNotes: data.reason,
+      reason: data.openingReason,
     },
     include: matchResultDisputeInclude,
   });
@@ -908,5 +911,74 @@ export function countVerifiedAppearancesByUserIds(
       snapshot: { isCurrent: true, match: { status: "VERIFIED" } },
     },
     _count: { _all: true },
+  });
+}
+
+// ---- A deleted account (Spec 20) ----
+
+/** Matches of this Team that still need its Captain: to play, to score, or to answer an outcome. */
+export async function reassignUnfinishedMatches(
+  teamId: string,
+  fromUserId: string,
+  toUserId: string,
+  db: RepositoryContext,
+): Promise<void> {
+  const unfinished: Prisma.MatchWhereInput = {
+    OR: [
+      { status: { in: ["SCHEDULED", "AWAITING_RESULTS", "CONSENSUS_PENDING", "DISPUTED"] } },
+      { booking: { teamOutcomes: { some: { teamId, state: "PENDING_RESPONSE" } } } },
+      // A late cancellation the Pitch Owner may still report.
+      { booking: { isLateCancellation: true, outcomeReport: null } },
+    ],
+  };
+  await db.matchParticipant.updateMany({
+    where: { teamId, captainId: fromUserId, match: unfinished },
+    data: { captainId: toUserId },
+  });
+  await db.match.updateMany({
+    where: { homeTeamId: teamId, homeCaptainId: fromUserId, ...unfinished },
+    data: { homeCaptainId: toUserId },
+  });
+  await db.match.updateMany({
+    where: { awayTeamId: teamId, awayCaptainId: fromUserId, ...unfinished },
+    data: { awayCaptainId: toUserId },
+  });
+}
+
+/** Takes the Player out of the Lineups of matches that haven't kicked off. */
+export async function removeFromUpcomingLineups(
+  userId: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.matchLineupPlayer.deleteMany({
+    where: { userId, snapshot: { match: { status: "SCHEDULED", startAt: { gt: now } } } },
+  });
+}
+
+export async function eraseLineupPlayer(
+  userId: string,
+  displayName: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.matchLineupPlayer.updateMany({
+    where: { userId },
+    data: { displayName, avatarUrl: null, primaryPosition: null },
+  });
+}
+
+export async function eraseMatchTexts(
+  userId: string,
+  erasedText: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.matchLineupSnapshot.updateMany({
+    where: { replacedById: userId, replacementReason: { not: null } },
+    data: { replacementReason: null },
+  });
+  // An Admin still needs the reason of an open dispute. Resolving it erases it.
+  await db.matchResultDispute.updateMany({
+    where: { openedById: userId, status: "RESOLVED" },
+    data: { reason: erasedText },
   });
 }

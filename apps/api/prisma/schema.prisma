@@ -56,6 +56,8 @@ model User {
   cities             City[]          @default([])
   bio                String?
   avatarUrl          String?
+  /// Set when the Player deleted their account (ADR 0008). The row stays for the matches that name it, with nothing left that says who they were.
+  deletedAt          DateTime?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 

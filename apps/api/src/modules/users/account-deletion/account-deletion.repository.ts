@@ -1,0 +1,37 @@
+import { DELETED_PLAYER_NAME } from "@footconnect/shared";
+import type { RepositoryContext } from "../../../lib/transaction";
+
+/**
+ * Locks the account until the transaction ends, so it is deleted once. Null if it doesn't exist.
+ * The lock lets others go on naming the Player: a match being confirmed must not wait for this.
+ */
+export async function lockAccount(
+  id: string,
+  db: RepositoryContext,
+): Promise<{ deletedAt: Date | null } | null> {
+  const rows = await db.$queryRaw<{ deletedAt: Date | null }[]>`
+    SELECT "deletedAt" FROM "users" WHERE "id" = ${id} FOR NO KEY UPDATE
+  `;
+  return rows[0] ?? null;
+}
+
+/** Empties the row of everything that says who the Player was, and frees their email. */
+export async function eraseAccount(id: string, now: Date, db: RepositoryContext): Promise<void> {
+  await db.user.update({
+    where: { id },
+    data: {
+      email: `deleted-${id}@deleted.invalid`,
+      passwordHash: "deleted", // not a hash, so no password matches it
+      displayName: DELETED_PLAYER_NAME,
+      mustChangePassword: false,
+      skillLevel: null,
+      position: null,
+      lat: null,
+      lng: null,
+      cities: [],
+      bio: null,
+      avatarUrl: null,
+      deletedAt: now,
+    },
+  });
+}

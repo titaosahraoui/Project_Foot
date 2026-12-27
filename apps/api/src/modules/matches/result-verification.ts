@@ -90,7 +90,6 @@ export async function verifyMatchResult(
         "result.disputed",
         {
           matchId: match.id,
-          reason,
           homeCaptainId: match.homeCaptainId,
           awayCaptainId: match.awayCaptainId,
           pitchOwnerId: match.pitchOwnerId,
