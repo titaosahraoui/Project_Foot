@@ -22,8 +22,9 @@ export function hashPassword(plain: string): Promise<string> {
   return argon2.hash(plain);
 }
 
-/** Verify a plaintext password against an argon2 hash. */
-export async function verifyPassword(hash: string, plain: string): Promise<boolean> {
+/** Verify a plaintext password against an argon2 hash. No password matches an account without one. */
+export async function verifyPassword(hash: string | null, plain: string): Promise<boolean> {
+  if (hash === null) return false;
   try {
     return await argon2.verify(hash, plain);
   } catch {

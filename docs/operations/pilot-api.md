@@ -109,6 +109,46 @@ curl "https://<service>.onrender.com/api/v1/pitches?format=FIVE_A_SIDE&lat=36.47
 
 Take the city out of `OPEN_CITIES` and deploy. Nobody can choose it any more, for a profile, a new Team or a window. What already exists stays: its Teams, open windows, challenges and Bookings carry on. A Player who had chosen the city keeps it, but has to remove it before they can change their cities.
 
+## Switching on Google or Apple sign-in
+
+Both are off until these variables are set, and `render.yaml` doesn't set them. The app then shows the button greyed out, with "Coming soon". Each is switched on per platform. **Only switch on a button that has worked on a real phone** (#303).
+
+In Render: `footconnect-api` → **Environment**. Save and deploy. The API refuses to start with a setting missing or malformed, and the old version keeps serving.
+
+### Google
+
+| Variable                   | Value                                                                                          |
+| -------------------------- | ---------------------------------------------------------------------------------------------- |
+| `GOOGLE_CLIENT_IDS`        | The OAuth client IDs a token may be made for, comma-separated. From the Google Cloud project   |
+| `GOOGLE_SIGN_IN_PLATFORMS` | `android`, `ios` or `android,ios`                                                              |
+
+An Android token is made for the **web** client ID the app is configured with, not for the Android one.
+
+### Apple
+
+Needs the Apple Developer membership. iPhone only.
+
+| Variable                     | Value                                                                                       |
+| ---------------------------- | ------------------------------------------------------------------------------------------- |
+| `APPLE_BUNDLE_ID`            | `com.footconnect.mobile`                                                                    |
+| `APPLE_TEAM_ID`              | The team's 10 characters, under Membership details                                          |
+| `APPLE_KEY_ID`               | The ID of a key with Sign in with Apple enabled                                             |
+| `APPLE_PRIVATE_KEY`          | The contents of that key's `.p8` file. Line breaks may be written as `\n`                   |
+| `APPLE_TOKEN_ENCRYPTION_KEY` | 32 random bytes: `openssl rand -base64 32`. Keep it in the password manager                 |
+| `APPLE_SIGN_IN_PLATFORMS`    | `ios`                                                                                       |
+
+- The key disconnects FootConnect from a Player's Apple account when they delete theirs. The worker does it within a minute or so, and tries again, at most a day apart, for as long as Apple refuses. The log says `Could not revoke an Apple token`.
+- **Don't change `APPLE_TOKEN_ENCRYPTION_KEY`.** Tokens saved with the old one can't be read any more, so those accounts can't be disconnected.
+- Never set `APPLE_ACCEPT_EXPO_GO`. It's for the local world, and the API refuses to start with it in production or with a database that isn't on the same computer.
+
+### Check
+
+`curl https://<service>.onrender.com/api/v1/auth/methods` says what is on.
+
+### Switch it off again
+
+Empty the method's `…_PLATFORMS` variable and deploy. Players who have no password can't sign in again until it's back on; sessions they have keep working. Leave the other Apple variables set, or pending disconnections wait.
+
 ## Changing the database
 
 1. In Supabase, open the project → **Connect** and copy the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`). Don't use the direct `db.<ref>.supabase.co` host: it's IPv6 only.

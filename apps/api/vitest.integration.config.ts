@@ -24,6 +24,8 @@ export default defineConfig({
       RATE_LIMIT_KEY_PREFIX: `rl-test:${randomUUID()}`,
       AUTH_RATE_LIMIT_PER_IP: "1000000",
       OPEN_CITIES: "ALGIERS",
+      GOOGLE_SIGN_IN_PLATFORMS: "",
+      APPLE_SIGN_IN_PLATFORMS: "",
       REDIS_URL: "redis://localhost:63799",
     },
   },

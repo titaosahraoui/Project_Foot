@@ -9,6 +9,7 @@ import {
   refreshHandler,
   registerHandler,
 } from "./auth.controller";
+import { externalSignInRouter } from "./external-sign-in/external-sign-in.routes";
 
 export const authRouter: Router = Router();
 
@@ -16,6 +17,7 @@ authRouter.post("/register", authRateLimit, asyncHandler(registerHandler));
 authRouter.post("/login", authRateLimit, asyncHandler(loginHandler));
 authRouter.post("/refresh", authRateLimit, asyncHandler(refreshHandler));
 authRouter.post("/logout", asyncHandler(logoutHandler));
+authRouter.use(externalSignInRouter);
 // Open while a password change is required: changing it is the way out.
 authRouter.post(
   "/change-password",

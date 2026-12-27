@@ -1,3 +1,4 @@
+import { revokeDueAppleTokens } from "./modules/auth/external-sign-in/external-sign-in.service";
 import * as notificationsService from "./modules/notifications/notifications.service";
 import { logger } from "./lib/logger";
 import { recordWorkerHeartbeat } from "./lib/observability";
@@ -50,6 +51,20 @@ export async function startWorker({ embedded = false }: StartWorkerOptions = {})
   }, 20_000);
   outboxInterval.unref();
 
+  let revokingTokens = false;
+  const revocationInterval = setInterval(async () => {
+    if (revokingTokens) return;
+    revokingTokens = true;
+    try {
+      await revokeDueAppleTokens();
+    } catch (err: any) {
+      logger.error({ error: err?.message }, "Failed to revoke Apple tokens");
+    } finally {
+      revokingTokens = false;
+    }
+  }, 60_000);
+  revocationInterval.unref();
+
   let stopping: Promise<void> | null = null;
 
   /** Stops polling and closes the worker and queue. Safe to call more than once. */
@@ -57,6 +72,7 @@ export async function startWorker({ embedded = false }: StartWorkerOptions = {})
     stopping ??= (async () => {
       clearInterval(heartbeatInterval);
       clearInterval(outboxInterval);
+      clearInterval(revocationInterval);
       await worker.close();
       await closeLifecycleQueue();
       logger.info("Lifecycle worker stopped cleanly.");

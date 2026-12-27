@@ -12,6 +12,9 @@ export const LOCAL_WORLD_ENV = {
   REDIS_URL: "redis://127.0.0.1:63801",
   // Every city. Not read from packages/shared: `pnpm local-world` loads this before it builds the packages.
   OPEN_CITIES: "ALGIERS,BLIDA,ORAN",
+  // Apple works in Expo Go on an iPhone. Google needs a build of our own.
+  APPLE_SIGN_IN_PLATFORMS: "ios",
+  APPLE_ACCEPT_EXPO_GO: "true",
   API_PORT: "4000",
   // On a phone, the Player app replaces `localhost` with this computer's address (its lib/api.ts).
   EXPO_PUBLIC_API_URL: "http://localhost:4000",

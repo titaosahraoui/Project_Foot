@@ -31,29 +31,14 @@ import { toAuthUser, toPitchOwnerAccount } from "../users/users.service";
 import * as repo from "./auth.repository";
 
 const refreshTtlSeconds = () => env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60;
-const refreshExpiresAt = () =>
+export const refreshExpiresAt = () =>
   new Date(Date.now() + refreshTtlSeconds() * 1000);
 
-function createTokenPair(user: User, jti: string) {
+export function createTokenPair(user: User, jti: string) {
   return {
     accessToken: signAccessToken({ userId: user.id, roles: user.roles, sessionId: jti }),
     refreshToken: signRefreshToken(user.id, jti),
   };
-}
-
-/** Mint a fresh access + refresh token pair with a durable refresh session. */
-async function issueTokens(
-  user: User,
-  surface: ClientSurface,
-): Promise<{ accessToken: string; refreshToken: string }> {
-  const jti = randomUUID();
-  await repo.createRefreshSession({
-    jti,
-    userId: user.id,
-    surface,
-    expiresAt: refreshExpiresAt(),
-  });
-  return createTokenPair(user, jti);
 }
 
 /** Postgres refused the row because the email is already stored (the unique index on users.email). */
@@ -159,7 +144,7 @@ function rolesAllowedOnSurface(roles: readonly UserRole[], surface: ClientSurfac
   return roles.some((role) => ROLES_ALLOWED_ON_SURFACE[surface].includes(role));
 }
 
-function assertRolesAllowedOnSurface(
+export function assertRolesAllowedOnSurface(
   roles: readonly UserRole[],
   surface: ClientSurface,
 ): void {
@@ -170,15 +155,20 @@ function assertRolesAllowedOnSurface(
 
 export async function login(input: LoginRequest): Promise<AuthResponse> {
   const user = await repo.findByEmail(input.email);
-  if (!user) throw new HttpError(401, "Invalid credentials");
+  if (!user?.passwordHash) throw new HttpError(401, "Invalid credentials");
 
   const ok = await verifyPassword(user.passwordHash, input.password);
   if (!ok) throw new HttpError(401, "Invalid credentials");
 
   assertRolesAllowedOnSurface(user.roles, input.surface);
 
-  const tokens = await issueTokens(user, input.surface);
-  return { user: toAuthUser(user), ...tokens };
+  const jti = randomUUID();
+  const created = await repo.createRefreshSessionWithPassword(
+    { jti, userId: user.id, surface: input.surface, expiresAt: refreshExpiresAt() },
+    user.passwordHash,
+  );
+  if (!created) throw new HttpError(401, "Invalid credentials");
+  return { user: toAuthUser(user), ...createTokenPair(user, jti) };
 }
 
 export async function refresh(
@@ -222,15 +212,22 @@ export async function refresh(
   return { user: toAuthUser(user), ...tokens };
 }
 
-/** Refuses unless this is the account's password. Not a 401: the app would renew its session. */
-export async function assertCurrentPassword(userId: string, password: string): Promise<void> {
+/**
+ * Refuses unless this is the account's password, and returns its hash. Not a 401: the app would renew
+ * its session.
+ */
+export async function assertCurrentPassword(userId: string, password: string): Promise<string> {
   const user = await repo.findById(userId);
   if (!user) throw new HttpError(401, "User no longer exists");
+  if (!user.passwordHash) {
+    throw new HttpError(400, "This account has no password", "VALIDATION_ERROR");
+  }
   const ok = await verifyPassword(user.passwordHash, password);
   if (!ok) throw new HttpError(400, "Current password is incorrect", "VALIDATION_ERROR");
+  return user.passwordHash;
 }
 
-/** Ends every session of a deleted account, access tokens included. */
+/** Ends every session of an account, access tokens included. */
 export function endAllSessions(userId: string, tx: RepositoryContext): Promise<void> {
   return repo.deleteRefreshSessions(userId, tx);
 }
@@ -244,14 +241,16 @@ export async function changePassword(
   currentSessionId: string,
   input: ChangePasswordDto,
 ): Promise<AuthUser> {
-  await assertCurrentPassword(userId, input.currentPassword);
+  const currentPasswordHash = await assertCurrentPassword(userId, input.currentPassword);
 
   const passwordHash = await hashPassword(input.newPassword);
   const updated = await repo.replacePasswordAndRevokeOtherSessions({
     userId,
+    currentPasswordHash,
     passwordHash,
     keepSessionId: currentSessionId,
   });
+  if (!updated) throw new HttpError(409, "Your password changed meanwhile. Try again.");
   return toAuthUser(updated);
 }
 

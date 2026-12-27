@@ -42,7 +42,8 @@ enum City {
 model User {
   id                 String          @id @default(uuid())
   email              String          @unique
-  passwordHash       String
+  /// Null for a Player who signs in with Google or Apple only.
+  passwordHash       String?
   displayName        String
   roles              UserRole[]      @default([PLAYER])
   /// Set on temporary passwords. While true, the API refuses everything except changing the password, signing out and reading one's own account.
@@ -68,6 +69,7 @@ model User {
   invitationsSent             Invitation[]             @relation("inviter")
   pitches                     Pitch[]
   refreshSessions             RefreshSession[]
+  connectedAccounts           ConnectedAccount[]
   organizedChallenges         MatchChallenge[]
   organizedBookings           Booking[]                @relation("organizedBookings")
   homeCaptainMatches          Match[]                  @relation("homeCaptainMatches")
@@ -113,6 +115,47 @@ model RefreshSession {
   @@index([userId])
   @@index([expiresAt])
   @@map("refresh_sessions")
+}
+
+enum SignInProvider {
+  GOOGLE
+  APPLE
+}
+
+/// A Google or Apple account that opens a Player's account (ADR 0009).
+model ConnectedAccount {
+  provider              SignInProvider
+  /// Google's or Apple's permanent identifier. The address can change; this never does.
+  subject               String
+  userId                String
+  user                  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Apple only: the encrypted token that disconnects FootConnect at Apple. Null for a sign-in made in Expo Go.
+  encryptedRefreshToken String?
+  createdAt             DateTime       @default(now())
+
+  @@id([provider, subject])
+  @@unique([userId, provider])
+  @@map("connected_accounts")
+}
+
+/// Issued before a Google or Apple sign-in and deleted by it, so an identity token works once.
+model SignInNonce {
+  nonce     String   @id
+  expiresAt DateTime
+
+  @@index([expiresAt])
+  @@map("sign_in_nonces")
+}
+
+/// Apple tokens still to revoke. Names nobody: the account may already be deleted.
+model AppleTokenRevocation {
+  id                    String   @id @default(uuid())
+  encryptedRefreshToken String
+  attempts              Int      @default(0)
+  nextAttemptAt         DateTime @default(now())
+
+  @@index([nextAttemptAt])
+  @@map("apple_token_revocations")
 }
 
 // ---- Pitches (owned by the pitches module) ----

@@ -4,6 +4,7 @@ import { logLifecycleTransition } from "../../../lib/observability";
 import { withTransaction } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as authService from "../../auth/auth.service";
+import * as externalSignInService from "../../auth/external-sign-in/external-sign-in.service";
 import * as bookingsService from "../../bookings/bookings.service";
 import * as matchesService from "../../matches/matches.service";
 import * as matchmakingService from "../../matchmaking/matchmaking.service";
@@ -53,6 +54,7 @@ async function deleteAccount(
     await matchesService.eraseMatchTraces(userId, now, tx);
     await notificationsService.deleteNotificationsOf(userId, tx);
     await deleteIdempotentResults(userId, tx);
+    await externalSignInService.disconnectAll(userId, now, tx);
     await authService.endAllSessions(userId, tx);
     await repo.eraseAccount(userId, now, tx);
   });
