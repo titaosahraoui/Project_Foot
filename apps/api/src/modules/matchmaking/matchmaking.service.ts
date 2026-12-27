@@ -156,9 +156,9 @@ export async function createAvailability(
   const endAt = new Date(payload.endAt);
 
   // The city decides the centre. Older apps send only an origin, which the schema then requires.
-  if (payload.city) assertCitiesOpen([payload.city]);
-  const centre = payload.city ? await searchCentreFor(actorId, payload.city) : payload.origin!;
   const city = await cityOf({ teamId: payload.teamId, city: payload.city ?? null });
+  assertCitiesOpen([city]);
+  const centre = payload.city ? await searchCentreFor(actorId, payload.city) : payload.origin!;
 
   const execute = async (client: RepositoryContext) => {
     // 3. Serialize concurrent creates for the same team via transaction-level advisory lock
