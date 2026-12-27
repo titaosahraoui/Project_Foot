@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
-import { authRateLimit } from "../../middleware/rate-limit";
+import { authRateLimit, passwordRateLimit } from "../../middleware/rate-limit";
 import { requireAccessToken } from "../../middleware/require-auth";
 import {
   changePasswordHandler,
@@ -20,5 +20,6 @@ authRouter.post("/logout", asyncHandler(logoutHandler));
 authRouter.post(
   "/change-password",
   requireAccessToken,
+  passwordRateLimit,
   asyncHandler(changePasswordHandler),
 );
