@@ -267,7 +267,8 @@ export async function getAvailability(
  * Updates an OPEN team availability.
  * Only the active captain can update.
  * Allows adjusting format, time window, city, radius, Strength range (`eloTolerance`), or message.
- * Another city moves the centre and the radius; any other edit leaves both alone.
+ * Another city moves the centre and the radius; any other edit leaves both alone. A window a
+ * former Captain published becomes the editor's, and is searched from where they are instead.
  */
 export async function updateAvailability(
   actorId: string,
@@ -332,11 +333,11 @@ export async function updateAvailability(
   const newCity = payload.city !== undefined && payload.city !== currentCity ? payload.city : undefined;
   if (newCity) assertCitiesOpen([newCity]);
   // Without a new city only an older app moves the centre, and only of a window without a city.
-  const newCentre = newCity
-    ? await searchCentreFor(actorId, newCity)
-    : availability.city === null
-      ? payload.origin
-      : undefined;
+  const givenOrigin = availability.city === null ? payload.origin : undefined;
+  const newCentre =
+    newCity || (!givenOrigin && availability.createdById !== actorId)
+      ? await searchCentreFor(actorId, newCity ?? currentCity)
+      : givenOrigin;
 
   const execute = async (client: RepositoryContext) => {
     await repo.acquireTeamAvailabilityLock(availability.teamId, client);
@@ -355,6 +356,7 @@ export async function updateAvailability(
     const updated = await repo.updateAvailability(
       availability.id,
       {
+        createdById: actorId,
         format: payload.format,
         startAt: newStartAt,
         endAt: newEndAt,

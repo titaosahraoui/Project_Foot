@@ -1933,6 +1933,10 @@ export async function resolveMatchResultDispute(
   }
 
   const res = await withTransaction(async (tx) => {
+    const deleted = await usersService.getDeletedUserIds(
+      existing.openedById ? [existing.openedById] : [],
+      tx,
+    );
     const fresh = await repo.findMatchResultDisputeById(disputeId, tx);
     if (!fresh) {
       throw new HttpError(404, "Match result dispute not found", "NOT_FOUND");
@@ -1967,10 +1971,6 @@ export async function resolveMatchResultDispute(
     }
 
     // 1. Update dispute with audit fields
-    const deleted = await usersService.getDeletedUserIds(
-      fresh.openedById ? [fresh.openedById] : [],
-      tx,
-    );
     const updatedDispute = await repo.updateMatchResultDisputeResolution(
       {
         openingReason: deleted.size > 0 ? usersService.ERASED_TEXT : undefined,

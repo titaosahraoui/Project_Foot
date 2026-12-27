@@ -48,7 +48,7 @@ export function replacePasswordAndRevokeOtherSessions(input: {
   const now = new Date();
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.update({
-      where: { id: input.userId },
+      where: { id: input.userId, deletedAt: null },
       data: { passwordHash: input.passwordHash, mustChangePassword: false },
     });
     await tx.refreshSession.updateMany({

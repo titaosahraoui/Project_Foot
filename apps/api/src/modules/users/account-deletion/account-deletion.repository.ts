@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DELETED_PLAYER_NAME } from "@footconnect/shared";
 import type { RepositoryContext } from "../../../lib/transaction";
 
@@ -20,7 +21,7 @@ export async function eraseAccount(id: string, now: Date, db: RepositoryContext)
   await db.user.update({
     where: { id },
     data: {
-      email: `deleted-${id}@deleted.invalid`,
+      email: `deleted-${randomUUID()}@deleted.invalid`, // not the id: anyone could register it first
       passwordHash: "deleted", // not a hash, so no password matches it
       displayName: DELETED_PLAYER_NAME,
       mustChangePassword: false,

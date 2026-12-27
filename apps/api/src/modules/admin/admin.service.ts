@@ -126,6 +126,7 @@ export async function resolveBookingOutcomeDispute(
   }
 
   return withTransaction(async (tx) => {
+    const captainDeleted = (await usersService.getDeletedUserIds([existing.captainId], tx)).size > 0;
     const fresh = await repo.findBookingOutcomeDisputeById(disputeId, tx);
     if (!fresh) {
       throw new HttpError(404, "Booking outcome dispute not found", "NOT_FOUND");
@@ -145,7 +146,6 @@ export async function resolveBookingOutcomeDispute(
       );
     }
 
-    const captainDeleted = (await usersService.getDeletedUserIds([fresh.captainId], tx)).size > 0;
     const updated = await repo.updateDisputeAndOutcome(
       {
         disputeId,

@@ -99,6 +99,7 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
     vi.spyOn(repo, "lockMatch").mockResolvedValue();
     vi.spyOn(repo, "findMatchById").mockResolvedValue(null);
     vi.spyOn(repo, "findCurrentLineupsByMatchId").mockResolvedValue([]);
+    vi.spyOn(usersService, "getDeletedUserIds").mockResolvedValue(new Set());
   });
 
   describe("POST /disputes (disputeMatchResult)", () => {
@@ -593,7 +594,6 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
         permitted: true,
         status: "PERMITTED",
       });
-      vi.spyOn(usersService, "getDeletedUserIds").mockResolvedValue(new Set());
       vi.spyOn(repo, "updateMatchResultDisputeResolution").mockResolvedValue(resolvedDispute);
       vi.spyOn(repo, "createMatchResult").mockResolvedValue({ id: "res-admin" } as any);
       vi.spyOn(repo, "updateMatchStatus").mockResolvedValue({} as any);

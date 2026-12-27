@@ -60,7 +60,10 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
   return toAuthUser(user);
 }
 
-/** Which of these accounts their Player has deleted. Their rows stay (ADR 0008). */
+/**
+ * Which of these accounts their Player has deleted. Their rows stay (ADR 0008). In a transaction
+ * the answer holds until it ends, so ask before locking or reading anything a deletion changes.
+ */
 export async function getDeletedUserIds(
   userIds: string[],
   tx?: RepositoryContext,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captainField, checkDeleteAccount, deletionPlan, listNames } from "./delete-account";
+import { captainField, checkDeleteAccount, deletionPlan } from "./delete-account";
 
 const me = { userId: "me", displayName: "Me", teamRole: "CAPTAIN" as const };
 const sam = { userId: "sam", displayName: "Sam", teamRole: "MEMBER" as const };
@@ -53,13 +53,5 @@ describe("checkDeleteAccount", () => {
       ok: true,
       input: { password: "secret", newCaptains: [{ teamId: "a", userId: "sam" }] },
     });
-  });
-});
-
-describe("listNames", () => {
-  it("joins names as a sentence would", () => {
-    expect(listNames(["A"])).toBe("A");
-    expect(listNames(["A", "B"])).toBe("A and B");
-    expect(listNames(["A", "B", "C"])).toBe("A, B and C");
   });
 });

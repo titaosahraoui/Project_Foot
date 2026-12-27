@@ -32,6 +32,7 @@ export interface CreateAvailabilityRecord {
 }
 
 export interface UpdateAvailabilityRecord {
+  createdById?: string;
   format?: MatchFormat;
   startAt?: Date;
   endAt?: Date;
@@ -115,6 +116,7 @@ export function updateAvailability(
   return db.teamAvailability.update({
     where: { id },
     data: {
+      ...(data.createdById !== undefined && { createdById: data.createdById }),
       ...(data.format !== undefined && { format: data.format }),
       ...(data.startAt !== undefined && { startAt: data.startAt }),
       ...(data.endAt !== undefined && { endAt: data.endAt }),
