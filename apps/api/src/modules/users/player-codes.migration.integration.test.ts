@@ -20,10 +20,9 @@ class Rollback extends Error {}
 
 afterAll(disconnectTestDependencies);
 
-it("gives every account a code of its own, and a deleted one none", async () => {
+it("gives every account a code of its own", async () => {
   const ids = Array.from({ length: 50 }, () => randomUUID());
-  const deletedId = ids[0]!;
-  let codes = new Map<string, string | null>();
+  let codes: string[] = [];
 
   await prisma
     .$transaction(async (tx) => {
@@ -31,23 +30,20 @@ it("gives every account a code of its own, and a deleted one none", async () => 
       await tx.$executeRawUnsafe("DROP FUNCTION generate_player_code()");
       for (const id of ids) {
         await tx.$executeRaw`
-          INSERT INTO "users" ("id", "email", "passwordHash", "displayName", "updatedAt", "deletedAt")
-          VALUES (${id}, ${`${id}@test.local`}, 'hash', 'Existing Player', now(),
-            ${id === deletedId ? new Date() : null})`;
+          INSERT INTO "users" ("id", "email", "passwordHash", "displayName", "updatedAt")
+          VALUES (${id}, ${`${id}@test.local`}, 'hash', 'Existing Player', now())`;
       }
 
       for (const statement of statements) await tx.$executeRawUnsafe(statement);
 
       const rows = await tx.user.findMany({ where: { id: { in: ids } } });
-      codes = new Map(rows.map((row) => [row.id, row.playerCode]));
+      codes = rows.map((row) => row.playerCode);
       throw new Rollback();
     })
     .catch((error) => {
       if (!(error instanceof Rollback)) throw error;
     });
 
-  expect(codes.get(deletedId)).toBeNull();
-  codes.delete(deletedId);
-  expect(new Set(codes.values()).size).toBe(49);
-  for (const code of codes.values()) expect(code).toMatch(/^[34679ACDEFGHJKMNPQRTVWXY]{6}$/);
+  expect(new Set(codes).size).toBe(50);
+  for (const code of codes) expect(code).toMatch(/^[34679ACDEFGHJKMNPQRTVWXY]{6}$/);
 });

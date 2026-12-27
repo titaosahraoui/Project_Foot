@@ -28,13 +28,15 @@ CREATE UNIQUE INDEX "users_playerCode_key" ON "users"("playerCode");
 
 ALTER TABLE "users" ALTER COLUMN "playerCode" SET DEFAULT generate_player_code();
 
--- One account at a time, so each code is checked against the ones before it. Deleted accounts get none.
+-- One account at a time, so each code is checked against the ones before it.
 DO $$
 DECLARE
   account RECORD;
 BEGIN
-  FOR account IN SELECT "id" FROM "users" WHERE "deletedAt" IS NULL LOOP
+  FOR account IN SELECT "id" FROM "users" LOOP
     UPDATE "users" SET "playerCode" = generate_player_code() WHERE "id" = account."id";
   END LOOP;
 END;
 $$;
+
+ALTER TABLE "users" ALTER COLUMN "playerCode" SET NOT NULL;

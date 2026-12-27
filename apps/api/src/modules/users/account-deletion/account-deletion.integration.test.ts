@@ -702,7 +702,7 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
     const row = await prisma.user.findUniqueOrThrow({ where: { id: captain!.user.id } });
     await post(next!, `/teams/${team.id}/invitations`, { email: row.email }).expect(404);
     await post(next!, `/teams/${team.id}/invitations`, { playerCode: captain!.user.playerCode }).expect(404);
-    expect(row.playerCode).toBeNull();
+    expect(row.playerCode).toBe(captain!.user.playerCode); // so nobody else can be given it
   });
 
   // ---- a Team left empty ----

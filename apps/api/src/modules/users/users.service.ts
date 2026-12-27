@@ -61,7 +61,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
   return toAuthUser(user);
 }
 
-/** The Player this code belongs to, or null. A deleted Player has no code. */
+/** The Player this code belongs to, or null. A deleted Player's code finds nobody. */
 export function findPlayerByCode(playerCode: string): Promise<{ id: string } | null> {
   return repo.findPlayerByCode(playerCode);
 }

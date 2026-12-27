@@ -196,7 +196,7 @@ Sending a challenge runs the same eligibility check again on current data. Accep
 
 A Player deletes their own account in the app, after giving their password. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
 
-**What goes:** name, email, password, Player code, picture, bio, position, skill level, cities, location, sessions, notifications, and the messages and reasons they wrote. The reason in an open dispute stays until an Admin resolves it, then goes too.
+**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, notifications, and the messages and reasons they wrote. The reason in an open dispute stays until an Admin resolves it, then goes too.
 
 **What stays:** Bookings, matches, submitted scores, results, and Elo and rating history. Past Lineups and matches show **Deleted player**. A score they submitted still counts towards Result Consensus.
 
@@ -518,7 +518,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Admin endpoints require the Admin Role and a human-readable reason.
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
 - Score submissions stay hidden until the viewer submits or the window closes.
-- Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody. _(spec #296)_
+- Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody, and is never given to anyone else. _(spec #296)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
 - Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), challenges, Booking requests, score submissions and disputes.
