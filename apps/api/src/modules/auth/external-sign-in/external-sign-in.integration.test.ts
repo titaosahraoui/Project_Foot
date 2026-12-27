@@ -595,6 +595,25 @@ describe("the signed-in Player's Sign-in methods (integration, #302)", () => {
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).deletedAt).not.toBeNull();
   });
 
+  it("leaves a typed address to its owner after the password is gone, and a proven one safe with a password", async () => {
+    const email = gmail();
+    const squatter = await registerTestUser(app, { email });
+    expect((await connectApple(squatter.accessToken, person(email), { password })).response.status).toBe(200);
+    expect((await remove(squatter.accessToken, "password")).status).toBe(200);
+
+    const ada = person(email, "Ada");
+    const token = await googleToken(ada);
+    expect((await google(token)).body.details).toEqual({ canUsePassword: false, canTakeOver: true });
+    const owner = await google(token, { takeOverAddress: true });
+    expect(owner.body.user.id).toBe(squatter.user.id);
+    expect(await myMethods(owner.body.accessToken)).toEqual(only("google", true));
+
+    const signIn = await googleProof(ada);
+    expect((await add(owner.body.accessToken, "password", { newPassword: password, signIn })).status).toBe(200);
+    const refused = await google(await googleToken(person(email)), { takeOverAddress: true });
+    expect(refused).toMatchObject({ status: 409, body: { details: { canTakeOver: false } } });
+  });
+
   it("is for Players only", async () => {
     const owner = await createTestUserWithRoles(app, ["PITCH_OWNER"]);
     expect((await connectGoogle(owner.accessToken, person(gmail()), { password })).status).toBe(403);

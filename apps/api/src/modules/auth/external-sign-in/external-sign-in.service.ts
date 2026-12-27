@@ -108,9 +108,9 @@ async function planSignIn(identity: ExternalIdentity, input: ExternalSignInInput
     if (!(await verifyPassword(passwordHash, input.password))) throw new HttpError(401, "Invalid credentials");
     return { kind: "connect", userId: existing.id, passwordHash };
   }
-  // Proof beats an unverified password only. An account without one was opened with Google or Apple, and
-  // a Workspace address can be given to someone new.
-  const canTakeOver = identity.provesAddress && existing.passwordHash !== null;
+  // Proof beats an address that was only typed in. Other accounts were opened with Google or Apple, and a
+  // Workspace address can be given to someone new.
+  const canTakeOver = identity.provesAddress && existing.emailTyped;
   if (input.takeOverAddress && canTakeOver) {
     return { kind: "takeOver", userId: existing.id, email: identity.email };
   }
@@ -181,13 +181,13 @@ async function carryOut(
       return user;
     }
     case "takeOver": {
-      if (user.email !== plan.email || user.passwordHash === null) throw accountChanged();
+      if (user.email !== plan.email || !user.emailTyped) throw accountChanged();
       // Whoever registered the address first keeps no way in: not a password, a session, or another
       // Google or Apple account.
       await repo.removeConnections(user.id, now, tx);
       await endAllSessions(user.id, tx);
       await repo.createConnection({ provider, subject, userId: user.id, encryptedRefreshToken }, tx);
-      return repo.removePassword(user.id, tx);
+      return repo.handOver(user.id, tx);
     }
   }
 }

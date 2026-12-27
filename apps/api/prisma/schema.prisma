@@ -44,6 +44,8 @@ model User {
   email              String          @unique
   /// Null for a Player who signs in with Google or Apple only.
   passwordHash       String?
+  /// The address was typed in when registering, so nothing shows whose it is, and Google's proof beats it (ADR 0009). False once the account was opened, or taken over, with Google or Apple. Adding or removing a password changes nothing here.
+  emailTyped         Boolean         @default(true)
   displayName        String
   roles              UserRole[]      @default([PLAYER])
   /// Set on temporary passwords. While true, the API refuses everything except changing the password, signing out and reading one's own account.

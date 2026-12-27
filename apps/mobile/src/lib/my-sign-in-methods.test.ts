@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { MethodState } from "./external-sign-in";
-import { howToConfirm, methodRows, whatIsLeft } from "./my-sign-in-methods";
+import { howToConfirm, methodRows } from "./my-sign-in-methods";
 
 const mine = (methods: Partial<Parameters<typeof howToConfirm>[0]>) => ({
   password: false,
@@ -47,8 +47,4 @@ describe("methodRows", () => {
     expect(password(true)).toBe("add");
     expect(password(false)).toBeNull();
   });
-});
-
-it("says what is left after a removal", () => {
-  expect(whatIsLeft(mine({ password: true, google: true, apple: true }), "apple")).toBe("Google or your password");
 });

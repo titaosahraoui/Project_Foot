@@ -48,11 +48,16 @@ export async function lockUser(id: string, tx: TransactionContext): Promise<User
 }
 
 export function createPlayer(data: { email: string; displayName: string }, tx: TransactionContext) {
-  return tx.user.create({ data });
+  return tx.user.create({ data: { ...data, emailTyped: false } });
 }
 
 export function removePassword(userId: string, tx: TransactionContext): Promise<User> {
   return tx.user.update({ where: { id: userId }, data: { passwordHash: null } });
+}
+
+/** The account is now its address's proven owner's: the password goes, and nobody can take it over again. */
+export function handOver(userId: string, tx: TransactionContext): Promise<User> {
+  return tx.user.update({ where: { id: userId }, data: { passwordHash: null, emailTyped: false } });
 }
 
 // ---- Connected accounts ----

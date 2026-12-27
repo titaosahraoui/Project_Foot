@@ -83,7 +83,7 @@ export function FinishSignInScreen({ navigation, route }: Props) {
         open={asking}
         onOpenChange={setAsking}
         title={`Use ${provider} instead?`}
-        description={`${provider} shows the address is yours. The old password stops working, and every other way into the account is removed.`}
+        description={`${provider} shows the address is yours. Every other way into the account stops working, a password included.`}
         confirmLabel={`Use ${provider}`}
         cancelLabel="Go back"
         onConfirm={() => void send({ takeOverAddress: true })}
@@ -131,7 +131,7 @@ export function FinishSignInScreen({ navigation, route }: Props) {
       subtitle={
         need.canUsePassword
           ? `${address} has a FootConnect password. Enter it once to add ${provider}. Then both work.`
-          : `${address} has an account with a different ${provider} account. ${provider} shows the address is yours, so you can take the account over.`
+          : `${address} has an account that opens another way. ${provider} shows the address is yours, so you can take the account over.`
       }
       footer={footer}
     >

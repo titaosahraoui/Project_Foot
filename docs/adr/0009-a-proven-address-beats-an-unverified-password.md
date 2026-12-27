@@ -12,6 +12,7 @@ Without this, someone could register your address first, wait for you to arrive 
 
 - Google and Apple accounts are matched by their permanent identifier, never by address. The address only matters the first time.
 - When Google's proof wins, any other Google or Apple account that was connected goes too. Otherwise it would be a way back in for whoever had the address before.
+- What counts is that the address was typed in at registration, not whether the account has a password now. A Player can add and remove passwords, and neither may shut the address's owner out nor open a proven account to a takeover. An account first opened with Google or Apple, or already taken over, is never handed over.
 - An address Google doesn't run, such as a Yahoo address on a Google account, only gets the password path.
 - Pitch Owner and Admin accounts are never connected or changed this way. They sign in on the dashboard with a password (ADR 0002).
 

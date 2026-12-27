@@ -198,8 +198,8 @@ For Players only. Each method can be off, per platform. _(spec #296, [ADR 0009](
 
 - One Google or Apple account opens one FootConnect account. It's recognised by its permanent identifier, so a changed address changes nothing. An account has at most one of each.
 - The first sign-in creates a Player, with the name Google or Apple gives. When none arrives, the app asks.
-- **The address already has a password account:** its password connects the two, and both work from then on. If the Player doesn't know it and Google runs the address (Gmail or Google Workspace), they can take the address over: the password, every session and every other connected account are removed.
-- An account that has no password is never handed over: the sign-in is refused. The Player signs in the way they did before.
+- **The address already has an account registered with a password:** its password connects the two, and both work from then on. If the Player doesn't know it and Google runs the address (Gmail or Google Workspace), they can take the address over: the password, every session and every other connected account are removed.
+- An account first opened with Google or Apple, or already taken over, is never handed over, whether or not it has a password now: the sign-in is refused. The Player signs in the way they did before.
 - The address of a Pitch Owner or Admin is refused, and that account doesn't change.
 - The buttons are above the email form on Sign in and Create account: Apple then Google on iPhone, Google on Android. A method that is off, or that this build can't run, is greyed out with "Coming soon". When the API can't be reached the button stays usable, and says so when tapped. Closing Google's or Apple's sheet shows no error.
 - "What's your name?" and "You already have an account" are one page after the button. Taking an address over asks once more first. _(#301)_
