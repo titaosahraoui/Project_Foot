@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { Platform, View } from "react-native";
-import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ConfirmDialog, PrivacyPolicyLink } from "@/components/screen";
 import { Button, haptics } from "@/components/stadium";
@@ -35,8 +34,6 @@ export function FinishSignInScreen({ navigation, route }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [problem, setProblem] = useState<SignInProblem | null>(null);
   const inputRef = useRef<InputRef>(null);
-  // Leaving wouldn't stop the request, which could then replace a sign-in started elsewhere.
-  usePreventRemove(submitting, () => undefined);
 
   const { credential, need } = pending;
   const provider = PROVIDER_NAMES[credential.provider];

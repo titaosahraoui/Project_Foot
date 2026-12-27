@@ -83,16 +83,27 @@ export function useStartSignIn({
 }) {
   const queryClient = useQueryClient();
   const [running, setRunning] = React.useState<Provider | null>(null);
+  // Once the Player has left the page, no sheet or page may open for it.
+  const here = React.useRef(true);
+  React.useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
 
   async function start(provider: Provider) {
     if (running) return;
     setRunning(provider);
     onStart();
+    const sheet = SHEETS[provider];
+    const open = async (nonce: string) => (here.current ? sheet.open(nonce) : null);
     try {
-      const outcome = await startSignIn(playerSession, provider, SHEETS[provider], phonePlatform);
+      const outcome = await startSignIn(playerSession, provider, { ...sheet, open }, phonePlatform);
       if (outcome.kind === "done") haptics.success();
-      if (outcome.kind === "pending") onPending(outcome.pending);
+      if (outcome.kind === "pending" && here.current) onPending(outcome.pending);
     } catch (error) {
+      if (!here.current) return;
       if (isMethodOff(error)) void queryClient.invalidateQueries({ queryKey: queryKeys.signInMethods });
       onProblem(externalSignInProblem(error, apiBaseUrl));
     } finally {

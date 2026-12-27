@@ -1,6 +1,5 @@
 import { useRef, useState } from "react";
 import { AccessibilityInfo, Platform, View } from "react-native";
-import { usePreventRemove } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { Check, Circle } from "lucide-react-native";
 import { getRegistrationErrorMessage, PASSWORD_MIN_LENGTH } from "@footconnect/shared";
@@ -40,8 +39,6 @@ export function RegisterScreen({ navigation }: Props) {
     onProblem: showProblem,
   });
   const busy = submitting || external.running !== null;
-  // Leaving wouldn't stop the request, which could then replace a sign-in started elsewhere.
-  usePreventRemove(busy, () => undefined);
 
   const check = checkRegister({ displayName, email, password });
   const problems = attempted && !check.ok ? check.problems : [];

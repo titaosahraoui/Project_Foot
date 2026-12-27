@@ -105,6 +105,23 @@ it.each(["logout", "login"])(
   },
 );
 
+it("ignores and revokes a sign-in answered after a newer one", async () => {
+  const { session, storage, changed, request } = await setup();
+  let finish!: (value: Response) => void;
+  request.mockReturnValueOnce(new Promise<Response>((resolve) => (finish = resolve)));
+  const slow = session.signInWithGoogle({ identityToken: "token", platform: "android" });
+  request.mockResolvedValueOnce(Response.json(tokens("newer")));
+  await session.login(credentials);
+  finish(Response.json(tokens("slow")));
+  await slow;
+  expect(changed).toHaveBeenLastCalledWith({ id: "newer" }, null);
+  expect(storage.saveRefreshToken).not.toHaveBeenCalledWith("refresh-slow");
+  expect(request).toHaveBeenLastCalledWith(
+    expect.stringMatching(/logout$/),
+    expect.objectContaining({ body: '{"refreshToken":"refresh-slow"}' }),
+  );
+});
+
 it("reuses the rotated token when a previous request returns 401 late", async () => {
   const { api, renew, request } = await setup();
   let release!: (response: Response) => void;
