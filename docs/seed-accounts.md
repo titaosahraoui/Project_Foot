@@ -31,6 +31,17 @@ When the QR code appears, scan it with the phone on the same Wi-Fi to open the a
 2. In the dashboard, sign in as `owner@footconnect.local` and stay on Today. Within about 15 seconds of the request, an alert names the two Teams. Open Requests from it and confirm the Booking.
 3. On the phone, the bell on Home shows the confirmation within about 35 seconds. El Biar Sporting's Captain (`captain.e@footconnect.local`) gets it too.
 
+### Try the cities
+
+Spec #282. Start from `pnpm local-world --fresh`.
+
+- **A Player who has no cities yet:** sign in as `player.a2@footconnect.local`. The app asks "Where do you play?" once it opens. Every Algiers Player is in the same state until they answer.
+- **A new Player:** sign up, choose Oran, create a Team there and publish a window for the evening in 6 days, 19:00 to 21:00. It finds Sidi El Houari FC and Akid Lotfi Stars. In Blida, the same evening finds Bab Essebt FC and Ouled Yaich United.
+- **Location refused:** the same, without "Use my location" or with the prompt refused. The search starts from the city's centre and finds the same Teams.
+- **From Algiers to Oran:** sign in as `captain.a@footconnect.local` and choose Algiers and Oran. Edit Atlas Hydra FC's open window, in 6 days at 19:00, and change its city to Oran. It finds both Oran Teams, and any Team you made there with an open window that evening.
+- **Leaderboards:** seven ranked Teams in Algiers, two in Oran and two in Blida. No Team is on two of them.
+- **A Booking in Oran:** as `captain.a`, after the step above, challenge Akid Lotfi Stars. Accept as `captain.k@footconnect.local`, then sign back in as `captain.a`, the Organizer, and book Front de Mer Five. Confirm it in the dashboard as `owner3@footconnect.local`.
+
 ## Test Promotions
 
 Gives a Player a Promotion to look at (spec #260). Start the local world first, then in another terminal:
@@ -75,6 +86,8 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 | `admin@footconnect.local` | Nadia Benali | Admin | The open result dispute (Casbah United v Kouba Stars), provisioning Pitch Owners |
 | `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
 | `owner2@footconnect.local` | Samir Bouzid | Pitch Owner | One Pitch with history only. Confirms that an owner cannot see another owner's Bookings |
+| `owner3@footconnect.local` | Abdelkrim Mansour | Pitch Owner | The Pitch in Oran, with history only |
+| `owner4@footconnect.local` | Leila Ferroukhi | Pitch Owner | The Pitch in Blida, with history only |
 
 ## Core owner's Pitches
 
@@ -87,6 +100,15 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 The second owner has Kouba Five Center: artificial turf, 5-a-side 60 min 4,500 DZD and 90 min 6,500 DZD, every day 16:00 to 23:00.
 
 Every Team is 5-a-side, so no seeded Team can book the 7-a-side or 11-a-side Game Options. They exist for the owner's configuration screens and Pitch filtering.
+
+## Pitches in Oran and Blida
+
+Both are artificial turf with no Buffer and a Lead Time of 2 hours, open every day 09:00 to 23:00.
+
+| Pitch | City | Owner | Game Options |
+| --- | --- | --- | --- |
+| Front de Mer Five | Oran | `owner3` | 5-a-side 60 min 5,000 DZD and 90 min 7,000 DZD |
+| Mitidja Five | Blida | `owner4` | 5-a-side 60 min 4,500 DZD and 90 min 6,500 DZD |
 
 ## Core Teams
 
@@ -133,6 +155,17 @@ Teams C to G share 16 verified matches.
 
 **Algiers Select has no accounts of its own.** Its Players also play for other Teams: `player.f2` (Captain), `player.f3` and `player.f4` from Bab El Oued FC, `player.c2` and `player.c3` from Kouba Stars.
 
+## Teams in Oran and Blida
+
+Emails follow the same pattern, and each Player has chosen their Team's city. Each pair played four verified matches against each other, so everyone is past Placement. All four Teams have an open window in 6 days at 19:00.
+
+| Letter | Team | City | Captain | Record |
+| --- | --- | --- | --- | --- |
+| j | Sidi El Houari FC | Oran | Houari Belarbi | 2 wins, 1 draw, 1 loss |
+| k | Akid Lotfi Stars | Oran | Reda Bouchikhi | 1 win, 1 draw, 2 losses |
+| l | Bab Essebt FC | Blida | Merouane Dahmani | 1 win, 1 draw, 2 losses |
+| m | Ouled Yaich United | Blida | Billel Guenane | 2 wins, 1 draw, 1 loss |
+
 ## Ratings
 
 Every Player and Team starts at 1000, and the real rating functions replay the verified matches in order. The results are the same on every run.
@@ -148,10 +181,14 @@ Every Player and Team starts at 1000, and the real rating functions replay the v
 | Ben Aknoun Tigers | 933 | 885 |
 | Bir Mourad Rais FC | Unranked | Not rated yet |
 | Algiers Select | Unranked | 1096 and 1070, an average of 1086 |
+| Sidi El Houari FC (Oran) | 1014 | 1023 |
+| Akid Lotfi Stars (Oran) | 986 | 977 |
+| Ouled Yaich United (Blida) | 1015 | 1027 |
+| Bab Essebt FC (Blida) | 985 | 973 |
 
 ## In-flight states
 
-One live example of each stage of the loop.
+One live example of each stage of the loop, all in Algiers. Oran and Blida have open windows only.
 
 | # | State | Who | Sign in as |
 | --- | --- | --- | --- |

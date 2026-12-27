@@ -80,9 +80,34 @@ To deploy without a merge: Render dashboard → `footconnect-api` → **Manual D
 
 ## Opening a city
 
-Without `OPEN_CITIES`, the API opens Algiers only, and `render.yaml` doesn't set it. Before opening Blida or Oran, check that it has active Pitches: Teams matched there would have nowhere to book.
+Without `OPEN_CITIES`, the API opens Algiers only, and `render.yaml` doesn't set it. A city that isn't open shows "Coming soon" in the app. **Only the product owner decides to open one.**
 
-In Render: `footconnect-api` → **Environment**, set `OPEN_CITIES` to every open city, for example `ALGIERS,ORAN`, then save and deploy. The app needs no new build. The API refuses to start with a name it doesn't know, and the old version keeps serving.
+### What must be true first
+
+- [ ] The pilot runs a release with Spec 19 (#282), and Players have an app from that release. After that, opening a city needs no new build.
+- [ ] The city has at least one active Pitch that Teams can book, or matched Teams have nowhere to play. It needs:
+  - a Pitch Owner who signs in to the dashboard and answers requests. An Admin creates the account
+  - a position inside the city's starting radius: 15 km around Blida's centre, 20 km around Oran's
+  - an active Game Option for the Format its Teams play, usually 5-a-side
+  - Operating Hours that cover the evenings
+
+This lists the Pitches a challenge in the city would offer. The first line is for Oran, the second for Blida:
+
+```bash
+curl "https://<service>.onrender.com/api/v1/pitches?format=FIVE_A_SIDE&lat=35.70&lng=-0.63&radiusKm=20"
+curl "https://<service>.onrender.com/api/v1/pitches?format=FIVE_A_SIDE&lat=36.47&lng=2.83&radiusKm=15"
+```
+
+`[]` means don't open it. A Pitch with no Operating Hours is listed too, and so is one whose Pitch Owner never answers, so check both.
+
+### Open it
+
+1. In Render: `footconnect-api` → **Environment**, set `OPEN_CITIES` to every open city, Algiers included, for example `ALGIERS,ORAN`. Save and deploy. The API refuses to start with a name it doesn't know, and the old version keeps serving.
+2. Check `/health`, then open Edit profile in the app: the city no longer says "Coming soon".
+
+### Close it again
+
+Take the city out of `OPEN_CITIES` and deploy. Nobody can choose it any more, for a profile, a new Team or a window. What already exists stays: its Teams, open windows, challenges and Bookings carry on. A Player who had chosen the city keeps it, but has to remove it before they can change their cities.
 
 ## Changing the database
 
