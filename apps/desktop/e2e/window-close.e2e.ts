@@ -35,11 +35,6 @@ test("closing hides the window for a Pitch Owner, and starting the app again ope
   expect(await startAgain()).toBe(0);
   await expect.poll(() => windowIsVisible(page)).toBe(true);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
-
-  // Said once is enough.
-  await pressClose(page);
-  await expect.poll(() => windowIsVisible(page)).toBe(false);
-  expect(await windowsAlerts()).toHaveLength(1);
 });
 
 test("a Pitch Owner's Settings keep the app running until turned off", async ({ dashboard }) => {

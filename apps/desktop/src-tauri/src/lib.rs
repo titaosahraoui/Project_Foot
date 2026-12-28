@@ -12,6 +12,8 @@ pub fn run() {
   if tauri::is_dev() {
     // One instance per identifier: without its own, `tauri dev` would only open the installed app.
     context.config_mut().identifier.push_str(".dev");
+    // Start with Windows is registered under this name: keep off the installed app's entry.
+    context.package_info_mut().name.push_str(" (dev)");
   }
 
   tauri::Builder::default()

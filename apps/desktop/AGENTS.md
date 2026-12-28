@@ -87,7 +87,7 @@ apps/desktop/
 - The tray icon is made in Rust (`tray.rs`), so it opens and quits the app even when the page has failed. Its **Quit** always quits.
 - `single-instance` is registered before every other plugin. A second start opens the running window and exits.
 - One instance runs per app identifier. `tauri dev` adds `.dev` to it and the end-to-end suite builds with its own, so neither is swallowed by an installed dashboard in the tray. Two `tauri dev` still share one.
-- "Keep running" is in `localStorage`. "Start with Windows" is Windows' own startup entry, named after the product: turning it on in a development build registers that build, so turn it off again.
+- "Keep running" is in `localStorage`. "Start with Windows" is Windows' own startup entry, named after the product, with "(dev)" added in `tauri dev`. Turning it on there registers the development build, so turn it off again.
 
 Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
 
