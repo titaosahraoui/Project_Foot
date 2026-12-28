@@ -1,5 +1,5 @@
 use tauri::{
-  App, AppHandle, Manager,
+  App, AppHandle, Emitter, Manager,
   menu::{Menu, MenuItem},
   tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
 };
@@ -36,11 +36,13 @@ pub fn create(app: &App) -> tauri::Result<()> {
   Ok(())
 }
 
-/// Brings the window to the front, whether it is hidden, minimised or behind another one.
+/// Brings the window to the front, whether it is hidden, minimised or behind another one, and tells
+/// the page (`hideOnClose` in `appWindow.ts`).
 pub fn open_window(app: &AppHandle) {
   if let Some(window) = app.get_webview_window("main") {
     let _ = window.show();
     let _ = window.unminimize();
     let _ = window.set_focus();
+    let _ = window.emit("opened", ());
   }
 }

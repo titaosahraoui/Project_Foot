@@ -42,9 +42,9 @@ export async function hideOnClose({
     await tauriWindow.hide();
     onHidden();
   });
-  // Opening it, from the tray or by starting the app again, always gives it the focus.
-  await tauriWindow.onFocusChanged(({ payload: focused }) => {
-    if (!focused || !hidden) return;
+  // Sent by `open_window` in tray.rs. The focus event is no substitute: it can be missing after a hide.
+  await tauriWindow.listen("opened", () => {
+    if (!hidden) return;
     hidden = false;
     onReopened();
   });
