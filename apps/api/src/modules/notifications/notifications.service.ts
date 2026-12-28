@@ -507,15 +507,13 @@ export async function resolveEventNotifications(
           : [homeCaptainId, awayCaptainId];
       const validRecipients = recipients.filter(Boolean) as string[];
       if (validRecipients.length === 0) throw new Error("Missing opposing captain ID in payload");
-      const scoreStr =
-        payload.homeScore !== undefined && payload.awayScore !== undefined
-          ? ` (${payload.homeScore} - ${payload.awayScore})`
-          : "";
+      // Never say the score: it stays hidden until the reader submits or the window closes.
+      const submitter = isHome || isAway ? "Your opponent" : "The Pitch Owner";
       return validRecipients.map((recipientUserId) => ({
         recipientUserId,
         type: "SCORE_SUBMITTED",
         title: "Score Submitted",
-        body: `A score${scoreStr} was submitted by your opponent.`,
+        body: `${submitter} submitted a score.`,
         resourceType: "match",
         resourceId: payload.matchId,
         eventKey: `${eventKey}:${recipientUserId}`,

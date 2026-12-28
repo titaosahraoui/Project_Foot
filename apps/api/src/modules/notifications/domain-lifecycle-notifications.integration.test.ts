@@ -504,6 +504,31 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       expect(aNotifs.items.some((n) => n.eventKey === `${key}:${captainAId}`)).toBe(false);
     });
 
+    // An event recorded before the score was taken out of it can still be waiting to be sent.
+    it.each([
+      { submitterRole: "HOME", told: ["B"], body: "Your opponent submitted a score." },
+      { submitterRole: "AWAY", told: ["A"], body: "Your opponent submitted a score." },
+      { submitterRole: "OWNER", told: ["A", "B"], body: "The Pitch Owner submitted a score." },
+    ])("never says the score that $submitterRole submitted", async ({ submitterRole, told, body }) => {
+      const key = `score:submitted:hidden-${submitterRole}-${runId}`;
+      createdOutboxKeys.push(key);
+
+      await notificationsService.recordOutboxEvent(key, "score.submitted", {
+        matchId: randomUUID(),
+        submitterRole,
+        homeCaptainId: captainAId,
+        awayCaptainId: captainBId,
+        homeScore: 3,
+        awayScore: 1,
+      });
+      await drainOutbox();
+
+      const sent = await prisma.notification.findMany({ where: { eventKey: { startsWith: key } } });
+      const recipients = told.map((captain) => (captain === "A" ? captainAId : captainBId));
+      expect(sent.map((n) => n.recipientUserId).sort()).toEqual(recipients.sort());
+      for (const notification of sent) expect(notification.body).toBe(body);
+    });
+
     it("delivers Elo applied notifications with individual rating movements to both captains", async () => {
       const key = `elo:applied:role-${runId}`;
       const matchId = randomUUID();

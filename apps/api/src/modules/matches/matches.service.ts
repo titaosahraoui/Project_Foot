@@ -1197,8 +1197,6 @@ export async function submitResult(
         homeCaptainId: match.homeCaptainId,
         awayCaptainId: match.awayCaptainId,
         pitchOwnerId: match.pitchOwnerId,
-        homeScore: parsedInput.homeScore,
-        awayScore: parsedInput.awayScore,
       },
       tx,
     );

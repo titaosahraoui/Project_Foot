@@ -384,6 +384,19 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
     expect((ownerView as any).allSubmissions).toBeUndefined();
   });
 
+  it("keeps the submitted score out of the notification event", async () => {
+    const event = await prisma.notificationOutbox.findUniqueOrThrow({
+      where: { eventKey: `score:submitted:${matchId}:HOME_CAPTAIN` },
+    });
+    expect(event.payload).toEqual({
+      matchId,
+      submitterRole: "HOME",
+      homeCaptainId,
+      awayCaptainId,
+      pitchOwnerId,
+    });
+  });
+
   it("handles identical retry idempotently and rejects changed score conflict", async () => {
     // 1. Identical retry without idempotency key returns existing submission
     const retry1 = await matchesService.submitResult(
