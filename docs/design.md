@@ -514,15 +514,32 @@ Domain state stays in PostgreSQL. BullMQ delivers expiries, deadlines, reminders
 Events include:
 
 - Challenge received, accepted, declined, cancelled and expired
-- Booking deadline approaching
 - Booking requested, confirmed, declined, cancelled and expired
 - Match reminder
 - Outcome reported, accepted, disputed and resolved
-- Score requested and deadline approaching
+- Score requested, and submitted by another party. When the other Captain submits, the message gives the reader's own deadline if they still have a score to submit: "Your opponent submitted a score. Submit yours by Sunday 21:30." _(spec #311)_
+- A deadline approaching: the four reminders below
 - Majority awaiting dispute
 - Result disputed and resolved
 - Team Elo updated, to both Captains
 - A Promotion or a first Division, to that Player, Captain or not. One event per match lists them all, and each gets one notification that opens the match, with that match's own Elo. A first Division leaves the change out, because it would reveal the Elo that Placement hid. A drop or an ordinary result sends none. _(spec #260)_
+
+### Reminders before a deadline
+
+_(spec #311)_
+
+| Waiting for                                     | Who is reminded                             | When                                 |
+| ----------------------------------------------- | ------------------------------------------- | ------------------------------------ |
+| An answer to a challenge                        | The challenged Team's Captain               | 2 hours before the response deadline |
+| A Booking request after a challenge is accepted | The Organizer                               | 2 hours before the booking deadline  |
+| A Team's score                                  | Each Captain whose Team hasn't submitted it | 12 hours before the score deadline   |
+| The Pitch Owner's answer to a Booking request   | The Pitch Owner                             | 1 hour before their deadline         |
+
+- Each is sent once, and only while the action is still to be done.
+- When the whole time to act is under 4 hours, there is no reminder: the first notification was recent.
+- The worker rebuilds the reminders when it starts. One that is late is still sent before the deadline, never after it.
+
+### Deleted accounts
 
 A deleted Player gets no notifications, not even those already on their way. After a Captain deletes their account, new events go to the Captain who took over.
 

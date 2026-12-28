@@ -245,6 +245,16 @@ export async function lockChallengeById(
   }
 }
 
+export function findChallengeWithTeams(id: string, db: RepositoryContext = prisma) {
+  return db.matchChallenge.findUnique({
+    where: { id },
+    include: {
+      challengerTeam: { select: { id: true, name: true } },
+      opponentTeam: { select: { id: true, name: true } },
+    },
+  });
+}
+
 export function findPendingChallengeByAvailabilities(
   challengerAvailabilityId: string,
   opponentAvailabilityId: string,
@@ -553,6 +563,8 @@ export function findActiveChallengesForReconciliation(
   Array<{
     id: string;
     status: ChallengeStatus;
+    createdAt: Date;
+    respondedAt: Date | null;
     responseDeadline: Date;
     bookingDeadline: Date | null;
   }>
@@ -564,6 +576,8 @@ export function findActiveChallengesForReconciliation(
     select: {
       id: true,
       status: true,
+      createdAt: true,
+      respondedAt: true,
       responseDeadline: true,
       bookingDeadline: true,
     },

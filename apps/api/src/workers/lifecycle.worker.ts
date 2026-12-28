@@ -21,6 +21,14 @@ import * as notificationsService from "../modules/notifications/notifications.se
 // they NEVER mutate repositories directly.
 // ---------------------------------------------------------------------------
 
+/**
+ * Reminders go by the real time, not the job's: one that runs late, after the worker was down, must
+ * see that the deadline has passed. Never earlier than the job's time, in case two clocks differ.
+ */
+function reminderClock(remindAt: Date): Date {
+  return new Date(Math.max(Date.now(), remindAt.getTime()));
+}
+
 export async function handleLifecycleJob(
   job: Job<LifecycleJobData>,
 ): Promise<unknown> {
@@ -62,6 +70,15 @@ export async function handleLifecycleJob(
         });
       }
       return matchesService.sendMatchReminder(resourceId);
+    }
+    case "challenge-reminder": {
+      return matchmakingService.sendChallengeReminder(resourceId, reminderClock(deadlineDate));
+    }
+    case "booking-request-reminder": {
+      return bookingsService.sendBookingRequestReminder(resourceId, reminderClock(deadlineDate));
+    }
+    case "score-reminder": {
+      return matchesService.sendScoreReminders(resourceId, reminderClock(deadlineDate));
     }
     default: {
       const exhaustiveCheck: never = jobName;
@@ -143,6 +160,9 @@ export async function reconcileLifecycleDeadlines(
     lineupLocks,
     matchResults,
     consensusWindows,
+    challengeReminders,
+    bookingRequestReminders,
+    scoreReminders,
   ] = await Promise.all([
     matchmakingService.getActiveAvailabilityDeadlines(),
     matchmakingService.getActiveChallengeDeadlines(),
@@ -151,6 +171,9 @@ export async function reconcileLifecycleDeadlines(
     matchesService.getActiveLineupLocks(),
     matchesService.getActiveResultDeadlines(),
     matchesService.getActiveConsensusWindowDeadlines(),
+    matchmakingService.getActiveChallengeReminders(now),
+    bookingsService.getActiveBookingRequestReminders(now),
+    matchesService.getActiveScoreReminders(now),
   ]);
 
   const allJobs: Array<{
@@ -193,6 +216,9 @@ export async function reconcileLifecycleDeadlines(
       resourceId: w.resourceId,
       deadline: w.deadline,
     })),
+    ...challengeReminders.map((r) => ({ jobName: "challenge-reminder" as const, ...r })),
+    ...bookingRequestReminders.map((r) => ({ jobName: "booking-request-reminder" as const, ...r })),
+    ...scoreReminders.map((r) => ({ jobName: "score-reminder" as const, ...r })),
   ];
 
   let enqueuedCount = 0;

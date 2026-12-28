@@ -45,6 +45,13 @@ import {
 } from "../../lib/idempotency";
 import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
+import {
+  isReminderDue,
+  pendingReminders,
+  REMINDER_HOURS,
+  reminderTime,
+  type DueAction,
+} from "../../lib/reminders";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import { assertCitiesOpen } from "../cities/cities.service";
@@ -1060,7 +1067,7 @@ export async function createChallenge(
 
   try {
     const result = tx ? await execute(tx) : await withTransaction(execute);
-    await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.responseDeadline);
+    await enqueueChallengeJobs(result);
     return result;
   } catch (err: unknown) {
     if (err instanceof HttpError) {
@@ -1087,6 +1094,99 @@ export async function createChallenge(
     }
     throw err;
   }
+}
+
+type ChallengeTimes = Pick<
+  MatchChallengeRecord,
+  "status" | "createdAt" | "respondedAt" | "responseDeadline" | "bookingDeadline"
+>;
+
+/** What a challenge waits for: the opponent's answer, or the Organizer's Booking once accepted. */
+function challengeAction(challenge: ChallengeTimes): DueAction | null {
+  if (challenge.status === "PENDING") {
+    return {
+      from: challenge.createdAt,
+      deadline: challenge.responseDeadline,
+      hoursBefore: REMINDER_HOURS.answerChallenge,
+    };
+  }
+  if (challenge.status === "ACCEPTED" && challenge.bookingDeadline) {
+    return {
+      from: challenge.respondedAt ?? challenge.createdAt,
+      deadline: challenge.bookingDeadline,
+      hoursBefore: REMINDER_HOURS.requestBooking,
+    };
+  }
+  return null;
+}
+
+/** Queues a challenge's expiry at the deadline it waits for, and the reminder before it. */
+async function enqueueChallengeJobs(challenge: MatchChallengeResponse): Promise<void> {
+  const action = challengeAction({
+    status: challenge.status,
+    createdAt: new Date(challenge.createdAt),
+    respondedAt: challenge.respondedAt ? new Date(challenge.respondedAt) : null,
+    responseDeadline: new Date(challenge.responseDeadline),
+    bookingDeadline: challenge.bookingDeadline ? new Date(challenge.bookingDeadline) : null,
+  });
+  if (!action) return;
+  const remindAt = reminderTime(action);
+  await Promise.all([
+    tryEnqueueLifecycleJob("challenge-expiry", challenge.id, action.deadline),
+    remindAt && tryEnqueueLifecycleJob("challenge-reminder", challenge.id, remindAt),
+  ]);
+}
+
+/**
+ * Reminds the one Captain an unfinished challenge waits for: the opponent's to answer it, or the
+ * Organizer to request a Booking. Does nothing unless the reminder is due now.
+ */
+export async function sendChallengeReminder(
+  challengeId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<{ sent: boolean }> {
+  const execute = async (client: RepositoryContext) => {
+    // Answering, cancelling and requesting a Booking all wait for this lock.
+    await repo.lockChallengeById(challengeId, client);
+    const challenge = await repo.findChallengeWithTeams(challengeId, client);
+    const action = challenge && challengeAction(challenge);
+    if (!action || !isReminderDue(action, now)) return { sent: false };
+    const deadline = action.deadline.toISOString();
+
+    if (challenge.status === "PENDING") {
+      const sent = await notificationsService.sendReminder(
+        `challenge:reminder:${challengeId}`,
+        {
+          eventType: "challenge.reminder",
+          recipientUserId: await teamsService.getActiveCaptainId(challenge.opponentTeamId, client),
+          deadline,
+          challengeId,
+          challengerTeamName: challenge.challengerTeam.name,
+        },
+        now,
+        client,
+      );
+      return { sent };
+    }
+
+    const booked = await bookingsService.getChallengeIdsWithBlockingBooking([challengeId], client);
+    if (booked.has(challengeId)) return { sent: false };
+    const sent = await notificationsService.sendReminder(
+      `booking:reminder:${challengeId}`,
+      {
+        eventType: "booking.reminder",
+        recipientUserId: challenge.organizerUserId,
+        deadline,
+        challengeId,
+        opponentTeamName: challenge.opponentTeam.name,
+      },
+      now,
+      client,
+    );
+    return { sent };
+  };
+  return tx ? execute(tx) : withTransaction(execute);
 }
 
 /**
@@ -1258,9 +1358,7 @@ export async function acceptChallenge(
       opponentTeamId: result.opponentTeamId,
     },
   });
-  if (result.bookingDeadline) {
-    await tryEnqueueLifecycleJob("challenge-expiry", result.id, result.bookingDeadline);
-  }
+  if (result.bookingDeadline) await enqueueChallengeJobs(result);
   return result;
 }
 
@@ -1980,6 +2078,20 @@ export async function getActiveChallengeDeadlines(
         ? item.bookingDeadline
         : item.responseDeadline,
   }));
+}
+
+export async function getActiveChallengeReminders(
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveChallengesForReconciliation(tx);
+  return pendingReminders(
+    items.flatMap((item) => {
+      const action = challengeAction(item);
+      return action ? [{ resourceId: item.id, ...action }] : [];
+    }),
+    now,
+  );
 }
 
 // ---------------------------------------------------------------------------

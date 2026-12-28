@@ -529,6 +529,26 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       for (const notification of sent) expect(notification.body).toBe(body);
     });
 
+    it.each([
+      { when: "before", now: "2027-03-07T20:29:00.000Z", body: "Your opponent submitted a score. Submit yours by Sunday 21:30." },
+      { when: "after", now: "2027-03-07T20:30:00.000Z", body: "Your opponent submitted a score." },
+    ])("tells the other Captain their deadline when sent $when it", async ({ when, now, body }) => {
+      const key = `score:submitted:deadline-${when}-${runId}`;
+      createdOutboxKeys.push(key);
+
+      await notificationsService.recordOutboxEvent(key, "score.submitted", {
+        matchId: randomUUID(),
+        submitterRole: "HOME",
+        homeCaptainId: captainAId,
+        awayCaptainId: captainBId,
+        submitBy: "2027-03-07T20:30:00.000Z",
+      });
+      await drainOutbox(new Date(now));
+
+      const sent = await prisma.notification.findMany({ where: { eventKey: { startsWith: key } } });
+      expect(sent).toMatchObject([{ recipientUserId: captainBId, body }]);
+    });
+
     it("delivers Elo applied notifications with individual rating movements to both captains", async () => {
       const key = `elo:applied:role-${runId}`;
       const matchId = randomUUID();

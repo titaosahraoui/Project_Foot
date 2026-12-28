@@ -38,6 +38,13 @@ import {
 } from "../../lib/idempotency";
 import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
+import {
+  isReminderDue,
+  pendingReminders,
+  REMINDER_HOURS,
+  reminderTime,
+  type DueAction,
+} from "../../lib/reminders";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as matchesService from "../matches/matches.service";
@@ -504,11 +511,16 @@ export async function createBooking(
   }
 
   if (result?.ownerResponseDeadline) {
-    await tryEnqueueLifecycleJob(
-      "booking-expiry",
-      result.id,
-      result.ownerResponseDeadline,
+    const remindAt = reminderTime(
+      requestAction({
+        createdAt: new Date(result.createdAt),
+        ownerResponseDeadline: new Date(result.ownerResponseDeadline),
+      }),
     );
+    await Promise.all([
+      tryEnqueueLifecycleJob("booking-expiry", result.id, result.ownerResponseDeadline),
+      remindAt && tryEnqueueLifecycleJob("booking-request-reminder", result.id, remindAt),
+    ]);
   }
 
   return result;
@@ -1237,6 +1249,50 @@ export async function getChallengeIdsWithBlockingBooking(
   db?: RepositoryContext,
 ): Promise<Set<string>> {
   return new Set(await repo.findChallengeIdsWithBlockingBooking(challengeIds, db));
+}
+
+/** The Pitch Owner's answer to a Booking request. */
+function requestAction(b: { createdAt: Date; ownerResponseDeadline: Date }): DueAction {
+  return {
+    from: b.createdAt,
+    deadline: b.ownerResponseDeadline,
+    hoursBefore: REMINDER_HOURS.answerBookingRequest,
+  };
+}
+
+/** Reminds the Pitch Owner of a request they haven't answered. Does nothing unless it is due now. */
+export async function sendBookingRequestReminder(
+  bookingId: string,
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<{ sent: boolean }> {
+  const execute = async (client: RepositoryContext) => {
+    // Confirming, declining and cancelling all wait for this lock.
+    await repo.lockBooking(bookingId, client);
+    const booking = await repo.findBookingById(bookingId, client);
+    if (
+      booking?.status !== "PENDING_OWNER_CONFIRMATION" ||
+      !isReminderDue(requestAction(booking), now)
+    ) {
+      return { sent: false };
+    }
+    const sent = await notificationsService.sendReminder(
+      `booking:request-reminder:${bookingId}`,
+      {
+        eventType: "booking.request_reminder",
+        recipientUserId: booking.pitch.ownerId,
+        deadline: booking.ownerResponseDeadline.toISOString(),
+        bookingId,
+        challengerTeamName: booking.challengerTeam.name,
+        opponentTeamName: booking.opponentTeam.name,
+        pitchName: booking.pitch.name,
+      },
+      now,
+      client,
+    );
+    return { sent };
+  };
+  return tx ? execute(tx) : withTransaction(execute);
 }
 
 /**
@@ -2563,6 +2619,17 @@ export async function getActiveBookingDeadlines(
     resourceId: b.id,
     deadline: b.ownerResponseDeadline,
   }));
+}
+
+export async function getActiveBookingRequestReminders(
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveBookingsForReconciliation(tx);
+  return pendingReminders(
+    items.map((b) => ({ resourceId: b.id, ...requestAction(b) })),
+    now,
+  );
 }
 
 export async function getActiveOutcomeDeadlines(
