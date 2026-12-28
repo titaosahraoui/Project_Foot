@@ -240,10 +240,16 @@ async function main(): Promise<number> {
     const deleteSession = () => void spawnSync("cmdkey", [`/delete:${target}`], { stdio: "ignore" });
     deleteSession();
     cleanups.push(["delete the test session", deleteSession]);
+    // Tauri makes this one, empty, for each identifier.
+    const dataDir = join(process.env.LOCALAPPDATA!, appIdentifier(apiPort));
     cleanups.push([
-      "delete the WebView2 profile",
+      "delete the app's folders",
       // WebView2 lets go of its files a moment after the app closes.
-      () => rmSync(profileDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }),
+      () => {
+        for (const dir of [profileDir, dataDir]) {
+          rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+        }
+      },
     ]);
 
     step("Opening the app: one window for every test. Leave it open until the suite ends.");
