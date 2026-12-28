@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 import type { Page } from "@playwright/test";
-import { accounts, appPath, expect, openAccountMenu, test } from "./fixtures";
+import { accounts, appPath, captureWindowsAlerts, expect, openAccountMenu, test } from "./fixtures";
 
 /**
  * Closing the window (#318). The last test ends the app every other test shares, so this file runs
@@ -27,12 +27,19 @@ const startAgain = () =>
 
 test("closing hides the window for a Pitch Owner, and starting the app again opens it", async ({ dashboard }) => {
   const page = await dashboard.as(accounts.pitchOwner);
+  const windowsAlerts = await captureWindowsAlerts(page);
   await pressClose(page);
   await expect.poll(() => windowIsVisible(page)).toBe(false);
+  await expect.poll(windowsAlerts).toEqual([expect.stringMatching(/^FootConnect is still running: /)]);
 
   expect(await startAgain()).toBe(0);
   await expect.poll(() => windowIsVisible(page)).toBe(true);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+
+  // Said once is enough.
+  await pressClose(page);
+  await expect.poll(() => windowIsVisible(page)).toBe(false);
+  expect(await windowsAlerts()).toHaveLength(1);
 });
 
 test("a Pitch Owner's Settings keep the app running until turned off", async ({ dashboard }) => {

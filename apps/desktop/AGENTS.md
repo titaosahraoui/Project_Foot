@@ -83,7 +83,7 @@ apps/desktop/
 
 **Closing, the tray and one instance (#318).**
 
-- Every way of closing the window (its button, Alt+F4, the taskbar) asks `hideOnClose` in `lib/appWindow.ts`. `lib/keepRunning.ts` holds the rule: hide for a signed-in Pitch Owner whose setting is on, otherwise destroy the window, which quits the app.
+- Every way of closing the window (its button, Alt+F4, the taskbar) asks `hideOnClose` in `lib/appWindow.ts`. `lib/keepRunning.ts` holds the rule: hide for a signed-in Pitch Owner whose setting is on, otherwise destroy the window, which quits the app. The first hide on a PC raises a Windows alert.
 - The tray icon is made in Rust (`tray.rs`), so it opens and quits the app even when the page has failed. Its **Quit** always quits.
 - `single-instance` is registered before every other plugin. A second start opens the running window and exits.
 - One instance runs per app identifier. `tauri dev` adds `.dev` to it and the end-to-end suite builds with its own, so neither is swallowed by an installed dashboard in the tray. Two `tauri dev` still share one.

@@ -507,7 +507,7 @@ The dashboard refreshes its Bookings and the Requests badge every 15 seconds. Wh
 
 When the dashboard's window isn't in front, a Pitch Owner also gets a **Windows alert** for a new Booking request, for a request with 1 hour left to answer, and for a confirmed Booking a Team cancelled. Several at once become one alert with a count. The alert says what happened and promises no click; the same news waits inside the dashboard. With the window in front, only the dashboard shows it. What happened before sign-in raises none, and neither Admins nor a signed-out window get any. _(spec #311)_
 
-Closing the window hides it for a signed-in Pitch Owner, and the dashboard stays in the tray, next to the clock. For an Admin, or signed out, it quits. The tray icon opens the window, and its menu has **Open** and **Quit**; starting the dashboard again opens the window that's already running. **Settings**, in a Pitch Owner's account menu, holds "Keep running when I close the window" (on) and "Start with Windows" (off). _(spec #311)_
+Closing the window hides it for a signed-in Pitch Owner, and the dashboard stays in the tray, next to the clock. The first time, a Windows alert says so. For an Admin, or signed out, it quits. The tray icon opens the window, and its menu has **Open** and **Quit**; starting the dashboard again opens the window that's already running. **Settings**, in a Pitch Owner's account menu, holds "Keep running when I close the window" (on) and "Start with Windows" (off). _(spec #311)_
 
 Every Booking opens into one shared detail view. That view holds every action: confirm or decline, payment marking, owner cancellation, outcome report and score submission.
 

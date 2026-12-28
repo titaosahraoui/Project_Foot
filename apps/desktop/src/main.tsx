@@ -18,8 +18,9 @@ import { hideOnClose } from "@/lib/appWindow";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { createAuthStore } from "@/lib/auth/authStore";
 import { createSession } from "@/lib/auth/session";
-import { closingHides, readKeepRunning } from "@/lib/keepRunning";
+import { closingHides, isFirstHide, readKeepRunning, STILL_RUNNING_ALERT } from "@/lib/keepRunning";
 import { applyThemeVars } from "@/lib/themeVars";
+import { showWindowsAlert } from "@/lib/windowsAlert";
 import { routeTree } from "./routeTree.gen";
 
 // Theme first, so the first paint is already in FootConnect colours.
@@ -66,6 +67,9 @@ void auth.restore();
 
 hideOnClose({
   hides: () => closingHides(auth.user, readKeepRunning(window.localStorage)),
+  onHidden: () => {
+    if (isFirstHide(window.localStorage)) showWindowsAlert(STILL_RUNNING_ALERT);
+  },
   // In the tray the app can run for weeks, so opening the window looks for an update like a launch does.
   onReopened: () => void appUpdates.check(),
 }).catch((error: unknown) => console.warn("Closing the window will quit the app", error));

@@ -1,6 +1,14 @@
 import type { AuthUser, UserRole } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
-import { closingHides, readKeepRunning, writeKeepRunning } from "./keepRunning";
+import { closingHides, isFirstHide, readKeepRunning, writeKeepRunning } from "./keepRunning";
+
+function memoryStorage() {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => void values.set(key, value),
+  };
+}
 
 const withRole = (role: UserRole) => ({ roles: [role] }) as AuthUser;
 
@@ -21,15 +29,19 @@ describe("closingHides", () => {
 
 describe("the keep running setting", () => {
   it("is on until it is turned off", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => void values.set(key, value),
-    };
+    const storage = memoryStorage();
     expect(readKeepRunning(storage)).toBe(true);
     writeKeepRunning(storage, false);
     expect(readKeepRunning(storage)).toBe(false);
     writeKeepRunning(storage, true);
     expect(readKeepRunning(storage)).toBe(true);
+  });
+});
+
+describe("isFirstHide", () => {
+  it("is true only once", () => {
+    const storage = memoryStorage();
+    expect(isFirstHide(storage)).toBe(true);
+    expect(isFirstHide(storage)).toBe(false);
   });
 });

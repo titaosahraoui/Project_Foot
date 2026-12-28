@@ -51,7 +51,7 @@ If sign-in fails with "cannot reach the server", check the PC's internet and try
 
 A signed-in Pitch Owner's Dashboard keeps running when its window is closed, so it can tell them about new requests. Show them:
 
-1. Close the window. The FootConnect icon stays next to the clock. If it isn't there, click the **^** arrow and drag the icon onto the taskbar, so it's always in view.
+1. Close the window. The first time, a Windows alert says FootConnect is still running. The FootConnect icon stays next to the clock. If it isn't there, click the **^** arrow and drag the icon onto the taskbar, so it's always in view.
 2. Click the icon, or start FootConnect again, to open the window.
 3. To stop the app completely, right-click the icon and choose **Quit**. Nothing arrives after that, or while the PC is off.
 

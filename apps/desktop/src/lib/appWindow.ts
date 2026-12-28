@@ -25,13 +25,22 @@ export async function isWindowInFront(): Promise<boolean> {
  * What closing the window does, whichever way it was asked: its own button, Alt+F4 or the taskbar.
  * While `hides` says so it goes to the tray; otherwise it is destroyed, which quits the app.
  */
-export async function hideOnClose({ hides, onReopened }: { hides: () => boolean; onReopened: () => void }) {
+export async function hideOnClose({
+  hides,
+  onHidden,
+  onReopened,
+}: {
+  hides: () => boolean;
+  onHidden: () => void;
+  onReopened: () => void;
+}) {
   let hidden = false;
   await tauriWindow.onCloseRequested(async (event) => {
     if (!hides()) return;
     event.preventDefault();
     hidden = true;
     await tauriWindow.hide();
+    onHidden();
   });
   // Opening it, from the tray or by starting the app again, always gives it the focus.
   await tauriWindow.onFocusChanged(({ payload: focused }) => {
