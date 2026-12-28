@@ -10,6 +10,7 @@ The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It repla
 - **shadcn primitives are added with the CLI, never hand-edited**: `pnpm dlx shadcn@latest add <name>` from `apps/desktop`. They land in `src/components/ui/` and pick up the theme by themselves. Wrap or compose them in `components/<feature>/` instead of changing them.
 - **`invoke` only in `src/lib/credentials.ts`** (ESLint enforces this). It is the only bridge to Rust.
 - **The window only through `src/lib/appWindow.ts`** (ESLint enforces this): minimize, maximize, close and whether it is maximized.
+- **Windows alerts only through `src/lib/windowsAlert.ts`** (ESLint enforces this).
 - **Gates are for UX.** `beforeLoad` redirects keep users on pages that make sense for them; the API's role checks are what refuse access (ADR 0002).
 - **Typed links**: `<Link to="/pitches/$id" params={…}>` and `navigate({ to })`, never string `href`s built by hand.
 - **`src/routeTree.gen.ts` is generated** by the router plugin when Vite runs. It is committed; never edit it.
@@ -64,6 +65,10 @@ apps/desktop/
 ```
 
 **Live data.** `components/bookings/NewRequestAlert.tsx`, mounted once in `_authenticated.tsx`, refreshes the action queue and raises the new-request alert. Booking lists refresh through `refetchInterval: LIVE_REFRESH_MS` (`lib/liveRefresh.ts`); use it for any new Booking list.
+
+**Windows alerts (#317).** `components/bookings/OwnerAlerts.tsx`, mounted beside it, tells a Pitch Owner about new requests, 1-hour reminders and cancellations while they use another app. Each time the action queue is read, it also reads `GET /notifications`; `lib/ownerAlerts.ts` holds the rules and the words. It calls `showWindowsAlert` only when `isWindowInFront()` (`lib/appWindow.ts`) is false. Only an installed build shows it under FootConnect's name: `tauri dev` borrows PowerShell's, and an exe copied out of `target/debug` shows no banner at all.
+
+**Timers in the background (#317).** wry doesn't tell WebView2 that the window is minimized, so the page stays `visible` and Chromium never slows its timers: the 15-second refresh keeps its pace without any browser flag. Measure again if a WebView2 or wry update changes that.
 
 **Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
 

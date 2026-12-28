@@ -1,5 +1,6 @@
 import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
 import { NewRequestAlert } from "@/components/bookings/NewRequestAlert";
+import { OwnerAlerts } from "@/components/bookings/OwnerAlerts";
 import { sessionGate } from "@/lib/auth/gates";
 
 /**
@@ -14,11 +15,12 @@ export const Route = createFileRoute("/_authenticated")({
   component: AuthenticatedPages,
 });
 
-/** The alert sits above the pages, so moving between them never restarts it. */
+/** The alerts sit above the pages, so moving between them never restarts them. */
 function AuthenticatedPages() {
   return (
     <>
       <NewRequestAlert />
+      <OwnerAlerts />
       <Outlet />
     </>
   );

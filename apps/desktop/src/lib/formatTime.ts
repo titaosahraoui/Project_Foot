@@ -31,6 +31,13 @@ export function formatAlgiersDateTime(dateOrIso: Date | string): string {
   return `${formatAlgiersDate(d)}, ${formatAlgiersTime(d)}`;
 }
 
+/** A kick-off in few words: "Tue 20:00" within the next 6 days, then "Tue, Jan 12, 20:00". */
+export function formatAlgiersKickOff(startAt: Date | string, now: Date): string {
+  const start = toDate(startAt);
+  const isNear = start.getTime() - now.getTime() < 6 * 86_400_000;
+  return isNear ? `${formatAlgiersDate(start).slice(0, 3)} ${formatAlgiersTime(start)}` : formatAlgiersDateTime(start);
+}
+
 const mediumDateFormat = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
   timeZone: ALGIERS_TIMEZONE,

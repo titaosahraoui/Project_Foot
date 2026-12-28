@@ -103,6 +103,25 @@ export const testApi = {
   },
 };
 
+/**
+ * Collects the page's Windows alerts instead of showing them on the screen of whoever runs the suite.
+ * Lasts until the page is loaded again.
+ */
+export async function captureWindowsAlerts(page: Page): Promise<() => Promise<string[]>> {
+  type Scope = { Notification: unknown; windowsAlerts: string[] };
+  await page.evaluate(() => {
+    const scope = window as unknown as Scope;
+    scope.windowsAlerts = [];
+    // The notification plugin replaces this class with one that asks Windows.
+    scope.Notification = class {
+      constructor(title: string, { body }: { body: string }) {
+        scope.windowsAlerts.push(`${title}: ${body}`);
+      }
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as Scope).windowsAlerts);
+}
+
 /** Fills the sign-in form and submits it. */
 export async function signIn(page: Page, email: string, password = SEED_PASSWORD): Promise<void> {
   await page.getByLabel("Email", { exact: true }).fill(email);

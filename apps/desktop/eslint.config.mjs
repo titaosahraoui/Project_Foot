@@ -17,7 +17,8 @@ export default tseslint.config(
         { argsIgnorePattern: "^_", varsIgnorePattern: "^_" },
       ],
       // Credential Manager is reached only through lib/credentials.ts, the updater and process
-      // plugins only through lib/updates.ts, the window only through lib/appWindow.ts.
+      // plugins only through lib/updates.ts, the window only through lib/appWindow.ts, Windows alerts
+      // only through lib/windowsAlert.ts.
       "no-restricted-imports": [
         "error",
         {
@@ -37,13 +38,17 @@ export default tseslint.config(
               group: ["@tauri-apps/api/window"],
               message: "Reach the window only through src/lib/appWindow.ts.",
             },
+            {
+              group: ["@tauri-apps/plugin-notification"],
+              message: "Show Windows alerts only through src/lib/windowsAlert.ts.",
+            },
           ],
         },
       ],
     },
   },
   {
-    files: ["src/lib/appWindow.ts", "src/lib/credentials.ts", "src/lib/updates.ts"],
+    files: ["src/lib/appWindow.ts", "src/lib/credentials.ts", "src/lib/updates.ts", "src/lib/windowsAlert.ts"],
     rules: { "no-restricted-imports": "off" },
   },
 );
