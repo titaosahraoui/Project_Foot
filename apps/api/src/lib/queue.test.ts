@@ -29,17 +29,20 @@ import * as notificationsService from "../modules/notifications/notifications.se
 vi.mock("../modules/matchmaking/matchmaking.service", () => ({
   expireDueChallenges: vi.fn(),
   expireDueAvailability: vi.fn(),
+  sendChallengeReminder: vi.fn(),
 }));
 
 vi.mock("../modules/bookings/bookings.service", () => ({
   expireDueBookings: vi.fn(),
   finalizeDueTeamOutcomes: vi.fn(),
+  sendBookingRequestReminder: vi.fn(),
 }));
 
 vi.mock("../modules/matches/matches.service", () => ({
   processResultDeadlines: vi.fn(),
   finalizeConsensusWindows: vi.fn(),
   keepLineupsAtKickOff: vi.fn(),
+  sendScoreReminders: vi.fn(),
 }));
 
 vi.mock("../modules/notifications/notifications.service", () => ({
@@ -81,9 +84,9 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
       expect(backend.addJob).toHaveBeenCalledTimes(1);
     });
 
-    it("supports all 8 named lifecycle jobs and excludes notification-delivery", () => {
+    it("supports all 11 named lifecycle jobs and excludes notification-delivery", () => {
       expect((LIFECYCLE_JOB_NAMES as readonly string[])).not.toContain("notification-delivery");
-      expect(LIFECYCLE_JOB_NAMES).toHaveLength(8);
+      expect(LIFECYCLE_JOB_NAMES).toHaveLength(11);
 
       const deadline = "2026-11-01T15:30:00.000Z";
       const resourceId = "resource-abc";
@@ -339,6 +342,24 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
         eventKey: "match:match-999:reminder:1h",
       });
       expect((result as any).id).toBe("notif-remind-1");
+    });
+
+    it.each([
+      ["challenge-reminder", () => matchmakingService.sendChallengeReminder],
+      ["booking-request-reminder", () => bookingsService.sendBookingRequestReminder],
+      ["score-reminder", () => matchesService.sendScoreReminders],
+    ] as const)("routes %s with the real time, never earlier than the job's own", async (name, send) => {
+      vi.useFakeTimers({ now: new Date("2026-10-25T18:00:00.000Z") });
+      try {
+        await handleLifecycleJob(makeJob(name, "res-1", "2026-10-25T15:00:00.000Z"));
+        await handleLifecycleJob(makeJob(name, "res-1", "2026-10-25T18:00:00.050Z"));
+        expect(vi.mocked(send()).mock.calls.map(([id, clock]) => [id, clock!()])).toEqual([
+          ["res-1", new Date("2026-10-25T18:00:00.000Z")],
+          ["res-1", new Date("2026-10-25T18:00:00.050Z")],
+        ]);
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("rejects notification-delivery as an unhandled lifecycle job", async () => {

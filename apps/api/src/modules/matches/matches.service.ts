@@ -42,6 +42,13 @@ import {
 } from "../../lib/idempotency";
 import { logLifecycleTransition, metrics } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
+import {
+  isReminderDue,
+  pendingReminders,
+  REMINDER_HOURS,
+  reminderTime,
+  type DueAction,
+} from "../../lib/reminders";
 import * as bookingsService from "../bookings/bookings.service";
 import * as notificationsService from "../notifications/notifications.service";
 import { evaluateConsensus } from "./result-consensus";
@@ -269,17 +276,28 @@ export function toMatchLineupSnapshot(
   };
 }
 
+/** A Captain's score, from the match's scheduled end. */
+function scoreAction(endAt: Date): DueAction {
+  return {
+    from: endAt,
+    deadline: new Date(endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000),
+    hoursBefore: REMINDER_HOURS.submitScore,
+  };
+}
+
 /**
  * Queues everything that happens to a scheduled match on its own. All at once: each job waits
  * up to two seconds for an unreachable Redis, and the caller's transaction is open meanwhile.
  */
 async function enqueueMatchJobs({ id, startAt, endAt }: { id: string; startAt: Date; endAt: Date }) {
-  const resultDeadline = new Date(endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000);
-  const reminderTime = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
+  const action = scoreAction(endAt);
+  const remindAt = reminderTime(action);
+  const matchReminderAt = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
   await Promise.all([
     tryEnqueueLifecycleJob("lineup-lock", id, startAt),
-    tryEnqueueLifecycleJob("result-deadline", id, resultDeadline),
-    tryEnqueueLifecycleJob("match-reminder", id, reminderTime),
+    tryEnqueueLifecycleJob("result-deadline", id, action.deadline),
+    tryEnqueueLifecycleJob("match-reminder", id, matchReminderAt),
+    remindAt && tryEnqueueLifecycleJob("score-reminder", id, remindAt),
   ]);
 }
 
@@ -1197,6 +1215,7 @@ export async function submitResult(
         homeCaptainId: match.homeCaptainId,
         awayCaptainId: match.awayCaptainId,
         pitchOwnerId: match.pitchOwnerId,
+        submitBy: scoreAction(match.endAt).deadline.toISOString(),
       },
       tx,
     );
@@ -2028,6 +2047,17 @@ export async function getActiveResultDeadlines(
   }));
 }
 
+export async function getActiveScoreReminders(
+  now: Date = new Date(),
+  tx?: RepositoryContext,
+): Promise<Array<{ resourceId: string; deadline: Date }>> {
+  const items = await repo.findActiveMatchesForReconciliation(tx);
+  return pendingReminders(
+    items.map((m) => ({ resourceId: m.id, ...scoreAction(m.endAt) })),
+    now,
+  );
+}
+
 export async function getActiveConsensusWindowDeadlines(
   tx?: RepositoryContext,
 ): Promise<Array<{ resourceId: string; deadline: Date }>> {
@@ -2065,6 +2095,54 @@ export async function sendMatchReminder(
   } else {
     await withTransaction(execute);
   }
+}
+
+/** Reminds each Captain whose Team hasn't submitted its score. Does nothing unless it is due now. */
+export async function sendScoreReminders(
+  matchId: string,
+  clock: () => Date = () => new Date(),
+  tx?: RepositoryContext,
+): Promise<{ sentCount: number }> {
+  const execute = async (currentTx: RepositoryContext) => {
+    // A Team without Players keeps its last Captain on a match under way. Asked before locking,
+    // in the order a deletion takes its locks.
+    const captains = await repo.findMatchById(matchId, currentTx);
+    if (!captains) return { sentCount: 0 };
+    const deleted = await usersService.getDeletedUserIds(
+      [captains.homeCaptainId, captains.awayCaptainId],
+      currentTx,
+    );
+    // Submitting a score waits for this lock.
+    await repo.lockMatch(matchId, currentTx);
+    const now = clock(); // the deadline can pass while waiting for the lock
+    const match = await repo.findMatchWithTeamsAndSubmissions(matchId, currentTx);
+    if (!match || (match.status !== "SCHEDULED" && match.status !== "AWAITING_RESULTS")) return { sentCount: 0 };
+    const action = scoreAction(match.endAt);
+    if (!isReminderDue(action, now)) return { sentCount: 0 };
+
+    let sentCount = 0;
+    for (const side of [
+      { role: "HOME_CAPTAIN", captainId: match.homeCaptainId, opponent: match.awayTeam },
+      { role: "AWAY_CAPTAIN", captainId: match.awayCaptainId, opponent: match.homeTeam },
+    ]) {
+      if (deleted.has(side.captainId) || match.resultSubmissions.some((s) => s.role === side.role)) continue;
+      const sent = await notificationsService.sendReminder(
+        `score:reminder:${matchId}:${side.role}`,
+        {
+          eventType: "score.reminder",
+          recipientUserId: side.captainId,
+          deadline: action.deadline.toISOString(),
+          matchId,
+          opponentTeamName: side.opponent.name,
+        },
+        now,
+        currentTx,
+      );
+      if (sent) sentCount++;
+    }
+    return { sentCount };
+  };
+  return tx ? execute(tx) : withTransaction(execute);
 }
 
 export async function requestMatchScores(

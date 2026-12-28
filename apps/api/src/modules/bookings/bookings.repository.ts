@@ -206,6 +206,10 @@ export function findBookingById(
   });
 }
 
+export async function lockBooking(id: string, db: RepositoryContext): Promise<void> {
+  await db.$queryRaw`SELECT "id" FROM "bookings" WHERE "id" = ${id} FOR UPDATE`;
+}
+
 export function findActiveBookingByChallengeId(
   challengeId: string,
   db: RepositoryContext = prisma,
@@ -889,13 +893,14 @@ export function findOpenDisputesForOwner(
 
 export function findActiveBookingsForReconciliation(
   db: RepositoryContext = prisma,
-): Promise<Array<{ id: string; ownerResponseDeadline: Date }>> {
+): Promise<Array<{ id: string; createdAt: Date; ownerResponseDeadline: Date }>> {
   return db.booking.findMany({
     where: {
       status: "PENDING_OWNER_CONFIRMATION",
     },
     select: {
       id: true,
+      createdAt: true,
       ownerResponseDeadline: true,
     },
     orderBy: { id: "asc" },

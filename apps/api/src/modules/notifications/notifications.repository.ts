@@ -188,6 +188,18 @@ export async function createOutboxRecord(
   }
 }
 
+/** Records an event whose notifications are sent with it. False if it was already recorded. */
+export async function createProcessedOutboxRecord(
+  data: { eventKey: string; eventType: string; payload: Prisma.InputJsonValue; processedAt: Date },
+  db: RepositoryContext,
+): Promise<boolean> {
+  const { count } = await db.notificationOutbox.createMany({
+    data: [{ ...data, occurredAt: data.processedAt }],
+    skipDuplicates: true,
+  });
+  return count === 1;
+}
+
 export async function findUnprocessedOutboxRecords(
   now: Date = new Date(),
   limit: number = 50,

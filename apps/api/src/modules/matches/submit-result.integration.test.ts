@@ -394,6 +394,7 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
       homeCaptainId,
       awayCaptainId,
       pitchOwnerId,
+      submitBy: new Date(matchEnd.getTime() + 48 * 3600 * 1000).toISOString(),
     });
   });
 

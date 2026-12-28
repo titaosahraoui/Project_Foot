@@ -75,7 +75,7 @@ describe("matches.service (unit)", () => {
     giveUp();
     await scheduling;
 
-    expect(queued).toEqual(["lineup-lock", "result-deadline", "match-reminder"]);
+    expect(queued).toEqual(["lineup-lock", "result-deadline", "match-reminder", "score-reminder"]);
   });
 
   it("limits result viewing to assigned roles, admins and active team members", async () => {

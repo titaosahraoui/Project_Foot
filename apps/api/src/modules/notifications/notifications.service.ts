@@ -183,6 +183,34 @@ async function resolveMatchCaptains(payload: any): Promise<{
   return { homeCaptainId, awayCaptainId };
 }
 
+const algiersWeekday = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Algiers", weekday: "long" });
+const algiersClock = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Algiers",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** A deadline at most two days away, in Algiers time: "Sunday 21:30". */
+function formatDeadline(iso: string): string {
+  const date = new Date(iso);
+  return `${algiersWeekday.format(date)} ${algiersClock.format(date)}`;
+}
+
+/** What the four reminders carry. Each is for one person, who still has to act by `deadline`. */
+export type ReminderEvent = { recipientUserId: string; deadline: string } & (
+  | { eventType: "challenge.reminder"; challengeId: string; challengerTeamName: string }
+  | { eventType: "booking.reminder"; challengeId: string; opponentTeamName: string }
+  | { eventType: "score.reminder"; matchId: string; opponentTeamName: string }
+  | {
+      eventType: "booking.request_reminder";
+      bookingId: string;
+      challengerTeamName: string;
+      opponentTeamName: string;
+      pitchName: string;
+    }
+);
+
 /** What `player.promoted` carries: one verified match, and everyone it promoted or placed. */
 export interface PlayerPromotedPayload {
   matchId: string;
@@ -204,6 +232,7 @@ export async function resolveEventNotifications(
   eventType: string,
   payload: any,
   eventKey: string,
+  now: Date = new Date(),
 ): Promise<CreateNotificationInput[]> {
   switch (eventType) {
     case "challenge.received": {
@@ -421,6 +450,54 @@ export async function resolveEventNotifications(
         eventKey: `${eventKey}:${recipientUserId}`,
       }));
     }
+    case "challenge.reminder":
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: "CHALLENGE_REMINDER",
+          title: "Answer a challenge",
+          body: `${payload.challengerTeamName} challenged your Team. Answer by ${formatDeadline(payload.deadline)}.`,
+          resourceType: "challenge",
+          resourceId: payload.challengeId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
+    case "booking.reminder":
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: "BOOKING_REMINDER",
+          title: "Book a Pitch",
+          body: `Your match against ${payload.opponentTeamName} has no Pitch yet. Request a Booking by ${formatDeadline(payload.deadline)}.`,
+          resourceType: "challenge",
+          resourceId: payload.challengeId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
+    case "booking.request_reminder":
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: "BOOKING_REQUEST_REMINDER",
+          title: "Answer a Booking request",
+          body: `${payload.challengerTeamName} vs ${payload.opponentTeamName} at ${payload.pitchName}. Answer by ${formatDeadline(payload.deadline)}.`,
+          resourceType: "booking",
+          resourceId: payload.bookingId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
+    case "score.reminder":
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: "SCORE_REMINDER",
+          title: "Submit the score",
+          body: `Submit the score of your match against ${payload.opponentTeamName} by ${formatDeadline(payload.deadline)}.`,
+          resourceType: "match",
+          resourceId: payload.matchId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
     case "outcome.reported": {
       const challengerCap =
         payload.challengerCaptainId ?? (await resolveCaptainId(payload.challengerTeamId));
@@ -509,11 +586,19 @@ export async function resolveEventNotifications(
       if (validRecipients.length === 0) throw new Error("Missing opposing captain ID in payload");
       // Never say the score: it stays hidden until the reader submits or the window closes.
       const submitter = isHome || isAway ? "Your opponent" : "The Pitch Owner";
+      let submitYours = "";
+      if ((isHome || isAway) && payload.submitBy && now < new Date(payload.submitBy)) {
+        // Their own submission, if any, recorded its event too, perhaps after this one.
+        const theirs = `score:submitted:${payload.matchId}:${isHome ? "AWAY" : "HOME"}_CAPTAIN`;
+        if (!(await repo.findOutboxRecordByEventKey(theirs))) {
+          submitYours = ` Submit yours by ${formatDeadline(payload.submitBy)}.`;
+        }
+      }
       return validRecipients.map((recipientUserId) => ({
         recipientUserId,
         type: "SCORE_SUBMITTED",
         title: "Score Submitted",
-        body: `${submitter} submitted a score.`,
+        body: `${submitter} submitted a score.${submitYours}`,
         resourceType: "match",
         resourceId: payload.matchId,
         eventKey: `${eventKey}:${recipientUserId}`,
@@ -662,6 +747,28 @@ export async function recordOutboxEvent(
 }
 
 /**
+ * Sends a reminder in the transaction that found its action still due, once per event key. It
+ * doesn't wait in the outbox, where the action could be done, or its deadline pass, before it is
+ * sent. Lock what the action changes first. False if this reminder was already sent.
+ */
+export async function sendReminder(
+  eventKey: string,
+  { eventType, ...payload }: ReminderEvent,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<boolean> {
+  const isNew = await repo.createProcessedOutboxRecord(
+    { eventKey, eventType, payload, processedAt: now },
+    tx,
+  );
+  if (!isNew) return false;
+  for (const notification of await resolveEventNotifications(eventType, payload, eventKey, now)) {
+    await createNotification(notification, tx);
+  }
+  return true;
+}
+
+/**
  * Processes unprocessed outbox rows and delivers notifications to recipients.
  * Marks the row processed only after every recipient succeeds.
  * Failed attempts increment count and set bounded exponential backoff.
@@ -680,6 +787,7 @@ export async function processOutbox(
         record.eventType,
         record.payload,
         record.eventKey,
+        now,
       );
 
       // Deliver notification to each recipient whose account still exists

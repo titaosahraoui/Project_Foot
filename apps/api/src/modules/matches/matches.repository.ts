@@ -405,6 +405,17 @@ export async function findMatchWithConsensus(
   });
 }
 
+export function findMatchWithTeamsAndSubmissions(id: string, db: RepositoryContext = prisma) {
+  return db.match.findUnique({
+    where: { id },
+    include: {
+      homeTeam: { select: { name: true } },
+      awayTeam: { select: { name: true } },
+      resultSubmissions: { select: { role: true } },
+    },
+  });
+}
+
 export interface CreateMatchResultSubmissionData {
   matchId: string;
   submitterUserId: string;
