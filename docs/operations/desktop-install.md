@@ -4,7 +4,7 @@ For the install team. The Dashboard is the Windows app a Pitch Owner uses to con
 
 > **Draft wording.** The screen names below come from Windows 11 and the unsigned installer. Walk through one real install of the current release and correct any wording that differs before relying on this guide (#136).
 
-> **The repository is private.** The download page in step 2 opens only for people with access to it, so the maintainer must hand the installer to anyone else. In-app updates (step 6) can't download from a private repository either: they need a public download location before the first installer ships.
+> **The repository is private.** The download page in step 2 opens only for people with access to it, so the maintainer must hand the installer to anyone else. In-app updates (step 7) can't download from a private repository either: they need a public download location before the first installer ships.
 
 ## Before you start
 
@@ -47,15 +47,30 @@ If there is no "Run anyway" button, the file came from somewhere other than the 
 
 If sign-in fails with "cannot reach the server", check the PC's internet and try again.
 
-## 6. Updates
+## 6. Show the Pitch Owner the tray
 
-Each time the app starts, it checks for a new version. If there is one, a banner says **"Version x.y.z is ready"**.
+A signed-in Pitch Owner's Dashboard keeps running when its window is closed, so it can tell them about new requests. Show them:
+
+1. Close the window. The first time, a Windows alert says FootConnect is still running. The FootConnect icon stays next to the clock. If it isn't there, click the **^** arrow and drag the icon onto the taskbar, so it's always in view.
+2. Click the icon, or start FootConnect again, to open the window.
+3. To stop the app completely, right-click the icon and choose **Quit**. Nothing arrives after that, or while the PC is off.
+
+Two choices are in the account menu at the bottom left, under **Settings**:
+
+- **Keep running when I close the window** is on. When it's off, closing the window quits the app.
+- **Start with Windows** is off. Turn it on for a PC that is switched off at night, so nobody has to remember to open the app.
+
+Signed out, or for an Admin, closing the window always quits.
+
+## 7. Updates
+
+Each time the app starts, or its window is opened again from the tray, it checks for a new version. If there is one, a banner says **"Version x.y.z is ready"**.
 
 - **Restart to update** installs it in a few seconds and reopens the app. No password and no reinstall.
-- **Later** hides the banner until the next start.
+- **Later** hides the banner until the next check.
 - If the update fails, the banner says so and offers **Try again**. The app keeps working on the current version.
 
-No banner means the app is up to date, or the PC was offline at start.
+No banner means the app is up to date, or the PC was offline at the last check.
 
 ---
 

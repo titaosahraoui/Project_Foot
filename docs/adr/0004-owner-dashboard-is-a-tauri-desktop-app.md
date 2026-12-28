@@ -1,6 +1,8 @@
 # The owner dashboard is a Windows Tauri desktop app, not a Next.js web app
 
 > **Status:** the cutover is done (Spec 12, #131): `apps/web`, Next.js and the API's `web` surface and refresh cookie are gone.
+>
+> **Later change (Spec 21, #318):** closing the window no longer always quits. For a signed-in Pitch Owner it hides the window and the app stays in the tray, so Windows alerts keep arriving. Admins and a signed-out app still quit, and a Pitch Owner can turn it off in Settings. OS notifications, the tray icon and starting with Windows are therefore no longer out of scope. They use Tauri's tray and three official plugins (`notification`, `single-instance`, `autostart`), so the Rust side stays minimal. Offline mode is still out of scope.
 
 The dashboard that Pitch Owners and Admins use moves from the Next.js web app (`apps/web`) to a Windows desktop app built with Tauri 2 (`apps/desktop`: React, TypeScript, Vite, shadcn/ui themed from `@footconnect/ui`, TanStack Router). One app serves both Roles, behind the same Role gate the web app has today: it rejects Player accounts, and the API's role checks remain the real enforcement (ADR 0002). It is a faithful port of Spec 3's information architecture (Today, Requests, Schedule, Pitches, Admin) and its current flows, not a redesign. `apps/desktop` is built next to `apps/web` until it reaches parity, and then `apps/web` and Next.js are deleted in one cutover. No hosted web dashboard remains.
 

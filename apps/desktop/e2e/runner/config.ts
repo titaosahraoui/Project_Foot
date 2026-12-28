@@ -79,6 +79,14 @@ export function appBuildEnv({ apiPort, targetDir }: { apiPort: number; targetDir
 }
 
 /**
+ * The app's identifier for this run. The app allows one instance per identifier, so without its own
+ * the suite would only open a dashboard that is already running, installed or another checkout's.
+ */
+export function appIdentifier(apiPort: number): string {
+  return `dz.footconnect.dashboard.e2e-${apiPort}`;
+}
+
+/**
  * Launching the app: WebView2 opens its debug port for Playwright, and uses its own profile so it
  * never shares a browser process (or its arguments) with a developer's running app.
  */
@@ -93,24 +101,28 @@ export function appLaunchEnv({ cdpPort, profileDir }: { cdpPort: number; profile
 export type SuiteSettings = {
   apiUrl: string;
   cdpPort: number;
+  /** To start the app a second time, which must only open the window that is already there. */
+  appPath: string;
 };
 
 export function suiteEnv(settings: SuiteSettings): Record<string, string> {
   return {
     FOOTCONNECT_E2E_API_URL: settings.apiUrl,
     FOOTCONNECT_E2E_CDP_PORT: String(settings.cdpPort),
+    FOOTCONNECT_E2E_APP_PATH: settings.appPath,
   };
 }
 
 export function readSuiteSettings(env: Record<string, string | undefined>): SuiteSettings {
   const apiUrlValue = env.FOOTCONNECT_E2E_API_URL;
   const cdpPort = Number(env.FOOTCONNECT_E2E_CDP_PORT);
-  if (!apiUrlValue || !Number.isInteger(cdpPort)) {
+  const appPath = env.FOOTCONNECT_E2E_APP_PATH;
+  if (!apiUrlValue || !Number.isInteger(cdpPort) || !appPath) {
     throw new Error(
       "The end-to-end suite runs through its runner: pnpm --filter @footconnect/desktop test:e2e",
     );
   }
-  return { apiUrl: apiUrlValue, cdpPort };
+  return { apiUrl: apiUrlValue, cdpPort, appPath };
 }
 
 /** The Credential Manager service, as in `src-tauri/src/credentials.rs`. */

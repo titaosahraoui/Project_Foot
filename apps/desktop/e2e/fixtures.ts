@@ -15,6 +15,9 @@ export const accounts = {
 const settings = readSuiteSettings(process.env);
 const APP_ORIGIN = "http://tauri.localhost";
 
+/** The app under test, for starting it a second time. */
+export const { appPath } = settings;
+
 type Account = (typeof accounts)[keyof typeof accounts];
 
 /** The app's refresh token entry for the test API, read through `cmdkey` like any other tool would. */

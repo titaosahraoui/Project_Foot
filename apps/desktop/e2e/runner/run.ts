@@ -13,7 +13,7 @@
  * Needs Windows, Docker and Rust. Never part of `pnpm test`, Turbo or CI.
  */
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { createWriteStream, mkdirSync, rmSync } from "node:fs";
+import { createWriteStream, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -22,6 +22,7 @@ import {
   apiEnv,
   apiUrl,
   appBuildEnv,
+  appIdentifier,
   appLaunchEnv,
   assertLocalServices,
   choosePort,
@@ -189,9 +190,14 @@ async function main(): Promise<number> {
   try {
     step(`API on ${baseUrl}, database ${DATABASE_NAME}`);
     const buildApp = async () => {
+      const identifierConfig = join(outputDir, "tauri.identifier.json");
+      writeFileSync(identifierConfig, JSON.stringify({ identifier: appIdentifier(apiPort) }));
       await runQuietly(
         "pnpm",
-        ["exec", "tauri", "build", "--debug", "--no-bundle", "--config", "e2e/runner/tauri.e2e.conf.json"],
+        [
+          ...["exec", "tauri", "build", "--debug", "--no-bundle"],
+          ...["--config", "e2e/runner/tauri.e2e.conf.json", "--config", `"${identifierConfig}"`],
+        ],
         { env: appBuildEnv({ apiPort, targetDir }) },
       );
       step("App built");
@@ -234,10 +240,16 @@ async function main(): Promise<number> {
     const deleteSession = () => void spawnSync("cmdkey", [`/delete:${target}`], { stdio: "ignore" });
     deleteSession();
     cleanups.push(["delete the test session", deleteSession]);
+    // Tauri makes this one, empty, for each identifier.
+    const dataDir = join(process.env.LOCALAPPDATA!, appIdentifier(apiPort));
     cleanups.push([
-      "delete the WebView2 profile",
+      "delete the app's folders",
       // WebView2 lets go of its files a moment after the app closes.
-      () => rmSync(profileDir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 }),
+      () => {
+        for (const dir of [profileDir, dataDir]) {
+          rmSync(dir, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+        }
+      },
     ]);
 
     step("Opening the app: one window for every test. Leave it open until the suite ends.");
@@ -255,7 +267,7 @@ async function main(): Promise<number> {
       ["exec", "playwright", "test", "-c", "e2e/playwright.config.ts", ...process.argv.slice(2)],
       {
         cwd: desktopDir,
-        env: { ...process.env, ...suiteEnv({ apiUrl: baseUrl, cdpPort }) },
+        env: { ...process.env, ...suiteEnv({ apiUrl: baseUrl, cdpPort, appPath }) },
         stdio: "inherit",
         shell: true,
       },

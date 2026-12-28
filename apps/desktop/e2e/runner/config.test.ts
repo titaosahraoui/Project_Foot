@@ -56,7 +56,7 @@ describe("appLaunchEnv", () => {
 
 describe("suite settings", () => {
   it("reach Playwright through the environment unchanged", () => {
-    const settings = { apiUrl: "http://localhost:4100", cdpPort: 9333 };
+    const settings = { apiUrl: "http://localhost:4100", cdpPort: 9333, appPath: "C:/app.exe" };
     expect(readSuiteSettings(suiteEnv(settings))).toEqual(settings);
   });
 
