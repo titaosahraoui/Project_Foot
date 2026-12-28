@@ -56,7 +56,7 @@ const reminders: Reminder[] = [
     type: "CHALLENGE_REMINDER",
     jobName: "challenge-reminder",
     hours: 2,
-    send: matchmakingService.sendChallengeReminder,
+    send: (id, now) => matchmakingService.sendChallengeReminder(id, () => now),
     async waiting(from, deadline) {
       const { away, match, booking, challengeId } = await world(hoursBefore(deadline, -4));
       await prisma.booking.delete({ where: { id: booking.id } });
@@ -77,7 +77,7 @@ const reminders: Reminder[] = [
     type: "BOOKING_REMINDER",
     jobName: "challenge-reminder",
     hours: 2,
-    send: matchmakingService.sendChallengeReminder,
+    send: (id, now) => matchmakingService.sendChallengeReminder(id, () => now),
     async waiting(from, deadline) {
       const { home, match, booking, challengeId } = await world(hoursBefore(deadline, -2));
       await prisma.booking.update({ where: { id: booking.id }, data: { status: "DECLINED" } });
@@ -99,7 +99,7 @@ const reminders: Reminder[] = [
     type: "BOOKING_REQUEST_REMINDER",
     jobName: "booking-request-reminder",
     hours: 1,
-    send: bookingsService.sendBookingRequestReminder,
+    send: (id, now) => bookingsService.sendBookingRequestReminder(id, () => now),
     async waiting(from, deadline) {
       const { match, booking } = await world(hoursBefore(deadline, -2));
       await prisma.match.delete({ where: { id: match.id } });
@@ -120,7 +120,7 @@ const reminders: Reminder[] = [
     type: "SCORE_REMINDER",
     jobName: "score-reminder",
     hours: 12,
-    send: matchesService.sendScoreReminders,
+    send: (id, now) => matchesService.sendScoreReminders(id, () => now),
     async waiting(_from, deadline) {
       const { home, away, match } = await world(hoursBefore(deadline, 49));
       // The home Team's score is in, so only the away Captain has one to submit.
@@ -205,8 +205,8 @@ it("sends no reminder to someone who can't act: an archived Team, or a deleted C
   });
   await prisma.user.update({ where: { id: score!.recipientId }, data: { deletedAt: new Date() } });
 
-  await matchmakingService.sendChallengeReminder(challenge!.id, hoursBefore(sunday, 1));
-  await matchesService.sendScoreReminders(score!.id, hoursBefore(sunday, 1));
+  await matchmakingService.sendChallengeReminder(challenge!.id, () => hoursBefore(sunday, 1));
+  await matchesService.sendScoreReminders(score!.id, () => hoursBefore(sunday, 1));
   expect([...(await sent(challenge!.id)), ...(await sent(score!.id))]).toEqual([]);
 });
 

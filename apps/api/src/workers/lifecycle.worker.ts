@@ -25,8 +25,8 @@ import * as notificationsService from "../modules/notifications/notifications.se
  * Reminders go by the real time, not the job's: one that runs late, after the worker was down, must
  * see that the deadline has passed. Never earlier than the job's time, in case two clocks differ.
  */
-function reminderClock(remindAt: Date): Date {
-  return new Date(Math.max(Date.now(), remindAt.getTime()));
+function reminderClock(remindAt: Date): () => Date {
+  return () => new Date(Math.max(Date.now(), remindAt.getTime()));
 }
 
 export async function handleLifecycleJob(

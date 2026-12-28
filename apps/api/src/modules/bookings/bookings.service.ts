@@ -1263,12 +1263,13 @@ function requestAction(b: { createdAt: Date; ownerResponseDeadline: Date }): Due
 /** Reminds the Pitch Owner of a request they haven't answered. Does nothing unless it is due now. */
 export async function sendBookingRequestReminder(
   bookingId: string,
-  now: Date = new Date(),
+  clock: () => Date = () => new Date(),
   tx?: RepositoryContext,
 ): Promise<{ sent: boolean }> {
   const execute = async (client: RepositoryContext) => {
     // Confirming, declining and cancelling all wait for this lock.
     await repo.lockBooking(bookingId, client);
+    const now = clock(); // the deadline can pass while waiting for the lock
     const booking = await repo.findBookingById(bookingId, client);
     if (
       booking?.status !== "PENDING_OWNER_CONFIRMATION" ||

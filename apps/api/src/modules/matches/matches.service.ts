@@ -2100,7 +2100,7 @@ export async function sendMatchReminder(
 /** Reminds each Captain whose Team hasn't submitted its score. Does nothing unless it is due now. */
 export async function sendScoreReminders(
   matchId: string,
-  now: Date = new Date(),
+  clock: () => Date = () => new Date(),
   tx?: RepositoryContext,
 ): Promise<{ sentCount: number }> {
   const execute = async (currentTx: RepositoryContext) => {
@@ -2114,6 +2114,7 @@ export async function sendScoreReminders(
     );
     // Submitting a score waits for this lock.
     await repo.lockMatch(matchId, currentTx);
+    const now = clock(); // the deadline can pass while waiting for the lock
     const match = await repo.findMatchWithTeamsAndSubmissions(matchId, currentTx);
     if (!match || (match.status !== "SCHEDULED" && match.status !== "AWAITING_RESULTS")) return { sentCount: 0 };
     const action = scoreAction(match.endAt);

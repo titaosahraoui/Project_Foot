@@ -353,13 +353,13 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
       try {
         await handleLifecycleJob(makeJob(name, "res-1", "2026-10-25T15:00:00.000Z"));
         await handleLifecycleJob(makeJob(name, "res-1", "2026-10-25T18:00:00.050Z"));
+        expect(vi.mocked(send()).mock.calls.map(([id, clock]) => [id, clock!()])).toEqual([
+          ["res-1", new Date("2026-10-25T18:00:00.000Z")],
+          ["res-1", new Date("2026-10-25T18:00:00.050Z")],
+        ]);
       } finally {
         vi.useRealTimers();
       }
-      expect(vi.mocked(send()).mock.calls).toEqual([
-        ["res-1", new Date("2026-10-25T18:00:00.000Z")],
-        ["res-1", new Date("2026-10-25T18:00:00.050Z")],
-      ]);
     });
 
     it("rejects notification-delivery as an unhandled lifecycle job", async () => {

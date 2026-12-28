@@ -1143,12 +1143,13 @@ async function enqueueChallengeJobs(challenge: MatchChallengeResponse): Promise<
  */
 export async function sendChallengeReminder(
   challengeId: string,
-  now: Date = new Date(),
+  clock: () => Date = () => new Date(),
   tx?: RepositoryContext,
 ): Promise<{ sent: boolean }> {
   const execute = async (client: RepositoryContext) => {
     // Answering, cancelling and requesting a Booking all wait for this lock.
     await repo.lockChallengeById(challengeId, client);
+    const now = clock(); // the deadline can pass while waiting for the lock
     const challenge = await repo.findChallengeWithTeams(challengeId, client);
     const action = challenge && challengeAction(challenge);
     if (!action || !isReminderDue(action, now)) return { sent: false };
