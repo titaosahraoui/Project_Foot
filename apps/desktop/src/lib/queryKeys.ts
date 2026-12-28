@@ -10,6 +10,8 @@ export const queryKeys = {
   health: () => ["health"] as const,
   /** The signed-in viewer's action queue: the Requests badge, and Today's Needs Action strip. */
   viewerActionQueue: () => ["viewer-action-queue"] as const,
+  /** The signed-in owner's newest notifications, read for the Windows alerts. */
+  ownerNotifications: () => ["owner-notifications"] as const,
   /**
    * The signed-in owner's Pitches (`getMyPitches`). One key for Today, the Schedule and the Pitches
    * list, so renaming a Pitch refreshes every screen (the dashboard this app replaced split it in two).

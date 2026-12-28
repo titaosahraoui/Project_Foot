@@ -505,6 +505,8 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
 
 The dashboard refreshes its Bookings and the Requests badge every 15 seconds. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_
 
+When the dashboard's window isn't in front, a Pitch Owner also gets a **Windows alert** for a new Booking request, for a request with 1 hour left to answer, and for a confirmed Booking a Team cancelled. Several at once become one alert with a count. The alert says what happened and promises no click; the same news waits inside the dashboard. With the window in front, only the dashboard shows it. What happened before sign-in raises none, and neither Admins nor a signed-out window get any. _(spec #311)_
+
 Every Booking opens into one shared detail view. That view holds every action: confirm or decline, payment marking, owner cancellation, outcome report and score submission.
 
 ## Notifications and Deadlines
