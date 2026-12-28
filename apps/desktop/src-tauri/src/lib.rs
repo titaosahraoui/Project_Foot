@@ -1,4 +1,5 @@
 mod credentials;
+mod tray;
 
 use credentials::Credentials;
 
@@ -7,16 +8,28 @@ pub fn run() {
   let store = windows_native_keyring_store::Store::new()
     .expect("Windows Credential Manager is not available");
 
+  let mut context = tauri::generate_context!();
+  if tauri::is_dev() {
+    // One instance per identifier: without its own, `tauri dev` would only open the installed app.
+    context.config_mut().identifier.push_str(".dev");
+  }
+
   tauri::Builder::default()
+    // First, so a second start hands over to the running app before anything else happens.
+    .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+      tray::open_window(app)
+    }))
     .plugin(tauri_plugin_updater::Builder::new().build())
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_notification::init())
+    .plugin(tauri_plugin_autostart::Builder::new().build())
     .manage(Credentials(store))
+    .setup(|app| Ok(tray::create(app)?))
     .invoke_handler(tauri::generate_handler![
       credentials::get_refresh_token,
       credentials::set_refresh_token,
       credentials::delete_refresh_token,
     ])
-    .run(tauri::generate_context!())
+    .run(context)
     .expect("error while running FootConnect Dashboard");
 }

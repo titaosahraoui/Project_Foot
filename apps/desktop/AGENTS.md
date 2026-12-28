@@ -9,17 +9,18 @@ The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It repla
 - **Design values only from token variables.** Colours, radii and fonts come from the CSS variables `src/lib/themeVars.ts` builds from `@footconnect/ui`. To add one, add the token to `packages/ui/src/tokens.ts` first, then map it in `themeVars.ts` and `index.css`. Tailwind's default palette is switched off, so `bg-zinc-800` does not exist.
 - **shadcn primitives are added with the CLI, never hand-edited**: `pnpm dlx shadcn@latest add <name>` from `apps/desktop`. They land in `src/components/ui/` and pick up the theme by themselves. Wrap or compose them in `components/<feature>/` instead of changing them.
 - **`invoke` only in `src/lib/credentials.ts`** (ESLint enforces this). It is the only bridge to Rust.
-- **The window only through `src/lib/appWindow.ts`** (ESLint enforces this): minimize, maximize, close and whether it is maximized.
+- **The window only through `src/lib/appWindow.ts`** (ESLint enforces this): minimize, maximize, close, hiding in the tray and whether it is maximized.
 - **Windows alerts only through `src/lib/windowsAlert.ts`** (ESLint enforces this).
+- **Start with Windows only through `src/lib/autostart.ts`** (ESLint enforces this).
 - **Gates are for UX.** `beforeLoad` redirects keep users on pages that make sense for them; the API's role checks are what refuse access (ADR 0002).
 - **Typed links**: `<Link to="/pitches/$id" params={…}>` and `navigate({ to })`, never string `href`s built by hand.
 - **`src/routeTree.gen.ts` is generated** by the router plugin when Vite runs. It is committed; never edit it.
-- **Rust stays minimal**: the Tauri shell, official plugins and the credential commands. Anything else is a new decision (ADR 0004).
+- **Rust stays minimal**: the Tauri shell, the tray, official plugins and the credential commands. Anything else is a new decision (ADR 0004).
 - Use `GLOSSARY.md` terms in code and copy: _Team_, _Booking_, _Game Option_, _Pitch Owner_.
 
 ## Stack
 
-Tauri 2.13 (WebView2), Vite 8, React 19.2, TypeScript, TanStack Router 1.170 (file-based) and TanStack Query 5, Tailwind CSS 4.3, shadcn CLI 4 on Base UI 1.9 (style `base-vega`), lucide icons, Vitest 5. Rust side: `tauri` 2.13, `tauri-plugin-updater`, `tauri-plugin-process`, `keyring-core` with `windows-native-keyring-store`.
+Tauri 2.13 (WebView2), Vite 8, React 19.2, TypeScript, TanStack Router 1.170 (file-based) and TanStack Query 5, Tailwind CSS 4.3, shadcn CLI 4 on Base UI 1.9 (style `base-vega`), lucide icons, Vitest 5. Rust side: `tauri` 2.13, `tauri-plugin-updater`, `tauri-plugin-process`, `tauri-plugin-single-instance`, `tauri-plugin-autostart`, `keyring-core` with `windows-native-keyring-store`.
 
 **These versions are newer than most training data.** Check the installed package's types, or its docs for this version, before using an API. In particular, shadcn's Base UI components differ from the Radix ones in most examples (for instance `render` props instead of `asChild`), and Tailwind 4 has no `tailwind.config.js`. Base UI ships its docs in `node_modules/@base-ui/react/docs/`.
 
@@ -57,6 +58,7 @@ apps/desktop/
 └── src-tauri/              standalone Cargo project (no Rust workspace)
     ├── src/main.rs         as generated
     ├── src/lib.rs          plugins and commands
+    ├── src/tray.rs         the tray icon, its menu, and opening the window
     ├── src/credentials.rs  the three Credential Manager commands, with tests
     ├── build.rs            declares the commands so capabilities govern them
     ├── capabilities/default.json
@@ -70,7 +72,7 @@ apps/desktop/
 
 **Timers in the background (#317).** wry doesn't tell WebView2 that the window is minimized, so the page stays `visible` and Chromium never slows its timers: the 15-second refresh keeps its pace without any browser flag. Measure again if a WebView2 or wry update changes that.
 
-**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, a Pitch Owner's Settings, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
 
 **The window (#278).** The window has no Windows title bar (`decorations` is off); the app draws its own.
 
@@ -78,6 +80,14 @@ apps/desktop/
 - `--app-bar-height` and `--window-controls-width` in `index.css` are the space it takes. `OwnerShell` fills it with `AppBar`; every screen without a sidebar wraps itself in `PlainScreen`, which leaves it empty and shows the update banner below it.
 - The document never scrolls. `<main id="main-content">` does, so the scrollbar stays clear of the window buttons. `OwnerShell` sends page keys there when the focus is on the app bar, the sidebar or nothing (`lib/pageScroll.ts`), and leaves them to the browser after a click inside the page, so the Pitch board still scrolls, and returns to the top on a new page.
 - Stacking order: drag strip 30, app bar 40, dialogs, sheets, menus and the skip link 50, window buttons 60. `index.css` starts dialogs' backdrops and sheets below the app bar, and turns off its buttons (`data-app-bar-tool`) while one is open, so the bar then only moves the window.
+
+**Closing, the tray and one instance (#318).**
+
+- Every way of closing the window (its button, Alt+F4, the taskbar) asks `hideOnClose` in `lib/appWindow.ts`. `lib/keepRunning.ts` holds the rule: hide for a signed-in Pitch Owner whose setting is on, otherwise destroy the window, which quits the app.
+- The tray icon is made in Rust (`tray.rs`), so it opens and quits the app even when the page has failed. Its **Quit** always quits.
+- `single-instance` is registered before every other plugin. A second start opens the running window and exits.
+- One instance runs per app identifier. `tauri dev` adds `.dev` to it and the end-to-end suite builds with its own, so neither is swallowed by an installed dashboard in the tray. Two `tauri dev` still share one.
+- "Keep running" is in `localStorage`. "Start with Windows" is Windows' own startup entry, named after the product: turning it on in a development build registers that build, so turn it off again.
 
 Routes use directory form: `pitches/$id/index.tsx` is the Pitch page, so any route added under `pitches/$id/` is its sibling, not a child it lays out. A layout route is `<name>/route.tsx`. The old dashboard's `/pitches/$id/availability` redirect was dropped on purpose (#124): a desktop app receives no old links.
 
@@ -133,7 +143,7 @@ The runner (`e2e/runner/run.ts`) does two things at once. It builds a debug app 
 
 - **One window** (`e2e/fixtures.ts`): no test opens or closes the app. A test starts with `dashboard.as(accounts.pitchOwner)`, which loads Today afresh and signs in only if another account, or none, is signed in, or with `dashboard.signedOut()`. Playwright projects group the tests by account, so stay on the group's account where you can. A reload stands in for a restart: it restores the session from Credential Manager the same way. The run stops after three failures. `testSession.isStored()` reads Credential Manager through `cmdkey`. `testApi` does setup the app has no screen for; it is the one place outside `src/lib/api.ts` that calls the API with `fetch`, because it stands in for another client, not the app. Seeded accounts and the seed password are named once, in `fixtures.ts`; update them with `docs/seed-accounts.md`.
 - **Tests** are `e2e/*.e2e.ts`. Select by role and visible text; use `data-testid` only where text is ambiguous. The runner's pure parts (`e2e/runner/config.ts`) have Vitest tests that run with `pnpm test`.
-- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest; `new-request.e2e.ts`, which makes a new Booking request, runs after that. `window-close.e2e.ts` closes the shared window, so it runs last of all. A test that maximizes or resizes the window puts it back. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
+- **Shared seed data**: the whole suite runs on one seeded database. A test that answers a seeded open item (`requests.e2e.ts` confirms the Booking request) goes in the `answer-seed` Playwright project in `e2e/playwright.config.ts`, which runs after the rest; `new-request.e2e.ts`, which makes a new Booking request, runs after that. `window-close.e2e.ts` hides the shared window, starts the app a second time, then closes it for good, so it runs last of all. A test that maximizes or resizes the window puts it back. The Pitch Owner can submit a match score only after the match has ended, so `match-fixture.e2e.ts` checks the seeded played match and the score the owner already entered, not the submit form.
 - **When to run it:** before a PR that changes a desktop flow, and as the cutover gate (Spec 12, #131). It is not part of `pnpm test`, Turbo or CI.
 - A debug build never checks for updates, so the suite does not reach GitHub.
 
@@ -143,7 +153,7 @@ The runner (`e2e/runner/run.ts`) does two things at once. It builds a debug app 
 
 **Releasing.** Bump `version` in `src-tauri/tauri.conf.json` (and `Cargo.toml`), merge, then push the tag `desktop-v<version>`. `.github/workflows/desktop-release.yml` fails unless the tag equals that version, builds the NSIS installer with `tauri-action@v1`, and creates a **draft** GitHub Release holding the installer, its `.sig` and `latest.json`. Check the draft, then publish it by hand. The repository variable `VITE_API_URL` (the pilot API URL) is required; the build fails without it. Releases belong to the desktop app: any other release in this repo must be marked **prerelease**, so it never becomes `releases/latest` (#112).
 
-**In-app update.** At launch, once the launch session step has finished (restored, signed out or unreachable), `lib/updates.ts` calls the updater's `check()` against `https://github.com/titaosahraoui/Project_Foot/releases/latest/download/latest.json`. If an update exists, `UpdateBanner` offers "Restart to update", which downloads, installs (NSIS per-user, no UAC) and relaunches. A failed check is logged and ignored; there are no checks during a session; `tauri dev` and `tauri build --debug` never check. The updater and process plugins are imported only in `lib/updates.ts` (ESLint enforces this).
+**In-app update.** At launch, once the launch session step has finished (restored, signed out or unreachable), `lib/updates.ts` calls the updater's `check()` against `https://github.com/titaosahraoui/Project_Foot/releases/latest/download/latest.json`. If an update exists, `UpdateBanner` offers "Restart to update", which downloads, installs (NSIS per-user, no UAC) and relaunches. It checks again each time the window is opened from the tray, because the app can run there for weeks. A failed check is logged and ignored; nothing checks while the owner works; `tauri dev` and `tauri build --debug` never check. The updater and process plugins are imported only in `lib/updates.ts` (ESLint enforces this).
 
 **Updater key custody (#112).** Generate the key pair once with `pnpm --filter @footconnect/desktop tauri signer generate`. The public key goes in `plugins.updater.pubkey` (committed). The private key and its password are stored in three places: the GitHub secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, the maintainer's password manager, and an encrypted offline copy. **Never commit the private key.** Losing it means installed apps can no longer verify updates, so the app must be reinstalled by hand at every venue. A local `tauri build` needs both variables set, because `createUpdaterArtifacts` is on.
 

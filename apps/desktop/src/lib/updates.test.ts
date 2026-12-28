@@ -71,6 +71,38 @@ describe("checkAtLaunch", () => {
   });
 });
 
+describe("check", () => {
+  it("offers an update published while the app was in the tray", async () => {
+    const check = vi.fn<UpdatePorts["check"]>(async () => null);
+    const { updates } = create(fakePorts({ check }).ports);
+    await updates.checkAtLaunch();
+    check.mockResolvedValue({ version: "0.1.2", downloadAndInstall: async () => {} });
+
+    await updates.check();
+
+    expect(updates.getSnapshot()).toEqual({ status: "available", version: "0.1.2" });
+  });
+
+  it("leaves a running install alone", async () => {
+    let finish!: () => void;
+    const { ports } = fakePorts({
+      check: async () => ({
+        version: "0.1.1",
+        downloadAndInstall: () => new Promise<void>((resolve) => (finish = resolve)),
+      }),
+    });
+    const { updates } = create(ports);
+    await updates.checkAtLaunch();
+    const done = updates.install();
+
+    await updates.check();
+
+    expect(updates.getSnapshot()).toEqual({ status: "installing", version: "0.1.1" });
+    finish();
+    await done;
+  });
+});
+
 describe("install", () => {
   it("downloads, installs, then relaunches", async () => {
     const { ports, installed, relaunch } = fakePorts();

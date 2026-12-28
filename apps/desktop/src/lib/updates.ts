@@ -21,8 +21,9 @@ export const INSTALL_FAILED_MESSAGE =
   "The update could not be installed. Try again, or keep working and it will retry at the next launch.";
 
 /**
- * The launch-time update rules. One check per launch, never during a session; a failed check is
- * logged and ignored; a failed install is reported and can be retried while the app keeps working.
+ * The update rules. One check at launch and one each time the window is opened again from the tray,
+ * never while the owner works; a failed check is logged and ignored; a failed install is reported and
+ * can be retried while the app keeps working.
  */
 export function createUpdates({
   ports,
@@ -44,6 +45,21 @@ export function createUpdates({
     for (const listener of listeners) listener();
   }
 
+  async function check(): Promise<void> {
+    if (!enabled) return;
+    let found: PendingUpdate | null;
+    try {
+      found = await ports.check();
+    } catch (error) {
+      log(error);
+      return;
+    }
+    // An install that has started keeps the update it started with.
+    if (!found || snapshot.status === "installing") return;
+    pending = found;
+    set({ status: "available", version: found.version });
+  }
+
   return {
     getSnapshot: (): UpdateSnapshot => snapshot,
     subscribe(listener: () => void): () => void {
@@ -52,16 +68,13 @@ export function createUpdates({
     },
 
     async checkAtLaunch(): Promise<void> {
-      if (!enabled || checked) return;
+      if (checked) return;
       checked = true;
-      try {
-        pending = await ports.check();
-      } catch (error) {
-        log(error);
-        return;
-      }
-      if (pending) set({ status: "available", version: pending.version });
+      await check();
     },
+
+    /** Again, when the window is opened from the tray. */
+    check,
 
     async install(): Promise<void> {
       if (!pending || snapshot.status === "installing") return;
@@ -76,7 +89,7 @@ export function createUpdates({
       }
     },
 
-    /** Hides the banner until the next launch. */
+    /** Hides the banner until the next check. */
     dismiss() {
       pending = null;
       set({ status: "idle" });

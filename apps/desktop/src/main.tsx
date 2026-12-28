@@ -14,9 +14,11 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { api, credentials, setAccessToken } from "@/lib/api";
 import { appUpdates } from "@/lib/appUpdates";
+import { hideOnClose } from "@/lib/appWindow";
 import { AuthProvider } from "@/lib/auth/AuthContext";
 import { createAuthStore } from "@/lib/auth/authStore";
 import { createSession } from "@/lib/auth/session";
+import { closingHides, readKeepRunning } from "@/lib/keepRunning";
 import { applyThemeVars } from "@/lib/themeVars";
 import { routeTree } from "./routeTree.gen";
 
@@ -61,6 +63,12 @@ function App() {
 }
 
 void auth.restore();
+
+hideOnClose({
+  hides: () => closingHides(auth.user, readKeepRunning(window.localStorage)),
+  // In the tray the app can run for weeks, so opening the window looks for an update like a launch does.
+  onReopened: () => void appUpdates.check(),
+}).catch((error: unknown) => console.warn("Closing the window will quit the app", error));
 
 // First, and in a root of its own: the window can be moved and closed whatever happens to the app.
 createRoot(document.getElementById("window-chrome")!).render(

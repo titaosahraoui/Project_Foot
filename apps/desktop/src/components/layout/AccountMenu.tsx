@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router";
-import { ChevronsUpDown, KeyRound, LogOut } from "lucide-react";
+import { ChevronsUpDown, KeyRound, LogOut, Settings } from "lucide-react";
+import { useState } from "react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -13,11 +14,13 @@ import {
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useAuth } from "@/lib/auth/AuthContext";
 import { accountInitials, roleLabel } from "@/lib/ownerNavigation";
+import { SettingsDialog } from "./SettingsDialog";
 
-/** Who is signed in, at the foot of the sidebar: their Role, Change password and Sign out. */
+/** Who is signed in, at the foot of the sidebar: their Role, Settings, Change password and Sign out. */
 export function AccountMenu() {
   const navigate = useNavigate();
   const { user, signOut } = useAuth();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   if (!user) return null;
   const role = roleLabel(user.roles);
 
@@ -49,6 +52,13 @@ export function AccountMenu() {
                 <DropdownMenuSeparator />
               </>
             )}
+            {/* Both settings are about staying for Windows alerts, which Admins do not get. */}
+            {role === "Pitch Owner" && (
+              <DropdownMenuItem onClick={() => setSettingsOpen(true)}>
+                <Settings aria-hidden />
+                Settings
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onClick={() => void navigate({ to: "/change-password" })}>
               <KeyRound aria-hidden />
               Change password
@@ -59,6 +69,7 @@ export function AccountMenu() {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </SidebarMenuItem>
     </SidebarMenu>
   );
