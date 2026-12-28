@@ -542,7 +542,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Captains act only for Teams they currently captain. Pitch Owners act only on their own Pitches, Bookings and matches.
 - Admin endpoints require the Admin Role and a human-readable reason.
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
-- Score submissions stay hidden until the viewer submits or the window closes.
+- Score submissions stay hidden until the viewer submits or the window closes. The notification says who submitted a score, never the score.
 - Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody, and is never given to anyone else. _(spec #296)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
