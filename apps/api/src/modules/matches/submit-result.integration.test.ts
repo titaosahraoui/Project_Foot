@@ -394,7 +394,6 @@ describe("submitResult and hidden consensus submissions (integration - M11-T03)"
       homeCaptainId,
       awayCaptainId,
       pitchOwnerId,
-      // The away Captain still has a score to submit, within 48 hours of the end.
       submitBy: new Date(matchEnd.getTime() + 48 * 3600 * 1000).toISOString(),
     });
   });

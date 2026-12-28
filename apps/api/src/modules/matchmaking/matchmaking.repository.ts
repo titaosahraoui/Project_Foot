@@ -249,8 +249,8 @@ export function findChallengeWithTeams(id: string, db: RepositoryContext = prism
   return db.matchChallenge.findUnique({
     where: { id },
     include: {
-      challengerTeam: { select: { id: true, name: true } },
-      opponentTeam: { select: { id: true, name: true } },
+      challengerTeam: { select: { name: true } },
+      opponentTeam: { select: { name: true, status: true } },
     },
   });
 }

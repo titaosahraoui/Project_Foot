@@ -586,15 +586,19 @@ export async function resolveEventNotifications(
       if (validRecipients.length === 0) throw new Error("Missing opposing captain ID in payload");
       // Never say the score: it stays hidden until the reader submits or the window closes.
       const submitter = isHome || isAway ? "Your opponent" : "The Pitch Owner";
-      const submitBy =
-        payload.submitBy && now < new Date(payload.submitBy)
-          ? ` Submit yours by ${formatDeadline(payload.submitBy)}.`
-          : "";
+      let submitYours = "";
+      if ((isHome || isAway) && payload.submitBy && now < new Date(payload.submitBy)) {
+        // Their own submission, if any, recorded its event too, perhaps after this one.
+        const theirs = `score:submitted:${payload.matchId}:${isHome ? "AWAY" : "HOME"}_CAPTAIN`;
+        if (!(await repo.findOutboxRecordByEventKey(theirs))) {
+          submitYours = ` Submit yours by ${formatDeadline(payload.submitBy)}.`;
+        }
+      }
       return validRecipients.map((recipientUserId) => ({
         recipientUserId,
         type: "SCORE_SUBMITTED",
         title: "Score Submitted",
-        body: `${submitter} submitted a score.${submitBy}`,
+        body: `${submitter} submitted a score.${submitYours}`,
         resourceType: "match",
         resourceId: payload.matchId,
         eventKey: `${eventKey}:${recipientUserId}`,

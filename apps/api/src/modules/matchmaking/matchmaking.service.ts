@@ -1155,6 +1155,8 @@ export async function sendChallengeReminder(
     const deadline = action.deadline.toISOString();
 
     if (challenge.status === "PENDING") {
+      // An archived Team can't answer.
+      if (challenge.opponentTeam.status === "ARCHIVED") return { sent: false };
       const sent = await notificationsService.sendReminder(
         `challenge:reminder:${challengeId}`,
         {

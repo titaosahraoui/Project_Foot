@@ -197,9 +197,23 @@ it.each(reminders.filter(({ type }) => type !== "SCORE_REMINDER"))(
   },
 );
 
+it("sends no reminder to someone who can't act: an archived Team, or a deleted Captain", async () => {
+  const [challenge, , , score] = await Promise.all(reminders.map((r) => r.waiting(hoursBefore(sunday, 24), sunday)));
+  await prisma.team.updateMany({
+    where: { members: { some: { userId: challenge!.recipientId } } },
+    data: { status: "ARCHIVED" },
+  });
+  await prisma.user.update({ where: { id: score!.recipientId }, data: { deletedAt: new Date() } });
+
+  await matchmakingService.sendChallengeReminder(challenge!.id, hoursBefore(sunday, 1));
+  await matchesService.sendScoreReminders(score!.id, hoursBefore(sunday, 1));
+  expect([...(await sent(challenge!.id)), ...(await sent(score!.id))]).toEqual([]);
+});
+
 it("queues each reminder as the challenge, the Booking and the match come to be", async () => {
-  const kickOff = new Date("2027-03-09T18:00:00.000Z");
-  const now = new Date("2027-03-07T10:00:00.000Z");
+  // Real dates: the database stamps each row's creation, which decides whether there is a reminder.
+  const now = new Date();
+  const kickOff = new Date(new Date(hoursBefore(now, -72)).setUTCHours(18, 0, 0, 0));
   const { home, away, match, booking, challengeId } = await world(kickOff);
   const { pitchId } = booking;
   const windows = await prisma.matchChallenge.findUniqueOrThrow({ where: { id: challengeId } });

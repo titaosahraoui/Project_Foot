@@ -1206,10 +1206,6 @@ export async function submitResult(
       tx,
     );
 
-    // The other Captain is told their own deadline, if they still have a score to submit.
-    const otherCaptain = { HOME_CAPTAIN: "AWAY_CAPTAIN", AWAY_CAPTAIN: "HOME_CAPTAIN", PITCH_OWNER: null }[assignedRole];
-    const otherIsDue = otherCaptain && !match.resultSubmissions.some((s) => s.role === otherCaptain);
-
     await notificationsService.recordOutboxEvent(
       `score:submitted:${match.id}:${assignedRole}`,
       "score.submitted",
@@ -1219,7 +1215,7 @@ export async function submitResult(
         homeCaptainId: match.homeCaptainId,
         awayCaptainId: match.awayCaptainId,
         pitchOwnerId: match.pitchOwnerId,
-        ...(otherIsDue && { submitBy: scoreAction(match.endAt).deadline.toISOString() }),
+        submitBy: scoreAction(match.endAt).deadline.toISOString(),
       },
       tx,
     );
@@ -2108,6 +2104,14 @@ export async function sendScoreReminders(
   tx?: RepositoryContext,
 ): Promise<{ sentCount: number }> {
   const execute = async (currentTx: RepositoryContext) => {
+    // A Team without Players keeps its last Captain on a match under way. Asked before locking,
+    // in the order a deletion takes its locks.
+    const captains = await repo.findMatchById(matchId, currentTx);
+    if (!captains) return { sentCount: 0 };
+    const deleted = await usersService.getDeletedUserIds(
+      [captains.homeCaptainId, captains.awayCaptainId],
+      currentTx,
+    );
     // Submitting a score waits for this lock.
     await repo.lockMatch(matchId, currentTx);
     const match = await repo.findMatchWithTeamsAndSubmissions(matchId, currentTx);
@@ -2120,7 +2124,7 @@ export async function sendScoreReminders(
       { role: "HOME_CAPTAIN", captainId: match.homeCaptainId, opponent: match.awayTeam },
       { role: "AWAY_CAPTAIN", captainId: match.awayCaptainId, opponent: match.homeTeam },
     ]) {
-      if (match.resultSubmissions.some((s) => s.role === side.role)) continue;
+      if (deleted.has(side.captainId) || match.resultSubmissions.some((s) => s.role === side.role)) continue;
       const sent = await notificationsService.sendReminder(
         `score:reminder:${matchId}:${side.role}`,
         {

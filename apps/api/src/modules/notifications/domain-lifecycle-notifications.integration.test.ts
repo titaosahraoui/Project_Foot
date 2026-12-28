@@ -529,24 +529,29 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       for (const notification of sent) expect(notification.body).toBe(body);
     });
 
-    it.each([
-      { when: "before", now: "2027-03-07T20:29:00.000Z", body: "Your opponent submitted a score. Submit yours by Sunday 21:30." },
-      { when: "after", now: "2027-03-07T20:30:00.000Z", body: "Your opponent submitted a score." },
-    ])("tells the other Captain their deadline when sent $when it", async ({ when, now, body }) => {
-      const key = `score:submitted:deadline-${when}-${runId}`;
-      createdOutboxKeys.push(key);
-
-      await notificationsService.recordOutboxEvent(key, "score.submitted", {
-        matchId: randomUUID(),
+    it("tells the other Captain their deadline while they still have a score to submit", async () => {
+      const matchId = randomUUID();
+      const payload = {
+        matchId,
         submitterRole: "HOME",
         homeCaptainId: captainAId,
         awayCaptainId: captainBId,
         submitBy: "2027-03-07T20:30:00.000Z",
-      });
-      await drainOutbox(new Date(now));
+      };
+      const bodies = async (now: string) =>
+        (await notificationsService.resolveEventNotifications("score.submitted", payload, "key", new Date(now))).map(
+          (n) => [n.recipientUserId, n.body],
+        );
 
-      const sent = await prisma.notification.findMany({ where: { eventKey: { startsWith: key } } });
-      expect(sent).toMatchObject([{ recipientUserId: captainBId, body }]);
+      const withDeadline = "Your opponent submitted a score. Submit yours by Sunday 21:30.";
+      expect(await bodies("2027-03-07T20:29:00.000Z")).toEqual([[captainBId, withDeadline]]);
+      expect(await bodies("2027-03-07T20:30:00.000Z")).toEqual([[captainBId, "Your opponent submitted a score."]]);
+
+      // Both Captains submitted before either message was sent.
+      const theirs = `score:submitted:${matchId}:AWAY_CAPTAIN`;
+      createdOutboxKeys.push(theirs);
+      await notificationsService.recordOutboxEvent(theirs, "score.submitted", { ...payload, submitterRole: "AWAY" });
+      expect(await bodies("2027-03-07T20:29:00.000Z")).toEqual([[captainBId, "Your opponent submitted a score."]]);
     });
 
     it("delivers Elo applied notifications with individual rating movements to both captains", async () => {
