@@ -80,7 +80,8 @@ export function MatchLineupEditor({
       : null;
   const answers = answersIn(repliesQuery.data);
   const sources = [teamQuery, matchLineupsQuery, ...(matchLineup ? [] : [savedLineupsQuery]), ...(hasReplies ? [repliesQuery] : [])];
-  const loading = sources.some((source) => source.isFetching);
+  // Not `isFetching`: a retry pauses while the app is in the background, with the old data still there.
+  const loading = sources.some((source) => source.fetchStatus !== "idle");
   const ready = !loading && sources.every((source) => source.isSuccess);
 
   const formatCode = (match.format as FormatCode) || "FIVE_A_SIDE";
