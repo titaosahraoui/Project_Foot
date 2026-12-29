@@ -172,9 +172,9 @@ export function occupancyOf(
   const whole = [{ startAt: period.from, endAt: period.to }];
   const passed = [{ startAt: period.from, endAt: now < period.to ? now : period.to }];
   for (const pitch of pitches) {
-    const hours = merge(pitch.open);
+    const hours = without(merge(pitch.open), pitch.closures);
     add(overlap(hours, whole), "open", false); // A cell for every open hour, also those to come.
-    const open = without(overlap(hours, passed), pitch.closures);
+    const open = overlap(hours, passed);
     add(open, "open");
     add(overlap(open, merge(pitch.booked)), "booked");
   }

@@ -194,8 +194,7 @@ describe("occupancy", () => {
       hours: [],
     });
     const closed = occupancy({ open: [range("18:00", "19:00")], closures: [range("00:00", "23:00")] });
-    expect(closed.percent).toBeNull();
-    expect(cells(closed)).toEqual([[1, 18, 0, 0]]);
+    expect(closed).toMatchObject({ percent: null, hours: [] });
   });
 
   it("counts only time that has passed, and keeps the hours to come without a percentage", () => {
