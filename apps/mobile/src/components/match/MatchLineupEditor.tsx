@@ -48,7 +48,7 @@ export function MatchLineupEditor({
   const [draft, setDraft] = useState<Map<string, string> | null>(null);
   /** The question about the Players who are Out, while it's open. */
   const [keepQuestion, setKeepQuestion] = useState<string | null>(null);
-  /** Changes each time the sheet opens or closes, so a slow check never acts on a later opening. */
+  /** Changes each time the sheet opens, closes or goes away with its page, so a slow check never acts on a later opening. */
   const opening = useRef(0);
   const [lineupError, setLineupError] = useState<string | null>(null);
 
@@ -153,11 +153,13 @@ export function MatchLineupEditor({
 
   // Start again each time the editor opens, once everything has loaded.
   useEffect(() => {
-    opening.current += 1;
     setDraft(null);
     setSelectedPosition(null);
     setLineupError(null);
     setKeepQuestion(null);
+    return () => {
+      opening.current += 1;
+    };
   }, [open]);
   useEffect(() => {
     if (!open || draft || !ready) return;
