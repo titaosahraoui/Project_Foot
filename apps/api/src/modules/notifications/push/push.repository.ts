@@ -50,7 +50,7 @@ export async function deleteDeadDevice(id: string, sentAt: Date): Promise<void> 
 /** One waiting delivery for each phone the account has now. */
 export async function createDeliveries(
   { notificationId, userId, expiresAt }: { notificationId: string; userId: string; expiresAt: Date },
-  tx: RepositoryContext,
+  tx: TransactionContext,
 ): Promise<void> {
   // Locked, so a phone being signed out waits, and then takes these with it.
   const devices = await tx.$queryRaw<{ id: string }[]>`
@@ -96,6 +96,14 @@ export async function claimDeliveries(
   });
 }
 export type ClaimedDelivery = Awaited<ReturnType<typeof claimDeliveries>>[number];
+
+/** Keeps deliveries this worker took, when sending them takes longer than expected. */
+export async function renewClaim(ids: string[], until: Date): Promise<void> {
+  await prisma.pushDelivery.updateMany({
+    where: { id: { in: ids }, status: "WAITING" },
+    data: { nextAttemptAt: until },
+  });
+}
 
 export async function markSent(
   sent: { id: string; ticketId: string }[],

@@ -1308,14 +1308,18 @@ export async function expireDueBookings(
     const expired = await repo.expireDueBookings(now, client);
     for (const b of expired) {
       await notificationsService.recordOutboxEvent(
-        `booking:expired:${b.id}`,
-        "booking.expired",
         {
-          bookingId: b.id,
-          pitchId: b.pitchId,
-          challengerCaptainId: b.organizerUserId,
-          challengerTeamId: b.challengerTeamId,
-          opponentTeamId: b.opponentTeamId,
+          eventKey: `booking:expired:${b.id}`,
+          eventType: "booking.expired",
+          payload: {
+            bookingId: b.id,
+            pitchId: b.pitchId,
+            challengerCaptainId: b.organizerUserId,
+            challengerTeamId: b.challengerTeamId,
+            opponentTeamId: b.opponentTeamId,
+          },
+          // Not when we noticed: after the worker was down, it is old news already.
+          occurredAt: b.ownerResponseDeadline,
         },
         client,
       );

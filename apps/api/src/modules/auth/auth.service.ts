@@ -15,6 +15,7 @@ import type {
 } from "@footconnect/shared";
 import { env } from "../../config/env";
 import {
+  readRefreshToken,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
@@ -287,14 +288,17 @@ export async function accountAccessState(
   return { passwordChangeRequired: session.mustChangePassword, sessionEnded };
 }
 
-/** Ends the session. With the phone's push address, the account's pushes also stop there. */
+/**
+ * Ends the session. With the phone's push address, the account's pushes also stop there, even if the
+ * session has expired by itself: the phone would otherwise go on receiving them.
+ */
 export async function logout(token: string | undefined, pushToken?: string): Promise<void> {
   if (!token) return;
   let payload: RefreshTokenPayload;
   try {
-    payload = verifyRefreshToken(token);
+    payload = readRefreshToken(token);
   } catch {
-    // Invalid/expired token on logout is a no-op.
+    // An invalid token on logout is a no-op.
     return;
   }
 

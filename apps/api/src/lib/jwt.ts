@@ -48,3 +48,9 @@ export function verifyRefreshToken(token: string): RefreshTokenPayload {
   const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET) as jwt.JwtPayload;
   return { userId: String(decoded.sub), jti: String(decoded.jti) };
 }
+
+/** The same, for a token that may have expired. Enough to sign out with, and nothing else. */
+export function readRefreshToken(token: string): RefreshTokenPayload {
+  const decoded = jwt.verify(token, env.JWT_REFRESH_SECRET, { ignoreExpiration: true }) as jwt.JwtPayload;
+  return { userId: String(decoded.sub), jti: String(decoded.jti) };
+}

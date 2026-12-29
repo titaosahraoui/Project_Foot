@@ -630,10 +630,15 @@ describe("Challenge Transitions (table-driven transition tests)", () => {
       challengerTeamId,
       opponentTeamId,
       organizerUserId: challengerCaptainId,
+      responseDeadline: now,
+      bookingDeadline: status === "ACCEPTED" ? now : null,
+      startAt: new Date(now.getTime() + 24 * 60 * 60 * 1000),
     });
 
     const eventKeys = () =>
-      vi.mocked(notificationsService.recordOutboxEvent).mock.calls.map((call) => call[0]);
+      vi
+        .mocked(notificationsService.recordOutboxEvent)
+        .mock.calls.map(([event]) => (typeof event === "string" ? event : event.eventKey));
 
     beforeEach(() => {
       vi.mocked(notificationsService.recordOutboxEvent).mockClear();

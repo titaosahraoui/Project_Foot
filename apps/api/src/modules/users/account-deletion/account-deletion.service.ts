@@ -124,10 +124,11 @@ async function deleteAccount(
 
     await bookingsService.eraseBookingTexts(userId, tx);
     await matchesService.eraseMatchTraces(userId, now, tx);
-    await notificationsService.deleteNotificationsOf(userId, tx);
     await deleteIdempotentResults(userId, tx);
     await externalSignInService.disconnectAll(userId, now, tx);
     await authService.endAllSessions(userId, tx);
+    // After the sessions and phones: signing out locks a phone before what is on its way there.
+    await notificationsService.deleteNotificationsOf(userId, tx);
     await repo.eraseAccount(userId, now, tx);
   });
 

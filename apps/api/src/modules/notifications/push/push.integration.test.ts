@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Job } from "bullmq";
+import jwt from "jsonwebtoken";
 import request from "supertest";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../../../app";
@@ -18,6 +19,8 @@ import {
 } from "../../../test/integration-helpers";
 import { createTestMatch, createTestTeam } from "../../../test/match-world";
 import { handleLifecycleJob } from "../../../workers/lifecycle.worker";
+import { expireDueBookings } from "../../bookings/bookings.service";
+import { expireDueChallenges } from "../../matchmaking/matchmaking.service";
 import * as notificationsService from "../notifications.service";
 import { deliverPushes } from "./push.service";
 
@@ -37,7 +40,7 @@ class ExpoStandIn {
   ticketFor: (message: Message) => Answer = () => ({ status: "ok", id: randomUUID() });
   receiptFor: (ticketId: string) => Answer | undefined = () => ({ status: "ok" });
   /** Answers a whole request instead, such as while Expo is down. */
-  refusal: (messages: Message[]) => Response | undefined = () => undefined;
+  refusal: (messages: Message[]) => Response | undefined | Promise<undefined> = () => undefined;
 
   readonly fetch = async (input: unknown, init?: RequestInit): Promise<Response> => {
     const body = JSON.parse(String(init?.body));
@@ -52,7 +55,7 @@ class ExpoStandIn {
     }
     expect(String(input)).toBe(`${EXPO}/send`);
     expect(body.length).toBeLessThanOrEqual(100);
-    const refusal = this.refusal(body);
+    const refusal = await this.refusal(body);
     if (refusal) return refusal;
     this.messages.push(...body);
     return Response.json({ data: body.map(this.ticketFor) });
@@ -277,6 +280,39 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     expect(expo.to(token).map(({ data }) => data.type)).toEqual(["MATCH_REMINDER"]);
   });
 
+  it("doesn't push that a challenge or a Booking request expired hours ago", async () => {
+    const captain = await registerTestUser(app);
+    const token = await register(captain);
+    const opponent = await registerTestUser(app);
+    const expireLate = async (lateBy: number) => {
+      const teams = [await createTestTeam([captain.user.id]), await createTestTeam([opponent.user.id])];
+      const startAt = fromNow(24 * HOUR);
+      const id = await createTestMatch(teams[0]!, teams[1]!, { startAt, status: "SCHEDULED" });
+      const { booking } = await prisma.match.findUniqueOrThrow({ where: { id }, include: { booking: true } });
+      const deadline = fromNow(-lateBy);
+      await prisma.matchChallenge.update({
+        where: { id: booking.challengeId },
+        data: { status: "PENDING", responseDeadline: deadline },
+      });
+      await prisma.booking.update({
+        where: { id: booking.id },
+        data: { status: "PENDING_OWNER_CONFIRMATION", ownerResponseDeadline: deadline },
+      });
+      // Not at the deadline: another job, or someone opening the app, can be the one to expire it.
+      await expireDueChallenges();
+      await expireDueBookings();
+      await drainOutbox();
+      await deliverPushes();
+    };
+    await expireLate(3 * HOUR);
+    expect(expo.to(token)).toEqual([]);
+    expect(await prisma.notification.count({ where: { recipientUserId: captain.user.id } })).toBe(2);
+    await expireLate(HOUR);
+    expect(new Set(expo.to(token).map(({ data }) => data.type))).toEqual(
+      new Set(["CHALLENGE_EXPIRED", "BOOKING_EXPIRED"]),
+    );
+  });
+
   it("drops a push the Player has already read in the Inbox", async () => {
     const player = await registerTestUser(app);
     const token = await register(player);
@@ -379,6 +415,20 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
       token: phone,
       platform: "ios",
     }).expect(401);
+  });
+
+  it("stops the pushes when the app signs out after its session has expired", async () => {
+    const player = await registerTestUser(app);
+    const phone = await register(player);
+    const expired = jwt.sign({}, env.JWT_REFRESH_SECRET, {
+      subject: player.user.id,
+      jwtid: randomUUID(),
+      expiresIn: -60,
+    });
+    await notify(player);
+    await request(app).post("/api/v1/auth/logout").send({ refreshToken: expired, pushToken: phone }).expect(204);
+    await deliverPushes();
+    expect(expo.to(phone)).toEqual([]);
   });
 
   it("removes one phone on request, only the Player's own", async () => {
@@ -516,6 +566,31 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     expo.refusal = () => undefined;
     await deliverPushes(at(fromNow(HOUR)));
     expect(expo.to(foreign)).toEqual([]);
+  });
+
+  it("keeps the pushes it is still sorting out from another worker", async () => {
+    const players = await Promise.all(Array.from({ length: 4 }, () => registerTestUser(app)));
+    const phones = await Promise.all(players.map((player) => register(player)));
+    for (const player of players) await notify(player);
+    // Expo refuses every request with more than one message, and all of it takes longer than a claim lasts.
+    let time = Date.now();
+    const clock = () => new Date(time);
+    let requests = 0;
+    let otherWorker: Promise<void> | undefined;
+    expo.refusal = (messages) => {
+      time += 25_000;
+      requests += 1;
+      if (requests === 5) {
+        return (otherWorker = deliverPushes(clock)).then(() => undefined);
+      }
+      return messages.length > 1
+        ? Response.json({ errors: [{ code: "VALIDATION_ERROR" }] }, { status: 400 })
+        : undefined;
+    };
+    await deliverPushes(clock);
+    await otherWorker;
+    expect(otherWorker).toBeDefined();
+    expect(phones.map((token) => expo.to(token).length)).toEqual([1, 1, 1, 1]);
   });
 
   it("deletes a phone Expo says is gone, at once or in the receipt", async () => {

@@ -64,6 +64,7 @@ export type RefreshInput = z.infer<typeof refreshSchema>;
  */
 export const logoutSchema = z.object({
   refreshToken: z.string().optional(),
+  /** Any text: an address we wouldn't accept must not stop anyone from signing out. */
   pushToken: z.string().optional(),
 });
 export type LogoutInput = z.infer<typeof logoutSchema>;

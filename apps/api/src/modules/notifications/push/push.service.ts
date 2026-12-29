@@ -7,7 +7,7 @@ import type {
 import { env } from "../../../config/env";
 import { computeBackoffMs } from "../../../lib/backoff";
 import { logger } from "../../../lib/logger";
-import { withTransaction, type RepositoryContext } from "../../../lib/transaction";
+import { withTransaction, type RepositoryContext, type TransactionContext } from "../../../lib/transaction";
 import { assertSessionLive } from "../../auth/live-session.service";
 import * as usersService from "../../users/users.service";
 import {
@@ -92,7 +92,7 @@ export const pushExpiry = (occurredAt: Date) => new Date(occurredAt.getTime() + 
 export async function queuePushes(
   notification: { id: string; recipientUserId: string; type: string },
   expiresAt: Date,
-  tx: RepositoryContext,
+  tx: TransactionContext,
 ): Promise<void> {
   if (!pushGroupOf(notification.type)) return;
   const { id: notificationId, recipientUserId: userId } = notification;
@@ -113,18 +113,24 @@ export async function deliverPushes(clock: () => Date = () => new Date()): Promi
 
   for (;;) {
     const now = clock();
-    const until = new Date(now.getTime() + CLAIM_MS);
-    const claimed = await repo.claimDeliveries("WAITING", platforms, { now, until, limit: EXPO_BATCH_SIZE });
-    const answered = await sendClaimed(claimed, now);
+    const claimed = await repo.claimDeliveries("WAITING", platforms, {
+      now,
+      until: claimEnd(now),
+      limit: EXPO_BATCH_SIZE,
+    });
+    const answered = await sendClaimed(claimed, clock);
     if (!answered || claimed.length < EXPO_BATCH_SIZE) break;
   }
 
   await checkReceipts(platforms, clock());
 }
 
+const claimEnd = (now: Date) => new Date(now.getTime() + CLAIM_MS);
+
 /** False if Expo couldn't be reached. */
-async function sendClaimed(claimed: repo.ClaimedDelivery[], now: Date): Promise<boolean> {
+async function sendClaimed(claimed: repo.ClaimedDelivery[], clock: () => Date): Promise<boolean> {
   if (claimed.length === 0) return true;
+  const now = clock();
   const recipients = [...new Set(claimed.map(({ notification }) => notification.recipientUserId))];
   const [switches, unread] = await Promise.all([
     usersService.getPushSwitches(recipients),
@@ -141,15 +147,31 @@ async function sendClaimed(claimed: repo.ClaimedDelivery[], now: Date): Promise<
     );
   };
   await repo.settle(claimed.filter((delivery) => !isWanted(delivery)).map(({ id }) => id), "DROPPED");
-  return sendBatch(claimed.filter(isWanted), unread, now);
+
+  const batches = [claimed.filter(isWanted)];
+  for (let batch = batches.shift(); batch; batch = batches.shift()) {
+    const result = await sendBatch(batch, unread, clock());
+    if (result === "unreachable") {
+      await postpone([batch, ...batches].flat(), clock());
+      return false;
+    }
+    if (result === "refused") {
+      // One wrong message must not hold up everyone else's: halve the batch until it is alone.
+      const half = Math.ceil(batch.length / 2);
+      batches.unshift(batch.slice(0, half), batch.slice(half));
+      await repo.renewClaim(batches.flat().map(({ id }) => id), claimEnd(clock()));
+    }
+  }
+  return true;
 }
 
+/** `refused` means Expo takes none of it because of one message, and nothing has been saved. */
 async function sendBatch(
   deliveries: repo.ClaimedDelivery[],
   unread: Map<string, number>,
   now: Date,
-): Promise<boolean> {
-  if (deliveries.length === 0) return true;
+): Promise<"done" | "refused" | "unreachable"> {
+  if (deliveries.length === 0) return "done";
 
   let tickets: PushTicket[];
   try {
@@ -165,24 +187,14 @@ async function sendBatch(
     );
   } catch (err) {
     const error = (err as Error).message;
-    if (err instanceof PushRequestRefused) {
-      if (deliveries.length === 1) {
-        logger.warn({ error, deliveryId: deliveries[0]!.id }, "Expo refused a push");
-        await repo.settle([deliveries[0]!.id], "FAILED");
-        return true;
-      }
-      // One wrong message must not hold up everyone else's.
-      const half = Math.ceil(deliveries.length / 2);
-      const first = await sendBatch(deliveries.slice(0, half), unread, now);
-      const second = await sendBatch(deliveries.slice(half), unread, now);
-      return first && second;
+    if (!(err instanceof PushRequestRefused)) {
+      logger.warn({ error }, "Could not reach Expo; trying these pushes again later");
+      return "unreachable";
     }
-    logger.warn({ error, count: deliveries.length }, "Could not reach Expo; trying these pushes again later");
-    for (const { id, attempts } of deliveries) {
-      const delay = computeBackoffMs(Math.min(attempts + 1, MAX_BACKOFF_ATTEMPTS));
-      await repo.postpone(id, attempts + 1, new Date(now.getTime() + delay));
-    }
-    return false;
+    if (deliveries.length > 1) return "refused";
+    logger.warn({ error, deliveryId: deliveries[0]!.id }, "Expo refused a push");
+    await repo.settle([deliveries[0]!.id], "FAILED");
+    return "done";
   }
 
   const outcomes = deliveries.map((delivery, i) => ({ delivery, ticket: tickets[i]! }));
@@ -196,7 +208,14 @@ async function sendBatch(
   for (const { delivery, ticket } of outcomes) {
     if ("error" in ticket) await fail(delivery, ticket.error, now);
   }
-  return true;
+  return "done";
+}
+
+async function postpone(deliveries: repo.ClaimedDelivery[], now: Date): Promise<void> {
+  for (const { id, attempts } of deliveries) {
+    const delay = computeBackoffMs(Math.min(attempts + 1, MAX_BACKOFF_ATTEMPTS));
+    await repo.postpone(id, attempts + 1, new Date(now.getTime() + delay));
+  }
 }
 
 async function fail(delivery: repo.ClaimedDelivery, error: string, sentAt: Date): Promise<void> {
