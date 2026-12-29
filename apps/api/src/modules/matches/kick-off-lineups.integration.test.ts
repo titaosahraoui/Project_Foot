@@ -259,6 +259,29 @@ describe("a Captain submitting at the moment of kick-off", () => {
     expect(await submitting).toMatchObject({ status: 409, code: "CONFLICT" });
     expect((await kept(matchId, home)).map((s) => s.source)).toEqual(["SAVED_LINEUP"]);
   });
+
+  it("is refused past kick-off too when nothing was kept, with everyone Out", async () => {
+    const startAt = new Date(Date.now() + 1_500);
+    const [home, away] = await Promise.all([newTeam(), newTeam()]);
+    const matchId = await createTestMatch(home, away, { startAt, status: "SCHEDULED" });
+    await saveTestLineup(home, new Date(startAt.getTime() - 60_000));
+    await reply(matchId, home, home.playerIds, "OUT");
+    const { formationCode, positions } = SUPPORTED_FORMATIONS.FIVE_A_SIDE;
+    const slots = home.playerIds.map((userId, i) => ({ userId, positionCode: positions[i]!, sortOrder: i }));
+
+    let submitting: Promise<unknown> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${matchId} FOR UPDATE`;
+      submitting = matchesService
+        .submitMatchLineup(home.captainId, matchId, home.id, { formationCode, slots })
+        .catch((error: unknown) => error);
+      await new Promise((resolve) => setTimeout(resolve, startAt.getTime() - Date.now() + 100));
+      await matchesService.keepLineupsAtKickOff(matchId, new Date(), tx);
+    });
+
+    expect(await submitting).toMatchObject({ status: 409, code: "CONFLICT" });
+    expect(await kept(matchId, home)).toHaveLength(0);
+  });
 });
 
 describe("the lineup-lock job", () => {

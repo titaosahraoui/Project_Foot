@@ -641,7 +641,7 @@ export async function submitMatchLineup(
   teamId: string,
   input: SubmitMatchLineupInput,
   options?: { isReplacement?: boolean; reason?: string; actorRoles?: string[] },
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<MatchLineupSnapshot> {
   const match = await repo.findMatchById(matchId);
   if (!match) {
@@ -665,13 +665,16 @@ export async function submitMatchLineup(
   }
 
   const startAt = match.startAt instanceof Date ? match.startAt : new Date(match.startAt);
-  if (now >= startAt) {
-    throw new HttpError(
-      409,
-      "Lineup submission is closed after match start",
-      "CONFLICT",
-    );
-  }
+  const assertBeforeStart = () => {
+    if ((now ?? new Date()) >= startAt) {
+      throw new HttpError(
+        409,
+        "Lineup submission is closed after match start",
+        "CONFLICT",
+      );
+    }
+  };
+  assertBeforeStart();
 
   const slots = input.slots ?? (input as any).players;
   if (!slots || !Array.isArray(slots) || slots.length === 0) {
@@ -710,6 +713,7 @@ export async function submitMatchLineup(
   return withTransaction(async (tx) => {
     // Kick-off, or another submission, may have settled the Lineup since the checks above.
     await repo.lockMatch(matchId, tx);
+    assertBeforeStart();
     const latest = await repo.findLatestLineupSnapshot(matchId, teamId, tx);
     if (latest?.id !== existing?.id) {
       throw new HttpError(
@@ -768,7 +772,7 @@ export async function replaceMatchLineup(
   teamId: string,
   input: ReplaceMatchLineupInput,
   options?: { reason?: string },
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<MatchLineupSnapshot> {
   return submitMatchLineup(
     actorId,
