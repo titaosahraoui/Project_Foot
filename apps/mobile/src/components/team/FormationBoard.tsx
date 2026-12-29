@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { replyWord, type AnswersByPlayer } from "../../lib/match-replies";
 import type { FormatCode, PlayerCard } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import { Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Line, Rect } from "react-native-svg";
 
 export interface TacticalPosition {
@@ -114,6 +114,9 @@ export function FormationBoard({
   interactive = false,
 }: FormationBoardProps) {
   const config = FORMATION_CONFIGS[format];
+  const { fontScale } = useWindowDimensions();
+  // Android scales a line's height past its font's cap, up to 2 times.
+  const replyLine = answers ? 20 * Math.min(fontScale, 2) : 0;
   const memberMap = new Map(members.map((m) => [m.userId, m]));
   const slotMap = new Map(slots.map((s) => [s.positionCode, s]));
   const size = format === "ELEVEN_A_SIDE" ? 40 : 44;
@@ -122,7 +125,7 @@ export function FormationBoard({
     <View className="bg-surface-sunken border-border relative aspect-[0.76] w-full max-h-[520px] overflow-hidden rounded-xl border">
       <PitchLines />
       {/* Lifted by the Reply line, so the goalkeeper's isn't cut off at the bottom. */}
-      <View className="absolute inset-x-0 top-0" style={{ bottom: answers ? 20 : 0 }}>
+      <View className="absolute inset-x-0 top-0" style={{ bottom: replyLine }}>
         {config.positions.map((pos) => {
           const slot = slotMap.get(pos.code);
           const player = slot ? memberMap.get(slot.userId) : undefined;

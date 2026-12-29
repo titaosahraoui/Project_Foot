@@ -3,9 +3,10 @@ import { ConfirmDialog, ScreenState } from "@/components/screen";
 import { Button } from "@/components/stadium";
 import { Text } from "@/components/ui/text";
 import { PortalHost } from "@rn-primitives/portal";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ApiError } from "@footconnect/api-client";
 import type { FormatCode, MatchDetail, MatchTeamReplies } from "@footconnect/shared";
 import { CircleAlert } from "lucide-react-native";
 import { FORMATION_CONFIGS, FormationBoard } from "../team/FormationBoard";
@@ -47,6 +48,8 @@ export function MatchLineupEditor({
   const [draft, setDraft] = useState<Map<string, string> | null>(null);
   /** The question about the Players who are Out, while it's open. */
   const [keepQuestion, setKeepQuestion] = useState<string | null>(null);
+  /** Changes each time the sheet opens or closes, so a slow check never acts on a later opening. */
+  const opening = useRef(0);
   const [lineupError, setLineupError] = useState<string | null>(null);
 
   const teamQuery = useQuery({ queryKey: queryKeys.team(captainTeamId), queryFn: () => api.getTeam(captainTeamId), enabled: open });
@@ -78,15 +81,15 @@ export function MatchLineupEditor({
   const answers = answersIn(repliesQuery.data);
   const sources = [teamQuery, matchLineupsQuery, ...(matchLineup ? [] : [savedLineupsQuery]), ...(hasReplies ? [repliesQuery] : [])];
   const loading = sources.some((source) => source.isFetching);
-  const ready = !loading && sources.every((source) => source.data);
+  const ready = !loading && sources.every((source) => source.isSuccess);
 
   const formatCode = (match.format as FormatCode) || "FIVE_A_SIDE";
   const formationConfig = FORMATION_CONFIGS[formatCode] ?? FORMATION_CONFIGS.FIVE_A_SIDE;
 
   // Submit Lineup Mutation
   const submitLineupMutation = useMutation({
-    /** Saves the Lineup, or returns the question to ask first when somebody in it is Out. */
-    mutationFn: async ({ keepOut }: { keepOut: boolean }): Promise<string | null> => {
+    /** Saves the Lineup, unless somebody in it is Out and the Captain must be asked first. */
+    mutationFn: async ({ keepOut, from }: { keepOut: boolean; from: number }): Promise<{ saved: boolean; question?: string }> => {
       if (!captainTeamId || !match) {
         throw new Error("Missing captain team or match");
       }
@@ -94,7 +97,8 @@ export function MatchLineupEditor({
       if (!keepOut && hasReplies && draft) {
         // Read again: a Player may have said Out while the sheet was open. If that fails, so does saving.
         const out = playersOut(draft, members, answersIn((await repliesQuery.refetch({ throwOnError: true })).data));
-        if (out.length > 0) return keepOutWords(out.map((player) => player.displayName));
+        if (opening.current !== from) return { saved: false };
+        if (out.length > 0) return { saved: false, question: keepOutWords(out.map((player) => player.displayName)) };
       }
 
       const slotsPayload = formationConfig.positions
@@ -119,13 +123,11 @@ export function MatchLineupEditor({
         replace: hasExisting ? true : undefined,
         reason: hasExisting ? "Lineup modified by captain" : undefined,
       });
-      return null;
+      return { saved: true };
     },
-    onSuccess: async (question) => {
-      if (question) {
-        setKeepQuestion(question);
-        return;
-      }
+    onSuccess: async ({ saved, question }) => {
+      if (question) setKeepQuestion(question);
+      if (!saved) return;
       // Invalidate queries by matchId
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) }),
@@ -135,20 +137,23 @@ export function MatchLineupEditor({
       onClose();
       setLineupError(null);
     },
-    onError: async (err: any) => {
-      // Refresh match and lineup state on error to sync with server truth (stale state prevention)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.matchLineups(matchId) }),
-      ]);
-      setLineupError(
-        err?.message || "Couldn't save the lineup. Check every position and try again.",
-      );
+    onError: async (err, { from }) => {
+      // Only when the API refused: with it down, the match would fail to load too and take the sheet with it.
+      if (err instanceof ApiError && err.status < 500) {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.matchLineups(matchId) }),
+        ]);
+      }
+      if (opening.current === from) {
+        setLineupError(err.message || "Couldn't save the lineup. Check every position and try again.");
+      }
     },
   });
 
   // Start again each time the editor opens, once everything has loaded.
   useEffect(() => {
+    opening.current += 1;
     setDraft(null);
     setSelectedPosition(null);
     setLineupError(null);
@@ -243,7 +248,7 @@ export function MatchLineupEditor({
                 disabled={!isLineupReady}
                 onPress={() => {
                   setSelectedPosition(null);
-                  submitLineupMutation.mutate({ keepOut: false });
+                  submitLineupMutation.mutate({ keepOut: false, from: opening.current });
                 }}
               />
             </>
@@ -252,7 +257,7 @@ export function MatchLineupEditor({
           ) : (
             <ScreenState
               state="error"
-              onRetry={() => sources.forEach((source) => void (source.data ? null : source.refetch()))}
+              onRetry={() => sources.forEach((source) => void (source.isSuccess ? null : source.refetch()))}
             />
           )}
         </ScrollView>
@@ -265,7 +270,7 @@ export function MatchLineupEditor({
           description="Keep them in the Lineup?"
           confirmLabel="Keep them"
           cancelLabel="Change the Lineup"
-          onConfirm={() => submitLineupMutation.mutate({ keepOut: true })}
+          onConfirm={() => submitLineupMutation.mutate({ keepOut: true, from: opening.current })}
           portalHost={PORTAL_HOST}
         />
         <PortalHost name={PORTAL_HOST} />
