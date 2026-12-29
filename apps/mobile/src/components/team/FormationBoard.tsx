@@ -1,5 +1,6 @@
 import { Text } from "@/components/ui/text";
 import { cn } from "@/lib/utils";
+import { replyWord, type AnswersByPlayer } from "../../lib/match-replies";
 import type { FormatCode, PlayerCard } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -74,6 +75,8 @@ export interface FormationBoardProps {
   format: FormatCode;
   slots?: FormationSlotAssignment[];
   members?: PlayerCard[];
+  /** With Replies, each chosen Player shows theirs under their name. */
+  answers?: AnswersByPlayer;
   selectedPositionCode?: string | null;
   onSlotPress?: (positionCode: string, currentUserId?: string) => void;
   interactive?: boolean;
@@ -105,6 +108,7 @@ export function FormationBoard({
   format,
   slots = [],
   members = [],
+  answers = null,
   selectedPositionCode = null,
   onSlotPress,
   interactive = false,
@@ -121,7 +125,9 @@ export function FormationBoard({
         const slot = slotMap.get(pos.code);
         const player = slot ? memberMap.get(slot.userId) : undefined;
         const selected = selectedPositionCode === pos.code;
-        const label = `${pos.label}, ${player ? player.displayName : "no Player yet"}`;
+        const answer = player && answers ? (answers.get(player.userId) ?? null) : undefined;
+        const reply = answer === undefined ? null : replyWord(answer);
+        const label = [pos.label, player ? player.displayName : "no Player yet", reply].filter(Boolean).join(", ");
         const node = (
           <>
             <View
@@ -140,6 +146,11 @@ export function FormationBoard({
             >
               {player ? firstName(player.displayName) : " "}
             </Text>
+            {reply ? (
+              <Text numberOfLines={1} className="text-xs" style={{ color: answer === "OUT" ? colors.draw : colors.textSecondary }}>
+                {reply}
+              </Text>
+            ) : null}
           </>
         );
         const place = {

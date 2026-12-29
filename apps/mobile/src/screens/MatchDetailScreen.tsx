@@ -132,8 +132,6 @@ export function MatchDetailScreen({ route, navigation }: Props) {
 
   const captainTeamId = side === "home" ? match.homeTeamId : match.awayTeamId;
   const captainTeamName = side === "home" ? match.homeTeam.name : match.awayTeam.name;
-  const captainSnapshot =
-    (side === "home" ? lineupsQuery.data?.homeTeam.current : lineupsQuery.data?.awayTeam.current) ?? null;
   const canChangeLineup = viewerIsCaptain && match.viewerActions.canSubmitLineup;
 
   const openDirections = () => {
@@ -234,7 +232,6 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           onClose={() => setLineupOpen(false)}
           captainTeamId={captainTeamId}
           captainTeamName={captainTeamName}
-          currentCaptainSnapshot={captainSnapshot}
         />
       ) : null}
 

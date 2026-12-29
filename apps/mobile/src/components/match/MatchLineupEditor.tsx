@@ -1,46 +1,81 @@
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ConfirmDialog, ScreenState } from "@/components/screen";
 import { Button } from "@/components/stadium";
 import { Text } from "@/components/ui/text";
+import { PortalHost } from "@rn-primitives/portal";
 import { useEffect, useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FormatCode, MatchDetail, MatchLineupSnapshot, TeamDetail } from "@footconnect/shared";
+import type { FormatCode, MatchDetail } from "@footconnect/shared";
 import { CircleAlert } from "lucide-react-native";
 import { FORMATION_CONFIGS, FormationBoard } from "../team/FormationBoard";
 import { LineupPlayerList } from "../team/LineupPlayerList";
 import { api } from "../../lib/api";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
+import { choosePlayer } from "../../lib/lineup";
+import { keepOutWords, playersOut, startingDraft, teamRepliesAfter } from "../../lib/match-replies";
 import { useDialogOpen } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
+import { useReplies } from "./useReplies";
 
-/** The Captain's lineup for one match, in a sheet: tap a position, then choose its Player. */
+/** A dialog must open inside the sheet: the app's own host draws behind it. */
+const PORTAL_HOST = "match-lineup";
+
+/**
+ * The Captain's Lineup for one match, in a sheet: tap a position, then choose its Player. It starts
+ * from the Lineup set for the match, otherwise the Team's saved one, without the Players who are
+ * Out. Saving with one of them in it asks first.
+ */
 export function MatchLineupEditor({
   match,
   open,
   onClose,
   captainTeamId,
   captainTeamName,
-  currentCaptainSnapshot,
 }: {
   match: MatchDetail;
   open: boolean;
   onClose: () => void;
   captainTeamId: string;
   captainTeamName: string;
-  currentCaptainSnapshot: MatchLineupSnapshot | null;
 }) {
   const matchId = match.id;
   const queryClient = useQueryClient();
   useDialogOpen(open, onClose);
   const [selectedPosition, setSelectedPosition] = useState<string | null>(null);
-  const [draftSlots, setDraftSlots] = useState<Map<string, string>>(new Map());
+  /** Null until everything it starts from has loaded. */
+  const [draft, setDraft] = useState<Map<string, string> | null>(null);
+  /** The question about the Players who are Out, while it's open. */
+  const [keepQuestion, setKeepQuestion] = useState<string | null>(null);
   const [lineupError, setLineupError] = useState<string | null>(null);
 
-  const { data: captainTeam } = useQuery<TeamDetail>({
-    queryKey: queryKeys.team(captainTeamId),
-    queryFn: () => api.getTeam(captainTeamId),
+  const teamQuery = useQuery({ queryKey: queryKeys.team(captainTeamId), queryFn: () => api.getTeam(captainTeamId), enabled: open });
+  const matchLineupsQuery = useQuery({
+    queryKey: queryKeys.matchLineups(matchId),
+    queryFn: () => api.getMatchLineups(matchId),
     enabled: open,
   });
+  const savedLineupsQuery = useQuery({
+    queryKey: queryKeys.teamLineups(captainTeamId),
+    queryFn: () => api.getTeamLineups(captainTeamId),
+    enabled: open,
+  });
+  const hasReplies = Boolean(match.viewerReplies?.some((entry) => entry.teamId === captainTeamId));
+  const repliesQuery = useQuery({
+    queryKey: queryKeys.matchReplies(matchId, captainTeamId),
+    queryFn: () => api.getMatchReplies(matchId, captainTeamId),
+    enabled: open && hasReplies,
+  });
+  const { changes } = useReplies(match);
+
+  const members = teamQuery.data?.members ?? [];
+  const matchLineup =
+    (captainTeamId === match.homeTeamId ? matchLineupsQuery.data?.homeTeam : matchLineupsQuery.data?.awayTeam)?.current ?? null;
+  const replies = hasReplies && repliesQuery.data ? teamRepliesAfter(repliesQuery.data, changes) : null;
+  const answers = replies && new Map(replies.players.map((player) => [player.userId, player.reply?.answer ?? null]));
+  const sources = [teamQuery, matchLineupsQuery, savedLineupsQuery, ...(hasReplies ? [repliesQuery] : [])];
+  const loading = sources.some((source) => source.isFetching);
+  const ready = !loading && sources.every((source) => source.data);
 
   const formatCode = (match.format as FormatCode) || "FIVE_A_SIDE";
   const formationConfig = FORMATION_CONFIGS[formatCode] ?? FORMATION_CONFIGS.FIVE_A_SIDE;
@@ -54,7 +89,7 @@ export function MatchLineupEditor({
 
       const slotsPayload = formationConfig.positions
         .map((pos, idx) => {
-          const uId = draftSlots.get(pos.code);
+          const uId = draft?.get(pos.code);
           if (!uId) return null;
           return {
             userId: uId,
@@ -66,7 +101,7 @@ export function MatchLineupEditor({
           (s): s is { userId: string; positionCode: string; sortOrder: number } => s !== null,
         );
 
-      const hasExisting = !!currentCaptainSnapshot;
+      const hasExisting = !!matchLineup;
 
       return api.submitMatchLineup(matchId, captainTeamId, {
         formationCode: formationConfig.formationCode,
@@ -97,49 +132,41 @@ export function MatchLineupEditor({
     },
   });
 
-  // Start from the current lineup each time the editor opens.
+  // Start again each time the editor opens, once everything has loaded.
   useEffect(() => {
-    if (!open) return;
-    const existing = currentCaptainSnapshot;
-    const initialMap = new Map<string, string>();
-    if (existing?.players) {
-      for (const p of existing.players) {
-        initialMap.set(p.positionCode, p.userId);
-      }
-    }
-    setDraftSlots(initialMap);
+    if (open) return;
+    setDraft(null);
     setSelectedPosition(null);
     setLineupError(null);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+    setKeepQuestion(null);
+  }, [open]);
+  useEffect(() => {
+    if (!open || draft || !ready) return;
+    const saved = savedLineupsQuery.data?.find((lineup) => lineup.format === formatCode);
+    setDraft(startingDraft(matchLineup?.players ?? saved?.slots ?? [], members, answers));
+  }, [open, draft, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleAssignPlayer = (userId: string) => {
-    if (!selectedPosition) return;
-    setDraftSlots((prev) => {
-      const next = new Map(prev);
-      for (const [pos, id] of next.entries()) {
-        if (id === userId) next.delete(pos);
-      }
-      next.set(selectedPosition, userId);
-      return next;
-    });
-    setSelectedPosition(null);
+  const choose = (userId: string | null) => {
+    if (selectedPosition) setDraft((old) => old && choosePlayer(old, selectedPosition, userId));
   };
 
-  const handleClearSlot = () => {
-    if (!selectedPosition) return;
-    setDraftSlots((prev) => {
-      const next = new Map(prev);
-      next.delete(selectedPosition);
-      return next;
-    });
+  const save = () => {
+    const out = draft ? playersOut(draft, members, answers) : [];
+    if (out.length > 0) setKeepQuestion(keepOutWords(out.map((player) => player.displayName)));
+    else submitLineupMutation.mutate();
   };
 
-  const filledCount = draftSlots.size;
-  const isLineupReady = filledCount === formationConfig.playerCount && draftSlots.has("GK");
+  const filledCount = draft?.size ?? 0;
+  const isLineupReady = filledCount === formationConfig.playerCount && Boolean(draft?.has("GK"));
   const positionConfig = formationConfig.positions.find((p) => p.code === selectedPosition);
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal
+      visible={open}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => (keepQuestion ? setKeepQuestion(null) : onClose())}
+    >
       <View className="bg-background flex-1">
         <View className="border-border flex-row items-center gap-3 border-b px-4 py-3">
           <View className="flex-1 gap-0.5">
@@ -163,42 +190,71 @@ export function MatchLineupEditor({
             ) : null}
           </View>
 
-          <Text className="text-text-secondary text-base tabular-nums">
-            Tap a position to choose a Player. {filledCount} of {formationConfig.playerCount} chosen.
-          </Text>
+          {draft ? (
+            <>
+              <Text className="text-text-secondary text-base tabular-nums">
+                Tap a position to choose a Player. {filledCount} of {formationConfig.playerCount} chosen.
+              </Text>
 
-          <FormationBoard
-            format={formatCode}
-            slots={Array.from(draftSlots.entries()).map(([pos, uId], idx) => ({
-              positionCode: pos,
-              userId: uId,
-              sortOrder: idx,
-            }))}
-            members={captainTeam?.members ?? []}
-            selectedPositionCode={selectedPosition}
-            onSlotPress={(pos) => setSelectedPosition((old) => (old === pos ? null : pos))}
-            interactive
-          />
+              <FormationBoard
+                format={formatCode}
+                slots={Array.from(draft.entries()).map(([pos, uId], idx) => ({
+                  positionCode: pos,
+                  userId: uId,
+                  sortOrder: idx,
+                }))}
+                members={members}
+                answers={answers}
+                selectedPositionCode={selectedPosition}
+                onSlotPress={(pos) => setSelectedPosition((old) => (old === pos ? null : pos))}
+                interactive
+              />
 
-          {selectedPosition && positionConfig ? (
-            <LineupPlayerList
-              positionLabel={`${positionConfig.label} (${positionConfig.code})`}
-              members={captainTeam?.members ?? []}
-              slots={draftSlots}
-              positionCode={selectedPosition}
-              onPick={handleAssignPlayer}
-              onClear={handleClearSlot}
+              {selectedPosition && positionConfig ? (
+                <LineupPlayerList
+                  positionLabel={`${positionConfig.label} (${positionConfig.code})`}
+                  members={members}
+                  answers={answers}
+                  slots={draft}
+                  positionCode={selectedPosition}
+                  onPick={(userId) => {
+                    choose(userId);
+                    setSelectedPosition(null);
+                  }}
+                  onClear={() => choose(null)}
+                />
+              ) : null}
+
+              <Button
+                variant={isLineupReady ? "lime" : "missing"}
+                label={isLineupReady ? "Save lineup" : `Choose all ${formationConfig.playerCount} positions`}
+                busy={submitLineupMutation.isPending}
+                disabled={!isLineupReady}
+                onPress={save}
+              />
+            </>
+          ) : loading || ready ? (
+            <ScreenState state="loading" />
+          ) : (
+            <ScreenState
+              state="error"
+              onRetry={() => sources.forEach((source) => void (source.data ? null : source.refetch()))}
             />
-          ) : null}
-
-          <Button
-            variant={isLineupReady ? "lime" : "missing"}
-            label={isLineupReady ? "Save lineup" : `Choose all ${formationConfig.playerCount} positions`}
-            busy={submitLineupMutation.isPending}
-            disabled={!isLineupReady}
-            onPress={() => submitLineupMutation.mutate()}
-          />
+          )}
         </ScrollView>
+        <ConfirmDialog
+          open={keepQuestion !== null}
+          onOpenChange={(asking) => {
+            if (!asking) setKeepQuestion(null);
+          }}
+          title={keepQuestion ?? ""}
+          description="Keep them in the Lineup?"
+          confirmLabel="Keep them"
+          cancelLabel="Change the Lineup"
+          onConfirm={() => submitLineupMutation.mutate()}
+          portalHost={PORTAL_HOST}
+        />
+        <PortalHost name={PORTAL_HOST} />
       </View>
     </Modal>
   );

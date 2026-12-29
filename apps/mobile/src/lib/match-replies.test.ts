@@ -1,8 +1,12 @@
 import type { MatchReply, MatchSummary, MatchTeamReplies, ViewerMatchReplies } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import {
+  byReply,
+  keepOutWords,
+  playersOut,
   replyCountsWords,
   shortWords,
+  startingDraft,
   takesReplies,
   teamRepliesAfter,
   viewerRepliesAfter,
@@ -101,7 +105,51 @@ describe("teamRepliesAfter", () => {
   });
 });
 
+describe("the match's Lineup", () => {
+  const SOFIANE = "sofiane";
+  const squad = [YACINE, KARIM, CAPTAIN, SOFIANE].map((userId) => ({ userId, displayName: userId }));
+  const replies = new Map([
+    [YACINE, "OUT" as const],
+    [KARIM, null],
+    [CAPTAIN, "IN" as const],
+  ]);
+  const lineup = [
+    { positionCode: "GK", userId: CAPTAIN },
+    { positionCode: "CM", userId: KARIM },
+    { positionCode: "ST", userId: YACINE },
+  ];
+
+  it("lists Players who are In first and Out last, otherwise in the Team's order", () => {
+    // Sofiane joined the Team after its Replies were read.
+    expect(byReply(squad, replies).map((p) => p.userId)).toEqual([CAPTAIN, KARIM, SOFIANE, YACINE]);
+  });
+
+  it("starts with the position of a Player who is Out empty, and keeps one with no Reply", () => {
+    expect([...startingDraft(lineup, squad, replies)]).toEqual([["GK", CAPTAIN], ["CM", KARIM]]);
+  });
+
+  it("starts without a Player who has left the Team", () => {
+    expect([...startingDraft([{ positionCode: "LB", userId: "gone" }, ...lineup], squad, replies).keys()]).toEqual(["GK", "CM"]);
+  });
+
+  it("starts as saved against an API without Replies", () => {
+    expect([...startingDraft(lineup, squad, null).keys()]).toEqual(["GK", "CM", "ST"]);
+    expect(byReply(squad, null)).toEqual(squad);
+  });
+
+  it("finds the Players who are Out only among those chosen", () => {
+    expect(playersOut(new Map([["ST", YACINE], ["GK", CAPTAIN]]), squad, replies)).toEqual([squad[0]]);
+    expect(playersOut(new Map([["GK", CAPTAIN]]), squad, replies)).toEqual([]);
+  });
+});
+
 describe("words", () => {
+  it("says who is Out before keeping them", () => {
+    expect(keepOutWords(["Yacine B."])).toBe("Yacine B. said Out");
+    expect(keepOutWords(["Yacine B.", "Karim T."])).toBe("Yacine B. and Karim T. said Out");
+    expect(keepOutWords(["Yacine B.", "Karim T.", "Walid H."])).toBe("Yacine B., Karim T. and Walid H. said Out");
+  });
+
   it("counts the Team's Replies", () => {
     expect(replyCountsWords({ in: 5, out: 1, noReply: 2 })).toBe("5 in · 1 out · 2 no reply");
   });
