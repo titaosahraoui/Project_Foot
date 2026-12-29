@@ -5,14 +5,17 @@ import * as React from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
-import { teamRepliesAfter, viewerRepliesAfter, type ReplyChange } from "../../lib/match-replies";
+import { takesReplies, teamRepliesAfter, viewerRepliesAfter, type ReplyChange } from "../../lib/match-replies";
 import { queryKeys } from "../../lib/query-keys";
+import { useNow } from "../../lib/use-now";
 
 /**
  * Sets Replies to a match. `changes` are the answers still being saved, from every page: draw them
  * over the API's Replies, so a choice shows at once and goes back by itself if saving fails.
  */
-export function useReplies(matchId: string) {
+export function useReplies(match: Pick<MatchSummary, "id" | "status" | "startAt">) {
+  const matchId = match.id;
+  const open = takesReplies(match, useNow(match.startAt));
   const { user } = useAuth();
   const viewerId = user?.id ?? "";
   const queryClient = useQueryClient();
@@ -63,6 +66,8 @@ export function useReplies(matchId: string) {
   });
   return {
     viewerId,
+    /** Until kick-off, to the second. */
+    open,
     changes,
     setReply: (teamId: string, userId: string, answer: MatchReplyAnswer) =>
       mutation.mutate({ teamId, userId, actorId: viewerId, answer, at: new Date().toISOString() }),

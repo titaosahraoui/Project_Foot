@@ -168,9 +168,9 @@ export function MatchDetailScreen({ route, navigation }: Props) {
 
         {coming.length > 0 ? (
           <Entrance index={3} style={{ gap: 18 }}>
-            <ReplyQuestion match={match} now={now} />
+            <ReplyQuestion match={match} />
             {coming.map(({ teamId }) => (
-              <WhosComingPanel key={teamId} match={match} teamId={teamId} now={now} />
+              <WhosComingPanel key={teamId} match={match} teamId={teamId} />
             ))}
           </Entrance>
         ) : null}

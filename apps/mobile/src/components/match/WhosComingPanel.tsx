@@ -8,7 +8,7 @@ import { UserRoundX } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { api } from "../../lib/api";
-import { replyCountsWords, shortWords, takesReplies, teamRepliesAfter } from "../../lib/match-replies";
+import { replyCountsWords, shortWords, teamRepliesAfter } from "../../lib/match-replies";
 import { queryKeys } from "../../lib/query-keys";
 import { FONT } from "../../theme/font-names";
 import { ReplyChoice } from "./ReplyChoice";
@@ -24,8 +24,8 @@ const GROUPS: { answer: MatchReplyAnswer | null; word: string }[] = [
  * Who's coming, for the viewer's own Team: the counts, then the names under In, Out and No reply.
  * Until kick-off its Captain taps a name to answer for that Player, and reads how many are missing.
  */
-function WhosComingPanel({ match, teamId, now }: { match: MatchSummary; teamId: string; now: Date }) {
-  const { viewerId, changes, setReply, problem } = useReplies(match.id);
+function WhosComingPanel({ match, teamId }: { match: MatchSummary; teamId: string }) {
+  const { viewerId, open: takesReplies, changes, setReply, problem } = useReplies(match);
   const [openId, setOpenId] = React.useState<string | null>(null);
   const query = useQuery({
     queryKey: queryKeys.matchReplies(match.id, teamId),
@@ -44,7 +44,7 @@ function WhosComingPanel({ match, teamId, now }: { match: MatchSummary; teamId: 
   }
 
   const { counts, players } = teamRepliesAfter(query.data, changes);
-  const canAnswer = viewerId === (home ? match.homeCaptainId : match.awayCaptainId) && takesReplies(match, now);
+  const canAnswer = viewerId === (home ? match.homeCaptainId : match.awayCaptainId) && takesReplies;
   const short = canAnswer ? shortWords(counts.in, match.format) : null;
   const failed = players.find((player) => player.userId === problem?.userId);
   const countsWords = replyCountsWords(counts);

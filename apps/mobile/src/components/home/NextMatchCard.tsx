@@ -54,7 +54,7 @@ function NextMatchCard({
         status={<StatusChip word={confirmed.label} icon={CircleCheck} tone="good" />}
         onPress={() => onOpen(match)}
       />
-      <ReplyQuestion key={match.id} match={match} now={now} />
+      <ReplyQuestion key={match.id} match={match} />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <Button variant="outline" label="Set lineup" icon={Shirt} onPress={() => onSetLineup(match)} style={{ flex: 1 }} />
         <Button variant="outline" label="Directions" icon={Navigation} onPress={() => onDirections(match)} style={{ flex: 1 }} />

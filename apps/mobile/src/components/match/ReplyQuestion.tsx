@@ -4,7 +4,7 @@ import type { MatchSummary } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import * as React from "react";
 import { Text } from "react-native";
-import { takesReplies, viewerRepliesAfter } from "../../lib/match-replies";
+import { viewerRepliesAfter } from "../../lib/match-replies";
 import { FONT } from "../../theme/font-names";
 import { ReplyChoice } from "./ReplyChoice";
 import { useReplies } from "./useReplies";
@@ -13,9 +13,9 @@ import { useReplies } from "./useReplies";
  * "Are you in?", answered in one tap, on Home's next match and on the match page. A Player in both
  * Teams is asked for each. Nothing after kick-off, or from an API without Replies.
  */
-function ReplyQuestion({ match, now }: { match: MatchSummary; now: Date }) {
-  const { viewerId, changes, setReply, problem } = useReplies(match.id);
-  if (!match.viewerReplies?.length || !takesReplies(match, now)) return null;
+function ReplyQuestion({ match }: { match: MatchSummary }) {
+  const { viewerId, open, changes, setReply, problem } = useReplies(match);
+  if (!match.viewerReplies?.length || !open) return null;
   const replies = viewerRepliesAfter(match.viewerReplies, changes, viewerId);
   return (
     <Panel>
