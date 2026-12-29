@@ -320,7 +320,7 @@ describe("when the match is cancelled", () => {
     expect(await recipients(matchId, "MATCH_REMINDER")).toEqual([]);
   });
 
-  it("tells whoever \"Booking cancelled\" doesn't, after a new Captain cancels", async () => {
+  it('tells whoever "Booking cancelled" doesn\'t, after a new Captain cancels', async () => {
     const { home, away, match, matchId } = await scheduled(tuesday);
     await drainOutbox(hoursBefore(tuesday, 72));
     const next = home.playerIds[1]!;
@@ -332,7 +332,11 @@ describe("when the match is cancelled", () => {
     await cancel(match.bookingId, { team: home, userId: next });
     await drainOutbox(hoursBefore(tuesday, 72));
     expect(await recipients(matchId, "MATCH_CANCELLED")).toEqual(
-      players(home.playerIds.filter((id) => id !== next), away.playerIds.slice(1), [joinedAndIn]),
+      players(
+        home.playerIds.filter((id) => id !== next),
+        away.playerIds.slice(1),
+        [joinedAndIn],
+      ),
     );
   });
 
@@ -341,6 +345,29 @@ describe("when the match is cancelled", () => {
     await cancel(match.bookingId);
     await drainOutbox(hoursBefore(tuesday, 72));
     expect(await prisma.notification.count({ where: { resourceId: matchId } })).toBe(0);
+  });
+
+  it("isn't blocked by the first message going out while a Player's account is being deleted", async () => {
+    const { home, match, matchId } = await scheduled(tuesday);
+
+    const sending = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${home.playerIds[1]!} FOR UPDATE`;
+      const sent = drainOutbox(hoursBefore(tuesday, 72));
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await matchesService.cancelMatchByBookingId(
+        match.bookingId,
+        { cancelledByUserId: "the-pitch-owner", responsibleTeamId: null },
+        tx,
+      );
+      return { sent };
+    });
+    await sending.sent;
+
+    expect(await prisma.notification.count({ where: { resourceId: matchId } })).toBe(0);
+    const events = await prisma.notificationOutbox.findMany({
+      where: { eventKey: `match:scheduled:${matchId}` },
+    });
+    expect(events.map((event) => event.attemptCount)).toEqual([0]);
   });
 });
 

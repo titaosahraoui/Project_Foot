@@ -972,13 +972,14 @@ export async function processOutbox(
       // Counted from when it happened: the worker may have been down since.
       const pushUntil = pushService.pushExpiry(record.occurredAt);
       await withTransaction(async (tx) => {
-        // First, so nothing is sent if the event was withdrawn meanwhile.
-        if (!(await repo.markOutboxRecordProcessed(record.eventKey, now, tx))) return;
-        // Deliver notification to each recipient whose account still exists
+        // The accounts first, like a deletion, which can withdraw this same event.
         const deleted = await usersService.getDeletedUserIds(
           notifications.map((notif) => notif.recipientUserId),
           tx,
         );
+        // Before anything is sent: the event may have been withdrawn meanwhile.
+        if (!(await repo.markOutboxRecordProcessed(record.eventKey, now, tx))) return;
+        // Deliver notification to each recipient whose account still exists
         for (const notif of notifications) {
           if (deleted.has(notif.recipientUserId)) continue;
           await createNotification(notif, tx, pushUntil);
