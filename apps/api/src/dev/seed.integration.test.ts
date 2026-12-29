@@ -377,6 +377,41 @@ describe("development world", () => {
     });
   });
 
+  it("gives the core owner three months of Direct Bookings and lost requests for Insights", async () => {
+    const owner = await db.user.findUniqueOrThrow({ where: { email: SEED_STAFF.owner.email } });
+    const pitches = await db.pitch.findMany({ where: { ownerId: owner.id } });
+    const directBookings = await db.directBooking.findMany({ orderBy: { startAt: "asc" } });
+    expect(new Set(directBookings.map((b) => b.pitchId))).toEqual(new Set(pitches.map((p) => p.id)));
+
+    const daysAgo = (date: Date) => (now.getTime() - date.getTime()) / 86_400_000;
+    expect(daysAgo(directBookings[0]!.startAt)).toBeGreaterThan(88);
+    expect(directBookings.every((b) => b.endAt < now)).toBe(true);
+    const states = new Set(directBookings.map((b) => `${b.status} ${b.paymentStatus}`));
+    expect([...states]).toEqual(
+      expect.arrayContaining(["BOOKED PAID_AT_VENUE", "BOOKED UNPAID", "BOOKED WAIVED", "DID_NOT_COME WAIVED"]),
+    );
+    const startingAt = (hour: number) => directBookings.filter((b) => b.startAt.getUTCHours() + 1 === hour).length;
+    expect(startingAt(18)).toBeGreaterThan(3 * startingAt(9));
+
+    // None is on a Booking's time, or closer to one than the Buffer.
+    const bookings = await db.booking.findMany({ where: { status: "CONFIRMED" } });
+    for (const { id, bufferMinutes } of pitches) {
+      const times = [...directBookings, ...bookings]
+        .filter((b) => b.pitchId === id)
+        .sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+      for (const [i, next] of times.slice(1).entries()) {
+        expect(next.startAt.getTime() - times[i]!.endAt.getTime()).toBeGreaterThanOrEqual(bufferMinutes * 60_000);
+      }
+    }
+
+    const lost = await db.booking.groupBy({
+      by: ["status"],
+      where: { pitch: { ownerId: owner.id }, status: { in: ["EXPIRED", "DECLINED"] } },
+      _count: true,
+    });
+    expect(Object.fromEntries(lost.map((l) => [l.status, l._count]))).toEqual({ EXPIRED: 4, DECLINED: 2 });
+  });
+
   it("matches reliability counters to the seeded booking outcomes", async () => {
     const teams = await db.team.findMany({ include: { reliability: true, teamOutcomes: true } });
     for (const team of teams) {

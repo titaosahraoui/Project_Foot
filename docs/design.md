@@ -91,6 +91,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Records customers who book by phone or at the venue as Direct Bookings, so Players aren't offered that time. _(API: spec #313)_
 - Confirms or declines Booking requests, and can cancel a confirmed Booking with a reason. An owner cancellation never counts against either Team.
 - Marks payment as _Paid at venue_ or _Waived_, and can undo the mark.
+- Sees what their Pitches took, what is still owed and which hours stay empty. _(API: spec #315)_
 - Reports each Team's booking outcome and submits an independent match score.
 - Can't alter Captain submissions or change Elo directly.
 
@@ -168,6 +169,32 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 - Only the Pitch's owner can read or change it: no other owner, no Player and no Admin.
 - The customer's name, phone number and note are erased 12 months after it ends. The time, Price and payment stay.
 - Adding a Closure over one lists it, as it does for Bookings.
+
+### Insights _(spec #315)_
+
+What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of them or one. Only the owner can read it: no other owner and no Admin.
+
+- **Days** are Algiers days, and a Booking belongs to the day it starts.
+- **What counts:** a confirmed Booking, and a Direct Booking that wasn't cancelled. Pending, declined, expired and cancelled ones count for neither money nor occupancy.
+
+| Number               | Meaning                                                                                                                 |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Taken                | Prices marked Paid at venue                                                                                             |
+| Unpaid               | Prices still Unpaid once the time has ended. A customer who didn't come stays here until the owner waives it            |
+| Waived               | Prices waived                                                                                                           |
+| Still to come        | Prices still Unpaid, of Bookings that haven't ended                                                                     |
+| Bookings             | How many, split into FootConnect and Direct                                                                             |
+| Occupancy            | Booked time ÷ open time, in all and for each hour of the week                                                           |
+| Requests             | Bookings asked for in the app: received, confirmed (also when cancelled later), declined, expired with their value, and cancelled by the Team before an answer. By the day they would start |
+| Time to answer       | The median from request to confirm or decline                                                                           |
+
+- **Open time** is Operating Hours minus Closures. **Booked time** is the part inside it, and time booked twice counts once. Only time that has passed counts. Without open time there is no percentage.
+- The Buffer isn't booked time, so it can lower occupancy.
+- Past figures use today's Operating Hours, because changing them replaces the old ones.
+- For occupancy, a Booking across midnight gives each day its own part.
+- A Pitch that is switched off takes part in occupancy only in a period when it had Bookings.
+- **Compared with before:** Taken and Bookings in percent, and occupancy in points, over as many days as have come. On 12 January, January is compared with 1 to 12 December. Whole months are compared from the start of the months before them, and any other period, such as a week, from the start of the one of the same length before it. When the months before are shorter, the comparison starts earlier, so the days are as many. With no Bookings in that period, nothing is compared.
+- **The Bookings behind the numbers** can be read page by page, for the export. They have the customer's name but not their phone number.
 
 ### Match and result
 

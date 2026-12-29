@@ -92,7 +92,7 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 | Email | Name | Role | Use it to test |
 | --- | --- | --- | --- |
 | `admin@footconnect.local` | Nadia Benali | Admin | The open result dispute (Casbah United v Kouba Stars), provisioning Pitch Owners |
-| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
+| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, three months of Direct Bookings, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
 | `owner2@footconnect.local` | Samir Bouzid | Pitch Owner | One Pitch with history only. Confirms that an owner cannot see another owner's Bookings |
 | `owner3@footconnect.local` | Abdelkrim Mansour | Pitch Owner | The Pitch in Oran, with history only |
 | `owner4@footconnect.local` | Leila Ferroukhi | Pitch Owner | The Pitch in Blida, with history only |
@@ -108,6 +108,16 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 The second owner has Kouba Five Center: artificial turf, 5-a-side 60 min 4,500 DZD and 90 min 6,500 DZD, every day 16:00 to 23:00.
 
 Every Team is 5-a-side, so no seeded Team can book the 7-a-side or 11-a-side Game Options. They exist for the owner's configuration screens and Pitch filtering.
+
+## Three months of Direct Bookings
+
+Spec #315. The core owner's three Pitches have about 770 Direct Bookings over the past 91 days, up to yesterday, so Insights has something to show. They are the same on every run of the same day.
+
+- Weekday mornings are nearly empty. Evenings, and Thursday to Saturday, are the busiest.
+- Most are paid. Some are waived, some customers didn't come, and most of what is still owed is from the last two weeks.
+- They have invented customers' names and no phone numbers.
+- Six requests for Hydra Arena and Casbah Indoor Five never became Bookings: four expired and two were declined.
+- Hydra Arena and El Biar Grass Park have a Buffer, so they can't reach 100%.
 
 ## Pitches in Oran and Blida
 
