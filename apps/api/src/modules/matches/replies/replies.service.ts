@@ -9,6 +9,7 @@ import type { MatchReply } from "@prisma/client";
 import { withTransaction, type RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as teamsService from "../../teams/teams.service";
+import { tellCaptainPlayerIsOut } from "../match-messages";
 import { findMatchById, lockMatch } from "../matches.repository";
 import * as repo from "./replies.repository";
 
@@ -97,10 +98,12 @@ export async function setReply(
       throw new HttpError(404, "This Player isn't in the Team", "NOT_FOUND");
     }
     // Read after the lock: waiting for it can last past kick-off.
-    if (match.status !== "SCHEDULED" || new Date() >= match.startAt) {
+    const now = new Date();
+    if (match.status !== "SCHEDULED" || now >= match.startAt) {
       throw new HttpError(409, "This match no longer takes Replies", "CONFLICT");
     }
 
+    const before = await repo.findReplies([matchId], teamIds, tx);
     await repo.saveReply({ matchId, teamId, userId: playerId, answer, setById: actorId }, tx);
     if (answer === "IN") {
       // Saved as the Player's own Out, so it doesn't tell the other Team who answered here.
@@ -110,7 +113,19 @@ export async function setReply(
         await repo.addOutIfNoReply(matchId, otherTeamId, playerId, tx);
       }
     }
-    return toTeamReplies(matchId, teamId, players, await repo.findReplies([matchId], [teamId], tx));
+
+    const after = await repo.findReplies([matchId], teamIds, tx);
+    const isOut = (replies: MatchReply[], id: string) =>
+      replies.some((r) => r.teamId === id && r.userId === playerId && r.answer === "OUT");
+    for (const side of [
+      { teamId: match.homeTeamId, captainId: match.homeCaptainId },
+      { teamId: match.awayTeamId, captainId: match.awayCaptainId },
+    ]) {
+      if (isOut(before, side.teamId) || !isOut(after, side.teamId)) continue;
+      const sidePlayers = teamPlayers.get(side.teamId) ?? [];
+      await tellCaptainPlayerIsOut(match, { ...side, players: sidePlayers }, { playerId, actorId }, now, tx);
+    }
+    return toTeamReplies(matchId, teamId, players, after);
   });
 }
 

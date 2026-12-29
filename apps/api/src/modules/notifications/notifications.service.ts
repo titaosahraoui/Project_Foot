@@ -5,6 +5,7 @@ import {
   type CreateNotificationInput,
   type DivisionLevel,
   type ListNotificationsQuery,
+  type MatchReplyCounts,
   type MarkAllNotificationsReadResult,
   type NotificationDto,
   type PaginatedNotifications,
@@ -190,14 +191,90 @@ const algiersClock = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 });
 
+const algiersShortDay = new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Algiers", weekday: "short" });
+const algiersDate = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Africa/Algiers",
+  day: "numeric",
+  month: "short",
+});
+
 /** A deadline at most two days away, in Algiers time: "Sunday 21:30". */
 function formatDeadline(iso: string): string {
   const date = new Date(iso);
   return `${algiersWeekday.format(date)} ${algiersClock.format(date)}`;
 }
 
-/** What the four reminders carry. Each is for one person, who still has to act by `deadline`. */
-export type ReminderEvent = { recipientUserId: string; deadline: string } & (
+/** The day and time of a kick-off in Algiers: "Tue 20:00", with the date from six days away. */
+function formatKickOff(iso: string, now: Date): string {
+  const date = new Date(iso);
+  const day = algiersShortDay.format(date);
+  const isFarAway = date.getTime() - now.getTime() >= 6 * 24 * 3600 * 1000;
+  return `${day}${isFarAway ? ` ${algiersDate.format(date)}` : ""} ${algiersClock.format(date)}`;
+}
+
+/** What `match.scheduled` carries. Its recipients are worked out when it is sent. */
+export interface MatchScheduledPayload {
+  matchId: string;
+  startAt: string;
+  pitchName: string;
+  organizerUserId: string;
+  /** The Organizer's Team first. */
+  sides: { teamId: string; opponentTeamName: string }[];
+}
+
+/** What `match.cancelled` carries: of each Team, the Players who were asked and aren't Out. */
+export interface MatchCancelledPayload {
+  matchId: string;
+  startAt: string;
+  pitchName: string;
+  organizerUserId: string;
+  cancelledByUserId: string;
+  responsibleTeamId: string | null;
+  /** The Organizer's Team first. */
+  sides: { teamId: string; opponentTeamName: string; userIds: string[] }[];
+}
+
+/**
+ * Each side with the Players its Team has now, without the Captains the Booking's own message
+ * reaches: the Organizer and the opponents' Captain, except the one of `notToldTeamId`.
+ */
+async function withPlayersNow<Side extends { teamId: string }>(
+  organizerUserId: string,
+  sides: Side[],
+  notToldTeamId: string | null = null,
+): Promise<(Side & { playerIds: string[] })[]> {
+  const teams = await Promise.all(sides.map(({ teamId }) => teamsService.getTeam(teamId)));
+  const opponentCaptain = teams[1]!.members.find((m) => m.teamRole === "CAPTAIN");
+  const told = [organizerUserId, opponentCaptain?.userId].filter(
+    (_captain, i) => sides[i]!.teamId !== notToldTeamId,
+  );
+  return sides.map((side, i) => ({
+    ...side,
+    playerIds: teams[i]!.members.map((m) => m.userId).filter((id) => !told.includes(id)),
+  }));
+}
+
+/** What a message sent while something is still ahead carries: an action's deadline, or the kick-off. */
+export type ReminderEvent = { deadline: string } & (
+  | {
+      eventType: "match.reply_reminder";
+      matchId: string;
+      pitchName: string;
+      recipients: { userId: string; opponentTeamName: string }[];
+    }
+  | {
+      eventType: "match.replies";
+      matchId: string;
+      recipientUserId: string;
+      counts: MatchReplyCounts;
+    }
+  | { eventType: "match.reminder"; matchId: string; pitchName: string; recipientUserIds: string[] }
+  | { eventType: "match.player_out"; matchId: string; recipientUserId: string; playerName: string }
+  | OneActionReminder
+);
+
+/** The four reminders of Spec 21. Each is for one person, who still has to act by the deadline. */
+type OneActionReminder = { recipientUserId: string } & (
   | { eventType: "challenge.reminder"; challengeId: string; challengerTeamName: string }
   | { eventType: "booking.reminder"; challengeId: string; opponentTeamName: string }
   | { eventType: "score.reminder"; matchId: string; opponentTeamName: string }
@@ -435,20 +512,89 @@ export async function resolveEventNotifications(
         eventKey: `${eventKey}:${recipientUserId}`,
       }));
     }
-    case "match.reminder": {
-      const pitchName = payload.pitchName ?? "the venue";
-      const { homeCaptainId, awayCaptainId } = await resolveMatchCaptains(payload);
-      const recipients = [homeCaptainId, awayCaptainId].filter(Boolean) as string[];
-      return recipients.map((recipientUserId) => ({
+    // A Player in both Teams gets each of these once: both sides give them the same event key.
+    case "match.scheduled": {
+      const { matchId, startAt, pitchName, organizerUserId, sides } = payload as MatchScheduledPayload;
+      if (new Date(startAt) <= now) return [];
+      return (await withPlayersNow(organizerUserId, sides)).flatMap(({ playerIds, opponentTeamName }) =>
+        playerIds.map((recipientUserId) => ({
+          recipientUserId,
+          type: "MATCH_SCHEDULED",
+          title: "New match",
+          body: `${opponentTeamName}, ${formatKickOff(startAt, now)} at ${pitchName}. Are you in?`,
+          resourceType: "match",
+          resourceId: matchId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        })),
+      );
+    }
+    case "match.cancelled": {
+      const { matchId, startAt, pitchName, organizerUserId, cancelledByUserId, responsibleTeamId } =
+        payload as MatchCancelledPayload;
+      const sides = await withPlayersNow(
+        organizerUserId,
+        (payload as MatchCancelledPayload).sides,
+        responsibleTeamId, // "Booking cancelled" goes to the other Team's Captain only
+      );
+      const isTold = (id: string, userIds: string[]) => userIds.includes(id) && id !== cancelledByUserId;
+      return sides.flatMap(({ playerIds, userIds, opponentTeamName }) =>
+        playerIds.filter((id) => isTold(id, userIds)).map((recipientUserId) => ({
+          recipientUserId,
+          type: "MATCH_CANCELLED",
+          title: "Match cancelled",
+          body: `${opponentTeamName}, ${formatKickOff(startAt, now)} at ${pitchName}, is cancelled.`,
+          resourceType: "match",
+          resourceId: matchId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        })),
+      );
+    }
+    case "match.reply_reminder":
+      return payload.recipients.map((recipient: { userId: string; opponentTeamName: string }) => ({
+        recipientUserId: recipient.userId,
+        type: "MATCH_REPLY_REMINDER",
+        title: "Your Team needs your answer",
+        body: `${recipient.opponentTeamName}, ${formatKickOff(payload.deadline, now)} at ${payload.pitchName}. Are you in?`,
+        resourceType: "match",
+        resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipient.userId}`,
+      }));
+    case "match.replies": {
+      const counts: MatchReplyCounts = payload.counts;
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: "MATCH_REPLIES",
+          title: "Who's coming",
+          body: `${counts.in} in, ${counts.out} out, ${counts.noReply} no reply for ${algiersWeekday.format(new Date(payload.deadline))}`,
+          resourceType: "match",
+          resourceId: payload.matchId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
+    }
+    case "match.reminder":
+      return payload.recipientUserIds.map((recipientUserId: string) => ({
         recipientUserId,
         type: "MATCH_REMINDER",
-        title: "Upcoming Match Reminder",
-        body: `You have an upcoming match scheduled at ${pitchName}.`,
+        title: "Your match is soon",
+        body: `Kick-off at ${algiersClock.format(new Date(payload.deadline))}, ${payload.pitchName}`,
         resourceType: "match",
         resourceId: payload.matchId,
         eventKey: `${eventKey}:${recipientUserId}`,
       }));
-    }
+    case "match.player_out":
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: "MATCH_PLAYER_OUT",
+          title: "A Player is out",
+          body: `${payload.playerName} is out. They were in your Lineup.`,
+          resourceType: "match",
+          resourceId: payload.matchId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
     case "challenge.reminder":
       return [
         {
@@ -772,6 +918,27 @@ export async function sendReminder(
 }
 
 /**
+ * Takes back an event that hasn't been sent, so it never is. Waits for one that is being sent.
+ */
+export async function withdrawOutboxEvent(
+  eventKey: string,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  await repo.markOutboxRecordProcessed(eventKey, now, tx);
+}
+
+/** Which of these users were sent one of these events. */
+export async function getNotifiedUserIds(
+  userIds: string[],
+  eventKeys: string[],
+  tx: RepositoryContext,
+): Promise<Set<string>> {
+  const keys = userIds.flatMap((userId) => eventKeys.map((eventKey) => `${eventKey}:${userId}`));
+  return new Set(await repo.findRecipients(userIds, keys, tx));
+}
+
+/**
  * Processes unprocessed outbox rows and delivers notifications to recipients. One transaction per
  * row writes every recipient's notification and its pushes, and marks the row processed.
  * Failed attempts increment count and set bounded exponential backoff.
@@ -796,6 +963,8 @@ export async function processOutbox(
       // Counted from when it happened: the worker may have been down since.
       const pushUntil = pushService.pushExpiry(record.occurredAt);
       await withTransaction(async (tx) => {
+        // First, so nothing is sent if the event was withdrawn meanwhile.
+        if (!(await repo.markOutboxRecordProcessed(record.eventKey, now, tx))) return;
         // Deliver notification to each recipient whose account still exists
         const deleted = await usersService.getDeletedUserIds(
           notifications.map((notif) => notif.recipientUserId),
@@ -805,7 +974,6 @@ export async function processOutbox(
           if (deleted.has(notif.recipientUserId)) continue;
           await createNotification(notif, tx, pushUntil);
         }
-        await repo.markOutboxRecordProcessed(record.eventKey, now, tx);
       });
       processedCount++;
     } catch (err: any) {

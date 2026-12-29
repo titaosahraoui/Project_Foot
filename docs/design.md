@@ -546,7 +546,7 @@ Events include:
 
 - Challenge received, accepted, declined, cancelled and expired
 - Booking requested, confirmed, declined, cancelled and expired
-- Match reminder
+- A match scheduled, cancelled or about to start, who has replied, and a Player of the Lineup who is Out: [Messages about a match](#messages-about-a-match) below
 - Outcome reported, accepted, disputed and resolved
 - Score requested, and submitted by another party. When the other Captain submits, the message gives the reader's own deadline if they still have a score to submit: "Your opponent submitted a score. Submit yours by Sunday 21:30." _(spec #311)_
 - A deadline approaching: the four reminders below
@@ -570,6 +570,26 @@ _(spec #311)_
 - When the whole time to act is under 4 hours, there is no reminder: the first notification was recent.
 - The worker rebuilds the reminders when it starts. One that is late is still sent before the deadline, never after it.
 
+### Messages about a match
+
+_(spec #312)_
+
+| When                            | Who is told                                                                             | Message                                                  |
+| ------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| The match is scheduled          | Every Player except the Captains "Booking confirmed" goes to                            | "Casbah United, Tue 20:00 at Hydra Arena. Are you in?"   |
+| 24 hours before kick-off        | Players with no Reply                                                                   | The same question                                        |
+| 24 hours before kick-off        | Each Captain, about their own Team                                                      | "5 in, 1 out, 2 no reply for Tuesday"                    |
+| 2 hours before kick-off         | Everyone except Players who are Out                                                     | "Kick-off at 20:00, Hydra Arena"                         |
+| A Player in the Lineup says Out | Their Captain                                                                           | "Yacine B. is out. They were in your Lineup."            |
+| The match is cancelled          | Players who were told about it or are In, and aren't Out. "Booking cancelled" goes to the Captains | "Casbah United, Tue 20:00 at Hydra Arena, is cancelled." |
+
+- Each message is sent once, to the Players in the Teams at that moment. A Player in both Teams gets it once.
+- The 24-hour messages are skipped when the match was scheduled less than 30 hours before kick-off.
+- "In the Lineup" means the Lineup set for the match, or the saved one if none is set. A Captain isn't told about themselves, or about a Reply they set. A Player who says In and then Out again is announced again.
+- The counts and "is out" go to the Captain the match was scheduled with, who sets its Lineup, while they are in the Team. Once they have left, they go to the Team's Captain.
+- The worker rebuilds both reminders when it starts. A late 24-hour message is still sent until 2 hours before kick-off, and a late 2-hour one until kick-off.
+- A match cancelled before its first message was sent sends none. The date is added when the match is six days away or more.
+
 ### Pushes to a Player's phone
 
 _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each platform is switched on.)_
@@ -577,7 +597,7 @@ _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each plat
 | Group                       | Events                                                                                                                           |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders |
-| **Match day**               | Match reminder, score requested and its reminder, a majority or a dispute, a Booking outcome to review                           |
+| **Match day**               | Every message about a match, score requested and its reminder, a majority or a dispute, a Booking outcome to review              |
 | **Results**                 | Team Elo updated, Promotion, first Division, result or outcome resolved                                                          |
 
 - Each group has a switch, on at first. It stops the push, never the Inbox. "Your opponent submitted a score" is never pushed.

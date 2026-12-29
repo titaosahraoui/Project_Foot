@@ -672,31 +672,6 @@ describe("Domain Lifecycle Notifications & Transactional Outbox (integration - M
       expect(aNotifs.items.some((n) => n.eventKey === `${disputeKey}:${captainAId}`)).toBe(true);
       expect(bNotifs.items.some((n) => n.eventKey === `${disputeKey}:${captainBId}`)).toBe(true);
     });
-
-    it("delivers match reminder to both captains", async () => {
-      const reminderKey = `match:reminder:role-${runId}`;
-      const matchId = randomUUID();
-      createdOutboxKeys.push(reminderKey);
-
-      await notificationsService.recordOutboxEvent(
-        reminderKey,
-        "match.reminder",
-        {
-          matchId,
-          homeCaptainId: captainAId,
-          awayCaptainId: captainBId,
-          pitchName: "Camp Nou Algiers",
-        },
-      );
-
-      await drainOutbox();
-
-      const aNotifs = await notificationsService.listNotifications(captainAId);
-      const bNotifs = await notificationsService.listNotifications(captainBId);
-
-      expect(aNotifs.items.some((n) => n.eventKey === `${reminderKey}:${captainAId}`)).toBe(true);
-      expect(bNotifs.items.some((n) => n.eventKey === `${reminderKey}:${captainBId}`)).toBe(true);
-    });
   });
 
   // ---------------------------------------------------------------------------

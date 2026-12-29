@@ -50,6 +50,8 @@ describe("matches.service (unit)", () => {
     vi.restoreAllMocks();
     // Unit tests need no Redis.
     vi.spyOn(queue, "tryEnqueueLifecycleJob").mockResolvedValue(null);
+    // Nor what the messages about a match say.
+    vi.spyOn(repo, "findMatchDetailById").mockResolvedValue(null);
   });
 
   it("queues a match's jobs together, so an unreachable Redis is waited for once", async () => {
@@ -75,7 +77,7 @@ describe("matches.service (unit)", () => {
     giveUp();
     await scheduling;
 
-    expect(queued).toEqual(["lineup-lock", "result-deadline", "match-reminder", "score-reminder"]);
+    expect(queued).toEqual(["lineup-lock", "result-deadline", "match-reminder", "reply-reminder", "score-reminder"]);
   });
 
   it("limits result viewing to assigned roles, admins and active team members", async () => {
