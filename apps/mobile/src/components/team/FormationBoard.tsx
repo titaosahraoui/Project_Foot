@@ -144,6 +144,7 @@ export function FormationBoard({
               </View>
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.6}
                 className={cn("mt-1 max-w-[76px] text-center text-xs", player ? "text-foreground" : "text-muted-foreground")}
               >
                 {player ? firstName(player.displayName) : " "}

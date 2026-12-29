@@ -92,8 +92,8 @@ export function MatchLineupEditor({
       }
 
       if (!keepOut && hasReplies && draft) {
-        // Read again: a Player may have said Out while the sheet was open.
-        const out = playersOut(draft, members, answersIn((await repliesQuery.refetch()).data));
+        // Read again: a Player may have said Out while the sheet was open. If that fails, so does saving.
+        const out = playersOut(draft, members, answersIn((await repliesQuery.refetch({ throwOnError: true })).data));
         if (out.length > 0) return keepOutWords(out.map((player) => player.displayName));
       }
 
@@ -149,7 +149,6 @@ export function MatchLineupEditor({
 
   // Start again each time the editor opens, once everything has loaded.
   useEffect(() => {
-    if (open) return;
     setDraft(null);
     setSelectedPosition(null);
     setLineupError(null);
@@ -215,7 +214,10 @@ export function MatchLineupEditor({
                 members={members}
                 answers={answers}
                 selectedPositionCode={selectedPosition}
-                onSlotPress={(pos) => setSelectedPosition((old) => (old === pos ? null : pos))}
+                onSlotPress={(pos) => {
+                  // The Lineup being saved can't change under the question.
+                  if (!submitLineupMutation.isPending) setSelectedPosition((old) => (old === pos ? null : pos));
+                }}
                 interactive
               />
 
@@ -239,7 +241,10 @@ export function MatchLineupEditor({
                 label={isLineupReady ? "Save lineup" : `Choose all ${formationConfig.playerCount} positions`}
                 busy={submitLineupMutation.isPending}
                 disabled={!isLineupReady}
-                onPress={() => submitLineupMutation.mutate({ keepOut: false })}
+                onPress={() => {
+                  setSelectedPosition(null);
+                  submitLineupMutation.mutate({ keepOut: false });
+                }}
               />
             </>
           ) : loading || ready ? (
@@ -252,7 +257,7 @@ export function MatchLineupEditor({
           )}
         </ScrollView>
         <ConfirmDialog
-          open={keepQuestion !== null}
+          open={open && keepQuestion !== null}
           onOpenChange={(asking) => {
             if (!asking) setKeepQuestion(null);
           }}
