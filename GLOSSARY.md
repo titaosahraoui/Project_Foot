@@ -95,11 +95,11 @@ A specific time window when a Pitch Owner takes a Pitch out of service, such as 
 _Avoid_: Block, blackout
 
 **Slot**:
-A time window for a specific Game Option on a Pitch. It starts on the half-hour, falls within Operating Hours, respects the Lead Time, and overlaps no Closure and no Blocking Booking (including its Buffer). Slots are derived, never recorded.
+A time window for a specific Game Option on a Pitch. It starts on the half-hour, falls within Operating Hours, respects the Lead Time, and overlaps no Closure, no Blocking Booking and no Direct Booking (including its Buffer). Slots are derived, never recorded.
 _Avoid_: Availability, opening
 
 **Buffer**:
-The changeover time a Pitch Owner reserves after each Blocking Booking before the Pitch can be booked again.
+The changeover time a Pitch Owner reserves after each Blocking Booking or Direct Booking before the Pitch can be booked again.
 _Avoid_: Gap, padding
 
 **Lead Time**:
@@ -114,6 +114,14 @@ _Avoid_: Reservation
 
 **Blocking Booking**:
 A Booking that is awaiting the Pitch Owner's confirmation or is confirmed, and therefore occupies its time window.
+
+**Direct Booking**:
+Time on a Pitch that a Pitch Owner gives to a customer outside FootConnect, by phone or at the venue. It has no Teams, no match and no result. While it's booked, it occupies its time window like a Blocking Booking.
+_Avoid_: Manual booking, walk-in, private booking, Closure (which takes a Pitch out of service)
+
+**Customer**:
+The name, and phone number if given, on a Direct Booking. Not an account.
+_Avoid_: Client, guest
 
 ### Results
 

@@ -206,6 +206,41 @@ describe("ApiClient - Bookings methods", () => {
     expect(JSON.parse(String(capturedInit?.body))).toEqual({ paymentStatus: "PAID_AT_VENUE" });
     expect(res.paymentStatus).toBe("PAID_AT_VENUE");
   });
+
+  it("Direct Booking methods call the owner's endpoints, and adding one carries its key", async () => {
+    const calls: string[] = [];
+    let headers: HeadersInit | undefined;
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      calls.push(`${init?.method ?? "GET"} ${String(url).replace("https://api.test/api/v1/bookings/owner/direct", "")}`);
+      headers ??= init?.headers;
+      return { ok: true, text: async () => "{}" } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "desktop" });
+    const from = "2027-01-01T00:00:00.000Z";
+    await client.createDirectBooking(
+      { pitchId: "p-1", startAt: from, gameOptionId: "o-1", customerName: "Karim" },
+      "key-1",
+    );
+    await client.getDirectBookings({ from, to: from, pitchId: "p-1", status: "BOOKED" });
+    await client.getDirectBooking("d-1");
+    await client.updateDirectBooking("d-1", { customerName: "Walid" });
+    await client.cancelDirectBooking("d-1");
+    await client.markDirectBookingDidNotCome("d-1");
+    await client.updateDirectBookingPayment("d-1", { paymentStatus: "WAIVED" });
+
+    expect(new Headers(headers).get("Idempotency-Key")).toBe("key-1");
+    const day = encodeURIComponent(from);
+    expect(calls).toEqual([
+      "POST ",
+      `GET ?status=BOOKED&pitchId=p-1&from=${day}&to=${day}`,
+      "GET /d-1",
+      "PATCH /d-1",
+      "POST /d-1/cancel",
+      "POST /d-1/did-not-come",
+      "PATCH /d-1/payment",
+    ]);
+  });
 });
 
 describe("ApiClient - Matches methods", () => {

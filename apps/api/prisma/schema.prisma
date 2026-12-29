@@ -200,6 +200,7 @@ model Pitch {
   availabilityRules PitchAvailabilityRule[]
   blocks            PitchBlock[]
   bookings          Booking[]
+  directBookings    DirectBooking[]
   gameOptions       GameOption[]
 
   @@map("pitches")
@@ -215,6 +216,7 @@ model GameOption {
   pitchId          String
   pitch            Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
   bookings         Booking[]
+  directBookings   DirectBooking[]
   format           MatchFormat
   durationMinutes  Int
   priceAmountMinor Int
@@ -633,6 +635,41 @@ model Booking {
 }
 
 // ---- Booking Outcomes & Team Reliability (owned by the bookings module, Milestone 10) ----
+
+/// Only BOOKED occupies its time: a constraint in SQL refuses two of those that overlap (ADR 0011).
+enum DirectBookingStatus {
+  BOOKED
+  CANCELLED
+  DID_NOT_COME
+}
+
+/// Time a Pitch Owner gives to a customer outside FootConnect. No Teams, no match, no result.
+model DirectBooking {
+  id               String               @id @default(uuid())
+  pitchId          String
+  startAt          DateTime             @db.Timestamptz(3)
+  endAt            DateTime             @db.Timestamptz(3)
+  priceAmountMinor Int
+  currency         String               @default("DZD")
+  /// The Game Option it was filled in from. Its Format, Duration and Price are copied.
+  gameOptionId     String?
+  format           MatchFormat?
+  /// The three below are erased 12 months after the end.
+  customerName     String?
+  customerPhone    String?
+  note             String?
+  status           DirectBookingStatus  @default(BOOKED)
+  paymentStatus    OfflinePaymentStatus @default(UNPAID)
+  createdAt        DateTime             @default(now())
+  updatedAt        DateTime             @updatedAt
+
+  pitch      Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  gameOption GameOption? @relation(fields: [gameOptionId], references: [id], onDelete: SetNull)
+
+  @@index([pitchId, startAt, endAt])
+  @@index([endAt])
+  @@map("direct_bookings")
+}
 
 enum BookingTeamOutcomeType {
   COMPLETED

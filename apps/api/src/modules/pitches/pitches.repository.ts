@@ -61,15 +61,12 @@ export function findPitchById(
   });
 }
 
+/** Until the transaction ends, nothing else takes time on the Pitch (ADR 0011). */
 export async function lockPitchById(
   id: string,
-  db: RepositoryContext = prisma,
+  db: RepositoryContext,
 ): Promise<PitchWithRulesAndBlocks | null> {
-  try {
-    await db.$queryRaw`SELECT id FROM pitches WHERE id = ${id} FOR UPDATE`;
-  } catch {
-    // fallback if raw query not supported in test mocks
-  }
+  await db.$queryRaw`SELECT "id" FROM "pitches" WHERE "id" = ${id} FOR NO KEY UPDATE`;
   return findPitchById(id, db);
 }
 
@@ -242,8 +239,9 @@ export async function replaceAvailabilityRules(
 export function createPitchBlock(
   pitchId: string,
   data: { startAt: Date; endAt: Date; reason?: string | null; createdById: string },
+  db: RepositoryContext,
 ) {
-  return prisma.pitchBlock.create({
+  return db.pitchBlock.create({
     data: {
       pitchId,
       startAt: data.startAt,

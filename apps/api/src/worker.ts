@@ -1,3 +1,4 @@
+import { eraseOldCustomerDetails } from "./modules/bookings/bookings.service";
 import { revokeDueAppleTokens } from "./modules/auth/external-sign-in/external-sign-in.service";
 import * as notificationsService from "./modules/notifications/notifications.service";
 import { deliverPushes } from "./modules/notifications/push/push.service";
@@ -81,6 +82,18 @@ export async function startWorker({ embedded = false }: StartWorkerOptions = {})
   }, 60_000);
   revocationInterval.unref();
 
+  // At the start too: a free host restarts more often than once a day.
+  const eraseOldDetails = async () => {
+    try {
+      await eraseOldCustomerDetails();
+    } catch (err: any) {
+      logger.error({ error: err?.message }, "Failed to erase old customer details");
+    }
+  };
+  await eraseOldDetails();
+  const erasureInterval = setInterval(eraseOldDetails, 24 * 60 * 60 * 1000);
+  erasureInterval.unref();
+
   let stopping: Promise<void> | null = null;
 
   /** Stops polling and closes the worker and queue. Safe to call more than once. */
@@ -90,6 +103,7 @@ export async function startWorker({ embedded = false }: StartWorkerOptions = {})
       clearInterval(outboxInterval);
       clearInterval(pushInterval);
       clearInterval(revocationInterval);
+      clearInterval(erasureInterval);
       await worker.close();
       await closeLifecycleQueue();
       logger.info("Lifecycle worker stopped cleanly.");

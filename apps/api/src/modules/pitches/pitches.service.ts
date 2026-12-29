@@ -17,14 +17,15 @@ import {
   UpdatePitchInput,
 } from "@footconnect/shared";
 import { isUniqueViolation } from "../../lib/prisma";
-import type { RepositoryContext } from "../../lib/transaction";
+import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import {
   getBlockingBookingRangesForPitch,
   getBlockingBookingsForPitch,
+  getBlockingDirectBookingsForPitch,
 } from "../bookings/bookings.service";
 import { findGameOptionById, toGameOption } from "./game-options/game-options.service";
-import { computeAvailableSlots } from "./inventory";
+import { computeAvailableSlots, getOpenRanges } from "./inventory";
 import * as repo from "./pitches.repository";
 import type { PitchWithRulesAndBlocks } from "./pitches.repository";
 
@@ -187,6 +188,19 @@ export async function getPitch(id: string, tx?: RepositoryContext): Promise<Pitc
   return toPitchDetail(pitch);
 }
 
+/** The Pitch, with its calendar held for this transaction. Whoever adds to it takes this first. */
+export async function lockPitch(id: string, tx: RepositoryContext): Promise<PitchDetail> {
+  const pitch = await repo.lockPitchById(id, tx);
+  if (!pitch) throw new HttpError(404, "Pitch not found");
+  return toPitchDetail(pitch);
+}
+
+export function isWithinOperatingHours(pitch: PitchDetail, startAt: Date, endAt: Date): boolean {
+  return getOpenRanges(pitch.availabilityRules, startAt, endAt).some(
+    (open) => open.startAt <= startAt && open.endAt >= endAt,
+  );
+}
+
 /** Ownership lookups for other modules (spec #12: bookings reads Pitch ownership only through here). */
 export async function isPitchOwner(
   pitchId: string,
@@ -274,31 +288,28 @@ export async function createPitchBlock(
   pitchId: string,
   input: CreatePitchBlockInput,
 ): Promise<CreatePitchBlockResponse> {
-  const pitch = await repo.findPitchById(pitchId);
-  if (!pitch) throw new HttpError(404, "Pitch not found");
-  if (pitch.ownerId !== userId) {
-    throw new HttpError(403, "Only the pitch owner can block this pitch");
-  }
-
   const startAt = new Date(input.startAt);
   const endAt = new Date(input.endAt);
   if (isNaN(startAt.getTime()) || isNaN(endAt.getTime()) || endAt.getTime() <= startAt.getTime()) {
     throw new HttpError(400, "endAt must be after startAt");
   }
 
-  const block = await repo.createPitchBlock(pitchId, {
-    startAt,
-    endAt,
-    reason: input.reason ?? null,
-    createdById: userId,
+  return withTransaction(async (tx) => {
+    const pitch = await lockPitch(pitchId, tx);
+    if (pitch.ownerId !== userId) {
+      throw new HttpError(403, "Only the pitch owner can block this pitch");
+    }
+    const block = await repo.createPitchBlock(
+      pitchId,
+      { startAt, endAt, reason: input.reason ?? null, createdById: userId },
+      tx,
+    );
+    return {
+      ...toPitchBlock(block),
+      overlappingBookings: await getBlockingBookingsForPitch(pitchId, startAt, endAt, tx),
+      overlappingDirectBookings: await getBlockingDirectBookingsForPitch(pitchId, startAt, endAt, tx),
+    };
   });
-
-  const overlappingBookings = await getBlockingBookingsForPitch(pitchId, startAt, endAt);
-
-  return {
-    ...toPitchBlock(block),
-    overlappingBookings,
-  };
 }
 
 export async function cancelPitchBlock(
@@ -393,4 +404,5 @@ export async function findBookableSlot(
   return slots.find((s) => new Date(s.startAt).getTime() === startAt.getTime());
 }
 
+export { startOfAlgiersDay } from "./inventory";
 export * from "./game-options/game-options.service";

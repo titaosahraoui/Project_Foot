@@ -7,7 +7,9 @@ import type {
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 
-const ALGIERS_OFFSET_MS = 60 * 60 * 1000; // UTC+1 (60 minutes)
+const MINUTE_MS = 60 * 1000;
+const ONE_DAY_MS = 24 * 60 * MINUTE_MS;
+const ALGIERS_OFFSET_MS = 60 * MINUTE_MS; // UTC+1
 const MAX_QUERY_RANGE_MS = 31 * 24 * 60 * 60 * 1000;
 
 export interface ComputeAvailableSlotsParams {
@@ -49,6 +51,45 @@ export function getAlgiersLocalDate(utcDate: Date): {
  */
 export function getAlgiersMidnightUTC(year: number, month: number, date: number): number {
   return Date.UTC(year, month, date, 0, 0, 0) - ALGIERS_OFFSET_MS;
+}
+
+/** Midnight in Algiers on the day `date` falls in. */
+export function startOfAlgiersDay(date: Date): Date {
+  const local = getAlgiersLocalDate(date);
+  return new Date(getAlgiersMidnightUTC(local.year, local.month, local.date));
+}
+
+/**
+ * When the Pitch is open on the days from..to touches: its Operating Hours as real times, in order.
+ * Windows that touch are one, also across midnight.
+ */
+export function getOpenRanges(
+  rules: Pick<PitchAvailabilityRule, "dayOfWeek" | "startMinute" | "endMinute" | "isActive">[],
+  from: Date,
+  to: Date,
+): BlockingRange[] {
+  const windows: BlockingRange[] = [];
+  for (let day = startOfAlgiersDay(from).getTime(); day < to.getTime(); day += ONE_DAY_MS) {
+    const { dayOfWeek } = getAlgiersLocalDate(new Date(day));
+    for (const rule of rules) {
+      if (!rule.isActive || rule.dayOfWeek !== dayOfWeek) continue;
+      windows.push({
+        startAt: new Date(day + rule.startMinute * MINUTE_MS),
+        endAt: new Date(day + rule.endMinute * MINUTE_MS),
+      });
+    }
+  }
+  windows.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+  const open: BlockingRange[] = [];
+  for (const window of windows) {
+    const last = open.at(-1);
+    if (last && window.startAt <= last.endAt) {
+      if (window.endAt > last.endAt) last.endAt = window.endAt;
+    } else {
+      open.push(window);
+    }
+  }
+  return open;
 }
 
 /**
@@ -131,8 +172,6 @@ export function computeAvailableSlots({
     fromLocal.date,
   );
   const endMidnightUTC = getAlgiersMidnightUTC(toLocal.year, toLocal.month, toLocal.date);
-
-  const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
   while (currentMidnightUTC <= endMidnightUTC) {
     const local = getAlgiersLocalDate(new Date(currentMidnightUTC + ALGIERS_OFFSET_MS));

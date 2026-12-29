@@ -3,6 +3,7 @@ import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
 import { requireRole } from "../../middleware/require-role";
 import * as c from "./bookings.controller";
+import { directBookingsRouter } from "./direct-bookings/direct-bookings.routes";
 
 export const bookingsRouter: Router = Router();
 
@@ -10,6 +11,7 @@ bookingsRouter.post("/", requireAuth, asyncHandler(c.createBookingHandler));
 bookingsRouter.get("/mine", requireAuth, asyncHandler(c.getMyBookingsHandler));
 bookingsRouter.get("/owner", requireAuth, asyncHandler(c.getOwnerBookingsHandler));
 bookingsRouter.get("/owner/actions", requireAuth, asyncHandler(c.getOwnerActionsHandler));
+bookingsRouter.use("/owner/direct", directBookingsRouter);
 bookingsRouter.get("/action-queue", requireAuth, asyncHandler(c.getViewerActionQueueHandler));
 bookingsRouter.get("/teams/:teamId/reliability", requireAuth, asyncHandler(c.getTeamReliabilityHandler));
 
