@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { BookingDetailDto, PitchDetail } from "@footconnect/shared";
+import type { BookingDetailDto, DirectBooking, PitchDetail } from "@footconnect/shared";
 import { getWeekBoundaries } from "./formatTime";
 import {
   buildPitchWeekSchedule,
@@ -340,6 +340,26 @@ describe("buildPitchWeekSchedule", () => {
     expect(sunday.bookings).toHaveLength(2);
     expect(sunday.bookings[0]?.id).toBe("b-earlier");
     expect(sunday.bookings[1]?.id).toBe("b-later");
+  });
+
+  it("puts Direct Bookings on their day and counts the booked ones", () => {
+    const direct = (id: string, status: DirectBooking["status"], startAt: string, endAt: string) => ({ id, status, startAt, endAt }) as DirectBooking;
+    const schedule = buildPitchWeekSchedule({
+      days: week.days,
+      pitch: mockPitch,
+      bookings: [createBooking({})],
+      directBookings: [
+        direct("sunday", "BOOKED", "2026-09-13T19:00:00.000Z", "2026-09-13T20:00:00.000Z"),
+        direct("monday", "BOOKED", "2026-09-13T23:30:00.000Z", "2026-09-14T00:30:00.000Z"), // 00:30 Algiers
+        direct("no-one-came", "DID_NOT_COME", "2026-09-13T15:00:00.000Z", "2026-09-13T16:00:00.000Z"),
+        direct("cancelled", "CANCELLED", "2026-09-13T15:00:00.000Z", "2026-09-13T16:00:00.000Z"),
+      ],
+    });
+
+    expect(schedule.days[0]?.directBookings.map((d) => d.id)).toEqual(["sunday", "no-one-came"]);
+    expect(schedule.days[0]?.totalBookingsCount).toBe(2);
+    expect(schedule.days[1]?.directBookings.map((d) => d.id)).toEqual(["monday"]);
+    expect(schedule.totals).toMatchObject({ totalBookings: 3, confirmedBookings: 1, directBookings: 2 });
   });
 
   it("handles empty or null pitch gracefully", () => {

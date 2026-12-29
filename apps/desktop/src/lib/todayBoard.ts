@@ -1,4 +1,4 @@
-import type { BookingDto, PitchAvailabilityRule } from "@footconnect/shared";
+import type { BookingDto, DirectBooking, PitchAvailabilityRule } from "@footconnect/shared";
 
 /** Vertical scale of the Pitch board. */
 export const BOARD_PX_PER_HOUR = 64;
@@ -13,6 +13,7 @@ export interface BoardWindow {
 export const DEFAULT_BOARD_WINDOW: BoardWindow = { startMinute: 540, endMinute: 1380 };
 
 export interface BoardBlock {
+  /** A Booking's id, or a Direct Booking's. */
   bookingId: string;
   startMinute: number;
   endMinute: number;
@@ -39,7 +40,8 @@ export interface TodayBoard {
 }
 
 const DAY_MINUTES = 1440;
-const BLOCKING = new Set<BookingDto["status"]>(["PENDING_OWNER_CONFIRMATION", "CONFIRMED"]);
+type AnyStatus = BookingDto["status"] | DirectBooking["status"];
+const BLOCKING = new Set<AnyStatus>(["PENDING_OWNER_CONFIRMATION", "CONFIRMED", "BOOKED"]);
 
 /** The Bookings the board draws, and so the ones its list view shows: waiting or confirmed. */
 export function boardBookings<T extends Pick<BookingDto, "status">>(bookings: readonly T[]): T[] {
@@ -64,7 +66,8 @@ export function buildTodayBoard(input: {
     /** Null when the Pitch's Operating Hours could not be loaded. */
     rules: readonly Pick<PitchAvailabilityRule, "dayOfWeek" | "startMinute" | "endMinute" | "isActive">[] | null;
   }[];
-  bookings: readonly Pick<BookingDto, "id" | "pitchId" | "status" | "startAt" | "endAt">[];
+  /** The day's Bookings and Direct Bookings together. */
+  bookings: readonly (Pick<BookingDto, "id" | "pitchId" | "startAt" | "endAt"> & { status: AnyStatus })[];
 }): TodayBoard {
   const weekday = new Date(`${input.dateStr}T12:00:00+01:00`).getUTCDay();
 
@@ -116,4 +119,11 @@ export function buildTodayBoard(input: {
 /** Pixels from the top of the board to `minute`. */
 export function boardOffset(minute: number, window: BoardWindow): number {
   return ((minute - window.startMinute) / 60) * BOARD_PX_PER_HOUR;
+}
+
+/** The half-hour a click falls in, as an instant. `offset` is in pixels from the top of the board. */
+export function boardStartAt(offset: number, window: BoardWindow, dateStr: string): string {
+  const minute = window.startMinute + Math.floor((offset / BOARD_PX_PER_HOUR) * 2) * 30;
+  const inside = Math.min(window.endMinute - 30, Math.max(window.startMinute, minute));
+  return new Date(new Date(`${dateStr}T00:00:00+01:00`).getTime() + inside * 60_000).toISOString();
 }

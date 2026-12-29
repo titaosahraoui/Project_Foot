@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import type { BookingDetailDto, Pitch } from "@footconnect/shared";
+import { NewBookingButton, useBookingPanels } from "@/components/bookings/BookingPanels";
 import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -17,7 +18,7 @@ import { buildPitchWeekSchedule } from "@/lib/scheduleCalendar";
 import { resolveSchedulePitchId } from "@/lib/scheduleSearch";
 import { cn } from "@/lib/utils";
 
-/** Schedule: one Pitch's week, Sunday to Saturday in Algiers, with its hours, Closures and Bookings. */
+/** Schedule: one Pitch's week, Sunday to Saturday in Algiers, with its hours, Closures, Bookings and Direct Bookings. */
 export function ScheduleView() {
   const { pitchId: urlPitchId } = useSearch({ from: "/_authenticated/schedule" });
   const navigate = useNavigate({ from: "/schedule" });
@@ -53,7 +54,15 @@ export function ScheduleView() {
     enabled: !!selectedPitchId,
   });
 
-  const loadError = bookingsQuery.error ?? pitchQuery.error;
+  const { hasDirectBookings, openDirectBooking } = useBookingPanels();
+  const directQuery = useQuery({
+    queryKey: queryKeys.directBookings(selectedPitchId, week.from, week.to),
+    queryFn: () => api.getDirectBookings({ pitchId: selectedPitchId as string, from: week.from, to: week.to, pageSize: 100 }),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled: hasDirectBookings && !!selectedPitchId,
+  });
+
+  const loadError = bookingsQuery.error ?? directQuery.error ?? pitchQuery.error;
 
   const schedule = useMemo(
     () =>
@@ -61,14 +70,18 @@ export function ScheduleView() {
         days: week.days,
         pitch: pitchQuery.data,
         bookings: bookingsQuery.data?.items ?? [],
+        directBookings: directQuery.data?.items,
         todayDateStr,
       }),
-    [week.days, pitchQuery.data, bookingsQuery.data, todayDateStr],
+    [week.days, pitchQuery.data, bookingsQuery.data, directQuery.data, todayDateStr],
   );
 
   return (
     <OwnerShell>
-      <PageHeader title="Pitch schedule" />
+      <PageHeader
+        title="Pitch schedule"
+        actions={selectedPitchId && <NewBookingButton start={{ pitchId: selectedPitchId, dateStr: weekOffset > 0 ? week.days[0]?.dateStr : undefined }} />}
+      />
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 p-4 md:p-8">
         {pitchesQuery.isLoading ? (
           <div className="flex flex-col items-center justify-center py-24 text-center" aria-busy="true">
@@ -99,7 +112,7 @@ export function ScheduleView() {
             {loadError && (
               <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-xs text-destructive">
                 <span>
-                  {bookingsQuery.isError ? "Failed to load bookings: " : "Failed to load the Pitch: "}
+                  {bookingsQuery.isError || directQuery.isError ? "Failed to load bookings: " : "Failed to load the Pitch: "}
                   {loadError instanceof Error ? loadError.message : "Network error."}
                 </span>
                 <Button
@@ -108,6 +121,7 @@ export function ScheduleView() {
                   size="sm"
                   onClick={() => {
                     if (bookingsQuery.isError) void bookingsQuery.refetch();
+                    if (directQuery.isError) void directQuery.refetch();
                     if (pitchQuery.isError) void pitchQuery.refetch();
                   }}
                 >
@@ -121,8 +135,9 @@ export function ScheduleView() {
                 <ScheduleDayColumn
                   key={day.dateStr}
                   day={day}
-                  isLoading={bookingsQuery.isLoading || pitchQuery.isLoading}
+                  isLoading={bookingsQuery.isLoading || directQuery.isLoading || pitchQuery.isLoading}
                   onSelectBooking={(booking) => setSelected(booking.raw)}
+                  onSelectDirect={openDirectBooking}
                 />
               ))}
             </div>

@@ -1,17 +1,27 @@
+import type { DirectBooking } from "@footconnect/shared";
+import { Phone } from "lucide-react";
 import { PaymentStatusBadge } from "@/components/bookings/PaymentStatusBadge";
 import { cn } from "@/lib/utils";
+import { customerLabel } from "@/lib/directBookings";
 import { formatDzd } from "@/lib/formatMoney";
 import { getFormatBadge } from "@/lib/formatPitch";
+import { formatAlgiersTime } from "@/lib/formatTime";
 import { type PitchScheduleDay, type ScheduledBooking } from "@/lib/scheduleCalendar";
 
 interface ScheduleDayColumnProps {
   day: PitchScheduleDay;
   isLoading: boolean;
   onSelectBooking: (booking: ScheduledBooking) => void;
+  onSelectDirect: (booking: DirectBooking) => void;
 }
 
-/** One day of the week: its Operating Hours, Closures and Bookings. */
-export function ScheduleDayColumn({ day, isLoading, onSelectBooking }: ScheduleDayColumnProps) {
+/** One day of the week: its Operating Hours, Closures, Bookings and Direct Bookings. */
+export function ScheduleDayColumn({ day, isLoading, onSelectBooking, onSelectDirect }: ScheduleDayColumnProps) {
+  const cards = [
+    ...day.bookings.map((b) => ({ startAt: b.startAt, card: <ScheduleBookingCard key={b.id} booking={b} onSelect={onSelectBooking} /> })),
+    ...day.directBookings.map((b) => ({ startAt: b.startAt, card: <ScheduleDirectCard key={b.id} booking={b} onSelect={onSelectDirect} /> })),
+  ].sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
+
   return (
     <section
       aria-label={day.fullLabel}
@@ -33,7 +43,7 @@ export function ScheduleDayColumn({ day, isLoading, onSelectBooking }: ScheduleD
         <div className="flex items-baseline justify-between">
           <span className="font-heading text-sm font-bold tracking-tight text-foreground">{day.dateLabel}</span>
           <span className="font-mono text-[10px] text-muted-foreground">
-            {day.bookings.length} {day.bookings.length === 1 ? "booking" : "bookings"}
+            {day.totalBookingsCount} {day.totalBookingsCount === 1 ? "booking" : "bookings"}
           </span>
         </div>
 
@@ -64,7 +74,7 @@ export function ScheduleDayColumn({ day, isLoading, onSelectBooking }: ScheduleD
             <div className="h-16 animate-pulse rounded-lg bg-muted" />
             <div className="h-16 animate-pulse rounded-lg bg-muted" />
           </div>
-        ) : day.bookings.length === 0 ? (
+        ) : cards.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center py-8 text-center">
             <span className="text-xl opacity-40" aria-hidden="true">
               ⚽
@@ -72,7 +82,7 @@ export function ScheduleDayColumn({ day, isLoading, onSelectBooking }: ScheduleD
             <span className="mt-1 font-mono text-[11px] text-muted-foreground italic">No bookings</span>
           </div>
         ) : (
-          day.bookings.map((booking) => <ScheduleBookingCard key={booking.id} booking={booking} onSelect={onSelectBooking} />)
+          cards.map(({ card }) => card)
         )}
       </div>
     </section>
@@ -112,6 +122,47 @@ function ScheduleBookingCard({ booking, onSelect }: { booking: ScheduledBooking;
         <span className="truncate font-heading text-xs font-bold text-foreground">{booking.challengerTeamName}</span>
         <span className="truncate font-mono text-[10px] text-muted-foreground">vs {booking.opponentTeamName}</span>
       </div>
+
+      <div className="mt-2 flex items-center justify-between border-t border-border pt-1.5 font-mono text-[10px]">
+        <span className="text-muted-foreground">Price</span>
+        <span className="font-bold text-foreground">{formatDzd(booking.priceAmountMinor)}</span>
+      </div>
+    </button>
+  );
+}
+
+function ScheduleDirectCard({ booking, onSelect }: { booking: DirectBooking; onSelect: (booking: DirectBooking) => void }) {
+  const didNotCome = booking.status === "DID_NOT_COME";
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(booking)}
+      className={cn(
+        "w-full rounded-lg border p-2.5 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        didNotCome ? "border-border bg-background hover:bg-muted" : "border-info/40 bg-info/5 hover:border-info hover:bg-info/10",
+      )}
+    >
+      <div className="mb-1.5 flex flex-wrap items-center justify-between gap-1">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold",
+            didNotCome ? "border-border text-muted-foreground" : "border-info/30 bg-info/20 text-info",
+          )}
+        >
+          <Phone aria-hidden="true" className="size-2.5" />
+          {didNotCome ? "DIRECT, DIDN'T COME" : "DIRECT"}
+        </span>
+        <PaymentStatusBadge status={booking.paymentStatus} />
+      </div>
+
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="font-mono text-xs font-bold tracking-tight text-foreground">
+          {formatAlgiersTime(booking.startAt)} – {formatAlgiersTime(booking.endAt)}
+        </span>
+        {booking.format && <span className="font-mono text-[10px] font-semibold text-primary">{getFormatBadge(booking.format)}</span>}
+      </div>
+
+      <span className="mt-1 block truncate font-heading text-xs font-bold text-foreground">{customerLabel(booking)}</span>
 
       <div className="mt-2 flex items-center justify-between border-t border-border pt-1.5 font-mono text-[10px]">
         <span className="text-muted-foreground">Price</span>

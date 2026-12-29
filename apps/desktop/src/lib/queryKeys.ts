@@ -35,6 +35,13 @@ export const queryKeys = {
   ownerScheduleBookings: (pitchId: string | null, from: string, to: string) =>
     ["owner-schedule-bookings", pitchId, from, to] as const,
   ownerScheduleBookingsAll: () => ["owner-schedule-bookings"] as const,
+  /** Prefix of every Direct Booking query, lists and details. */
+  directBookingsAll: () => ["direct-bookings"] as const,
+  /** The Direct Bookings on one Pitch (or all) between two instants, for Today and the Schedule. */
+  directBookings: (pitchId: string | null, from: string, to: string) =>
+    ["direct-bookings", "list", pitchId, from, to] as const,
+  /** One Direct Booking (`getDirectBooking`). */
+  directBooking: (id: string) => ["direct-bookings", "detail", id] as const,
   /** One Booking with its detail, as the Booking modal reads it. */
   bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
   /** One match fixture (`getMatch`). */

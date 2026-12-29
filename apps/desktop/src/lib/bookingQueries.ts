@@ -8,7 +8,7 @@ interface InvalidateOptions {
 }
 
 /**
- * Refreshes everything a Booking command can change: the owner Booking lists, the Schedule, the
+ * Refreshes everything a Booking or Direct Booking command can change: the owner's lists, the Schedule, the
  * action queue (and so the Requests badge), plus the given Booking, match result and Teams.
  */
 export async function invalidateOwnerBookingQueries(
@@ -20,6 +20,7 @@ export async function invalidateOwnerBookingQueries(
     queryKeys.ownerTodayBookingsAll(),
     queryKeys.ownerScheduleBookingsAll(),
     queryKeys.viewerActionQueue(),
+    queryKeys.directBookingsAll(),
   ];
   if (options.bookingId) keys.push(queryKeys.bookingDetail(options.bookingId));
   if (options.matchId) keys.push(queryKeys.matchResultStatus(options.matchId));

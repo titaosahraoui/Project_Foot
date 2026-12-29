@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { BookingDetailDto } from "@footconnect/shared";
+import { NewBookingButton, useBookingPanels } from "@/components/bookings/BookingPanels";
 import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -44,6 +45,20 @@ export function HomeView() {
   });
   const bookings = (bookingsQuery.data?.items ?? []) as BookingDetailDto[];
 
+  const { hasDirectBookings } = useBookingPanels();
+  const directQuery = useQuery({
+    queryKey: queryKeys.directBookings(null, today.from, today.to),
+    queryFn: () => api.getDirectBookings({ from: today.from, to: today.to, pageSize: 100 }),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled: hasDirectBookings,
+  });
+  const directBookings = directQuery.data?.items ?? [];
+  // Without either half the day would look freer than it is, so they load, fail and retry as one.
+  const dayQueries = [bookingsQuery, directQuery];
+  const dayFailed = dayQueries.some((q) => q.isError);
+  const dayLoading = dayQueries.some((q) => q.isLoading);
+  const pitchName = (id: string) => pitches.find((p) => p.id === id)?.name ?? "a Pitch";
+
   const actionQueue = useQuery({ queryKey: queryKeys.viewerActionQueue(), queryFn: () => api.getViewerActionQueue() });
   const needs = actionQueue.data ? summarizeNeedsAction(actionQueue.data) : null;
 
@@ -68,7 +83,11 @@ export function HomeView() {
 
   return (
     <OwnerShell>
-      <PageHeader title="Today" context={formatAlgiersLongDate(new Date(`${today.dateStr}T12:00:00+01:00`))} />
+      <PageHeader
+        title="Today"
+        context={formatAlgiersLongDate(new Date(`${today.dateStr}T12:00:00+01:00`))}
+        actions={pitches.length > 0 && <NewBookingButton />}
+      />
       <div className="flex w-full flex-col gap-6 p-4 md:p-6">
         {openError && <AreaError message={openError} actionLabel="Dismiss" onAction={() => setOpenError(null)} />}
 
@@ -90,19 +109,24 @@ export function HomeView() {
           </Empty>
         ) : (
           <>
-            {/* The numbers and the board share one Bookings request, so they share its one error. */}
-            {bookingsQuery.isError ? (
-              <AreaError message="Today's Bookings could not be loaded." onAction={() => void bookingsQuery.refetch()} />
-            ) : bookingsQuery.isLoading ? (
+            {/* The numbers and the board share the day's Bookings, so they share one error. */}
+            {dayFailed ? (
+              <AreaError message="Today's Bookings could not be loaded." onAction={() => void Promise.all(dayQueries.filter((q) => q.isError).map((q) => q.refetch()))} />
+            ) : dayLoading ? (
               <NumbersSkeleton />
             ) : (
-              <TodayNumbers bookings={bookings} dateStr={today.dateStr} needs={needs} needsFailed={actionQueue.isError} />
+              <TodayNumbers
+                bookings={[...bookings, ...directBookings.map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
+                dateStr={today.dateStr}
+                needs={needs}
+                needsFailed={actionQueue.isError}
+              />
             )}
 
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-              {bookingsQuery.isError ? (
+              {dayFailed ? (
                 <div aria-hidden />
-              ) : bookingsQuery.isLoading || detailsLoading ? (
+              ) : dayLoading || detailsLoading ? (
                 <Skeleton className="h-[480px] rounded-xl" />
               ) : (
                 <div className="flex min-w-0 flex-col gap-3">
@@ -112,7 +136,14 @@ export function HomeView() {
                       onAction={() => void Promise.all(pitchDetails.filter((q) => q.isError).map((q) => q.refetch()))}
                     />
                   )}
-                  <PitchBoard dateStr={today.dateStr} pitches={pitches} rules={rules} bookings={bookings} onOpen={setSelected} />
+                  <PitchBoard
+                    dateStr={today.dateStr}
+                    pitches={pitches}
+                    rules={rules}
+                    bookings={bookings}
+                    directBookings={directBookings}
+                    onOpen={setSelected}
+                  />
                 </div>
               )}
 

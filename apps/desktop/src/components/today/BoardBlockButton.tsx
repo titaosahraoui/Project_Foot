@@ -1,33 +1,31 @@
-import type { BookingDetailDto } from "@footconnect/shared";
 import { BOOKING_TONES } from "@/components/bookings/BookingSheetHeader";
-import { boardBlockStatus } from "@/lib/bookingPresentation";
-import { formatAlgiersTime } from "@/lib/formatTime";
+import type { BookingTone } from "@/lib/bookingPresentation";
 import { BOARD_PX_PER_HOUR, boardOffset, type BoardBlock, type BoardWindow } from "@/lib/todayBoard";
 import { cn } from "@/lib/utils";
 
 interface BoardBlockButtonProps {
   block: BoardBlock;
-  booking: BookingDetailDto;
+  /** Both Teams, or a Direct Booking's customer. */
+  title: string;
+  status: { label: string; tone: BookingTone };
+  /** The whole block in a sentence, for the tooltip and screen readers. */
+  label: string;
   window: BoardWindow;
-  now: Date;
-  onOpen: (booking: BookingDetailDto) => void;
+  onOpen: () => void;
 }
 
-/** One Booking on the board, placed by its time: both Teams and a status line. */
-export function BoardBlockButton({ block, booking, window, now, onOpen }: BoardBlockButtonProps) {
-  const status = boardBlockStatus(booking, now);
+/** One Booking or Direct Booking on the board, placed by its time: who it is for and a status line. */
+export function BoardBlockButton({ block, title, status, label, window, onOpen }: BoardBlockButtonProps) {
   const { className: toneClass, icon: Icon } = BOOKING_TONES[status.tone];
-  const home = booking.challengerTeam?.name ?? "Challenger Team";
-  const away = booking.opponentTeam?.name ?? "Opponent Team";
   const height = ((block.endMinute - block.startMinute) / 60) * BOARD_PX_PER_HOUR;
-  const label = `${formatAlgiersTime(booking.startAt)} to ${formatAlgiersTime(booking.endAt)}, ${home} v ${away}, ${booking.pitch?.name ?? "Pitch"}, ${status.label}`;
+  const hasStatusLine = height >= 40;
 
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      onClick={() => onOpen(booking)}
+      onClick={onOpen}
       style={{
         top: boardOffset(block.startMinute, window) + 1,
         height: Math.max(height - 2, 20),
@@ -43,11 +41,13 @@ export function BoardBlockButton({ block, booking, window, now, onOpen }: BoardB
         block.clippedEnd && "rounded-b-none",
       )}
     >
-      <span className="truncate font-medium text-foreground">
-        {home} v {away}
+      <span className="flex max-w-full items-baseline gap-1.5 font-medium text-foreground">
+        <span className="truncate">{title}</span>
+        {/* A 30-minute block has one line, and the colour alone must not say it is Direct. */}
+        {!hasStatusLine && status.tone === "direct" && <span className="shrink-0 font-normal text-info">Direct</span>}
       </span>
-      {height >= 40 && (
-        <span className="flex items-center gap-1 truncate">
+      {hasStatusLine && (
+        <span className="flex max-w-full items-center gap-1">
           <Icon aria-hidden className="size-3 shrink-0" />
           <span className="truncate">{status.label}</span>
         </span>

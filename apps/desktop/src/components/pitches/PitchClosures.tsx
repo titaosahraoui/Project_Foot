@@ -2,21 +2,18 @@ import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import type { BookingDto, CreatePitchBlockResponse, PitchDetail } from "@footconnect/shared";
+import type { BookingDto, CreatePitchBlockResponse, DirectBooking, PitchDetail } from "@footconnect/shared";
+import { useBookingPanels } from "@/components/bookings/BookingPanels";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/api";
 import { bookingStatus } from "@/lib/bookingPresentation";
+import { customerLabel, directBookingStatus } from "@/lib/directBookings";
 import { getFormatBadge } from "@/lib/formatPitch";
-import { formatAlgiersDateTime, getTodayBoundaries } from "@/lib/formatTime";
+import { algiersInstant, formatAlgiersDateTime, getTodayBoundaries } from "@/lib/formatTime";
 import { invalidateOperatingHoursQueries } from "@/lib/pitchQueries";
-
-/** Algiers is UTC+1 all year, so a typed date and time is an instant by appending the offset. */
-function algiersInstant(date: string, time: string): Date {
-  return new Date(`${date}T${time}:00+01:00`);
-}
 
 function errorText(err: unknown, fallback: string): string {
   return err instanceof Error && err.message ? err.message : fallback;
@@ -34,6 +31,9 @@ export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
   const [reason, setReason] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const [overlapping, setOverlapping] = useState<BookingDto[]>([]);
+  const [overlappingDirect, setOverlappingDirect] = useState<DirectBooking[]>([]);
+  const overlapCount = overlapping.length + overlappingDirect.length;
+  const { openDirectBooking } = useBookingPanels();
 
   const closures = (pitch.blocks ?? []).filter((block) => !block.cancelledAt);
 
@@ -43,6 +43,7 @@ export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
     onSuccess: async (response: CreatePitchBlockResponse) => {
       setReason("");
       setOverlapping(response.overlappingBookings ?? []);
+      setOverlappingDirect(response.overlappingDirectBookings ?? []);
       toast.success("Closure added.");
       await invalidateOperatingHoursQueries(queryClient, pitch.id);
     },
@@ -86,12 +87,13 @@ export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
         </p>
       </div>
 
-      {overlapping.length > 0 && (
+      {overlapCount > 0 && (
         <Alert>
-          <AlertTitle className="text-warning">This Closure overlaps {overlapping.length === 1 ? "1 Booking" : `${overlapping.length} Bookings`}</AlertTitle>
+          <AlertTitle className="text-warning">This Closure overlaps {overlapCount === 1 ? "1 Booking" : `${overlapCount} Bookings`}</AlertTitle>
           <AlertDescription className="flex flex-col gap-3">
             <p>
               They are not cancelled. Talk to the Organizers, or decline or cancel them with a reason if the Pitch can't host them.
+              {overlappingDirect.length > 0 && " Call the customers of the Direct ones."}
             </p>
             <ul className="flex flex-col gap-2">
               {overlapping.map((booking) => (
@@ -105,8 +107,30 @@ export function PitchClosures({ pitch }: { pitch: PitchDetail }) {
                   </span>
                 </li>
               ))}
+              {overlappingDirect.map((booking) => (
+                <li key={booking.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm">
+                  <span className="text-foreground tabular-nums">
+                    {formatAlgiersDateTime(booking.startAt)} to {formatAlgiersDateTime(booking.endAt)}
+                  </span>
+                  <span className="flex items-center gap-2 text-muted-foreground">
+                    {directBookingStatus(booking, now).label}
+                    <Button type="button" variant="link" size="sm" className="h-auto px-0" onClick={() => openDirectBooking(booking)}>
+                      {customerLabel(booking)}
+                    </Button>
+                  </span>
+                </li>
+              ))}
             </ul>
-            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setOverlapping([])}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              onClick={() => {
+                setOverlapping([]);
+                setOverlappingDirect([]);
+              }}
+            >
               Dismiss
             </Button>
           </AlertDescription>

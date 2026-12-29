@@ -41,6 +41,12 @@ export function ScheduleWeekBar({ weekLabel, weekOffset, onWeekOffsetChange, tot
           <span className="size-2 animate-pulse rounded-full bg-warning" aria-hidden="true" />
           {totals.pendingBookings} Pending
         </span>
+        {totals.directBookings > 0 && (
+          <span className="flex items-center gap-1.5 rounded-lg border border-info/20 bg-info/10 px-3 py-1.5 font-bold text-info">
+            <span className="size-2 rounded-full bg-info" aria-hidden="true" />
+            {totals.directBookings} Direct
+          </span>
+        )}
         {totals.totalClosures > 0 && (
           <span className="flex items-center gap-1.5 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-1.5 font-bold text-destructive">
             <span aria-hidden="true">🚫</span>

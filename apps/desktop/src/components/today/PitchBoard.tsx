@@ -1,12 +1,16 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import type { BookingDetailDto, Pitch, PitchAvailabilityRule } from "@footconnect/shared";
+import type { BookingDetailDto, DirectBooking, Pitch, PitchAvailabilityRule } from "@footconnect/shared";
+import { useBookingPanels } from "@/components/bookings/BookingPanels";
 import { BOOKING_TONES } from "@/components/bookings/BookingSheetHeader";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import type { BookingTone } from "@/lib/bookingPresentation";
+import { boardBlockStatus, bookingTitle, type BookingTone } from "@/lib/bookingPresentation";
+import { customerLabel, directBlockStatus } from "@/lib/directBookings";
 import { pitchLaneDetail } from "@/lib/formatPitch";
+import { formatAlgiersTime } from "@/lib/formatTime";
 import { BOARD_PX_PER_HOUR, boardBookings, boardOffset, buildTodayBoard, type BoardWindow } from "@/lib/todayBoard";
 import { useNow } from "@/lib/useNow";
 import { BoardBlockButton } from "./BoardBlockButton";
+import { BoardFreeTime } from "./BoardFreeTime";
 import { TodayList } from "./TodayList";
 
 const LEGEND: readonly { tone: BookingTone; label: string }[] = [
@@ -14,6 +18,7 @@ const LEGEND: readonly { tone: BookingTone; label: string }[] = [
   { tone: "waiting", label: "Waiting for you" },
   { tone: "playing", label: "Playing now" },
   { tone: "played", label: "Played" },
+  { tone: "direct", label: "Direct" },
 ];
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -42,19 +47,25 @@ interface PitchBoardProps {
   /** Each Pitch's Operating Hours, in `pitches` order; null for a Pitch whose hours failed to load. */
   rules: readonly (readonly PitchAvailabilityRule[] | null)[];
   bookings: readonly BookingDetailDto[];
+  directBookings: readonly DirectBooking[];
   onOpen: (booking: BookingDetailDto) => void;
 }
 
-/** Today's Bookings on one lane per Pitch over its Operating Hours, with a list view. */
-export function PitchBoard({ dateStr, pitches, rules, bookings, onOpen }: PitchBoardProps) {
+/** Today's Bookings and Direct Bookings on one lane per Pitch over its Operating Hours, with a list view. */
+export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, onOpen }: PitchBoardProps) {
   const now = useNow();
-  const board = buildTodayBoard({ dateStr, now, pitches: pitches.map((p, i) => ({ id: p.id, rules: rules[i] ?? null })), bookings });
+  const { hasDirectBookings, newBooking, openDirectBooking } = useBookingPanels();
+  const board = buildTodayBoard({ dateStr, now, pitches: pitches.map((p, i) => ({ id: p.id, rules: rules[i] ?? null })), bookings: [...bookings, ...directBookings] });
   const listed = boardBookings(bookings);
+  // A customer who didn't come has no time on the board, but the owner may still settle the price.
+  const listedDirect = directBookings.filter((b) => b.status !== "CANCELLED");
   const [view, setView] = useState<"board" | "list">("board");
   const scroller = useRef<HTMLDivElement>(null);
   const { window } = board;
   const height = ((window.endMinute - window.startMinute) / 60) * BOARD_PX_PER_HOUR;
   const byId = new Map(bookings.map((b) => [b.id, b]));
+  const directById = new Map(directBookings.map((b) => [b.id, b]));
+  const pitchName = (id: string) => pitches.find((p) => p.id === id)?.name ?? "Pitch";
   const hours = Array.from({ length: (window.endMinute - window.startMinute) / 60 + 1 }, (_, i) => window.startMinute + i * 60);
   const blocking = board.lanes.some((lane) => lane.blocks.length > 0);
 
@@ -110,7 +121,9 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, onOpen }: PitchB
       {!blocking && <p className="text-sm text-muted-foreground">No Bookings today</p>}
 
       {view === "list" ? (
-        blocking && <TodayList bookings={listed} now={now} onOpen={onOpen} />
+        listed.length + listedDirect.length > 0 && (
+          <TodayList bookings={listed} directBookings={listedDirect} pitchName={pitchName} now={now} onOpen={onOpen} onOpenDirect={openDirectBooking} />
+        )
       ) : (
         <div ref={scroller} className="max-h-[480px] overflow-auto rounded-lg border border-border">
           <div className="relative flex min-w-max w-full">
@@ -154,9 +167,33 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, onOpen }: PitchB
                         Closed today
                       </span>
                     )}
+                    {hasDirectBookings && (
+                      <BoardFreeTime
+                        pitchName={pitchName(lane.pitchId)}
+                        dateStr={dateStr}
+                        window={window}
+                        onAdd={(startAt) => newBooking({ pitchId: lane.pitchId, startAt })}
+                      />
+                    )}
                     {lane.blocks.map((block) => {
                       const booking = byId.get(block.bookingId);
-                      return booking ? <BoardBlockButton key={block.bookingId} block={block} booking={booking} window={window} now={now} onOpen={onOpen} /> : null;
+                      const direct = directById.get(block.bookingId);
+                      const item = booking
+                        ? { ...booking, title: bookingTitle(booking), status: boardBlockStatus(booking, now), open: () => onOpen(booking) }
+                        : direct && { ...direct, title: customerLabel(direct), status: directBlockStatus(direct, now), open: () => openDirectBooking(direct) };
+                      return (
+                        item && (
+                          <BoardBlockButton
+                            key={item.id}
+                            block={block}
+                            title={item.title}
+                            status={item.status}
+                            label={`${formatAlgiersTime(item.startAt)} to ${formatAlgiersTime(item.endAt)}, ${item.title}, ${pitchName(lane.pitchId)}, ${item.status.label}`}
+                            window={window}
+                            onOpen={item.open}
+                          />
+                        )
+                      );
                     })}
                   </div>
                 </div>
