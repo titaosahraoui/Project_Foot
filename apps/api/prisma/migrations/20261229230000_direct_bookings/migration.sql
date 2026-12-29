@@ -43,3 +43,7 @@ EXCLUDE USING gist (
   tstzrange("startAt", "endAt", '[)') WITH &&
 )
 WHERE ("status" = 'BOOKED');
+
+-- Customers' names and phones. The API connects as the table's owner, which this doesn't limit.
+-- With no policy, nobody else can read them, such as through Supabase's own Data API.
+ALTER TABLE "direct_bookings" ENABLE ROW LEVEL SECURITY;

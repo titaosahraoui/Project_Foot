@@ -274,16 +274,27 @@ export async function updateDirectBooking(
   return toDirectBooking(record);
 }
 
-/** Leaves BOOKED, which frees the time at once. Repeating it changes nothing. */
+/**
+ * Leaves BOOKED, which frees the time at once. Repeating it changes nothing.
+ * With `startedBy`, only one that started by then: an edit may be moving it at this moment.
+ */
 async function release(
   ownerId: string,
   id: string,
   status: "CANCELLED" | "DID_NOT_COME",
+  startedBy?: Date,
 ): Promise<DirectBooking> {
-  const updated = await repo.updateDirectBookingIf(id, { status: "BOOKED" }, { status });
+  const updated = await repo.updateDirectBookingIf(
+    id,
+    { status: "BOOKED", startAt: { lte: startedBy } },
+    { status },
+  );
   if (!updated) {
     const current = await repo.findDirectBookingById(id);
     if (!current) throw notFound();
+    if (current.status === "BOOKED") {
+      throw new HttpError(409, "This Direct Booking hasn't started. Cancel it instead", "STATE_CONFLICT");
+    }
     if (current.status !== status) {
       throw wrongState(status === "CANCELLED" ? "cancel" : "mark as didn't come", current);
     }
@@ -303,11 +314,8 @@ export async function markDirectBookingDidNotCome(
   id: string,
   now: Date = new Date(),
 ): Promise<DirectBooking> {
-  const { startAt } = await requireOwned(ownerId, id);
-  if (startAt > now) {
-    throw new HttpError(409, "This Direct Booking hasn't started. Cancel it instead", "STATE_CONFLICT");
-  }
-  return release(ownerId, id, "DID_NOT_COME");
+  await requireOwned(ownerId, id);
+  return release(ownerId, id, "DID_NOT_COME", now);
 }
 
 export async function updateDirectBookingPayment(
