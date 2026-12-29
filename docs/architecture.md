@@ -76,7 +76,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
-| `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), Insights (`insights/`), collision prevention, offline payment state, booking outcomes, team reliability |
+| `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), Weekly Bookings (`weekly-bookings/`), Insights (`insights/`), collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, Replies (`replies/`), lineup snapshots, hidden score submissions, consensus, result disputes |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
@@ -96,7 +96,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
   - Finalizing a team-fault outcome updates reliability.
 - **Idempotency:** lifecycle commands take or derive an idempotency key, so a retry returns the earlier result instead of creating a duplicate.
 - **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch, and the same for Direct Bookings. Between the two, and with Closures, whoever takes time locks the Pitch's row before reading its calendar ([ADR 0011](adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)). Application checks only add friendly errors and alternatives.
-- **Customer details** on Direct Bookings: the worker erases those that ended 12 months ago, when it starts and once a day.
+- **Customer details** on Direct and Weekly Bookings: the worker erases those that ended 12 months ago, when it starts and once a day.
 - **Insights** are worked out from the Bookings on each request, and nothing is stored, so they always agree with Schedule and a late payment shows at once. The numbers are pure functions. One rule decides which Bookings count, for the numbers and for the export.
 - **Pushes** ([ADR 0010](adr/0010-pushes-go-through-expo.md)): `processOutbox` and `sendReminder` write each notification with one `PushDelivery` per phone, in one transaction. Every 5 seconds the worker takes the ones that are due, sends them through Expo and, 15 minutes later, asks for their receipts. Push is off unless `PUSH_PLATFORMS` names a platform.
 - **Audit:** original reports, submissions and admin decisions are immutable. Corrections are new audited records.

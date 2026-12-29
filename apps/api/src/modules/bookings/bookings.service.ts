@@ -67,6 +67,7 @@ export * from "./booking-compatibility";
 export { isBookingCollisionError } from "./bookings.repository";
 export * from "./direct-bookings/direct-bookings.service";
 export * from "./insights/insights.service";
+export * from "./weekly-bookings/weekly-bookings.service";
 
 export function toBookingDto(booking: repo.BookingWithRelations | any): BookingDto {
   return {

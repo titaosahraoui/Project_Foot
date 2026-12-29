@@ -119,6 +119,10 @@ A Booking that is awaiting the Pitch Owner's confirmation or is confirmed, and t
 Time on a Pitch that a Pitch Owner gives to a customer outside FootConnect, by phone or at the venue. It has no Teams, no match and no result. While it's booked, it occupies its time window like a Blocking Booking.
 _Avoid_: Manual booking, walk-in, private booking, Closure (which takes a Pitch out of service)
 
+**Weekly Booking**:
+A set of Direct Bookings for one Customer, on the same Pitch, weekday and time, until an end date.
+_Avoid_: Subscription, recurring slot, series
+
 **Customer**:
 The name, and phone number if given, on a Direct Booking. Not an account.
 _Avoid_: Client, guest

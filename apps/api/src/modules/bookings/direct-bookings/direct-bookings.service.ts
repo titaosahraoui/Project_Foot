@@ -1,14 +1,13 @@
-import {
-  DIRECT_BOOKING_CUSTOMER_KEPT_MONTHS,
-  type CreateDirectBookingPayload,
-  type DirectBooking,
-  type DirectBookingClash,
-  type DirectBookingWarning,
-  type ListDirectBookingsQuery,
-  type PaginatedDirectBookings,
-  type PitchDetail,
-  type UpdateDirectBookingPayload,
-  type UpdateDirectBookingPaymentInput,
+import type {
+  CreateDirectBookingPayload,
+  DirectBooking,
+  DirectBookingClash,
+  DirectBookingWarnings,
+  ListDirectBookingsQuery,
+  PaginatedDirectBookings,
+  PitchDetail,
+  UpdateDirectBookingPayload,
+  UpdateDirectBookingPaymentInput,
 } from "@footconnect/shared";
 import type { DirectBooking as DirectBookingRecord } from "@prisma/client";
 import {
@@ -21,21 +20,27 @@ import { logLifecycleTransition } from "../../../lib/observability";
 import { withTransaction, type RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as pitchesService from "../../pitches/pitches.service";
-import { findBlockingBookings } from "../bookings.repository";
+import { eraseWeeklyCustomerDetails } from "../weekly-bookings/weekly-bookings.repository";
+import {
+  addMinutes,
+  assertCustomerKept,
+  assertFromToday,
+  assertOwner,
+  customerCutoff,
+  findObstacles,
+  minutesBetween,
+  readCalendar,
+} from "./direct-booking-rules";
 import * as repo from "./direct-bookings.repository";
 
-const MINUTE_MS = 60 * 1000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const CREATE_SCOPE = "direct-bookings.create";
-
-const minutesBetween = (startAt: Date, endAt: Date) =>
-  (endAt.getTime() - startAt.getTime()) / MINUTE_MS;
-const addMinutes = (date: Date, minutes: number) => new Date(date.getTime() + minutes * MINUTE_MS);
 
 export function toDirectBooking(record: DirectBookingRecord): DirectBooking {
   return {
     id: record.id,
     pitchId: record.pitchId,
+    weeklyBookingId: record.weeklyBookingId,
     startAt: record.startAt.toISOString(),
     endAt: record.endAt.toISOString(),
     durationMinutes: minutesBetween(record.startAt, record.endAt),
@@ -57,12 +62,6 @@ const notFound = () => new HttpError(404, "Direct Booking not found", "NOT_FOUND
 const wrongState = (verb: string, { status }: DirectBookingRecord) =>
   new HttpError(409, `Cannot ${verb} a Direct Booking with status ${status}`, "STATE_CONFLICT");
 
-function assertOwner(isOwner: boolean): void {
-  if (!isOwner) {
-    throw new HttpError(403, "Only the Pitch Owner can manage its Direct Bookings", "FORBIDDEN");
-  }
-}
-
 async function requireOwned(ownerId: string, id: string): Promise<DirectBookingRecord> {
   const record = await repo.findDirectBookingById(id);
   if (!record) throw notFound();
@@ -81,12 +80,6 @@ function logTransition(actorId: string, record: DirectBookingRecord, transition:
   });
 }
 
-function assertFromToday(startAt: Date, now: Date): void {
-  if (startAt < pitchesService.startOfAlgiersDay(now)) {
-    throw new HttpError(422, "A Direct Booking can't start before today", "CONDITIONS_VIOLATION");
-  }
-}
-
 /**
  * Refuses a time that something else has, and one the owner should know about until they accept it.
  * The caller holds the Pitch's lock, so nothing can take the time in between (ADR 0011).
@@ -98,46 +91,21 @@ async function assertFree(
   { acceptWarnings, exceptId }: { acceptWarnings: boolean; exceptId?: string },
   tx: RepositoryContext,
 ): Promise<void> {
-  const bufferStart = addMinutes(startAt, -pitch.bufferMinutes);
-  const near = { from: bufferStart, to: endAt };
-  const [bookings, directBookings, closures] = await Promise.all([
-    findBlockingBookings({ pitchId: pitch.id, ...near }, tx),
-    repo.findBlockingDirectBookings({ pitchIds: [pitch.id], ...near, exceptId }, tx),
-    pitchesService.findActivePitchBlocks(pitch.id, startAt, endAt, tx),
-  ]);
-  const taken = [
-    ...bookings.map((b) => ({ ...b, kind: "BOOKING" as const })),
-    ...directBookings.map((b) => ({ ...b, kind: "DIRECT_BOOKING" as const })),
-    ...closures.map((c) => ({
-      id: c.id,
-      kind: "CLOSURE" as const,
-      startAt: new Date(c.startAt),
-      endAt: new Date(c.endAt),
-    })),
-  ];
-
-  const clash = taken.find((t) => t.endAt > startAt);
+  const calendar = await readCalendar(pitch, startAt, endAt, { exceptId, tx });
+  const { clashes, warnings } = findObstacles(pitch, calendar, startAt, endAt);
+  const [clash] = clashes;
   if (clash) {
-    const details: DirectBookingClash = {
-      kind: clash.kind,
-      id: clash.id,
-      startAt: clash.startAt.toISOString(),
-      endAt: clash.endAt.toISOString(),
-    };
     const what = { BOOKING: "A Booking", DIRECT_BOOKING: "A Direct Booking", CLOSURE: "A Closure" }[clash.kind];
+    const details: DirectBookingClash = clash;
     throw new HttpError(409, `${what} already has this time`, "INVENTORY_CONFLICT", details);
   }
-
-  if (acceptWarnings) return;
-  const warnings: DirectBookingWarning[] = [];
-  if (!pitchesService.isWithinOperatingHours(pitch, startAt, endAt)) warnings.push("OUTSIDE_OPERATING_HOURS");
-  if (taken.length > 0) warnings.push("INSIDE_BUFFER"); // What's left ends in the Buffer before it.
-  if (warnings.length > 0) {
+  if (warnings.length > 0 && !acceptWarnings) {
+    const details: DirectBookingWarnings = { warnings };
     throw new HttpError(
       422,
       "This time is outside Operating Hours or inside a Buffer",
       "CONDITIONS_VIOLATION",
-      { warnings },
+      details,
     );
   }
 }
@@ -251,13 +219,7 @@ export async function updateDirectBooking(
       await assertFree(pitch, startAt, endAt, { ...input, exceptId: id }, tx);
     }
 
-    if (endAt <= customerCutoff(now) && (input.customerName || input.customerPhone || input.note)) {
-      throw new HttpError(
-        422,
-        `A customer's details are kept for ${DIRECT_BOOKING_CUSTOMER_KEPT_MONTHS} months`,
-        "CONDITIONS_VIOLATION",
-      );
-    }
+    assertCustomerKept(endAt, input, now);
 
     const updated = await repo.updateDirectBookingIf(
       id,
@@ -348,15 +310,10 @@ export async function getBlockingDirectBookingsForPitch(
   return records.map(toDirectBooking);
 }
 
-/** Direct Bookings that ended by then no longer keep their customer's details. */
-function customerCutoff(now: Date): Date {
-  const cutoff = new Date(now);
-  cutoff.setUTCMonth(cutoff.getUTCMonth() - DIRECT_BOOKING_CUSTOMER_KEPT_MONTHS);
-  return cutoff;
-}
-
 /** The worker runs this once a day. The time, the Price and the payment stay. */
 export async function eraseOldCustomerDetails(now: Date = new Date()): Promise<void> {
-  const count = await repo.eraseCustomerDetails(customerCutoff(now));
+  const cutoff = customerCutoff(now);
+  const count =
+    (await repo.eraseCustomerDetails(cutoff)) + (await eraseWeeklyCustomerDetails(cutoff));
   if (count > 0) logger.info({ count }, "Erased old customer details");
 }
