@@ -17,9 +17,10 @@ import {
   registerTestUser,
   uniqueEmail,
 } from "../../../test/integration-helpers";
-import { createTestMatch, createTestTeam } from "../../../test/match-world";
+import { createTestMatch, createTestPlayers, createTestTeam } from "../../../test/match-world";
 import { handleLifecycleJob } from "../../../workers/lifecycle.worker";
 import { expireDueBookings } from "../../bookings/bookings.service";
+import * as matchesService from "../../matches/matches.service";
 import { expireDueChallenges } from "../../matchmaking/matchmaking.service";
 import * as notificationsService from "../notifications.service";
 import { deliverPushes } from "./push.service";
@@ -280,6 +281,21 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     expect(expo.to(token)).toEqual([]);
     await remindLate(HOUR);
     expect(expo.to(token).map(({ data }) => data.type)).toEqual(["MATCH_REMINDER"]);
+  });
+
+  it("doesn't push a reminder that waited for Expo while its match was cancelled", async () => {
+    const captain = await registerTestUser(app);
+    const token = await register(captain);
+    const teams = [await createTestTeam([captain.user.id]), await createTestTeam(await createTestPlayers(1))];
+    const id = await createTestMatch(teams[0]!, teams[1]!, { startAt: fromNow(HOUR), status: "SCHEDULED" });
+    await matchesService.sendMatchReminder(id);
+    const { bookingId, pitchOwnerId: cancelledByUserId } = await prisma.match.findUniqueOrThrow({ where: { id } });
+    await withTransaction((tx) =>
+      matchesService.cancelMatchByBookingId(bookingId, { cancelledByUserId, responsibleTeamId: null }, tx),
+    );
+    await deliverPushes();
+    expect(expo.to(token)).toEqual([]);
+    expect(await prisma.notification.count({ where: { recipientUserId: captain.user.id } })).toBe(1);
   });
 
   it("doesn't push that a challenge or a Booking request expired hours ago", async () => {

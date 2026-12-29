@@ -59,6 +59,12 @@ import { HttpError } from "../../middleware/error-handler";
 import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as usersService from "../users/users.service";
+import {
+  announceCancellation,
+  announceMatch,
+  messageTimes,
+  type MatchCancellation,
+} from "./match-messages";
 import * as repo from "./matches.repository";
 import * as repliesService from "./replies/replies.service";
 import type {
@@ -68,6 +74,12 @@ import type {
 } from "./matches.repository";
 
 export { getActiveLineupLocks, keepLineupsAtKickOff } from "./kick-off-lineups";
+export {
+  getActiveMatchReminders,
+  getActiveReplyReminders,
+  sendMatchReminder,
+  sendReplyReminder,
+} from "./match-messages";
 export * from "./replies/replies.service";
 
 export interface ScheduleMatchInput {
@@ -291,14 +303,16 @@ function scoreAction(endAt: Date): DueAction {
  * Queues everything that happens to a scheduled match on its own. All at once: each job waits
  * up to two seconds for an unreachable Redis, and the caller's transaction is open meanwhile.
  */
-async function enqueueMatchJobs({ id, startAt, endAt }: { id: string; startAt: Date; endAt: Date }) {
+async function enqueueMatchJobs(match: { id: string; startAt: Date; endAt: Date; createdAt: Date }) {
+  const { id, startAt, endAt } = match;
   const action = scoreAction(endAt);
   const remindAt = reminderTime(action);
-  const matchReminderAt = new Date(Math.max(Date.now(), startAt.getTime() - 2 * 3600 * 1000));
+  const { matchReminder, replyReminder } = messageTimes(match);
   await Promise.all([
     tryEnqueueLifecycleJob("lineup-lock", id, startAt),
     tryEnqueueLifecycleJob("result-deadline", id, action.deadline),
-    tryEnqueueLifecycleJob("match-reminder", id, matchReminderAt),
+    tryEnqueueLifecycleJob("match-reminder", id, matchReminder),
+    replyReminder && tryEnqueueLifecycleJob("reply-reminder", id, replyReminder),
     remindAt && tryEnqueueLifecycleJob("score-reminder", id, remindAt),
   ]);
 }
@@ -367,6 +381,7 @@ export async function scheduleFromConfirmedBooking(
       tx,
     );
 
+    await announceMatch(match.id, tx);
     await enqueueMatchJobs(match);
     return toScheduledMatchSummary(match);
   } catch (err: unknown) {
@@ -417,9 +432,11 @@ export async function hasFutureConfirmedMatch(
  */
 export async function cancelMatchByBookingId(
   bookingId: string,
-  tx?: RepositoryContext,
+  cancellation: MatchCancellation,
+  tx: RepositoryContext,
 ): Promise<ScheduledMatchSummary | null> {
   const updated = await repo.updateMatchStatusByBookingId(bookingId, "CANCELLED", tx);
+  if (updated) await announceCancellation(updated.id, cancellation, tx);
   return updated ? toScheduledMatchSummary(updated) : null;
 }
 
@@ -2082,36 +2099,6 @@ export async function getActiveConsensusWindowDeadlines(
 // ---------------------------------------------------------------------------
 // Match Lifecycle Notification Actions (M13-T04)
 // ---------------------------------------------------------------------------
-
-/** Counts from `dueAt`, 2 hours before kick-off, so a late job pushes nothing about a match under way. */
-export async function sendMatchReminder(
-  matchId: string,
-  dueAt: Date,
-  tx?: RepositoryContext,
-): Promise<void> {
-  const execute = async (currentTx: RepositoryContext) => {
-    const match = await repo.findMatchWithConsensus(matchId, currentTx);
-    if (!match || match.status !== "SCHEDULED") return;
-    await notificationsService.recordOutboxEvent(
-      {
-        eventKey: `match:reminder:${match.id}`,
-        eventType: "match.reminder",
-        payload: {
-          matchId: match.id,
-          homeCaptainId: match.homeCaptainId,
-          awayCaptainId: match.awayCaptainId,
-        },
-        occurredAt: dueAt,
-      },
-      currentTx,
-    );
-  };
-  if (tx) {
-    await execute(tx);
-  } else {
-    await withTransaction(execute);
-  }
-}
 
 /** Reminds each Captain whose Team hasn't submitted its score. Does nothing unless it is due now. */
 export async function sendScoreReminders(

@@ -137,6 +137,16 @@ export async function settle(
   });
 }
 
+export async function dropWaiting(
+  notification: { resourceType: string; resourceId: string },
+  db: RepositoryContext,
+): Promise<void> {
+  await db.pushDelivery.updateMany({
+    where: { status: "WAITING", notification },
+    data: { status: "DROPPED", nextAttemptAt: null },
+  });
+}
+
 export async function postpone(id: string, attempts: number, nextAttemptAt: Date): Promise<void> {
   await prisma.pushDelivery.updateMany({
     where: { id, status: "WAITING" },

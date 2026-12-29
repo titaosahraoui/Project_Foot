@@ -15,6 +15,7 @@ export const LIFECYCLE_JOB_NAMES = [
   "lineup-lock",
   "result-deadline",
   "consensus-finalization",
+  "reply-reminder",
   "match-reminder",
   "challenge-reminder",
   "booking-request-reminder",

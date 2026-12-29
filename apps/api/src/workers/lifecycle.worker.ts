@@ -69,7 +69,10 @@ export async function handleLifecycleJob(
           eventKey: (payload.eventKey as string) || `match:${resourceId}:reminder:${deadlineIso}`,
         });
       }
-      return matchesService.sendMatchReminder(resourceId, deadlineDate);
+      return matchesService.sendMatchReminder(resourceId, reminderClock(deadlineDate));
+    }
+    case "reply-reminder": {
+      return matchesService.sendReplyReminder(resourceId, reminderClock(deadlineDate));
     }
     case "challenge-reminder": {
       return matchmakingService.sendChallengeReminder(resourceId, reminderClock(deadlineDate));
@@ -163,6 +166,8 @@ export async function reconcileLifecycleDeadlines(
     challengeReminders,
     bookingRequestReminders,
     scoreReminders,
+    replyReminders,
+    matchReminders,
   ] = await Promise.all([
     matchmakingService.getActiveAvailabilityDeadlines(),
     matchmakingService.getActiveChallengeDeadlines(),
@@ -174,6 +179,8 @@ export async function reconcileLifecycleDeadlines(
     matchmakingService.getActiveChallengeReminders(now),
     bookingsService.getActiveBookingRequestReminders(now),
     matchesService.getActiveScoreReminders(now),
+    matchesService.getActiveReplyReminders(now),
+    matchesService.getActiveMatchReminders(now),
   ]);
 
   const allJobs: Array<{
@@ -219,6 +226,8 @@ export async function reconcileLifecycleDeadlines(
     ...challengeReminders.map((r) => ({ jobName: "challenge-reminder" as const, ...r })),
     ...bookingRequestReminders.map((r) => ({ jobName: "booking-request-reminder" as const, ...r })),
     ...scoreReminders.map((r) => ({ jobName: "score-reminder" as const, ...r })),
+    ...replyReminders.map((r) => ({ jobName: "reply-reminder" as const, ...r })),
+    ...matchReminders.map((r) => ({ jobName: "match-reminder" as const, ...r })),
   ];
 
   let enqueuedCount = 0;

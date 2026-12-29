@@ -971,7 +971,7 @@ async function applyCancellation(
 ): Promise<boolean> {
   if (!(await repo.updateBookingIfStatus(booking.id, booking.status, data, tx))) return false;
   if (booking.status === "CONFIRMED") {
-    await matchesService.cancelMatchByBookingId(booking.id, tx);
+    await matchesService.cancelMatchByBookingId(booking.id, data, tx);
   }
   await notificationsService.recordOutboxEvent(
     `booking:cancelled:${booking.id}`,

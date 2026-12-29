@@ -57,6 +57,7 @@ export const matchDetailInclude = {
   },
   booking: {
     select: {
+      organizerUserId: true,
       format: true,
       priceAmountMinor: true,
       currency: true,
@@ -757,7 +758,7 @@ export async function findDueConsensusWindows(
 
 export function findActiveMatchesForReconciliation(
   db: RepositoryContext = prisma,
-): Promise<Array<{ id: string; startAt: Date; endAt: Date }>> {
+): Promise<Array<{ id: string; startAt: Date; endAt: Date; createdAt: Date }>> {
   return db.match.findMany({
     where: {
       status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
@@ -766,6 +767,7 @@ export function findActiveMatchesForReconciliation(
       id: true,
       startAt: true,
       endAt: true,
+      createdAt: true,
     },
     orderBy: { id: "asc" },
   });
