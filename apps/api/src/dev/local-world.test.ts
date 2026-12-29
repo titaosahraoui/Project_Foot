@@ -40,6 +40,14 @@ describe("the local world's settings", () => {
     expect(env.OPEN_CITIES).toEqual(citySchema.options);
   });
 
+  it("keep every push on this computer, whatever its own .env says", () => {
+    const dotEnv: Record<string, string> = { EXPO_ACCESS_TOKEN: "a-real-token", PUSH_LOG_ONLY: "false" };
+    const env = envSchema.parse({ ...dotEnv, ...LOCAL_WORLD_ENV });
+    expect(env.PUSH_LOG_ONLY).toBe(true);
+    expect(env.EXPO_ACCESS_TOKEN).toBe("");
+    expect(env.PUSH_PLATFORMS).toEqual(["ios", "android"]);
+  });
+
   it("use the local world's containers and none of the integration tests' ports", () => {
     const local = publishedPorts("docker-compose.local.yml");
     const test = publishedPorts("docker-compose.test.yml");

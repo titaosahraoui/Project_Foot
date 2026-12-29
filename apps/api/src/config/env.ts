@@ -157,6 +157,15 @@ export const envSchema = z.object({
   // Accept sign-ins made in Expo Go, where any developer's app can make one. Local world only.
   APPLE_ACCEPT_EXPO_GO: flagSchema,
 
+  // Push notifications, off by default. The platforms this process sends to: ios, android. One with
+  // push off still writes what there is to send, for a process that has it on.
+  // How to switch it on: docs/operations/pilot-api.md.
+  PUSH_PLATFORMS: listSchema.pipe(z.array(mobilePlatformSchema)),
+  // From the Expo account that owns the app. Expo refuses pushes without it.
+  EXPO_ACCESS_TOKEN: z.string().trim().default(""),
+  // Write pushes to the log instead of sending them. Local world only: they count as sent.
+  PUSH_LOG_ONLY: flagSchema,
+
   // Sign-in / register / refresh rate limits (sliding window). The email limit also covers a
   // signed-in account giving its password, to change it or to delete the account.
   AUTH_RATE_LIMIT_WINDOW_SECONDS: z.coerce.number().int().positive().default(60),
@@ -168,6 +177,14 @@ export const envSchema = z.object({
 }).superRefine((e, ctx) => {
   const refuse = (key: string, message: string) =>
     ctx.addIssue({ code: "custom", path: [key], message: `${key} ${message}` });
+  const refuseOutsideLocalWorld = (key: string) => {
+    try {
+      if (e.NODE_ENV === "production") throw new Error("This is production.");
+      assertLocalServices(e);
+    } catch (error) {
+      refuse(key, `is for the local world only. ${(error as Error).message}`);
+    }
+  };
 
   if (e.GOOGLE_SIGN_IN_PLATFORMS.length > 0 && e.GOOGLE_CLIENT_IDS.length === 0) {
     refuse("GOOGLE_CLIENT_IDS", "must be set while Google sign-in is on");
@@ -187,14 +204,12 @@ export const envSchema = z.object({
       refuse("APPLE_TOKEN_ENCRYPTION_KEY", "must be 32 bytes in base64");
     }
   }
-  if (e.APPLE_ACCEPT_EXPO_GO) {
-    try {
-      if (e.NODE_ENV === "production") throw new Error("This is production.");
-      assertLocalServices(e);
-    } catch (error) {
-      refuse("APPLE_ACCEPT_EXPO_GO", `is for the local world only. ${(error as Error).message}`);
-    }
+  if (e.APPLE_ACCEPT_EXPO_GO) refuseOutsideLocalWorld("APPLE_ACCEPT_EXPO_GO");
+
+  if (e.PUSH_PLATFORMS.length > 0 && !e.EXPO_ACCESS_TOKEN && !e.PUSH_LOG_ONLY) {
+    refuse("EXPO_ACCESS_TOKEN", "must be set while push is on");
   }
+  if (e.PUSH_LOG_ONLY) refuseOutsideLocalWorld("PUSH_LOG_ONLY");
 
   if (e.NODE_ENV !== "production") return;
   // Defaults apply when the variable is missing; a blank value (`KEY=`) skips the default, so check it too.

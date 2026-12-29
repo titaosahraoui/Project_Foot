@@ -158,6 +158,36 @@ Needs the Apple Developer membership. iPhone only.
 
 Empty the method's `…_PLATFORMS` variable and deploy. Players who have no password can't sign in again, or delete their account in the app, until it's back on; sessions they have keep working. Leave the other Apple variables set, or pending disconnections wait.
 
+## Switching on push notifications
+
+Off until these variables are set, and `render.yaml` doesn't set them. Each platform is switched on by itself. **Only switch on a platform that has worked on a real phone** (#321).
+
+In Render: `footconnect-api` → **Environment**. Save and deploy. The API refuses to start with push on and no token, and the old version keeps serving.
+
+| Variable            | Value                                                                                                     |
+| ------------------- | --------------------------------------------------------------------------------------------------------- |
+| `EXPO_ACCESS_TOKEN` | An access token of the Expo account that owns the app, from <https://expo.dev/settings/access-tokens>      |
+| `PUSH_PLATFORMS`    | `ios`, `android` or `ios,android`                                                                         |
+
+Expo also needs a push key from Apple and one from Firebase. They are stored at Expo, not here. On the same Expo page, turn on enhanced push security: Expo then refuses a push without the token, even from someone who has a phone's address.
+
+- **Set these on the pilot only.** A local worker that shares the pilot's database writes what there is to send and leaves it for the pilot. With the variables set, it would send too.
+- Never set `PUSH_LOG_ONLY`. It's for the local world, and the API refuses to start with it in production or with a database that isn't on the same computer.
+
+### Check
+
+`/health` doesn't cover Expo. The logs say:
+
+| Log                                                    | Meaning                                                                                                  |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| `Could not reach Expo; trying these pushes again later` | Expo is down, or answered with an error, such as `UNAUTHORIZED` for a wrong token. Tried for up to 2 hours |
+| `A push failed` with `InvalidCredentials` or `MismatchSenderId` | Apple's or Firebase's key at Expo is wrong or expired. Nobody on that platform receives anything |
+| `Expo refused a push`                                   | One message was wrong. The others in the same request were sent                                          |
+
+### Switch it off again
+
+Take the platform out of `PUSH_PLATFORMS` and deploy. The Inbox carries on. When it's switched on again, only the last 2 hours are sent.
+
 ## Changing the database
 
 1. In Supabase, open the project → **Connect** and copy the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`). Don't use the direct `db.<ref>.supabase.co` host: it's IPv6 only.

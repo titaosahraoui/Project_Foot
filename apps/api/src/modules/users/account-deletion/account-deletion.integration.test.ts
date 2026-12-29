@@ -405,9 +405,25 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
         expiresAt: new Date(Date.now() + HOUR),
       },
     });
-    await prisma.notification.create({
-      data: { recipientUserId: leaver.user.id, type: "T", title: "t", body: "b", eventKey: marker },
+    const device = await prisma.pushDevice.create({
+      data: {
+        userId: leaver.user.id,
+        token: `ExponentPushToken[${marker}]`,
+        platform: "ios",
+        lastSeenAt: new Date(),
+      },
     });
+    await prisma.notification.create({
+      data: {
+        recipientUserId: leaver.user.id,
+        type: "T",
+        title: "t",
+        body: "b",
+        eventKey: marker,
+        pushDeliveries: { create: { deviceId: device.id, ticketId: `ticket ${marker}`, expiresAt: new Date() } },
+      },
+    });
+    await prisma.user.update({ where: { id: leaver.user.id }, data: { pushResults: false } });
 
     expect((await tablesContaining([marker])).length).toBeGreaterThan(8);
     await deleteAccount(leaver, [{ teamId: team.id, userId: mate!.user.id }]).expect(204);
@@ -421,6 +437,7 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
       cities: [],
       position: null,
       skillLevel: null,
+      pushResults: true,
     });
     expect(row.deletedAt).toBeInstanceOf(Date);
     expect(await notificationsOf(leaver)).toEqual([]);

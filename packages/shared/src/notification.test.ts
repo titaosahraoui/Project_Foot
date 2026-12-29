@@ -5,6 +5,8 @@ import {
   paginatedNotificationsSchema,
   createNotificationInputSchema,
   markAllNotificationsReadResultSchema,
+  pushTokenSchema,
+  updatePushSwitchesSchema,
 } from "./notification";
 
 describe("Notification shared contracts (M13-T01)", () => {
@@ -158,5 +160,23 @@ describe("Notification shared contracts (M13-T01)", () => {
       });
       expect(result.updatedCount).toBe(5);
     });
+  });
+});
+
+describe("push contracts (#319)", () => {
+  it.each(["ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]", "ExpoPushToken[a-b_c]"])("accepts %s", (token) => {
+    expect(pushTokenSchema.parse(token)).toBe(token);
+  });
+
+  it.each(["", "abc", "ExponentPushToken[]", "ExponentPushToken[a b]", "ExponentPushToken[a]x"])(
+    "refuses %j",
+    (token) => {
+      expect(pushTokenSchema.safeParse(token).success).toBe(false);
+    },
+  );
+
+  it("changes one switch at a time, and knows only three", () => {
+    expect(updatePushSwitchesSchema.parse({ matchDay: false })).toEqual({ matchDay: false });
+    expect(updatePushSwitchesSchema.safeParse({ marketing: true }).success).toBe(false);
   });
 });

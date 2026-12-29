@@ -69,7 +69,7 @@ export async function handleLifecycleJob(
           eventKey: (payload.eventKey as string) || `match:${resourceId}:reminder:${deadlineIso}`,
         });
       }
-      return matchesService.sendMatchReminder(resourceId);
+      return matchesService.sendMatchReminder(resourceId, deadlineDate);
     }
     case "challenge-reminder": {
       return matchmakingService.sendChallengeReminder(resourceId, reminderClock(deadlineDate));

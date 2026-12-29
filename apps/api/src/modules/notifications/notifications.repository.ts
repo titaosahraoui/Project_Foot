@@ -7,42 +7,27 @@ import type { CreateNotificationInput } from "@footconnect/shared";
 // Notifications Repository (M13-T01)
 // ---------------------------------------------------------------------------
 
-export async function createOrGetNotification(
-  data: CreateNotificationInput,
-  db: RepositoryContext = prisma,
-) {
-  try {
-    return await db.notification.upsert({
-      where: {
-        recipientUserId_eventKey: {
-          recipientUserId: data.recipientUserId,
-          eventKey: data.eventKey,
-        },
-      },
-      update: {}, // idempotent: do not mutate if existing
-      create: {
-        recipientUserId: data.recipientUserId,
+/** Idempotent: a notification that exists already is returned as it is, with `isNew` false. */
+export async function createOrGetNotification(data: CreateNotificationInput, db: RepositoryContext) {
+  const { recipientUserId, eventKey } = data;
+  const { count } = await db.notification.createMany({
+    data: [
+      {
+        recipientUserId,
         type: data.type,
         title: data.title,
         body: data.body,
         resourceType: data.resourceType ?? null,
         resourceId: data.resourceId ?? null,
-        eventKey: data.eventKey,
+        eventKey,
       },
-    });
-  } catch (err: any) {
-    if (err?.code === "P2002") {
-      return db.notification.findUniqueOrThrow({
-        where: {
-          recipientUserId_eventKey: {
-            recipientUserId: data.recipientUserId,
-            eventKey: data.eventKey,
-          },
-        },
-      });
-    }
-    throw err;
-  }
+    ],
+    skipDuplicates: true,
+  });
+  const notification = await db.notification.findUniqueOrThrow({
+    where: { recipientUserId_eventKey: { recipientUserId, eventKey } },
+  });
+  return { notification, isNew: count === 1 };
 }
 
 export async function findNotificationById(

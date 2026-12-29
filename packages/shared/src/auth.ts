@@ -58,9 +58,13 @@ export const refreshSchema = z.object({
 });
 export type RefreshInput = z.infer<typeof refreshSchema>;
 
-/** Sign-out request: the refresh token to revoke, in the body. Without one, nothing is revoked. */
+/**
+ * Sign-out request: the refresh token to revoke, in the body. Without one, nothing is revoked. With the
+ * phone's push address, the account's pushes also stop there.
+ */
 export const logoutSchema = z.object({
   refreshToken: z.string().optional(),
+  pushToken: z.string().optional(),
 });
 export type LogoutInput = z.infer<typeof logoutSchema>;
 

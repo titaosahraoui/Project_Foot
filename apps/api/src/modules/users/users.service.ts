@@ -5,7 +5,9 @@ import {
   toApproximateArea,
   type AuthUser,
   type PitchOwnerAccount,
+  type PushSwitches,
   type UpdateProfileInput,
+  type UpdatePushSwitchesDto,
 } from "@footconnect/shared";
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -59,6 +61,25 @@ export async function updateProfile(userId: string, input: UpdateProfileInput): 
     input.lat != null && input.lng != null ? toApproximateArea({ lat: input.lat, lng: input.lng }) : {};
   const user = await repo.updateProfile(userId, { ...input, ...position });
   return toAuthUser(user);
+}
+
+/** Which pushes each of these accounts wants. */
+export async function getPushSwitches(userIds: string[]): Promise<Map<string, PushSwitches>> {
+  const users = await repo.findPushSwitches(userIds);
+  return new Map(
+    users.map((user) => [
+      user.id,
+      {
+        challengesAndBookings: user.pushChallengesAndBookings,
+        matchDay: user.pushMatchDay,
+        results: user.pushResults,
+      },
+    ]),
+  );
+}
+
+export function updatePushSwitches(userId: string, input: UpdatePushSwitchesDto): Promise<void> {
+  return repo.updatePushSwitches(userId, input);
 }
 
 /** The Player this code belongs to, or null. A deleted Player's code finds nobody. */

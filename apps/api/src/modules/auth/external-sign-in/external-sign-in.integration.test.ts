@@ -6,6 +6,7 @@ import { createApp } from "../../../app";
 import { env } from "../../../config/env";
 import { hashPassword } from "../../../lib/password";
 import { prisma } from "../../../lib/prisma";
+import { withTransaction } from "../../../lib/transaction";
 import {
   authHeader,
   createTestUserWithRoles,
@@ -13,7 +14,7 @@ import {
   registerTestUser,
   uniqueEmail,
 } from "../../../test/integration-helpers";
-import { createRefreshSessionWithPassword, replacePasswordAndRevokeOtherSessions } from "../auth.repository";
+import { createRefreshSessionWithPassword, replacePassword } from "../auth.repository";
 import { revokeDueAppleTokens } from "./external-sign-in.service";
 
 const app = createApp();
@@ -349,9 +350,8 @@ describe("an address that already has an account (integration, #300)", () => {
       userId: user.id,
       currentPasswordHash: passwordHash!,
       passwordHash: await hashPassword("new-password"),
-      keepSessionId: "none",
     };
-    expect(await replacePasswordAndRevokeOtherSessions(change)).toBeNull();
+    expect(await withTransaction((tx) => replacePassword(change, tx))).toBeNull();
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).passwordHash).toBeNull();
   });
 });

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   processOutbox: vi.fn(),
+  deliverPushes: vi.fn(),
   heartbeat: vi.fn(),
   closeWorker: vi.fn(),
   closeQueue: vi.fn(),
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("./modules/notifications/notifications.service", () => ({ processOutbox: mocks.processOutbox }));
+vi.mock("./modules/notifications/push/push.service", () => ({ deliverPushes: mocks.deliverPushes }));
 vi.mock("./modules/auth/external-sign-in/external-sign-in.service", () => ({ revokeDueAppleTokens: vi.fn() }));
 vi.mock("./lib/observability", () => ({ recordWorkerHeartbeat: mocks.heartbeat }));
 vi.mock("./lib/queue", () => ({ closeLifecycleQueue: mocks.closeQueue }));
@@ -44,6 +46,26 @@ describe("worker outbox polling", () => {
     expect(mocks.processOutbox).toHaveBeenCalledTimes(1);
     expect(mocks.closeWorker).toHaveBeenCalledOnce();
     expect(mocks.closeQueue).toHaveBeenCalledOnce();
+  });
+
+  it("delivers pushes one run at a time, whatever the outbox does, and stops on shutdown", async () => {
+    vi.useFakeTimers();
+    mocks.processOutbox.mockReturnValue(new Promise(() => undefined));
+    let finish = () => undefined as void;
+    mocks.deliverPushes.mockReturnValueOnce(new Promise<void>((done) => (finish = done)));
+    mocks.deliverPushes.mockRejectedValueOnce(new Error("database unavailable"));
+
+    const { stop } = await startWorker({ embedded: true });
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(mocks.deliverPushes).toHaveBeenCalledTimes(1);
+    finish();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mocks.deliverPushes).toHaveBeenCalledTimes(3);
+    expect(mocks.error).toHaveBeenCalledWith({ error: "database unavailable" }, "Failed to deliver pushes");
+
+    await stop();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(mocks.deliverPushes).toHaveBeenCalledTimes(3);
   });
 
   it("embedded in the web process: no signal handlers or exit, and stop() shuts it down", async () => {

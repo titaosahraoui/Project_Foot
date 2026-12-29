@@ -10,11 +10,13 @@ import {
   type PaginatedNotifications,
   type PlayerPromotion,
 } from "@footconnect/shared";
-import type { RepositoryContext } from "../../lib/transaction";
+import { computeBackoffMs } from "../../lib/backoff";
+import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as teamsService from "../teams/teams.service";
 import * as usersService from "../users/users.service";
 import * as repo from "./notifications.repository";
+import * as pushService from "./push/push.service";
 
 // ---------------------------------------------------------------------------
 // Notifications Service (M13-T01)
@@ -47,15 +49,19 @@ function toDto(record: {
 }
 
 /**
- * Creates a notification or returns the existing notification for the same eventKey.
- * Idempotent: repeated calls for the same (recipientUserId, eventKey) return the existing notification.
+ * Creates a notification, and in the same transaction the pushes that take it to the Player's phones
+ * until `pushUntil`. Idempotent: repeated calls for the same (recipientUserId, eventKey) return the
+ * existing notification and push nothing.
  */
 export async function createNotification(
   input: CreateNotificationInput,
   tx?: RepositoryContext,
+  pushUntil: Date = pushService.pushExpiry(new Date()),
 ): Promise<NotificationDto> {
+  if (!tx) return withTransaction((newTx) => createNotification(input, newTx, pushUntil));
   const validated = createNotificationInputSchema.parse(input);
-  const notification = await repo.createOrGetNotification(validated, tx);
+  const { notification, isNew } = await repo.createOrGetNotification(validated, tx);
+  if (isNew) await pushService.queuePushes(notification, pushUntil, tx);
   return toDto(notification);
 }
 
@@ -134,13 +140,6 @@ export function deleteNotificationsOf(userId: string, tx: RepositoryContext): Pr
 // ---------------------------------------------------------------------------
 // Transactional Outbox Service & Event Resolvers (M13-T04)
 // ---------------------------------------------------------------------------
-
-export function computeBackoffMs(attemptCount: number): number {
-  const baseSeconds = 5;
-  const factor = Math.pow(2, Math.max(0, attemptCount - 1));
-  const backoffSeconds = Math.min(3600, baseSeconds * factor);
-  return backoffSeconds * 1000;
-}
 
 async function resolveCaptainId(teamId?: string | null): Promise<string | null> {
   if (!teamId) return null;
@@ -762,15 +761,19 @@ export async function sendReminder(
     tx,
   );
   if (!isNew) return false;
+  // Like the reminder itself, its push is never sent after the deadline.
+  const deadline = new Date(payload.deadline);
+  const expiry = pushService.pushExpiry(now);
+  const pushUntil = deadline < expiry ? deadline : expiry;
   for (const notification of await resolveEventNotifications(eventType, payload, eventKey, now)) {
-    await createNotification(notification, tx);
+    await createNotification(notification, tx, pushUntil);
   }
   return true;
 }
 
 /**
- * Processes unprocessed outbox rows and delivers notifications to recipients.
- * Marks the row processed only after every recipient succeeds.
+ * Processes unprocessed outbox rows and delivers notifications to recipients. One transaction per
+ * row writes every recipient's notification and its pushes, and marks the row processed.
  * Failed attempts increment count and set bounded exponential backoff.
  */
 export async function processOutbox(
@@ -790,16 +793,20 @@ export async function processOutbox(
         now,
       );
 
-      // Deliver notification to each recipient whose account still exists
-      const deleted = await usersService.getDeletedUserIds(
-        notifications.map((notif) => notif.recipientUserId),
-      );
-      for (const notif of notifications) {
-        if (deleted.has(notif.recipientUserId)) continue;
-        await createNotification(notif);
-      }
-
-      await repo.markOutboxRecordProcessed(record.eventKey, now);
+      // Counted from when it happened: the worker may have been down since.
+      const pushUntil = pushService.pushExpiry(record.occurredAt);
+      await withTransaction(async (tx) => {
+        // Deliver notification to each recipient whose account still exists
+        const deleted = await usersService.getDeletedUserIds(
+          notifications.map((notif) => notif.recipientUserId),
+          tx,
+        );
+        for (const notif of notifications) {
+          if (deleted.has(notif.recipientUserId)) continue;
+          await createNotification(notif, tx, pushUntil);
+        }
+        await repo.markOutboxRecordProcessed(record.eventKey, now, tx);
+      });
       processedCount++;
     } catch (err: any) {
       const attempt = record.attemptCount + 1;

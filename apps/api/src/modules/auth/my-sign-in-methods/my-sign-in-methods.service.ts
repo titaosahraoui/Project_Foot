@@ -10,8 +10,7 @@ import type {
 import { hashPassword } from "../../../lib/password";
 import { withTransaction, type TransactionContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
-import { revokeOtherSessions } from "../auth.repository";
-import { assertCurrentPassword } from "../auth.service";
+import { assertCurrentPassword, endOtherSessions } from "../auth.service";
 import * as connections from "../external-sign-in/external-sign-in.repository";
 import { appleRefreshToken, identify } from "../external-sign-in/external-sign-in.service";
 import { invalidSignIn, PROVIDER_NAMES, type ExternalIdentity } from "../external-sign-in/identity-token";
@@ -200,6 +199,6 @@ export function removeMethod(userId: string, sessionId: string, method: SignInMe
     const now = new Date();
     if (method === "password") await connections.removePassword(userId, tx);
     else await connections.removeConnections(userId, now, tx, PROVIDERS[method]);
-    await revokeOtherSessions(userId, sessionId, now, tx);
+    await endOtherSessions(userId, sessionId, now, tx);
   });
 }

@@ -218,7 +218,7 @@ A Player can add and remove Google, Apple and a password. _(#302)_
 
 A Player deletes their own account in the app, after giving their password, or signing in with Google or Apple once more if they have none. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
 
-**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, connected Google and Apple accounts, notifications, and the messages and reasons they wrote. Apple is told that FootConnect is disconnected. The reason in an open dispute stays until an Admin resolves it, then goes too.
+**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, connected Google and Apple accounts, notifications, the phones that receive pushes and their switches, and the messages and reasons they wrote. Apple is told that FootConnect is disconnected. The reason in an open dispute stays until an Admin resolves it, then goes too.
 
 **What stays:** Bookings, matches, submitted scores, results, and Elo and rating history. Past Lineups and matches show **Deleted player**. A score they submitted still counts towards Result Consensus.
 
@@ -542,6 +542,22 @@ _(spec #311)_
 - Each is sent once, and only while the action is still to be done.
 - When the whole time to act is under 4 hours, there is no reminder: the first notification was recent.
 - The worker rebuilds the reminders when it starts. One that is late is still sent before the deadline, never after it.
+
+### Pushes to a Player's phone
+
+_(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each platform is switched on.)_
+
+| Group                       | Events                                                                                                                           |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders |
+| **Match day**               | Match reminder, score requested and its reminder, a majority or a dispute, a Booking outcome to review                           |
+| **Results**                 | Team Elo updated, Promotion, first Division, result or outcome resolved                                                          |
+
+- Each group has a switch, on at first. It stops the push, never the Inbox. "Your opponent submitted a score" is never pushed.
+- A push is dropped 2 hours after what it tells happened, once it has been read in the Inbox, or when its deadline has passed.
+- From 23:00 to 08:00 in Algiers, pushes arrive without sound.
+- A phone receives the pushes of one account: the last one that signed in there. Signing out stops them. Ending the account's other sessions stops them everywhere, until the app opens again.
+- A phone where the app hasn't opened for 60 days is forgotten.
 
 ### Deleted accounts
 

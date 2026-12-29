@@ -61,6 +61,10 @@ import type {
   MarkMatchesSeenInput,
   PlayerRatingSummary,
   PlayerSeenMatches,
+  PushSettings,
+  RegisterPushDeviceDto,
+  RemovePushDeviceDto,
+  UpdatePushSwitchesDto,
   WaitingPromotion,
   PaginatedRecommendations,
   PaginationQuery,
@@ -174,7 +178,8 @@ export interface ApiClient {
   createSignInNonce(): Promise<SignInNonceResponse>;
   signInWithGoogle(input: GoogleSignInDto): Promise<AuthResponse>;
   signInWithApple(input: AppleSignInDto): Promise<AuthResponse>;
-  logout(refreshToken?: string): Promise<void>;
+  /** With the phone's push address, the account's pushes also stop there. */
+  logout(refreshToken?: string, pushToken?: string): Promise<void>;
   /** Replace the password. Signs out the account's other sessions; the calling session stays signed in. */
   changePassword(input: ChangePasswordDto): Promise<AuthUser>;
   /** The Sign-in methods the signed-in Player's account has. The other calls answer with what it has then. */
@@ -400,6 +405,12 @@ export interface ApiClient {
   getNotifications(query?: ListNotificationsQuery): Promise<PaginatedNotifications>;
   markNotificationRead(id: string): Promise<NotificationDto>;
   markAllNotificationsRead(): Promise<MarkAllNotificationsReadResult>;
+  /** This phone receives the Player's pushes. Send it every time the app opens signed in. */
+  registerPushDevice(input: RegisterPushDeviceDto): Promise<void>;
+  removePushDevice(token: string): Promise<void>;
+  /** The Player's three switches, and the platforms push is on for. */
+  getPushSettings(): Promise<PushSettings>;
+  updatePushSwitches(input: UpdatePushSwitchesDto): Promise<PushSettings>;
 }
 
 
@@ -468,8 +479,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     createSignInNonce: () => post<SignInNonceResponse>("/api/v1/auth/nonce"),
     signInWithGoogle: (input) => post<AuthResponse>("/api/v1/auth/google", input),
     signInWithApple: (input) => post<AuthResponse>("/api/v1/auth/apple", input),
-    logout: async (refreshToken) => {
-      await post<void>("/api/v1/auth/logout", refreshToken ? { refreshToken } : {});
+    logout: async (refreshToken, pushToken) => {
+      await post<void>("/api/v1/auth/logout", refreshToken ? { refreshToken, pushToken } : {});
     },
     changePassword: (input) =>
       post<AuthUser>("/api/v1/auth/change-password", input),
@@ -904,5 +915,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<MarkAllNotificationsReadResult>(`/api/v1/notifications/read-all`, {
         method: "POST",
       }),
+    registerPushDevice: (input) => post<void>("/api/v1/notifications/push/devices", input),
+    removePushDevice: (token) =>
+      post<void>("/api/v1/notifications/push/devices/remove", { token } satisfies RemovePushDeviceDto),
+    getPushSettings: () => request<PushSettings>("/api/v1/notifications/push/settings"),
+    updatePushSwitches: (input) =>
+      request<PushSettings>("/api/v1/notifications/push/settings", { method: "PATCH", body: json(input) }),
   };
 }
