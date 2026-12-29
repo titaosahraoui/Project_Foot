@@ -7,12 +7,12 @@ import { FORMAT_LABEL } from "../../lib/booking-flow";
 import { statusStyle } from "../../lib/status-words";
 import { formatWhen } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
+import { ReplyQuestion } from "../match";
 import { SectionHeading } from "./SectionHeading";
 
 /**
  * The next scheduled match as a matchday card: both crests, the kick-off with its day, where, and
- * the status. The card opens the match; Set lineup and Directions sit under it, each its own
- * button. With no match, an empty card, which holds "Find an opponent" when Home passes it.
+ * the status. The card opens the match; "Are you in?", Set lineup and Directions sit under it. With no match, an empty card, which holds "Find an opponent" when Home passes it.
  */
 function NextMatchCard({
   match,
@@ -54,6 +54,7 @@ function NextMatchCard({
         status={<StatusChip word={confirmed.label} icon={CircleCheck} tone="good" />}
         onPress={() => onOpen(match)}
       />
+      <ReplyQuestion key={match.id} match={match} />
       <View style={{ flexDirection: "row", gap: 10 }}>
         <Button variant="outline" label="Set lineup" icon={Shirt} onPress={() => onSetLineup(match)} style={{ flex: 1 }} />
         <Button variant="outline" label="Directions" icon={Navigation} onPress={() => onDirections(match)} style={{ flex: 1 }} />
