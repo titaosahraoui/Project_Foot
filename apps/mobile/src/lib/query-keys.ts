@@ -39,6 +39,11 @@ export const queryKeys = {
   /** The viewer's view of a match's scores: what they submitted, the agreed score, the result. */
   matchResult: (id: string) => ["match-result-status", id] as const,
   matchLineups: (id: string) => ["match-lineups", id] as const,
+  /** A Team's Replies for a match; without a Team, both. */
+  matchReplies: (id: string, teamId?: string): readonly unknown[] =>
+    teamId === undefined ? (["match-replies", id] as const) : (["match-replies", id, teamId] as const),
+  /** The mutation that sets a Reply to a match. */
+  setReply: (matchId: string) => ["set-reply", matchId] as const,
   booking: (id: string) => ["booking", id] as const,
   myAvailability: ["myAvailability"] as const,
   recommendations: (

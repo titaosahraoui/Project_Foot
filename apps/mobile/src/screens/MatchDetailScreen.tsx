@@ -13,14 +13,17 @@ import {
   MatchBookingPanel,
   MatchLineupEditor,
   MatchTimeline,
+  ReplyQuestion,
   ResultCard,
   ScoreboardHero,
   useMatch,
   useMatchResult,
+  WhosComingPanel,
 } from "../components/match";
 import { api } from "../lib/api";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { matchTimeline, presentMatchPage, viewerSideOf } from "../lib/match-page";
+import { whosComing } from "../lib/match-replies";
 import { matchDock, matchHero } from "../lib/match-scoreboard";
 import { mapsUrl } from "../lib/place-words";
 import { useOccupied } from "../lib/player-activity";
@@ -38,8 +41,9 @@ function errorText(err: unknown): string {
 /**
  * The Match page, Scoreboard: the hero (status, both crests tagged You, Home or Away, and the
  * kick-off clock, LIVE, dashes or the agreed score between them, with "Lineup locks in" before
- * kick-off), the result card once verified with what it did to the viewer's Division, then Lineups, Booking and Timeline as panels. The
- * state's one action is docked above the tab bar.
+ * kick-off), the result card once verified with what it did to the viewer's Division, "Are you in?"
+ * and Who's coming, then Lineups, Booking and Timeline as panels. The state's one action is docked
+ * above the tab bar.
  */
 export function MatchDetailScreen({ route, navigation }: Props) {
   const { matchId } = route.params;
@@ -86,7 +90,13 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([matchQuery.refetch(), resultQuery.refetch(), lineupsQuery.refetch(), bookingQuery.refetch()]);
+      await Promise.all([
+        matchQuery.refetch(),
+        resultQuery.refetch(),
+        lineupsQuery.refetch(),
+        bookingQuery.refetch(),
+        queryClient.refetchQueries({ queryKey: queryKeys.matchReplies(matchId), type: "active" }),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -117,6 +127,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   const hero = matchHero({ match, view, result, viewerSide: side, viewerIsCaptain, now });
   const dock = matchDock(view, { canOpenChallenge: Boolean(booking?.challengeId) });
   const divisionLine = matchDivisionLine(match, result?.result ?? null);
+  const coming = whosComing(match, now);
   const steps = matchTimeline({ match, booking, result, now });
 
   const captainTeamId = side === "home" ? match.homeTeamId : match.awayTeamId;
@@ -155,7 +166,16 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           </Entrance>
         ) : null}
 
-        <Entrance index={3}>
+        {coming.length > 0 ? (
+          <Entrance index={3} style={{ gap: 18 }}>
+            <ReplyQuestion match={match} now={now} />
+            {coming.map(({ teamId }) => (
+              <WhosComingPanel key={teamId} match={match} teamId={teamId} now={now} />
+            ))}
+          </Entrance>
+        ) : null}
+
+        <Entrance index={4}>
           {lineupsQuery.isError ? (
             <Panel title="Lineups">
               <ScreenState state="error" onRetry={() => void lineupsQuery.refetch()} />
@@ -169,7 +189,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           )}
         </Entrance>
 
-        <Entrance index={4}>
+        <Entrance index={5}>
           <MatchBookingPanel
             match={match}
             now={now}
@@ -180,7 +200,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           />
         </Entrance>
 
-        <Entrance index={5}>
+        <Entrance index={6}>
           <Panel title="Timeline">
             <MatchTimeline steps={steps} />
           </Panel>
