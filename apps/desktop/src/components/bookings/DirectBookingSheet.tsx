@@ -60,9 +60,9 @@ export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookin
   // The button that was pressed goes away with its view, which would leave the keyboard nowhere.
   const title = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (changing) document.getElementById("booking-date")?.focus();
+    if (changing) document.getElementById(`${id}-booking-date`)?.focus();
     else if (document.activeElement === document.body) title.current?.focus();
-  }, [changing, status]);
+  }, [changing, status, id]);
 
   return (
     <Sheet open onOpenChange={(next) => !next && !isProcessing && onClose()} disablePointerDismissal={isProcessing || changing}>

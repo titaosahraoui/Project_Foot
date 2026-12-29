@@ -65,7 +65,10 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
 
   const today = getTodayBoundaries().dateStr;
   const check = booking ? checkDirectBookingChange(form, option, booking, today) : checkNewDirectBooking(form, option, today);
-  const problems = attempted && !check.ok ? check.problems : [];
+  // A Change form can open over another form, to clear a clash, so its fields need ids of their own.
+  const id = (field: string) => (booking ? `${booking.id}-${field}` : field);
+  const checkProblems = check.ok ? [] : check.problems.map((p) => ({ ...p, field: id(p.field) }));
+  const problems = attempted ? checkProblems : [];
   const words = booking ? { save: "Save changes", saving: "Saving…", anyway: "Save anyway" } : { save: "Add booking", saving: "Adding…", anyway: "Add anyway" };
 
   const save = useMutation({
@@ -97,11 +100,14 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
     if (obstacle) refusal.current?.focus();
   }, [obstacle]);
 
+  // While saving, the form stays what was sent: the answer, and any warning accepted, is about that.
   function change(patch: Partial<FormState>) {
+    if (save.isPending) return;
     setForm((current) => ({ ...current, ...patch }));
   }
   /** Another time: what was in the way of the last one no longer matters, nor does accepting it. */
   function changeTime(patch: Partial<FormState>) {
+    if (save.isPending) return;
     change(patch);
     setObstacle(null);
     save.reset();
@@ -112,8 +118,8 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
     if (save.isPending || pitchQuery.isLoading) return;
     setAttempted(true);
     if (!check.ok) {
-      const first = check.problems[0]?.field ?? "";
-      if (check.problems.length === 1) document.getElementById(first)?.focus();
+      const first = checkProblems[0]?.field ?? "";
+      if (checkProblems.length === 1) document.getElementById(first)?.focus();
       else setTimeout(() => summary.current?.focus());
       return;
     }
@@ -122,8 +128,8 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
     save.mutate(accepted);
   }
 
-  const invalid = (field: string) => (problemFor(problems, field) ? { "aria-invalid": true, "aria-describedby": `${field}-problem` } : {});
-  const problem = (field: string) => <FieldError id={`${field}-problem`}>{problemFor(problems, field)}</FieldError>;
+  const invalid = (field: string) => (problemFor(problems, id(field)) ? { "aria-invalid": true, "aria-describedby": `${id(field)}-problem` } : {});
+  const problem = (field: string) => <FieldError id={`${id(field)}-problem`}>{problemFor(problems, id(field))}</FieldError>;
 
   return (
     <form onSubmit={onSubmit} noValidate aria-label={booking ? "Change booking" : "New booking"} className="flex min-h-0 flex-1 flex-col">
@@ -132,9 +138,9 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
 
         {!booking && (
           <Field>
-            <FieldLabel htmlFor="booking-pitch">Pitch</FieldLabel>
+            <FieldLabel htmlFor={id("booking-pitch")}>Pitch</FieldLabel>
             <NativeSelect
-              id="booking-pitch"
+              id={id("booking-pitch")}
               value={form.pitchId}
               // Game Options and prices belong to the Pitch.
               onChange={(e) => changeTime({ pitchId: e.target.value, game: null, priceDzd: null })}
@@ -150,10 +156,10 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
 
         <div className="flex flex-col gap-3">
           <div className="grid grid-cols-2 gap-3">
-            <Field data-invalid={!!problemFor(problems, "booking-date")}>
-              <FieldLabel htmlFor="booking-date">Day</FieldLabel>
+            <Field data-invalid={!!problemFor(problems, id("booking-date"))}>
+              <FieldLabel htmlFor={id("booking-date")}>Day</FieldLabel>
               <Input
-                id="booking-date"
+                id={id("booking-date")}
                 type="date"
                 min={booking ? undefined : today}
                 value={form.dateStr}
@@ -162,8 +168,8 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
               />
             </Field>
             <Field>
-              <FieldLabel htmlFor="booking-time">Kick-off</FieldLabel>
-              <NativeSelect id="booking-time" className="tabular-nums" value={form.timeStr} onChange={(e) => changeTime({ timeStr: e.target.value })}>
+              <FieldLabel htmlFor={id("booking-time")}>Kick-off</FieldLabel>
+              <NativeSelect id={id("booking-time")} className="tabular-nums" value={form.timeStr} onChange={(e) => changeTime({ timeStr: e.target.value })}>
                 {HALF_HOURS.map((time) => (
                   <NativeSelectOption key={time} value={time}>
                     {time}
@@ -211,8 +217,8 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
               {!option && (
                 <div className="mt-2 grid grid-cols-2 gap-3">
                   <Field>
-                    <FieldLabel htmlFor="booking-format">Format</FieldLabel>
-                    <NativeSelect id="booking-format" value={form.format} onChange={(e) => change({ format: e.target.value as MatchFormat | "" })}>
+                    <FieldLabel htmlFor={id("booking-format")}>Format</FieldLabel>
+                    <NativeSelect id={id("booking-format")} value={form.format} onChange={(e) => change({ format: e.target.value as MatchFormat | "" })}>
                       <NativeSelectOption value="">Not said</NativeSelectOption>
                       {FORMAT_OPTIONS.map(({ value, label }) => (
                         <NativeSelectOption key={value} value={value}>
@@ -222,8 +228,8 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
                     </NativeSelect>
                   </Field>
                   <Field>
-                    <FieldLabel htmlFor="booking-duration">Length</FieldLabel>
-                    <NativeSelect id="booking-duration" value={form.durationMinutes} onChange={(e) => changeTime({ durationMinutes: Number(e.target.value) })}>
+                    <FieldLabel htmlFor={id("booking-duration")}>Length</FieldLabel>
+                    <NativeSelect id={id("booking-duration")} value={form.durationMinutes} onChange={(e) => changeTime({ durationMinutes: Number(e.target.value) })}>
                       {DURATION_OPTIONS.map((minutes) => (
                         <NativeSelectOption key={minutes} value={minutes}>
                           {durationLabel(minutes)}
@@ -237,10 +243,10 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
           )}
         </fieldset>
 
-        <Field data-invalid={!!problemFor(problems, "booking-customer")}>
-          <FieldLabel htmlFor="booking-customer">Customer</FieldLabel>
+        <Field data-invalid={!!problemFor(problems, id("booking-customer"))}>
+          <FieldLabel htmlFor={id("booking-customer")}>Customer</FieldLabel>
           <Input
-            id="booking-customer"
+            id={id("booking-customer")}
             autoComplete="off"
             maxLength={80}
             value={form.customerName}
@@ -250,10 +256,10 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
           {problem("booking-customer")}
         </Field>
 
-        <Field data-invalid={!!problemFor(problems, "booking-phone")}>
-          <OptionalLabel htmlFor="booking-phone">Phone</OptionalLabel>
+        <Field data-invalid={!!problemFor(problems, id("booking-phone"))}>
+          <OptionalLabel htmlFor={id("booking-phone")}>Phone</OptionalLabel>
           <Input
-            id="booking-phone"
+            id={id("booking-phone")}
             type="tel"
             autoComplete="off"
             maxLength={25}
@@ -265,11 +271,11 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
           {problem("booking-phone")}
         </Field>
 
-        <Field data-invalid={!!problemFor(problems, "booking-price")}>
-          <FieldLabel htmlFor="booking-price">Price</FieldLabel>
+        <Field data-invalid={!!problemFor(problems, id("booking-price"))}>
+          <FieldLabel htmlFor={id("booking-price")}>Price</FieldLabel>
           <InputGroup>
             <InputGroupInput
-              id="booking-price"
+              id={id("booking-price")}
               inputMode="numeric"
               autoComplete="off"
               className="tabular-nums"
@@ -284,10 +290,10 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
           {problem("booking-price")}
         </Field>
 
-        <Field data-invalid={!!problemFor(problems, "booking-note")}>
-          <OptionalLabel htmlFor="booking-note">Note</OptionalLabel>
+        <Field data-invalid={!!problemFor(problems, id("booking-note"))}>
+          <OptionalLabel htmlFor={id("booking-note")}>Note</OptionalLabel>
           <Input
-            id="booking-note"
+            id={id("booking-note")}
             autoComplete="off"
             maxLength={BOOKING_MESSAGE_MAX_LENGTH}
             value={form.note}
