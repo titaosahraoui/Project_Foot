@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   processOutbox: vi.fn(),
   deliverPushes: vi.fn(),
+  eraseDetails: vi.fn(),
   heartbeat: vi.fn(),
   closeWorker: vi.fn(),
   closeQueue: vi.fn(),
@@ -13,6 +14,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("./modules/notifications/notifications.service", () => ({ processOutbox: mocks.processOutbox }));
 vi.mock("./modules/notifications/push/push.service", () => ({ deliverPushes: mocks.deliverPushes }));
+vi.mock("./modules/bookings/bookings.service", () => ({ eraseOldCustomerDetails: mocks.eraseDetails }));
 vi.mock("./modules/auth/external-sign-in/external-sign-in.service", () => ({ revokeDueAppleTokens: vi.fn() }));
 vi.mock("./lib/observability", () => ({ recordWorkerHeartbeat: mocks.heartbeat }));
 vi.mock("./lib/queue", () => ({ closeLifecycleQueue: mocks.closeQueue }));
@@ -66,6 +68,19 @@ describe("worker outbox polling", () => {
     await stop();
     await vi.advanceTimersByTimeAsync(20_000);
     expect(mocks.deliverPushes).toHaveBeenCalledTimes(3);
+  });
+
+  it("erases old customer details at the start and once a day, also after a failure", async () => {
+    vi.useFakeTimers();
+    mocks.eraseDetails.mockRejectedValueOnce(new Error("database unavailable"));
+    const { stop } = await startWorker({ embedded: true });
+    expect(mocks.eraseDetails).toHaveBeenCalledTimes(1);
+    expect(mocks.error).toHaveBeenCalledWith({ error: "database unavailable" }, "Failed to erase old customer details");
+    await vi.advanceTimersByTimeAsync(24 * 3_600_000);
+    expect(mocks.eraseDetails).toHaveBeenCalledTimes(2);
+    await stop();
+    await vi.advanceTimersByTimeAsync(24 * 3_600_000);
+    expect(mocks.eraseDetails).toHaveBeenCalledTimes(2);
   });
 
   it("embedded in the web process: no signal handlers or exit, and stop() shuts it down", async () => {

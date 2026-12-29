@@ -76,7 +76,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `teams`         | Teams, memberships, invitations, captaincy, lineups, formations and Strength              |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
-| `bookings`      | Bookings, collision prevention, offline payment state, booking outcomes, team reliability |
+| `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, Replies (`replies/`), lineup snapshots, hidden score submissions, consensus, result disputes |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
@@ -95,7 +95,8 @@ A module calls another module only through its `*.service.ts`. It never imports 
   - Verifying a result applies both Teams' rating changes and every rated Player's.
   - Finalizing a team-fault outcome updates reliability.
 - **Idempotency:** lifecycle commands take or derive an idempotency key, so a retry returns the earlier result instead of creating a duplicate.
-- **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch. Application checks only add friendly errors and alternatives.
+- **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch, and the same for Direct Bookings. Between the two, and with Closures, whoever takes time locks the Pitch's row before reading its calendar ([ADR 0011](adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)). Application checks only add friendly errors and alternatives.
+- **Customer details** on Direct Bookings: the worker erases those that ended 12 months ago, when it starts and once a day.
 - **Pushes** ([ADR 0010](adr/0010-pushes-go-through-expo.md)): `processOutbox` and `sendReminder` write each notification with one `PushDelivery` per phone, in one transaction. Every 5 seconds the worker takes the ones that are due, sends them through Expo and, 15 minutes later, asks for their receipts. Push is off unless `PUSH_PLATFORMS` names a platform.
 - **Audit:** original reports, submissions and admin decisions are immutable. Corrections are new audited records.
 - **Observability:** structured transition logs and metrics. See [`operations/observability.md`](operations/observability.md).

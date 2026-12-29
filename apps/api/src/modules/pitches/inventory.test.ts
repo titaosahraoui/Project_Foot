@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Money, PitchAvailabilityRule, PitchBlock } from "@footconnect/shared";
-import { computeAvailableSlots } from "./inventory";
+import { computeAvailableSlots, getOpenRanges } from "./inventory";
 
 describe("inventory engine (M05-T03)", () => {
   const fixedPrice: Money = { amountMinor: 400000, currency: "DZD" }; // fixed Game Option price
@@ -905,5 +905,35 @@ describe("inventory engine (M05-T03)", () => {
       });
       expect(emptyBlocked).toEqual([]);
     });
+  });
+});
+
+describe("getOpenRanges", () => {
+  // 2027-01-01 is a Friday (day 5). Algiers is an hour ahead of UTC.
+  const rule = (dayOfWeek: number, startHour: number, endHour: number, isActive = true) => ({
+    dayOfWeek,
+    startMinute: startHour * 60,
+    endMinute: endHour * 60,
+    isActive,
+  });
+  const open = (rules: ReturnType<typeof rule>[], from: string, to: string) =>
+    getOpenRanges(rules, new Date(from), new Date(to)).map(
+      ({ startAt, endAt }) => `${startAt.toISOString().slice(5, 16)} to ${endAt.toISOString().slice(5, 16)}`,
+    );
+
+  it("gives each day its windows in order, and leaves out inactive ones", () => {
+    const rules = [rule(5, 18, 23), rule(5, 8, 12), rule(5, 13, 14, false), rule(6, 10, 12)];
+    expect(open(rules, "2026-12-31T23:00:00Z", "2027-01-02T23:00:00Z")).toEqual([
+      "01-01T07:00 to 01-01T11:00",
+      "01-01T17:00 to 01-01T22:00",
+      "01-02T09:00 to 01-02T11:00",
+    ]);
+  });
+
+  it("joins windows that touch across midnight", () => {
+    const rules = [rule(5, 20, 24), rule(6, 0, 2)];
+    expect(open(rules, "2027-01-01T22:00:00Z", "2027-01-02T00:00:00Z")).toEqual([
+      "01-01T19:00 to 01-02T01:00",
+    ]);
   });
 });

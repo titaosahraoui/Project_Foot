@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { bookingSchema, QUERY_RANGE_MAX_DAYS, type BookingDto } from "./booking";
+import { directBookingSchema } from "./direct-booking";
 import { createGameOptionSchema, gameOptionSchema } from "./game-option";
 import {
   matchFormatSchema,
@@ -123,6 +124,7 @@ export type PitchBlock = z.infer<typeof pitchBlockSchema>;
 
 export const createPitchBlockResponseSchema = pitchBlockSchema.extend({
   overlappingBookings: z.array(bookingSchema).default([]),
+  overlappingDirectBookings: z.array(directBookingSchema).default([]),
 });
 export type CreatePitchBlockResponse = z.infer<typeof createPitchBlockResponseSchema>;
 

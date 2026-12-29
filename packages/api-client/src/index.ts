@@ -97,6 +97,12 @@ import type {
   TeamRatingSummary,
   TeamReliabilitySummary,
   UpdateBookingPaymentStatusInput,
+  CreateDirectBookingInput,
+  DirectBooking,
+  ListDirectBookingsInput,
+  PaginatedDirectBookings,
+  UpdateDirectBookingInput,
+  UpdateDirectBookingPaymentInput,
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
@@ -125,8 +131,10 @@ export interface ApiClientOptions {
   surface: ClientSurface;
 }
 
-/** "?page=…&from=…" for a Booking list query, or "" when nothing is set. */
-function bookingsQueryString(query?: ListBookingsInput): string {
+/** "?page=…&from=…" for a Booking or Direct Booking list query, or "" when nothing is set. */
+function bookingsQueryString(
+  query?: Omit<ListBookingsInput, "status"> & { status?: string },
+): string {
   const params = new URLSearchParams();
   for (const key of [
     "page",
@@ -321,6 +329,15 @@ export interface ApiClient {
     id: string,
     input: UpdateBookingPaymentStatusInput,
   ): Promise<BookingDto>;
+
+  // Direct Bookings, for the Pitch's owner only
+  createDirectBooking(input: CreateDirectBookingInput, idempotencyKey: string): Promise<DirectBooking>;
+  getDirectBookings(query: ListDirectBookingsInput): Promise<PaginatedDirectBookings>;
+  getDirectBooking(id: string): Promise<DirectBooking>;
+  updateDirectBooking(id: string, input: UpdateDirectBookingInput): Promise<DirectBooking>;
+  cancelDirectBooking(id: string): Promise<DirectBooking>;
+  markDirectBookingDidNotCome(id: string): Promise<DirectBooking>;
+  updateDirectBookingPayment(id: string, input: UpdateDirectBookingPaymentInput): Promise<DirectBooking>;
   listBookings(
     query?: ListBookingsInput,
   ): Promise<PaginatedBookings>;
@@ -465,14 +482,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     request<T>(path, { method: "POST", body: json(data) });
   const put = <T>(path: string, data?: unknown) =>
     request<T>(path, { method: "PUT", body: json(data) });
+  const patch = <T>(path: string, data?: unknown) =>
+    request<T>(path, { method: "PATCH", body: json(data) });
 
   return {
     request,
     get: <T>(path: string) => request<T>(path),
     post,
     put,
-    patch: <T>(path: string, data?: unknown) =>
-      request<T>(path, { method: "PATCH", body: json(data) }),
+    patch,
     delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
     health: () => request<HealthStatus>("/health"),
     register: (input) =>
@@ -738,6 +756,22 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
+    createDirectBooking: (input, idempotencyKey) =>
+      request<DirectBooking>("/api/v1/bookings/owner/direct", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    getDirectBookings: (query) =>
+      request<PaginatedDirectBookings>(`/api/v1/bookings/owner/direct${bookingsQueryString(query)}`),
+    getDirectBooking: (id) => request<DirectBooking>(`/api/v1/bookings/owner/direct/${id}`),
+    updateDirectBooking: (id, input) =>
+      patch<DirectBooking>(`/api/v1/bookings/owner/direct/${id}`, input),
+    cancelDirectBooking: (id) => post<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/cancel`),
+    markDirectBookingDidNotCome: (id) =>
+      post<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/did-not-come`),
+    updateDirectBookingPayment: (id, input) =>
+      patch<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/payment`, input),
     listBookings: (query) =>
       request<PaginatedBookings>(`/api/v1/bookings${bookingsQueryString(query)}`),
     // Matches (Milestone 09)

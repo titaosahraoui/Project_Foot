@@ -56,6 +56,7 @@ import * as notificationsService from "../notifications/notifications.service";
 import { haversineKm } from "../matchmaking/recommendation-score";
 import { assertBookingCompatible } from "./booking-compatibility";
 import * as repo from "./bookings.repository";
+import { findBlockingDirectBookings } from "./direct-bookings/direct-bookings.repository";
 import { calculateReliability } from "./reliability";
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -64,6 +65,7 @@ const RESULT_SUBMISSION_WINDOW_MS = MATCH_RESULT_SUBMISSION_WINDOW_HOURS * HOUR_
 
 export * from "./booking-compatibility";
 export { isBookingCollisionError } from "./bookings.repository";
+export * from "./direct-bookings/direct-bookings.service";
 
 export function toBookingDto(booking: repo.BookingWithRelations | any): BookingDto {
   return {
@@ -327,7 +329,9 @@ export async function createBooking(
         throw new HttpError(400, "Invalid startAt date format", "VALIDATION_ERROR");
       }
 
-      const pitch = await pitchesService.getPitch(input.pitchId, client);
+      // Before anything reads the Pitch's calendar: a Direct Booking or a Closure for the same time
+      // waits here, or this waits for it (ADR 0011).
+      const pitch = await pitchesService.lockPitch(input.pitchId, client);
       const gameOption = await pitchesService.getBookableGameOption(
         pitch.id,
         input.gameOptionId,
@@ -551,17 +555,30 @@ export async function getBookingById(
   return dto;
 }
 
+/** Every time taken on the Pitches: by Blocking Bookings and by booked Direct Bookings. */
+async function findBlockingRanges(
+  filter: { pitchIds: string[]; from: Date; to: Date },
+  tx?: RepositoryContext,
+): Promise<Array<BlockingRange & { pitchId: string }>> {
+  const [bookings, directBookings] = await Promise.all([
+    repo.findBlockingBookingRanges(filter, tx),
+    findBlockingDirectBookings(filter, tx),
+  ]);
+  return [...bookings, ...directBookings].map(({ pitchId, startAt, endAt }) => ({
+    pitchId,
+    startAt,
+    endAt,
+  }));
+}
+
 export async function getBlockingBookingRangesForPitch(
   pitchId: string,
   from: Date,
   to: Date,
   tx?: RepositoryContext,
 ): Promise<BlockingRange[]> {
-  const items = await repo.findBlockingBookingRanges({ pitchId, from, to }, tx);
-  return items.map((b) => ({
-    startAt: b.startAt,
-    endAt: b.endAt,
-  }));
+  const items = await findBlockingRanges({ pitchIds: [pitchId], from, to }, tx);
+  return items.map(({ startAt, endAt }) => ({ startAt, endAt }));
 }
 
 export async function getBlockingBookingsForPitch(
@@ -579,7 +596,7 @@ export async function getBlockingBookingRangesForPitches(
   from: Date,
   to: Date,
 ): Promise<Map<string, BlockingRange[]>> {
-  const items = await repo.findBlockingBookingRanges({ pitchIds, from, to });
+  const items = await findBlockingRanges({ pitchIds, from, to });
   const map = new Map<string, BlockingRange[]>();
   for (const id of pitchIds) {
     map.set(id, []);

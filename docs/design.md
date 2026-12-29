@@ -23,7 +23,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - FootConnect recommends eligible local opponents with simple, explainable ranking.
 - Captains agree to play before any pitch inventory is involved.
 - The Organizer books an exact Slot after acceptance, at a fixed price the Pitch Owner set.
-- Pitch inventory is protected against overlapping Bookings.
+- Pitch inventory is protected against overlapping Bookings and Direct Bookings.
 - Pitch Owners get objective information about each Team's booking reliability.
 - Match scores are verified through both Captains and the Pitch Owner.
 - Team Elo and records update exactly once per verified match.
@@ -41,7 +41,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Automatic opponent assignment
 - Tournaments, leagues, seasons or seasonal card tiers. Divisions are permanent: they have no seasons, resets or rewards.
 - Dynamic pitch pricing
-- Owner employees, staff permissions, invoices or advanced CRM
+- Owner employees, staff permissions, invoices or advanced CRM. A Direct Booking keeps a customer's name and phone for that booking only; there is no customer list
 - Self-service Pitch Owner sign-up or emailed invite links
 - One search across several cities, and cities other than Algiers, Blida and Oran _(spec #282)_
 - Full Arabic or French localization during the pilot
@@ -88,6 +88,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 
 - Created only by an Admin, with a one-time temporary password that must be changed at first sign-in.
 - Manages only their own Pitches: Game Options, Operating Hours, Closures, Buffer and Lead Time.
+- Records customers who book by phone or at the venue as Direct Bookings, so Players aren't offered that time. _(API: spec #313)_
 - Confirms or declines Booking requests, and can cancel a confirmed Booking with a reason. An owner cancellation never counts against either Team.
 - Marks payment as _Paid at venue_ or _Waived_, and can undo the mark.
 - Reports each Team's booking outcome and submits an independent match score.
@@ -144,7 +145,7 @@ Acceptance means the Teams agreed to play within the stored conditions. It doesn
 - **Supported Formats** are exactly the Formats of a Pitch's active Game Options. Players only see Pitches with at least one active Game Option.
 - **Operating Hours** (`PitchAvailabilityRule`): weekly recurring local-time windows.
 - **Closure** (`PitchBlock`): a specific window when the Pitch is out of service.
-- **Slot:** derived, never stored. A Slot is a window for one Game Option. It starts on the half-hour, sits inside Operating Hours and after the Lead Time, and overlaps no Closure and no Blocking Booking plus its Buffer.
+- **Slot:** derived, never stored. A Slot is a window for one Game Option. It starts on the half-hour, sits inside Operating Hours and after the Lead Time, and overlaps no Closure, and no Blocking Booking or Direct Booking plus its Buffer.
 
 The hourly price per Pitch is being replaced by Game Options. Each existing hourly rate migrates into a 60-minute Game Option at the Pitch's current size. _(spec #11)_
 
@@ -155,6 +156,18 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 - Offline payment states: `UNPAID`, `PAID_AT_VENUE`, `WAIVED`. FootConnect never moves money.
 - `BookingOutcomeReport`, `BookingTeamOutcome` and `BookingOutcomeDispute`: the owner's report, one outcome per Team, the Captain's response and any admin resolution.
 - `TeamReliability`: a projection derived from Bookings, used for discovery and display.
+
+### Direct Booking _(spec #313, [ADR 0011](adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md))_
+
+- `DirectBooking`: a customer from outside FootConnect. It has a Pitch, a start, a Duration, a Price and the customer's name. A phone number, a Format and a note are optional. A Game Option fills in the Format, Duration and Price, which are copied, and the owner can change the Price.
+- It starts on the half-hour, from today on (including hours already past today), and lasts 30 to 180 minutes in steps of 30. Lead Time doesn't apply.
+- It can't overlap a Blocking Booking, another Direct Booking or a Closure. The refusal names what is there. Outside Operating Hours, or inside the Buffer after another, the owner is warned and decides.
+- States: `BOOKED`, `CANCELLED`, `DID_NOT_COME`. Only `BOOKED` occupies its time, including the Buffer. **Didn't come** is for one that has started; before that, it's cancelled. Neither can be undone.
+- Payment uses the same three states. After "Didn't come" it stays Unpaid until the owner waives it. A cancelled one has no payment to mark.
+- It has no Teams and no match, so it never counts in reliability or Elo. Players only see that the Slot isn't offered.
+- Only the Pitch's owner can read or change it: no other owner, no Player and no Admin.
+- The customer's name, phone number and note are erased 12 months after it ends. The time, Price and payment stay.
+- Adding a Closure over one lists it, as it does for Bookings.
 
 ### Match and result
 
@@ -253,7 +266,7 @@ Someone who no longer has the app writes to the address on the site's "Delete yo
 
 When a Slot is taken mid-flow, the app refreshes the Slots and keeps the chosen option. When the option is deactivated, it returns to the options list. When the Pitch no longer fits, it returns to the Pitch list. The opposing Captain sees the same Booking status, without the actions.
 
-PostgreSQL enforces non-overlapping Blocking Booking ranges (including Buffer) per Pitch. Application checks give friendly errors and alternatives, but the database constraint is the final concurrency guard.
+PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch. Application checks give friendly errors and alternatives, but the database constraint is the final concurrency guard. Between Bookings and Direct Bookings, which are two tables, the guard is a lock on the Pitch ([ADR 0011](adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)).
 
 ## Booking Outcome and Reliability
 
@@ -634,6 +647,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Score submissions stay hidden until the viewer submits or the window closes. The notification says who submitted a score, never the score.
 - Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody, and is never given to anyone else. _(spec #296)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
+- A Direct Booking's customer is shown only to the Pitch's owner, never logged, and erased after 12 months. _(spec #313)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
 - An identity token from Google or Apple signs in once. It must be made for our own app and carry a code the API issued in the last 15 minutes.
 - Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), challenges, Booking requests, score submissions and disputes.
@@ -651,7 +665,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - **Integration (real PostgreSQL):**
   - Authorization and ownership on every mutation
   - Wrong-app sign-in
-  - Concurrent overlapping Bookings
+  - Concurrent overlapping Bookings, also with Direct Bookings and Closures
   - Atomic Booking confirmation and match creation
   - Atomic outcome and reliability update
   - Atomic result and two-Team rating update
