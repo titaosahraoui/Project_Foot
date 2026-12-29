@@ -157,6 +157,13 @@ describe("a Player in both Teams", () => {
     });
   });
 
+  it("keeps the Out a Captain already set when they say In for the other Team", async () => {
+    const { home, away, matchId, shared } = await sharedPlayerFixture();
+    const set = await reply(away.captainId, matchId, away, "OUT", shared);
+    await reply(shared, matchId, home, "IN");
+    expect(replyOf((await read(shared, matchId, away)).body, shared)).toEqual(replyOf(set.body, shared));
+  });
+
   it("isn't In for both after leaving a Team and coming back", async () => {
     const { home, away, matchId, shared } = await sharedPlayerFixture();
     await reply(shared, matchId, away, "IN");

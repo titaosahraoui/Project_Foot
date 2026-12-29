@@ -550,13 +550,9 @@ export async function getTeamPlayers(
   );
 }
 
-/** The same, for writing something about these Players: none can delete their account until `tx` ends. */
-export async function lockTeamPlayers(
-  teamIds: string[],
-  tx: RepositoryContext,
-): Promise<Map<string, TeamPlayer[]>> {
-  await repo.lockTeams(teamIds, tx);
-  return getTeamPlayers(teamIds, tx);
+/** Before writing something about their Players: none can delete their account until `tx` ends. */
+export function lockTeams(teamIds: string[], tx: RepositoryContext): Promise<void> {
+  return repo.lockTeams(teamIds, tx);
 }
 
 const TEAMS_CHANGED = "Your Teams changed. Check who takes over each one, then try again.";

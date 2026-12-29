@@ -81,11 +81,13 @@ export async function setReply(
     if (!found) throw matchNotFound();
 
     // The Teams first, then the match, in the order an account deletion takes them.
-    const teamPlayers = await teamsService.lockTeamPlayers([found.homeTeamId, found.awayTeamId], tx);
+    const teamIds = [found.homeTeamId, found.awayTeamId];
+    await teamsService.lockTeams(teamIds, tx);
     // The kick-off job takes the same lock, so an answer is either in time for it or refused.
     await lockMatch(matchId, tx);
     const match = (await findMatchById(matchId, tx)) ?? found;
 
+    const teamPlayers = await teamsService.getTeamPlayers(teamIds, tx);
     const players = assertInTeam(teamPlayers.get(teamId), actorId);
     const captainId = teamId === match.homeTeamId ? match.homeCaptainId : match.awayCaptainId;
     if (actorId !== playerId && actorId !== captainId) {
@@ -103,13 +105,9 @@ export async function setReply(
     if (answer === "IN") {
       // Saved as the Player's own Out, so it doesn't tell the other Team who answered here.
       const otherTeamId = teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId;
+      await repo.withdrawIn(matchId, otherTeamId, playerId, tx);
       if (teamPlayers.get(otherTeamId)?.some((player) => player.userId === playerId)) {
-        await repo.saveReply(
-          { matchId, teamId: otherTeamId, userId: playerId, answer: "OUT", setById: playerId },
-          tx,
-        );
-      } else {
-        await repo.withdrawIn(matchId, otherTeamId, playerId, tx);
+        await repo.addOutIfNoReply(matchId, otherTeamId, playerId, tx);
       }
     }
     return toTeamReplies(matchId, teamId, players, await repo.findReplies([matchId], [teamId], tx));

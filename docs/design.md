@@ -330,7 +330,7 @@ A **Reply** says whether a Player will play in a match: In or Out.
 - Every active member of either Team can reply, the Captain included, and change it until kick-off.
 - The match's Captain can answer for a Player of their Team. The Player can change it.
 - A Player in both Teams can be In for one only. Saying In for one makes the other Out. That Out shows as their own, whoever answered, so it doesn't say what happened in the other Team.
-- **Only the Team's own Players see its Replies**: not the other Team, the Pitch Owner or an Admin. A Captain who has left the Team can't see or set them, though the match still names them.
+- **Only the Team's own Players see its Replies**: not the other Team, the Pitch Owner or an Admin. A Captain who has left the Team can't see or set them, though the match still names them. From kick-off, the Lineup the match kept is visible as before, so someone who compares it with the saved Lineup can see who was dropped.
 - A Player who leaves the Team no longer counts.
 - **A Lineup the Captain sets always wins,** even with a Player who is Out. Replies only change the saved Lineup a match keeps at kick-off.
 - **No Reply changes nothing.** The Player stays in the saved Lineup.
