@@ -15,3 +15,4 @@ export * from "./rating";
 export * from "./notification";
 export * from "./game-option";
 export * from "./direct-booking";
+export * from "./insights";

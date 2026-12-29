@@ -429,3 +429,20 @@ export const CITY_FIXTURES: readonly SeedFixture[] = [
 /** Reliability blemishes, both on background Teams. Scores are unused. */
 export const NO_SHOW_FIXTURE = fx(10, 20, "d", "g", 0, 0, "kouba"); // Team G does not turn up
 export const LATE_CANCELLATION_FIXTURE = fx(20, 20, "f", "e", 0, 0, "kouba"); // Team E cancels 3 hours before
+
+/** Requests to the core owner that never became a Booking, for Insights. */
+export const LOST_REQUESTS: readonly {
+  daysAgo: number;
+  hour: number;
+  home: TeamKey;
+  away: TeamKey;
+  pitch: PitchKey;
+  answer: "EXPIRED" | "DECLINED";
+}[] = [
+  { daysAgo: 3, hour: 18, home: "c", away: "e", pitch: "hydra", answer: "EXPIRED" },
+  { daysAgo: 9, hour: 21, home: "d", away: "f", pitch: "casbah", answer: "EXPIRED" },
+  { daysAgo: 15, hour: 20, home: "g", away: "e", pitch: "hydra", answer: "DECLINED" },
+  { daysAgo: 28, hour: 19, home: "f", away: "d", pitch: "casbah", answer: "EXPIRED" },
+  { daysAgo: 46, hour: 20, home: "e", away: "c", pitch: "casbah", answer: "DECLINED" },
+  { daysAgo: 63, hour: 19, home: "c", away: "g", pitch: "hydra", answer: "EXPIRED" },
+];

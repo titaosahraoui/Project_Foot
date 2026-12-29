@@ -99,8 +99,12 @@ import type {
   UpdateBookingPaymentStatusInput,
   CreateDirectBookingInput,
   DirectBooking,
+  Insights,
+  InsightsBookingsInput,
+  InsightsQuery,
   ListDirectBookingsInput,
   PaginatedDirectBookings,
+  PaginatedInsightsBookings,
   UpdateDirectBookingInput,
   UpdateDirectBookingPaymentInput,
   TransferCaptainInput,
@@ -132,6 +136,14 @@ export interface ApiClientOptions {
 }
 
 /** "?page=…&from=…" for a Booking or Direct Booking list query, or "" when nothing is set. */
+function insightsQueryString({ startDay, endDay, pitchId, page, pageSize }: InsightsBookingsInput): string {
+  const params = new URLSearchParams({ startDay, endDay });
+  if (pitchId) params.set("pitchId", pitchId);
+  if (page) params.set("page", String(page));
+  if (pageSize) params.set("pageSize", String(pageSize));
+  return `?${params}`;
+}
+
 function bookingsQueryString(
   query?: Omit<ListBookingsInput, "status"> & { status?: string },
 ): string {
@@ -338,6 +350,11 @@ export interface ApiClient {
   cancelDirectBooking(id: string): Promise<DirectBooking>;
   markDirectBookingDidNotCome(id: string): Promise<DirectBooking>;
   updateDirectBookingPayment(id: string, input: UpdateDirectBookingPaymentInput): Promise<DirectBooking>;
+
+  // What an owner's Pitches bring in, and the Bookings behind it
+  getInsights(query: InsightsQuery): Promise<Insights>;
+  getInsightsBookings(query: InsightsBookingsInput): Promise<PaginatedInsightsBookings>;
+
   listBookings(
     query?: ListBookingsInput,
   ): Promise<PaginatedBookings>;
@@ -772,6 +789,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       post<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/did-not-come`),
     updateDirectBookingPayment: (id, input) =>
       patch<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/payment`, input),
+    getInsights: (query) =>
+      request<Insights>(`/api/v1/bookings/owner/insights${insightsQueryString(query)}`),
+    getInsightsBookings: (query) =>
+      request<PaginatedInsightsBookings>(
+        `/api/v1/bookings/owner/insights/bookings${insightsQueryString(query)}`,
+      ),
     listBookings: (query) =>
       request<PaginatedBookings>(`/api/v1/bookings${bookingsQueryString(query)}`),
     // Matches (Milestone 09)

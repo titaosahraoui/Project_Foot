@@ -66,6 +66,7 @@ const RESULT_SUBMISSION_WINDOW_MS = MATCH_RESULT_SUBMISSION_WINDOW_HOURS * HOUR_
 export * from "./booking-compatibility";
 export { isBookingCollisionError } from "./bookings.repository";
 export * from "./direct-bookings/direct-bookings.service";
+export * from "./insights/insights.service";
 
 export function toBookingDto(booking: repo.BookingWithRelations | any): BookingDto {
   return {

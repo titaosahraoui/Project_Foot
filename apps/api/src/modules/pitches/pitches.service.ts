@@ -239,6 +239,12 @@ export async function getMyPitches(userId: string): Promise<Pitch[]> {
   return pitches.map(toPitch);
 }
 
+/** The owner's Pitches with their Operating Hours and Closures, also those switched off. */
+export async function getMyPitchDetails(userId: string): Promise<PitchDetail[]> {
+  const pitches = await repo.findMyPitches(userId);
+  return pitches.map(toPitchDetail);
+}
+
 export async function searchPitches(query: PitchQuery): Promise<Pitch[]> {
   const pitches = await repo.findPitches(query);
   return pitches.map(toPitch);
@@ -404,5 +410,5 @@ export async function findBookableSlot(
   return slots.find((s) => new Date(s.startAt).getTime() === startAt.getTime());
 }
 
-export { startOfAlgiersDay } from "./inventory";
+export { getOpenRanges, startOfAlgiersDay } from "./inventory";
 export * from "./game-options/game-options.service";

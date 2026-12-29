@@ -241,6 +241,26 @@ describe("ApiClient - Bookings methods", () => {
       "PATCH /d-1/payment",
     ]);
   });
+
+  it("Insights methods ask for a period, for one Pitch or all, page by page for the Bookings", async () => {
+    const calls: string[] = [];
+    global.fetch = vi.fn().mockImplementation(async (url) => {
+      calls.push(String(url).replace("https://api.test/api/v1/bookings/owner/insights", ""));
+      return { ok: true, text: async () => "{}" } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "desktop" });
+    const month = { startDay: "2027-01-01", endDay: "2027-01-31" };
+    await client.getInsights(month);
+    await client.getInsights({ ...month, pitchId: "p-1" });
+    await client.getInsightsBookings({ ...month, page: 2, pageSize: 100 });
+
+    expect(calls).toEqual([
+      "?startDay=2027-01-01&endDay=2027-01-31",
+      "?startDay=2027-01-01&endDay=2027-01-31&pitchId=p-1",
+      "/bookings?startDay=2027-01-01&endDay=2027-01-31&page=2&pageSize=100",
+    ]);
+  });
 });
 
 describe("ApiClient - Matches methods", () => {

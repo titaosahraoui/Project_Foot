@@ -8,12 +8,14 @@ import { CITIES, cityArea, nextDivision, type DivisionLevel } from "@footconnect
 import { calculateEloDelta } from "../modules/ratings/elo";
 import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
+import { directBookingHistory, HISTORY_DAYS } from "./seed-history";
 import {
   BACKGROUND_FIXTURES,
   CITY_FIXTURES,
   CITY_TEAM_KEYS,
   CORE_FIXTURES,
   LATE_CANCELLATION_FIXTURE,
+  LOST_REQUESTS,
   NO_SHOW_FIXTURE,
   SEED_FORMAT,
   SEED_PASSWORD,
@@ -35,7 +37,8 @@ import {
  * Development reset-and-seed (spec #103).
  *
  * Empties every table and rebuilds a known world: 66 single-Role accounts, 13 Teams, 6 Pitches,
- * a verified match history and one live example of each stage of the competitive loop.
+ * a verified match history, three months of Direct Bookings on the core owner's Pitches and one live
+ * example of each stage of the competitive loop.
  *
  * History is inserted directly, because the services enforce Lead Time and deadlines and cannot
  * create matches in the past. Every Elo and reliability number is still computed by the real
@@ -104,6 +107,7 @@ export interface SeedSummary {
   pitches: number;
   gameOptions: number;
   bookings: number;
+  directBookings: number;
   matches: number;
   verifiedMatches: number;
   ratingHistories: number;
@@ -122,7 +126,7 @@ export async function resetAndSeed(
 ): Promise<SeedSummary> {
   assertSeedAllowed(options.nodeEnv ?? process.env.NODE_ENV);
   const now = options.now ?? new Date();
-  const worldCreatedAt = algiersTime(now, -70, 10);
+  const worldCreatedAt = algiersTime(now, -HISTORY_DAYS - 7, 10);
   const passwordHash = await hashPassword(SEED_PASSWORD);
 
   const users: Prisma.UserCreateManyInput[] = [];
@@ -137,6 +141,7 @@ export async function resetAndSeed(
   const availabilities: Prisma.TeamAvailabilityCreateManyInput[] = [];
   const challenges: Prisma.MatchChallengeCreateManyInput[] = [];
   const bookings: Prisma.BookingCreateManyInput[] = [];
+  const directBookings: Prisma.DirectBookingCreateManyInput[] = [];
   const matches: Prisma.MatchCreateManyInput[] = [];
   const participants: Prisma.MatchParticipantCreateManyInput[] = [];
   const snapshots: Prisma.MatchLineupSnapshotCreateManyInput[] = [];
@@ -373,7 +378,7 @@ export async function resetAndSeed(
   const addAvailability = (p: {
     team: TeamKey;
     startAt: Date;
-    status: "OPEN" | "MATCHED";
+    status: "OPEN" | "MATCHED" | "EXPIRED";
     createdAt: Date;
     matchedAt?: Date;
     message?: string;
@@ -412,6 +417,8 @@ export async function resetAndSeed(
     respondedAt?: Date;
     responseDeadline?: Date;
     bookingDeadline?: Date;
+    /** It was accepted, but no Booking was confirmed in time. */
+    hasExpired?: boolean;
     message?: string;
   }): string => {
     const id = randomUUID();
@@ -422,7 +429,7 @@ export async function resetAndSeed(
       addAvailability({
         team,
         startAt: p.startAt,
-        status: accepted ? "MATCHED" : "OPEN",
+        status: p.hasExpired ? "EXPIRED" : accepted ? "MATCHED" : "OPEN",
         matchedAt: p.respondedAt,
         createdAt: plus(p.createdAt, -12 * HOUR_MS),
       });
@@ -447,7 +454,7 @@ export async function resetAndSeed(
         ? (p.bookingDeadline ??
           earlier(plus(p.respondedAt, 24 * HOUR_MS), plus(p.startAt, -2 * HOUR_MS)))
         : null,
-      status: accepted ? "ACCEPTED" : "PENDING",
+      status: p.hasExpired ? "EXPIRED" : accepted ? "ACCEPTED" : "PENDING",
       message: p.message,
       respondedAt: p.respondedAt,
       createdAt: p.createdAt,
@@ -467,6 +474,8 @@ export async function resetAndSeed(
     paid?: boolean;
     ownerResponseDeadline?: Date;
     lateCancellationBy?: { team: TeamKey; at: Date; reason: string };
+    /** The owner said no, or let the deadline pass. */
+    lost?: "DECLINED" | "EXPIRED";
   }): string => {
     const id = randomUUID();
     const pitch = pitchCtx[p.pitch];
@@ -475,6 +484,9 @@ export async function resetAndSeed(
       throw new Error(`${pitch.def.name} has no ${SEED_FORMAT} ${p.durationMinutes} minute Game Option`);
     }
     const cancel = p.lateCancellationBy;
+    const ownerResponseDeadline =
+      p.ownerResponseDeadline ??
+      earlier(plus(p.createdAt, 24 * HOUR_MS), plus(p.startAt, -2 * HOUR_MS));
     bookings.push({
       id,
       pitchId: pitch.id,
@@ -489,16 +501,14 @@ export async function resetAndSeed(
       gameOptionId: option.id,
       format: SEED_FORMAT,
       durationMinutes: p.durationMinutes,
-      status: cancel
-        ? "CANCELLED_BY_TEAM"
-        : p.confirmedAt
-          ? "CONFIRMED"
-          : "PENDING_OWNER_CONFIRMATION",
+      status:
+        p.lost ??
+        (cancel ? "CANCELLED_BY_TEAM" : p.confirmedAt ? "CONFIRMED" : "PENDING_OWNER_CONFIRMATION"),
       paymentStatus: p.paid ? "PAID_AT_VENUE" : "UNPAID",
-      ownerResponseDeadline:
-        p.ownerResponseDeadline ??
-        earlier(plus(p.createdAt, 24 * HOUR_MS), plus(p.startAt, -2 * HOUR_MS)),
+      ownerResponseDeadline,
       confirmedAt: p.confirmedAt,
+      declinedAt: p.lost === "DECLINED" ? plus(p.createdAt, 3 * HOUR_MS) : undefined,
+      expiresAt: p.lost === "EXPIRED" ? ownerResponseDeadline : undefined,
       cancelledAt: cancel?.at,
       cancelledByUserId: cancel ? teamCtx[cancel.team].captainId : undefined,
       responsibleTeamId: cancel ? teamCtx[cancel.team].id : undefined,
@@ -796,6 +806,29 @@ export async function resetAndSeed(
       ],
       reportedAt: plus(cancelledAt, HOUR_MS),
       notes: `${teamCtx[f.away].def.name} cancelled three hours before kick-off.`,
+    });
+  }
+
+  for (const { daysAgo, hour, home, away, pitch, answer } of LOST_REQUESTS) {
+    const startAt = algiersTime(now, -daysAgo, hour);
+    const challengeId = addChallenge({
+      home,
+      away,
+      startAt,
+      endAt: plus(startAt, HOUR_MS),
+      createdAt: plus(startAt, -72 * HOUR_MS),
+      respondedAt: plus(startAt, -66 * HOUR_MS),
+      hasExpired: true,
+    });
+    addBooking({
+      challengeId,
+      home,
+      away,
+      pitch,
+      durationMinutes: 60,
+      startAt,
+      createdAt: plus(startAt, -60 * HOUR_MS),
+      lost: answer,
     });
   }
 
@@ -1170,6 +1203,35 @@ export async function resetAndSeed(
     );
   }
 
+  // ---- Direct Bookings, around the Bookings above -----------------------------------------------
+
+  const weekdayOf = (daysAgo: number) =>
+    plus(algiersTime(now, -daysAgo, 0), ALGIERS_UTC_OFFSET_HOURS * HOUR_MS).getUTCDay();
+  for (const { pitch, daysAgo, hour, durationMinutes, ...rest } of directBookingHistory(weekdayOf)) {
+    const { id: pitchId, def, options } = pitchCtx[pitch];
+    const option = options.get(`${rest.format}:${durationMinutes}`)!;
+    const startAt = algiersTime(now, -daysAgo, Math.floor(hour), (hour % 1) * 60);
+    const endAt = plus(startAt, durationMinutes * MINUTE_MS);
+    const buffer = def.bufferMinutes * MINUTE_MS;
+    const isTaken = bookings.some(
+      (b) =>
+        b.pitchId === pitchId &&
+        b.status === "CONFIRMED" &&
+        plus(b.startAt as Date, -buffer) < endAt &&
+        plus(b.endAt as Date, buffer) > startAt,
+    );
+    if (isTaken) continue;
+    directBookings.push({
+      ...rest,
+      pitchId,
+      startAt,
+      endAt,
+      gameOptionId: option.id,
+      priceAmountMinor: option.priceAmountMinor,
+      createdAt: plus(startAt, -48 * HOUR_MS),
+    });
+  }
+
   // ---- Elo and reliability, from the real domain functions -------------------------------------
 
   const record = Object.fromEntries(
@@ -1277,6 +1339,7 @@ export async function resetAndSeed(
     db.teamAvailability.createMany({ data: availabilities }),
     db.matchChallenge.createMany({ data: challenges }),
     db.booking.createMany({ data: bookings }),
+    db.directBooking.createMany({ data: directBookings }),
     db.match.createMany({ data: matches }),
     db.matchParticipant.createMany({ data: participants }),
     db.matchLineupSnapshot.createMany({ data: snapshots }),
@@ -1298,6 +1361,7 @@ export async function resetAndSeed(
     pitches: pitches.length,
     gameOptions: gameOptions.length,
     bookings: bookings.length,
+    directBookings: directBookings.length,
     matches: matches.length,
     verifiedMatches: verifiedLog.length,
     ratingHistories: ratingHistories.length,
