@@ -124,7 +124,7 @@ function agreedDates(
   if (dates.length === 0) {
     throw new HttpError(422, "Every date is left out", "CONDITIONS_VIOLATION");
   }
-  if (dates.some((date) => date.clash)) {
+  if (dates.some((date) => date.clashes.length > 0)) {
     throw new HttpError(409, "Something already has some of these dates", "INVENTORY_CONFLICT", check);
   }
   if (!acceptWarnings && dates.some((date) => date.warnings.length > 0)) {

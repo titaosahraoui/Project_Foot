@@ -193,24 +193,26 @@ describe("Weekly Bookings (#327)", { timeout: 60_000 }, () => {
 
     const check = await post(`${WEEKLY}/check`, body);
     expect(check.status).toBe(200);
-    const clashes = (list: WeeklyBookingCheck) => list.dates.map((d) => d.clash?.kind ?? null);
+    const clashes = (list: WeeklyBookingCheck) => list.dates.map((d) => d.clashes.map((c) => c.kind));
     expect(starts(check.body.dates)).toEqual(weeksAt20(0, 1, 2, 3));
-    expect(clashes(check.body)).toEqual([null, "CLOSURE", null, null]);
+    expect(clashes(check.body)).toEqual([[], ["CLOSURE"], [], []]);
 
     const refused = await post(WEEKLY, body);
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: "INVENTORY_CONFLICT", details: check.body });
 
-    // Another customer takes the third date after the owner agreed to leave out the second.
-    const between = await post(DIRECT, { ...body.first, startAt: algiersTime(15, 20).toISOString() });
-    expect(between.status).toBe(201);
+    // Two customers take the third date after the owner agreed to leave out the second.
+    const take = (hour: number) =>
+      post(DIRECT, { ...body.first, durationMinutes: 30, startAt: algiersTime(15, hour).toISOString() }).expect(201);
+    const between = [await take(20), await take(20.5)];
     const leaveOut = weeksAt20(1);
     const late = await post(WEEKLY, { ...body, leaveOut });
     expect(late.status).toBe(409);
-    expect(clashes(late.body.details)).toEqual([null, "CLOSURE", "DIRECT_BOOKING", null]);
-    expect(late.body.details.dates[2].clash.id).toBe(between.body.id);
+    expect(clashes(late.body.details)).toEqual([[], ["CLOSURE"], ["DIRECT_BOOKING", "DIRECT_BOOKING"], []]);
+    const ids = late.body.details.dates[2].clashes.map((c: { id: string }) => c.id);
+    expect(ids).toEqual(between.map((res) => res.body.id));
     expect(await prisma.weeklyBooking.count({ where: { pitchId: pitch.id } })).toBe(0);
-    expect(await datesOf(pitch.id)).toHaveLength(1);
+    expect(await datesOf(pitch.id)).toHaveLength(2);
 
     const saved = await post(WEEKLY, { ...body, leaveOut: [...leaveOut, ...weeksAt20(2)] });
     expect(saved.status).toBe(201);
@@ -241,7 +243,7 @@ describe("Weekly Bookings (#327)", { timeout: 60_000 }, () => {
     ]);
     const dates = await datesOf(pitch.id);
     expect(new Set(starts(dates)).size).toBe(dates.length);
-    expect(results.filter((res) => res.status === 201)).toHaveLength(1);
+    expect(results.map((res) => res.status).sort()).toEqual([201, 409, 409]);
   });
 
   describe("changing this and the following", () => {

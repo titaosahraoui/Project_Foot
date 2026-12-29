@@ -92,7 +92,8 @@ async function assertFree(
   tx: RepositoryContext,
 ): Promise<void> {
   const calendar = await readCalendar(pitch, startAt, endAt, { exceptId, tx });
-  const { clash, warnings } = findObstacles(pitch, calendar, startAt, endAt);
+  const { clashes, warnings } = findObstacles(pitch, calendar, startAt, endAt);
+  const [clash] = clashes;
   if (clash) {
     const what = { BOOKING: "A Booking", DIRECT_BOOKING: "A Direct Booking", CLOSURE: "A Closure" }[clash.kind];
     const details: DirectBookingClash = clash;

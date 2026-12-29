@@ -57,7 +57,7 @@ export const weeklyBookingCheckSchema = z.object({
     z.object({
       startAt: utcDateTimeSchema,
       endAt: utcDateTimeSchema,
-      clash: directBookingClashSchema.nullable(),
+      clashes: z.array(directBookingClashSchema),
       warnings: z.array(directBookingWarningSchema),
     }),
   ),

@@ -85,25 +85,26 @@ export async function readCalendar(
   ];
 }
 
-/** What already has this time, or else what the owner should know before they take it. */
+/** Everything that already has this time, or else what the owner should know before they take it. */
 export function findObstacles(
   pitch: PitchDetail,
   calendar: TakenTime[],
   startAt: Date,
   endAt: Date,
-): { clash: DirectBookingClash | null; warnings: DirectBookingWarning[] } {
+): { clashes: DirectBookingClash[]; warnings: DirectBookingWarning[] } {
   const before = calendar.filter((t) => t.startAt < endAt);
-  const clash = before.find((t) => t.endAt > startAt);
-  if (clash) {
-    const { kind, id } = clash;
-    return {
-      clash: { kind, id, startAt: clash.startAt.toISOString(), endAt: clash.endAt.toISOString() },
-      warnings: [],
-    };
-  }
+  const clashes = before
+    .filter((t) => t.endAt > startAt)
+    .map(({ kind, id, ...t }) => ({
+      kind,
+      id,
+      startAt: t.startAt.toISOString(),
+      endAt: t.endAt.toISOString(),
+    }));
+  if (clashes.length > 0) return { clashes, warnings: [] };
   const warnings: DirectBookingWarning[] = [];
   if (!pitchesService.isWithinOperatingHours(pitch, startAt, endAt)) warnings.push("OUTSIDE_OPERATING_HOURS");
   const bufferStart = addMinutes(startAt, -pitch.bufferMinutes);
   if (before.some((t) => t.kind !== "CLOSURE" && t.endAt > bufferStart)) warnings.push("INSIDE_BUFFER");
-  return { clash: null, warnings };
+  return { clashes, warnings };
 }

@@ -173,7 +173,7 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 ### Weekly Booking _(spec #313)_
 
 - `WeeklyBooking`: one customer on the same Pitch, weekday and time, until an end date at most 26 weeks from today. All its dates are created at once, as Direct Bookings.
-- Before saving, a check lists every date with its clash or warnings. A clashing date is left out only when the owner agrees. Saving runs the same check with the Pitch locked: if something new is there, nothing is saved and the new list comes back.
+- Before saving, a check lists every date with its clashes or warnings. A clashing date is left out only when the owner agrees. Saving runs the same check with the Pitch locked: if something new is there, nothing is saved and the new list comes back.
 - One date changes, moves or is cancelled as a Direct Booking. The customer, Price and note can also change for **this and the following** dates. Earlier dates, and those that are paid, cancelled or didn't come, stay as they are. To move the whole group, stop it and add a new one.
 - **Stop** cancels the dates to come that aren't marked Paid at venue. It can't be undone.
 - **Extend** adds the dates after the end date, none before today, with the same check. They get the Price and customer of the latest change to the following dates.
