@@ -1,11 +1,11 @@
 import { ApiError } from "@footconnect/api-client";
-import type { MatchDetail, MatchReplyAnswer, MatchSummary, PaginatedMatches } from "@footconnect/shared";
+import type { MatchDetail, MatchReplyAnswer, MatchSummary, MatchTeamReplies, PaginatedMatches } from "@footconnect/shared";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
-import { viewerRepliesAfter, type ReplyChange } from "../../lib/match-replies";
+import { teamRepliesAfter, viewerRepliesAfter, type ReplyChange } from "../../lib/match-replies";
 import { queryKeys } from "../../lib/query-keys";
 
 /**
@@ -38,6 +38,11 @@ export function useReplies(matchId: string) {
         match.id === matchId && match.viewerReplies
           ? { ...match, viewerReplies: viewerRepliesAfter(match.viewerReplies, [change], viewerId) }
           : match;
+      // Both Teams' panels: In for one is Out for the other.
+      queryClient.setQueriesData<MatchTeamReplies>(
+        { queryKey: queryKeys.matchReplies(matchId) },
+        (saved) => saved && teamRepliesAfter(saved, [change]),
+      );
       queryClient.setQueryData(queryKeys.matchReplies(matchId, change.teamId), team);
       queryClient.setQueryData<MatchDetail>(queryKeys.match(matchId), (match) => match && answered(match));
       queryClient.setQueriesData<PaginatedMatches>(
@@ -49,8 +54,8 @@ export function useReplies(matchId: string) {
     },
     onError: (err, change) => {
       setProblem({ userId: change.userId, message: errorText(err) });
-      // Only when the API refused: with no connection, a refetch would fail too and hide the match.
-      if (err instanceof ApiError) refresh();
+      // Only when the API refused: with no connection or the API down, a refetch would fail too and hide the match.
+      if (err instanceof ApiError && err.status < 500) refresh();
       if (Platform.OS === "ios") {
         AccessibilityInfo.announceForAccessibilityWithOptions(`Couldn't save the Reply. ${errorText(err)}`, { queue: true });
       }
