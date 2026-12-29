@@ -251,6 +251,14 @@ export async function updateDirectBooking(
       await assertFree(pitch, startAt, endAt, { ...input, exceptId: id }, tx);
     }
 
+    if (endAt <= customerCutoff(now) && (input.customerName || input.customerPhone || input.note)) {
+      throw new HttpError(
+        422,
+        `A customer's details are kept for ${DIRECT_BOOKING_CUSTOMER_KEPT_MONTHS} months`,
+        "CONDITIONS_VIOLATION",
+      );
+    }
+
     const updated = await repo.updateDirectBookingIf(
       id,
       { status: "BOOKED" },
@@ -340,10 +348,15 @@ export async function getBlockingDirectBookingsForPitch(
   return records.map(toDirectBooking);
 }
 
+/** Direct Bookings that ended by then no longer keep their customer's details. */
+function customerCutoff(now: Date): Date {
+  const cutoff = new Date(now);
+  cutoff.setUTCMonth(cutoff.getUTCMonth() - DIRECT_BOOKING_CUSTOMER_KEPT_MONTHS);
+  return cutoff;
+}
+
 /** The worker runs this once a day. The time, the Price and the payment stay. */
 export async function eraseOldCustomerDetails(now: Date = new Date()): Promise<void> {
-  const endedBy = new Date(now);
-  endedBy.setUTCMonth(endedBy.getUTCMonth() - DIRECT_BOOKING_CUSTOMER_KEPT_MONTHS);
-  const count = await repo.eraseCustomerDetails(endedBy);
+  const count = await repo.eraseCustomerDetails(customerCutoff(now));
   if (count > 0) logger.info({ count }, "Erased old customer details");
 }

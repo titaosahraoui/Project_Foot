@@ -456,5 +456,11 @@ describe("Direct Bookings (#326)", { timeout: 60_000 }, () => {
       paymentStatus: "PAID_AT_VENUE",
     });
     expect(await prisma.directBooking.findUnique({ where: { id: recent.id } })).toEqual(recent);
+
+    // An edit can't bring them back, but the Price can still be corrected.
+    const edit = (body: object) =>
+      service.updateDirectBooking(ownerId, old.id, { acceptWarnings: false, ...body }, now);
+    await expect(edit({ customerName: "Karim" })).rejects.toMatchObject({ status: 422 });
+    expect(await edit({ priceAmountMinor: 300_000 })).toMatchObject({ priceAmountMinor: 300_000, customerName: null });
   });
 });
