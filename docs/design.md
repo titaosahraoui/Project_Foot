@@ -189,7 +189,7 @@ What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of
 | Time to answer       | The median from request to confirm or decline                                                                           |
 
 - **Open time** is Operating Hours minus Closures. **Booked time** is the part inside it, and time booked twice counts once. Only time that has passed counts. Without open time there is no percentage.
-- The Buffer isn't booked time, so a full day on a Pitch with one stays under 100%.
+- The Buffer isn't booked time, so it can lower occupancy.
 - Past figures use today's Operating Hours, because changing them replaces the old ones.
 - For occupancy, a Booking across midnight gives each day its own part.
 - A Pitch that is switched off takes part in occupancy only in a period when it had Bookings.
