@@ -109,6 +109,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - `Invitation`: a pending invitation for a Player to join a Team.
 - `TeamLineup`: formation and ordered player positions for the Team.
 - `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match. Its source says whether the Captain submitted it or it is the Team's saved Lineup, kept at kick-off _(spec #236)_.
+- `MatchReply`: a Player's Reply to a match for one Team, In or Out, and who set it. No row means no Reply _(spec #312)_.
 
 Player cards show profile information, verified appearances, the Player Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
 
@@ -218,7 +219,7 @@ A Player can add and remove Google, Apple and a password. _(#302)_
 
 A Player deletes their own account in the app, after giving their password, or signing in with Google or Apple once more if they have none. It happens at once and can't be undone. The same email can register again, as a new Player with nothing restored. _(spec #296, [ADR 0008](adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md))_
 
-**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, connected Google and Apple accounts, notifications, the phones that receive pushes and their switches, and the messages and reasons they wrote. Apple is told that FootConnect is disconnected. The reason in an open dispute stays until an Admin resolves it, then goes too.
+**What goes:** name, email, password, picture, bio, position, skill level, cities, location, sessions, connected Google and Apple accounts, notifications, the phones that receive pushes and their switches, their Replies, and the messages and reasons they wrote. Apple is told that FootConnect is disconnected. The reason in an open dispute stays until an Admin resolves it, then goes too.
 
 **What stays:** Bookings, matches, submitted scores, results, and Elo and rating history. Past Lineups and matches show **Deleted player**. A score they submitted still counts towards Result Consensus.
 
@@ -319,7 +320,26 @@ A Team's starting Elo is set when its first result is verified: the rounded aver
 
 **Placement** is a Player's first four rated matches. Until the fourth, the app shows Placement ("Placement 2/4" on Profile, "Placement 2 of 4" on a player card) in place of the number, and the API doesn't send it. The Player still counts in Strength and Lineup averages with their current value.
 
-**The Lineup at kick-off:** if a Captain hasn't submitted a Lineup by kick-off, the match keeps the Team's saved Lineup for that Format, if it was last changed before kick-off. Players who have left the Team are dropped and their positions stay empty. With no saved Lineup, nothing is kept and nobody on that Team is rated.
+**The Lineup at kick-off:** if a Captain hasn't submitted a Lineup by kick-off, the match keeps the Team's saved Lineup for that Format, if it was last changed before kick-off. Players who have left the Team, and Players who are Out, are dropped and their positions stay empty: they get no Appearance and aren't rated. With no saved Lineup, or nobody left in it, nothing is kept and nobody on that Team is rated.
+
+### Replies _(spec #312)_
+
+A **Reply** says whether a Player will play in a match: In or Out.
+
+- A match takes Replies from when it's scheduled until kick-off. After that they can only be read.
+- Every active member of either Team can reply, the Captain included, and change it until kick-off.
+- The match's Captain can answer for a Player of their Team. The Player can change it.
+- A Player in both Teams can be In for one only. Saying In for one makes the other Out. That Out shows as their own, whoever answered, so it doesn't say what happened in the other Team.
+- **Only the Team's own Players see its Replies**: not the other Team, the Pitch Owner or an Admin. A Captain who has left the Team can't see or set them, though the match still names them.
+- A Player who leaves the Team no longer counts.
+- **A Lineup the Captain sets always wins,** even with a Player who is Out. Replies only change the saved Lineup a match keeps at kick-off.
+- **No Reply changes nothing.** The Player stays in the saved Lineup.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /matches/:id/replies/:teamId` | The Team's Players, each with their Reply or null, and the counts of In, Out and no Reply |
+| `PUT /matches/:id/replies/:teamId/:userId` | Sets your own Reply, or a Player's as Captain, and returns the same |
+| `GET /matches/mine`, `GET /matches/:id` | `viewerReplies` carries the viewer's own Reply and their Team's counts, for each Team of the match they're in |
 
 ### Strength _(spec #236)_
 

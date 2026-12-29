@@ -33,8 +33,12 @@ _Avoid_: Squad, club
 A Player who leads a specific team. Captain is a position within a team, not a Role.
 
 **Lineup**:
-The formation a Team plays in one Format, with a Player in each position, set by its Captain. Each match keeps the Lineup its Captain set for it before kick-off. If the Captain set none, it keeps the Team's saved Lineup for that Format, provided it was last changed before kick-off.
+The formation a Team plays in one Format, with a Player in each position, set by its Captain. Each match keeps the Lineup its Captain set for it before kick-off. If the Captain set none, it keeps the Team's saved Lineup for that Format, provided it was last changed before kick-off, without the Players whose Reply is Out.
 _Avoid_: Field, tactics
+
+**Reply**:
+A Player's answer to whether they'll play in a match: In or Out. Until they answer, they have no Reply.
+_Avoid_: Attendance, RSVP, availability (a Team's window), Appearance (counted after the match)
 
 **Appearance**:
 A Player's place in the Lineup their Team kept for a match whose result is verified. A Player keeps their Appearances for every Team, including Teams they have left.

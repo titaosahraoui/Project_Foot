@@ -204,10 +204,19 @@ One live example of each stage of the loop, all in Algiers. Oran and Blida have 
 | 2 | Challenge awaiting an answer | Kouba Stars challenged Casbah United, in 5 days | `captain.b` to accept or decline |
 | 3 | Accepted challenge awaiting a Booking | Atlas Hydra FC v El Biar Sporting, in 4 days | `captain.a` to book a Pitch |
 | 4 | Booking awaiting the owner | Casbah United v Bab El Oued FC at Hydra Arena, in 7 days | `owner` to confirm or decline |
-| 5 | Confirmed match tomorrow | Atlas Hydra FC v Casbah United at Casbah Indoor Five, 19:00 | Either Captain, or `owner` |
+| 5 | Confirmed match tomorrow | Atlas Hydra FC v Casbah United at Casbah Indoor Five, 19:00. Atlas Hydra FC has set no Lineup for it | Either Captain, or `owner` |
 | 5b | Confirmed match tonight | Kouba Stars v Cheraga United at Casbah Indoor Five, 21:00 | `owner`, for the Today view |
 | 6 | Played match awaiting scores | Atlas Hydra FC v Ben Aknoun Tigers at Hydra Arena. The owner entered 2-1 | `captain.a` or `captain.g` to submit a score |
 | 7 | Disputed result | Casbah United v Kouba Stars: three different scores | `admin` to resolve |
+
+**Replies** _(spec #312)_:
+
+| Match | Team | In | Out | No Reply |
+| --- | --- | --- | --- | --- |
+| Tomorrow | Atlas Hydra FC | `captain.a`, `player.a2` | `player.a5`, who is in the saved Lineup: at kick-off the match keeps it without them | `player.a3`, `player.a4` |
+| Tomorrow | Casbah United | `captain.b`, `player.b2`, `player.b3` (set by the Captain) | `player.b6` | `player.b4`, `player.b5` |
+| Tonight | Kouba Stars | `captain.c`, `player.c2` to `player.c4` | Nobody | `player.c5` |
+| Tonight | Cheraga United | `captain.d`, `player.d3` | `player.d2`, who still plays: the Captain has set the Lineup | `player.d4`, `player.d5` |
 
 Deadlines for states 1 to 4 sit at least 48 hours out, which is longer than the 24 hours the product normally allows, so they do not lapse during a day of testing. State 6 follows the real rule: scores are due 48 hours after the final whistle.
 

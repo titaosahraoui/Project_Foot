@@ -530,6 +530,35 @@ export async function validateMatchLineup(
   return activeMemberMap;
 }
 
+export interface TeamPlayer {
+  userId: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+/** Who is in each of these Teams now. */
+export async function getTeamPlayers(
+  teamIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, TeamPlayer[]>> {
+  const teams = await repo.findTeamsByIds(teamIds, tx);
+  return new Map(
+    teams.map((team) => [
+      team.id,
+      team.members.map(({ user: { id, displayName, avatarUrl } }) => ({ userId: id, displayName, avatarUrl })),
+    ]),
+  );
+}
+
+/** The same, for writing something about these Players: none can delete their account until `tx` ends. */
+export async function lockTeamPlayers(
+  teamIds: string[],
+  tx: RepositoryContext,
+): Promise<Map<string, TeamPlayer[]>> {
+  await repo.lockTeams(teamIds, tx);
+  return getTeamPlayers(teamIds, tx);
+}
+
 const TEAMS_CHANGED = "Your Teams changed. Check who takes over each one, then try again.";
 
 /** One Team's unfinished business, passing from a deleted account to the Team's Captain. */
