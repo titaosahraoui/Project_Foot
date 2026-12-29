@@ -1,5 +1,5 @@
 import { useIsFocused } from "@react-navigation/native";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { Keyboard } from "react-native";
 
 /**
@@ -31,10 +31,45 @@ export function useOccupied(active: boolean): void {
   }, [active]);
 }
 
+/**
+ * For a dialog or a `Modal` on a page: `useOccupied`, and it closes when the Player leaves the page
+ * under it, as opening a push does. Dialogs draw above every page, so it would stay over the next one.
+ */
+export function useDialogOpen(open: boolean, close: () => void): void {
+  useOccupied(open);
+  const left = !useIsFocused() && open;
+  const latestClose = useRef(close);
+  useEffect(() => {
+    latestClose.current = close;
+  });
+  useEffect(() => {
+    if (left) latestClose.current();
+  }, [left]);
+}
+
 export function noteTouch(): void {
   touchedAt = Date.now();
 }
 
 export function playerActivity(): { occupied: boolean; touchedAt: number | null } {
   return { occupied: openThings > 0 || Keyboard.isVisible(), touchedAt };
+}
+
+let waitStarted = false;
+
+/**
+ * The Player did something they now wait for an answer to: published a window, sent or accepted a
+ * challenge, or joined a Team. The notifications offer comes only after one (`usePushOffer`).
+ */
+export function noteWaitStarted(): void {
+  waitStarted = true;
+}
+
+export function hasWaitStarted(): boolean {
+  return waitStarted;
+}
+
+/** The offer has come for this wait, or another Player signed in. */
+export function forgetWait(): void {
+  waitStarted = false;
 }

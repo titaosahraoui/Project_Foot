@@ -22,6 +22,7 @@ import {
   whoBooks,
 } from "../lib/challenge-words";
 import { useIdempotencyKey } from "../lib/idempotency";
+import { noteWaitStarted } from "../lib/player-activity";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
 import { teamsCaptainedBy } from "../lib/team-summary";
@@ -108,6 +109,7 @@ export function ChallengeDetailScreen({ route, navigation }: Props) {
     onSuccess: (_data, which) => {
       if (which === "accept") {
         haptics.success();
+        noteWaitStarted();
         setJustAccepted(true);
       }
     },

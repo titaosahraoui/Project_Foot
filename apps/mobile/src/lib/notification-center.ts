@@ -92,7 +92,7 @@ export function groupByDay<T extends { createdAt: string | Date }>(
  * Resolves the destination deep link parameters from a notification.
  */
 export function resolveNotificationDeepLink(
-  notification: NotificationDto,
+  notification: Pick<NotificationDto, "type" | "resourceType" | "resourceId">,
 ): NotificationDeepLink | null {
   const { resourceType, resourceId, type } = notification;
 

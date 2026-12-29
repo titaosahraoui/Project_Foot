@@ -16,6 +16,7 @@ export { Entrance, PressBounce, Pulse, SpringIn, useClock, useCountUp, useSpring
 export { Panel } from "./Panel";
 export { Scoreboard, type ScoreCell } from "./Scoreboard";
 export { Segmented, type Segment } from "./Segmented";
+export { SoonButton } from "./SoonButton";
 export { StatusChip, type ChipTone } from "./StatusChip";
 export { useSvgId } from "./svg-id";
 export { TabBar } from "./TabBar";

@@ -1,3 +1,4 @@
+import type { TriggerRef } from "@rn-primitives/select";
 import * as React from "react";
 import { type LayoutChangeEvent, Platform, ScrollView } from "react-native";
 import {
@@ -9,7 +10,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import type { Choice } from "../../lib/matchmaking-forms";
-import { useOccupied } from "../../lib/player-activity";
+import { useDialogOpen } from "../../lib/player-activity";
 
 /** `max-h-72` in points, to centre the chosen row. */
 const LIST_HEIGHT = 288;
@@ -68,7 +69,8 @@ function ChoiceSelect({
   portalHost?: string;
 }) {
   const [open, setOpen] = React.useState(false);
-  useOccupied(open);
+  const trigger = React.useRef<TriggerRef>(null);
+  useDialogOpen(open, () => trigger.current?.close());
   const selected = choices.find((c) => c.value === value);
   return (
     <Select
@@ -77,6 +79,7 @@ function ChoiceSelect({
       onValueChange={(option) => option && onChange(option.value)}
     >
       <SelectTrigger
+        ref={trigger}
         aria-labelledby={nativeID}
         accessibilityLabel={Platform.OS === "ios" ? label : undefined}
         aria-invalid={invalid}

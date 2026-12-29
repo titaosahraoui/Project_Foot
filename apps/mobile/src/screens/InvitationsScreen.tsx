@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { api } from "../lib/api";
+import { noteWaitStarted } from "../lib/player-activity";
 import { queryKeys } from "../lib/query-keys";
 import { FONT } from "../theme/font-names";
 
@@ -19,7 +20,7 @@ export function InvitationsScreen() {
       queryClient.invalidateQueries({ queryKey: queryKeys.invitations }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myTeams }),
     ]);
-  const accept = useMutation({ mutationFn: (id: string) => api.acceptInvitation(id), onSettled: settle });
+  const accept = useMutation({ mutationFn: (id: string) => api.acceptInvitation(id), onSuccess: noteWaitStarted, onSettled: settle });
   const decline = useMutation({ mutationFn: (id: string) => api.declineInvitation(id), onSettled: settle });
   const busy = accept.isPending || decline.isPending;
 

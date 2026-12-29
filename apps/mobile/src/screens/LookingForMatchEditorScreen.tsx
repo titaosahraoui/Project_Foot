@@ -31,6 +31,7 @@ import {
   type Choice,
   type WindowValues,
 } from "../lib/matchmaking-forms";
+import { noteWaitStarted } from "../lib/player-activity";
 import { queryKeys } from "../lib/query-keys";
 import { strengthRangeLabel } from "../lib/strength-words";
 import { teamsCaptainedBy } from "../lib/team-summary";
@@ -145,6 +146,7 @@ export function LookingForMatchEditorScreen({ route, navigation }: Props) {
         navigation.goBack();
         return;
       }
+      noteWaitStarted();
       navigation.replace("RecommendedOpponents", { availabilityId: saved.id, teamId: saved.teamId, availability: saved });
     },
     onError: (err) => {

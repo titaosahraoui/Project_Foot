@@ -48,6 +48,10 @@ describe("the local world's settings", () => {
     expect(env.PUSH_PLATFORMS).toEqual(["ios", "android"]);
   });
 
+  it("give the Player app a stand-in for the phone's prompt, which Expo Go can't show", () => {
+    expect(LOCAL_WORLD_ENV.EXPO_PUBLIC_PUSH_STAND_IN).toBe("true");
+  });
+
   it("use the local world's containers and none of the integration tests' ports", () => {
     const local = publishedPorts("docker-compose.local.yml");
     const test = publishedPorts("docker-compose.test.yml");

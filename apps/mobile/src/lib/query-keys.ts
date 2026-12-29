@@ -21,6 +21,14 @@ export const queryKeys = {
   notifications: ["notifications"] as const,
   notificationsList: ["notifications", "list"] as const,
   notificationsBadge: ["notifications", "badge"] as const,
+  /** The Player's push switches, and where push is on. */
+  pushSettings: ["pushSettings"] as const,
+  /** Whether the phone allows notifications. */
+  pushPermission: ["pushPermission"] as const,
+  /** This phone's registration for the Player's pushes. */
+  pushRegistration: (userId: string) => ["pushRegistration", userId] as const,
+  /** What the Player answered to the notifications offer, kept on the phone. */
+  pushOffer: (userId: string) => ["pushOffer", userId] as const,
   actionQueue: ["viewer-action-queue"] as const,
   myMatches: (state?: "upcoming" | "past", params?: { pageSize: number }): readonly unknown[] => {
     if (state === undefined) return ["my-matches"] as const;

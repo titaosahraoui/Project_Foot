@@ -80,6 +80,8 @@ export type SharedPagesParamList = {
   DivisionLadder: { standing: DivisionStanding };
   /** "Where do you play?": a sheet that comes up by itself for a Player with no cities. */
   WhereYouPlay: undefined;
+  /** "Know when they answer": a sheet that offers notifications by itself, after an action that starts a wait. */
+  PushOffer: undefined;
 };
 
 export type HomeStackParamList = SharedPagesParamList & {
@@ -108,6 +110,8 @@ export type ProfileStackParamList = SharedPagesParamList & {
   ProfileEdit: { focusCities?: boolean } | undefined;
   /** The Player's Sign-in methods, with Add and Remove. */
   SignInMethods: undefined;
+  /** Whether this phone gets notifications, and the three switches. */
+  NotificationSettings: undefined;
   /** Deletes the Player's own account, after asking who takes over their Teams. */
   DeleteAccount: undefined;
 };

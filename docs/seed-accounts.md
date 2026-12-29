@@ -42,6 +42,14 @@ Spec #282. Start from `pnpm local-world --fresh`.
 - **Leaderboards:** seven ranked Teams in Algiers, two in Oran and two in Blida. No Team is on two of them.
 - **A Booking in Oran:** as `captain.a`, after the step above, challenge Akid Lotfi Stars. Accept as `captain.k@footconnect.local`, then sign back in as `captain.a`, the Organizer, and book Front de Mer Five. Confirm it in the dashboard as `owner3@footconnect.local`.
 
+### Try the notifications offer
+
+Spec #311. Expo Go can't receive pushes, so the app shows a prompt of its own in place of the phone's, and none arrives. What would be sent is in the API's log.
+
+1. Sign in as `captain.a@footconnect.local`, answer "Where do you play?", then publish a window. The offer comes up on the next page that stays still for a moment.
+2. **Not now** hides it for 14 days. The app remembers this per Player, on the phone, also after a fresh seed. Sign in as another Captain to see it again.
+3. **Profile → Notifications** shows it on, off or not allowed. Reloading the app forgets the answer to the prompt.
+
 ## Test Promotions
 
 Gives a Player a Promotion to look at (spec #260). Start the local world first, then in another terminal:

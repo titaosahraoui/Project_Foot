@@ -15,6 +15,15 @@ type Storage = Pick<
   typeof import("./token-storage"),
   "getRefreshToken" | "saveRefreshToken" | "clearRefreshToken"
 >;
+/** What signing out has to do about this phone's pushes. */
+interface PhonePushes {
+  /** The address the phone last registered with, or null. */
+  address: () => Promise<string | null>;
+  /** Stops them on the phone itself. */
+  stop: () => Promise<void>;
+  /** They have stopped: there is no address to remove any more. */
+  forget: () => Promise<void>;
+}
 type Listener = (user: AuthUser | null, notice: string | null) => void;
 
 interface Session {
@@ -23,7 +32,7 @@ interface Session {
   renew: (token: string) => Promise<void>;
 }
 
-export function createPlayerSession(baseUrl: string, storage: Storage) {
+export function createPlayerSession(baseUrl: string, storage: Storage, pushes: PhonePushes) {
   // Login and refresh must never try to renew themselves.
   const auth = createApiClient({ baseUrl, surface: "mobile" });
   let current: Session | null = null;
@@ -47,6 +56,30 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
     return persist(null);
   }
 
+  /** Ends the session at the API, and this phone's pushes for its account. */
+  async function leave(refreshToken: string) {
+    const pushToken = (await pushes.address().catch(() => null)) ?? undefined;
+    try {
+      await auth.logout(refreshToken, pushToken);
+    } catch {
+      if (pushToken) await stopPushes();
+      return;
+    }
+    // A Player who signed in meanwhile keeps theirs, here and in `stopPushes`.
+    if (pushToken && !current) await pushes.forget().catch(() => undefined);
+  }
+
+  /** The API would keep sending them here. Until this works, every launch with nobody signed in tries again. */
+  async function stopPushes() {
+    if (current) return;
+    try {
+      await pushes.stop();
+      if (!current) await pushes.forget();
+    } catch {
+      // Offline, or the phone refused.
+    }
+  }
+
   async function rotate(session: Session) {
     let result: AuthResponse;
     try {
@@ -56,6 +89,8 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
       const wrongApp = getWrongAppMessage(error);
       if (wrongApp || (hasStatus(error) && error.status === 401)) {
         await end(wrongApp ?? "Your session has ended. Please sign in again.");
+        // The phone is still registered, and nobody is here to sign out.
+        void leave(session.refreshToken);
         return;
       }
       throw error;
@@ -114,6 +149,7 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
       if (current !== session) return;
       if (!token) {
         current = null;
+        void pushes.address().then((address) => (address ? stopPushes() : undefined), () => undefined);
         return;
       }
       session.refreshToken = token;
@@ -161,7 +197,7 @@ export function createPlayerSession(baseUrl: string, storage: Storage) {
     async logout() {
       const token = current?.refreshToken;
       await end(null);
-      if (token) await auth.logout(token).catch(() => undefined);
+      if (token) await leave(token);
     },
     /** Rejects, still signed in, when the API refuses. */
     async deleteAccount(input: DeleteAccountInput) {

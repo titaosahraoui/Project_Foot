@@ -84,6 +84,10 @@ export function SignInMethodsScreen() {
     onSuccess: (mine, { kind, method }) => {
       if (!mine) return;
       queryClient.setQueryData(queryKeys.mySignInMethods, mine);
+      // Removing one ends the account's other sessions, and with them the pushes of every phone, this one's too.
+      if (kind === "remove" && user) {
+        void queryClient.invalidateQueries({ queryKey: queryKeys.pushRegistration(user.id) });
+      }
       close();
       haptics.success();
       const text = `${METHOD_NAMES[method]} ${kind === "add" ? "added" : "removed"}`;

@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleCheck, KeyRound, LogOut, PenLine } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
-import { CitiesCallout, PlayerCard, PlayerCodePanel, ProfileSkeleton, TeamCrestRow } from "../components/profile";
+import { CitiesCallout, NotificationsButton, PlayerCard, PlayerCodePanel, ProfileSkeleton, TeamCrestRow } from "../components/profile";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { profileElo, profileNumbers } from "../lib/profile-card";
@@ -21,8 +21,8 @@ type Props = NativeStackScreenProps<ProfileStackParamList, "ProfileMain">;
 
 /**
  * Profile, the Player card: you as a portrait card with your numbers, Edit profile (a sheet in
- * Profile's stack), your Player code, your Teams as crest rows, Sign-in methods, Sign out, which asks first, Delete account, which
- * opens its own page, and the privacy policy. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
+ * Profile's stack), your Player code, your Teams as crest rows, Sign-in methods, Notifications, Sign out,
+ * which asks first, Delete account, which opens its own page, and the privacy policy. While you have chosen no cities, the cities callout takes the lime button and Edit profile is an outline button.
  */
 export function ProfileScreen({ navigation, route }: Props) {
   const { user, logout } = useAuth();
@@ -131,6 +131,7 @@ export function ProfileScreen({ navigation, route }: Props) {
             icon={KeyRound}
             onPress={() => navigation.navigate("SignInMethods")}
           />
+          <NotificationsButton onPress={() => navigation.navigate("NotificationSettings")} />
           <Button variant="outline" label="Sign out" icon={LogOut} onPress={() => setAskSignOut(true)} />
           <Button variant="plain" label="Delete account" onPress={() => navigation.navigate("DeleteAccount")} />
           <PrivacyPolicyLink />

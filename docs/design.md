@@ -477,8 +477,15 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Edit profile** is the lime button. It opens the whole form as a full-height form sheet in Profile's stack: Name; Position and Skill level as tiles (tap the chosen one again to unset); About you with its character count; Picture link; where you play (the city tiles, then **Use my location**). The lime **Save** gives the success haptic and returns with a "Profile saved" chip.
   - **No cities yet:** a callout (an icon, a title and a sentence that wraps) takes the lime **Choose your cities**, which opens the sheet at where you play, and Edit profile becomes an outline button.
   - **Player code** (Spec 20, #299): the code big in its own panel, with outline **Copy** and **Share** buttons. A screen reader spells it out.
-  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and outline **Sign-in methods** and **Sign out**, which asks first, with a plain **Delete account** button and a **Privacy policy** link under it. Create account has the same link.
+  - **Then:** Your Teams as crest rows (your role, W-D-L, Elo big), which open the Team in Profile's stack, and outline **Sign-in methods**, **Notifications** (grey, "Coming soon", until push is switched on for this kind of phone) and **Sign out**, which asks first, with a plain **Delete account** button and a **Privacy policy** link under it. Create account has the same link.
 - **Sign-in methods** (Spec 20, #302): opened from Profile, in Profile's stack. A row each for Apple, Google and the password, saying whether it's connected, with an outline **Add** or **Remove**. The last one has no Remove and says "Your only way to sign in"; one that is off says "Coming soon". Add opens a panel that asks for the password, or says which sign-in comes first, with a lime **Continue**. Remove asks once more and says what is left to sign in with.
+- **Notifications settings** (Spec 21, #320): opened from Profile, in Profile's stack.
+  - **On this phone:** "On"; "Off", with the lime **Turn on notifications**, which shows the phone's prompt; or "Not allowed", with an outline **Open settings**, once the phone won't ask again.
+  - **What it tells you:** the three switches. They work only while notifications are on, and never change the Inbox.
+- **The notifications offer** (Spec 21, #320): a sheet, "Know when they answer", with the lime **Turn on notifications** and a plain **Not now**.
+  - **When:** at the first quiet moment after the Player publishes a window, sends or accepts a challenge, or joins a Team. A waiting Promotion and "Where do you play?" go first. It never comes up while notifications are on, refused for good or not switched on yet.
+  - **Not now** hides it for 14 days, and the second time for good; Profile still has it. Closing the sheet or refusing the phone's prompt counts as Not now. The app remembers this per Player, on the phone.
+  - The phone's prompt appears only after a tap on **Turn on notifications**, here or in Profile.
 - **Delete account** (Spec 20, #297): opened from Profile, in Profile's stack. It says what goes and what stays, names the Teams that will be archived, and asks for a new Captain for each Team that has other Players. Then comes the password, or a line saying they sign in with Google or Apple once more, and an outline **Delete account**, which asks once more. Afterwards sign-in says "Your account was deleted."
 - **Where do you play?** (Spec 19, #284): a full-height sheet that comes up by itself for a Player with no cities: after sign-up, and for existing Players when they next open the app.
   - **When:** only at a quiet moment, and only once the API has said no Promotion waits. An API that has no cities, or can't list the open ones, means no question. Every Player needs a city, so it stays until one is saved: no grabber, swipe or back button. Only when saving fails does **Not now** appear; the question then comes back on a later page.
@@ -558,6 +565,8 @@ _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each plat
 - From 23:00 to 08:00 in Algiers, pushes arrive without sound.
 - A phone receives the pushes of one account: the last one that signed in there. Signing out stops them. Ending the account's other sessions stops them everywhere, until the app opens again.
 - A phone where the app hasn't opened for 60 days is forgotten.
+- **Opening a push** marks its notification read and opens the page its Inbox card opens, or the Inbox when the card has no page. Signed out, the page opens after sign-in, and only for the account the push was sent to.
+- With the app open, nothing covers the screen: the bell's count updates at once. The app's icon shows the same count.
 
 ### Deleted accounts
 
