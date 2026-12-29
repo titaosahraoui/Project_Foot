@@ -14,6 +14,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { getAllDirectBookings } from "@/lib/bookingQueries";
 import { formatAlgiersLongDate } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { summarizeNeedsAction } from "@/lib/needsAction";
@@ -48,11 +49,11 @@ export function HomeView() {
   const { hasDirectBookings } = useBookingPanels();
   const directQuery = useQuery({
     queryKey: queryKeys.directBookings(null, today.from, today.to),
-    queryFn: () => api.getDirectBookings({ from: today.from, to: today.to, pageSize: 100 }),
+    queryFn: () => getAllDirectBookings({ from: today.from, to: today.to }),
     refetchInterval: LIVE_REFRESH_MS,
     enabled: hasDirectBookings,
   });
-  const directBookings = directQuery.data?.items ?? [];
+  const directBookings = directQuery.data ?? [];
   // Without either half the day would look freer than it is, so they load, fail and retry as one.
   const dayQueries = [bookingsQuery, directQuery];
   const dayFailed = dayQueries.some((q) => q.isError);

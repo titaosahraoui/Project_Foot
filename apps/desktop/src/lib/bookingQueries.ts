@@ -1,4 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
+import type { DirectBooking } from "@footconnect/shared";
+import { api } from "./api";
 import { queryKeys } from "./queryKeys";
 
 interface InvalidateOptions {
@@ -28,4 +30,14 @@ export async function invalidateOwnerBookingQueries(
     if (teamId) keys.push(queryKeys.teamReliability(teamId));
   }
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
+}
+
+/** Every Direct Booking in a time range. The API sends at most 100 at once, and a calendar with some missing looks free. */
+export async function getAllDirectBookings(range: { from: string; to: string; pitchId?: string }): Promise<DirectBooking[]> {
+  const all: DirectBooking[] = [];
+  for (let page = 1; ; page++) {
+    const { items } = await api.getDirectBookings({ ...range, page, pageSize: 100 });
+    all.push(...items);
+    if (items.length < 100) return all;
+  }
 }

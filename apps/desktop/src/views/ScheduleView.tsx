@@ -10,6 +10,7 @@ import { ScheduleDayColumn } from "@/components/schedule/ScheduleDayColumn";
 import { ScheduleWeekBar } from "@/components/schedule/ScheduleWeekBar";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
+import { getAllDirectBookings } from "@/lib/bookingQueries";
 import { getSurfaceLabel } from "@/lib/formatPitch";
 import { getTodayBoundaries, getWeekBoundaries } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
@@ -57,7 +58,7 @@ export function ScheduleView() {
   const { hasDirectBookings, openDirectBooking } = useBookingPanels();
   const directQuery = useQuery({
     queryKey: queryKeys.directBookings(selectedPitchId, week.from, week.to),
-    queryFn: () => api.getDirectBookings({ pitchId: selectedPitchId as string, from: week.from, to: week.to, pageSize: 100 }),
+    queryFn: () => getAllDirectBookings({ pitchId: selectedPitchId as string, from: week.from, to: week.to }),
     refetchInterval: LIVE_REFRESH_MS,
     enabled: hasDirectBookings && !!selectedPitchId,
   });
@@ -70,7 +71,7 @@ export function ScheduleView() {
         days: week.days,
         pitch: pitchQuery.data,
         bookings: bookingsQuery.data?.items ?? [],
-        directBookings: directQuery.data?.items,
+        directBookings: directQuery.data,
         todayDateStr,
       }),
     [week.days, pitchQuery.data, bookingsQuery.data, directQuery.data, todayDateStr],

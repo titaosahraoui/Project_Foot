@@ -55,13 +55,16 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
   const { keyFor } = useCommandKeys();
   const [form, setForm] = useState(initial);
   const [attempted, setAttempted] = useState(false);
-  const [obstacle, setObstacle] = useState<Obstacle | null>(null);
+  const [refused, setRefused] = useState<{ obstacle: Obstacle; minutes: number } | null>(null);
   const summary = useRef<HTMLDivElement>(null);
   const refusal = useRef<HTMLDivElement>(null);
 
   const pitchQuery = useQuery({ queryKey: queryKeys.pitch(form.pitchId), queryFn: () => api.getPitch(form.pitchId) });
   const options = pitchQuery.data?.gameOptions ?? [];
   const option = chosenGameOption(form, options);
+  const minutes = option?.durationMinutes ?? form.durationMinutes;
+  // A Game Option can change while the form is open, and a warning is only about the length that was sent.
+  const obstacle = refused?.minutes === minutes ? refused.obstacle : null;
 
   const today = getTodayBoundaries().dateStr;
   const check = booking ? checkDirectBookingChange(form, option, booking, today) : checkNewDirectBooking(form, option, today);
@@ -72,7 +75,7 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
   const words = booking ? { save: "Save changes", saving: "Saving…", anyway: "Save anyway" } : { save: "Add booking", saving: "Adding…", anyway: "Add anyway" };
 
   const save = useMutation({
-    mutationFn: (acceptWarnings: boolean): Promise<DirectBooking> => {
+    mutationFn: ({ acceptWarnings }: { acceptWarnings: boolean; minutes: number }): Promise<DirectBooking> => {
       if (booking) {
         const change = checkDirectBookingChange(form, option, booking, today);
         if (!change.ok) throw new Error("The form has problems.");
@@ -88,12 +91,15 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
       onSaved(saved);
       await invalidateOwnerBookingQueries(queryClient);
     },
-    onError: async (err) => {
-      setObstacle(readObstacle(err));
+    onError: async (err, sent) => {
+      const found = readObstacle(err);
+      setRefused(found && { obstacle: found, minutes: sent.minutes });
       // The refusal means the calendar on screen is behind.
       await Promise.all([invalidateOwnerBookingQueries(queryClient), queryClient.invalidateQueries({ queryKey: queryKeys.pitch(form.pitchId) })]);
     },
   });
+
+  const failed = save.isError && !refused;
 
   // Read out, and one Tab away from its button.
   useEffect(() => {
@@ -109,7 +115,7 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
   function changeTime(patch: Partial<FormState>) {
     if (save.isPending) return;
     change(patch);
-    setObstacle(null);
+    setRefused(null);
     save.reset();
   }
 
@@ -123,9 +129,8 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
       else setTimeout(() => summary.current?.focus());
       return;
     }
-    const accepted = obstacle?.kind === "warnings";
-    setObstacle(null);
-    save.mutate(accepted);
+    setRefused(null);
+    save.mutate({ acceptWarnings: obstacle?.kind === "warnings", minutes });
   }
 
   const invalid = (field: string) => (problemFor(problems, id(field)) ? { "aria-invalid": true, "aria-describedby": `${id(field)}-problem` } : {});
@@ -305,7 +310,7 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
       </div>
 
       {/* Outside the scrolling part, so the reason and its way out are always in view. */}
-      {(obstacle || save.isError) && (
+      {(obstacle || failed) && (
         <div className="border-t border-border px-6 pt-4">
           {obstacle ? (
             <DirectBookingObstacle ref={refusal} obstacle={obstacle} pitch={pitchQuery.data} anyway={words.anyway} onOpenClash={onOpenClash} onLeave={onLeave} />
@@ -317,7 +322,7 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
         </div>
       )}
 
-      <SheetFooter className={cn("flex-row justify-end gap-2 p-4", !obstacle && !save.isError && "border-t border-border")}>
+      <SheetFooter className={cn("flex-row justify-end gap-2 p-4", !obstacle && !failed && "border-t border-border")}>
         <Button type="button" variant="outline" disabled={save.isPending} onClick={onCancel}>
           {booking ? "Back" : "Cancel"}
         </Button>
