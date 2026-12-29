@@ -1,9 +1,9 @@
 import { ApiProblem } from "@/components/auth";
 import { ScreenState } from "@/components/screen";
 import { Button, Panel, StatusChip } from "@/components/stadium";
-import type { PushGroup, PushSettings } from "@footconnect/shared";
+import type { UpdatePushSwitchesDto } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { Bell, BellOff } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Linking, Platform, ScrollView, Text, View } from "react-native";
@@ -42,22 +42,21 @@ export function NotificationSettingsScreen() {
 
   const change = useMutation({
     mutationKey: queryKeys.pushSettings,
-    mutationFn: ({ group, on }: { group: PushGroup; on: boolean }) => api.updatePushSwitches({ [group]: on }),
-    onMutate: async ({ group, on }) => {
+    // One after the other, so the API's last answer is the latest choice.
+    scope: { id: "pushSettings" },
+    mutationFn: (changed: UpdatePushSwitchesDto) => api.updatePushSwitches(changed),
+    onSuccess: async (saved) => {
       await queryClient.cancelQueries({ queryKey: queryKeys.pushSettings });
-      queryClient.setQueryData<PushSettings>(
-        queryKeys.pushSettings,
-        (old) => old && { ...old, switches: { ...old.switches, [group]: on } },
-      );
+      queryClient.setQueryData(queryKeys.pushSettings, saved);
     },
     onError: () => {
       announce(`${PROBLEM.title}. ${PROBLEM.message}`);
     },
-    // The last of several quick changes reads back what the API has.
-    onSettled: () => {
-      if (queryClient.isMutating({ mutationKey: queryKeys.pushSettings }) > 1) return;
-      return queryClient.invalidateQueries({ queryKey: queryKeys.pushSettings });
-    },
+  });
+  // Shown over what is saved while they are on their way. One that fails is simply gone.
+  const changing = useMutationState({
+    filters: { mutationKey: queryKeys.pushSettings, status: "pending" },
+    select: (mutation) => mutation.state.variables as UpdatePushSwitchesDto,
   });
 
   if (state === "checking") return <ScreenState state="loading" />;
@@ -92,9 +91,9 @@ export function NotificationSettingsScreen() {
       {settings.data && state !== "soon" ? (
         <Panel title="What it tells you">
           <PushSwitches
-            switches={settings.data.switches}
+            switches={Object.assign({}, settings.data.switches, ...changing)}
             disabled={!isOn}
-            onChange={(group, on) => change.mutate({ group, on })}
+            onChange={(group, on) => change.mutate({ [group]: on })}
           />
           <Text style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>
             Everything still comes to your Inbox, behind the bell on Home.

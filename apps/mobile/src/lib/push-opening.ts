@@ -22,6 +22,9 @@ const canOpenOver = (page: string | undefined) => {
   return kind !== null && kind !== "signIn" && page !== "WhereYouPlay";
 };
 
+/** The Booking review is a sheet too, though its kind is `booking`. */
+const isSheet = (page: string | undefined) => pageKind(page) === "sheet" || page === "BookingReview";
+
 const isSame = (a: object = {}, b: object = {}) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
@@ -44,7 +47,7 @@ export function watchOpenedPushes(onOpened: PushPhone["onOpened"], app: AppPages
     app.markRead(push.notificationId);
     const link = resolveNotificationDeepLink(push);
     if (front?.name === link?.screen && isSame(front?.params, link?.params)) return app.refresh();
-    if (pageKind(front?.name) === "sheet") app.closeSheet();
+    if (isSheet(front?.name)) app.closeSheet();
     if (link) app.open(link.screen, link.params);
     else app.openInbox();
   };

@@ -128,8 +128,8 @@ describe("opening a push", () => {
     expect(open.mock.calls).toEqual([["ChallengeDetail", { challengeId: "c2" }]]);
   });
 
-  it("closes a sheet in front first", () => {
-    const { tap, open, closeSheet } = app({ page: "TeamCard" });
+  it.each(["TeamCard", "BookingReview"])("closes the sheet in front first (%s)", (page) => {
+    const { tap, open, closeSheet } = app({ page });
     tap(push());
     expect(closeSheet).toHaveBeenCalledOnce();
     expect(closeSheet.mock.invocationCallOrder[0]).toBeLessThan(open.mock.invocationCallOrder[0]!);

@@ -20,14 +20,15 @@ export function PushOfferScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const { asking, turnOn } = useTurnOnNotifications();
 
-  // The swipe and Android's back button close the sheet too.
+  // The swipe and Android's back button close the sheet too. A sign-out doesn't come here.
   const isOn = React.useRef(false);
   const noteNotNow = React.useRef(useNoteNotNow(user?.id));
   React.useEffect(
-    () => () => {
-      if (!isOn.current) noteNotNow.current();
-    },
-    [],
+    () =>
+      navigation.addListener("beforeRemove", () => {
+        if (!isOn.current) noteNotNow.current();
+      }),
+    [navigation],
   );
 
   const ask = async () => {
