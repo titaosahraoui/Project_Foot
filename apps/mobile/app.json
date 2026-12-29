@@ -41,6 +41,14 @@
       ],
       "expo-status-bar",
       [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#C3F400",
+          "defaultChannel": "default"
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "FootConnect uses your approximate location to start opponent searches near you.",

@@ -253,7 +253,7 @@ export const fr: Messages = {
   privacy: {
     headline: "Politique de confidentialité",
     lead: "Ce que FootConnect conserve sur vous, pourquoi, qui le voit, et ce qui se passe quand vous supprimez votre compte.",
-    updated: "Dernière mise à jour\u00a0: 27 décembre 2026",
+    updated: "Dernière mise à jour\u00a0: 29 décembre 2026",
     sections: [
       {
         title: "Ce que vous nous donnez",
@@ -274,6 +274,7 @@ export const fr: Messages = {
           "Vos matchs, compositions, scores saisis et résultats, votre Elo et votre division, ainsi que l'Elo et la fiabilité de vos équipes.",
           "Votre code joueur\u00a0: six caractères que nous vous attribuons, pour qu'un capitaine puisse vous inviter.",
           "Les notifications que nous vous avons envoyées, et si vous les avez lues.",
+          "Si vous activez les notifications\u00a0: l'adresse de votre téléphone pour les recevoir, et les types que vous avez choisis.",
           "Vos connexions\u00a0: quelle application, quand elles ont commencé et quand elles ont servi pour la dernière fois.",
           "Une copie de notre réponse à certaines de vos demandes, pour qu'une demande envoyée deux fois ne soit traitée qu'une fois.",
           "Les journaux techniques des requêtes envoyées à notre service\u00a0: l'heure, la page ou l'action, votre adresse IP et le type d'appareil ou d'application. Notre hébergeur les supprime au bout de 7 jours.",
@@ -308,6 +309,7 @@ export const fr: Messages = {
         points: [
           "Supabase héberge la base de données, en Irlande.",
           "Render fait fonctionner le service, en Allemagne.",
+          "Si vous activez les notifications, leur texte passe par Expo, puis par Apple ou Google, pour arriver sur votre téléphone.",
         ],
       },
       {

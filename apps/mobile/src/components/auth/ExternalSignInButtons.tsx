@@ -1,4 +1,4 @@
-import { PressBounce } from "@/components/stadium";
+import { PressBounce, SoonButton } from "@/components/stadium";
 import { Text } from "@/components/ui/text";
 import { colors, googleButton } from "@footconnect/ui";
 import * as AppleAuthentication from "expo-apple-authentication";
@@ -11,7 +11,7 @@ import { FONT } from "../../theme/font-names";
 
 const HEIGHT = 48;
 const RADIUS = 14;
-const ROW: ViewStyle = {
+const WHITE: ViewStyle = {
   minHeight: HEIGHT,
   borderRadius: RADIUS,
   borderWidth: 1,
@@ -23,9 +23,9 @@ const ROW: ViewStyle = {
   alignContent: "center",
   justifyContent: "center",
   columnGap: 10,
+  backgroundColor: googleButton.fill,
+  borderColor: googleButton.stroke,
 };
-const WHITE: ViewStyle = { ...ROW, backgroundColor: googleButton.fill, borderColor: googleButton.stroke };
-const GREY: ViewStyle = { ...ROW, backgroundColor: colors.surfaceContainerHigh, borderColor: colors.borderDefault };
 
 /** Drawn from the logo in Google's button assets, whose gradient React Native can't draw as SVG. */
 function GoogleLogo() {
@@ -96,20 +96,7 @@ function ExternalSignInButton({
     );
   }
 
-  const soon = state === "soon";
-  return (
-    <View
-      accessible
-      role="button"
-      accessibilityLabel={soon ? `${label}, coming soon` : label}
-      aria-disabled
-      style={GREY}
-    >
-      <View style={{ opacity: 0.38 }}>{provider === "google" ? <GoogleLogo /> : <AppleLogo />}</View>
-      <Text className="text-muted-foreground text-base">{label}</Text>
-      {soon ? <Text className="text-text-secondary text-xs">Coming soon</Text> : null}
-    </View>
-  );
+  return <SoonButton label={label} soon={state === "soon"} icon={provider === "google" ? <GoogleLogo /> : <AppleLogo />} />;
 }
 
 /** Google and Apple above the email form: both on iPhone, Google on Android. */

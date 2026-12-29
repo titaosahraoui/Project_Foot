@@ -33,8 +33,9 @@ describe("SHARED_PAGES", () => {
     expect(SHARED_PAGES).toContain("DivisionLadder");
   });
 
-  it("holds Where do you play?, which opens over whichever tab is in front", () => {
+  it("holds the sheets that open by themselves, over whichever tab is in front", () => {
     expect(SHARED_PAGES).toContain("WhereYouPlay");
+    expect(SHARED_PAGES).toContain("PushOffer");
   });
 
   it("holds each page once", () => {

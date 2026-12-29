@@ -32,12 +32,14 @@ import { FONT } from "./src/theme/font-names";
 import { badgeText, tabAccessibilityLabel } from "./src/lib/tab-badge";
 import { SHARED_PAGES, type SharedPage } from "./src/lib/shared-pages";
 import { floatingBarInset } from "./src/lib/tab-bar";
-import { noteTouch } from "./src/lib/player-activity";
+import { forgetWait, noteTouch } from "./src/lib/player-activity";
 import { queryKeys } from "./src/lib/query-keys";
 import { presentActions } from "./src/lib/home-actions";
 import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
+import { useClearIcon, useOpenedPushes, usePhonePushes, usePushOffer } from "./src/lib/use-push";
+import { useUnreadCount } from "./src/lib/use-unread-count";
 import { useWhereYouPlayQuestion } from "./src/lib/use-where-you-play-question";
 import type {
   AuthStackParamList,
@@ -70,6 +72,7 @@ import { ChooseSlotScreen } from "./src/screens/ChooseSlotScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { ProfileEditScreen } from "./src/screens/ProfileEditScreen";
 import { SignInMethodsScreen } from "./src/screens/SignInMethodsScreen";
+import { NotificationSettingsScreen } from "./src/screens/NotificationSettingsScreen";
 import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
@@ -80,6 +83,7 @@ import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
 import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
 import { DivisionLadderScreen } from "./src/screens/DivisionLadderScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
+import { PushOfferScreen } from "./src/screens/PushOfferScreen";
 import { WhereYouPlayScreen } from "./src/screens/WhereYouPlayScreen";
 
 // The app has one theme. RNR's components use dark: classes, so force dark before the first render.
@@ -189,6 +193,7 @@ const SHARED_SCREENS: Record<
       gestureEnabled: false,
     },
   },
+  PushOffer: { component: PushOfferScreen, options: { title: "Know when they answer", ...sheetOptions } },
 };
 
 /**
@@ -208,12 +213,8 @@ function sharedPages(navigator: { Screen: unknown }) {
 /** Home's bell: Notifications leaves the tab bar and opens in Home's stack, with the unread count in its name. */
 function HomeBell() {
   const navigation = useNavigation<NavigationProp<HomeStackParamList>>();
-  const { data } = useQuery({
-    queryKey: queryKeys.notificationsBadge,
-    queryFn: () => api.getNotifications({ page: 1, pageSize: 1, unread: true }),
-    refetchInterval: 15000,
-  });
-  return <BellButton unread={data?.unreadCount ?? 0} onPress={() => navigation.navigate("Notifications")} />;
+  const { data: unread = 0 } = useUnreadCount();
+  return <BellButton unread={unread} onPress={() => navigation.navigate("Notifications")} />;
 }
 
 function HomeNavigator() {
@@ -262,6 +263,11 @@ function ProfileNavigator() {
         options={{ title: "Edit profile", ...sheetOptions, sheetAllowedDetents: [1] }}
       />
       <ProfileStack.Screen name="SignInMethods" component={SignInMethodsScreen} options={{ title: "Sign-in methods" }} />
+      <ProfileStack.Screen
+        name="NotificationSettings"
+        component={NotificationSettingsScreen}
+        options={{ title: "Notifications" }}
+      />
       <ProfileStack.Screen name="DeleteAccount" component={DeleteAccountScreen} options={{ title: "Delete account" }} />
       {sharedPages(ProfileStack)}
     </ProfileStack.Navigator>
@@ -327,7 +333,7 @@ function MainTabs() {
   );
 }
 
-/** What comes up by itself: a waiting Promotion first, then "Where do you play?". */
+/** What comes up by itself: a waiting Promotion first, then "Where do you play?", then the notifications offer. */
 function QuietMoments({
   user,
   navigationRef,
@@ -338,7 +344,18 @@ function QuietMoments({
   // The container hands this to the stack in front, so the sheet opens over the page the Player is on.
   const open = useCallback(() => navigationRef.navigate("WhereYouPlay"), [navigationRef]);
   const question = useWhereYouPlayQuestion(user, open);
-  return <WaitingPromotion userId={user.id} navigationRef={navigationRef} onNothingWaits={question} />;
+  const openOffer = useCallback(() => navigationRef.navigate("PushOffer"), [navigationRef]);
+  const offer = usePushOffer(user.id, openOffer);
+  React.useEffect(() => forgetWait, []);
+  // A Player with no cities is asked for them first, even while the question isn't ready.
+  const next = user.cities?.length === 0 ? question : offer;
+  return <WaitingPromotion userId={user.id} navigationRef={navigationRef} onNothingWaits={next} />;
+}
+
+/** This phone's pushes for the Player who is signed in. */
+function PhonePushes({ userId }: { userId: string }) {
+  usePhonePushes(userId);
+  return null;
 }
 
 /** Notes every touch on its way down, and takes none. */
@@ -350,6 +367,8 @@ const watchTouch = () => {
 function NavigationRoot() {
   const { user, loading } = useAuth();
   const navigationRef = useNavigationContainerRef<ParamListBase>();
+  const openWaitingPush = useOpenedPushes(user?.id ?? null, navigationRef);
+  useClearIcon(!loading && !user);
 
   if (loading) {
     return (
@@ -368,7 +387,7 @@ function NavigationRoot() {
 
   return (
     <View style={{ flex: 1 }} onStartShouldSetResponderCapture={watchTouch}>
-      <NavigationContainer ref={navigationRef} theme={navTheme}>
+      <NavigationContainer ref={navigationRef} theme={navTheme} onReady={openWaitingPush}>
         {user ? (
           <MainTabs />
         ) : (
@@ -380,7 +399,12 @@ function NavigationRoot() {
         )}
       </NavigationContainer>
       {/* A new Player is a new start: nothing asked for the last one can play. */}
-      {user ? <QuietMoments key={user.id} user={user} navigationRef={navigationRef} /> : null}
+      {user ? (
+        <React.Fragment key={user.id}>
+          <QuietMoments user={user} navigationRef={navigationRef} />
+          <PhonePushes userId={user.id} />
+        </React.Fragment>
+      ) : null}
     </View>
   );
 }

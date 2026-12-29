@@ -30,6 +30,8 @@ describe("pageKind", () => {
     ["YourTeams", "sheet"],
     ["DivisionLadder", "sheet"],
     ["WhereYouPlay", "sheet"],
+    ["PushOffer", "sheet"],
+    ["NotificationSettings", "form"],
     ["ChoosePitch", "booking"],
     ["ChooseGameOption", "booking"],
     ["ChooseSlot", "booking"],

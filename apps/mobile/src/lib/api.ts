@@ -1,6 +1,8 @@
 import Constants from "expo-constants";
 import { Platform } from "react-native";
 import { createPlayerSession } from "./player-session";
+import { pushPhone } from "./push-phone";
+import { pushAddress } from "./push-storage";
 import * as storage from "./token-storage";
 
 /**
@@ -55,5 +57,9 @@ export function resolveApiBaseUrl(): string {
 
 export const apiBaseUrl = resolveApiBaseUrl();
 
-export const playerSession = createPlayerSession(apiBaseUrl, storage);
+export const playerSession = createPlayerSession(apiBaseUrl, storage, {
+  address: pushAddress.read,
+  stop: async () => pushPhone?.stop(),
+  forget: pushAddress.clear,
+});
 export const api = playerSession.api;

@@ -7,9 +7,9 @@ import type {
 } from "../navigation";
 
 /**
- * When something may appear by itself over the app, such as a Promotion (Spec 18) or
- * "Where do you play?" (Spec 19). This is the one
- * place that decides. No React and no navigation calls.
+ * When something may appear by itself over the app: a Promotion (Spec 18), "Where do you play?"
+ * (Spec 19) or the notifications offer (Spec 21). This is the one place that decides. No React and no
+ * navigation calls.
  */
 
 /** Only a `page` can be quiet. */
@@ -46,6 +46,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
   CreateTeam: "form",
   DeleteAccount: "form",
   SignInMethods: "form",
+  NotificationSettings: "form",
 
   YourTeams: "sheet",
   ProfileEdit: "sheet",
@@ -56,6 +57,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
   LineupPick: "sheet",
   DivisionLadder: "sheet",
   WhereYouPlay: "sheet",
+  PushOffer: "sheet",
 
   ChoosePitch: "booking",
   ChooseGameOption: "booking",

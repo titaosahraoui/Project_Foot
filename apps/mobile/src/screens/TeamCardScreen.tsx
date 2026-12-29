@@ -16,6 +16,7 @@ import { describeFit } from "../lib/fit-words";
 import { problemFor } from "../lib/form-problems";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { checkChallengeMessage } from "../lib/matchmaking-forms";
+import { noteWaitStarted } from "../lib/player-activity";
 import { queryKeys } from "../lib/query-keys";
 import { getRatingDisplay } from "../lib/rating-display";
 import { rankWords } from "../lib/standing";
@@ -100,6 +101,7 @@ export function TeamCardScreen({ route, navigation }: Props) {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myAvailability });
       void queryClient.invalidateQueries({ queryKey: queryKeys.challengeOutbox() });
       void queryClient.invalidateQueries({ queryKey: queryKeys.actionQueue });
+      noteWaitStarted();
       // The sheet gives way to the challenge's page, in the stack of the tab you're in.
       navigation.replace("ChallengeDetail", { challengeId: challenge.id });
     },

@@ -32,11 +32,15 @@ function setup(...answers: Response[]) {
       return answers.shift()!;
     }),
   );
-  const session = createPlayerSession("http://localhost", {
-    getRefreshToken: async () => null,
-    saveRefreshToken: async () => {},
-    clearRefreshToken: async () => {},
-  });
+  const session = createPlayerSession(
+    "http://localhost",
+    {
+      getRefreshToken: async () => null,
+      saveRefreshToken: async () => {},
+      clearRefreshToken: async () => {},
+    },
+    { address: async () => null, stop: async () => {}, forget: async () => {} },
+  );
   const changed = vi.fn();
   session.subscribe(changed);
   return { session, sent, changed };

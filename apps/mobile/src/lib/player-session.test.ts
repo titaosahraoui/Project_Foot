@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPlayerSession } from "./player-session";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -11,7 +11,14 @@ const tokens = (id: string) => ({
 });
 const unauthorized = () => Response.json({}, { status: 401 });
 
-async function setup(refresh = async () => Response.json(tokens("new"))) {
+async function setup(
+  refresh = async () => Response.json(tokens("new")),
+  push = {
+    address: async (): Promise<string | null> => null,
+    stop: vi.fn(async () => {}),
+    forget: vi.fn(async () => {}),
+  },
+) {
   const storage = {
     getRefreshToken: vi.fn(async () => "refresh-old"),
     saveRefreshToken: vi.fn(async (_token: string) => {}),
@@ -27,7 +34,7 @@ async function setup(refresh = async () => Response.json(tokens("new"))) {
       : unauthorized();
   });
   vi.stubGlobal("fetch", request);
-  const session = createPlayerSession("http://localhost", storage);
+  const session = createPlayerSession("http://localhost", storage, push);
   const changed = vi.fn();
   session.subscribe(changed);
   await session.login(credentials);
@@ -162,7 +169,7 @@ it("preserves a saved login through an offline launch and shares a retried resto
     .mockRejectedValueOnce(new TypeError("offline"))
     .mockResolvedValueOnce(Response.json(tokens("restored")));
   vi.stubGlobal("fetch", fetch);
-  const session = createPlayerSession("http://localhost", storage);
+  const session = createPlayerSession("http://localhost", storage, { address: async () => null, stop: async () => {}, forget: async () => {} });
   const changed = vi.fn();
   session.subscribe(changed);
   await expect(session.restore()).rejects.toThrow("offline");
@@ -251,4 +258,88 @@ it("stays signed in when the API refuses to delete the account", async () => {
   expect(renew).not.toHaveBeenCalled();
   expect(storage.clearRefreshToken).not.toHaveBeenCalled();
   expect(changed).toHaveBeenCalledTimes(1);
+});
+
+describe("the phone's pushes at sign-out", () => {
+  const phone = (address: () => Promise<string | null> = async () => "ExponentPushToken[phone]") => ({
+    address,
+    stop: vi.fn(async () => {}),
+    forget: vi.fn(async () => {}),
+  });
+  const pushToken = "ExponentPushToken[phone]";
+
+  it("tells the API to stop them on this phone", async () => {
+    const push = phone();
+    const { session, request } = await setup(undefined, push);
+    await session.logout();
+    expect(request).toHaveBeenLastCalledWith(
+      expect.stringMatching(/logout$/),
+      expect.objectContaining({
+        body: JSON.stringify({ refreshToken: "refresh-old", pushToken: "ExponentPushToken[phone]" }),
+      }),
+    );
+    expect(push.stop).not.toHaveBeenCalled();
+    expect(push.forget).toHaveBeenCalledOnce();
+  });
+
+  it("stops them on the phone itself when the API can't be told", async () => {
+    const push = phone();
+    const { session, request, changed } = await setup(undefined, push);
+    request.mockRejectedValueOnce(new TypeError("offline"));
+    await session.logout();
+    expect(push.stop).toHaveBeenCalledOnce();
+    expect(changed).toHaveBeenLastCalledWith(null, null);
+  });
+
+  it("leaves the next Player's pushes alone when the API's failure comes late", async () => {
+    const push = phone();
+    const { session, request } = await setup(undefined, push);
+    let fail!: (reason: Error) => void;
+    request.mockReturnValueOnce(new Promise<Response>((_, reject) => (fail = reject)));
+    const leaving = session.logout();
+    await vi.waitFor(() => expect(request).toHaveBeenLastCalledWith(expect.stringMatching(/logout$/), expect.anything()));
+    await session.login(credentials);
+    fail(new TypeError("offline"));
+    await leaving;
+    expect(push.stop).not.toHaveBeenCalled();
+  });
+
+  it("tells the API to stop them when the session ended by itself", async () => {
+    const { api, request } = await setup(async () => unauthorized(), phone());
+    await expect(api.getMyPromotion()).rejects.toMatchObject({ status: 401 });
+    await vi.waitFor(() =>
+      expect(request).toHaveBeenLastCalledWith(
+        expect.stringMatching(/logout$/),
+        expect.objectContaining({ body: JSON.stringify({ refreshToken: "refresh-old", pushToken }) }),
+      ),
+    );
+  });
+
+  it("tries again at the next launch when neither the API nor the phone could stop them", async () => {
+    const push = phone();
+    const { session, request, storage } = await setup(undefined, push);
+    request.mockRejectedValueOnce(new TypeError("offline"));
+    push.stop.mockRejectedValueOnce(new Error("offline"));
+    await session.logout();
+    expect(push.forget).not.toHaveBeenCalled();
+
+    storage.getRefreshToken.mockResolvedValue(null as unknown as string);
+    await session.restore();
+    await vi.waitFor(() => expect(push.forget).toHaveBeenCalledOnce());
+    expect(push.stop).toHaveBeenCalledTimes(2);
+  });
+
+  it("still signs out when the phone can't say its address", async () => {
+    const { session, request } = await setup(
+      undefined,
+      phone(async () => {
+        throw new Error("locked");
+      }),
+    );
+    await session.logout();
+    expect(request).toHaveBeenLastCalledWith(
+      expect.stringMatching(/logout$/),
+      expect.objectContaining({ body: '{"refreshToken":"refresh-old"}' }),
+    );
+  });
 });
