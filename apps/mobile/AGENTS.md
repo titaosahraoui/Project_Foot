@@ -4,6 +4,8 @@ This app is on Expo SDK 58. Read the exact versioned docs at https://docs.expo.d
 
 The kit is React Native Reusables on Uniwind (ADR 0005). `components/ui/` holds React Native Reusables components, added with `pnpm --filter @footconnect/mobile ui:add` and `ui:fonts`, never edited by hand. Styles are Tailwind classes from the theme in `global.css`, which `src/lib/theme-css.ts` generates from `@footconnect/ui`.
 
+`pnpm dev` and `pnpm local-world` open in Expo Go. `expo-dev-client` is there for our own builds, so plain `expo start` would look for one: keep `--go` in the scripts and `EXPO_NO_REDIRECT_PAGE` in `.env`. How to make a build: `docs/operations/pilot-api.md`, "Switching on push notifications".
+
 ## The kit split (Spec 16)
 
 - **Kit, `src/components/ui/`:** `Text`, `Icon`, `Input`, `Textarea`, `Label`, `Select`, `Switch`, `Alert dialog` and `Skeleton`. 16.8 removed the kit's `Card`, `Badge`, `Toggle group` and `Tabs`. `button.tsx` stays only because `Alert dialog` imports its classes: never import it from a screen or feature component.
