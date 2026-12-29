@@ -8,17 +8,13 @@ import { UserRoundX } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { api } from "../../lib/api";
-import { replyCountsWords, shortWords, teamRepliesAfter } from "../../lib/match-replies";
+import { replyCountsWords, replyWord, shortWords, teamRepliesAfter } from "../../lib/match-replies";
 import { queryKeys } from "../../lib/query-keys";
 import { FONT } from "../../theme/font-names";
 import { ReplyChoice } from "./ReplyChoice";
 import { useReplies } from "./useReplies";
 
-const GROUPS: { answer: MatchReplyAnswer | null; word: string }[] = [
-  { answer: "IN", word: "In" },
-  { answer: "OUT", word: "Out" },
-  { answer: null, word: "No reply" },
-];
+const GROUPS: (MatchReplyAnswer | null)[] = ["IN", "OUT", null];
 
 /**
  * Who's coming, for the viewer's own Team: the counts, then the names under In, Out and No reply.
@@ -58,7 +54,8 @@ function WhosComingPanel({ match, teamId }: { match: MatchSummary; teamId: strin
         {countsWords}
       </Text>
       {short ? <StatusChip word={short} icon={UserRoundX} tone="warn" /> : null}
-      {GROUPS.map(({ answer, word }) => {
+      {GROUPS.map((answer) => {
+        const word = replyWord(answer);
         const group = players.filter((player) => (player.reply?.answer ?? null) === answer);
         if (group.length === 0) return null;
         const open = canAnswer ? group.find((player) => player.userId === openId) : undefined;

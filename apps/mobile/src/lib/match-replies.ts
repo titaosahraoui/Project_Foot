@@ -1,6 +1,6 @@
 import type { MatchFormat, MatchReply, MatchReplyAnswer, MatchReplyCounts, MatchSummary, MatchTeamReplies, ViewerMatchReplies } from "@footconnect/shared";
 import { FORMAT_LABEL } from "./booking-flow";
-import { FORMATIONS } from "./lineup";
+import { FORMATIONS, type LineupDraft } from "./lineup";
 
 /**
  * Replies in the app: when they show, what they look like while an answer is still being saved, and
@@ -58,6 +58,44 @@ export function teamRepliesAfter(team: MatchTeamReplies, changes: ReplyChange[])
   const players = team.players.map((player) => ({ ...player, reply: replyAfter(player.reply, changes, team.teamId, player.userId) }));
   const count = (answer: MatchReplyAnswer | undefined) => players.filter((player) => player.reply?.answer === answer).length;
   return { ...team, players, counts: { in: count("IN"), out: count("OUT"), noReply: count(undefined) } };
+}
+
+/** Each Player's answer by user id, or null when their Team has no Replies: an API without them. */
+export type AnswersByPlayer = ReadonlyMap<string, MatchReplyAnswer | null> | null;
+
+const LINEUP_ORDER: (MatchReplyAnswer | null)[] = ["IN", null, "OUT"];
+
+/** The Players to choose from for the match's Lineup: In first, Out last, otherwise in the order given. */
+export function byReply<T extends { userId: string }>(members: readonly T[], answers: AnswersByPlayer): T[] {
+  const place = (member: T) => LINEUP_ORDER.indexOf(answers?.get(member.userId) ?? null);
+  return [...members].sort((a, b) => place(a) - place(b));
+}
+
+/** The Lineup the Captain starts from: `slots` without the Players who are Out or have left the Team. */
+export function startingDraft(
+  slots: readonly { positionCode: string; userId: string }[],
+  members: readonly { userId: string }[],
+  answers: AnswersByPlayer,
+): Map<string, string> {
+  const playing = new Set(members.map((m) => m.userId).filter((userId) => answers?.get(userId) !== "OUT"));
+  return new Map(slots.filter((s) => playing.has(s.userId)).map((s) => [s.positionCode, s.userId]));
+}
+
+/** The Players chosen for the Lineup who are Out. */
+export function playersOut<T extends { userId: string }>(draft: LineupDraft, members: readonly T[], answers: AnswersByPlayer): T[] {
+  const chosen = new Set(draft.values());
+  return members.filter((m) => chosen.has(m.userId) && answers?.get(m.userId) === "OUT");
+}
+
+/** "Yacine B. and Karim T. said Out". */
+export function keepOutWords(names: string[]): string {
+  const last = names[names.length - 1];
+  return `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${last}` : last} said Out`;
+}
+
+/** "In", "Out" or "No reply". */
+export function replyWord(answer: MatchReplyAnswer | null): string {
+  return answer === "IN" ? "In" : answer === "OUT" ? "Out" : "No reply";
 }
 
 /** "5 in · 1 out · 2 no reply". */
