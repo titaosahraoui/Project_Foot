@@ -242,6 +242,39 @@ describe("ApiClient - Bookings methods", () => {
     ]);
   });
 
+  it("Weekly Booking methods call the owner's endpoints, and saving ones carry their key", async () => {
+    const calls: string[] = [];
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      const key = new Headers(init?.headers).get("Idempotency-Key");
+      const path = String(url).replace("https://api.test/api/v1/bookings/owner/weekly", "");
+      calls.push([init?.method ?? "GET", path, key].filter((part) => part !== null).join(" "));
+      return { ok: true, text: async () => "{}" } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "desktop" });
+    const endDay = "2027-06-22";
+    const first = { pitchId: "p-1", startAt: "2027-01-05T19:00:00.000Z", gameOptionId: "o-1", customerName: "Karim" };
+    await client.checkWeeklyBooking({ first, endDay });
+    await client.createWeeklyBooking({ first, endDay }, "key-1");
+    await client.getEndingWeeklyBookings();
+    await client.getWeeklyBooking("w-1");
+    await client.updateWeeklyBooking("w-1", { fromDirectBookingId: "d-1", customerName: "Walid" });
+    await client.checkExtendWeeklyBooking("w-1", { endDay });
+    await client.extendWeeklyBooking("w-1", { endDay }, "key-2");
+    await client.stopWeeklyBooking("w-1", "key-3");
+
+    expect(calls).toEqual([
+      "POST /check",
+      "POST  key-1",
+      "GET /ending",
+      "GET /w-1",
+      "PATCH /w-1",
+      "POST /w-1/extend/check",
+      "POST /w-1/extend key-2",
+      "POST /w-1/stop key-3",
+    ]);
+  });
+
   it("Insights methods ask for a period, for one Pitch or all, page by page for the Bookings", async () => {
     const calls: string[] = [];
     global.fetch = vi.fn().mockImplementation(async (url) => {

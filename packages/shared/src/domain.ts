@@ -20,6 +20,9 @@ export type Money = z.infer<typeof moneySchema>;
 export const utcDateTimeSchema = z.string().datetime({ offset: true });
 export type UtcDateTime = z.infer<typeof utcDateTimeSchema>;
 
+/** A day in Algiers, such as 2026-01-31. */
+export const daySchema = z.string().date();
+
 export const geoPointSchema = coordinatesSchema;
 export type GeoPoint = z.infer<typeof geoPointSchema>;
 

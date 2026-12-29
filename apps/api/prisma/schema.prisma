@@ -201,6 +201,7 @@ model Pitch {
   blocks            PitchBlock[]
   bookings          Booking[]
   directBookings    DirectBooking[]
+  weeklyBookings    WeeklyBooking[]
   gameOptions       GameOption[]
 
   @@map("pitches")
@@ -217,6 +218,7 @@ model GameOption {
   pitch            Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
   bookings         Booking[]
   directBookings   DirectBooking[]
+  weeklyBookings   WeeklyBooking[]
   format           MatchFormat
   durationMinutes  Int
   priceAmountMinor Int
@@ -647,6 +649,7 @@ enum DirectBookingStatus {
 model DirectBooking {
   id               String               @id @default(uuid())
   pitchId          String
+  weeklyBookingId  String?
   startAt          DateTime             @db.Timestamptz(3)
   endAt            DateTime             @db.Timestamptz(3)
   priceAmountMinor Int
@@ -663,12 +666,46 @@ model DirectBooking {
   createdAt        DateTime             @default(now())
   updatedAt        DateTime             @updatedAt
 
-  pitch      Pitch       @relation(fields: [pitchId], references: [id], onDelete: Cascade)
-  gameOption GameOption? @relation(fields: [gameOptionId], references: [id], onDelete: SetNull)
+  pitch         Pitch          @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  weeklyBooking WeeklyBooking? @relation(fields: [weeklyBookingId], references: [id], onDelete: SetNull)
+  gameOption    GameOption?    @relation(fields: [gameOptionId], references: [id], onDelete: SetNull)
 
   @@index([pitchId, startAt, endAt])
+  @@index([weeklyBookingId, startAt])
   @@index([endAt])
   @@map("direct_bookings")
+}
+
+/// One customer on the same Pitch, weekday and time until an end day. Its dates are Direct Bookings.
+/// The Price and the customer are those that Extend gives to new dates.
+model WeeklyBooking {
+  id               String       @id @default(uuid())
+  pitchId          String
+  /// In Algiers. 0 is Sunday.
+  dayOfWeek        Int
+  /// In Algiers, from midnight.
+  startMinute      Int
+  durationMinutes  Int
+  /// The last day a date can fall on.
+  endDay           DateTime     @db.Date
+  gameOptionId     String?
+  format           MatchFormat?
+  priceAmountMinor Int
+  currency         String       @default("DZD")
+  /// The three below are erased 12 months after its last date ends.
+  customerName     String?
+  customerPhone    String?
+  note             String?
+  stoppedAt        DateTime?
+  createdAt        DateTime     @default(now())
+  updatedAt        DateTime     @updatedAt
+
+  pitch          Pitch           @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  gameOption     GameOption?     @relation(fields: [gameOptionId], references: [id], onDelete: SetNull)
+  directBookings DirectBooking[]
+
+  @@index([pitchId])
+  @@map("weekly_bookings")
 }
 
 enum BookingTeamOutcomeType {

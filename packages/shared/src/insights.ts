@@ -1,15 +1,13 @@
 import { z } from "zod";
 import { offlinePaymentStatusSchema } from "./booking";
 import { paginationQuerySchema } from "./common";
-import { currencyCodeSchema, matchFormatSchema, utcDateTimeSchema } from "./domain";
+import { currencyCodeSchema, daySchema, matchFormatSchema, utcDateTimeSchema } from "./domain";
 
 /** Longest period Insights covers, so three whole months always fit. */
 export const INSIGHTS_MAX_DAYS = 100;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** A day in Algiers, such as 2026-01-31. */
-const daySchema = z.string().date();
 const amountMinorSchema = z.number().int().nonnegative().safe();
 const countSchema = z.number().int().nonnegative();
 

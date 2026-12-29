@@ -97,8 +97,13 @@ import type {
   TeamRatingSummary,
   TeamReliabilitySummary,
   UpdateBookingPaymentStatusInput,
+  CheckExtendWeeklyBookingInput,
+  CheckWeeklyBookingInput,
   CreateDirectBookingInput,
+  CreateWeeklyBookingInput,
   DirectBooking,
+  EndingWeeklyBookings,
+  ExtendWeeklyBookingInput,
   Insights,
   InsightsBookingsInput,
   InsightsQuery,
@@ -107,6 +112,9 @@ import type {
   PaginatedInsightsBookings,
   UpdateDirectBookingInput,
   UpdateDirectBookingPaymentInput,
+  UpdateWeeklyBookingInput,
+  WeeklyBooking,
+  WeeklyBookingCheck,
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
@@ -350,6 +358,18 @@ export interface ApiClient {
   cancelDirectBooking(id: string): Promise<DirectBooking>;
   markDirectBookingDidNotCome(id: string): Promise<DirectBooking>;
   updateDirectBookingPayment(id: string, input: UpdateDirectBookingPaymentInput): Promise<DirectBooking>;
+
+  // Weekly Bookings, whose dates are Direct Bookings. A check lists every date before saving.
+  checkWeeklyBooking(input: CheckWeeklyBookingInput): Promise<WeeklyBookingCheck>;
+  createWeeklyBooking(input: CreateWeeklyBookingInput, idempotencyKey: string): Promise<WeeklyBooking>;
+  getWeeklyBooking(id: string): Promise<WeeklyBooking>;
+  /** Those with three dates or fewer left. */
+  getEndingWeeklyBookings(): Promise<EndingWeeklyBookings>;
+  /** One date and the following ones. */
+  updateWeeklyBooking(id: string, input: UpdateWeeklyBookingInput): Promise<WeeklyBooking>;
+  checkExtendWeeklyBooking(id: string, input: CheckExtendWeeklyBookingInput): Promise<WeeklyBookingCheck>;
+  extendWeeklyBooking(id: string, input: ExtendWeeklyBookingInput, idempotencyKey: string): Promise<WeeklyBooking>;
+  stopWeeklyBooking(id: string, idempotencyKey: string): Promise<WeeklyBooking>;
 
   // What an owner's Pitches bring in, and the Bookings behind it
   getInsights(query: InsightsQuery): Promise<Insights>;
@@ -789,6 +809,32 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       post<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/did-not-come`),
     updateDirectBookingPayment: (id, input) =>
       patch<DirectBooking>(`/api/v1/bookings/owner/direct/${id}/payment`, input),
+    checkWeeklyBooking: (input) =>
+      post<WeeklyBookingCheck>("/api/v1/bookings/owner/weekly/check", input),
+    createWeeklyBooking: (input, idempotencyKey) =>
+      request<WeeklyBooking>("/api/v1/bookings/owner/weekly", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    getWeeklyBooking: (id) => request<WeeklyBooking>(`/api/v1/bookings/owner/weekly/${id}`),
+    getEndingWeeklyBookings: () =>
+      request<EndingWeeklyBookings>("/api/v1/bookings/owner/weekly/ending"),
+    updateWeeklyBooking: (id, input) =>
+      patch<WeeklyBooking>(`/api/v1/bookings/owner/weekly/${id}`, input),
+    checkExtendWeeklyBooking: (id, input) =>
+      post<WeeklyBookingCheck>(`/api/v1/bookings/owner/weekly/${id}/extend/check`, input),
+    extendWeeklyBooking: (id, input, idempotencyKey) =>
+      request<WeeklyBooking>(`/api/v1/bookings/owner/weekly/${id}/extend`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    stopWeeklyBooking: (id, idempotencyKey) =>
+      request<WeeklyBooking>(`/api/v1/bookings/owner/weekly/${id}/stop`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
     getInsights: (query) =>
       request<Insights>(`/api/v1/bookings/owner/insights${insightsQueryString(query)}`),
     getInsightsBookings: (query) =>

@@ -22,6 +22,13 @@ export function createDirectBooking(
   return refuseOverlap(db.directBooking.create({ data }));
 }
 
+export async function createDirectBookings(
+  data: Prisma.DirectBookingCreateManyInput[],
+  db: RepositoryContext,
+): Promise<void> {
+  await refuseOverlap(db.directBooking.createMany({ data }));
+}
+
 export function findDirectBookingById(
   id: string,
   db: RepositoryContext = prisma,
@@ -80,6 +87,19 @@ export async function updateDirectBookingIf(
     db.directBooking.updateManyAndReturn({ where: { AND: [{ id }, where] }, data }),
   );
   return updated ?? null;
+}
+
+/** Changes those of a Weekly Booking that are booked and not paid, among those `startAt` covers. */
+export async function updateUnpaidWeeklyDates(
+  weeklyBookingId: string,
+  startAt: Prisma.DateTimeFilter,
+  data: Prisma.DirectBookingUncheckedUpdateManyInput,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.directBooking.updateMany({
+    where: { weeklyBookingId, startAt, status: "BOOKED", paymentStatus: { not: "PAID_AT_VENUE" } },
+    data,
+  });
 }
 
 export async function eraseCustomerDetails(

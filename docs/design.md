@@ -170,6 +170,16 @@ The hourly price per Pitch is being replaced by Game Options. Each existing hour
 - The customer's name, phone number and note are erased 12 months after it ends. The time, Price and payment stay.
 - Adding a Closure over one lists it, as it does for Bookings.
 
+### Weekly Booking _(spec #313)_
+
+- `WeeklyBooking`: one customer on the same Pitch, weekday and time, until an end date at most 26 weeks from today. All its dates are created at once, as Direct Bookings.
+- Before saving, a check lists every date with its clash or warnings. A clashing date is left out only when the owner agrees. Saving runs the same check with the Pitch locked: if something new is there, nothing is saved and the new list comes back.
+- One date changes, moves or is cancelled as a Direct Booking. The customer, Price and note can also change for **this and the following** dates. Earlier dates, and those that are paid, cancelled or didn't come, stay as they are. To move the whole group, stop it and add a new one.
+- **Stop** cancels the dates to come that aren't marked Paid at venue. It can't be undone.
+- **Extend** adds the dates after the end date, none before today, with the same check. They get the Price and customer of the latest change to the following dates.
+- Today warns when one to three dates are left. With none left it has ended, and can still be extended until its customer is erased.
+- The customer it keeps for Extend is erased 12 months after its last date ends.
+
 ### Insights _(spec #315)_
 
 What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of them or one. Only the owner can read it: no other owner and no Admin.
@@ -674,7 +684,7 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Score submissions stay hidden until the viewer submits or the window closes. The notification says who submitted a score, never the score.
 - Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody, and is never given to anyone else. _(spec #296)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
-- A Direct Booking's customer is shown only to the Pitch's owner, never logged, and erased after 12 months. _(spec #313)_
+- A Direct Booking's customer, also on its Weekly Booking, is shown only to the Pitch's owner, never logged, and erased after 12 months. _(spec #313)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
 - An identity token from Google or Apple signs in once. It must be made for our own app and carry a code the API issued in the last 15 minutes.
 - Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), challenges, Booking requests, score submissions and disputes.

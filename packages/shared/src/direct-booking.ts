@@ -114,6 +114,8 @@ export const directBookingSchema = z
   .object({
     id: z.string().uuid(),
     pitchId: z.string().uuid(),
+    /** The Weekly Booking it belongs to, if any. */
+    weeklyBookingId: z.string().uuid().nullable(),
     startAt: utcDateTimeSchema,
     endAt: utcDateTimeSchema,
     durationMinutes: z.number().int().positive(),
