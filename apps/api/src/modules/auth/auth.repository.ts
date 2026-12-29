@@ -1,6 +1,6 @@
 import type { ClientSurface, Prisma, User } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import type { RepositoryContext } from "../../lib/transaction";
+import type { RepositoryContext, TransactionContext } from "../../lib/transaction";
 
 export function findByEmail(email: string) {
   return prisma.user.findUnique({ where: { email } });
@@ -37,26 +37,36 @@ export async function findSessionState(userId: string, sessionId: string) {
 }
 
 /**
- * Store the new password, clear any required change, and sign out every session of the account
- * except `keepSessionId`, all in one transaction. Null, and nothing changes, if the password is no
- * longer the one that was checked: whoever changed or removed it must not be overruled.
+ * Stores the new password and clears any required change. Null, and nothing changes, if the password
+ * is no longer the one that was checked: whoever changed or removed it must not be overruled.
  */
-export function replacePasswordAndRevokeOtherSessions(input: {
-  userId: string;
-  currentPasswordHash: string;
-  passwordHash: string;
-  keepSessionId: string;
-}): Promise<User | null> {
-  const now = new Date();
-  return prisma.$transaction(async (tx) => {
-    const { count } = await tx.user.updateMany({
-      where: { id: input.userId, deletedAt: null, passwordHash: input.currentPasswordHash },
-      data: { passwordHash: input.passwordHash, mustChangePassword: false },
-    });
-    if (count !== 1) return null;
-    await revokeOtherSessions(input.userId, input.keepSessionId, now, tx);
-    return tx.user.findUniqueOrThrow({ where: { id: input.userId } });
+export async function replacePassword(
+  input: { userId: string; currentPasswordHash: string; passwordHash: string },
+  tx: TransactionContext,
+): Promise<User | null> {
+  const { count } = await tx.user.updateMany({
+    where: { id: input.userId, deletedAt: null, passwordHash: input.currentPasswordHash },
+    data: { passwordHash: input.passwordHash, mustChangePassword: false },
   });
+  if (count !== 1) return null;
+  return tx.user.findUniqueOrThrow({ where: { id: input.userId } });
+}
+
+/**
+ * Whether the session can still be renewed. If so, whatever would end it waits for the transaction.
+ * First the account, as in rotateRefreshSession, so the two never wait for each other.
+ */
+export async function lockLiveSession(
+  userId: string,
+  jti: string,
+  tx: TransactionContext,
+): Promise<boolean> {
+  await tx.$queryRaw`SELECT 1 FROM "users" WHERE "id" = ${userId} FOR KEY SHARE`;
+  const sessions = await tx.$queryRaw<unknown[]>`
+    SELECT 1 FROM "refresh_sessions"
+    WHERE "jti" = ${jti} AND "userId" = ${userId} AND "revokedAt" IS NULL FOR SHARE
+  `;
+  return sessions.length === 1;
 }
 
 /** Signs the account out everywhere except in this session. */
@@ -205,9 +215,9 @@ export function rotateRefreshSession(input: {
   });
 }
 
-export async function revokeRefreshSession(jti: string): Promise<void> {
+export async function revokeRefreshSession(jti: string, db: RepositoryContext = prisma): Promise<void> {
   const now = new Date();
-  await prisma.refreshSession.updateMany({
+  await db.refreshSession.updateMany({
     where: { jti, revokedAt: null },
     data: { revokedAt: now, lastUsedAt: now },
   });

@@ -147,3 +147,13 @@ _Avoid_: Position (taken by the Lineup), standing (as the counted term)
 
 **Unranked**:
 A Team with no Verified Result yet, so it has no Rank and no Division.
+
+### Notifications
+
+**Inbox**:
+A Player's list of notifications in the app, behind the bell on Home. Everything they are told is there, pushed or not.
+_Avoid_: Feed, messages
+
+**Push**:
+A notification from the Inbox that also shows on the Player's phone. A Player can switch it off by group.
+_Avoid_: Alert (the Pitch Owner's, in the dashboard and on Windows)

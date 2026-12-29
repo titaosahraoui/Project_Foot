@@ -15,6 +15,10 @@ export const LOCAL_WORLD_ENV = {
   // Apple works in Expo Go on an iPhone. Google needs a build of our own.
   APPLE_SIGN_IN_PLATFORMS: "ios",
   APPLE_ACCEPT_EXPO_GO: "true",
+  // Pushes go to the log. No token either, so nothing here could reach Expo.
+  PUSH_PLATFORMS: "ios,android",
+  PUSH_LOG_ONLY: "true",
+  EXPO_ACCESS_TOKEN: "",
   API_PORT: "4000",
   // On a phone, the Player app replaces `localhost` with this computer's address (its lib/api.ts).
   EXPO_PUBLIC_API_URL: "http://localhost:4000",

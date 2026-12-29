@@ -150,3 +150,30 @@ describe("Supabase settings removed", () => {
     expect(parsed.DIRECT_URL).toContain("aws-1-eu-west-1.pooler.supabase.com:5432");
   });
 });
+
+describe("push", () => {
+  const on = { PUSH_PLATFORMS: "ios,android" };
+
+  it("is off unless it is switched on", () => {
+    const env = envSchema.parse(base);
+    expect(env.PUSH_PLATFORMS).toEqual([]);
+    expect(env.PUSH_LOG_ONLY).toBe(false);
+  });
+  it("needs Expo's access token", () => {
+    expect(JSON.stringify(envSchema.safeParse({ ...base, ...on }).error?.issues)).toContain("EXPO_ACCESS_TOKEN");
+    expect(envSchema.parse({ ...base, ...on, EXPO_ACCESS_TOKEN: "token" }).PUSH_PLATFORMS).toEqual(["ios", "android"]);
+  });
+  it("rejects a platform it doesn't know", () => {
+    expect(envSchema.safeParse({ ...base, PUSH_PLATFORMS: "web", EXPO_ACCESS_TOKEN: "token" }).success).toBe(false);
+  });
+  it.each([
+    ["in production", { ...real, NODE_ENV: "production" }],
+    ["with a database on another computer", { DATABASE_URL: "postgresql://u:p@db.example.com:5432/db" }],
+  ])("can't be written to the log %s, where it would swallow real pushes", (_name, setting) => {
+    const result = envSchema.safeParse({ ...base, ...on, PUSH_LOG_ONLY: "true", ...setting });
+    expect(JSON.stringify(result.error?.issues)).toContain("PUSH_LOG_ONLY");
+  });
+  it("can be written to the log on this computer, without a token", () => {
+    expect(envSchema.parse({ ...base, ...on, PUSH_LOG_ONLY: "true" }).PUSH_LOG_ONLY).toBe(true);
+  });
+});

@@ -1607,14 +1607,19 @@ export async function expireDueChallenges(
     );
     for (const c of toExpire) {
       if (!expiredIds.has(c.id)) continue;
+      // Its deadline, not when we noticed: after the worker was down, it is old news already.
+      const deadline = (c.status === "PENDING" ? c.responseDeadline : c.bookingDeadline) ?? c.startAt;
       await notificationsService.recordOutboxEvent(
-        `challenge:expired:${c.id}`,
-        "challenge.expired",
         {
-          challengeId: c.id,
-          challengerCaptainId: c.organizerUserId,
-          challengerTeamId: c.challengerTeamId,
-          opponentTeamId: c.opponentTeamId,
+          eventKey: `challenge:expired:${c.id}`,
+          eventType: "challenge.expired",
+          payload: {
+            challengeId: c.id,
+            challengerCaptainId: c.organizerUserId,
+            challengerTeamId: c.challengerTeamId,
+            opponentTeamId: c.opponentTeamId,
+          },
+          occurredAt: deadline < c.startAt ? deadline : c.startAt,
         },
         client,
       );

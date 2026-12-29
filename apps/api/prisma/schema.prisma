@@ -66,6 +66,11 @@ model User {
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
 
+  /// Which pushes reach the Player's phones. Each stops the push, never the Inbox notification.
+  pushChallengesAndBookings Boolean @default(true)
+  pushMatchDay              Boolean @default(true)
+  pushResults               Boolean @default(true)
+
   teamMemberships             TeamMembership[]
   invitationsReceived         Invitation[]             @relation("invitee")
   invitationsSent             Invitation[]             @relation("inviter")
@@ -90,6 +95,7 @@ model User {
   openedMatchResultDisputes   MatchResultDispute[]     @relation("OpenedMatchResultDisputes")
   resolvedMatchResultDisputes MatchResultDispute[]     @relation("ResolvedMatchResultDisputes")
   notifications               Notification[]
+  pushDevices                 PushDevice[]
   playerRating                PlayerRating?
   playerRatingHistories       PlayerRatingHistory[]
 
@@ -987,11 +993,70 @@ model Notification {
   updatedAt       DateTime  @updatedAt
 
   recipientUser   User      @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
+  pushDeliveries  PushDelivery[]
 
   @@unique([recipientUserId, eventKey])
   @@index([recipientUserId, readAt, createdAt])
   @@index([recipientUserId, createdAt])
   @@map("notifications")
+}
+
+/// Mirrors MobilePlatform in @footconnect/shared.
+enum PushPlatform {
+  ios
+  android
+}
+
+/// A phone that receives a Player's pushes. A row never changes account: signing in as someone else on the phone replaces it, and its deliveries go with it.
+model PushDevice {
+  id         String       @id @default(uuid())
+  userId     String
+  /// The phone's address at Expo's push service (ADR 0010).
+  token      String       @unique @db.VarChar(200)
+  platform   PushPlatform
+  /// When the app last opened there, signed in. Removed after 60 days without.
+  lastSeenAt DateTime
+  createdAt  DateTime     @default(now())
+
+  user       User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deliveries PushDelivery[]
+
+  @@index([userId])
+  @@index([lastSeenAt])
+  @@map("push_devices")
+}
+
+enum PushDeliveryStatus {
+  WAITING
+  SENT
+  FAILED
+  DROPPED
+}
+
+/// One notification to one phone. Written with the notification, and sent by the worker.
+model PushDelivery {
+  id             String             @id @default(uuid())
+  notificationId String
+  deviceId       String
+  status         PushDeliveryStatus @default(WAITING)
+  /// Expo's ticket, which its receipt is asked for with.
+  ticketId       String?
+  /// Times Expo could not be reached with it.
+  attempts       Int                @default(0)
+  /// While waiting, when to send it. Once sent, when to ask for its receipt. Null when nothing is left to do.
+  nextAttemptAt  DateTime?
+  /// Old news after this: no longer sent.
+  expiresAt      DateTime
+  sentAt         DateTime?
+  createdAt      DateTime           @default(now())
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  device       PushDevice   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@unique([notificationId, deviceId])
+  @@index([deviceId])
+  @@index([status, nextAttemptAt])
+  @@map("push_deliveries")
 }
 
 model NotificationOutbox {

@@ -44,6 +44,9 @@ export async function eraseAccount(id: string, now: Date, db: RepositoryContext)
       cities: [],
       bio: null,
       avatarUrl: null,
+      pushChallengesAndBookings: true,
+      pushMatchDay: true,
+      pushResults: true,
       deletedAt: now,
     },
   });

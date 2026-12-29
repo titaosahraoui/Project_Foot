@@ -15,6 +15,7 @@ import type {
 } from "@footconnect/shared";
 import { env } from "../../config/env";
 import {
+  readRefreshToken,
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
@@ -25,8 +26,9 @@ import {
   hashPassword,
   verifyPassword,
 } from "../../lib/password";
-import type { RepositoryContext } from "../../lib/transaction";
+import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
+import * as pushService from "../notifications/push/push.service";
 import { toAuthUser, toPitchOwnerAccount } from "../users/users.service";
 import * as repo from "./auth.repository";
 
@@ -227,9 +229,24 @@ export async function assertCurrentPassword(userId: string, password: string): P
   return user.passwordHash;
 }
 
-/** Ends every session of an account, access tokens included. */
-export function endAllSessions(userId: string, tx: RepositoryContext): Promise<void> {
-  return repo.deleteRefreshSessions(userId, tx);
+/** Ends every session of an account, access tokens included, and its pushes. */
+export async function endAllSessions(userId: string, tx: RepositoryContext): Promise<void> {
+  await repo.deleteRefreshSessions(userId, tx);
+  await pushService.removeAllDevices(userId, tx);
+}
+
+/**
+ * Signs the account out everywhere except in this session. Its pushes stop everywhere: the app that
+ * is still signed in registers its phone again when it next opens.
+ */
+export async function endOtherSessions(
+  userId: string,
+  keepSessionId: string,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  await repo.revokeOtherSessions(userId, keepSessionId, now, tx);
+  await pushService.removeAllDevices(userId, tx);
 }
 
 /**
@@ -244,11 +261,10 @@ export async function changePassword(
   const currentPasswordHash = await assertCurrentPassword(userId, input.currentPassword);
 
   const passwordHash = await hashPassword(input.newPassword);
-  const updated = await repo.replacePasswordAndRevokeOtherSessions({
-    userId,
-    currentPasswordHash,
-    passwordHash,
-    keepSessionId: currentSessionId,
+  const updated = await withTransaction(async (tx) => {
+    const user = await repo.replacePassword({ userId, currentPasswordHash, passwordHash }, tx);
+    if (user) await endOtherSessions(userId, currentSessionId, new Date(), tx);
+    return user;
   });
   if (!updated) throw new HttpError(409, "Your password changed meanwhile. Try again.");
   return toAuthUser(updated);
@@ -272,17 +288,26 @@ export async function accountAccessState(
   return { passwordChangeRequired: session.mustChangePassword, sessionEnded };
 }
 
-export async function logout(token: string | undefined): Promise<void> {
+/**
+ * Ends the session. With the phone's push address, the account's pushes also stop there, even if the
+ * session has expired by itself: the phone would otherwise go on receiving them.
+ */
+export async function logout(token: string | undefined, pushToken?: string): Promise<void> {
   if (!token) return;
   let payload: RefreshTokenPayload;
   try {
-    payload = verifyRefreshToken(token);
+    payload = readRefreshToken(token);
   } catch {
-    // Invalid/expired token on logout is a no-op.
+    // An invalid token on logout is a no-op.
     return;
   }
 
-  await repo.revokeRefreshSession(payload.jti);
+  if (!pushToken) return repo.revokeRefreshSession(payload.jti);
+  await withTransaction(async (tx) => {
+    // In this order, so the app can't register the phone again in between.
+    await repo.revokeRefreshSession(payload.jti, tx);
+    await pushService.removeDevice(payload.userId, pushToken, tx);
+  });
 }
 
 export type BootstrapAdminResult = "created" | "already-exists";

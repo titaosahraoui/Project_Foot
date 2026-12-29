@@ -1,4 +1,4 @@
-import type { UpdateProfileInput } from "@footconnect/shared";
+import type { UpdateProfileInput, UpdatePushSwitchesDto } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
@@ -16,6 +16,26 @@ export function findPlayerByCode(playerCode: string) {
 export function updateProfile(id: string, data: UpdateProfileInput) {
   // A request still under way when the account is deleted must not write to it again.
   return prisma.user.update({ where: { id, deletedAt: null }, data });
+}
+
+const pushSwitchColumns = {
+  pushChallengesAndBookings: true,
+  pushMatchDay: true,
+  pushResults: true,
+} as const;
+
+export function findPushSwitches(ids: string[]) {
+  return prisma.user.findMany({ where: { id: { in: ids } }, select: { id: true, ...pushSwitchColumns } });
+}
+
+export async function updatePushSwitches(
+  id: string,
+  { challengesAndBookings, matchDay, results }: UpdatePushSwitchesDto,
+): Promise<void> {
+  await prisma.user.update({
+    where: { id, deletedAt: null },
+    data: { pushChallengesAndBookings: challengesAndBookings, pushMatchDay: matchDay, pushResults: results },
+  });
 }
 
 /** The lock waits for a deletion under way, and holds off a new one until the transaction ends. */

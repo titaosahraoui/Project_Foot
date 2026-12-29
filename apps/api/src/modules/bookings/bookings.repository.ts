@@ -483,6 +483,7 @@ export function expireDueBookings(
       organizerUserId: true,
       challengerTeamId: true,
       opponentTeamId: true,
+      ownerResponseDeadline: true,
     },
   });
 }

@@ -22,6 +22,8 @@ Work is planned as spec issues on GitHub. [`CLAUDE.md`](../CLAUDE.md#where-the-p
                                 |
                       Lifecycle worker (apps/api/src/worker.ts)
                       deadlines, expiries, reminders, notification delivery
+                                |
+                      Expo's push service, then Apple or Google
 ```
 
 - **API** and **worker** are two processes built from the same `apps/api` package (`dev` / `worker:dev`).
@@ -77,7 +79,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `bookings`      | Bookings, collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, lineup snapshots, hidden score submissions, consensus, result disputes |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
-| `notifications` | In-app notifications and the delivery outbox                                              |
+| `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |
 | `health`        | API, PostgreSQL, Redis and worker health                                                  |
 | `social`        | Deferred `501` stub                                                                       |
@@ -94,6 +96,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
   - Finalizing a team-fault outcome updates reliability.
 - **Idempotency:** lifecycle commands take or derive an idempotency key, so a retry returns the earlier result instead of creating a duplicate.
 - **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch. Application checks only add friendly errors and alternatives.
+- **Pushes** ([ADR 0010](adr/0010-pushes-go-through-expo.md)): `processOutbox` and `sendReminder` write each notification with one `PushDelivery` per phone, in one transaction. Every 5 seconds the worker takes the ones that are due, sends them through Expo and, 15 minutes later, asks for their receipts. Push is off unless `PUSH_PLATFORMS` names a platform.
 - **Audit:** original reports, submissions and admin decisions are immutable. Corrections are new audited records.
 - **Observability:** structured transition logs and metrics. See [`operations/observability.md`](operations/observability.md).
 

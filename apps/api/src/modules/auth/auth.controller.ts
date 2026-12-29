@@ -34,7 +34,7 @@ export async function refreshHandler(req: Request, res: Response): Promise<void>
 
 export async function logoutHandler(req: Request, res: Response): Promise<void> {
   const body = logoutSchema.parse(req.body ?? {});
-  await service.logout(body.refreshToken);
+  await service.logout(body.refreshToken, body.pushToken);
   res.status(204).send();
 }
 

@@ -572,6 +572,26 @@ describe("ApiClient - Matches methods", () => {
       expect(res.total).toBe(0);
     });
 
+    it("keeps the phone's push address in the body, never in a URL", async () => {
+      const calls: { url: string; method?: string; body: unknown }[] = [];
+      globalThis.fetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        calls.push({ url: url.toString(), method: init?.method, body: JSON.parse(String(init?.body)) });
+        return { ok: true, status: 204, json: async () => undefined, text: async () => "" } as Response;
+      });
+      const client = createApiClient({ baseUrl: "https://api.test" });
+      const token = "ExponentPushToken[abc]";
+      await client.registerPushDevice({ token, platform: "ios" });
+      await client.removePushDevice(token);
+      await client.updatePushSwitches({ results: false });
+      await client.logout("refresh", token);
+      expect(calls).toEqual([
+        { url: "https://api.test/api/v1/notifications/push/devices", method: "POST", body: { token, platform: "ios" } },
+        { url: "https://api.test/api/v1/notifications/push/devices/remove", method: "POST", body: { token } },
+        { url: "https://api.test/api/v1/notifications/push/settings", method: "PATCH", body: { results: false } },
+        { url: "https://api.test/api/v1/auth/logout", method: "POST", body: { refreshToken: "refresh", pushToken: token } },
+      ]);
+    });
+
     // Milestone 13: Notifications
     it("getNotifications sends GET with unread, page, and pageSize queries and preserves chronological order", async () => {
       let capturedUrl = "";

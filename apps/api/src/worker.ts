@@ -1,5 +1,6 @@
 import { revokeDueAppleTokens } from "./modules/auth/external-sign-in/external-sign-in.service";
 import * as notificationsService from "./modules/notifications/notifications.service";
+import { deliverPushes } from "./modules/notifications/push/push.service";
 import { logger } from "./lib/logger";
 import { recordWorkerHeartbeat } from "./lib/observability";
 import { closeLifecycleQueue } from "./lib/queue";
@@ -51,6 +52,21 @@ export async function startWorker({ embedded = false }: StartWorkerOptions = {})
   }, 20_000);
   outboxInterval.unref();
 
+  // On its own, so a slow answer from Expo never holds up the Inbox. Does nothing where push is off.
+  let deliveringPushes = false;
+  const pushInterval = setInterval(async () => {
+    if (deliveringPushes) return;
+    deliveringPushes = true;
+    try {
+      await deliverPushes();
+    } catch (err: any) {
+      logger.error({ error: err?.message }, "Failed to deliver pushes");
+    } finally {
+      deliveringPushes = false;
+    }
+  }, 5_000);
+  pushInterval.unref();
+
   let revokingTokens = false;
   const revocationInterval = setInterval(async () => {
     if (revokingTokens) return;
@@ -72,6 +88,7 @@ export async function startWorker({ embedded = false }: StartWorkerOptions = {})
     stopping ??= (async () => {
       clearInterval(heartbeatInterval);
       clearInterval(outboxInterval);
+      clearInterval(pushInterval);
       clearInterval(revocationInterval);
       await worker.close();
       await closeLifecycleQueue();

@@ -2072,20 +2072,25 @@ export async function getActiveConsensusWindowDeadlines(
 // Match Lifecycle Notification Actions (M13-T04)
 // ---------------------------------------------------------------------------
 
+/** Counts from `dueAt`, 2 hours before kick-off, so a late job pushes nothing about a match under way. */
 export async function sendMatchReminder(
   matchId: string,
+  dueAt: Date,
   tx?: RepositoryContext,
 ): Promise<void> {
   const execute = async (currentTx: RepositoryContext) => {
     const match = await repo.findMatchWithConsensus(matchId, currentTx);
     if (!match || match.status !== "SCHEDULED") return;
     await notificationsService.recordOutboxEvent(
-      `match:reminder:${match.id}`,
-      "match.reminder",
       {
-        matchId: match.id,
-        homeCaptainId: match.homeCaptainId,
-        awayCaptainId: match.awayCaptainId,
+        eventKey: `match:reminder:${match.id}`,
+        eventType: "match.reminder",
+        payload: {
+          matchId: match.id,
+          homeCaptainId: match.homeCaptainId,
+          awayCaptainId: match.awayCaptainId,
+        },
+        occurredAt: dueAt,
       },
       currentTx,
     );

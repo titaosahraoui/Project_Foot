@@ -374,6 +374,9 @@ export function findDueChallenges(
     challengerTeamId: string;
     opponentTeamId: string;
     organizerUserId: string;
+    responseDeadline: Date;
+    bookingDeadline: Date | null;
+    startAt: Date;
   }>
 > {
   return db.matchChallenge.findMany({
@@ -401,6 +404,9 @@ export function findDueChallenges(
       challengerTeamId: true,
       opponentTeamId: true,
       organizerUserId: true,
+      responseDeadline: true,
+      bookingDeadline: true,
+      startAt: true,
     },
   });
 }

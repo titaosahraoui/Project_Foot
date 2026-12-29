@@ -19,6 +19,9 @@ const user: User = {
   cities: ["ALGIERS"],
   playerCode: "K7M4QX",
   deletedAt: null,
+  pushChallengesAndBookings: true,
+  pushMatchDay: true,
+  pushResults: true,
   createdAt: new Date("2026-08-12T12:00:00.000Z"),
   updatedAt: new Date("2026-08-12T12:00:00.000Z"),
 };
