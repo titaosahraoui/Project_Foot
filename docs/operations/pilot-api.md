@@ -160,7 +160,35 @@ Empty the method's `…_PLATFORMS` variable and deploy. Players who have no pass
 
 ## Switching on push notifications
 
-Off until these variables are set, and `render.yaml` doesn't set them. Each platform is switched on by itself. **Only switch on a platform that has worked on a real phone** (#321).
+Off until two variables are set in Render, and `render.yaml` doesn't set them. Each platform is switched on by itself. **Only leave a platform on once it has worked on a real phone** (#321).
+
+### What must be true first
+
+- [ ] The pilot runs a release with Spec 21 (#311), and the privacy policy's lines about notifications are on the live site.
+- [ ] **The API stays awake.** Asleep, it sends no reminders, and a push more than 2 hours late is dropped. In December 2026, GitHub ran the keep-alive 1 to 6 times a day instead of every 5 minutes, so something else has to ping `/health`: an uptime service, or a paid Render plan.
+
+### 1. Keys and builds
+
+Run the commands in `apps/mobile`. Keys are stored at Expo, never in this repository.
+
+**Android**
+
+1. In the [Firebase console](https://console.firebase.google.com), create a project and add an Android app named `com.footconnect.mobile`. Download its `google-services.json`.
+2. Give the file to the builds: on expo.dev, in the project's **Environment variables**, add `GOOGLE_SERVICES_JSON` as a file, for `development`, `preview` and `production`.
+3. In Firebase, **Project settings → Service accounts → Generate new private key**. Upload that file with `eas credentials`: **Android → Google Service Account → Push Notifications (FCM V1)**. Then delete it from your computer.
+4. `eas build --platform android --profile preview`, and open its link on the phone.
+
+**iPhone** (needs the Apple Developer membership)
+
+1. `eas device:create`, and open its link on the iPhone.
+2. `eas build --platform ios --profile preview`. Sign in to Apple when it asks, and answer yes to setting up push notifications: Expo then creates the key.
+3. Open the build's link on the iPhone.
+
+`preview` builds use the pilot API. A `development` build gets its code from this computer instead, for debugging: `pnpm exec expo start --dev-client`. With `pnpm local-world` as its API, no push arrives.
+
+Before a build goes to anyone else, also set `EXPO_PUBLIC_SITE_URL` in the same place, or the app shows no link to the privacy policy.
+
+### 2. Switch it on
 
 In Render: `footconnect-api` → **Environment**. Save and deploy. The API refuses to start with push on and no token, and the old version keeps serving.
 
@@ -169,12 +197,21 @@ In Render: `footconnect-api` → **Environment**. Save and deploy. The API refus
 | `EXPO_ACCESS_TOKEN` | An access token of the Expo account that owns the app, from <https://expo.dev/settings/access-tokens>      |
 | `PUSH_PLATFORMS`    | `ios`, `android` or `ios,android`                                                                         |
 
-Expo also needs a push key from Apple and one from Firebase. They are stored at Expo, not here. On the same Expo page, turn on enhanced push security: Expo then refuses a push without the token, even from someone who has a phone's address.
+On the same Expo page, turn on enhanced push security: Expo then refuses a push without the token, even from someone who has a phone's address.
 
 - **Set these on the pilot only.** A local worker that shares the pilot's database writes what there is to send and leaves it for the pilot. With the variables set, it would send too.
 - Never set `PUSH_LOG_ONLY`. It's for the local world, and the API refuses to start with it in production or with a database that isn't on the same computer.
 
-### Check
+### 3. Check on a real phone
+
+Do this for each platform before anyone else has a build for it. Take the platform out again if a check fails.
+
+- [ ] In Profile → Notifications, **Turn on notifications** shows the phone's prompt, and the page then says **On**.
+- [ ] Have another Team challenge yours, three times: with the app open, in the background, and closed. Open, only the bell's count changes. In the other two, the push arrives and a tap opens the challenge.
+- [ ] Refuse the prompt on a fresh install. **Open settings** opens the phone's settings, and after allowing there, the page says **On** and a push arrives.
+- [ ] Sign out. Nothing arrives any more.
+
+From 23:00 to 08:00 in Algiers, a push arrives without sound.
 
 `/health` doesn't cover Expo. The logs say:
 

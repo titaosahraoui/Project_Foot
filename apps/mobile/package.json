@@ -13,6 +13,7 @@
     "clean": "expo start --go --clear",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "eas-build-post-install": "pnpm --filter \"@footconnect/mobile^...\" build",
     "ui:add": "pnpm dlx @react-native-reusables/cli@latest add --styling-library uniwind",
     "ui:fonts": "node scripts/ui-fonts.mjs"
   },
