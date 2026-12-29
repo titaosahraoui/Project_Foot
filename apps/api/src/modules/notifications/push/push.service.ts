@@ -146,7 +146,7 @@ async function sendClaimed(claimed: repo.ClaimedDelivery[], clock: () => Date): 
       switches.get(notification.recipientUserId)?.[group] === true
     );
   };
-  await repo.settle(claimed.filter((delivery) => !isWanted(delivery)).map(({ id }) => id), "DROPPED");
+  await repo.settle(claimed.filter((delivery) => !isWanted(delivery)).map(({ id }) => id), "WAITING", "DROPPED");
 
   const batches = [claimed.filter(isWanted)];
   for (let batch = batches.shift(); batch; batch = batches.shift()) {
@@ -193,7 +193,7 @@ async function sendBatch(
     }
     if (deliveries.length > 1) return "refused";
     logger.warn({ error, deliveryId: deliveries[0]!.id }, "Expo refused a push");
-    await repo.settle([deliveries[0]!.id], "FAILED");
+    await repo.settle([deliveries[0]!.id], "WAITING", "FAILED");
     return "done";
   }
 
@@ -219,7 +219,7 @@ async function postpone(deliveries: repo.ClaimedDelivery[], now: Date): Promise<
 }
 
 async function fail(delivery: repo.ClaimedDelivery, error: string, sentAt: Date): Promise<void> {
-  await repo.settle([delivery.id], "FAILED");
+  await repo.settle([delivery.id], delivery.status, "FAILED");
   if (error === DEVICE_NOT_REGISTERED) await repo.deleteDeadDevice(delivery.deviceId, sentAt);
   else logger.warn({ error, deliveryId: delivery.id }, "A push failed");
 }
@@ -247,5 +247,5 @@ async function checkReceipts(platforms: MobilePlatform[], now: Date): Promise<vo
     if (receipt && "error" in receipt) await fail(delivery, receipt.error, sentAt);
     else if (receipt || sentAt.getTime() + RECEIPT_LIFETIME_MS <= now.getTime()) done.push(delivery.id);
   }
-  await repo.settle(done, "SENT");
+  await repo.settle(done, "SENT", "SENT");
 }

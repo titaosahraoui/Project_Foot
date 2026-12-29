@@ -191,19 +191,21 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     const player = await registerTestUser(app);
     const token = await register(player);
     await notify(player);
-    let crash = true;
-    const send = expo.fetch;
-    vi.mocked(fetch).mockImplementation((async (...args: Parameters<typeof send>) => {
-      if (crash) return new Promise(() => undefined);
-      return send(...args);
-    }) as typeof fetch);
-    void deliverPushes();
+    let giveUp = (_: Error) => {};
+    vi.mocked(fetch).mockImplementationOnce(() => new Promise((_, reject) => (giveUp = reject)));
+    const stalled = deliverPushes();
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
 
-    crash = false;
     await deliverPushes();
     expect(expo.to(token)).toEqual([]);
     await deliverPushes(at(fromNow(3 * MINUTE)));
+    expect(expo.to(token)).toHaveLength(1);
+
+    // The first worker wakes up after all. It must not touch what the next one saved.
+    giveUp(new Error("timeout"));
+    await stalled;
+    await deliverPushes(at(fromNow(4 * MINUTE)));
+    expect(expo.receiptRequests).toEqual([]);
     expect(expo.to(token)).toHaveLength(1);
   });
 

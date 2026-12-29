@@ -46,6 +46,9 @@ export async function deleteDeadDevice(id: string, sentAt: Date): Promise<void> 
 }
 
 // ---- Deliveries ----
+//
+// Every change names the status it changes from: a worker that stalled for so long that another took
+// over its deliveries must not overwrite what the other saved.
 
 /** One waiting delivery for each phone the account has now. */
 export async function createDeliveries(
@@ -114,7 +117,7 @@ export async function markSent(
   await prisma.$transaction(
     sent.map(({ id, ticketId }) =>
       prisma.pushDelivery.updateMany({
-        where: { id },
+        where: { id, status: "WAITING" },
         data: { status: "SENT", ticketId, sentAt, nextAttemptAt: checkReceiptAt },
       }),
     ),
@@ -122,16 +125,23 @@ export async function markSent(
 }
 
 /** Nothing is left to do for these. */
-export async function settle(ids: string[], status: PushDeliveryStatus): Promise<void> {
+export async function settle(
+  ids: string[],
+  from: PushDeliveryStatus,
+  status: PushDeliveryStatus,
+): Promise<void> {
   if (ids.length === 0) return;
   await prisma.pushDelivery.updateMany({
-    where: { id: { in: ids } },
+    where: { id: { in: ids }, status: from },
     data: { status, nextAttemptAt: null },
   });
 }
 
 export async function postpone(id: string, attempts: number, nextAttemptAt: Date): Promise<void> {
-  await prisma.pushDelivery.updateMany({ where: { id }, data: { attempts, nextAttemptAt } });
+  await prisma.pushDelivery.updateMany({
+    where: { id, status: "WAITING" },
+    data: { attempts, nextAttemptAt },
+  });
 }
 
 /** How many notifications each account hasn't read, for the number on the app's icon. */
