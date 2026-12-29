@@ -87,6 +87,8 @@ model User {
   submittedLineupSnapshots    MatchLineupSnapshot[]    @relation("submittedLineupSnapshots")
   replacedLineupSnapshots     MatchLineupSnapshot[]    @relation("replacedLineupSnapshots")
   matchLineupPlayers          MatchLineupPlayer[]
+  matchReplies                MatchReply[]             @relation("matchReplies")
+  matchRepliesSet             MatchReply[]             @relation("matchRepliesSet")
   reportedOutcomeReports      BookingOutcomeReport[]   @relation("ReportedOutcomeReports")
   outcomeDisputes             BookingOutcomeDispute[]  @relation("OutcomeDisputes")
   resolvedOutcomeDisputes     BookingOutcomeDispute[]  @relation("ResolvedOutcomeDisputes")
@@ -303,6 +305,7 @@ model Team {
   matchParticipants    MatchParticipant[]
   responsibleBookings  Booking[]             @relation("responsibleBookings")
   lineupSnapshots      MatchLineupSnapshot[]
+  matchReplies         MatchReply[]
   reliability          TeamReliability?
   teamOutcomes         BookingTeamOutcome[]
   ratingHistories      RatingHistory[]       @relation("teamRatingHistories")
@@ -784,6 +787,7 @@ model Match {
   pitchOwner        User                    @relation("pitchOwnerMatches", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
   participants      MatchParticipant[]
   lineupSnapshots   MatchLineupSnapshot[]
+  replies           MatchReply[]
   result            MatchResult?
   resultSubmissions MatchResultSubmission[]
   resultDisputes    MatchResultDispute[]
@@ -868,6 +872,36 @@ model MatchLineupPlayer {
   @@index([snapshotId])
   @@index([userId])
   @@map("match_lineup_players")
+}
+
+enum MatchReplyAnswer {
+  IN
+  OUT
+}
+
+/// A Player's answer to whether they'll play in a match for one of its Teams (Spec 22). No row
+/// means no Reply.
+model MatchReply {
+  id        String           @id @default(uuid())
+  matchId   String
+  teamId    String
+  userId    String
+  answer    MatchReplyAnswer
+  /// The Player, or the Captain who answered for them.
+  setById   String
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  match Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user  User  @relation("matchReplies", fields: [userId], references: [id], onDelete: Cascade)
+  setBy User  @relation("matchRepliesSet", fields: [setById], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, teamId, userId])
+  @@index([teamId])
+  @@index([userId])
+  @@index([setById])
+  @@map("match_replies")
 }
 
 // ---- Match Result Consensus (Milestone 11) ----

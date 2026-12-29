@@ -47,6 +47,8 @@ import type {
   MatchDetail,
   MatchLineupSnapshot,
   MatchLineupsResponse,
+  MatchTeamReplies,
+  SetMatchReplyInput,
   MatchResultDispute,
   OpenCitiesResponse,
   MatchResultViewerState,
@@ -329,6 +331,15 @@ export interface ApiClient {
   getMatch(id: string): Promise<MatchDetail>;
   getMatchByBooking(bookingId: string): Promise<ScheduledMatchSummary | MatchDetail>;
   getMatchLineups(id: string): Promise<MatchLineupsResponse>;
+  /** Your own Team's Replies for a match. */
+  getMatchReplies(id: string, teamId: string): Promise<MatchTeamReplies>;
+  /** Sets your own Reply, or as Captain one of your Players'. Returns the Team's Replies. */
+  setMatchReply(
+    id: string,
+    teamId: string,
+    userId: string,
+    input: SetMatchReplyInput,
+  ): Promise<MatchTeamReplies>;
   putMatchLineup(
     id: string,
     teamId: string,
@@ -753,6 +764,10 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     getMatchByBooking: (bookingId) =>
       request<ScheduledMatchSummary | MatchDetail>(`/api/v1/matches/by-booking/${bookingId}`),
     getMatchLineups: (id) => request<MatchLineupsResponse>(`/api/v1/matches/${id}/lineups`),
+    getMatchReplies: (id, teamId) =>
+      request<MatchTeamReplies>(`/api/v1/matches/${id}/replies/${teamId}`),
+    setMatchReply: (id, teamId, userId, input) =>
+      put<MatchTeamReplies>(`/api/v1/matches/${id}/replies/${teamId}/${userId}`, input),
     putMatchLineup: (id, teamId, input) =>
       put<MatchLineupSnapshot>(`/api/v1/matches/${id}/lineups/${teamId}`, input),
     submitMatchLineup: (id, teamId, input) =>

@@ -464,6 +464,51 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
     expect(await prisma.playerRatingHistory.count({ where: { userId: leaver.user.id } })).toBe(1);
   });
 
+  it("removes the Player's Replies, and keeps those they gave for others as Captain", async () => {
+    const team = await newTeam(...(await players(3)));
+    const { matchId } = await newMatch(team, await newTeam(await player()));
+    const [leaver, mate, other] = team.members as [Account, Account, Account];
+    const answer = (by: Account, of: Account) =>
+      request(app)
+        .put(`/api/v1/matches/${matchId}/replies/${team.id}/${of.user.id}`)
+        .set(authHeader(by.accessToken))
+        .send({ answer: "IN" });
+    await answer(leaver, leaver).expect(200);
+    await answer(leaver, mate).expect(200);
+    await answer(other, other).expect(200);
+
+    await deleteAccount(leaver, [{ teamId: team.id, userId: mate.user.id }]).expect(204);
+
+    const left = await prisma.matchReply.findMany({ where: { matchId } });
+    expect(left.map((reply) => reply.userId).sort()).toEqual([mate.user.id, other.user.id].sort());
+  });
+
+  it("leaves no Reply behind when one is being saved at the same moment", async () => {
+    const team = await newTeam(...(await players(2)));
+    const { matchId } = await newMatch(team, await newTeam(await player()));
+    const [leaver, mate] = team.members as [Account, Account];
+    const pause = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+    // The Reply has checked its Player and waits for the match when the deletion arrives.
+    const [replying, deleting] = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${matchId} FOR UPDATE`;
+      const replied = request(app)
+        .put(`/api/v1/matches/${matchId}/replies/${team.id}/${leaver.user.id}`)
+        .set(authHeader(leaver.accessToken))
+        .send({ answer: "IN" })
+        .then(({ status }) => status);
+      await pause();
+      const deleted = deleteAccount(leaver, [{ teamId: team.id, userId: mate.user.id }]).then(
+        ({ status }) => status,
+      );
+      await pause();
+      return [{ replied }, { deleted }] as const;
+    });
+
+    expect([await replying.replied, await deleting.deleted]).toEqual([200, 204]);
+    expect(await prisma.matchReply.count({ where: { matchId } })).toBe(0);
+  });
+
   it("takes the Player out of a Lineup that hasn't kicked off", async () => {
     const team = await newTeam(...(await players(5)));
     const opponent = await newTeam(await player());

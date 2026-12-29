@@ -106,6 +106,13 @@ export function findActiveMembers(
   });
 }
 
+/** Keeps an account deletion from taking anyone out of these Teams until the transaction ends. */
+export async function lockTeams(teamIds: string[], db: RepositoryContext): Promise<void> {
+  await db.$queryRaw`
+    SELECT "id" FROM "teams" WHERE "id" = ANY(${teamIds}::text[]) ORDER BY "id" FOR SHARE
+  `;
+}
+
 export function findActiveCaptainMembership(teamId: string, db: RepositoryContext = prisma) {
   return db.teamMembership.findFirst({
     where: { teamId, role: "CAPTAIN", status: "ACTIVE" },

@@ -1,6 +1,6 @@
 /** What a match keeps when a Captain submitted no Lineup (Spec 17, #238). */
 
-import type { MatchStatus } from "@prisma/client";
+import type { MatchReplyAnswer, MatchStatus } from "@prisma/client";
 import type { Queue } from "bullmq";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { prisma } from "../../lib/prisma";
@@ -12,6 +12,7 @@ import {
   createTestTeam,
   saveTestLineup,
   submitTestLineup,
+  verifyTestMatch,
   type TestTeam,
 } from "../../test/match-world";
 import { reconcileLifecycleDeadlines } from "../../workers/lifecycle.worker";
@@ -38,6 +39,11 @@ const leaveTeam = (team: TestTeam, userId: string) =>
   prisma.teamMembership.update({
     where: { teamId_userId: { teamId: team.id, userId } },
     data: { status: "LEFT" },
+  });
+
+const reply = (matchId: string, team: TestTeam, userIds: string[], answer: MatchReplyAnswer) =>
+  prisma.matchReply.createMany({
+    data: userIds.map((userId) => ({ matchId, teamId: team.id, userId, answer, setById: userId })),
   });
 
 afterAll(clearMatchWorld);
@@ -180,6 +186,59 @@ describe("the Lineup at kick-off", () => {
   });
 });
 
+describe("Replies and the Lineup at kick-off (Spec 22, #322)", () => {
+  it("drops a Player who is Out from the saved Lineup: no Appearance, and not rated", async () => {
+    const { home, away, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    await saveTestLineup(away, before(60));
+    const [, out, answeredIn, ...noReply] = home.playerIds as [string, string, string, string, string];
+    await reply(matchId, home, [out], "OUT");
+    await reply(matchId, home, [answeredIn], "IN");
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    const [snapshot] = await kept(matchId, home);
+    expect(snapshot!.players.map((p) => p.positionCode)).toEqual(["GK", "RB", "CM", "ST"]);
+
+    await verifyTestMatch(matchId, [2, 1]);
+    const appearances = await matchesService.getVerifiedAppearancesBatch(home.playerIds);
+    expect(appearances.has(out)).toBe(false);
+    const rated = await prisma.playerRatingHistory.findMany({ where: { matchId, teamId: home.id } });
+    expect(rated.map((r) => r.userId).sort()).toEqual([home.captainId, answeredIn, ...noReply].sort());
+  });
+
+  it("keeps and rates a Player who is Out in a Lineup the Captain set", async () => {
+    const { home, matchId } = await fixture();
+    await submitTestLineup(matchId, home);
+    const out = home.playerIds[1]!;
+    await reply(matchId, home, [out], "OUT");
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    await verifyTestMatch(matchId, [2, 1]);
+    expect((await matchesService.getVerifiedAppearancesBatch([out])).get(out)).toBe(1);
+    expect(await prisma.playerRatingHistory.count({ where: { matchId, userId: out } })).toBe(1);
+  });
+
+  it("keeps nothing when everyone in the saved Lineup is Out", async () => {
+    const { home, matchId } = await fixture();
+    await saveTestLineup(home, before(60));
+    await reply(matchId, home, home.playerIds, "OUT");
+
+    expect(await matchesService.keepLineupsAtKickOff(matchId, kickOff)).toEqual({ keptTeamIds: [] });
+  });
+
+  it("ignores a Player's Out for another match, or for the other Team", async () => {
+    const { home, away, matchId } = await fixture();
+    const other = await createTestMatch(home, away, { startAt: kickOff, status: "SCHEDULED" });
+    await saveTestLineup(home, before(60));
+    await reply(other, home, [home.playerIds[1]!], "OUT");
+    await reply(matchId, away, [home.playerIds[2]!], "OUT");
+
+    await matchesService.keepLineupsAtKickOff(matchId, kickOff);
+    const [snapshot] = await kept(matchId, home);
+    expect(snapshot!.players.map((p) => p.userId)).toEqual(home.playerIds);
+  });
+});
+
 describe("a Captain submitting at the moment of kick-off", () => {
   it("is told the Lineup is settled when the saved one was kept first", async () => {
     const { home, matchId } = await fixture();
@@ -199,6 +258,29 @@ describe("a Captain submitting at the moment of kick-off", () => {
 
     expect(await submitting).toMatchObject({ status: 409, code: "CONFLICT" });
     expect((await kept(matchId, home)).map((s) => s.source)).toEqual(["SAVED_LINEUP"]);
+  });
+
+  it("is refused past kick-off too when nothing was kept, with everyone Out", async () => {
+    const startAt = new Date(Date.now() + 1_500);
+    const [home, away] = await Promise.all([newTeam(), newTeam()]);
+    const matchId = await createTestMatch(home, away, { startAt, status: "SCHEDULED" });
+    await saveTestLineup(home, new Date(startAt.getTime() - 60_000));
+    await reply(matchId, home, home.playerIds, "OUT");
+    const { formationCode, positions } = SUPPORTED_FORMATIONS.FIVE_A_SIDE;
+    const slots = home.playerIds.map((userId, i) => ({ userId, positionCode: positions[i]!, sortOrder: i }));
+
+    let submitting: Promise<unknown> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM matches WHERE id = ${matchId} FOR UPDATE`;
+      submitting = matchesService
+        .submitMatchLineup(home.captainId, matchId, home.id, { formationCode, slots })
+        .catch((error: unknown) => error);
+      await new Promise((resolve) => setTimeout(resolve, startAt.getTime() - Date.now() + 100));
+      await matchesService.keepLineupsAtKickOff(matchId, new Date(), tx);
+    });
+
+    expect(await submitting).toMatchObject({ status: 409, code: "CONFLICT" });
+    expect(await kept(matchId, home)).toHaveLength(0);
   });
 });
 

@@ -60,6 +60,7 @@ import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as usersService from "../users/users.service";
 import * as repo from "./matches.repository";
+import * as repliesService from "./replies/replies.service";
 import type {
   MatchLineupSnapshotWithPlayers,
   MatchWithDetail,
@@ -67,6 +68,7 @@ import type {
 } from "./matches.repository";
 
 export { getActiveLineupLocks, keepLineupsAtKickOff } from "./kick-off-lineups";
+export * from "./replies/replies.service";
 
 export interface ScheduleMatchInput {
   bookingId: string;
@@ -476,6 +478,7 @@ export async function getMatchDetail(
   }
 
   const detail = toMatchDetail(match, actorId, actorRoles, userRoleInMatch, now);
+  detail.viewerReplies = (await repliesService.getViewerReplies(actorId, [match])).get(matchId);
   if (match.status === "VERIFIED") {
     const [changes, viewerPlayerRating] = await Promise.all([
       ratingsService.getMatchRatingChanges(matchId),
@@ -544,9 +547,13 @@ export async function getMyMatches(
     }),
     repo.countMatchesForViewer(where),
   ]);
+  const viewerReplies = await repliesService.getViewerReplies(actorId, items);
 
   return {
-    items: items.map(toMatchSummary),
+    items: items.map((match) => ({
+      ...toMatchSummary(match),
+      viewerReplies: viewerReplies.get(match.id),
+    })),
     total,
     page,
     pageSize,
@@ -634,7 +641,7 @@ export async function submitMatchLineup(
   teamId: string,
   input: SubmitMatchLineupInput,
   options?: { isReplacement?: boolean; reason?: string; actorRoles?: string[] },
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<MatchLineupSnapshot> {
   const match = await repo.findMatchById(matchId);
   if (!match) {
@@ -658,13 +665,16 @@ export async function submitMatchLineup(
   }
 
   const startAt = match.startAt instanceof Date ? match.startAt : new Date(match.startAt);
-  if (now >= startAt) {
-    throw new HttpError(
-      409,
-      "Lineup submission is closed after match start",
-      "CONFLICT",
-    );
-  }
+  const assertBeforeStart = () => {
+    if ((now ?? new Date()) >= startAt) {
+      throw new HttpError(
+        409,
+        "Lineup submission is closed after match start",
+        "CONFLICT",
+      );
+    }
+  };
+  assertBeforeStart();
 
   const slots = input.slots ?? (input as any).players;
   if (!slots || !Array.isArray(slots) || slots.length === 0) {
@@ -703,6 +713,7 @@ export async function submitMatchLineup(
   return withTransaction(async (tx) => {
     // Kick-off, or another submission, may have settled the Lineup since the checks above.
     await repo.lockMatch(matchId, tx);
+    assertBeforeStart();
     const latest = await repo.findLatestLineupSnapshot(matchId, teamId, tx);
     if (latest?.id !== existing?.id) {
       throw new HttpError(
@@ -761,7 +772,7 @@ export async function replaceMatchLineup(
   teamId: string,
   input: ReplaceMatchLineupInput,
   options?: { reason?: string },
-  now: Date = new Date(),
+  now?: Date,
 ): Promise<MatchLineupSnapshot> {
   return submitMatchLineup(
     actorId,
@@ -2301,6 +2312,7 @@ export function handOverMatches(
 
 /**
  * Takes a Player out of Lineups still to be played, and leaves "Deleted player" in the others.
+ * Their Replies go.
  * What they wrote goes too, except the reason of a dispute still open.
  */
 export async function eraseMatchTraces(
@@ -2308,6 +2320,7 @@ export async function eraseMatchTraces(
   now: Date,
   tx: RepositoryContext,
 ): Promise<void> {
+  await repliesService.deleteRepliesOf(userId, tx);
   await repo.removeFromUpcomingLineups(userId, now, tx);
   await repo.eraseLineupPlayer(userId, DELETED_PLAYER_NAME, tx);
   await repo.eraseMatchTexts(userId, usersService.ERASED_TEXT, tx);

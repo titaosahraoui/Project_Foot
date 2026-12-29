@@ -2,6 +2,7 @@ import { Router } from "express";
 import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
 import * as c from "./matches.controller";
+import { repliesRouter } from "./replies/replies.routes";
 
 export const matchesRouter: Router = Router();
 
@@ -34,6 +35,8 @@ matchesRouter.put(
   requireAuth,
   asyncHandler(c.putMatchLineupHandler),
 );
+
+matchesRouter.use("/:id/replies", repliesRouter);
 
 matchesRouter.get(
   "/:id",

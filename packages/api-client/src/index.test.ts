@@ -297,6 +297,22 @@ describe("ApiClient - Matches methods", () => {
     expect(res.matchId).toBe("m-123");
   });
 
+  it("reads and sets Replies at /api/v1/matches/:id/replies/:teamId", async () => {
+    const calls: [url: string, init?: RequestInit][] = [];
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      calls.push([String(url), init]);
+      return { ok: true, text: async () => JSON.stringify({ matchId: "m-123" }) } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
+    await client.getMatchReplies("m-123", "t-456");
+    await client.setMatchReply("m-123", "t-456", "u-1", { answer: "OUT" });
+
+    expect(calls[0]![0]).toBe("https://api.test/api/v1/matches/m-123/replies/t-456");
+    expect(calls[1]![0]).toBe("https://api.test/api/v1/matches/m-123/replies/t-456/u-1");
+    expect(calls[1]![1]).toMatchObject({ method: "PUT", body: '{"answer":"OUT"}' });
+  });
+
   it("putMatchLineup sends PUT to /api/v1/matches/:id/lineups/:teamId", async () => {
     let capturedUrl = "";
     let capturedInit: RequestInit | undefined;

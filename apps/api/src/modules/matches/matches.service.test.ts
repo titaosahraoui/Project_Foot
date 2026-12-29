@@ -822,9 +822,12 @@ describe("findMatchesForViewer single query list projection (M09-T05 unit)", () 
       mockMatchesWithDetail.length,
     );
 
+    const playersSpy = vi.spyOn(teamsService, "getTeamPlayers").mockResolvedValueOnce(new Map());
+
     const result = await matchesService.getMyMatches("cap-1", { state: "upcoming", page: 1, pageSize: 10 });
 
     expect(findMatchesSpy).toHaveBeenCalledTimes(1);
+    expect(playersSpy).toHaveBeenCalledTimes(1);
     expect(result.items).toHaveLength(2);
     expect(result.items[0]?.id).toBe("match-row-1");
     expect(result.items[0]?.pitch.name).toBe("Pitch 1");

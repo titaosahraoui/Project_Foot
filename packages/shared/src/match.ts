@@ -110,6 +110,56 @@ export const matchViewerActionsSchema = z.object({
 });
 export type MatchViewerActions = z.infer<typeof matchViewerActionsSchema>;
 
+// ---------------------------------------------------------------------------
+// Replies (Spec 22): whether each Player will play
+// ---------------------------------------------------------------------------
+
+export const matchReplyAnswerSchema = z.enum(["IN", "OUT"]);
+export type MatchReplyAnswer = z.infer<typeof matchReplyAnswerSchema>;
+
+export const matchReplySchema = z.object({
+  answer: matchReplyAnswerSchema,
+  /** The Captain answered for the Player. */
+  setByCaptain: z.boolean(),
+  updatedAt: z.string().datetime({ offset: true }),
+});
+export type MatchReply = z.infer<typeof matchReplySchema>;
+
+/** The Team's active Players by their Reply. */
+export const matchReplyCountsSchema = z.object({
+  in: z.number().int().nonnegative(),
+  out: z.number().int().nonnegative(),
+  noReply: z.number().int().nonnegative(),
+});
+export type MatchReplyCounts = z.infer<typeof matchReplyCountsSchema>;
+
+export const setMatchReplySchema = z.object({ answer: matchReplyAnswerSchema }).strict();
+export type SetMatchReplyInput = z.infer<typeof setMatchReplySchema>;
+
+/** Every active Player of one Team with their Reply, or null before they answer. */
+export const matchTeamRepliesSchema = z.object({
+  matchId: z.string().uuid(),
+  teamId: z.string().uuid(),
+  counts: matchReplyCountsSchema,
+  players: z.array(
+    z.object({
+      userId: z.string().uuid(),
+      displayName: z.string(),
+      avatarUrl: z.string().nullable(),
+      reply: matchReplySchema.nullable(),
+    }),
+  ),
+});
+export type MatchTeamReplies = z.infer<typeof matchTeamRepliesSchema>;
+
+/** The viewer's own Reply for one of their Teams in a match, and that Team's counts. */
+export const viewerMatchRepliesSchema = z.object({
+  teamId: z.string().uuid(),
+  reply: matchReplySchema.nullable(),
+  counts: matchReplyCountsSchema,
+});
+export type ViewerMatchReplies = z.infer<typeof viewerMatchRepliesSchema>;
+
 export const matchSummarySchema = z.object({
   id: z.string().uuid(),
   bookingId: z.string().uuid(),
@@ -135,6 +185,11 @@ export const matchSummarySchema = z.object({
   priceAmountMinor: z.number().int().nonnegative(),
   currency: z.string().default("DZD"),
   paymentStatus: offlinePaymentStatusSchema,
+  /**
+   * One entry for each Team of the match the viewer is in now: two for a Player in both. Missing
+   * for everyone else, and from an API without Replies.
+   */
+  viewerReplies: z.array(viewerMatchRepliesSchema).optional(),
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 

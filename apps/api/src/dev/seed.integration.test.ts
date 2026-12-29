@@ -431,7 +431,7 @@ describe("development world", () => {
     expect(requests[0]!.pitch.ownerId).toBe(owner.id);
     expect(requests[0]!.ownerResponseDeadline.getTime()).toBeGreaterThanOrEqual(minDeadline);
 
-    // 5. Confirmed match tomorrow between the core Teams
+    // 5. Confirmed match tomorrow between the core Teams. Only Casbah United has set its Lineup.
     const scheduled = await db.match.findMany({
       where: { status: "SCHEDULED", startAt: { gt: now } },
       include: { lineupSnapshots: { include: { players: true } } },
@@ -441,8 +441,8 @@ describe("development world", () => {
     );
     expect(derby).toBeDefined();
     expect(derby!.pitchOwnerId).toBe(owner.id);
-    expect(derby!.lineupSnapshots).toHaveLength(2);
-    expect(derby!.lineupSnapshots.every((s) => s.players.length === 5)).toBe(true);
+    expect(derby!.lineupSnapshots).toMatchObject([{ teamId: derby!.awayTeamId }]);
+    expect(derby!.lineupSnapshots[0]!.players).toHaveLength(5);
 
     // 6. Played match awaiting scores: only the owner has submitted
     const awaiting = await db.match.findMany({
@@ -462,6 +462,29 @@ describe("development world", () => {
     expect(disputed).toHaveLength(1);
     expect(disputed[0]!.resultSubmissions).toHaveLength(3);
     expect(disputed[0]!.resultDisputes).toMatchObject([{ status: "OPEN" }]);
+  });
+
+  it("has Replies for both coming matches, and one from a Player in a saved Lineup who is Out", async () => {
+    const repliesTo = async (homeCaptain: string) =>
+      db.matchReply.findMany({
+        where: { match: { status: "SCHEDULED", homeCaptain: { email: homeCaptain } } },
+        include: { user: { select: { email: true } } },
+      });
+    const [derby, tonight] = await Promise.all([
+      repliesTo("captain.a@footconnect.local"),
+      repliesTo("captain.c@footconnect.local"),
+    ]);
+
+    for (const replies of [derby, tonight]) {
+      expect(new Set(replies.map((reply) => reply.answer))).toEqual(new Set(["IN", "OUT"]));
+      expect(replies.length).toBeLessThan(10); // some Players haven't answered
+    }
+    expect(derby.some((reply) => reply.setById !== reply.userId)).toBe(true);
+
+    // Atlas Hydra FC plays its saved Lineup, without this Player.
+    const out = derby.find((reply) => reply.user.email === "player.a5@footconnect.local")!;
+    expect(out.answer).toBe("OUT");
+    expect(await db.teamLineupSlot.count({ where: { userId: out.userId, lineup: { teamId: out.teamId } } })).toBe(1);
   });
 
   it("adds notifications for the in-flight states only, some unread", async () => {

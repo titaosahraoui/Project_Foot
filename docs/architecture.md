@@ -77,7 +77,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
 | `bookings`      | Bookings, collision prevention, offline payment state, booking outcomes, team reliability |
-| `matches`       | Scheduled matches, lineup snapshots, hidden score submissions, consensus, result disputes |
+| `matches`       | Scheduled matches, Replies (`replies/`), lineup snapshots, hidden score submissions, consensus, result disputes |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |

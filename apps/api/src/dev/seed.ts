@@ -141,6 +141,7 @@ export async function resetAndSeed(
   const participants: Prisma.MatchParticipantCreateManyInput[] = [];
   const snapshots: Prisma.MatchLineupSnapshotCreateManyInput[] = [];
   const snapshotPlayers: Prisma.MatchLineupPlayerCreateManyInput[] = [];
+  const replies: Prisma.MatchReplyCreateManyInput[] = [];
   const outcomeReports: Prisma.BookingOutcomeReportCreateManyInput[] = [];
   const teamOutcomes: Prisma.BookingTeamOutcomeCreateManyInput[] = [];
   const submissions: Prisma.MatchResultSubmissionCreateManyInput[] = [];
@@ -519,6 +520,8 @@ export async function resetAndSeed(
     status: Prisma.MatchCreateManyInput["status"];
     createdAt: Date;
     change?: SeedFixture["change"];
+    /** This Team's Captain hasn't set a Lineup for the match. */
+    withoutLineup?: TeamKey;
   }): string => {
     const id = randomUUID();
     const sides = [
@@ -547,6 +550,7 @@ export async function resetAndSeed(
         role,
         createdAt: p.createdAt,
       });
+      if (team.def.key === p.withoutLineup) continue;
       const snapshotId = randomUUID();
       snapshots.push({
         id: snapshotId,
@@ -972,6 +976,7 @@ export async function resetAndSeed(
     pitch: PitchKey,
     startAt: Date,
     readBy: string[] = [],
+    withoutLineup?: TeamKey,
   ) => {
     const endAt = plus(startAt, HOUR_MS);
     const confirmedAt = plus(now, -26 * HOUR_MS);
@@ -993,7 +998,17 @@ export async function resetAndSeed(
       createdAt: plus(now, -30 * HOUR_MS),
       confirmedAt,
     });
-    addMatch({ bookingId, home, away, pitch, startAt, endAt, status: "SCHEDULED", createdAt: confirmedAt });
+    const matchId = addMatch({
+      bookingId,
+      home,
+      away,
+      pitch,
+      startAt,
+      endAt,
+      status: "SCHEDULED",
+      createdAt: confirmedAt,
+      withoutLineup,
+    });
     await notify(
       "booking.confirmed",
       `booking:confirmed:${bookingId}`,
@@ -1001,15 +1016,43 @@ export async function resetAndSeed(
       confirmedAt,
       readBy,
     );
+    return matchId;
   };
 
-  // 5. A confirmed match scheduled for tomorrow: the core derby, indoors.
-  await addConfirmedUpcoming("a", "b", "casbah", algiersTime(now, 1, 19), [teamCtx.a.captainId]);
+  /** Replies by a Player's place in the Team, the Captain first. Anyone not listed hasn't answered. */
+  const addReplies = (
+    matchId: string,
+    team: TeamKey,
+    answers: Record<number, "IN" | "OUT">,
+    setByCaptain: number[] = [],
+  ) => {
+    const { id: teamId, players, captainId } = teamCtx[team];
+    for (const [index, answer] of Object.entries(answers)) {
+      const userId = players[Number(index)]!.id;
+      const setById = setByCaptain.includes(Number(index)) ? captainId : userId;
+      replies.push({ matchId, teamId, userId, answer, setById });
+    }
+  };
+
+  // 5. A confirmed match scheduled for tomorrow: the core derby, indoors. Atlas Hydra FC hasn't set
+  //    its Lineup, and the ST of its saved one is Out.
+  const derbyId = await addConfirmedUpcoming(
+    "a",
+    "b",
+    "casbah",
+    algiersTime(now, 1, 19),
+    [teamCtx.a.captainId],
+    "a",
+  );
+  addReplies(derbyId, "a", { 0: "IN", 1: "IN", 4: "OUT" });
+  addReplies(derbyId, "b", { 0: "IN", 1: "IN", 2: "IN", 5: "OUT" }, [2]);
   //    Plus one tonight between background Teams, so the owner's Today view is never empty.
-  await addConfirmedUpcoming("c", "d", "casbah", algiersTime(now, 0, 21), [
+  const tonightId = await addConfirmedUpcoming("c", "d", "casbah", algiersTime(now, 0, 21), [
     teamCtx.c.captainId,
     teamCtx.d.captainId,
   ]);
+  addReplies(tonightId, "c", { 0: "IN", 1: "IN", 2: "IN", 3: "IN" });
+  addReplies(tonightId, "d", { 0: "IN", 1: "OUT", 2: "IN" });
 
   // 6. A played match awaiting score submissions: Team A v Team G at Hydra Arena. It ended within
   //    the last two hours when the Pitch was open, otherwise last night. The owner has reported
@@ -1238,6 +1281,7 @@ export async function resetAndSeed(
     db.matchParticipant.createMany({ data: participants }),
     db.matchLineupSnapshot.createMany({ data: snapshots }),
     db.matchLineupPlayer.createMany({ data: snapshotPlayers }),
+    db.matchReply.createMany({ data: replies }),
     db.bookingOutcomeReport.createMany({ data: outcomeReports }),
     db.bookingTeamOutcome.createMany({ data: teamOutcomes }),
     db.matchResultSubmission.createMany({ data: submissions }),
