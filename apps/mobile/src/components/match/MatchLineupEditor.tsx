@@ -6,14 +6,14 @@ import { PortalHost } from "@rn-primitives/portal";
 import { useEffect, useState } from "react";
 import { Modal, ScrollView, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { FormatCode, MatchDetail } from "@footconnect/shared";
+import type { FormatCode, MatchDetail, MatchTeamReplies } from "@footconnect/shared";
 import { CircleAlert } from "lucide-react-native";
 import { FORMATION_CONFIGS, FormationBoard } from "../team/FormationBoard";
 import { LineupPlayerList } from "../team/LineupPlayerList";
 import { api } from "../../lib/api";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
 import { choosePlayer } from "../../lib/lineup";
-import { keepOutWords, playersOut, startingDraft, teamRepliesAfter } from "../../lib/match-replies";
+import { keepOutWords, playersOut, startingDraft, teamRepliesAfter, type AnswersByPlayer } from "../../lib/match-replies";
 import { useDialogOpen } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
 import { useReplies } from "./useReplies";
@@ -55,10 +55,12 @@ export function MatchLineupEditor({
     queryFn: () => api.getMatchLineups(matchId),
     enabled: open,
   });
+  const matchLineup =
+    (captainTeamId === match.homeTeamId ? matchLineupsQuery.data?.homeTeam : matchLineupsQuery.data?.awayTeam)?.current ?? null;
   const savedLineupsQuery = useQuery({
     queryKey: queryKeys.teamLineups(captainTeamId),
     queryFn: () => api.getTeamLineups(captainTeamId),
-    enabled: open,
+    enabled: open && Boolean(matchLineupsQuery.data) && !matchLineup,
   });
   const hasReplies = Boolean(match.viewerReplies?.some((entry) => entry.teamId === captainTeamId));
   const repliesQuery = useQuery({
@@ -69,11 +71,12 @@ export function MatchLineupEditor({
   const { changes } = useReplies(match);
 
   const members = teamQuery.data?.members ?? [];
-  const matchLineup =
-    (captainTeamId === match.homeTeamId ? matchLineupsQuery.data?.homeTeam : matchLineupsQuery.data?.awayTeam)?.current ?? null;
-  const replies = hasReplies && repliesQuery.data ? teamRepliesAfter(repliesQuery.data, changes) : null;
-  const answers = replies && new Map(replies.players.map((player) => [player.userId, player.reply?.answer ?? null]));
-  const sources = [teamQuery, matchLineupsQuery, savedLineupsQuery, ...(hasReplies ? [repliesQuery] : [])];
+  const answersIn = (replies: MatchTeamReplies | undefined): AnswersByPlayer =>
+    hasReplies && replies
+      ? new Map(teamRepliesAfter(replies, changes).players.map((player) => [player.userId, player.reply?.answer ?? null]))
+      : null;
+  const answers = answersIn(repliesQuery.data);
+  const sources = [teamQuery, matchLineupsQuery, ...(matchLineup ? [] : [savedLineupsQuery]), ...(hasReplies ? [repliesQuery] : [])];
   const loading = sources.some((source) => source.isFetching);
   const ready = !loading && sources.every((source) => source.data);
 
@@ -82,9 +85,16 @@ export function MatchLineupEditor({
 
   // Submit Lineup Mutation
   const submitLineupMutation = useMutation({
-    mutationFn: async () => {
+    /** Saves the Lineup, or returns the question to ask first when somebody in it is Out. */
+    mutationFn: async ({ keepOut }: { keepOut: boolean }): Promise<string | null> => {
       if (!captainTeamId || !match) {
         throw new Error("Missing captain team or match");
+      }
+
+      if (!keepOut && hasReplies && draft) {
+        // Read again: a Player may have said Out while the sheet was open.
+        const out = playersOut(draft, members, answersIn((await repliesQuery.refetch()).data));
+        if (out.length > 0) return keepOutWords(out.map((player) => player.displayName));
       }
 
       const slotsPayload = formationConfig.positions
@@ -103,14 +113,19 @@ export function MatchLineupEditor({
 
       const hasExisting = !!matchLineup;
 
-      return api.submitMatchLineup(matchId, captainTeamId, {
+      await api.submitMatchLineup(matchId, captainTeamId, {
         formationCode: formationConfig.formationCode,
         slots: slotsPayload,
         replace: hasExisting ? true : undefined,
         reason: hasExisting ? "Lineup modified by captain" : undefined,
       });
+      return null;
     },
-    onSuccess: async () => {
+    onSuccess: async (question) => {
+      if (question) {
+        setKeepQuestion(question);
+        return;
+      }
       // Invalidate queries by matchId
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) }),
@@ -148,12 +163,6 @@ export function MatchLineupEditor({
 
   const choose = (userId: string | null) => {
     if (selectedPosition) setDraft((old) => old && choosePlayer(old, selectedPosition, userId));
-  };
-
-  const save = () => {
-    const out = draft ? playersOut(draft, members, answers) : [];
-    if (out.length > 0) setKeepQuestion(keepOutWords(out.map((player) => player.displayName)));
-    else submitLineupMutation.mutate();
   };
 
   const filledCount = draft?.size ?? 0;
@@ -230,7 +239,7 @@ export function MatchLineupEditor({
                 label={isLineupReady ? "Save lineup" : `Choose all ${formationConfig.playerCount} positions`}
                 busy={submitLineupMutation.isPending}
                 disabled={!isLineupReady}
-                onPress={save}
+                onPress={() => submitLineupMutation.mutate({ keepOut: false })}
               />
             </>
           ) : loading || ready ? (
@@ -251,7 +260,7 @@ export function MatchLineupEditor({
           description="Keep them in the Lineup?"
           confirmLabel="Keep them"
           cancelLabel="Change the Lineup"
-          onConfirm={() => submitLineupMutation.mutate()}
+          onConfirm={() => submitLineupMutation.mutate({ keepOut: true })}
           portalHost={PORTAL_HOST}
         />
         <PortalHost name={PORTAL_HOST} />

@@ -121,63 +121,66 @@ export function FormationBoard({
   return (
     <View className="bg-surface-sunken border-border relative aspect-[0.76] w-full max-h-[520px] overflow-hidden rounded-xl border">
       <PitchLines />
-      {config.positions.map((pos) => {
-        const slot = slotMap.get(pos.code);
-        const player = slot ? memberMap.get(slot.userId) : undefined;
-        const selected = selectedPositionCode === pos.code;
-        const answer = player && answers ? (answers.get(player.userId) ?? null) : undefined;
-        const reply = answer === undefined ? null : replyWord(answer);
-        const label = [pos.label, player ? player.displayName : "no Player yet", reply].filter(Boolean).join(", ");
-        const node = (
-          <>
-            <View
-              style={{ width: size, height: size, borderRadius: size / 2 }}
-              className={cn(
-                "items-center justify-center",
-                player ? "bg-card border-border-strong border" : "border-border-strong border border-dashed",
-                selected && "border-primary border-2",
-              )}
-            >
-              <Text className="font-sans-semibold text-foreground text-xs">{pos.code}</Text>
-            </View>
-            <Text
-              numberOfLines={1}
-              className={cn("mt-1 max-w-[76px] text-center text-xs", player ? "text-foreground" : "text-muted-foreground")}
-            >
-              {player ? firstName(player.displayName) : " "}
-            </Text>
-            {reply ? (
-              <Text numberOfLines={1} className="text-xs" style={{ color: answer === "OUT" ? colors.draw : colors.textSecondary }}>
-                {reply}
+      {/* Lifted by the Reply line, so the goalkeeper's isn't cut off at the bottom. */}
+      <View className="absolute inset-x-0 top-0" style={{ bottom: answers ? 20 : 0 }}>
+        {config.positions.map((pos) => {
+          const slot = slotMap.get(pos.code);
+          const player = slot ? memberMap.get(slot.userId) : undefined;
+          const selected = selectedPositionCode === pos.code;
+          const answer = player && answers ? (answers.get(player.userId) ?? null) : undefined;
+          const reply = answer === undefined ? null : replyWord(answer);
+          const label = [pos.label, player ? player.displayName : "no Player yet", reply].filter(Boolean).join(", ");
+          const node = (
+            <>
+              <View
+                style={{ width: size, height: size, borderRadius: size / 2 }}
+                className={cn(
+                  "items-center justify-center",
+                  player ? "bg-card border-border-strong border" : "border-border-strong border border-dashed",
+                  selected && "border-primary border-2",
+                )}
+              >
+                <Text className="font-sans-semibold text-foreground text-xs">{pos.code}</Text>
+              </View>
+              <Text
+                numberOfLines={1}
+                className={cn("mt-1 max-w-[76px] text-center text-xs", player ? "text-foreground" : "text-muted-foreground")}
+              >
+                {player ? firstName(player.displayName) : " "}
               </Text>
-            ) : null}
-          </>
-        );
-        const place = {
-          position: "absolute" as const,
-          left: `${pos.x}%` as const,
-          top: `${pos.y}%` as const,
-          width: 80,
-          transform: [{ translateX: -40 }, { translateY: -size / 2 - 4 }],
-        };
-        return interactive && onSlotPress ? (
-          <Pressable
-            key={pos.code}
-            style={place}
-            className="min-h-11 items-center active:opacity-70"
-            onPress={() => onSlotPress(pos.code, slot?.userId)}
-            accessibilityRole="button"
-            accessibilityLabel={label}
-            accessibilityState={{ selected }}
-          >
-            {node}
-          </Pressable>
-        ) : (
-          <View key={pos.code} style={place} className="items-center" accessible accessibilityLabel={label}>
-            {node}
-          </View>
-        );
-      })}
+              {reply ? (
+                <Text numberOfLines={1} maxFontSizeMultiplier={1.2} className="text-xs" style={{ color: answer === "OUT" ? colors.draw : colors.textSecondary }}>
+                  {reply}
+                </Text>
+              ) : null}
+            </>
+          );
+          const place = {
+            position: "absolute" as const,
+            left: `${pos.x}%` as const,
+            top: `${pos.y}%` as const,
+            width: 80,
+            transform: [{ translateX: -40 }, { translateY: -size / 2 - 4 }],
+          };
+          return interactive && onSlotPress ? (
+            <Pressable
+              key={pos.code}
+              style={place}
+              className="min-h-11 items-center active:opacity-70"
+              onPress={() => onSlotPress(pos.code, slot?.userId)}
+              accessibilityRole="button"
+              accessibilityLabel={label}
+              accessibilityState={{ selected }}
+            >
+              {node}
+            </Pressable>
+          ) : (
+            <View key={pos.code} style={place} className="items-center" accessible accessibilityLabel={label}>
+              {node}
+            </View>
+          );
+        })}
+      </View>
     </View>
   );
 }
