@@ -171,10 +171,12 @@ Off until two variables are set in Render, and `render.yaml` doesn't set them. E
 
 Run the commands in `apps/mobile`. Keys are stored at Expo, never in this repository.
 
+First, on expo.dev, in the project's **Environment variables**, set `EXPO_PUBLIC_SITE_URL` to the marketing site's address for `preview` and `production`. A build made without it shows no link to the privacy policy.
+
 **Android**
 
 1. In the [Firebase console](https://console.firebase.google.com), create a project and add an Android app named `com.footconnect.mobile`. Download its `google-services.json`.
-2. Give the file to the builds: on expo.dev, in the project's **Environment variables**, add `GOOGLE_SERVICES_JSON` as a file, for `development`, `preview` and `production`.
+2. Give the file to the builds: in the same **Environment variables**, add `GOOGLE_SERVICES_JSON` as a file, for `development`, `preview` and `production`.
 3. In Firebase, **Project settings → Service accounts → Generate new private key**. Upload that file with `eas credentials`: **Android → Google Service Account → Push Notifications (FCM V1)**. Then delete it from your computer.
 4. `eas build --platform android --profile preview`, and open its link on the phone.
 
@@ -185,8 +187,6 @@ Run the commands in `apps/mobile`. Keys are stored at Expo, never in this reposi
 3. Open the build's link on the iPhone.
 
 `preview` builds use the pilot API. A `development` build gets its code from this computer instead, for debugging: `pnpm exec expo start --dev-client`. With `pnpm local-world` as its API, no push arrives.
-
-Before a build goes to anyone else, also set `EXPO_PUBLIC_SITE_URL` in the same place, or the app shows no link to the privacy policy.
 
 ### 2. Switch it on
 
@@ -207,8 +207,8 @@ On the same Expo page, turn on enhanced push security: Expo then refuses a push 
 Do this for each platform before anyone else has a build for it. Take the platform out again if a check fails.
 
 - [ ] In Profile → Notifications, **Turn on notifications** shows the phone's prompt, and the page then says **On**.
-- [ ] Have another Team challenge yours, three times: with the app open, in the background, and closed. Open, only the bell's count changes. In the other two, the push arrives and a tap opens the challenge.
-- [ ] Refuse the prompt on a fresh install. **Open settings** opens the phone's settings, and after allowing there, the page says **On** and a push arrives.
+- [ ] Have another Team challenge yours, three times: with the app open, in the background, and closed. Decline each one before the next, because only one can wait between the same two windows. Open, only the bell's count changes. In the other two, the push arrives and a tap opens the challenge.
+- [ ] Refuse the prompt on a fresh install. Android may let the app ask a second time: refuse again. **Open settings** then opens the phone's settings, and after allowing there, the page says **On** and a push arrives.
 - [ ] Sign out. Nothing arrives any more.
 
 From 23:00 to 08:00 in Algiers, a push arrives without sound.
