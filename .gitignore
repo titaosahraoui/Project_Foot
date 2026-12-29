@@ -28,6 +28,10 @@ Vault/
 !apps/mobile/.env
 !apps/mobile/.env.example
 
+# Firebase: the app's settings, and the private key that Expo sends pushes with
+google-services.json
+*-firebase-adminsdk-*.json
+
 # Prisma
 **/prisma/generated/
 

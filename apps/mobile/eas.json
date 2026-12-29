@@ -9,12 +9,18 @@
       "distribution": "internal"
     },
     "preview": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://footconnect-api.onrender.com"
+      },
       "distribution": "internal",
       "ios": {
         "simulator": false
       }
     },
     "production": {
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://footconnect-api.onrender.com"
+      },
       "autoIncrement": true,
       "ios": {
         "simulator": false
