@@ -17,14 +17,17 @@ import {
   type TestTeam,
 } from "../../test/match-world";
 import { handleLifecycleJob, reconcileLifecycleDeadlines } from "../../workers/lifecycle.worker";
+import * as notificationsService from "../notifications/notifications.service";
 import * as matchesService from "./matches.service";
 import { setReply } from "./replies/replies.service";
 
 const HOUR_MS = 3_600_000;
 const inHours = (hours: number) => new Date(Date.now() + hours * HOUR_MS);
 const hoursBefore = (date: Date, hours: number) => new Date(date.getTime() - hours * HOUR_MS);
-/** Tuesday 20:00 in Algiers. */
-const tuesday = new Date("2027-03-09T19:00:00.000Z");
+/** A Tuesday at 20:00 in Algiers, two to three weeks away. */
+const tuesday = new Date();
+tuesday.setUTCDate(tuesday.getUTCDate() + 14 + ((9 - tuesday.getUTCDay()) % 7));
+tuesday.setUTCHours(19, 0, 0, 0);
 
 afterAll(clearMatchWorld);
 
@@ -128,7 +131,9 @@ describe("when the match is scheduled", () => {
   it("gives the date when the match is six days away or more", async () => {
     const { matchId } = await scheduled(tuesday);
     await drainOutbox(hoursBefore(tuesday, 6 * 24));
-    expect([...(await bodies(matchId, "MATCH_SCHEDULED"))][0]).toContain(", Tue 9 Mar 20:00 at Test Pitch.");
+    expect([...(await bodies(matchId, "MATCH_SCHEDULED"))][0]).toContain(
+      `, Tue ${tuesday.getUTCDate()} ${tuesday.toLocaleString("en-GB", { month: "short", timeZone: "UTC" })} 20:00 at`,
+    );
   });
 
   it("asks the Players in the Teams when it is sent, and nobody after kick-off", async () => {
@@ -397,5 +402,16 @@ describe("when a Player goes Out", () => {
     await saveTestLineup(home, inHours(-1));
     await setReply(shared, matchId, away.id, shared, "IN");
     expect(await outMessages(matchId)).toMatchObject([{ recipientUserId: home.captainId }]);
+  });
+
+  it("forgets it when the Player deletes their account", async () => {
+    const { home, matchId } = await world(inHours(48));
+    await saveTestLineup(home, inHours(-1));
+    const player = home.playerIds[1]!;
+    await setReply(player, matchId, home.id, player, "OUT");
+    expect(await outMessages(matchId)).toHaveLength(1);
+    await withTransaction((tx) => notificationsService.deleteNotificationsOf(player, tx));
+    expect(await outMessages(matchId)).toEqual([]);
+    expect(await prisma.notificationOutbox.count({ where: { eventKey: { contains: player } } })).toBe(0);
   });
 });

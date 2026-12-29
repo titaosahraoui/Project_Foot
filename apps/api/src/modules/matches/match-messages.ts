@@ -91,6 +91,7 @@ export async function announceCancellation(
   if (!match) return;
   // Nobody who hasn't been asked yet needs to hear about it at all.
   await notificationsService.withdrawOutboxEvent(scheduledKey(matchId), new Date(), tx);
+  await notificationsService.dropPushesAboutMatch(matchId, tx);
 
   const sides = await getSides(match, tx);
   const told = await notificationsService.getNotifiedUserIds(
@@ -236,7 +237,7 @@ export async function tellCaptainPlayerIsOut(
 
   await notificationsService.sendReminder(
     // Each time they go Out, as the Captain may have counted on them again.
-    `match:out:${match.id}:${teamId}:${playerId}:${now.getTime()}`,
+    `${notificationsService.playerOutKey(playerId)}${match.id}:${teamId}:${now.getTime()}`,
     {
       eventType: "match.player_out",
       matchId: match.id,

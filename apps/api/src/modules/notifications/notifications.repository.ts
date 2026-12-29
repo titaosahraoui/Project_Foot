@@ -137,6 +137,13 @@ export async function deleteNotificationsOf(
   await db.notification.deleteMany({ where: { recipientUserId } });
 }
 
+/** Deletes the events whose key starts like this, with everyone's notifications of them. */
+export async function deleteEvents(eventKeyPrefix: string, db: RepositoryContext): Promise<void> {
+  const where = { eventKey: { startsWith: eventKeyPrefix } };
+  await db.notification.deleteMany({ where });
+  await db.notificationOutbox.deleteMany({ where });
+}
+
 // ---------------------------------------------------------------------------
 // Transactional Outbox Repository (M13-T04)
 // ---------------------------------------------------------------------------

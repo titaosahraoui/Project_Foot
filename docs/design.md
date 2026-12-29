@@ -588,7 +588,7 @@ _(spec #312)_
 - "In the Lineup" means the Lineup set for the match, or the saved one if none is set. A Captain isn't told about themselves, or about a Reply they set. A Player who says In and then Out again is announced again.
 - The counts and "is out" go to the Captain the match was scheduled with, who sets its Lineup, while they are in the Team. Once they have left, they go to the Team's Captain.
 - The worker rebuilds both reminders when it starts. A late 24-hour message is still sent until 2 hours before kick-off, and a late 2-hour one until kick-off.
-- A match cancelled before its first message was sent sends none. The date is added when the match is six days away or more.
+- A match cancelled before its first message was sent sends none, and pushes about it that are still waiting are dropped. "Is out" is deleted when that Player deletes their account. The date is added when the match is six days away or more.
 
 ### Pushes to a Player's phone
 

@@ -133,9 +133,18 @@ export async function markAllNotificationsRead(
   return repo.markAllNotificationsRead(actorUserId, new Date(), tx);
 }
 
-/** Deletes every notification of a Player who deleted their account. */
-export function deleteNotificationsOf(userId: string, tx: RepositoryContext): Promise<void> {
-  return repo.deleteNotificationsOf(userId, tx);
+/** How the event keys start that tell a Captain, by name, that this Player is out. */
+export const playerOutKey = (playerId: string) => `match:out:${playerId}:`;
+
+/** Deletes every notification of a Player who deleted their account, and those that name them. */
+export async function deleteNotificationsOf(userId: string, tx: RepositoryContext): Promise<void> {
+  await repo.deleteNotificationsOf(userId, tx);
+  await repo.deleteEvents(playerOutKey(userId), tx);
+}
+
+/** What the Inbox already says about a cancelled match no longer reaches the phones. */
+export function dropPushesAboutMatch(matchId: string, tx: RepositoryContext): Promise<void> {
+  return pushService.dropPushesAbout("match", matchId, tx);
 }
 
 // ---------------------------------------------------------------------------
