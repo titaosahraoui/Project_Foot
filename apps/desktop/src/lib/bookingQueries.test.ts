@@ -10,6 +10,8 @@ function seeded() {
     queryKeys.ownerTodayBookings("p1", "a", "b"),
     queryKeys.ownerScheduleBookings("p1", "a", "b"),
     queryKeys.viewerActionQueue(),
+    queryKeys.directBookings(null, "a", "b"),
+    queryKeys.directBooking("d1"),
     queryKeys.bookingDetail("b1"),
     queryKeys.bookingDetail("b2"),
     queryKeys.matchResultStatus("m1"),
@@ -29,6 +31,8 @@ describe("invalidateOwnerBookingQueries", () => {
     expect(stale(qc, queryKeys.ownerTodayBookings("p1", "a", "b"))).toBe(true);
     expect(stale(qc, queryKeys.ownerScheduleBookings("p1", "a", "b"))).toBe(true);
     expect(stale(qc, queryKeys.viewerActionQueue())).toBe(true);
+    expect(stale(qc, queryKeys.directBookings(null, "a", "b"))).toBe(true);
+    expect(stale(qc, queryKeys.directBooking("d1"))).toBe(true);
     expect(stale(qc, queryKeys.bookingDetail("b1"))).toBe(false);
     expect(stale(qc, queryKeys.matchResultStatus("m1"))).toBe(false);
     expect(stale(qc, queryKeys.teamReliability("t1"))).toBe(false);

@@ -88,7 +88,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 
 - Created only by an Admin, with a one-time temporary password that must be changed at first sign-in.
 - Manages only their own Pitches: Game Options, Operating Hours, Closures, Buffer and Lead Time.
-- Records customers who book by phone or at the venue as Direct Bookings, so Players aren't offered that time. _(API: spec #313)_
+- Records customers who book by phone or at the venue as Direct Bookings, so Players aren't offered that time. _(spec #313)_
 - Confirms or declines Booking requests, and can cancel a confirmed Booking with a reason. An owner cancellation never counts against either Team.
 - Marks payment as _Paid at venue_ or _Waived_, and can undo the mark.
 - Sees what their Pitches took, what is still owed and which hours stay empty. _(API: spec #315)_
@@ -577,9 +577,9 @@ The mobile app shares the dashboard's **Stadium-at-Night** visual language and, 
 
 The dashboard is organised around the owner's day. There's no public sign-up, and the sign-in page explains how to get an account.
 
-1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, outcomes and scores by deadline.
+1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, outcomes and scores by deadline. The numbers, the board and the list include Direct Bookings.
 2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability.
-3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, and pending and confirmed Bookings.
+3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, pending and confirmed Bookings, and Direct Bookings.
 4. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
 5. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
 
@@ -590,6 +590,10 @@ When the dashboard's window isn't in front, a Pitch Owner also gets a **Windows 
 Closing the window hides it for a signed-in Pitch Owner, and the dashboard stays in the tray, next to the clock. The first time, a Windows alert says so. For an Admin, or signed out, it quits. The tray icon opens the window, and its menu has **Open** and **Quit**; starting the dashboard again opens the window that's already running. **Settings**, in a Pitch Owner's account menu, holds "Keep running when I close the window" (on) and "Start with Windows" (off). _(spec #311)_
 
 Every Booking opens into one shared detail view. That view holds every action: confirm or decline, payment marking, owner cancellation, outcome report and score submission.
+
+**New booking** adds a Direct Booking in a panel at the right. It opens from a button on Today and Schedule, from Ctrl+K, and from a click on a free part of the board, which fills in the Pitch and the half-hour and puts the cursor on the customer's name. The Pitch's first Game Option is chosen, so a name and Enter are enough. When the time is refused, the form says what is there. It opens a Booking or Direct Booking over the form, which keeps what was typed; for a Closure it links to the Pitch's Closures, which leaves the form. Outside Operating Hours, or inside the Buffer, the button becomes **Add anyway**. A click outside doesn't close it. _(spec #313)_
+
+A Direct Booking has its own colour, a phone icon and the word **Direct**, and its own panel: payment, Change, Cancel booking and, once it has started, Didn't come. One whose customer didn't come leaves the board and the count, but stays in the list and the Schedule so its payment can be settled. Until it's waived, its Price still counts as expected. _(spec #313)_
 
 ## Notifications and Deadlines
 

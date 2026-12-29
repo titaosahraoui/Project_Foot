@@ -32,7 +32,7 @@ interface CommandSpec {
 }
 
 /**
- * Every Booking command the Pitch Owner can send, with one shared status. A command's key is
+ * Every Booking and Direct Booking command the Pitch Owner can send, with one shared status. A command's key is
  * settled on success or `STATE_CONFLICT` and kept on other errors, so a retry replays it.
  */
 export function useBookingCommands() {
@@ -132,29 +132,49 @@ export function useBookingCommands() {
         failure: "The outcome could not be reported. Try again.",
         invalidate: { bookingId: booking.id, teamIds: [booking.challengerTeamId, booking.opponentTeamId] },
       }),
-    updatePayment,
+    updatePayment: (bookingId: string, next: OfflinePaymentStatus, previous: OfflinePaymentStatus) =>
+      savePayment((paymentStatus) => api.updateBookingPaymentStatus(bookingId, { paymentStatus }), { bookingId }, next, previous),
+    updateDirectPayment: (id: string, next: OfflinePaymentStatus, previous: OfflinePaymentStatus) =>
+      savePayment((paymentStatus) => api.updateDirectBookingPayment(id, { paymentStatus }), {}, next, previous),
+    cancelDirect: (id: string) =>
+      run({
+        command: null,
+        call: () => api.cancelDirectBooking(id),
+        success: "Booking cancelled. The time is free again.",
+        failure: "The booking could not be cancelled. Try again.",
+        invalidate: {},
+      }),
+    markDidNotCome: (id: string) =>
+      run({
+        command: null,
+        call: () => api.markDirectBookingDidNotCome(id),
+        success: "Marked as didn't come. The time is free again.",
+        failure: "The booking could not be changed. Try again.",
+        invalidate: {},
+      }),
   };
 
   /** Records the payment; the toast's Undo puts back `previous`. */
-  function updatePayment(
-    bookingId: string,
+  function savePayment(
+    save: (status: OfflinePaymentStatus) => Promise<unknown>,
+    invalidate: Invalidation,
     next: OfflinePaymentStatus,
     previous: OfflinePaymentStatus,
     failureIn: CommandSpec["failureIn"] = "state",
   ): Promise<boolean> {
     return run({
       command: null,
-      call: () => api.updateBookingPaymentStatus(bookingId, { paymentStatus: next }),
+      call: () => save(next),
       success: `Marked as ${PAYMENT_LABELS[next].toLowerCase()}.`,
       undo: () => {
         if (running.current) {
           toast.error("Another change is still saving. Try Undo again in a moment.");
           return;
         }
-        void updatePayment(bookingId, previous, next, "toast");
+        void savePayment(save, invalidate, previous, next, "toast");
       },
       failure: "The payment could not be saved. Try again.",
-      invalidate: { bookingId },
+      invalidate,
       failureIn,
     });
   }

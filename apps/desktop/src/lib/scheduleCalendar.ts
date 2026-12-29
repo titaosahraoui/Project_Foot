@@ -1,4 +1,4 @@
-import type { BookingDetailDto, PitchAvailabilityRule, PitchDetail } from "@footconnect/shared";
+import type { BookingDetailDto, DirectBooking, PitchAvailabilityRule, PitchDetail } from "@footconnect/shared";
 import {
   formatAlgiersTime,
   formatTimeRange,
@@ -44,6 +44,9 @@ export interface PitchScheduleDay {
   operatingRules: PitchAvailabilityRule[];
   closures: ScheduledClosure[];
   bookings: ScheduledBooking[];
+  /** Not the cancelled ones. A customer who didn't come stays, so the owner can still settle the price. */
+  directBookings: DirectBooking[];
+  /** Bookings and Direct Bookings that have time on the day. */
   totalBookingsCount: number;
   pendingCount: number;
   confirmedCount: number;
@@ -53,6 +56,7 @@ export interface PitchWeekScheduleTotals {
   totalBookings: number;
   confirmedBookings: number;
   pendingBookings: number;
+  directBookings: number;
   totalClosures: number;
 }
 
@@ -65,6 +69,7 @@ export interface BuildPitchWeekScheduleParams {
   days: WeekDayInfo[];
   pitch: PitchDetail | null | undefined;
   bookings: BookingDetailDto[];
+  directBookings?: readonly DirectBooking[];
   todayDateStr?: string;
 }
 
@@ -114,12 +119,13 @@ export function getPaymentStatusBadge(
 
 /**
  * One Pitch's week in Algiers days: each day's Operating Hours (or "Closed"), the active Closures
- * overlapping it, and its pending and confirmed Bookings by kickoff time, with the week's totals.
+ * overlapping it, its pending and confirmed Bookings by kickoff time, and its Direct Bookings, with the week's totals.
  */
 export function buildPitchWeekSchedule({
   days,
   pitch,
   bookings,
+  directBookings = [],
   todayDateStr,
 }: BuildPitchWeekScheduleParams): PitchWeekSchedule {
   const activeClosures = (pitch?.blocks ?? []).filter((b) => b.cancelledAt === null);
@@ -133,6 +139,7 @@ export function buildPitchWeekSchedule({
   let totalBookings = 0;
   let confirmedBookings = 0;
   let pendingBookings = 0;
+  let totalDirectBookings = 0;
   const countedClosureIds = new Set<string>();
 
   const scheduleDays: PitchScheduleDay[] = days.map((day) => {
@@ -226,6 +233,13 @@ export function buildPitchWeekSchedule({
     // Sort bookings by kickoff time ascending
     dayBookings.sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
+    const dayDirectBookings = directBookings.filter(
+      (d) => d.status !== "CANCELLED" && new Date(d.startAt).getTime() < dayEndMs && new Date(d.endAt).getTime() > dayStartMs,
+    );
+    const directCount = dayDirectBookings.filter((d) => d.status === "BOOKED").length;
+    totalBookings += directCount;
+    totalDirectBookings += directCount;
+
     const pendingCount = dayBookings.filter((b) => b.isPending).length;
     const confirmedCount = dayBookings.filter((b) => b.isConfirmed).length;
 
@@ -241,7 +255,8 @@ export function buildPitchWeekSchedule({
       operatingRules: dayRules,
       closures: dayClosures,
       bookings: dayBookings,
-      totalBookingsCount: dayBookings.length,
+      directBookings: dayDirectBookings,
+      totalBookingsCount: dayBookings.length + directCount,
       pendingCount,
       confirmedCount,
     };
@@ -253,6 +268,7 @@ export function buildPitchWeekSchedule({
       totalBookings,
       confirmedBookings,
       pendingBookings,
+      directBookings: totalDirectBookings,
       totalClosures: countedClosureIds.size,
     },
   };

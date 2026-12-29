@@ -37,6 +37,7 @@ export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNum
       <Tile label="Bookings today" value={summary.bookings}>
         <span className="text-xs text-muted-foreground">
           {summary.confirmed} confirmed, {summary.waiting} waiting for you
+          {summary.direct > 0 && `, ${summary.direct} direct`}
         </span>
       </Tile>
 

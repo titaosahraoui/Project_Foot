@@ -36,8 +36,8 @@ export function sortByResponseDeadline<T extends { ownerResponseDeadline: string
   return [...items].sort((a, b) => new Date(a.ownerResponseDeadline).getTime() - new Date(b.ownerResponseDeadline).getTime());
 }
 
-/** How a Booking's state is drawn: the colour family of its badge and board block. */
-export type BookingTone = "waiting" | "confirmed" | "playing" | "played" | "closed";
+/** How a Booking's state is drawn: the colour family of its badge and board block. `direct` is a Direct Booking's. */
+export type BookingTone = "direct" | "waiting" | "confirmed" | "playing" | "played" | "closed";
 
 const CLOSED_LABELS: Record<Exclude<BookingStatus, "PENDING_OWNER_CONFIRMATION" | "CONFIRMED">, string> = {
   DECLINED: "Declined",
@@ -65,6 +65,11 @@ export function bookingStatus(
     return { label: "Confirmed", tone: "confirmed" };
   }
   return { label: CLOSED_LABELS[b.status], tone: "closed" };
+}
+
+/** "Atlas Hydra FC v Kouba Stars". */
+export function bookingTitle(b: { challengerTeam?: { name: string } | null; opponentTeam?: { name: string } | null }): string {
+  return `${b.challengerTeam?.name ?? "Challenger Team"} v ${b.opponentTeam?.name ?? "Opponent Team"}`;
 }
 
 export const PAYMENT_LABELS: Record<OfflinePaymentStatus, string> = {

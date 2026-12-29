@@ -166,6 +166,11 @@ export function formatTimeRange(startMinute: number, endMinute: number): string 
   return `${minutesToTimeString(startMinute)} – ${minutesToTimeString(endMinute)}`;
 }
 
+/** A typed Algiers date (YYYY-MM-DD) and time (HH:mm) as an instant: Algiers is UTC+1 all year. */
+export function algiersInstant(dateStr: string, timeStr: string): Date {
+  return new Date(`${dateStr}T${timeStr}:00+01:00`);
+}
+
 /** An instant as the Algiers calendar date (YYYY-MM-DD) and 24h time (HH:mm). */
 export function utcIsoToAlgiersLocal(iso: string): { dateStr: string; timeStr: string } {
   const date = new Date(iso);

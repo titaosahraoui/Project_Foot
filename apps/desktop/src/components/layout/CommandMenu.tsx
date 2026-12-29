@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useBookingPanels } from "@/components/bookings/BookingPanels";
 import {
   Command,
   CommandDialog,
@@ -53,6 +54,7 @@ const GROUPS = ["Go to", "Pitches", "Create"] as const;
 function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { newBooking } = useBookingPanels();
   const { data: pitches } = useQuery({
     queryKey: queryKeys.myPitches(),
     queryFn: () => api.getMyPitches(),
@@ -62,7 +64,8 @@ function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (
 
   function select(item: PaletteItem) {
     onOpenChange(false);
-    if (item.group === "Pitches") void navigate({ to: item.to, params: item.params });
+    if (item.to === null) newBooking();
+    else if (item.group === "Pitches") void navigate({ to: item.to, params: item.params });
     else void navigate({ to: item.to });
   }
 

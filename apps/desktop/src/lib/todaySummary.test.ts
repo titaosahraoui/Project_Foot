@@ -26,6 +26,7 @@ describe("summarizeToday", () => {
       bookings: 7,
       confirmed: 5,
       waiting: 2,
+      direct: 0,
       nextKickoff: { startAt: "2026-12-10T18:00:00Z", pitchName: "Hydra Arena" },
       expectedMinor: 3_650_000,
       paidMinor: 2_300_000,
@@ -47,7 +48,7 @@ describe("summarizeToday", () => {
   });
 
   it("is all zeros on a day with no Bookings", () => {
-    expect(summarizeToday([], "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
+    expect(summarizeToday([], "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, direct: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
   });
 });
 
@@ -55,7 +56,29 @@ describe("summarizeToday, the day's edges", () => {
   it("leaves out a Booking that started yesterday and runs past midnight", () => {
     // 23:00 on the 9th to 00:30 on the 10th, Algiers: the API returns it for the 10th because it overlaps.
     const late = b("late", "CONFIRMED", "2026-12-09T22:00:00Z", 5_000, "PAID_AT_VENUE", hydra);
-    expect(summarizeToday([late], "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
+    expect(summarizeToday([late], "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, direct: 0, nextKickoff: null, expectedMinor: 0, paidMinor: 0 });
     expect(summarizeToday([late], "2026-12-09", new Date("2026-12-09T12:00:00Z"))).toMatchObject({ bookings: 1, paidMinor: 500_000 });
+  });
+});
+
+describe("summarizeToday, with Direct Bookings", () => {
+  const direct = (id: string, status: "BOOKED" | "CANCELLED" | "DID_NOT_COME", price: number, paymentStatus: OfflinePaymentStatus) =>
+    ({ id, status, startAt: "2026-12-10T17:50:00Z", priceAmountMinor: price * 100, paymentStatus, pitch: casbah }) as TodayBooking;
+
+  it("counts them in the Bookings, the next kick-off and the money", () => {
+    expect(summarizeToday([...day, direct("d1", "BOOKED", 4000, "PAID_AT_VENUE")], "2026-12-10", now)).toEqual({
+      bookings: 8,
+      confirmed: 5,
+      waiting: 2,
+      direct: 1,
+      nextKickoff: { startAt: "2026-12-10T17:50:00Z", pitchName: "Casbah Indoor Five" },
+      expectedMinor: 4_050_000,
+      paidMinor: 2_700_000,
+    });
+  });
+
+  it("leaves out a cancelled one, and keeps only the money of a customer who didn't come", () => {
+    const list = [direct("x", "CANCELLED", 4000, "PAID_AT_VENUE"), direct("n", "DID_NOT_COME", 3000, "UNPAID")];
+    expect(summarizeToday(list, "2026-12-10", now)).toEqual({ bookings: 0, confirmed: 0, waiting: 0, direct: 0, nextKickoff: null, expectedMinor: 300_000, paidMinor: 0 });
   });
 });

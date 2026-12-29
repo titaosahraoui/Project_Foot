@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BookingStatus } from "@footconnect/shared";
-import { algiersMinuteOfDay, boardBookings, boardOffset, buildTodayBoard, DEFAULT_BOARD_WINDOW } from "./todayBoard";
+import { algiersMinuteOfDay, boardBookings, boardOffset, boardStartAt, buildTodayBoard, DEFAULT_BOARD_WINDOW } from "./todayBoard";
 
 // 2026-12-10 is a Thursday, dayOfWeek 4.
 const dateStr = "2026-12-10";
@@ -126,5 +126,27 @@ describe("the board's Bookings", () => {
     expect(board.lanes[0]?.hoursUnknown).toBe(true);
     expect(board.lanes[0]?.open).toEqual([{ startMinute: board.window.startMinute, endMinute: board.window.endMinute }]);
     expect(board.lanes[0]?.blocks).toHaveLength(1);
+  });
+});
+
+describe("Direct Bookings on the board", () => {
+  it("draws the booked ones only: the others freed their time", () => {
+    const direct = (id: string, status: "BOOKED" | "CANCELLED" | "DID_NOT_COME") => ({ id, pitchId: "p1", status, startAt: "2026-12-10T18:00:00Z", endAt: "2026-12-10T19:00:00Z" });
+    const board = buildTodayBoard({
+      dateStr,
+      now,
+      pitches: [{ id: "p1", rules: [] }],
+      bookings: [direct("d", "BOOKED"), direct("x", "CANCELLED"), direct("n", "DID_NOT_COME")],
+    });
+    expect(board.lanes[0]?.blocks.map((b) => b.bookingId)).toEqual(["d"]);
+  });
+});
+
+describe("boardStartAt", () => {
+  it("turns a click into the half-hour it fell in, and never past the board", () => {
+    // The board starts at 09:00 and an hour is 64 px.
+    expect(boardStartAt(0, DEFAULT_BOARD_WINDOW, dateStr)).toBe("2026-12-10T08:00:00.000Z");
+    expect(boardStartAt(11 * 64 + 40, DEFAULT_BOARD_WINDOW, dateStr)).toBe("2026-12-10T19:30:00.000Z");
+    expect(boardStartAt(14 * 64, DEFAULT_BOARD_WINDOW, dateStr)).toBe("2026-12-10T21:30:00.000Z");
   });
 });
