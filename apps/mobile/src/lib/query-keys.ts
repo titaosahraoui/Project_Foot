@@ -36,6 +36,8 @@ export const queryKeys = {
     return ["my-matches", state, params] as const;
   },
   match: (id: string) => ["match", id] as const,
+  /** Every match page, after something changes what the viewer may see. */
+  allMatches: ["match"] as const,
   /** The viewer's view of a match's scores: what they submitted, the agreed score, the result. */
   matchResult: (id: string) => ["match-result-status", id] as const,
   matchLineups: (id: string) => ["match-lineups", id] as const,

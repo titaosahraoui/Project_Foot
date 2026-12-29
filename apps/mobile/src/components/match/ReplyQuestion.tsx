@@ -32,7 +32,7 @@ function ReplyQuestion({ match, now }: { match: MatchSummary; now: Date }) {
           </React.Fragment>
         );
       })}
-      <ApiProblem title="Couldn't save your Reply" message={problem} />
+      <ApiProblem title="Couldn't save your Reply" message={problem?.message} />
     </Panel>
   );
 }

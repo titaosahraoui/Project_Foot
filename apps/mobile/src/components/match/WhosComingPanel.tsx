@@ -46,6 +46,7 @@ function WhosComingPanel({ match, teamId, now }: { match: MatchSummary; teamId: 
   const { counts, players } = teamRepliesAfter(query.data, changes);
   const canAnswer = viewerId === (home ? match.homeCaptainId : match.awayCaptainId) && takesReplies(match, now);
   const short = canAnswer ? shortWords(counts.in, match.format) : null;
+  const failed = players.find((player) => player.userId === problem?.userId);
   const countsWords = replyCountsWords(counts);
 
   return (
@@ -113,7 +114,7 @@ function WhosComingPanel({ match, teamId, now }: { match: MatchSummary; teamId: 
           </View>
         );
       })}
-      <ApiProblem title="Couldn't save the Reply" message={problem} />
+      <ApiProblem title={`Couldn't save ${failed ? `${failed.displayName}'s` : "the"} Reply`} message={problem?.message} />
     </Panel>
   );
 }

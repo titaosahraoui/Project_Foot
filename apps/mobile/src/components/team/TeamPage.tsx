@@ -179,6 +179,9 @@ export function TeamPage({
     mutationFn: () => api.leaveTeam(teamId, user!.id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
+      // Its matches no longer ask for a Reply or show Who's coming, also on a page already open.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myMatches() });
+      void queryClient.resetQueries({ queryKey: queryKeys.allMatches });
       onLeft();
     },
   });

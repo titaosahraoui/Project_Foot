@@ -1,5 +1,7 @@
+import { ApiError } from "@footconnect/api-client";
 import type { MatchDetail, MatchReplyAnswer, MatchSummary, PaginatedMatches } from "@footconnect/shared";
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
+import * as React from "react";
 import { AccessibilityInfo, Platform } from "react-native";
 import { api } from "../../lib/api";
 import { useAuth } from "../../lib/auth-context";
@@ -14,6 +16,13 @@ export function useReplies(matchId: string) {
   const { user } = useAuth();
   const viewerId = user?.id ?? "";
   const queryClient = useQueryClient();
+  // Kept here because a mutation only reports its latest call, and an earlier one can fail behind it.
+  const [problem, setProblem] = React.useState<{ userId: string; message: string }>();
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: queryKeys.matchReplies(matchId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.myMatches() });
+  };
   const mutationKey = queryKeys.setReply(matchId);
   const changes = useMutationState({
     filters: { mutationKey, status: "pending" },
@@ -35,16 +44,16 @@ export function useReplies(matchId: string) {
         { queryKey: queryKeys.myMatches() },
         (page) => page && { ...page, items: page.items.map(answered) },
       );
+      refresh();
+      setProblem((last) => (last?.userId === change.userId ? undefined : last));
     },
-    onError: (err) => {
+    onError: (err, change) => {
+      setProblem({ userId: change.userId, message: errorText(err) });
+      // Only when the API refused: with no connection, a refetch would fail too and hide the match.
+      if (err instanceof ApiError) refresh();
       if (Platform.OS === "ios") {
         AccessibilityInfo.announceForAccessibilityWithOptions(`Couldn't save the Reply. ${errorText(err)}`, { queue: true });
       }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.matchReplies(matchId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.myMatches() });
     },
   });
   return {
@@ -52,7 +61,8 @@ export function useReplies(matchId: string) {
     changes,
     setReply: (teamId: string, userId: string, answer: MatchReplyAnswer) =>
       mutation.mutate({ teamId, userId, actorId: viewerId, answer, at: new Date().toISOString() }),
-    problem: mutation.isError ? errorText(mutation.error) : undefined,
+    /** The last answer that couldn't be saved, until that Player's next one is. */
+    problem,
   };
 }
 
