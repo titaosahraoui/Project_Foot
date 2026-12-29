@@ -253,7 +253,7 @@ export const en = {
   privacy: {
     headline: "Privacy policy",
     lead: "What FootConnect stores about you, why, who sees it, and what happens when you delete your account.",
-    updated: "Last updated: 27 December 2026",
+    updated: "Last updated: 29 December 2026",
     sections: [
       {
         title: "What you give us",
@@ -274,6 +274,7 @@ export const en = {
           "Your matches, Lineups, submitted scores and results, your Elo and Division, and your Teams' Elo and reliability.",
           "Your Player code: six characters we give you, so that a Captain can invite you.",
           "The notifications we sent you and whether you read them.",
+          "If you turn on notifications: your phone's address for receiving them, and which kinds you chose.",
           "Your sign-ins: which app, when it started and when it was last used.",
           "A copy of our answer to some of your requests, so that a request sent twice is handled once.",
           "Technical logs of requests to our service: the time, the page or action, your IP address and the type of device or app. Our host deletes them after 7 days.",
@@ -308,6 +309,7 @@ export const en = {
         points: [
           "Supabase hosts the database, in Ireland.",
           "Render runs the service, in Germany.",
+          "If you turn on notifications, their text passes through Expo, then Apple or Google, to reach your phone.",
         ],
       },
       {
