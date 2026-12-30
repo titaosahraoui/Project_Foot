@@ -246,7 +246,7 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 
 - The Pitch Owner enters the score once the match has ended. It counts for the Tournament at once, and it also records that both Teams came.
 - A knockout match that ended level needs its Shootout. For Elo it's a draw.
-- For 24 hours each Captain can dispute the score with a reason. After that it's the Verified Result, method `PITCH_OWNER`, and Elo moves. A dispute goes to an Admin, and Elo waits for them.
+- For 24 hours either Captain can dispute the score with a reason. A score has one dispute: once a Captain has opened it, the other can't add theirs. After that it's the Verified Result, method `PITCH_OWNER`, and Elo moves. A dispute goes to an Admin, and Elo waits for them.
 - The Admin's score takes its place in the table and in who goes through. A match that hasn't started then gets the right Teams, with a new Booking, and both Teams are told. A match that has started keeps its Teams. The group's other place then goes to whichever of the group's first two Teams isn't in a started match, so no Team is in two matches. If both could have it, the Team already there stays.
 - A knockout match whose Booking was cancelled can have lost its time to something else. It then gets its Teams and no Booking.
 
