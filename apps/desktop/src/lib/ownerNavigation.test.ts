@@ -29,12 +29,17 @@ describe("owner navigation items and admin access", () => {
 
   describe("getOwnerNavItems", () => {
     it("names the owner pages in sentence case, with icon keys", () => {
-      expect(getOwnerNavItems()).toEqual([
+      expect(getOwnerNavItems(["PITCH_OWNER"])).toEqual([
         { label: "Today", to: "/", icon: "today" },
         { label: "Requests", to: "/requests", icon: "requests" },
         { label: "Schedule", to: "/schedule", icon: "schedule" },
         { label: "Pitches", to: "/pitches", icon: "pitches" },
+        { label: "Insights", to: "/insights", icon: "insights" },
       ]);
+    });
+
+    it("leaves Insights out for an Admin, whom the API refuses", () => {
+      expect(getOwnerNavItems(["ADMIN"]).map((item) => item.label)).toEqual(["Today", "Requests", "Schedule", "Pitches"]);
     });
   });
 

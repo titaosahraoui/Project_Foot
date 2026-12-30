@@ -1,4 +1,4 @@
-import type { CheckWeeklyBookingInput } from "@footconnect/shared";
+import type { CheckWeeklyBookingInput, InsightsQuery } from "@footconnect/shared";
 import type { DisputeStatusFilter } from "./adminDisputes";
 
 /**
@@ -50,6 +50,10 @@ export const queryKeys = {
   /** Every date of a new or extended Weekly Booking, checked before saving. Holds no customer details. */
   weeklyBookingCheck: (target: CheckWeeklyBookingInput | { id: string; endDay: string } | null) =>
     ["direct-bookings", "weekly-check", target] as const,
+  /** Prefix of every Insights query: the numbers are worked out from the Bookings, so they change with them. */
+  insightsAll: () => ["insights"] as const,
+  /** What the owner's Pitches (or one) brought in between two days (`getInsights`). */
+  insights: (query: InsightsQuery) => ["insights", query] as const,
   /** One Booking with its detail, as the Booking modal reads it. */
   bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
   /** One match fixture (`getMatch`). */

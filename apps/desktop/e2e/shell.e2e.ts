@@ -16,6 +16,7 @@ test("a Pitch Owner moves between the owner pages from the sidebar", async ({ da
     ["REQUESTS", "Booking Requests"],
     ["SCHEDULE", "Pitch Schedule"],
     ["PITCHES", "Pitches"],
+    ["INSIGHTS", "Insights"],
     ["TODAY", "Today"],
   ] as const) {
     await nav.getByRole("link", { name: label }).click();

@@ -1,6 +1,6 @@
 import type { AuthUser } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
-import { adminGate, afterSignIn, sessionGate } from "./gates";
+import { adminGate, afterSignIn, pitchOwnerGate, sessionGate } from "./gates";
 
 function user(overrides: Partial<AuthUser> = {}): AuthUser {
   return { id: "u1", roles: ["PITCH_OWNER"], mustChangePassword: false, ...overrides } as AuthUser;
@@ -40,6 +40,13 @@ describe("adminGate", () => {
 
   it("sends a Pitch Owner back home", () => {
     expect(adminGate(user({ roles: ["PITCH_OWNER"] }))).toEqual({ to: "/" });
+  });
+});
+
+describe("pitchOwnerGate", () => {
+  it("lets a Pitch Owner see their Insights, and sends an Admin home", () => {
+    expect(pitchOwnerGate(user({ roles: ["PITCH_OWNER"] }))).toBeNull();
+    expect(pitchOwnerGate(user({ roles: ["ADMIN"] }))).toEqual({ to: "/" });
   });
 });
 

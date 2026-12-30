@@ -91,7 +91,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Records customers who book by phone or at the venue as Direct Bookings, so Players aren't offered that time. _(spec #313)_
 - Confirms or declines Booking requests, and can cancel a confirmed Booking with a reason. An owner cancellation never counts against either Team.
 - Marks payment as _Paid at venue_ or _Waived_, and can undo the mark.
-- Sees what their Pitches took, what is still owed and which hours stay empty. _(API: spec #315)_
+- Sees what their Pitches took, what is still owed and which hours stay empty. _(spec #315)_
 - Reports each Team's booking outcome and submits an independent match score.
 - Can't alter Captain submissions or change Elo directly.
 
@@ -605,9 +605,15 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
 2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability.
 3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, pending and confirmed Bookings, and Direct Bookings.
 4. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
-5. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
+5. **Insights** (Pitch Owners only): what the Pitches, or one of them, brought in this week, this month, last month or in the last 3 whole months. The choice stays in the address. _(spec #315)_
+   - Taken, Unpaid, Occupancy and Bookings, with the change from [the period before](#insights-spec-315), and the money still to come.
+   - **When your Pitches are full:** occupancy for each hour of the week. Every open hour shows its percentage, or a dash while it's still to come, so the shade is only extra help. The arrow keys move between the hours.
+   - Requests by what became of them, with the value of the expired ones and the usual time to answer.
+   - Notes say that past figures use today's Operating Hours, and which Pitches can't reach 100% because of their Buffer.
+   - With no Bookings yet, the page says what will appear, with a link to add a Pitch or a booking.
+6. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
 
-The dashboard refreshes its Bookings and the Requests badge every 15 seconds. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_
+The dashboard refreshes its Bookings and the Requests badge every 15 seconds, and Insights every minute. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_
 
 When the dashboard's window isn't in front, a Pitch Owner also gets a **Windows alert** for a new Booking request, for a request with 1 hour left to answer, and for a confirmed Booking a Team cancelled. Several at once become one alert with a count. The alert says what happened and promises no click; the same news waits inside the dashboard. With the window in front, only the dashboard shows it. What happened before sign-in raises none, and neither Admins nor a signed-out window get any. _(spec #311)_
 

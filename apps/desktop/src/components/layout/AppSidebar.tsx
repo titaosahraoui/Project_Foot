@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { CalendarDays, Inbox, LayoutDashboard, MapPin, Scale, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, Inbox, LayoutDashboard, MapPin, Scale, Users, type LucideIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -33,6 +33,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   requests: Inbox,
   schedule: CalendarDays,
   pitches: MapPin,
+  insights: ChartColumn,
   "pitch-owners": Users,
   disputes: Scale,
 };
@@ -66,7 +67,7 @@ export function AppSidebar() {
           <SidebarGroup>
             <SidebarGroupContent>
               <SidebarMenu>
-                {getOwnerNavItems().map((item) => (
+                {getOwnerNavItems(user?.roles).map((item) => (
                   <NavMenuItem
                     key={item.to}
                     item={item}

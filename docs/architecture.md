@@ -105,7 +105,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
 ## Clients
 
 - **Mobile:** tabs Home, Play, Team and Profile, with Notifications behind the bell on Home ([ADR 0006](adr/0006-player-app-draws-its-own-tab-bar.md)). The competitive loop is the home experience. Screens are flat in `src/screens/`, and components are grouped by feature in `src/components/`.
-- **Desktop:** Pitch Owner operations (today's schedule, pending requests, outcome and score entry, pitch management) and Admin queues (Pitch Owners, disputes). It is organised into Today, Requests, Schedule, Pitches and Admin ([ADR 0004](adr/0004-owner-dashboard-is-a-tauri-desktop-app.md)).
+- **Desktop:** Pitch Owner operations (today's schedule, pending requests, outcome and score entry, pitch management) and Admin queues (Pitch Owners, disputes). It is organised into Today, Requests, Schedule, Pitches, Insights and Admin ([ADR 0004](adr/0004-owner-dashboard-is-a-tauri-desktop-app.md)).
 
 ## Deferred
 
