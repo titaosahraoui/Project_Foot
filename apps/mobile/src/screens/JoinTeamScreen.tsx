@@ -48,7 +48,7 @@ export function JoinTeamScreen({ navigation, route }: Props) {
     onSuccess: async (team) => {
       if (!team.isMember) return;
       await refreshMyTeams();
-      showTeam(navigation, team.id);
+      showTeam(navigation, route.key, team.id);
     },
     onError: (error) => {
       const message = teamCodeProblem(error);
@@ -69,7 +69,7 @@ export function JoinTeamScreen({ navigation, route }: Props) {
         void queryClient.invalidateQueries({ queryKey });
       }
       await refreshMyTeams();
-      showTeam(navigation, team.id);
+      showTeam(navigation, route.key, team.id);
     },
     onError: (error) => announce(`Couldn't join the Team. ${teamCodeProblem(error)}`),
   });

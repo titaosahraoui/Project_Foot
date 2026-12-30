@@ -202,8 +202,8 @@ function CaptainActions({
       queryClient.invalidateQueries({ queryKey: queryKeys.team(team.id) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myTeams }),
       queryClient.invalidateQueries({ queryKey: queryKeys.teamLineups(team.id) }),
-      // Removing a Player replaces it.
-      queryClient.invalidateQueries({ queryKey: queryKeys.teamLink(team.id) }),
+      // Removing a Player replaces it, so the old one mustn't stay on screen.
+      queryClient.resetQueries({ queryKey: queryKeys.teamLink(team.id) }),
     ]);
   const others = team.members.filter((m) => m.userId !== viewerId);
   const archived = team.status === "ARCHIVED";

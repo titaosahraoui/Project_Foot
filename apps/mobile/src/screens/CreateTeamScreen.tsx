@@ -33,7 +33,7 @@ function errorText(err: unknown): string {
  * first. You become its Captain. In the Team tab the new Team then shows there; elsewhere its Team
  * page replaces this one. With an API from before cities there is only the name.
  */
-export function CreateTeamScreen({ navigation }: Props) {
+export function CreateTeamScreen({ navigation, route }: Props) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const openCities = useOpenCities(true);
@@ -49,7 +49,7 @@ export function CreateTeamScreen({ navigation }: Props) {
     mutationFn: (input: CreateTeamInput) => api.createTeam(input),
     onSuccess: (team) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
-      showTeam(navigation, team.id);
+      showTeam(navigation, route.key, team.id);
     },
   });
 

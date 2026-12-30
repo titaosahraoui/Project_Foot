@@ -43,7 +43,7 @@ export function InviteTeam({ team, lime = false }: { team: Pick<TeamDetail, "id"
     onError: () => {
       say(`Couldn't make a new ${noun}. Check your connection and try again.`, true);
       // It may have worked with only the answer lost, and then the one shown is dead.
-      void queryClient.invalidateQueries({ queryKey });
+      void queryClient.resetQueries({ queryKey });
     },
   });
 
@@ -60,8 +60,8 @@ export function InviteTeam({ team, lime = false }: { team: Pick<TeamDetail, "id"
     if (isExpired) void refetch();
   }, [isExpired, refetch]);
 
-  if (link.isPending) return <ScreenState state="loading" />;
-  if (!link.data) return <ScreenState state="error" onRetry={() => void link.refetch()} />;
+  if (link.isPending || (isExpired && link.isFetching)) return <ScreenState state="loading" />;
+  if (!link.data || (isExpired && link.isError)) return <ScreenState state="error" onRetry={() => void link.refetch()} />;
 
   const { code, expiresAt } = link.data;
   const url = shareableLink(SITE_URL, code);

@@ -98,7 +98,8 @@ export function watchTeamLinks(links: Links, storage: Storage, app: AppPages) {
 
   const stop = links.onNext(hear);
   const start = async () => {
-    hear(await links.first().catch(() => null));
+    const first = await links.first().catch(() => null);
+    if (!heard) hear(first);
     const saved = await storage.read().catch(() => null);
     // A link opened now is newer than the one kept.
     if (heard) return;

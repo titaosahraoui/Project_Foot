@@ -6,16 +6,17 @@ import { encode } from "uqr";
 
 /** The light edge cameras need around a QR code, in squares. */
 const EDGE = 4;
+const MAX_SIZE = 184;
 
-/** A text as a QR code, at most `maxSize` wide. Dark on white with a white edge, so cameras read it in the dark theme. */
-export function QrCode({ text, label, maxSize = 184 }: { text: string; label: string; maxSize?: number }) {
+/** A text as a QR code, at most `MAX_SIZE` wide. Dark on white with a white edge, so cameras read it in the dark theme. */
+export function QrCode({ text, label }: { text: string; label: string }) {
   const { squares, path } = React.useMemo(() => {
     const { size, data } = encode(text, { ecc: "M", border: EDGE });
     const dark = data.flatMap((row, y) => row.flatMap((isDark, x) => (isDark ? [`M${x} ${y}h1v1h-1z`] : [])));
     return { squares: size, path: dark.join("") };
   }, [text]);
   // Whole points per square, so every edge is sharp.
-  const size = squares * Math.max(1, Math.floor(maxSize / squares));
+  const size = squares * Math.max(1, Math.floor(MAX_SIZE / squares));
   return (
     <View
       accessible
