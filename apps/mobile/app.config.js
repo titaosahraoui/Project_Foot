@@ -3,6 +3,7 @@
  */
 module.exports = ({ config }) => {
   const plugins = [...config.plugins];
+  const ios = { ...config.ios };
   const android = { ...config.android };
 
   // Registers the address Google's sheet returns to on iPhone.
@@ -16,5 +17,21 @@ module.exports = ({ config }) => {
   const googleServicesFile = process.env.GOOGLE_SERVICES_JSON;
   if (googleServicesFile) android.googleServicesFile = googleServicesFile;
 
-  return { ...config, plugins, android };
+  // The site's Team links open the app, once the site names this app too (apps/landing/src/lib/appLinks.ts).
+  // In lower case: Android compares the host letter by letter.
+  const siteUrl = process.env.EXPO_PUBLIC_SITE_URL?.trim().toLowerCase() ?? "";
+  const siteHost = /^https:\/\/([^/:]+)/.exec(siteUrl)?.[1];
+  if (siteHost) {
+    ios.associatedDomains = [`applinks:${siteHost}`];
+    android.intentFilters = [
+      {
+        action: "VIEW",
+        autoVerify: true,
+        data: ["/join", "/en/join"].map((path) => ({ scheme: "https", host: siteHost, path })),
+        category: ["BROWSABLE", "DEFAULT"],
+      },
+    ];
+  }
+
+  return { ...config, plugins, ios, android };
 };

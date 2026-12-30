@@ -225,6 +225,66 @@ From 23:00 to 08:00 in Algiers, a push arrives without sound.
 
 Take the platform out of `PUSH_PLATFORMS` and deploy. The Inbox carries on. When it's switched on again, only the last 2 hours are sent.
 
+## Switching on links that open the app directly
+
+A Team link then opens the Team in the app, without the Join page in between. Off until the site names the app and the app names the site. **Until then, and on a phone without the app, the link opens the page.** Tracked in #333.
+
+### What must be true first
+
+- [ ] The marketing site is live at the address you'll keep. The address is built into the app, so changing it later takes a new build.
+- [ ] For iPhone, the Apple Developer membership.
+
+Use the address that doesn't redirect. With both `footconnect.example` and `www.footconnect.example` in Vercel, one redirects to the other, and a phone doesn't follow it.
+
+### 1. The address
+
+- In the site's Vercel project, set `VITE_SITE_URL` to it, in lower case, for example `https://footconnect.example`.
+- On expo.dev, in **Environment variables**, set `EXPO_PUBLIC_SITE_URL` to exactly the same, for `preview` and `production`. Its visibility must not be **Secret**: `eas build` can't read a secret when it registers the domain with Apple.
+
+### 2. The files on the site
+
+In the site's Vercel project, for Production, then deploy it again. The build stops on a value of the wrong shape, and the old version keeps serving.
+
+| Variable                    | Value                                                                                                    |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `VITE_APPLE_TEAM_ID`        | The team's 10 characters, under Membership details                                                       |
+| `VITE_ANDROID_FINGERPRINTS` | The SHA-256 fingerprint of each key that signs the app, comma-separated. Not the SHA-1 shown next to it   |
+
+`eas credentials --platform android`, run in `apps/mobile`, shows the fingerprint of our own builds: choose the `preview` profile, and let it create a key if there is none. **Google Play signs the app again with its own key:** once the app is there, add the one from Play Console, under **App signing**.
+
+Check that both answer `200` with `content-type: application/json`, and no redirect:
+
+```bash
+curl -i https://footconnect.example/.well-known/apple-app-site-association
+curl -i https://footconnect.example/.well-known/assetlinks.json
+```
+
+iPhones read Apple's copy, which can be a day behind: `https://app-site-association.cdn-apple.com/a/v1/footconnect.example`. Wait until it shows the file.
+
+### 3. A build for each phone
+
+Only now, because a phone checks the site when it installs the app. The commands are in "Switching on push notifications", under **Keys and builds**. For iPhone, sign in to Apple when it asks, so the domain is added to the app's identifier. Delete an older build from the phone first.
+
+### 4. Check on real phones
+
+On an iPhone and an Android phone, with a link sent by WhatsApp:
+
+- [ ] With the app installed and closed, it opens the Team. The same with the app in the background.
+- [ ] Signed out, the Team shows after signing in.
+- [ ] Without the app, it opens the page, with the code.
+
+If the page opens instead of the app:
+
+- **Android:** `adb shell pm get-app-links com.footconnect.mobile` should say `verified` beside the address. Otherwise the fingerprint is usually wrong.
+- **iPhone:** hold the link in Notes. If the menu offers FootConnect, the phone knows the link: choosing it there makes the next ones open the app.
+
+### Switch it off again
+
+Remove the two variables and deploy the site. It isn't immediate:
+
+- **iPhone:** a new install can still read Apple's copy for a day. Phones that already have the app check about once a week.
+- **Android:** up to Android 14, a phone that already has the app keeps opening the links in it until the app is updated or installed again. From Android 15, it may take a week.
+
 ## Changing the database
 
 1. In Supabase, open the project → **Connect** and copy the transaction pooler URI (port 6543, add `?pgbouncer=true&sslmode=require`) and the session pooler URI (port 5432, add `?sslmode=require`). Don't use the direct `db.<ref>.supabase.co` host: it's IPv6 only.
