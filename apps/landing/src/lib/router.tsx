@@ -43,8 +43,17 @@ export function useRoute(): { route: Route | null; locale: Locale } {
   return { route: resolveRoute(pathname), locale: localeOf(pathname) };
 }
 
+/** The `#…` part of the address, or `null` where it can't be known: on the server and while hydrating. */
+export function useHash(): string | null {
+  return useSyncExternalStore(
+    subscribe,
+    () => window.location.hash,
+    () => null,
+  );
+}
+
 export function navigate(path: string): void {
-  if (path === window.location.pathname) return;
+  if (path.split("#")[0] === window.location.pathname) return;
   window.history.pushState(null, "", path);
   window.dispatchEvent(new Event(NAVIGATE_EVENT));
   window.scrollTo(0, 0);

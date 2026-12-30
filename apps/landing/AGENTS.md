@@ -49,7 +49,9 @@ Add `?scene=light` or `?scene=full` to any home URL to force a path while checki
 
 ## Routes
 
-French at the root, English under `/en`: `/`, `/pitch-owners`, `/privacy`, `/delete-account`, and the same four under `/en`. Routes are defined in `src/lib/routes.ts`. There is no redirect based on browser language.
+French at the root, English under `/en`: `/`, `/pitch-owners`, `/privacy`, `/delete-account`, `/join`, and the same five under `/en`. Routes are defined in `src/lib/routes.ts`. There is no redirect based on browser language.
+
+`/join` is where a Team link leads (spec #314): `/en/join#K7M4QX9P`. **The Team code after the `#` never leaves the browser**, so no request may carry it: `main.tsx` cuts it from the address Vercel Analytics reports. It stays in the address while the visitor is on the page: the language switch passes it on, and "Skip to content" doesn't replace it. Search engines, the sitemap and the menus leave the page out, and it has no canonical address, because phones share a page by that address and it has no code. **Open FootConnect** opens `footconnect://join#<code>`, which only our own builds answer, not Expo Go.
 
 ## Prerendering and SEO
 

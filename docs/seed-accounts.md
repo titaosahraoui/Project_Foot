@@ -46,7 +46,7 @@ Spec #282. Start from `pnpm local-world --fresh`.
 
 Spec #314. For the QR code and the link, set `EXPO_PUBLIC_SITE_URL` in `apps/mobile/.env` first, for example `https://footconnect.example`. Without it, the app shares only the code.
 
-1. Sign in as `captain.a@footconnect.local` and open the Team tab. **Invite your Team** is under Captain's actions: share the link, and read the QR code with another phone's camera. The page it leads to comes with #332.
+1. Sign in as `captain.a@footconnect.local` and open the Team tab. **Invite your Team** is under Captain's actions: share the link, and read the QR code with another phone's camera. It leads to the site's Join page: to see it, run `pnpm --filter @footconnect/landing dev` and open `http://localhost:3100/en/join#<code>`. **Open FootConnect** there does nothing in Expo Go: it needs our own build.
 2. Sign out, create an account and answer "Where do you play?". In the Team tab, open **Have a Team code?** and type the code. The Team shows first; **Join this Team** joins it.
 3. The Captain finds "New Player" in the Inbox, and it opens the Team.
 4. **A code through sign-up:** sign out, and open `exp://<this computer's address>:8081/--/join#<code>` from the phone's Notes or Safari. Create an account: after "Where do you play?", the Team shows.

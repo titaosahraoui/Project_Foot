@@ -1,5 +1,5 @@
 import { marketing } from "@footconnect/ui";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { useMotion } from "@/components/motion/MotionProvider";
 import { subscribeScroll } from "@/components/motion/scrollFrame";
 import { useI18n } from "@/i18n";
@@ -12,6 +12,14 @@ const NAV_SCROLL = {
   topZone: marketing.layout.navH,
   tolerance: marketing.motion.scroll.navTolerance,
 };
+
+/** Moves to the content without changing the address: on the Join page its `#` part is the Team code. */
+function skipToContent(event: MouseEvent) {
+  event.preventDefault();
+  const main = document.getElementById("main");
+  main?.setAttribute("tabindex", "-1");
+  main?.focus();
+}
 
 /**
  * The site nav. It stays at the top of the viewport, hides while the visitor scrolls down and returns
@@ -45,7 +53,7 @@ export function SiteNav({ page }: { page: PageId | null }) {
 
   return (
     <header className={classes}>
-      <a className="skip-link" href="#main">
+      <a className="skip-link" href="#main" onClick={skipToContent}>
         {t.nav.skipToContent}
       </a>
       <Link to={pathFor("home", locale)} className="site-nav__brand" aria-label={t.nav.homeAria}>

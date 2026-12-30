@@ -42,7 +42,16 @@ export function EmailCapture({ endpoint }: { endpoint: string }) {
   const failed = status === "invalid" || status === "error";
 
   return (
-    <form className="email-capture" onSubmit={handleSubmit} noValidate>
+    // The endpoint is also the form's own address, so an email sent before this script runs, or without
+    // it, still reaches the form service. Otherwise it would end up in the page's address.
+    <form
+      className="email-capture"
+      action={endpoint}
+      method="post"
+      onSubmit={handleSubmit}
+      noValidate
+    >
+      <input type="hidden" name="locale" value={locale} />
       <label className="visually-hidden" htmlFor={inputId}>
         {t.cta.emailLabel}
       </label>

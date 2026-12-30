@@ -13,6 +13,7 @@ export const en = {
     pitchOwnersTitle: "FootConnect for Pitch Owners",
     privacyTitle: "Privacy policy | FootConnect",
     deleteAccountTitle: "Delete your account | FootConnect",
+    joinTitle: "You're invited to a Team | FootConnect",
     notFoundTitle: "Page not found | FootConnect",
     /** Descriptions show under the title in search results and link previews: about 150 characters. */
     homeDescription:
@@ -23,6 +24,8 @@ export const en = {
       "What FootConnect stores about Players and Pitch Owners, why, who sees it, and what deleting an account erases and keeps.",
     deleteAccountDescription:
       "How to delete your FootConnect account, in the app or by writing to us, and what is erased and what stays.",
+    joinDescription:
+      "Open this link to join your Team on FootConnect, the app for competitive amateur football in Algiers.",
     notFoundDescription: "This page doesn't exist. Go back to the FootConnect home page.",
   },
   nav: {
@@ -413,6 +416,27 @@ export const en = {
         points: [],
       },
     ] as LegalSection[],
+  },
+  /** Where a Team link leads. The app is in English, so every language quotes its labels in English. */
+  join: {
+    headline: "You're invited to a Team",
+    lead: "Open FootConnect to see the Team. You join only when you tap “Join this Team”.",
+    codeLabel: "Team code",
+    copy: "Copy",
+    copied: "Copied.",
+    copyFailed: "The code couldn't be copied. Select it and copy it yourself.",
+    open: "Open FootConnect",
+    withoutCode: {
+      title: "This link has no Team code",
+      body: "Ask your Captain for the Team link. It's in the app's Team tab, under “Invite your Team”. A Team code has eight characters, like K7M4-QX9P.",
+    },
+    withoutJavaScript:
+      "Your Team code is the eight characters after the # in this page's address. In the FootConnect app, open the Team tab, tap “Have a Team code?” and enter it. If the address has no code, ask your Captain for the Team link.",
+    noApp: {
+      title: "Don't have the app yet?",
+      afterSigningUp:
+        "After signing up, open the Team tab, tap “Have a Team code?” and enter your Team code.",
+    },
   },
   /** In place of the contact address, until there is one (`VITE_CONTACT_EMAIL`). */
   contactPending: "Our contact address will be published here before the app opens.",
