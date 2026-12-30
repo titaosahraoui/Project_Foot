@@ -86,9 +86,9 @@ export async function updateKnockout(
   tournamentId: string,
   locks: TournamentLocks,
   changedBy: string,
-  now: Date,
   tx: RepositoryContext,
 ): Promise<NewMatch[]> {
+  const now = new Date(); // kick-off can pass while waiting for the locks
   const tournament = (await repo.findTournamentById(tournamentId, tx))!;
   // A cancelled tournament still takes the scores of the matches played, and nobody goes on.
   if (tournament.status !== "DRAWN") return [];

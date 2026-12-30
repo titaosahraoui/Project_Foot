@@ -360,9 +360,10 @@ export async function cancelTournament(
       assertHost(current, userId);
       if (current.status !== "CANCELLED") {
         await lockTeamsAndPitches(teamIdsOf(current), current, tx);
-        const toCome = current.matches.filter((match) => match.startAt > now).map((match) => match.id);
-        await bookingsService.cancelTournamentBookings(toCome, { cancelledByUserId: userId, reason }, now, tx);
-        await repo.cancelTournament(id, { cancelledAt: now, cancellationReason: reason }, tx);
+        const cancelledAt = new Date(); // kick-off can pass while waiting for the locks
+        const toCome = current.matches.filter((match) => match.startAt > cancelledAt).map((match) => match.id);
+        await bookingsService.cancelTournamentBookings(toCome, { cancelledByUserId: userId, reason }, cancelledAt, tx);
+        await repo.cancelTournament(id, { cancelledAt, cancellationReason: reason }, tx);
       }
       return id;
     },

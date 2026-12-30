@@ -69,7 +69,7 @@ export async function enterScore(
       const locks = await lockTeamsAndPitches(teamIdsOf(tournament), tournament, tx);
       const disputeBy = await matchesService.enterTournamentScore(matchId, input, userId, now, tx);
       await updateMatch(match.id, score, tx);
-      entered = { matchId, disputeBy, scheduled: await updateKnockout(tournamentId, locks, userId, now, tx) };
+      entered = { matchId, disputeBy, scheduled: await updateKnockout(tournamentId, locks, userId, tx) };
       return tournamentId;
     },
   );
@@ -103,12 +103,11 @@ export async function correctScore(
   tournamentMatchId: string,
   input: TournamentScoreInput,
   locks: TournamentLocks,
-  now: Date,
   tx: RepositoryContext,
 ): Promise<matchesService.NewMatch[]> {
   const match = (await findMatchById(tournamentMatchId, tx))!;
   await updateMatch(match.id, toScoreData(match, input, shootoutOf(match)), tx);
-  const scheduled = await updateKnockout(match.tournamentId, locks, adminId, now, tx);
+  const scheduled = await updateKnockout(match.tournamentId, locks, adminId, tx);
   logLifecycleTransition({
     actorId: adminId,
     transition: "tournament.score_corrected",

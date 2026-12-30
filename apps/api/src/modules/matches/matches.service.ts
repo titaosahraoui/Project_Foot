@@ -1820,7 +1820,22 @@ export async function disputeMatchResult(
     throw new HttpError(403, "Only a Captain can dispute the Pitch Owner's score", "FORBIDDEN");
   }
 
-  // 2. Check window state
+  // 2. Idempotent check, first: their dispute closed the window
+  const existingOpenDispute = match.resultDisputes.find(
+    (d) => d.status === "OPEN" && d.openedById === actorId,
+  );
+  if (existingOpenDispute) {
+    if (existingOpenDispute.reason === parsed.reason) {
+      return toMatchResultDisputeDto(existingOpenDispute);
+    }
+    throw new HttpError(
+      409,
+      "An open dispute with a different reason already exists for this match",
+      "STATE_CONFLICT",
+    );
+  }
+
+  // 3. Check window state
   const window = match.consensusWindow;
   if (!window || window.status !== "OPEN") {
     throw new HttpError(
@@ -1830,7 +1845,7 @@ export async function disputeMatchResult(
     );
   }
 
-  // 3. Check deadline
+  // 4. Check deadline
   if (now.getTime() >= window.closesAt.getTime()) {
     throw new HttpError(
       409,
@@ -1839,7 +1854,7 @@ export async function disputeMatchResult(
     );
   }
 
-  // 4. Check dissenting role
+  // 5. Check dissenting role
   let dissentingRole = window.dissentingRole;
   if (!dissentingRole && !isTournament) {
     const submittedRoles = new Set(match.resultSubmissions.map((s) => s.role));
@@ -1857,21 +1872,6 @@ export async function disputeMatchResult(
       403,
       `Only the dissenting role (${dissentingRole}) can dispute the proposed majority result`,
       "FORBIDDEN",
-    );
-  }
-
-  // 5. Idempotent check
-  const existingOpenDispute = match.resultDisputes.find(
-    (d) => d.status === "OPEN" && d.openedById === actorId,
-  );
-  if (existingOpenDispute) {
-    if (existingOpenDispute.reason === parsed.reason) {
-      return toMatchResultDisputeDto(existingOpenDispute);
-    }
-    throw new HttpError(
-      409,
-      "An open dispute with a different reason already exists for this match",
-      "STATE_CONFLICT",
     );
   }
 
@@ -2153,7 +2153,6 @@ export async function resolveMatchResultDispute(
         tournamentMatchId,
         score,
         tournamentLocks,
-        now,
         tx,
       );
     }
