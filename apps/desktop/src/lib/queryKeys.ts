@@ -1,3 +1,4 @@
+import type { CheckWeeklyBookingInput } from "@footconnect/shared";
 import type { DisputeStatusFilter } from "./adminDisputes";
 
 /**
@@ -42,6 +43,13 @@ export const queryKeys = {
     ["direct-bookings", "list", pitchId, from, to] as const,
   /** One Direct Booking (`getDirectBooking`). */
   directBooking: (id: string) => ["direct-bookings", "detail", id] as const,
+  /** One Weekly Booking (`getWeeklyBooking`). Its dates are Direct Bookings, so its keys share their prefix. */
+  weeklyBooking: (id: string | null) => ["direct-bookings", "weekly", id] as const,
+  /** The Weekly Bookings with three dates or fewer left, for Today. */
+  endingWeeklyBookings: () => ["direct-bookings", "weekly-ending"] as const,
+  /** Every date of a new or extended Weekly Booking, checked before saving. Holds no customer details. */
+  weeklyBookingCheck: (target: CheckWeeklyBookingInput | { id: string; endDay: string } | null) =>
+    ["direct-bookings", "weekly-check", target] as const,
   /** One Booking with its detail, as the Booking modal reads it. */
   bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
   /** One match fixture (`getMatch`). */

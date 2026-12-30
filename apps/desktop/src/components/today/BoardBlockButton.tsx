@@ -1,4 +1,5 @@
 import { BOOKING_TONES } from "@/components/bookings/BookingSheetHeader";
+import { WeeklyIcon } from "@/components/bookings/WeeklyIcon";
 import type { BookingTone } from "@/lib/bookingPresentation";
 import { BOARD_PX_PER_HOUR, boardOffset, type BoardBlock, type BoardWindow } from "@/lib/todayBoard";
 import { cn } from "@/lib/utils";
@@ -8,6 +9,8 @@ interface BoardBlockButtonProps {
   /** Both Teams, or a Direct Booking's customer. */
   title: string;
   status: { label: string; tone: BookingTone };
+  /** A date of a Weekly Booking. `label` says so too. */
+  isWeekly: boolean;
   /** The whole block in a sentence, for the tooltip and screen readers. */
   label: string;
   window: BoardWindow;
@@ -15,7 +18,7 @@ interface BoardBlockButtonProps {
 }
 
 /** One Booking or Direct Booking on the board, placed by its time: who it is for and a status line. */
-export function BoardBlockButton({ block, title, status, label, window, onOpen }: BoardBlockButtonProps) {
+export function BoardBlockButton({ block, title, status, isWeekly, label, window, onOpen }: BoardBlockButtonProps) {
   const { className: toneClass, icon: Icon } = BOOKING_TONES[status.tone];
   const height = ((block.endMinute - block.startMinute) / 60) * BOARD_PX_PER_HOUR;
   const hasStatusLine = height >= 40;
@@ -43,6 +46,7 @@ export function BoardBlockButton({ block, title, status, label, window, onOpen }
     >
       <span className="flex max-w-full items-baseline gap-1.5 font-medium text-foreground">
         <span className="truncate">{title}</span>
+        {isWeekly && <WeeklyIcon className="size-3 self-center text-info" />}
         {/* A 30-minute block has one line, and the colour alone must not say it is Direct. */}
         {!hasStatusLine && status.tone === "direct" && <span className="shrink-0 font-normal text-info">Direct</span>}
       </span>

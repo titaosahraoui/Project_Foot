@@ -6,8 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
-import { customerLabel, newDirectBookingForm, type NewBookingStart } from "@/lib/directBookings";
-import { formatAlgiersDateTime } from "@/lib/formatTime";
+import { newDirectBookingForm, type NewBookingStart } from "@/lib/directBookings";
 import { queryKeys } from "@/lib/queryKeys";
 import { DirectBookingForm } from "./DirectBookingForm";
 import { ClashSheet } from "./DirectBookingSheet";
@@ -35,8 +34,8 @@ export function NewBookingSheet({ start, onClose }: { start: NewBookingStart; on
           <DirectBookingForm
             pitches={pitches}
             initial={() => newDirectBookingForm({ ...start, pitchId }, new Date())}
-            onSaved={(booking) => {
-              toast.success(`${customerLabel(booking)} added, ${formatAlgiersDateTime(booking.startAt)}.`);
+            onSaved={(message) => {
+              toast.success(message);
               onClose();
             }}
             onCancel={onClose}
