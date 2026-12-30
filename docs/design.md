@@ -610,7 +610,7 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
    - **When your Pitches are full:** occupancy for each hour of the week. Every open hour shows its percentage, or a dash while it's still to come, so the shade is only extra help. The arrow keys move between the hours.
    - Requests by what became of them, with the value of the expired ones and the usual time to answer.
    - Notes say that past figures use today's Operating Hours, and which Pitches can't reach 100% because of their Buffer.
-   - With no Bookings yet, the page says what will appear, with a link to add a Pitch or a booking.
+   - With no Bookings to show or compare with, the page also says what will appear, with a link to add a Pitch or a booking.
 6. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
 
 The dashboard refreshes its Bookings and the Requests badge every 15 seconds, and Insights every minute. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_

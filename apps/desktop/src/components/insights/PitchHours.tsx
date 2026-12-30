@@ -81,7 +81,10 @@ export function PitchHours({ hours, bufferNote }: PitchHoursProps) {
                       data-hour={`${row}-${day}`}
                       tabIndex={row === stop.row && day === stop.day ? 0 : -1}
                       aria-label={hourLabel(day, time, cell)}
-                      onFocus={() => setTabStop({ row, day })}
+                      onFocus={() => {
+                        setTabStop({ row, day });
+                        setPointed(null); // The arrow keys win over a pointer left on the table.
+                      }}
                       onMouseEnter={() => setPointed({ row, day })}
                       className={cn(
                         "h-9 rounded-sm text-center outline-none focus-visible:ring-2 focus-visible:ring-ring",

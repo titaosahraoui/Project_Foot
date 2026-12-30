@@ -28,20 +28,20 @@ export function InsightsView() {
 
   const pitchesQuery = useQuery({ queryKey: queryKeys.myPitches(), queryFn: () => api.getMyPitches() });
   const pitches = pitchesQuery.data;
-  // One the owner doesn't have, or that can't be named, shows every Pitch, as the list then says.
   const pitch = pitches?.find((p) => p.id === search.pitchId);
+  // Without the list, the address is trusted: a Pitch never turns into all of them because the list failed.
+  const pitchId = pitches ? pitch?.id : search.pitchId;
 
   const period = search.period ?? DEFAULT_PERIOD;
   const days = insightsDays(period, today);
   const periodName = INSIGHTS_PERIODS.find(({ value }) => value === period)!.label.toLowerCase();
   const isOver = days.endDay < today;
 
-  const query = { ...days, pitchId: pitch?.id };
+  const query = { ...days, pitchId };
   const insightsQuery = useQuery({
     queryKey: queryKeys.insights(query),
     queryFn: () => api.getInsights(query),
     refetchInterval: INSIGHTS_REFRESH_MS,
-    enabled: !search.pitchId || !pitchesQuery.isLoading,
   });
   const insights = insightsQuery.data;
 
@@ -67,8 +67,9 @@ export function InsightsView() {
                 </NativeSelectOption>
               ))}
             </NativeSelect>
-            <NativeSelect aria-label="Pitch" className="max-w-56" value={pitch?.id ?? ""} onChange={(e) => choose({ pitchId: e.target.value || undefined })}>
+            <NativeSelect aria-label="Pitch" className="max-w-56" value={pitchId ?? ""} onChange={(e) => choose({ pitchId: e.target.value || undefined })}>
               <NativeSelectOption value="">All Pitches</NativeSelectOption>
+              {pitchId && !pitch && <NativeSelectOption value={pitchId}>Chosen Pitch</NativeSelectOption>}
               {pitches?.map(({ id, name, isActive }) => (
                 <NativeSelectOption key={id} value={id}>
                   {isActive ? name : `${name} (inactive)`}
@@ -80,7 +81,7 @@ export function InsightsView() {
       />
       <div className="flex w-full flex-col gap-6 p-4 md:p-6">
         {pitchesQuery.isError && !pitches && (
-          <AreaError message="Your Pitches could not be loaded, so you can't choose one." onAction={() => void pitchesQuery.refetch()} />
+          <AreaError message="Your Pitches could not be loaded, so you can't choose another." onAction={() => void pitchesQuery.refetch()} />
         )}
         {insightsQuery.isError && (
           <AreaError
@@ -97,19 +98,20 @@ export function InsightsView() {
           </NothingYet>
         ) : !insights ? (
           !insightsQuery.isError && <InsightsSkeleton />
-        ) : hasNothingYet(insights) ? (
-          <NothingYet title={`No Bookings${pitch ? ` on ${pitch.name}` : ""} ${periodName}${isOver ? "" : " yet"}`}>
-            <NewBookingButton start={pitch && { pitchId: pitch.id }} />
-          </NothingYet>
         ) : (
           <>
+            {hasNothingYet(insights) && (
+              <NothingYet title={`No Bookings${pitch ? ` on ${pitch.name}` : ""} ${periodName}${isOver ? "" : " yet"}`}>
+                <NewBookingButton start={pitch && { pitchId: pitch.id }} />
+              </NothingYet>
+            )}
             <InsightsNumbers
               insights={insights}
               // A Booking that runs past midnight can still be on after the period's last day.
               stillToCome={!isOver ? `Still to come ${periodName}` : insights.money.stillToComeAmountMinor > 0 ? "Still to come" : null}
             />
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-              <PitchHours hours={insights.hours} bufferNote={bufferNote(pitches ?? [], pitch?.id)} />
+              <PitchHours hours={insights.hours} bufferNote={bufferNote(pitches ?? [], pitchId)} />
               <RequestNumbers requests={insights.requests} />
             </div>
           </>

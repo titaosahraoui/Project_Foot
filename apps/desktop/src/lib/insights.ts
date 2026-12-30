@@ -130,13 +130,13 @@ export function moveInHours({ row, day }: HourPosition, key: string, rows: numbe
 }
 
 /** Why the Pitches shown can't be full: one with a Buffer never reaches 100%. Null when none has one. */
-export function bufferNote(pitches: readonly Pick<Pitch, "id" | "name" | "bufferMinutes" | "isActive">[], pitchId: string | undefined): string | null {
-  const names = pitches.filter((p) => (pitchId ? p.id === pitchId : p.isActive) && p.bufferMinutes > 0).map((p) => p.name);
+export function bufferNote(pitches: readonly Pick<Pitch, "id" | "name" | "bufferMinutes">[], pitchId: string | undefined): string | null {
+  const names = pitches.filter((p) => (!pitchId || p.id === pitchId) && p.bufferMinutes > 0).map((p) => p.name);
   if (names.length === 0) return null;
   return `The Buffer isn't booked time, so ${new Intl.ListFormat("en-GB").format(names)} can't reach 100%.`;
 }
 
-/** Nothing to count and nothing before it: a new owner, who sees what will appear in place of zeros. */
+/** Nothing to count and nothing before it, as for a new owner, who also sees what will appear. */
 export function hasNothingYet({ bookings, requests, comparison }: Insights): boolean {
   return bookings.total === 0 && requests.received === 0 && comparison === null;
 }

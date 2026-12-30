@@ -112,9 +112,9 @@ describe("when the Pitches are full", () => {
 });
 
 describe("the note on the Buffer", () => {
-  const hydra = { id: "p1", name: "Hydra Arena", bufferMinutes: 15, isActive: true } as const;
-  const casbah = { id: "p2", name: "Casbah Indoor Five", bufferMinutes: 0, isActive: true } as const;
-  const elBiar = { id: "p3", name: "El Biar Grass Park", bufferMinutes: 30, isActive: true } as const;
+  const hydra = { id: "p1", name: "Hydra Arena", bufferMinutes: 15 } as const;
+  const casbah = { id: "p2", name: "Casbah Indoor Five", bufferMinutes: 0 } as const;
+  const elBiar = { id: "p3", name: "El Biar Grass Park", bufferMinutes: 30 } as const;
 
   it("names the Pitches that can't reach 100%", () => {
     expect(bufferNote([hydra, casbah, elBiar], undefined)).toBe("The Buffer isn't booked time, so Hydra Arena and El Biar Grass Park can't reach 100%.");
@@ -123,7 +123,6 @@ describe("the note on the Buffer", () => {
   it("is left out when no Pitch shown has one", () => {
     expect(bufferNote([hydra, casbah], "p2")).toBeNull();
     expect(bufferNote([casbah], undefined)).toBeNull();
-    expect(bufferNote([{ ...hydra, isActive: false }, casbah], undefined)).toBeNull();
   });
 });
 
