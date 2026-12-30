@@ -225,7 +225,7 @@ What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of
 - For occupancy, a Booking across midnight gives each day its own part.
 - A Pitch that is switched off takes part in occupancy only in a period when it had Bookings.
 - **Compared with before:** Taken and Bookings in percent, and occupancy in points, over as many days as have come. On 12 January, January is compared with 1 to 12 December. Whole months are compared from the start of the months before them, and any other period, such as a week, from the start of the one of the same length before it. When the months before are shorter, the comparison starts earlier, so the days are as many. With no Bookings in that period, nothing is compared.
-- **The Bookings behind the numbers** can be read page by page, for the export. They have the customer's name but not their phone number.
+- **The Bookings behind the numbers** can be read page by page, all of them for the export or only the unpaid ones for their list. They have the customer's name but not their phone number.
 
 ### Match and result
 
@@ -609,6 +609,8 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
    - Taken, Unpaid, Occupancy and Bookings, with the change from [the period before](#insights-spec-315), and the money still to come.
    - **When your Pitches are full:** occupancy for each hour of the week. Every open hour shows its percentage, or a dash while it's still to come, so the shade is only extra help. The arrow keys move between the hours.
    - Requests by what became of them, with the value of the expired ones and the usual time to answer.
+   - **Unpaid:** the Bookings behind the Unpaid number, the latest first. Each opens the same panel as on Today. Marking one as paid takes it off the list, and the totals follow.
+   - **Export** saves the Bookings of the period as one CSV file, where the owner chooses: day, time, Pitch, Format, source, Teams or customer, Price, payment and state. It opens in Excel with French settings, and the prices of each payment (Paid, Unpaid, Waived, Still to come) add up to the page's numbers. A name that Excel would run as a formula gets an apostrophe in front, so it stays text.
    - Notes say that past figures use today's Operating Hours, and which Pitches can't reach 100% because of their Buffer.
    - With no Bookings to show or compare with, the page also says what will appear, with a link to add a Pitch or a booking.
 6. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).

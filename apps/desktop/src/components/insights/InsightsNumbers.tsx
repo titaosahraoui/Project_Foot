@@ -1,8 +1,10 @@
 import type { Insights } from "@footconnect/shared";
 import { NumberTile } from "@/components/layout/NumberTile";
+import { Button } from "@/components/ui/button";
 import { formatDzd } from "@/lib/formatMoney";
 import { changeLabel, openHoursLabel, periodLabel } from "@/lib/insights";
 import { cn } from "@/lib/utils";
+import { showUnpaidBookings } from "./UnpaidBookings";
 
 /** The change from the period before. Nothing when there is nothing to compare with. */
 function Change({ value, unit }: { value: number | null | undefined; unit: "percent" | "points" }) {
@@ -27,6 +29,11 @@ export function InsightsNumbers({ insights, stillToCome }: { insights: Insights;
           <span className={detail}>
             {money.unpaidCount} {money.unpaidCount === 1 ? "Booking that is over" : "Bookings that are over"}
           </span>
+          {money.unpaidCount > 0 && (
+            <Button type="button" variant="link" className="h-auto self-start p-0" onClick={showUnpaidBookings}>
+              See {money.unpaidCount === 1 ? "it" : "them"}
+            </Button>
+          )}
         </NumberTile>
         <NumberTile label="Occupancy" value={occupancy.percent === null ? "–" : `${occupancy.percent}%`}>
           <Change value={comparison?.occupancyPoints} unit="points" />

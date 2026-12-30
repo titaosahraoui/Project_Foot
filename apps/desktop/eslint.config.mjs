@@ -18,7 +18,8 @@ export default tseslint.config(
       ],
       // Credential Manager is reached only through lib/credentials.ts, the updater and process
       // plugins only through lib/updates.ts, the window only through lib/appWindow.ts, Windows alerts
-      // only through lib/windowsAlert.ts, autostart only through lib/autostart.ts.
+      // only through lib/windowsAlert.ts, autostart only through lib/autostart.ts, files only through
+      // lib/saveFile.ts.
       "no-restricted-imports": [
         "error",
         {
@@ -46,6 +47,10 @@ export default tseslint.config(
               group: ["@tauri-apps/plugin-notification"],
               message: "Show Windows alerts only through src/lib/windowsAlert.ts.",
             },
+            {
+              group: ["@tauri-apps/plugin-dialog", "@tauri-apps/plugin-fs"],
+              message: "Save files only through src/lib/saveFile.ts.",
+            },
           ],
         },
       ],
@@ -56,6 +61,7 @@ export default tseslint.config(
       "src/lib/appWindow.ts",
       "src/lib/autostart.ts",
       "src/lib/credentials.ts",
+      "src/lib/saveFile.ts",
       "src/lib/updates.ts",
       "src/lib/windowsAlert.ts",
     ],

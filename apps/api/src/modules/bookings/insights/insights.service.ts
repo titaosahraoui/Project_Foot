@@ -11,6 +11,7 @@ import {
   bookingCountsOf,
   changeBetween,
   countsInInsights,
+  isUnpaid,
   moneyOf,
   occupancyOf,
   requestsOf,
@@ -107,16 +108,17 @@ export async function getInsights(
   };
 }
 
-/** The Bookings behind the numbers, in order of time. */
+/** The Bookings behind the numbers, or only those behind Unpaid, in order of time. */
 export async function listInsightsBookings(
   ownerId: string,
-  { pitchId, startDay, endDay, page, pageSize }: InsightsBookingsQuery,
+  { pitchId, startDay, endDay, unpaid, page, pageSize }: InsightsBookingsQuery,
+  now: Date = new Date(),
 ): Promise<PaginatedInsightsBookings> {
   const period = { startDay, endDay };
   const pitches = await findPitches(ownerId, pitchId);
-  const all = startingIn((await load(pitches, period)).counted, period).sort(
-    (a, b) => a.startAt.getTime() - b.startAt.getTime() || (a.id < b.id ? -1 : 1),
-  );
+  const all = startingIn((await load(pitches, period)).counted, period)
+    .filter((b) => !unpaid || isUnpaid(b, now))
+    .sort((a, b) => a.startAt.getTime() - b.startAt.getTime() || (a.id < b.id ? -1 : 1));
   const rows = all.slice((page - 1) * pageSize, page * pageSize);
 
   const idsFrom = (source: "FOOTCONNECT" | "DIRECT") => rows.filter((b) => b.source === source).map((b) => b.id);
@@ -140,6 +142,7 @@ export async function listInsightsBookings(
       currency: "DZD",
       paymentStatus: b.paymentStatus,
       status: b.status,
+      isOver: b.endAt <= now,
     })),
     page,
     pageSize,

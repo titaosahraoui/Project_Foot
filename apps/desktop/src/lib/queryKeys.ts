@@ -54,6 +54,8 @@ export const queryKeys = {
   insightsAll: () => ["insights"] as const,
   /** What the owner's Pitches (or one) brought in between two days (`getInsights`). */
   insights: (query: InsightsQuery) => ["insights", query] as const,
+  /** The Bookings behind the Unpaid number of the same period and Pitch (`getInsightsBookings`). */
+  insightsUnpaid: (query: InsightsQuery) => ["insights", "unpaid", query] as const,
   /** One Booking with its detail, as the Booking modal reads it. */
   bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
   /** One match fixture (`getMatch`). */

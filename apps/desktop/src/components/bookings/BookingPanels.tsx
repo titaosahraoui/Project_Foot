@@ -12,7 +12,8 @@ interface BookingPanels {
   hasDirectBookings: boolean;
   /** Opens New booking. One already open stays as it is, with what was typed. */
   newBooking: (start?: NewBookingStart) => void;
-  openDirectBooking: (booking: DirectBooking) => void;
+  /** `onClosed` is for a list that may have lost the Booking while its panel was open. */
+  openDirectBooking: (booking: DirectBooking, onClosed?: () => void) => void;
 }
 
 const BookingPanelsContext = createContext<BookingPanels | null>(null);
@@ -28,7 +29,7 @@ export function BookingPanelsProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
   const hasDirectBookings = user?.roles.includes("PITCH_OWNER") ?? false;
   const [start, setStart] = useState<NewBookingStart | null>(null);
-  const [opened, setOpened] = useState<DirectBooking | null>(null);
+  const [opened, setOpened] = useState<{ booking: DirectBooking; onClosed?: () => void } | null>(null);
 
   const value = useMemo(
     () => ({
@@ -37,7 +38,7 @@ export function BookingPanelsProvider({ children }: { children: ReactNode }) {
         setOpened(null);
         setStart((current) => current ?? next);
       },
-      openDirectBooking: setOpened,
+      openDirectBooking: (booking: DirectBooking, onClosed?: () => void) => setOpened({ booking, onClosed }),
     }),
     [hasDirectBookings],
   );
@@ -46,7 +47,17 @@ export function BookingPanelsProvider({ children }: { children: ReactNode }) {
     <BookingPanelsContext.Provider value={value}>
       {children}
       {start && <NewBookingSheet start={start} onClose={() => setStart(null)} />}
-      {opened && <DirectBookingSheet key={opened.id} id={opened.id} initialBooking={opened} onClose={() => setOpened(null)} />}
+      {opened && (
+        <DirectBookingSheet
+          key={opened.booking.id}
+          id={opened.booking.id}
+          initialBooking={opened.booking}
+          onClose={() => {
+            setOpened(null);
+            opened.onClosed?.();
+          }}
+        />
+      )}
     </BookingPanelsContext.Provider>
   );
 }
