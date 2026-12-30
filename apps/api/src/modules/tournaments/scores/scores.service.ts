@@ -98,6 +98,8 @@ async function runScoreCommand(
       queueJobs = await save({ tournament, match, ...booked }, tx);
       await updateMatch(match.id, data, tx);
       scheduled = await updateMatches(tournamentId, locks, correctedBy(userId), tx);
+      // It was played, so its Lineups decide who plays for whom, also when its Teams were known late.
+      await matchesService.keepLineupsAtKickOff(booked.matchId, now, tx);
       return tournamentId;
     },
   );

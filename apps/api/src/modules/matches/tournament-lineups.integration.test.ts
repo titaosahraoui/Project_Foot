@@ -5,6 +5,7 @@ import { prisma } from "../../lib/prisma";
 import { disconnectTestDependencies } from "../../test/integration-helpers";
 import { clearMatchWorld, createTestPlayers, createTestTeam, saveTestLineup } from "../../test/match-world";
 import {
+  command,
   createAccount,
   createCaptains,
   drawTestTournament,
@@ -134,6 +135,15 @@ describe("Lineups in a tournament (#366)", { timeout: 60_000 }, () => {
     for (const match of [ofTwo, ofOne, ofOne]) await keepLineups(match);
     for (const match of [ofOne, ofTwo]) expect(await lineupOf(two, match)).toEqual(two.team.playerIds.slice(0, 5));
     expect(await lineupOf(one, ofOne)).toEqual([one.team.captainId]);
+  });
+
+  it("decides once the Pitch Owner enters the score, when a match's Teams were only known after its time", async () => {
+    await saveLineups();
+    await finishMatch(ofOne, hoursAgo(3));
+    // So nothing kept its Lineups at kick-off.
+    await prisma.match.update({ where: { id: ofOne.matchId! }, data: { createdAt: hoursAgo(1) } });
+    await command(`${tournament.id}/matches/${ofOne.id}/score`, owner.token, { homeScore: 1, awayScore: 0 });
+    expect((await submit(two, ofTwo)).status).toBe(422);
   });
 
   it("a match that wasn't played doesn't decide it, nor does another tournament", async () => {

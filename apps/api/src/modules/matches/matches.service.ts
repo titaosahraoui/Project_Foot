@@ -432,6 +432,7 @@ export async function scheduleFromConfirmedBooking(
 
 /**
  * Schedules the matches of Bookings made in the same transaction, together: a draw has up to 24.
+ * `now` is when those were confirmed.
  * Once that commits, the caller queues their jobs with `queueMatchJobs`.
  */
 export async function scheduleMatches(
@@ -441,6 +442,7 @@ export async function scheduleMatches(
     startAt: Date;
     endAt: Date;
   })[],
+  now: Date,
   tx: RepositoryContext,
 ): Promise<NewMatch[]> {
   const teamIds = [...new Set(matches.flatMap(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId]))];
@@ -450,6 +452,7 @@ export async function scheduleMatches(
       ...match,
       homeCaptainId: captainIds.get(match.homeTeamId)!,
       awayCaptainId: captainIds.get(match.awayTeamId)!,
+      createdAt: now,
     })),
     tx,
   );
@@ -468,13 +471,14 @@ export async function moveScheduledMatch(
 ): Promise<NewMatch> {
   await repo.lockMatch(matchId, tx);
   const match = (await repo.findMatchWithConsensus(matchId, tx))!;
-  // The Captains can have been asked for its score, if its Teams were only known after its time.
-  const isAsked = match.status === "AWAITING_RESULTS" && match.resultSubmissions.length === 0;
-  if (match.status !== "SCHEDULED" && !isAsked) {
+  // The Captains, then an Admin, can have been asked for its score, if its Teams were only known
+  // after its time. Until someone gives one, it may not have been played.
+  const isAsked = match.status === "AWAITING_RESULTS" || match.status === "DISPUTED";
+  if (match.status !== "SCHEDULED" && !(isAsked && match.resultSubmissions.length === 0)) {
     throw new HttpError(409, `This match can't be moved: it's ${match.status}`, "CONFLICT");
   }
   await repo.moveMatch(matchId, { startAt, endAt }, tx);
-  await notificationsService.forgetReminders(reminderKeys(matchId), tx);
+  await notificationsService.forgetReminders([...reminderKeys(matchId), `result:disputed:${matchId}`], tx);
   return { id: matchId, startAt, endAt, createdAt: match.createdAt };
 }
 

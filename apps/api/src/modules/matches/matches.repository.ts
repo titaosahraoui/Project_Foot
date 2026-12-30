@@ -133,7 +133,7 @@ export async function createScheduledMatch(
 
 /** Several matches with their participants, in one insert each. */
 export async function createScheduledMatches(
-  data: Omit<CreateScheduledMatchData, "status" | "participants">[],
+  data: (Omit<CreateScheduledMatchData, "status" | "participants"> & { createdAt: Date })[],
   db: RepositoryContext,
 ): Promise<{ id: string; startAt: Date; endAt: Date; createdAt: Date }[]> {
   const matches = await db.match.createManyAndReturn({ data });
@@ -602,13 +602,14 @@ export async function updateMatchStatus(
   });
 }
 
-/** Still to be played, so nobody is asked for its score. */
+/** Still to be played, so nobody is asked for its score, and an Admin has nothing to decide. */
 export async function moveMatch(
   matchId: string,
   time: { startAt: Date; endAt: Date },
   db: RepositoryContext,
 ): Promise<void> {
   await db.match.update({ where: { id: matchId }, data: { ...time, status: "SCHEDULED", scoreRequestedAt: null } });
+  await db.matchResultDispute.deleteMany({ where: { matchId, status: "OPEN" } });
 }
 
 /** The Captains are asked for the score of a tournament match now. */

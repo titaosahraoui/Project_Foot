@@ -58,6 +58,7 @@ export async function bookTournamentMatches(
       endAt,
       format,
     })),
+    now,
     tx,
   );
 }

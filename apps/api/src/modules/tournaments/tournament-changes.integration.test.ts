@@ -437,11 +437,20 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       await prisma.match.update({ where, data: { createdAt: new Date(Date.now() - 13 * HOUR_MS) } });
       await runJob("score-request", matchId!);
       expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "AWAITING_RESULTS" });
+      // Neither gives it, so an Admin is asked.
+      await prisma.match.update({ where, data: { scoreRequestedAt: new Date(Date.now() - 13 * HOUR_MS) } });
+      await runJob("captain-score-deadline", matchId!);
+      expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "DISPUTED" });
 
       // It wasn't played.
       const startAt = new Date(new Date(matchOf(tournament, 14).startAt).getTime() - 6 * HOUR_MS);
       await move(tournament, 13, { pitchId, startAt: startAt.toISOString() });
-      expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "SCHEDULED", scoreRequestedAt: null, startAt });
+      expect(await prisma.match.findUnique({ where, include: { resultDisputes: true } })).toMatchObject({
+        status: "SCHEDULED",
+        scoreRequestedAt: null,
+        startAt,
+        resultDisputes: [],
+      });
       expect(await isKeepingLineups()).toBe(true);
     });
 

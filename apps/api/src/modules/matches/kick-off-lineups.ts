@@ -74,7 +74,7 @@ export async function keepLineupsAtKickOff(
 
 /**
  * A tournament match whose Teams were only known after its time may never have been played, so
- * nobody has played for a Team there yet. It keeps its Lineups with its result, or at kick-off
+ * nobody has played for a Team there yet. It keeps its Lineups with its score, or at kick-off
  * once it's moved.
  */
 export const wasKnownInTime = (match: { startAt: Date; createdAt: Date }) => match.createdAt <= match.startAt;
