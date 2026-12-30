@@ -17,7 +17,7 @@ export interface DrawnTeam {
 }
 
 /** In an order that only the seed decides. */
-function shuffle<T>(items: T[], seed: string, keyOf: (item: T) => string): T[] {
+export function shuffle<T>(items: T[], seed: string, keyOf: (item: T) => string): T[] {
   const order = (item: T) => createHash("sha256").update(`${seed}:${keyOf(item)}`).digest("hex");
   return items
     .map((item) => ({ item, order: order(item) }))

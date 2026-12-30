@@ -302,6 +302,7 @@ describe("ApiClient - Bookings methods", () => {
     await client.cancelTournament("t-1", { reason: "Flooded" }, "key-2");
     await client.updateTournament("t-1", { note: "Bring bibs" });
     await client.drawTournament("t-1", "key-3");
+    await client.enterTournamentScore("t-1", "m-1", { homeScore: 2, awayScore: 1 }, "key-8");
     await client.listTournamentEntries("t-1");
     await client.acceptTournamentEntry("t-1", "e-1", "key-4");
     await client.declineTournamentEntry("t-1", "e-1", "key-5");
@@ -318,6 +319,7 @@ describe("ApiClient - Bookings methods", () => {
       "POST /t-1/cancel key-2",
       "PATCH /t-1",
       "POST /t-1/draw key-3",
+      "POST /t-1/matches/m-1/score key-8",
       "GET /t-1/entries",
       "POST /t-1/entries/e-1/accept key-4",
       "POST /t-1/entries/e-1/decline key-5",

@@ -208,10 +208,10 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 
 ### Tournaments _(spec #360)_
 
-A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API publishes one, takes its Entries and makes the Draw. Its scores, its deadlines and both apps aren't built yet.
+A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API publishes one, takes its Entries, makes the Draw, and takes the scores up to the final. Its Walkovers and deadlines ([#366](https://github.com/titaosahraoui/Project_Foot/issues/366)) and both apps aren't built yet.
 
 - `Tournament`: Host, City, name, Format, match length, places, Entry Fee, prize, note and closing date. States: `OPEN`, `DRAWN`, `CANCELLED`.
-- `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Cancelling frees every time.
+- `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Later its two Teams, its Booking and its score. Cancelling the Tournament frees every time and cancels the matches that haven't started. Those that have can still get their score.
 - `TournamentEntry`: one per Team and Tournament. States: `ASKED`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`. The Entry Fee uses the same three payment states as a Booking, and the Host can always undo the mark.
 
 **The terms**
@@ -235,12 +235,33 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - An Entry still unanswered is declined. An archived Team is withdrawn.
 - The random seed and each Team's Strength are stored, so the same groups can be worked out again.
 
+**Its matches**
+
+- A match whose two Teams are known has a confirmed Booking and a match like any other, with Lineups, Replies and reminders. The Booking's Organizer is the Host, its Price is 0 and its payment is Waived. It has no challenge.
+- The group matches get theirs at the Draw, and a knockout match as soon as the scores decide both its Teams.
+- Submitting a score, reporting an outcome, marking a payment and cancelling are refused on it, with a message for the apps that still offer them.
+- A Team can't request an ordinary Booking over one of its Tournament matches, and a Pitch Owner can't confirm one. A knockout match whose Teams aren't known blocks nobody.
+
+**Its scores** _([ADR 0012](adr/0012-the-pitch-owner-scores-tournament-matches.md))_
+
+- The Pitch Owner enters the score once the match has ended. It counts for the Tournament at once, and it also records that both Teams came.
+- A knockout match that ended level needs its Shootout. For Elo it's a draw.
+- For 24 hours each Captain can dispute the score with a reason. After that it's the Verified Result, method `PITCH_OWNER`, and Elo moves. A dispute goes to an Admin, and Elo waits for them.
+- The Admin's score takes its place in the table and in who goes through. A match that hasn't started then gets the right Teams, with a new Booking, and both Teams are told. A match that has started keeps its Teams. If it was played by a Team that should no longer be there, the group's other place stays as it is too, so no Team is in two matches.
+
+**The group table**
+
+- 3 points for a win, 1 for a draw. Equal Teams are separated by goal difference, goals scored, the points in the matches between them, then lots.
+- FootConnect draws the lots from the Draw's stored seed, and only once the group is over. The table says which Teams they separated.
+- The first two go through. With 8 places: A1 v B2, B1 v A2. With 16: A1 v B2, C1 v D2, B1 v A2, D1 v C2.
+- A Walkover counts as 3–0. If neither Team came, both lose 0–3.
+
 ### Insights _(spec #315)_
 
 What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of them or one. Only the owner can read it: no other owner and no Admin.
 
 - **Days** are Algiers days, and a Booking belongs to the day it starts.
-- **What counts:** a confirmed Booking, and a Direct Booking that wasn't cancelled. Pending, declined, expired and cancelled ones count for neither money nor occupancy.
+- **What counts:** a confirmed Booking, and a Direct Booking that wasn't cancelled. Pending, declined, expired and cancelled ones count for neither money nor occupancy. A Tournament match counts only for occupancy: nobody requests it or pays it, so it's in no amount, no other number and no export. _(spec #360)_
 
 | Number               | Meaning                                                                                                                 |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -264,7 +285,7 @@ What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of
 ### Match and result
 
 - `Match`: Teams, confirmed Booking, scheduled window, designated Captain snapshots (they change only when that Captain deletes their account) and state (`SCHEDULED`, `AWAITING_RESULTS`, `CONSENSUS_PENDING`, `VERIFIED`, `DISPUTED`, `CANCELLED`, `NO_SHOW`).
-- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner.
+- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner. A [Tournament](#tournaments-spec-360) match has only the Pitch Owner's, and it isn't hidden.
 - `MatchResult`: the verified or admin-resolved score and how it was verified.
 - `MatchResultDispute`: disputing party, reason, state and admin resolution.
 

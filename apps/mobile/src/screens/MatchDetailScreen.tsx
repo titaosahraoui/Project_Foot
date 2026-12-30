@@ -118,6 +118,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   }
 
   const booking = bookingQuery.data ?? null;
+  const challengeId = booking?.challengeId;
   const result = resultQuery.data ?? null;
   const side = viewerSideOf(match.viewerActions.role);
   const viewerIsCaptain = side !== null && match.viewerActions.role.endsWith("_CAPTAIN");
@@ -125,7 +126,7 @@ export function MatchDetailScreen({ route, navigation }: Props) {
   // The result card carries the Elo change, so the line under the hero leaves it out.
   const view = presentMatchPage({ match, result, viewerSide: side, booking, now });
   const hero = matchHero({ match, view, result, viewerSide: side, viewerIsCaptain, now });
-  const dock = matchDock(view, { canOpenChallenge: Boolean(booking?.challengeId) });
+  const dock = matchDock(view, { canOpenChallenge: Boolean(challengeId) });
   const divisionLine = matchDivisionLine(match, result?.result ?? null);
   const coming = whosComing(match, now);
   const steps = matchTimeline({ match, booking, result, now });
@@ -215,12 +216,12 @@ export function MatchDetailScreen({ route, navigation }: Props) {
           <Button variant="outline" label="Dispute" icon={Flag} onPress={() => navigation.navigate("DisputeScore", { matchId })} />
         ) : dock.outline === "directions" ? (
           <Button variant="outline" label="Directions" icon={Navigation} accessibilityLabel={`Directions to ${match.pitch.name}`} onPress={openDirections} />
-        ) : dock.outline === "challenge" && booking ? (
+        ) : dock.outline === "challenge" && challengeId ? (
           <Button
             variant="outline"
             label="Open the challenge"
             icon={Swords}
-            onPress={() => navigation.navigate("ChallengeDetail", { challengeId: booking.challengeId })}
+            onPress={() => navigation.navigate("ChallengeDetail", { challengeId })}
           />
         ) : null}
       </Dock>

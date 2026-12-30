@@ -230,7 +230,8 @@ export interface MatchScheduledPayload {
   matchId: string;
   startAt: string;
   pitchName: string;
-  organizerUserId: string;
+  /** Null for a tournament match, whose Booking has no messages of its own. */
+  organizerUserId: string | null;
   /** The Organizer's Team first. */
   sides: { teamId: string; opponentTeamName: string }[];
 }
@@ -240,7 +241,8 @@ export interface MatchCancelledPayload {
   matchId: string;
   startAt: string;
   pitchName: string;
-  organizerUserId: string;
+  /** Null for a tournament match, whose Booking has no messages of its own. */
+  organizerUserId: string | null;
   cancelledByUserId: string;
   responsibleTeamId: string | null;
   /** The Organizer's Team first. */
@@ -249,18 +251,19 @@ export interface MatchCancelledPayload {
 
 /**
  * Each side with the Players its Team has now, without the Captains the Booking's own message
- * reaches: the Organizer and the opponents' Captain, except the one of `notToldTeamId`.
+ * reaches: the Organizer and the opponents' Captain, except the one of `notToldTeamId`. With no
+ * Organizer it reaches nobody.
  */
 async function withPlayersNow<Side extends { teamId: string }>(
-  organizerUserId: string,
+  organizerUserId: string | null,
   sides: Side[],
   notToldTeamId: string | null = null,
 ): Promise<(Side & { playerIds: string[] })[]> {
   const teams = await Promise.all(sides.map(({ teamId }) => teamsService.getTeam(teamId)));
   const opponentCaptain = teams[1]!.members.find((m) => m.teamRole === "CAPTAIN");
-  const told = [organizerUserId, opponentCaptain?.userId].filter(
-    (_captain, i) => sides[i]!.teamId !== notToldTeamId,
-  );
+  const told = organizerUserId
+    ? [organizerUserId, opponentCaptain?.userId].filter((_captain, i) => sides[i]!.teamId !== notToldTeamId)
+    : [];
   return sides.map((side, i) => ({
     ...side,
     playerIds: teams[i]!.members.map((m) => m.userId).filter((id) => !told.includes(id)),
@@ -494,7 +497,8 @@ export async function resolveEventNotifications(
         const byOpponent =
           payload.responsibleTeamId && payload.responsibleTeamId === payload.opponentTeamId;
         const otherCap = byOpponent ? challengerCap : opponentCap;
-        if (otherCap) recipients.push(otherCap);
+        // "Match cancelled" tells the Captains of a tournament match.
+        if (otherCap && !payload.isTournamentMatch) recipients.push(otherCap);
       }
       return Array.from(new Set(recipients)).map((recipientUserId) => ({
         recipientUserId,
@@ -752,11 +756,14 @@ export async function resolveEventNotifications(
           submitYours = ` Submit yours by ${formatDeadline(payload.submitBy)}.`;
         }
       }
+      // Only a tournament's score has this deadline. It counts already.
+      const canDispute = payload.disputeBy && now < new Date(payload.disputeBy);
+      const disputeIt = canDispute ? ` You can dispute it until ${formatDeadline(payload.disputeBy)}.` : "";
       return validRecipients.map((recipientUserId) => ({
         recipientUserId,
         type: "SCORE_SUBMITTED",
         title: "Score Submitted",
-        body: `${submitter} submitted a score.${submitYours}`,
+        body: `${submitter} submitted a score.${submitYours}${disputeIt}`,
         resourceType: "match",
         resourceId: payload.matchId,
         eventKey: `${eventKey}:${recipientUserId}`,

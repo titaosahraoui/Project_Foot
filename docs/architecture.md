@@ -76,9 +76,9 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `teams`         | Teams, memberships, invitations, Team links (`team-link/`), captaincy, lineups, formations and Strength |
 | `pitches`       | Pitches, Game Options, Operating Hours, Closures, Buffer, Lead Time and Slot derivation   |
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
-| `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), Weekly Bookings (`weekly-bookings/`), Insights (`insights/`), collision prevention, offline payment state, booking outcomes, team reliability |
+| `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), Weekly Bookings (`weekly-bookings/`), the Bookings of tournament matches (`tournament-bookings/`), Insights (`insights/`), collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, Replies (`replies/`), lineup snapshots, hidden score submissions, consensus, result disputes |
-| `tournaments`   | Tournaments, their proposed schedule, the time each match holds until it has a Booking, Entries (`entries/`) and the draw |
+| `tournaments`   | Tournaments, their proposed schedule, the time each match holds until it has a Booking, Entries (`entries/`), the draw, scores (`scores/`), group tables and who goes through |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |
@@ -95,6 +95,7 @@ A module calls another module only through its `*.service.ts`. It never imports 
   - Confirming a Booking creates its scheduled match.
   - Verifying a result applies both Teams' rating changes and every rated Player's.
   - Finalizing a team-fault outcome updates reliability.
+  - Entering or correcting a tournament score books the next round's matches it decides.
 - **Idempotency:** lifecycle commands take or derive an idempotency key, so a retry returns the earlier result instead of creating a duplicate.
 - **Collision safety:** PostgreSQL enforces non-overlapping Blocking Booking ranges per Pitch, and the same for Direct Bookings and for tournament matches. Between the three, and with Closures, whoever takes time locks the Pitch's row before reading its calendar ([ADR 0011](adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md), [ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)).
 - **Customer details** on Direct and Weekly Bookings: the worker erases those that ended 12 months ago, when it starts and once a day.

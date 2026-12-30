@@ -125,6 +125,7 @@ import type {
   TournamentEntry,
   TournamentEntryCheck,
   TournamentSchedule,
+  TournamentScoreInput,
   UpdateEntryFeePaymentInput,
   UpdateTournamentInput,
   TransferCaptainInput,
@@ -401,6 +402,12 @@ export interface ApiClient {
   updateTournament(id: string, input: UpdateTournamentInput): Promise<Tournament>;
   cancelTournament(id: string, input: CancelTournamentInput, idempotencyKey: string): Promise<Tournament>;
   drawTournament(id: string, idempotencyKey: string): Promise<Tournament>;
+  enterTournamentScore(
+    id: string,
+    tournamentMatchId: string,
+    input: TournamentScoreInput,
+    idempotencyKey: string,
+  ): Promise<Tournament>;
   listTournamentEntries(id: string): Promise<TournamentEntry[]>;
   acceptTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
   declineTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
@@ -903,6 +910,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<Tournament>(`/api/v1/tournaments/${id}/draw`, {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    enterTournamentScore: (id, tournamentMatchId, input, idempotencyKey) =>
+      request<Tournament>(`/api/v1/tournaments/${id}/matches/${tournamentMatchId}/score`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
       }),
     listTournamentEntries: (id) =>
       request<TournamentEntry[]>(`/api/v1/tournaments/${id}/entries`),

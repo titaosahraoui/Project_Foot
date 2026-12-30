@@ -54,6 +54,7 @@ describe("result consensus deadlines and majority windows (unit - M11-T04)", () 
     return {
       id: matchId,
       bookingId,
+      booking: { tournamentMatchId: null },
       homeTeamId: "team-home",
       awayTeamId: "team-away",
       homeCaptainId,

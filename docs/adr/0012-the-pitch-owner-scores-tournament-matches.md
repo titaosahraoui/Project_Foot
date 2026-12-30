@@ -1,6 +1,6 @@
 # The Pitch Owner's score decides a tournament match
 
-> **Status:** accepted on 30 December 2026, for Spec 26 (#360). Not built yet.
+> **Status:** accepted on 30 December 2026, for Spec 26 (#360). The score, its dispute and its correction are built (#365). Asking the Captains comes with #366.
 
 In an ordinary match, both Captains and the Pitch Owner submit the score separately, and nobody sees another's until they have submitted. If one is missing or different, the result can take 72 hours, and longer when an Admin has to decide. That's fine when nothing depends on it.
 

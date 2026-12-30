@@ -14,7 +14,10 @@ import {
 import { divisionLevelSchema } from "./division";
 import { currencyCodeSchema, daySchema, matchFormatSchema, utcDateTimeSchema } from "./domain";
 import { gameOptionDurationSchema } from "./game-option";
+import { matchScoreSchema, shootoutSchema } from "./match";
 
+/** How long each Captain has to dispute the Pitch Owner's score of a tournament match. */
+export const TOURNAMENT_DISPUTE_HOURS = 24;
 /** Entries close at least this long before the first match. */
 export const TOURNAMENT_ENTRIES_CLOSE_HOURS = 48;
 /** The most days and Pitches a Host can offer for the proposed schedule. */
@@ -155,6 +158,52 @@ export const tournamentScheduleSchema = z.object({
 });
 export type TournamentSchedule = z.infer<typeof tournamentScheduleSchema>;
 
+const tournamentTeamSchema = z
+  .object({ id: z.string().uuid(), name: z.string(), logoUrl: z.string().nullable() })
+  .strict();
+export type TournamentTeam = z.infer<typeof tournamentTeamSchema>;
+
+const tournamentMatchSchema = plannedMatchSchema
+  .extend({
+    id: z.string().uuid(),
+    /** Null until the Draw, or until the round before has decided it. */
+    homeTeam: tournamentTeamSchema.nullable(),
+    awayTeam: tournamentTeamSchema.nullable(),
+    /** Null until both Teams are known, and again once the match is cancelled. */
+    bookingId: z.string().uuid().nullable(),
+    matchId: z.string().uuid().nullable(),
+    /** What counts for the tournament. It can still be disputed until it's the Verified Result. */
+    score: z
+      .object({
+        homeScore: matchScoreSchema,
+        awayScore: matchScoreSchema,
+        shootout: shootoutSchema.nullable(),
+        /** Awarded 3-0 without being played. Level when neither Team came, and then both lose. */
+        walkover: z.boolean(),
+      })
+      .strict()
+      .nullable(),
+  })
+  .strict();
+export type TournamentMatch = z.infer<typeof tournamentMatchSchema>;
+
+/** One Team's row in its group's table. The first two go through. */
+export const tournamentStandingSchema = z
+  .object({
+    team: tournamentTeamSchema,
+    played: z.number().int().nonnegative(),
+    won: z.number().int().nonnegative(),
+    drawn: z.number().int().nonnegative(),
+    lost: z.number().int().nonnegative(),
+    goalsFor: z.number().int().nonnegative(),
+    goalsAgainst: z.number().int().nonnegative(),
+    points: z.number().int().nonnegative(),
+    /** Nothing else could separate it from another Team, so FootConnect drew lots. */
+    byLot: z.boolean(),
+  })
+  .strict();
+export type TournamentStanding = z.infer<typeof tournamentStandingSchema>;
+
 export const tournamentSchema = z
   .object({
     id: z.string().uuid(),
@@ -177,7 +226,13 @@ export const tournamentSchema = z
     drawnAt: utcDateTimeSchema.nullable(),
     createdAt: utcDateTimeSchema,
     updatedAt: utcDateTimeSchema,
-    matches: z.array(plannedMatchSchema.extend({ id: z.string().uuid() }).strict()),
+    matches: z.array(tournamentMatchSchema),
+    /** Each group's table in order, A first. Empty until the Draw. */
+    groups: z.array(
+      z.object({ group: z.string(), standings: z.array(tournamentStandingSchema) }).strict(),
+    ),
+    /** Who won the final. */
+    winner: tournamentTeamSchema.nullable(),
   })
   .strict();
 export type Tournament = z.infer<typeof tournamentSchema>;

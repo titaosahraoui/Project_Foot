@@ -9,9 +9,12 @@ import {
   type PitchDetail,
   type ProposeTournamentScheduleInput,
   type PublishTournamentPayload,
+  type ScheduledMatchSummary,
   type Tournament,
+  type TournamentMatch,
   type TournamentPlaces,
   type TournamentSchedule,
+  type TournamentTeam,
   type TournamentWarning,
   type UpdateTournamentInput,
 } from "@footconnect/shared";
@@ -21,20 +24,57 @@ import { logLifecycleTransition } from "../../lib/observability";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as bookingsService from "../bookings/bookings.service";
+import * as matchesService from "../matches/matches.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
 import { drawGroups } from "./draw";
 import * as entriesRepo from "./entries/entries.repository";
+import { winnerOf } from "./knockout";
+import { lockTeamsAndPitches, savePairings } from "./pairings";
 import { addMinutes, findScheduleProblem, proposeSchedule, type ScheduledMatch } from "./schedule";
+import { groupTable } from "./standings";
 import { groupNames, matchesFor } from "./tournament-matches";
 import * as repo from "./tournaments.repository";
 
+export { correctScore, getShootout, lockForCorrection } from "./scores/scores.service";
 export { findHeldTimes } from "./tournaments.repository";
 
 const refuse = (message: string, details?: TournamentSchedule) =>
   new HttpError(422, message, "CONDITIONS_VIOLATION", details);
 
-function toTournament({ matches, drawSeed: _drawSeed, ...record }: repo.TournamentRecord): Tournament {
+function toMatchScore({
+  homeScore,
+  awayScore,
+  homeShootout,
+  awayShootout,
+  walkover,
+}: repo.TournamentRecord["matches"][number]): TournamentMatch["score"] {
+  if (homeScore === null || awayScore === null) return null;
+  const shootout =
+    homeShootout === null || awayShootout === null ? null : { homeScore: homeShootout, awayScore: awayShootout };
+  return { homeScore, awayScore, shootout, walkover };
+}
+
+/** The table of each group, and who won the final. Both follow from the scores, so nothing stores them. */
+function toStandings({ places, matches, drawSeed }: repo.TournamentRecord): Pick<Tournament, "groups" | "winner"> {
+  if (!drawSeed) return { groups: [], winner: null };
+  const teams = new Map<string, TournamentTeam>(
+    matches.flatMap(({ homeTeam, awayTeam }) => [homeTeam, awayTeam].flatMap((team) => (team ? [[team.id, team]] : []))),
+  );
+  const groups = groupNames(places as TournamentPlaces).map((group) => ({
+    group,
+    standings: groupTable(matches.filter((match) => match.group === group), drawSeed).map(({ teamId, ...row }) => ({
+      team: teams.get(teamId)!,
+      ...row,
+    })),
+  }));
+  const winnerId = winnerOf(matches.find((match) => match.stage === "FINAL")!);
+  return { groups, winner: winnerId ? teams.get(winnerId)! : null };
+}
+
+export async function toTournament(tournament: repo.TournamentRecord): Promise<Tournament> {
+  const { matches, drawSeed: _drawSeed, ...record } = tournament;
+  const bookings = await bookingsService.getTournamentBookings(matches.map((match) => match.id));
   return {
     ...record,
     places: record.places as TournamentPlaces,
@@ -44,11 +84,26 @@ function toTournament({ matches, drawSeed: _drawSeed, ...record }: repo.Tourname
     drawnAt: record.drawnAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
-    matches: matches.map(({ tournamentId: _tournamentId, holdsTime: _holdsTime, startAt, endAt, ...match }) => ({
-      ...match,
-      startAt: startAt.toISOString(),
-      endAt: endAt.toISOString(),
-    })),
+    matches: matches.map((match) => {
+      const { id, number, stage, group, home, away, pitchId, homeTeam, awayTeam } = match;
+      return {
+        id,
+        number,
+        stage,
+        group,
+        home,
+        away,
+        pitchId,
+        startAt: match.startAt.toISOString(),
+        endAt: match.endAt.toISOString(),
+        homeTeam,
+        awayTeam,
+        bookingId: bookings.get(id)?.bookingId ?? null,
+        matchId: bookings.get(id)?.matchId ?? null,
+        score: toMatchScore(match),
+      };
+    }),
+    ...toStandings(tournament),
   };
 }
 
@@ -255,7 +310,7 @@ export async function getTournament(userId: string, id: string): Promise<Tournam
 export interface TournamentCommand {
   actorId: string;
   tournamentId: string;
-  name: "cancel" | "draw" | "ask" | "accept" | "decline" | "withdraw";
+  name: "cancel" | "draw" | "score" | "ask" | "accept" | "decline" | "withdraw";
   key: string;
   /** What else the request asked for. The same key can't ask for something different. */
   input?: object;
@@ -290,7 +345,10 @@ export function runTournamentCommand(
   });
 }
 
-/** Frees every time it holds. Cancelling it again changes nothing. */
+/**
+ * Frees every time it holds, and cancels its matches that haven't started. Cancelling it again
+ * changes nothing.
+ */
 export async function cancelTournament(
   userId: string,
   id: string,
@@ -304,6 +362,8 @@ export async function cancelTournament(
     async (current, tx) => {
       assertHost(current, userId);
       if (current.status !== "CANCELLED") {
+        const toCome = current.matches.filter((match) => match.startAt > now).map((match) => match.id);
+        await bookingsService.cancelTournamentBookings(toCome, { cancelledByUserId: userId, reason }, now, tx);
         await repo.cancelTournament(id, { cancelledAt: now, cancellationReason: reason }, tx);
       }
       return id;
@@ -350,8 +410,9 @@ export async function updateTournament(
 }
 
 /**
- * Puts the accepted Teams in groups, once. A repeated draw returns the first one. When the
- * tournament is short, the matches of its empty places go, and their times are free again.
+ * Puts the accepted Teams in groups, once, and books the group matches. A repeated draw returns the
+ * first one. When the tournament is short, the matches of its empty places go, and their times are
+ * free again.
  */
 export async function drawTournament(
   userId: string,
@@ -359,36 +420,38 @@ export async function drawTournament(
   key: string,
   now: Date = new Date(),
 ): Promise<Tournament> {
+  let scheduled: ScheduledMatchSummary[] = [];
   const { isNew } = await runTournamentCommand(
     { actorId: userId, tournamentId: id, name: "draw", key, now },
     "Tournament",
     async (current, tx) => {
       assertHost(current, userId);
-      if (!current.drawnAt) await makeDraw(current, now, tx);
+      if (!current.drawnAt) scheduled = await makeDraw(current, now, tx);
       return id;
     },
   );
+  await matchesService.queueMatchJobs(scheduled);
   const record = await requireTournament(id);
   if (isNew) logTransition(userId, record, "draw");
   return toTournament(record);
 }
 
 async function makeDraw(
-  { id, status, closesAt, format, matches, ...record }: repo.TournamentRecord,
+  tournament: repo.TournamentRecord,
   now: Date,
   tx: RepositoryContext,
-): Promise<void> {
+): Promise<ScheduledMatchSummary[]> {
+  const { id, status, closesAt, format, matches } = tournament;
   if (status === "CANCELLED") throw new HttpError(409, "This tournament is cancelled", "CONFLICT");
   if (now < closesAt) throw new HttpError(409, "The draw takes place after entries close", "CONFLICT");
   if (matches.some((match) => match.startAt <= now)) {
     throw new HttpError(409, "It's too late for the draw: the first match should have started", "CONFLICT");
   }
 
-  const places = record.places as TournamentPlaces;
-  const accepted = await entriesRepo.findAcceptedTeamIds(id, tx);
-  const locked = await teamsService.lockTeams(accepted, tx);
+  const places = tournament.places as TournamentPlaces;
   // An archived Team doesn't play, so it counts as withdrawn.
-  const teamIds = locked.filter((team) => team.status === "ACTIVE").map((team) => team.id);
+  const activeTeamIds = await lockTeamsAndPitches(await entriesRepo.findAcceptedTeamIds(id, tx), tournament, tx);
+  const teamIds = [...activeTeamIds];
   if (teamIds.length < TOURNAMENT_MIN_TEAMS[places]) {
     throw refuse(`The draw needs at least ${TOURNAMENT_MIN_TEAMS[places]} Teams, and there are ${teamIds.length}`);
   }
@@ -397,12 +460,21 @@ async function makeDraw(
 
   const seed = randomUUID();
   const drawn = drawGroups(places, teamIds.map((teamId) => ({ id: teamId, strength: strengthOf(teamId) })), seed);
-  const taken = new Set(drawn.map(({ group, place }) => `${group}${place}`));
+  const teamAt = new Map(drawn.map(({ group, place, teamId }) => [`${group}${place}`, teamId]));
   const empty = groupNames(places)
     .flatMap((group) => [1, 2, 3, 4].map((place) => `${group}${place}`))
-    .filter((place) => !taken.has(place));
+    .filter((place) => !teamAt.has(place));
 
   await entriesRepo.saveDraw(id, drawn.map((team) => ({ ...team, drawStrength: strengthOf(team.teamId) })), tx);
   await repo.deleteGroupMatchesOf(id, empty, tx);
   await repo.updateTournament(id, { status: "DRAWN", drawnAt: now, drawSeed: seed }, tx);
+
+  // In the knockout, "A1" is who wins group A.
+  const groupMatches = matches.filter((match) => match.stage === "GROUP");
+  const pairings = groupMatches.flatMap((match) => {
+    const homeTeamId = teamAt.get(match.home);
+    const awayTeamId = teamAt.get(match.away);
+    return homeTeamId && awayTeamId ? [{ match, homeTeamId, awayTeamId }] : [];
+  });
+  return savePairings(tournament, pairings, activeTeamIds, now, tx);
 }

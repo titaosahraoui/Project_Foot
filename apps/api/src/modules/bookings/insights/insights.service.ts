@@ -37,11 +37,14 @@ const timesOf = ({ startDay, endDay }: Period) => ({
 /** What the numbers are worked out from, for every day in the period. */
 async function load(pitches: PitchDetail[], period: Period) {
   const filter = { pitchIds: pitches.map((p) => p.id), ...timesOf(period) };
-  const [bookings, directBookings] = await Promise.all([
+  const [all, directBookings] = await Promise.all([
     repo.findBookings(filter),
     repo.findDirectBookings(filter),
   ]);
+  // Nobody requests or pays a tournament match, but it does take the Pitch (Spec 26).
+  const bookings = all.filter((b) => !b.tournamentMatchId);
   return {
+    tournamentMatches: all.filter((b) => b.tournamentMatchId).filter(countsInInsights),
     requests: bookings,
     counted: [
       ...bookings.filter(countsInInsights).map((b) => ({ ...b, source: "FOOTCONNECT" as const })),
@@ -58,16 +61,17 @@ function startingIn<T extends { startAt: Date }>(bookings: T[], period: Period):
 }
 
 /** A Pitch that is switched off takes part only in a period when it had Bookings. */
-function occupancyIn(pitches: PitchDetail[], { counted }: Loaded, period: Period, now: Date) {
+function occupancyIn(pitches: PitchDetail[], { counted, tournamentMatches }: Loaded, period: Period, now: Date) {
   const { from, to } = timesOf(period);
-  const used = new Set(startingIn(counted, period).map((b) => b.pitchId));
+  const taking = [...counted, ...tournamentMatches];
+  const used = new Set(startingIn(taking, period).map((b) => b.pitchId));
   return occupancyOf(
     pitches
       .filter((pitch) => pitch.isActive || used.has(pitch.id))
       .map((pitch) => ({
         open: pitchesService.getOpenRanges(pitch.availabilityRules, from, to),
         closures: (pitch.blocks ?? []).map((b) => ({ startAt: new Date(b.startAt), endAt: new Date(b.endAt) })),
-        booked: counted.filter((b) => b.pitchId === pitch.id),
+        booked: taking.filter((b) => b.pitchId === pitch.id),
       })),
     { from, to },
     now,

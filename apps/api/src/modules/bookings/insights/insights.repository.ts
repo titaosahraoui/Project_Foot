@@ -25,11 +25,18 @@ const sharedSelect = {
   paymentStatus: true,
 } satisfies Prisma.BookingSelect & Prisma.DirectBookingSelect;
 
-/** In every state, because a request that wasn't confirmed is a number too. */
+/** In every state, because a request that wasn't confirmed is a number too. Also those of tournament matches. */
 export function findBookings(filter: InsightsFilter, db: RepositoryContext = prisma) {
   return db.booking.findMany({
     where: takingTimeIn(filter),
-    select: { ...sharedSelect, status: true, createdAt: true, confirmedAt: true, declinedAt: true },
+    select: {
+      ...sharedSelect,
+      status: true,
+      createdAt: true,
+      confirmedAt: true,
+      declinedAt: true,
+      tournamentMatchId: true,
+    },
   });
 }
 

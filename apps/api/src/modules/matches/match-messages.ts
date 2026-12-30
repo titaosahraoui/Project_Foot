@@ -61,6 +61,10 @@ export interface MatchCancellation {
   responsibleTeamId: string | null;
 }
 
+/** Who books a match also gets the Booking's messages. Nobody does for a tournament match. */
+const toldByBooking = ({ booking }: repo.MatchWithDetail) =>
+  booking.tournamentMatchId ? null : booking.organizerUserId;
+
 /** Asks every Player whom "Booking confirmed" doesn't reach. Call it as the match is scheduled. */
 export async function announceMatch(matchId: string, tx?: RepositoryContext): Promise<void> {
   const match = await repo.findMatchDetailById(matchId, tx);
@@ -69,7 +73,7 @@ export async function announceMatch(matchId: string, tx?: RepositoryContext): Pr
     matchId,
     startAt: match.startAt.toISOString(),
     pitchName: match.booking.pitch.name,
-    organizerUserId: match.booking.organizerUserId,
+    organizerUserId: toldByBooking(match),
     sides: [
       { teamId: match.homeTeamId, opponentTeamName: match.awayTeam.name },
       { teamId: match.awayTeamId, opponentTeamName: match.homeTeam.name },
@@ -103,7 +107,7 @@ export async function announceCancellation(
     matchId,
     startAt: match.startAt.toISOString(),
     pitchName: match.booking.pitch.name,
-    organizerUserId: match.booking.organizerUserId,
+    organizerUserId: toldByBooking(match),
     cancelledByUserId,
     responsibleTeamId,
     sides: sides.map(({ teamId, captainId, opponentTeamName, players }) => ({

@@ -58,6 +58,7 @@ export const matchDetailInclude = {
   booking: {
     select: {
       organizerUserId: true,
+      tournamentMatchId: true,
       format: true,
       priceAmountMinor: true,
       currency: true,
@@ -413,6 +414,7 @@ export function findMatchWithTeamsAndSubmissions(id: string, db: RepositoryConte
       homeTeam: { select: { name: true } },
       awayTeam: { select: { name: true } },
       resultSubmissions: { select: { role: true } },
+      booking: { select: { tournamentMatchId: true } },
     },
   });
 }
@@ -728,6 +730,7 @@ export async function findMatchesDueForSubmissionDeadline(
     where: {
       status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
       endAt: { lte: submissionDeadlineBoundary },
+      booking: { tournamentMatchId: null },
     },
     include: matchWithConsensusInclude,
     orderBy: { endAt: "asc" },
@@ -819,6 +822,7 @@ export async function findPendingOwnerScoreMatches(
       status: { in: ["SCHEDULED", "AWAITING_RESULTS", "CONSENSUS_PENDING"] },
       result: null,
       endAt: { lte: now },
+      booking: { tournamentMatchId: null },
     },
     include: ownerScoreMatchInclude,
     orderBy: {
@@ -855,6 +859,7 @@ export async function findCaptainResultMatches(
       status: { in: ["SCHEDULED", "AWAITING_RESULTS", "CONSENSUS_PENDING"] },
       result: null,
       endAt: { lte: now },
+      booking: { tournamentMatchId: null },
     },
     include: ownerScoreMatchInclude,
     orderBy: { endAt: "asc" },

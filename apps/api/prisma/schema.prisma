@@ -321,6 +321,8 @@ model Team {
   opponentRatingHistories RatingHistory[]    @relation("opponentRatingHistories")
   playerRatingHistories   PlayerRatingHistory[]
   tournamentEntries    TournamentEntry[]
+  homeTournamentMatches TournamentMatch[]     @relation("homeTournamentMatches")
+  awayTournamentMatches TournamentMatch[]     @relation("awayTournamentMatches")
 
   @@map("teams")
 }
@@ -602,7 +604,9 @@ enum OfflinePaymentStatus {
 model Booking {
   id                    String               @id @default(uuid())
   pitchId               String
-  challengeId           String
+  /// A challenge or a tournament match, never both and never neither. The database checks it.
+  challengeId           String?
+  tournamentMatchId     String?
   organizerUserId       String
   challengerTeamId      String
   opponentTeamId        String
@@ -630,7 +634,8 @@ model Booking {
 
   pitch           Pitch          @relation(fields: [pitchId], references: [id], onDelete: Cascade)
   gameOption      GameOption?    @relation(fields: [gameOptionId], references: [id], onDelete: SetNull)
-  challenge       MatchChallenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  challenge       MatchChallenge? @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+  tournamentMatch TournamentMatch? @relation(fields: [tournamentMatchId], references: [id], onDelete: Cascade)
   organizerUser   User           @relation("organizedBookings", fields: [organizerUserId], references: [id], onDelete: Cascade)
   challengerTeam  Team           @relation("challengerBookings", fields: [challengerTeamId], references: [id], onDelete: Cascade)
   opponentTeam    Team           @relation("opponentBookings", fields: [opponentTeamId], references: [id], onDelete: Cascade)
@@ -642,6 +647,7 @@ model Booking {
 
   @@index([pitchId, status])
   @@index([challengeId])
+  @@index([tournamentMatchId])
   @@index([organizerUserId, status])
   @@index([challengerTeamId, status])
   @@index([opponentTeamId, status])
@@ -1095,11 +1101,26 @@ model TournamentMatch {
   pitchId      String
   startAt      DateTime        @db.Timestamptz(3)
   endAt        DateTime        @db.Timestamptz(3)
-  /// Nothing else can have this time. False once the tournament is cancelled.
+  /// Nothing else can have this time. False once its Booking holds it, or the tournament is cancelled.
   holdsTime    Boolean         @default(true)
+  /// Known from the Draw, or once the round before has decided them.
+  homeTeamId   String?
+  awayTeamId   String?
+  /// What counts for the tournament, from the moment the Pitch Owner enters it.
+  homeScore    Int?
+  awayScore    Int?
+  /// Only for a knockout match that ended level.
+  homeShootout Int?
+  awayShootout Int?
+  /// Awarded 3-0 without being played. Level when neither Team came, and then both lose.
+  walkover     Boolean         @default(false)
 
   tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   pitch      Pitch      @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+  homeTeam   Team?      @relation("homeTournamentMatches", fields: [homeTeamId], references: [id], onDelete: SetNull)
+  awayTeam   Team?      @relation("awayTournamentMatches", fields: [awayTeamId], references: [id], onDelete: SetNull)
+  /// One at a time holds the match. The others were cancelled.
+  bookings   Booking[]
 
   @@unique([tournamentId, number])
   @@index([pitchId, startAt, endAt])
@@ -1119,6 +1140,8 @@ enum ResultVerificationMethod {
   MAJORITY
   CAPTAINS_AGREED
   ADMIN_RESOLVED
+  /// A tournament match whose score nobody disputed (ADR 0012).
+  PITCH_OWNER
 }
 
 enum MatchResultDisputeStatus {

@@ -403,6 +403,8 @@ export const resultVerificationMethodSchema = z.enum([
   "MAJORITY",
   "CAPTAINS_AGREED",
   "ADMIN_RESOLVED",
+  /** A tournament match whose score nobody disputed (ADR 0012). */
+  "PITCH_OWNER",
 ]);
 export type ResultVerificationMethod = z.infer<
   typeof resultVerificationMethodSchema
@@ -431,6 +433,29 @@ export const submitMatchResultInputSchema = z.object({
 export type SubmitMatchResultInput = z.infer<
   typeof submitMatchResultInputSchema
 >;
+
+/** The penalties after a knockout match of a tournament that ended level. Somebody always wins them. */
+export const shootoutSchema = z
+  .object({ homeScore: matchScoreSchema, awayScore: matchScoreSchema })
+  .strict()
+  .refine(({ homeScore, awayScore }) => homeScore !== awayScore, { message: "A shootout has a winner" });
+export type Shootout = z.infer<typeof shootoutSchema>;
+
+type ScoreWithShootout = { homeScore: number; awayScore: number; shootout?: Shootout };
+const hasShootoutOnlyWhenLevel = ({ homeScore, awayScore, shootout }: ScoreWithShootout) =>
+  !shootout || homeScore === awayScore;
+const ONLY_WHEN_LEVEL = { message: "Only a level score has a shootout", path: ["shootout"] };
+
+/** The Pitch Owner's score of a tournament match. A knockout match that ended level needs its shootout. */
+export const tournamentScoreInputSchema = z
+  .object({
+    homeScore: matchScoreSchema,
+    awayScore: matchScoreSchema,
+    shootout: shootoutSchema.optional(),
+  })
+  .strict()
+  .refine(hasShootoutOnlyWhenLevel, ONLY_WHEN_LEVEL);
+export type TournamentScoreInput = z.infer<typeof tournamentScoreInputSchema>;
 
 export const matchResultSchema = z.object({
   id: z.string().uuid(),
@@ -478,9 +503,12 @@ export const resolveMatchResultDisputeInputSchema = z
   .object({
     homeScore: matchScoreSchema,
     awayScore: matchScoreSchema,
+    /** Only for a knockout match of a tournament. Without one, the shootout entered before stays. */
+    shootout: shootoutSchema.optional(),
     reason: z.string().trim().min(1).max(500),
   })
-  .strict();
+  .strict()
+  .refine(hasShootoutOnlyWhenLevel, ONLY_WHEN_LEVEL);
 export const resolveMatchResultDisputeSchema =
   resolveMatchResultDisputeInputSchema;
 export type ResolveMatchResultDisputeInput = z.infer<
@@ -625,6 +653,8 @@ export const matchResultViewerStateSchema = z.object({
   dispute: matchResultDisputeSchema.nullable().optional(),
   consensusWindow: matchConsensusWindowSchema.nullable().optional(),
   allSubmissions: z.array(matchResultSubmissionSchema).optional(),
+  /** Only for a tournament match. Null when it had none. */
+  shootout: shootoutSchema.nullable().optional(),
 });
 export type MatchResultViewerState = z.infer<
   typeof matchResultViewerStateSchema
@@ -638,6 +668,8 @@ export function formatMatchResultViewerState(params: {
   result?: MatchResult | null;
   dispute?: MatchResultDispute | null;
   consensusWindow?: MatchConsensusWindow | null;
+  /** For a tournament match: nothing is hidden, and either Captain can dispute the score (ADR 0012). */
+  tournament?: { shootout: Shootout | null } | null;
 }): MatchResultViewerState {
   const {
     matchId,
@@ -647,6 +679,7 @@ export function formatMatchResultViewerState(params: {
     result = null,
     dispute = null,
     consensusWindow = null,
+    tournament = null,
   } = params;
 
   const mySubmission = viewerRole
@@ -657,6 +690,28 @@ export function formatMatchResultViewerState(params: {
   const submittedRoles = submissions.map((s) => s.role);
   const isConsensusClosed =
     result !== null || status === "VERIFIED" || status === "DISPUTED";
+
+  if (tournament) {
+    const canDissent = viewerRole === "HOME_CAPTAIN" || viewerRole === "AWAY_CAPTAIN";
+    return {
+      matchId,
+      viewerRole,
+      hasViewerSubmitted,
+      submittedRoleCount,
+      submittedRoles,
+      status,
+      mySubmission,
+      result,
+      dispute,
+      // The apps offer Dispute to the role named here.
+      consensusWindow:
+        consensusWindow?.status === "OPEN" && canDissent
+          ? { ...consensusWindow, dissentingRole: viewerRole }
+          : consensusWindow,
+      allSubmissions: submissions,
+      shootout: tournament.shootout,
+    };
+  }
 
   if (isConsensusClosed) {
     return {
