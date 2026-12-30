@@ -1,6 +1,8 @@
 import { QueryClient } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
-import { invalidateOwnerBookingQueries } from "./bookingQueries";
+import type { InsightsBooking } from "@footconnect/shared";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "./api";
+import { getAllInsightsBookings, invalidateOwnerBookingQueries } from "./bookingQueries";
 import { queryKeys } from "./queryKeys";
 
 function seeded() {
@@ -50,5 +52,18 @@ describe("invalidateOwnerBookingQueries", () => {
     expect(stale(qc, queryKeys.matchResultStatus("m1"))).toBe(true);
     expect(stale(qc, queryKeys.teamReliability("t1"))).toBe(true);
     expect(stale(qc, queryKeys.teamReliability("t2"))).toBe(false);
+  });
+});
+
+describe("getAllInsightsBookings", () => {
+  it("starts again when a Booking goes between two pages, so the export never misses one", async () => {
+    const bookings = Array.from({ length: 150 }, (_, i) => ({ id: `b${i}` }) as InsightsBooking);
+    let now = bookings;
+    vi.spyOn(api, "getInsightsBookings").mockImplementation(async ({ page = 1, pageSize = 20 }) => {
+      const answer = { items: now.slice((page - 1) * pageSize, page * pageSize), page, pageSize, total: now.length };
+      now = bookings.slice(1);
+      return answer;
+    });
+    expect(await getAllInsightsBookings({ startDay: "2027-01-01", endDay: "2027-01-31" })).toEqual(bookings.slice(1));
   });
 });

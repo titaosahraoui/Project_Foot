@@ -267,6 +267,9 @@ describe("Insights (#334)", { timeout: 60_000 }, () => {
     expect(items.map((b) => [b.startAt, b.priceAmountMinor])).toEqual([["2027-01-03T17:00:00.000Z", 700_000]]);
     expect(total).toBe(1);
 
+    const all = await listInsightsBookings(owner.id, { ...JANUARY, page: 1, pageSize: 20 }, NOW);
+    expect(all.items.filter((b) => !b.isOver).map((b) => b.startAt)).toEqual(["2027-01-12T18:30:00.000Z", "2027-01-25T17:00:00.000Z"]);
+
     // Everything in December was paid.
     const december = { startDay: "2026-12-01", endDay: "2026-12-31" };
     expect((await get("/bookings", december)).body).toMatchObject({ total: 5 });

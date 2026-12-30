@@ -2,8 +2,6 @@ import type { InsightsBooking } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import { insightsCsv } from "./insightsExport";
 
-const now = new Date("2027-01-12T20:00:00+01:00");
-
 const booking = (over: Partial<InsightsBooking> = {}): InsightsBooking => ({
   id: "b1",
   source: "DIRECT",
@@ -18,15 +16,16 @@ const booking = (over: Partial<InsightsBooking> = {}): InsightsBooking => ({
   currency: "DZD",
   paymentStatus: "PAID_AT_VENUE",
   status: "BOOKED",
+  isOver: true,
   ...over,
 });
 
 /** The file's lines after the headings, without the mark at its start. */
-const lines = (...bookings: InsightsBooking[]) => insightsCsv(bookings, now).split("\r\n").slice(1, -1);
+const lines = (...bookings: InsightsBooking[]) => insightsCsv(bookings).split("\r\n").slice(1, -1);
 
 describe("the exported file", () => {
   it("opens in Excel with French settings: UTF-8 with its mark, semicolons, and a comma in a price", () => {
-    const file = insightsCsv([booking({ customerName: "Café Béjaïa", priceAmountMinor: 400_050 })], now);
+    const file = insightsCsv([booking({ customerName: "Café Béjaïa", priceAmountMinor: 400_050 })]);
     expect(file).toBe(
       "\uFEFFDate;Time;Pitch;Format;Source;Teams or customer;Price (DZD);Payment;State\r\n" +
         "2027-01-09;20:00;Hydra Arena;5v5;Direct;Café Béjaïa;4000,50;Paid;Booked\r\n",
@@ -43,10 +42,9 @@ describe("the exported file", () => {
   });
 
   it("names the payment as the page adds it up: Unpaid once it's over, Still to come before", () => {
-    const payment = (over: Partial<InsightsBooking>) => lines(booking({ paymentStatus: "UNPAID", ...over }))[0]!.split(";")[7];
-    expect(payment({ endAt: "2027-01-12T19:00:00.000Z" })).toBe("Unpaid");
-    expect(payment({ endAt: "2027-01-12T19:00:00.001Z" })).toBe("Still to come");
-    expect(payment({ status: "DID_NOT_COME" })).toBe("Unpaid");
+    const payment = (isOver: boolean) => lines(booking({ paymentStatus: "UNPAID", isOver }))[0]!.split(";")[7];
+    expect(payment(true)).toBe("Unpaid");
+    expect(payment(false)).toBe("Still to come");
   });
 
   it("shows a name as text when Excel would run it", () => {
@@ -63,6 +61,6 @@ describe("the exported file", () => {
 
   it("keeps a name with a semicolon, a quote or a new line in its own cell", () => {
     expect(lines(booking({ customerName: 'Ali; "Baba"' }))[0]).toContain(';"Ali; ""Baba""";4000;');
-    expect(insightsCsv([booking({ customerName: "Ali\n=1+1" })], now)).toContain(';"Ali\n=1+1";4000;');
+    expect(insightsCsv([booking({ customerName: "Ali\n=1+1" })])).toContain(';"Ali\n=1+1";4000;');
   });
 });

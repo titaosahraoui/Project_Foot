@@ -1,4 +1,5 @@
 import type { InsightsBooking } from "@footconnect/shared";
+import { PAYMENT_LABELS } from "./bookingPresentation";
 import { getFormatBadge } from "./formatPitch";
 import { utcIsoToAlgiersLocal } from "./formatTime";
 
@@ -11,10 +12,9 @@ const STATES: Record<InsightsBooking["status"], string> = {
 };
 
 /** The payment as Insights adds it up, so the prices of each one total a number on the page. */
-function paymentLabel({ paymentStatus, endAt }: InsightsBooking, now: Date): string {
-  if (paymentStatus === "PAID_AT_VENUE") return "Paid";
-  if (paymentStatus === "WAIVED") return "Waived";
-  return new Date(endAt) <= now ? "Unpaid" : "Still to come";
+function paymentLabel({ paymentStatus, isOver }: InsightsBooking): string {
+  if (paymentStatus !== "UNPAID") return PAYMENT_LABELS[paymentStatus];
+  return isOver ? "Unpaid" : "Still to come";
 }
 
 /** What someone typed. Excel would run one that starts like a formula, and Players choose their Team's name. */
@@ -27,7 +27,7 @@ const cell = (text: string) => (/[;"\r\n]/.test(text) ? `"${text.replaceAll('"',
  * The Bookings behind Insights as a file for Excel, one line each. Excel with French settings needs the
  * semicolons, a comma in a price and the mark at the start, which says the file is UTF-8.
  */
-export function insightsCsv(bookings: readonly InsightsBooking[], now: Date): string {
+export function insightsCsv(bookings: readonly InsightsBooking[]): string {
   const rows = bookings.map((b) => {
     const { dateStr, timeStr } = utcIsoToAlgiersLocal(b.startAt);
     return [
@@ -38,7 +38,7 @@ export function insightsCsv(bookings: readonly InsightsBooking[], now: Date): st
       b.source === "FOOTCONNECT" ? "FootConnect" : "Direct",
       typedText(b.teamNames?.join(" v ") ?? b.customerName ?? ""),
       (b.priceAmountMinor / 100).toFixed(b.priceAmountMinor % 100 === 0 ? 0 : 2).replace(".", ","),
-      paymentLabel(b, now),
+      paymentLabel(b),
       STATES[b.status],
     ];
   });

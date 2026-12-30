@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { InsightsBooking, InsightsQuery } from "@footconnect/shared";
+import { useBookingPanels } from "@/components/bookings/BookingPanels";
 import { BookingSheet } from "@/components/bookings/BookingSheet";
-import { DirectBookingSheet } from "@/components/bookings/DirectBookingSheet";
 import { AreaError } from "@/components/layout/AreaError";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,12 +26,20 @@ export function showUnpaidBookings() {
   heading?.focus({ preventScroll: true });
 }
 
+/** Once paid, a Booking's row is gone, which would leave the keyboard nowhere when its panel closes. */
+function keepFocusInList(row: HTMLElement) {
+  requestAnimationFrame(() => {
+    if (!row.isConnected) document.getElementById(HEADING_ID)?.focus({ preventScroll: true });
+  });
+}
+
 /** The Bookings behind the Unpaid number, the latest first. Each opens the panel Today opens, where the owner marks the payment. */
 export function UnpaidBookings({ query }: { query: InsightsQuery }) {
   const queryClient = useQueryClient();
+  const { openDirectBooking } = useBookingPanels();
   const [showAll, setShowAll] = useState(false);
   // Kept here, not in the row: marking it paid takes the row away while its panel is open.
-  const [opened, setOpened] = useState<InsightsBooking | null>(null);
+  const [opened, setOpened] = useState<{ bookingId: string; row: HTMLElement } | null>(null);
   const [openError, setOpenError] = useState<string | null>(null);
 
   const unpaidQuery = useQuery({
@@ -41,25 +49,24 @@ export function UnpaidBookings({ query }: { query: InsightsQuery }) {
   });
   const unpaid = unpaidQuery.data && [...unpaidQuery.data].reverse();
 
-  async function open(booking: InsightsBooking) {
+  // The Booking asked for last. An answer for an earlier one, or after leaving the page, opens nothing.
+  const asked = useRef<string | null>(null);
+  useEffect(() => () => void (asked.current = null), []);
+
+  async function open({ id, source }: InsightsBooking, row: HTMLElement) {
     setOpenError(null);
-    // The Direct Booking panel says so itself when it can't load. The other one needs its Booking first.
-    if (booking.source === "FOOTCONNECT") {
-      try {
-        await queryClient.fetchQuery({ queryKey: queryKeys.bookingDetail(booking.id), queryFn: () => api.getBooking(booking.id) });
-      } catch (err) {
-        setOpenError(err instanceof Error ? err.message : "This Booking could not be loaded.");
-        return;
+    asked.current = id;
+    try {
+      if (source === "DIRECT") {
+        const booking = await queryClient.fetchQuery({ queryKey: queryKeys.directBooking(id), queryFn: () => api.getDirectBooking(id) });
+        if (asked.current === id) openDirectBooking(booking, () => keepFocusInList(row));
+      } else {
+        await queryClient.fetchQuery({ queryKey: queryKeys.bookingDetail(id), queryFn: () => api.getBooking(id) });
+        if (asked.current === id) setOpened({ bookingId: id, row });
       }
+    } catch (err) {
+      if (asked.current === id) setOpenError(err instanceof Error ? err.message : "This Booking could not be loaded.");
     }
-    setOpened(booking);
-  }
-  function close() {
-    // Once paid, its row is gone, which would leave the keyboard nowhere.
-    if (!unpaid?.some((b) => b.id === opened?.id)) {
-      requestAnimationFrame(() => document.getElementById(HEADING_ID)?.focus({ preventScroll: true }));
-    }
-    setOpened(null);
   }
 
   return (
@@ -86,7 +93,7 @@ export function UnpaidBookings({ query }: { query: InsightsQuery }) {
                 type="button"
                 variant="ghost"
                 className="h-auto w-full items-start justify-between gap-3 px-2 py-2 text-left whitespace-normal"
-                onClick={() => void open(booking)}
+                onClick={(e) => void open(booking, e.currentTarget)}
               >
                 <span className="min-w-0">
                   <span className="block break-words text-foreground">{booking.teamNames?.join(" v ") ?? customerLabel(booking)}</span>
@@ -107,8 +114,17 @@ export function UnpaidBookings({ query }: { query: InsightsQuery }) {
         </Button>
       )}
 
-      {opened?.source === "DIRECT" && <DirectBookingSheet key={opened.id} id={opened.id} onClose={close} />}
-      {opened?.source === "FOOTCONNECT" && <BookingSheet key={opened.id} bookingId={opened.id} open onClose={close} />}
+      {opened && (
+        <BookingSheet
+          key={opened.bookingId}
+          bookingId={opened.bookingId}
+          open
+          onClose={() => {
+            setOpened(null);
+            keepFocusInList(opened.row);
+          }}
+        />
+      )}
     </section>
   );
 }

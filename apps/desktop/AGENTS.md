@@ -68,7 +68,7 @@ apps/desktop/
     └── tauri.conf.json
 ```
 
-**Live data.** `components/bookings/NewRequestAlert.tsx`, mounted once in `_authenticated.tsx`, refreshes the action queue and raises the new-request alert. Booking lists refresh through `refetchInterval: LIVE_REFRESH_MS` (`lib/liveRefresh.ts`); use it for any new Booking list.
+**Live data.** `components/bookings/NewRequestAlert.tsx`, mounted once in `_authenticated.tsx`, refreshes the action queue and raises the new-request alert. Booking lists refresh through `refetchInterval: LIVE_REFRESH_MS` (`lib/liveRefresh.ts`); use it for any new Booking list, except on Insights, which reads months of Bookings and has its own (`INSIGHTS_REFRESH_MS`).
 
 **Direct Bookings (#328).** `BookingPanelsProvider` (`components/bookings/BookingPanels.tsx`), mounted in `_authenticated.tsx`, holds the New booking panel and the panel of one Direct Booking. Open them from anywhere with `useBookingPanels()`. Only a Pitch Owner may call the Direct Booking endpoints (an Admin gets a 403), so check `hasDirectBookings` before querying. The rules and words are in `lib/directBookings.ts`.
 

@@ -125,6 +125,8 @@ export const insightsBookingSchema = z
     currency: currencyCodeSchema,
     paymentStatus: offlinePaymentStatusSchema,
     status: z.enum(["CONFIRMED", "BOOKED", "DID_NOT_COME"]),
+    /** Its time has ended, so a price not paid is Unpaid, and no longer Still to come. */
+    isOver: z.boolean(),
   })
   .strict();
 export type InsightsBooking = z.infer<typeof insightsBookingSchema>;

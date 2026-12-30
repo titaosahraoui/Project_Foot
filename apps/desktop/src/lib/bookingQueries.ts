@@ -33,11 +33,16 @@ export async function invalidateOwnerBookingQueries(
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
-/** Every item of a paged list. The API sends at most 100 at once. */
-async function getAll<T>(getPage: (paging: { page: number; pageSize: number }) => Promise<{ items: T[] }>): Promise<T[]> {
+/**
+ * Every item of a paged list. The API sends at most 100 at once. A new total means that an item came or went
+ * in between, which moves the others to another page, so it starts again.
+ */
+async function getAll<T>(getPage: (paging: { page: number; pageSize: number }) => Promise<{ items: T[]; total: number }>): Promise<T[]> {
   const all: T[] = [];
+  let firstTotal: number | null = null;
   for (let page = 1; ; page++) {
-    const { items } = await getPage({ page, pageSize: 100 });
+    const { items, total } = await getPage({ page, pageSize: 100 });
+    if (total !== (firstTotal ??= total)) return getAll(getPage);
     all.push(...items);
     if (items.length < 100) return all;
   }

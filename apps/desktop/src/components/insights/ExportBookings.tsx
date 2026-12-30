@@ -1,14 +1,17 @@
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { toast } from "sonner";
 import type { InsightsBooking, InsightsQuery } from "@footconnect/shared";
 import { Button } from "@/components/ui/button";
 import { getAllInsightsBookings } from "@/lib/bookingQueries";
 import { insightsCsv } from "@/lib/insightsExport";
+import { queryKeys } from "@/lib/queryKeys";
 import { saveFile } from "@/lib/saveFile";
 
 /** Saves the Bookings behind the numbers as a file for Excel, where the owner chooses. */
 export function ExportBookings({ query, disabled }: { query: InsightsQuery; disabled: boolean }) {
+  const queryClient = useQueryClient();
   const [isExporting, setIsExporting] = useState(false);
 
   async function exportBookings() {
@@ -23,7 +26,9 @@ export function ExportBookings({ query, disabled }: { query: InsightsQuery; disa
         toast.error("The Bookings could not be loaded, so nothing was saved. Try again.");
         return;
       }
-      await saveFile.write(path, insightsCsv(bookings, new Date()));
+      // The page can be a minute old. Its numbers and the file's should be of the same moment.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.insightsAll() });
+      await saveFile.write(path, insightsCsv(bookings));
       toast.success(`Exported ${bookings.length} ${bookings.length === 1 ? "Booking" : "Bookings"}.`);
     } catch {
       toast.error("The file could not be saved. If it's open in Excel, close it and try again.");

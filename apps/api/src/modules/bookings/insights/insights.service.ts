@@ -142,6 +142,7 @@ export async function listInsightsBookings(
       currency: "DZD",
       paymentStatus: b.paymentStatus,
       status: b.status,
+      isOver: b.endAt <= now,
     })),
     page,
     pageSize,
