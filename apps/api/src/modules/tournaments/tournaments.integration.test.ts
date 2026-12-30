@@ -19,7 +19,7 @@ import {
   createTestTeam,
   type TestTeam,
 } from "../../test/match-world";
-import { lockPitchById } from "../pitches/pitches.repository";
+import { lockPitch } from "../pitches/pitches.service";
 
 const app = createApp();
 const HOUR_MS = 3_600_000;
@@ -339,7 +339,9 @@ describe("Tournaments (#363)", { timeout: 60_000 }, () => {
     const oran = await createPitch({ lat: 35.7, lng: -0.63 });
     const inOran = matches.map((m) => (m.number === 15 ? { ...m, pitchId: oran.id } : m));
     expect(await messageOf(details(inOran))).toContain("same City");
-    expect((await post(BASE, details(matches.slice(1)))).status).toBe(400);
+    for (const incomplete of [matches.slice(1), [...matches.slice(1), matches[1]!]]) {
+      expect((await post(BASE, details(incomplete))).status).toBe(400);
+    }
   });
 
   it("a repeated request publishes or cancels once", async () => {
@@ -398,7 +400,7 @@ describe("Tournaments (#363)", { timeout: 60_000 }, () => {
       async function sendDuring(write: (tx: Prisma.TransactionClient) => Promise<unknown>, send: () => Promise<Response>) {
         let response!: Promise<Response>;
         await withTransaction(async (tx) => {
-          await lockPitchById(pitch.id, tx);
+          await lockPitch(pitch.id, tx);
           await write(tx);
           response = send();
           await setTimeout(300);

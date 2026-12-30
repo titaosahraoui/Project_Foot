@@ -12,11 +12,7 @@ import {
   type WeeklyBookingCheck,
 } from "@footconnect/shared";
 import { addDays, dayOf, startOfDay } from "../../../lib/algiers-day";
-import {
-  hashIdempotencyRequest,
-  readIdempotentResult,
-  storeIdempotentResult,
-} from "../../../lib/idempotency";
+import { runOnce } from "../../../lib/idempotency";
 import { logLifecycleTransition } from "../../../lib/observability";
 import { withTransaction, type RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
@@ -37,7 +33,6 @@ import {
 } from "../direct-bookings/direct-bookings.repository";
 import * as repo from "./weekly-bookings.repository";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const WEEK_MINUTES = 7 * 24 * 60;
 
 const weekdayOf = (day: string) => new Date(day).getUTCDay();
@@ -180,34 +175,23 @@ async function once(
   input: object,
   work: (pitch: PitchDetail, tx: RepositoryContext) => Promise<string>,
 ): Promise<WeeklyBooking> {
-  const scope = `weekly-bookings.${action}`;
-  const requestHash = hashIdempotencyRequest(input);
   const { record, isNew } = await withTransaction(async (tx) => {
     const pitch = await pitchesService.lockPitch(pitchId, tx);
     assertOwner(pitch.ownerId === ownerId);
-    const stored = await readIdempotentResult(ownerId, scope, key, tx);
-    if (stored && stored.requestHash !== requestHash) {
-      throw new HttpError(409, "Idempotency key was already used for a different request", "CONFLICT");
-    }
-    const id = stored?.resourceId ?? (await work(pitch, tx));
-    if (!stored) {
-      await storeIdempotentResult(
-        {
-          actorId: ownerId,
-          scope,
-          key,
-          requestHash,
-          resourceType: "WeeklyBooking",
-          resourceId: id,
-          responseStatus: action === "create" ? 201 : 200,
-          // Not the customer: stored responses outlive the 12 months their details are kept.
-          responseBody: { id },
-          expiresAt: new Date(now.getTime() + DAY_MS),
-        },
-        tx,
-      );
-    }
-    return { record: await requireOwned(ownerId, id, now, tx), isNew: !stored };
+    const { id, isNew } = await runOnce(
+      {
+        actorId: ownerId,
+        scope: `weekly-bookings.${action}`,
+        key,
+        input,
+        resourceType: "WeeklyBooking",
+        responseStatus: action === "create" ? 201 : 200,
+        now,
+      },
+      () => work(pitch, tx),
+      tx,
+    );
+    return { record: await requireOwned(ownerId, id, now, tx), isNew };
   });
   if (isNew) logTransition(ownerId, record, action);
   return toWeeklyBooking(record);

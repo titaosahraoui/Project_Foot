@@ -25,12 +25,8 @@ export function findTournamentById(
 }
 
 /** Until the transaction ends, nothing else changes the tournament. */
-export async function lockTournamentById(
-  id: string,
-  db: RepositoryContext,
-): Promise<TournamentRecord | null> {
+export async function lockTournamentById(id: string, db: RepositoryContext): Promise<void> {
   await db.$queryRaw`SELECT "id" FROM "tournaments" WHERE "id" = ${id} FOR UPDATE`;
-  return findTournamentById(id, db);
 }
 
 /** Cancels it, which frees every time it holds. */

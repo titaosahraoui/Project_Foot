@@ -13,11 +13,7 @@ import {
   type TournamentWarning,
 } from "@footconnect/shared";
 import { addDays, dayOf, startOfDay } from "../../lib/algiers-day";
-import {
-  hashIdempotencyRequest,
-  readIdempotentResult,
-  storeIdempotentResult,
-} from "../../lib/idempotency";
+import { runOnce } from "../../lib/idempotency";
 import { logLifecycleTransition } from "../../lib/observability";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
@@ -28,8 +24,6 @@ import { matchesFor } from "./tournament-matches";
 import * as repo from "./tournaments.repository";
 
 export { findHeldTimes } from "./tournaments.repository";
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const refuse = (message: string, details?: TournamentSchedule) =>
   new HttpError(422, message, "CONDITIONS_VIOLATION", details);
@@ -51,15 +45,24 @@ function toTournament({ matches, ...record }: repo.TournamentRecord): Tournament
   };
 }
 
+async function requireTournament(id: string, tx?: RepositoryContext): Promise<repo.TournamentRecord> {
+  const record = await repo.findTournamentById(id, tx);
+  if (!record) throw new HttpError(404, "Tournament not found", "NOT_FOUND");
+  return record;
+}
+
 function assertHost({ hostId }: repo.TournamentRecord, userId: string): void {
   if (hostId !== userId) throw new HttpError(403, "Only its Host can manage a tournament", "FORBIDDEN");
 }
 
-/** The City of the owner's Pitches, which is the tournament's. */
-function cityOfOwn(pitches: PitchDetail[], ownerId: string): City {
-  if (pitches.some((pitch) => pitch.ownerId !== ownerId)) {
+function assertOwner(pitches: PitchDetail[], userId: string): void {
+  if (pitches.some((pitch) => pitch.ownerId !== userId)) {
     throw new HttpError(403, "Only the Pitch Owner can host a tournament on a Pitch", "FORBIDDEN");
   }
+}
+
+/** The one City of the Pitches, which is the tournament's. Refuses Pitches of two Cities. */
+function cityOf(pitches: PitchDetail[]): City {
   const cities = new Set(pitches.map(cityAt));
   if (cities.size > 1) throw refuse("A tournament's Pitches must all be in the same City");
   const [city] = cities;
@@ -151,7 +154,8 @@ export async function proposeTournamentSchedule(
 ): Promise<TournamentSchedule> {
   const notBefore = firstPossibleStart(input.closesAt, now);
   const pitches = await getPitches(input.pitchIds);
-  cityOfOwn(pitches, ownerId);
+  assertOwner(pitches, ownerId);
+  cityOf(pitches);
 
   const days = [...input.days].sort();
   const calendars = await readCalendars(pitches, startOfDay(days[0]!), startOfDay(addDays(days.at(-1)!, 2)));
@@ -180,46 +184,9 @@ export async function checkTournamentSchedule(
   now: Date = new Date(),
 ): Promise<TournamentSchedule> {
   const pitches = await getPitches(pitchIdsOf(input.matches));
-  cityOfOwn(pitches, ownerId);
+  assertOwner(pitches, ownerId);
+  cityOf(pitches);
   return checkAgainstCalendar(pitches, scheduleOf(input, now));
-}
-
-/**
- * Runs `work` once per key. The caller holds a lock that a repeated request waits for, so that one
- * finds the first one's result. `work` returns the tournament's id.
- */
-async function once(
-  { hostId, action, key, now }: { hostId: string; action: "publish" | "cancel"; key: string; now: Date },
-  input: object,
-  work: () => Promise<string>,
-  tx: RepositoryContext,
-): Promise<{ record: repo.TournamentRecord; isNew: boolean }> {
-  const scope = `tournaments.${action}`;
-  const requestHash = hashIdempotencyRequest(input);
-  const stored = await readIdempotentResult(hostId, scope, key, tx);
-  if (stored && stored.requestHash !== requestHash) {
-    throw new HttpError(409, "Idempotency key was already used for a different request", "CONFLICT");
-  }
-  const id = stored?.resourceId ?? (await work());
-  if (!stored) {
-    await storeIdempotentResult(
-      {
-        actorId: hostId,
-        scope,
-        key,
-        requestHash,
-        resourceType: "Tournament",
-        resourceId: id,
-        responseStatus: action === "publish" ? 201 : 200,
-        responseBody: { id },
-        expiresAt: new Date(now.getTime() + DAY_MS),
-      },
-      tx,
-    );
-  }
-  const record = await repo.findTournamentById(id, tx);
-  if (!record) throw new HttpError(404, "Tournament not found", "NOT_FOUND");
-  return { record, isNew: !stored };
 }
 
 function logTransition(actorId: string, record: repo.TournamentRecord, transition: string): void {
@@ -241,7 +208,8 @@ export async function publishTournament(
   const { record, isNew } = await withTransaction(async (tx) => {
     // Before anything reads their calendars (ADR 0011).
     const pitches = await pitchesService.lockPitches(pitchIdsOf(input.matches), tx);
-    const city = cityOfOwn(pitches, ownerId);
+    assertOwner(pitches, ownerId);
+    const city = cityOf(pitches);
     const publish = async () => {
       const { matches: _times, acceptWarnings, note, closesAt, ...terms } = input;
       const scheduled = scheduleOf(input, now);
@@ -258,15 +226,19 @@ export async function publishTournament(
         tx,
       );
     };
-    return once({ hostId: ownerId, action: "publish", key, now }, input, publish, tx);
+    const { id, isNew } = await runOnce(
+      { actorId: ownerId, scope: "tournaments.publish", key, input, resourceType: "Tournament", responseStatus: 201, now },
+      publish,
+      tx,
+    );
+    return { record: await requireTournament(id, tx), isNew };
   });
   if (isNew) logTransition(ownerId, record, "publish");
   return toTournament(record);
 }
 
 export async function getTournament(userId: string, id: string): Promise<Tournament> {
-  const record = await repo.findTournamentById(id);
-  if (!record) throw new HttpError(404, "Tournament not found", "NOT_FOUND");
+  const record = await requireTournament(id);
   assertHost(record, userId);
   return toTournament(record);
 }
@@ -280,8 +252,8 @@ export async function cancelTournament(
   now: Date = new Date(),
 ): Promise<Tournament> {
   const { record, isNew } = await withTransaction(async (tx) => {
-    const current = await repo.lockTournamentById(id, tx);
-    if (!current) throw new HttpError(404, "Tournament not found", "NOT_FOUND");
+    await repo.lockTournamentById(id, tx);
+    const current = await requireTournament(id, tx);
     assertHost(current, userId);
     const cancel = async () => {
       if (current.status === "OPEN") {
@@ -289,7 +261,20 @@ export async function cancelTournament(
       }
       return id;
     };
-    return once({ hostId: userId, action: "cancel", key, now }, { id, reason }, cancel, tx);
+    const { isNew } = await runOnce(
+      {
+        actorId: userId,
+        scope: "tournaments.cancel",
+        key,
+        input: { id, reason },
+        resourceType: "Tournament",
+        responseStatus: 200,
+        now,
+      },
+      cancel,
+      tx,
+    );
+    return { record: await requireTournament(id, tx), isNew };
   });
   if (isNew) logTransition(userId, record, "cancel");
   return toTournament(record);

@@ -4,6 +4,8 @@ import { HttpError } from "../middleware/error-handler";
 import { prisma } from "./prisma";
 import type { RepositoryContext } from "./transaction";
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 export interface IdempotentResult {
   requestHash: string;
   resourceType: string;
@@ -147,6 +149,31 @@ export async function storeIdempotentResult(
     input.scope,
     input.key,
   );
+}
+
+/**
+ * Runs `work` once per key. The caller holds a lock that a repeated request waits for, so that one
+ * finds the first one's result. `work` returns the resource's id, and only that is stored: a stored
+ * response can outlive personal details.
+ */
+export async function runOnce(
+  { input, now, ...request }: Pick<StoreIdempotentResultInput, "actorId" | "scope" | "key" | "resourceType" | "responseStatus"> & {
+    input: object;
+    now: Date;
+  },
+  work: () => Promise<string>,
+  tx: RepositoryContext,
+): Promise<{ id: string; isNew: boolean }> {
+  const { actorId, scope, key } = request;
+  const requestHash = hashIdempotencyRequest(input);
+  const stored = await findRecord(actorId, scope, key, tx);
+  if (stored) return { id: assertMatchingRequest(stored, requestHash, scope, key).resourceId, isNew: false };
+  const id = await work();
+  await storeIdempotentResult(
+    { ...request, requestHash, resourceId: id, responseBody: { id }, expiresAt: new Date(now.getTime() + DAY_MS) },
+    tx,
+  );
+  return { id, isNew: true };
 }
 
 /** Forgets every stored response of an account that was deleted. */
