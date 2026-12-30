@@ -184,7 +184,7 @@ A Player's request to a Pitch Owner to host a Tournament on their Pitches. The P
 _Avoid_: Partnership, application, Booking request
 
 **Entry**:
-A Team's place in a Tournament: asked for by its Captain, then accepted or declined by the Host. One per Team and Tournament. Until the Draw, the Captain can withdraw it.
+A Team's place in a Tournament: asked for by its Captain, then accepted or declined by the Host. One per Team and Tournament. The Captain can withdraw it, freely until the Draw. The Host can remove the Team, with a reason.
 _Avoid_: Registration, sign-up, participation
 
 **Entry Fee**:
@@ -200,7 +200,7 @@ The penalties after a knockout match that ended level. They decide who goes thro
 _Avoid_: Tie-break, penalties score
 
 **Walkover**:
-A Tournament match awarded 3–0 without being played, because a Team didn't come, withdrew or was removed. It never moves Elo.
+A Tournament match awarded 3–0 without being played, because a Team didn't come, withdrew or was removed. When neither Team can play it, both lose 0–3. It never moves Elo.
 _Avoid_: Forfeit, default win
 
 ### Notifications

@@ -208,11 +208,11 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 
 ### Tournaments _(spec #360)_
 
-A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API publishes one, takes its Entries, makes the Draw, and takes the scores up to the final. In the dashboard, a Pitch Owner publishes one, answers its Teams and makes the Draw. Its Walkovers and deadlines ([#366](https://github.com/titaosahraoui/Project_Foot/issues/366)), its scores in the dashboard ([#368](https://github.com/titaosahraoui/Project_Foot/issues/368)) and the Player app ([#369](https://github.com/titaosahraoui/Project_Foot/issues/369)) aren't built yet.
+A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API runs one from publication to the final, with its Walkovers, changes and deadlines. In the dashboard, a Pitch Owner publishes one, answers its Teams and makes the Draw. Its scores, no-shows and moves in the dashboard ([#368](https://github.com/titaosahraoui/Project_Foot/issues/368)), the Player app ([#369](https://github.com/titaosahraoui/Project_Foot/issues/369)) and its messages ([#370](https://github.com/titaosahraoui/Project_Foot/issues/370)) aren't built yet.
 
 - `Tournament`: Host, City, name, Format, match length, places, Entry Fee, prize, note and closing date. States: `OPEN`, `DRAWN`, `CANCELLED`.
-- `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Later its two Teams, its Booking and its score. Cancelling the Tournament frees every time and cancels the matches that haven't started. Those that have can still get their score.
-- `TournamentEntry`: one per Team and Tournament. States: `ASKED`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`. The Entry Fee uses the same three payment states as a Booking, and the Host can always undo the mark.
+- `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Later its two Teams, its Booking and its score. Cancelling the Tournament frees every time to come and cancels the matches that haven't started, without a cost for any Team. Those that have can still get their score, and nobody goes on.
+- `TournamentEntry`: one per Team and Tournament. States: `ASKED`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`, `REMOVED`. The Entry Fee uses the same three payment states as a Booking, and the Host can always undo the mark.
 
 **The terms**
 
@@ -225,13 +225,15 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - A Captain asks for an active Team whose Home city is the Tournament's City. Before asking, they can see the matches the Team already has on the Tournament's days. A match that starts before 06:00 counts with the evening before.
 - The Host sees the Team's Division, reliability, and Strength for the Format, then accepts or declines while entries are open.
 - A Team can wait for an answer from several Tournaments, but isn't accepted in two that have a day in common, counted from the first match to the final.
-- Until the Draw, a Team can withdraw, and ask again. A declined Team can't ask again.
+- Until the Draw, a Team can withdraw, and ask again. A Team that was declined or removed can't ask again.
+- When entries close, those still unanswered are declined. If the Host then moves the closing date, they wait for an answer again.
 
 **The Draw**
 
 - The Host starts it once entries have closed, with at least 6 of 8 Teams, or 12 of 16. A repeated Draw returns the first one.
 - The Teams are ordered by Strength and dealt out in steps of one per group, at random within each step. Between equal Strengths, the order is random too.
 - With empty places, some groups have 3 Teams. The matches of an empty place are deleted, and their times become Slots again.
+- **If the Host does nothing for 12 hours after entries close,** FootConnect makes the Draw. With too few Teams, or once the first match's time has passed, it cancels the Tournament instead.
 - An Entry still unanswered is declined. An archived Team is withdrawn.
 - The random seed and each Team's Strength are stored, so the same groups can be worked out again.
 
@@ -239,7 +241,7 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 
 - A match whose two Teams are known has a confirmed Booking and a match like any other, with Lineups, Replies and reminders. The Booking has no Organizer: `organizerUserId` is the Host. Its Price is 0 and its payment is Waived. It has no challenge.
 - The group matches get theirs at the Draw, and a knockout match as soon as the scores decide both its Teams.
-- Submitting a score, reporting an outcome, marking a payment and cancelling are refused on it, with a message for the apps that still offer them.
+- Reporting an outcome, marking a payment and cancelling are refused on it, with a message for the apps that still offer them. So is submitting a score, unless the Captains have been asked for it.
 - A Team can't request an ordinary Booking over one of its Tournament matches, and a Pitch Owner can't confirm one. A knockout match whose Teams aren't known blocks nobody.
 
 **Its scores** _([ADR 0012](adr/0012-the-pitch-owner-scores-tournament-matches.md))_
@@ -248,7 +250,35 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - A knockout match that ended level needs its Shootout. For Elo it's a draw.
 - For 24 hours either Captain can dispute the score with a reason. A score has one dispute: once a Captain has opened it, the other can't add theirs. After that it's the Verified Result, method `PITCH_OWNER`, and Elo moves. A dispute goes to an Admin, and Elo waits for them.
 - The Admin's score takes its place in the table and in who goes through. A match that hasn't started then gets the right Teams, with a new Booking, and both Teams are told. A match that has started keeps its Teams. The group's other place then goes to whichever of the group's first two Teams isn't in a started match, so no Team is in two matches. If both could have it, the Team already there stays.
-- A knockout match whose Booking was cancelled can have lost its time to something else. It then gets its Teams and no Booking.
+- A knockout match whose Booking was cancelled can have lost its time to something else. It then gets its Teams and no Booking, until the Host moves it to a free time.
+- **When the Pitch Owner forgets the score,** both Captains are asked for it 12 hours after the match, and have 12 hours. Each gives theirs, with the Shootout if there was one, without seeing the other's. If the two are the same, it's the Verified Result at once, method `CAPTAINS_AGREED`. If not, an Admin decides. Until they agree, the Pitch Owner can still enter it.
+
+**No-shows and withdrawals**
+
+| What happens | In the Tournament | Reliability |
+| --- | --- | --- |
+| The Pitch Owner reports that a Team didn't come | A Walkover for the other | A no-show, which its Captain can dispute for 24 hours |
+| Neither Team came | Both lose 0–3. In the knockout, their next opponent goes through. In the final, nobody wins | A no-show for each |
+| A Team withdraws after the Draw, or is archived | The matches it played stand, and the rest are Walkovers. Their times are Slots again | One late cancellation, however many matches were left |
+| The Host removes a Team, with a reason | The same | Unchanged |
+
+- A no-show or a score can be entered only once the match's time is over. The no-show counts for the Tournament at once.
+- **An Admin who decides that a Team did come** changes the Walkover too. If both came, the match has no score again, and the Captains are asked for it.
+- A Walkover whose time has passed stays, also when its winner leaves later. A Team with no match left can't withdraw or be removed.
+- An archived Team withdraws through a job right after, because archiving locks the Team before the Tournament.
+
+**Changes by the Host**
+
+- Until it kicks off, a match can move to any free time on the Pitch Owner's Pitches in the same City, with a reason. The calendar is checked again as when publishing, and the old time is free.
+- The Booking moves with it, so the Lineups already set and the Replies stay. The two reminders are sent again for the new time.
+- A move is refused when a Team has another match then, would play twice in one day, or would have dates in common with another Tournament it's in. A knockout match still comes after those that decide its Teams.
+- If the new time is less than 24 hours away, missing the match doesn't count for reliability.
+- A Closure over a Tournament match to come is refused. The Host moves the match first.
+
+**One Team per Player**
+
+- The first match whose kept Lineup includes a Player decides their Team for the whole Tournament. A match that wasn't played decides nothing.
+- A Captain can't put someone who has played for another Team in a Lineup. At kick-off, the saved Lineup is kept without them, as it is for Players who are Out.
 
 **The group table**
 
@@ -286,7 +316,7 @@ What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of
 ### Match and result
 
 - `Match`: Teams, confirmed Booking, scheduled window, designated Captain snapshots (they change only when that Captain deletes their account) and state (`SCHEDULED`, `AWAITING_RESULTS`, `CONSENSUS_PENDING`, `VERIFIED`, `DISPUTED`, `CANCELLED`, `NO_SHOW`).
-- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner. A [Tournament](#tournaments-spec-360) match has only the Pitch Owner's, and it isn't hidden.
+- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner. A [Tournament](#tournaments-spec-360) match has only the Pitch Owner's, which isn't hidden, or the two Captains' when the Pitch Owner forgot it.
 - `MatchResult`: the verified or admin-resolved score and how it was verified.
 - `MatchResultDispute`: disputing party, reason, state and admin resolution.
 
@@ -400,6 +430,7 @@ Reliability counts only resolved, Team-caused outcomes:
 - A completed Booking earns 1 point.
 - A late cancellation earns 0.25 points.
 - A no-show earns 0 points.
+- Withdrawing from a Tournament after its Draw is one late cancellation. Missing a Tournament match that was moved less than 24 hours before it doesn't count. _(spec #360)_
 - Owner cancellations are excluded.
 - Reliability % = earned points ÷ resolved Team-responsible Bookings × 100.
 - With fewer than three such Bookings the Team shows `NEW`. The completed, late-cancellation and no-show counts always appear beside the label.
@@ -701,7 +732,7 @@ Events include:
 - Booking requested, confirmed, declined, cancelled and expired
 - A match scheduled, cancelled or about to start, who has replied, and a Player of the Lineup who is Out: [Messages about a match](#messages-about-a-match) below
 - Outcome reported, accepted, disputed and resolved
-- Score requested, and submitted by another party. When the other Captain submits, the message gives the reader's own deadline if they still have a score to submit: "Your opponent submitted a score. Submit yours by Sunday 21:30." _(spec #311)_ For a Tournament match both Captains hear that the Pitch Owner entered the score, and until when they can dispute it.
+- Score requested, and submitted by another party. When the other Captain submits, the message gives the reader's own deadline if they still have a score to submit: "Your opponent submitted a score. Submit yours by Sunday 21:30." _(spec #311)_ For a Tournament match both Captains hear that the Pitch Owner entered the score, and until when they can dispute it. They are asked for a score only when the Pitch Owner forgot it.
 - A deadline approaching: the four reminders below
 - Majority awaiting dispute
 - Result disputed and resolved

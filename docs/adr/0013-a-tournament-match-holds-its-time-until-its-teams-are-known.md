@@ -1,6 +1,6 @@
 # A tournament match holds its time until its Teams are known
 
-> **Status:** accepted on 30 December 2026, for Spec 26 (#360). Built (#363, #365).
+> **Status:** accepted on 30 December 2026, for Spec 26 (#360). Built (#363, #365, #366).
 
 Publishing a tournament takes the time of every match, the final included, so nobody books it meanwhile. But the Teams aren't known until the Draw, or until the round before has been played, and a Booking always has two Teams.
 
@@ -13,7 +13,9 @@ Outcomes, reliability, Lineups, Replies and reminders then work as they do for a
 - **[ADR 0011](0011-a-lock-keeps-bookings-and-direct-bookings-apart.md) covers the third table too.** Whoever takes time on a Pitch locks its row, then reads all of its calendar: Blocking Bookings, Direct Bookings, Closures and the tournament matches that hold time (`findHeldTimes`).
 - **Several Pitches are locked in the order of their ids** (`pitchesService.lockPitches`), so two tournaments never wait for each other. Whoever also locks the tournament's row locks it before the Pitches.
 - **`holdsTime` says whether the row holds its time.** The table's exclusion constraint looks only at those rows. Cancelling the tournament turns it off, and so does the Booking, in the transaction that creates it. The time is never free in between, and never held twice.
-- **A Closure over a held match is refused.** Over a Booking, a Closure is saved and the owner is shown which Bookings it covers, so they can cancel them. A match without Teams has no Booking to show or cancel. The owner cancels the tournament, or picks another time.
+- **A Closure over a tournament match to come is refused,** with or without its Booking. Over another Booking, a Closure is saved and the owner is shown which Bookings it covers, so they can cancel them. A tournament match can't be cancelled by itself. The owner moves it first, picks another time for the Closure, or cancels the tournament.
+- **Moving a match moves whatever holds its time:** its Booking, or the row while its Teams aren't known. The old Pitch and the new one are locked together, and the calendar is read without the match itself.
+- **A match that won't be played holds nothing.** A Walkover gives its time back in the transaction that awards it. If an Admin's correction means it's played after all, it takes its time again, unless something else has it by then. The Host then moves it.
 
 ## Considered Options
 

@@ -222,7 +222,7 @@ The seed builds a small world with one live example of each stage. Every passwor
 - **Integration tests don't run in CI.** Run `pnpm --filter @footconnect/api test:integration` yourself when you change the API.
 - **Two things differ between the docs and the code.** The code is what runs today.
   - `design.md` gives Pitch Owners 12 hours to answer a Booking request; the code gives 24. The final number is still to be decided.
-  - `design.md` lists a "Score requested" message, but nothing calls `requestMatchScores`, so nothing is sent when a match ends. Captains first hear about it when somebody else submits a score, or from the reminder 12 hours before the deadline.
+  - `design.md` lists a "Score requested" message, but it's only sent for a Tournament match whose score the Pitch Owner forgot. After an ordinary match, nothing is sent when it ends. Captains first hear about it when somebody else submits a score, or from the reminder 12 hours before the deadline.
 - **`CLAUDE.md` and `AGENTS.md` are identical.** They guide people and AI agents alike. Edit both together.
 
 ## Where to find answers
