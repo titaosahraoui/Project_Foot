@@ -18,7 +18,8 @@ function servePrerenderedRoutes(): Plugin {
     configurePreviewServer(server) {
       server.middlewares.use((request, response, next) => {
         const [path = "/", query] = (request.url ?? "/").split("?");
-        const isRoute = !path.endsWith("/") && extname(path) === "";
+        const isRoute =
+          !path.endsWith("/") && !path.startsWith("/.well-known/") && extname(path) === "";
         if (!isRoute) return next();
         if (existsSync(fromRoot(`./dist${path}/index.html`))) {
           request.url = `${path}/index.html${query ? `?${query}` : ""}`;

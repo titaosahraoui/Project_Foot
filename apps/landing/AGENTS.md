@@ -53,9 +53,11 @@ French at the root, English under `/en`: `/`, `/pitch-owners`, `/privacy`, `/del
 
 `/join` is where a Team link leads (spec #314): `/en/join#K7M4QX9P`. **The Team code after the `#` never leaves the browser**, so no request may carry it: `main.tsx` cuts it from the address Vercel Analytics reports. It stays in the address while the visitor is on the page: the language switch passes it on, and "Skip to content" doesn't replace it. Search engines, the sitemap and the menus leave the page out, and it has no canonical address, because phones share a page by that address and it has no code. **Open FootConnect** opens `footconnect://join#<code>`, which only our own builds answer, not Expo Go.
 
+A Team link can also open the app without showing the page. For that, `src/lib/appLinks.ts` writes `/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`, each only when its variable is set. The app lists the same two paths in `apps/mobile/app.config.js`: change them together. How to switch it on: `docs/operations/pilot-api.md`.
+
 ## Prerendering and SEO
 
-`pnpm build` ends by running `src/prerender.tsx` in Node. It writes one HTML file per route into `dist/` (`index.html`, `privacy/index.html`, `en/index.html`, `en/privacy/index.html`, …), plus `404.html`, `sitemap.xml` and `robots.txt`. The browser then hydrates that HTML (`main.tsx`).
+`pnpm build` ends by running `src/prerender.tsx` in Node. It writes one HTML file per route into `dist/` (`index.html`, `privacy/index.html`, `en/index.html`, `en/privacy/index.html`, …), plus `404.html`, `sitemap.xml`, `robots.txt` and the files for links that open the app. The browser then hydrates that HTML (`main.tsx`).
 
 - **Anything a component renders must give the same markup on the server and on the first browser render.** Read `window`, `navigator` or a media query in an effect, not during render. `PitchBackdrop` and `MotionProvider` show how: they render one fixed state first and switch after mounting.
 - The prerendered page is the full-motion page behind its preloader. A script in `index.html` sets `<html data-motion>` before the first paint, and the stylesheet shows the preloader only when it says `full`.

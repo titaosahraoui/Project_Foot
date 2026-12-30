@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_WHATSAPP_NUMBER?: string;
   readonly VITE_CONTACT_EMAIL?: string;
   readonly VITE_SITE_URL?: string;
+  readonly VITE_APPLE_TEAM_ID?: string;
+  readonly VITE_ANDROID_FINGERPRINTS?: string;
 }
 
 interface ImportMeta {

@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { App } from "./App";
+import { appLinkFiles } from "./lib/appLinks";
 import { siteConfig, siteUrl } from "./lib/config";
 import { buildRootCss } from "./lib/cssVars";
 import { PrerenderPath } from "./lib/router";
@@ -10,8 +11,9 @@ import { allRoutes, localeOf, resolveRoute, routeKey } from "./lib/routes";
 import { headHtml, pageHead, robotsTxt, sitemapXml } from "./lib/seo";
 
 /**
- * Build step: writes static HTML for every route into `dist/`, plus `404.html`, `sitemap.xml` and
- * `robots.txt`. It runs in Node after the client build, as the last part of `pnpm build`:
+ * Build step: writes static HTML for every route into `dist/`, plus `404.html`, `sitemap.xml`,
+ * `robots.txt` and the files that let Team links open the app. It runs in Node after the client
+ * build, as the last part of `pnpm build`:
  *
  *   vite build                             the client bundle; `dist/index.html` is the template here
  *   vite build --ssr src/prerender.tsx     this file, compiled for Node
@@ -85,7 +87,8 @@ async function write(file: string, content: string): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const site = siteUrl({ ...import.meta.env, ...process.env });
+  const env = { ...import.meta.env, ...process.env };
+  const site = siteUrl(env);
   const template = await inlineStyles(await readFile(resolve(DIST, "index.html"), "utf8"));
 
   const pages = [
@@ -101,6 +104,7 @@ async function main(): Promise<void> {
     ...pages.map(({ path, file }) => ({ file, content: renderPage(template, path, site) })),
     { file: "sitemap.xml", content: sitemapXml(site) },
     { file: "robots.txt", content: robotsTxt(site) },
+    ...appLinkFiles(env),
   ];
   for (const { file, content } of files) await write(file, content);
 
