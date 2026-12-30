@@ -119,7 +119,7 @@ export function pushView(state: keyof typeof VIEWS): PushView {
   return VIEWS[state];
 }
 
-/** The three switches, in the order Profile shows them. */
+/** The switches, in the order Profile shows them. */
 export const PUSH_GROUPS: readonly { group: PushGroup; title: string; detail: string }[] = [
   {
     group: "challengesAndBookings",
@@ -132,4 +132,5 @@ export const PUSH_GROUPS: readonly { group: PushGroup; title: string; detail: st
     detail: "Match reminders, scores to submit, and results or Booking outcomes to review",
   },
   { group: "results", title: "Results", detail: "Your Team's Elo, your Promotions, and settled disputes" },
+  { group: "teams", title: "Your Teams", detail: "Invitations to a Team, and Players who join yours" },
 ];

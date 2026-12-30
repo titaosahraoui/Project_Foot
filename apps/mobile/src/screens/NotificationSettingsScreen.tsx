@@ -23,7 +23,7 @@ function announce(message: string) {
 
 /**
  * Profile → Notifications: whether this phone gets pushes, the one way to change that, and the
- * Player's three switches. The switches work only while notifications are on.
+ * Player's switches. The switches work only while notifications are on.
  */
 export function NotificationSettingsScreen() {
   const queryClient = useQueryClient();

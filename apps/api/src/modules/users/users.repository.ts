@@ -22,6 +22,7 @@ const pushSwitchColumns = {
   pushChallengesAndBookings: true,
   pushMatchDay: true,
   pushResults: true,
+  pushTeams: true,
 } as const;
 
 export function findPushSwitches(ids: string[]) {
@@ -30,11 +31,16 @@ export function findPushSwitches(ids: string[]) {
 
 export async function updatePushSwitches(
   id: string,
-  { challengesAndBookings, matchDay, results }: UpdatePushSwitchesDto,
+  { challengesAndBookings, matchDay, results, teams }: UpdatePushSwitchesDto,
 ): Promise<void> {
   await prisma.user.update({
     where: { id, deletedAt: null },
-    data: { pushChallengesAndBookings: challengesAndBookings, pushMatchDay: matchDay, pushResults: results },
+    data: {
+      pushChallengesAndBookings: challengesAndBookings,
+      pushMatchDay: matchDay,
+      pushResults: results,
+      pushTeams: teams,
+    },
   });
 }
 

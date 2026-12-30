@@ -32,6 +32,9 @@ const GROUP_OF_TYPE: Readonly<Record<string, PushGroup>> = {
   FIRST_DIVISION: "results",
   RESULT_RESOLVED: "results",
   OUTCOME_RESOLVED: "results",
+
+  TEAM_INVITATION: "teams",
+  TEAM_PLAYER_JOINED: "teams",
 };
 
 export function pushGroupOf(type: string): PushGroup | null {

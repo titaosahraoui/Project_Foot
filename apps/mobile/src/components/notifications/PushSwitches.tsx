@@ -6,7 +6,7 @@ import { Pressable, Text, View } from "react-native";
 import { PUSH_GROUPS } from "../../lib/push";
 import { FONT } from "../../theme/font-names";
 
-/** The three switches. Each whole row is one switch to touch, and to a screen reader. */
+/** The switches. Each whole row is one switch to touch, and to a screen reader. */
 export function PushSwitches({
   switches,
   disabled,

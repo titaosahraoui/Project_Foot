@@ -48,13 +48,20 @@ export const updateProfileSchema = z
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 
 /**
- * A Player code as stored: six characters, none of which look alike. A typed one may be in any
- * case, with spaces or dashes. `generate_player_code()` in the database uses the same characters.
+ * What Player codes and Team codes are made of: no two characters look alike.
+ * `generate_player_code()` in the database uses the same ones.
  */
-export const playerCodeSchema = z
-  .string()
-  .transform((typed) => typed.replace(/[\s\-–—]/g, "").toUpperCase())
-  .pipe(z.string().regex(/^[34679ACDEFGHJKMNPQRTVWXY]{6}$/, "Enter a Player code like K7M-4QX"));
+export const CODE_CHARACTERS = "34679ACDEFGHJKMNPQRTVWXY";
+
+/** A code as stored. A typed one may be in any case, with spaces or dashes. */
+export const typedCodeSchema = (length: number, message: string) =>
+  z
+    .string()
+    .transform((typed) => typed.replace(/[\s\-–—]/g, "").toUpperCase())
+    .pipe(z.string().regex(new RegExp(`^[${CODE_CHARACTERS}]{${length}}$`), message));
+
+/** A Player code as stored: six characters. */
+export const playerCodeSchema = typedCodeSchema(6, "Enter a Player code like K7M-4QX");
 
 /** A stored Player code as people read it: `K7M-4QX`. */
 export function formatPlayerCode(code: string): string {

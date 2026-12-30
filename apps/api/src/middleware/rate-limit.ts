@@ -92,3 +92,12 @@ export function inviteRateLimit(req: Request, res: Response, next: NextFunction)
   const key = `${env.RATE_LIMIT_KEY_PREFIX}:invite:${req.userId}`;
   return limit([{ key, max: env.INVITE_RATE_LIMIT_PER_CAPTAIN }], res, next);
 }
+
+/**
+ * Limits how many Team codes a Player can try, looking a Team up or joining it, so they can't be
+ * guessed. Put it after the access token check.
+ */
+export function teamCodeRateLimit(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const key = `${env.RATE_LIMIT_KEY_PREFIX}:team-code:${req.userId}`;
+  return limit([{ key, max: env.TEAM_CODE_RATE_LIMIT_PER_PLAYER }], res, next);
+}

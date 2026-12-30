@@ -73,6 +73,7 @@ export async function getPushSwitches(userIds: string[]): Promise<Map<string, Pu
         challengesAndBookings: user.pushChallengesAndBookings,
         matchDay: user.pushMatchDay,
         results: user.pushResults,
+        teams: user.pushTeams,
       },
     ]),
   );

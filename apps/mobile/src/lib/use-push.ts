@@ -21,7 +21,7 @@ import { useUnreadCount } from "./use-unread-count";
 
 /** An API from before push. */
 const NO_PUSH: PushSettings = {
-  switches: { challengesAndBookings: true, matchDay: true, results: true },
+  switches: { challengesAndBookings: true, matchDay: true, results: true, teams: true },
   available: { ios: false, android: false },
 };
 

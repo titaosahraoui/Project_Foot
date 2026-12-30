@@ -175,7 +175,7 @@ describe("push contracts (#319)", () => {
     },
   );
 
-  it("changes one switch at a time, and knows only three", () => {
+  it("changes one switch at a time, and knows only its own", () => {
     expect(updatePushSwitchesSchema.parse({ matchDay: false })).toEqual({ matchDay: false });
     expect(updatePushSwitchesSchema.safeParse({ marketing: true }).success).toBe(false);
   });

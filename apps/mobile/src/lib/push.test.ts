@@ -5,7 +5,7 @@ import { addNotNow, mayOffer, NEVER_OFFERED, pushState, pushView, type PushState
 const DAY = 24 * 60 * 60 * 1000;
 
 const settings = (ios: boolean, android: boolean): PushSettings => ({
-  switches: { challengesAndBookings: true, matchDay: true, results: true },
+  switches: { challengesAndBookings: true, matchDay: true, results: true, teams: true },
   available: { ios, android },
 });
 

@@ -94,6 +94,8 @@ import type {
   TeamAvailability,
   TeamDetail,
   TeamLineup,
+  TeamLink,
+  TeamLinkPreview,
   TeamRatingSummary,
   TeamReliabilitySummary,
   UpdateBookingPaymentStatusInput,
@@ -245,6 +247,15 @@ export interface ApiClient {
     input: SetTeamLineupInput,
   ): Promise<TeamLineup>;
   inviteToTeam(teamId: string, input: InviteInput): Promise<void>;
+  /** For the Captain. Null when the Team has no link, or it has expired. */
+  getTeamLink(teamId: string): Promise<TeamLink | null>;
+  /** Returns the Team's link, made now if it has none. */
+  createTeamLink(teamId: string): Promise<TeamLink>;
+  /** Replaces the Team's link. The old one stops working at once. */
+  resetTeamLink(teamId: string): Promise<TeamLink>;
+  /** The Team a Team code belongs to. Joins nothing. */
+  lookUpTeamCode(code: string): Promise<TeamLinkPreview>;
+  joinTeam(code: string): Promise<TeamDetail>;
   getInvitations(): Promise<Invitation[]>;
   acceptInvitation(invitationId: string): Promise<TeamDetail>;
   declineInvitation(invitationId: string): Promise<void>;
@@ -582,6 +593,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     inviteToTeam: async (teamId, input) => {
       await post<void>(`/api/v1/teams/${teamId}/invitations`, input);
     },
+    getTeamLink: (teamId) => request<TeamLink | null>(`/api/v1/teams/${teamId}/link`),
+    createTeamLink: (teamId) => post<TeamLink>(`/api/v1/teams/${teamId}/link`),
+    resetTeamLink: (teamId) => post<TeamLink>(`/api/v1/teams/${teamId}/link/reset`),
+    lookUpTeamCode: (code) => post<TeamLinkPreview>("/api/v1/teams/links/lookup", { code }),
+    joinTeam: (code) => post<TeamDetail>("/api/v1/teams/links/join", { code }),
     getInvitations: () => request<Invitation[]>("/api/v1/teams/invitations"),
     acceptInvitation: (invitationId) =>
       post<TeamDetail>(`/api/v1/teams/invitations/${invitationId}/accept`),

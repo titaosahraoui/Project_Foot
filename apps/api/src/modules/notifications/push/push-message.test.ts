@@ -43,6 +43,8 @@ describe("pushGroupOf", () => {
     ["CHALLENGE_REMINDER", "challengesAndBookings"],
     ["SCORE_REMINDER", "matchDay"],
     ["FIRST_DIVISION", "results"],
+    ["TEAM_INVITATION", "teams"],
+    ["TEAM_PLAYER_JOINED", "teams"],
   ])("puts %s under %s", (type, group) => {
     expect(pushGroupOf(type)).toBe(group);
   });

@@ -83,11 +83,12 @@ export type RegisterPushDeviceDto = z.infer<typeof registerPushDeviceSchema>;
 export const removePushDeviceSchema = z.object({ token: pushTokenSchema }).strict();
 export type RemovePushDeviceDto = z.infer<typeof removePushDeviceSchema>;
 
-/** The three switches in Profile. Each stops the push, never the Inbox notification. */
+/** The switches in Profile. Each stops the push, never the Inbox notification. */
 export const pushSwitchesSchema = z.object({
   challengesAndBookings: z.boolean(),
   matchDay: z.boolean(),
   results: z.boolean(),
+  teams: z.boolean(),
 });
 export type PushSwitches = z.infer<typeof pushSwitchesSchema>;
 export type PushGroup = keyof PushSwitches;
