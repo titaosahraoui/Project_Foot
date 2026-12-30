@@ -45,6 +45,17 @@ export function formatWhen(iso: string, now: Date): string {
   return `${dayWords(ms, now.getTime())}, ${clock(ms)}`;
 }
 
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/** When something stops working: "Expires today at 22:30.", "Expires Sunday." or, a week away, "Expires Fri 18 Dec." */
+export function formatExpiry(iso: string, now: Date): string {
+  const ms = Date.parse(iso);
+  const days = algiersDayNumber(ms) - algiersDayNumber(now.getTime());
+  if (days === 0 || days === 1) return `Expires ${days === 0 ? "today" : "tomorrow"} at ${clock(ms)}.`;
+  const day = days > 1 && days < 7 ? WEEKDAYS[algiersWall(ms).getUTCDay()] : formatDay(iso, now);
+  return `Expires ${day}.`;
+}
+
 /**
  * A range with its day: "Tomorrow, 19:00–20:00". A range that ends on a later Algiers day
  * names both days; one that ends exactly at midnight stays on its first day.

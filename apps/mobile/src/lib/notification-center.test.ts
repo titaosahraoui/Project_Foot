@@ -176,6 +176,25 @@ describe("Notification Center Utilities (M13-T05)", () => {
       });
     });
 
+    it("opens Invitations for a personal invitation, and the Team for a Player who joined", () => {
+      expect(
+        resolveNotificationDeepLink({
+          ...baseNotification,
+          type: "TEAM_INVITATION",
+          resourceType: "invitation",
+          resourceId: "invitation-1",
+        }),
+      ).toEqual({ screen: "Invitations", requiresPreflight: false });
+      expect(
+        resolveNotificationDeepLink({
+          ...baseNotification,
+          type: "TEAM_PLAYER_JOINED",
+          resourceType: "team",
+          resourceId: "team-1",
+        }),
+      ).toMatchObject({ screen: "TeamDetail", params: { teamId: "team-1" } });
+    });
+
     it("resolves an Elo notification without a resource to Leaderboard", () => {
       const link = resolveNotificationDeepLink({
         ...baseNotification,

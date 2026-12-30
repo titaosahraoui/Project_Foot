@@ -64,6 +64,8 @@ export type SharedPagesParamList = {
     | undefined;
   CreateTeam: undefined;
   Invitations: undefined;
+  /** Join a Team: type a Team code, or with the `code` of a Team link, see its Team at once. */
+  JoinTeam: { code: string } | undefined;
   /**
    * The Lineup's pick sheet: every Player's card for one position. It hands the choice back to the
    * page whose route key is `sourceKey`, as that page's `pick` param.

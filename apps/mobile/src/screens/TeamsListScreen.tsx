@@ -71,7 +71,7 @@ export function TeamsListScreen({ navigation, route }: Props) {
           No Team yet
         </Text>
         <Text style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>
-          Create a Team to set its Lineup and play ranked matches, or join one from an invitation.
+          Create a Team to set its Lineup and play ranked matches, or join one with an invitation or a Team code.
         </Text>
         <Button variant="lime" label="Create a Team" onPress={() => navigation.navigate("CreateTeam")} />
         <ListRow
@@ -79,6 +79,7 @@ export function TeamsListScreen({ navigation, route }: Props) {
           meta={[pending > 0 ? `${pending} waiting` : "None waiting"]}
           onPress={() => navigation.navigate("Invitations")}
         />
+        <ListRow title="Have a Team code?" meta={["Join the Team it belongs to"]} onPress={() => navigation.navigate("JoinTeam")} />
       </ScrollView>
     );
   }

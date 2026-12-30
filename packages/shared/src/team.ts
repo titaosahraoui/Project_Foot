@@ -151,6 +151,11 @@ export const TEAM_CODE_NOT_WORKING =
 /** A Team code as stored: eight characters. */
 export const teamCodeSchema = typedCodeSchema(TEAM_CODE_LENGTH, TEAM_CODE_NOT_WORKING);
 
+/** A stored Team code as people read it: `K7M4-QX9P`. */
+export function formatTeamCode(code: string): string {
+  return `${code.slice(0, 4)}-${code.slice(4)}`;
+}
+
 /** What looking up a Team code and joining with it send. */
 export const teamCodeInputSchema = z.object({ code: teamCodeSchema }).strict();
 export type TeamCodeInput = z.infer<typeof teamCodeInputSchema>;

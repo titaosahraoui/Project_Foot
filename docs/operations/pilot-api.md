@@ -171,7 +171,7 @@ Off until two variables are set in Render, and `render.yaml` doesn't set them. E
 
 Run the commands in `apps/mobile`. Keys are stored at Expo, never in this repository.
 
-First, on expo.dev, in the project's **Environment variables**, set `EXPO_PUBLIC_SITE_URL` to the marketing site's address for `preview` and `production`. A build made without it shows no link to the privacy policy.
+First, on expo.dev, in the project's **Environment variables**, set `EXPO_PUBLIC_SITE_URL` to the marketing site's address for `preview` and `production`. A build made without it shows no link to the privacy policy, and Captains can share only their Team code, with no link or QR code.
 
 **Android**
 

@@ -4,6 +4,7 @@ import {
   formatDay,
   formatDue,
   formatDuration,
+  formatExpiry,
   formatWhen,
   formatWhenRange,
 } from "./time-words";
@@ -16,6 +17,17 @@ describe("formatDay", () => {
     expect(formatDay("2026-12-12T18:00:00Z", now)).toBe("Tomorrow");
     expect(formatDay("2026-12-10T17:00:00Z", now)).toBe("Yesterday");
     expect(formatDay("2026-12-12T18:00:00Z", new Date("2026-12-01T10:00:00Z"))).toBe("Sat 12 Dec");
+  });
+});
+
+describe("formatExpiry", () => {
+  it("gives the time once it is close, the weekday within a week, and the date from then on", () => {
+    expect(formatExpiry("2026-12-11T21:30:00Z", now)).toBe("Expires today at 22:30.");
+    expect(formatExpiry("2026-12-12T18:00:00Z", now)).toBe("Expires tomorrow at 19:00.");
+    expect(formatExpiry("2026-12-13T18:00:00Z", now)).toBe("Expires Sunday.");
+    expect(formatExpiry("2026-12-17T18:00:00Z", now)).toBe("Expires Thursday.");
+    // A week away is the same weekday as today, so the name alone would mislead.
+    expect(formatExpiry("2026-12-18T20:00:00Z", now)).toBe("Expires Fri 18 Dec.");
   });
 });
 

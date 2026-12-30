@@ -13,6 +13,7 @@ import { problemCountAnnouncement, problemFor } from "../../lib/form-problems";
 import { useOccupied } from "../../lib/player-activity";
 import { queryKeys } from "../../lib/query-keys";
 import { checkInvite } from "../../lib/team-forms";
+import { InviteTeam } from "./InviteTeam";
 
 function errorText(err: unknown): string {
   return err instanceof Error && err.message ? err.message : "Check your connection and try again.";
@@ -181,10 +182,19 @@ function MemberActionForm({
 }
 
 /**
- * The Captain's actions, grouped in the Team's "Captain's actions" panel: invite a Player, transfer the Captaincy,
+ * The Captain's actions, grouped in the Team's "Captain's actions" panel: share the Team link, invite a Player, transfer the Captaincy,
  * remove a Player, and archive or reactivate the Team.
  */
-function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string }) {
+function CaptainActions({
+  team,
+  viewerId,
+  inviteShownFirst,
+}: {
+  team: TeamDetail;
+  viewerId: string;
+  /** The page starts with "Invite your Team", so it isn't here too. */
+  inviteShownFirst: boolean;
+}) {
   const queryClient = useQueryClient();
   const [askArchive, setAskArchive] = React.useState(false);
   const refresh = () =>
@@ -192,6 +202,8 @@ function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string
       queryClient.invalidateQueries({ queryKey: queryKeys.team(team.id) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myTeams }),
       queryClient.invalidateQueries({ queryKey: queryKeys.teamLineups(team.id) }),
+      // Removing a Player replaces it.
+      queryClient.invalidateQueries({ queryKey: queryKeys.teamLink(team.id) }),
     ]);
   const others = team.members.filter((m) => m.userId !== viewerId);
   const archived = team.status === "ARCHIVED";
@@ -203,6 +215,15 @@ function CaptainActions({ team, viewerId }: { team: TeamDetail; viewerId: string
 
   return (
     <View className="gap-6">
+      {archived || inviteShownFirst ? null : (
+        <>
+          <View className="gap-3">
+            <GroupTitle>Invite your Team</GroupTitle>
+            <InviteTeam team={team} />
+          </View>
+          <Rule />
+        </>
+      )}
       {archived ? null : <InviteForm teamId={team.id} />}
       {others.length > 0 ? (
         <>

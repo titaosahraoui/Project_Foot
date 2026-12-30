@@ -17,13 +17,13 @@ interface AppPages {
 }
 
 /** "Where do you play?" stays until it's answered. */
-const canOpenOver = (page: string | undefined) => {
+export const canOpenOver = (page: string | undefined) => {
   const kind = pageKind(page);
   return kind !== null && kind !== "signIn" && page !== "WhereYouPlay";
 };
 
 /** The Booking review is a sheet too, though its kind is `booking`. */
-const isSheet = (page: string | undefined) => pageKind(page) === "sheet" || page === "BookingReview";
+export const isSheet = (page: string | undefined) => pageKind(page) === "sheet" || page === "BookingReview";
 
 const isSame = (a: object = {}, b: object = {}) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());

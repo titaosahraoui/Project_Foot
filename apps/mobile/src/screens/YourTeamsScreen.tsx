@@ -5,7 +5,8 @@ import { colors, stadium } from "@footconnect/ui";
 import { CommonActions } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import { Check, ChevronRight, Mail, Plus } from "lucide-react-native";
+import { Check, ChevronRight, Mail, Plus, Ticket } from "lucide-react-native";
+import type * as React from "react";
 import { ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "../lib/api";
@@ -19,7 +20,7 @@ type Props = NativeStackScreenProps<TeamsStackParamList, "YourTeams">;
 
 /**
  * Your Teams: a sheet over the Team tab listing your Teams (tap one to show it), Invitations with
- * its count, and New Team. Invitations and New Team replace the sheet with their page, so a sheet
+ * its count, Have a Team code? and New Team. Each of those replaces the sheet with its page, so a sheet
  * never opens another.
  */
 export function YourTeamsScreen({ route, navigation }: Props) {
@@ -89,23 +90,53 @@ export function YourTeamsScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      <PressBounce
-        role="button"
-        accessibilityLabel={pending > 0 ? `Invitations, ${pending} waiting` : "Invitations, none waiting"}
-        onPress={() => navigation.replace("Invitations")}
-        style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
-      >
-        <Icon as={Mail} aria-hidden color={colors.textSecondary} size={20} />
-        <View style={{ flex: 1, gap: 2 }}>
-          <Eyebrow>Invitations</Eyebrow>
-          <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
-            {pending > 0 ? `${pending} waiting for your answer` : "None waiting"}
-          </Text>
-        </View>
-        <Icon as={ChevronRight} aria-hidden color={colors.textSecondary} size={18} />
-      </PressBounce>
+      <View>
+        <PageRow
+          icon={Mail}
+          title="Invitations"
+          detail={pending > 0 ? `${pending} waiting for your answer` : "None waiting"}
+          onPress={() => navigation.replace("Invitations")}
+        />
+        <PageRow
+          icon={Ticket}
+          title="Have a Team code?"
+          detail="Join the Team it belongs to"
+          onPress={() => navigation.replace("JoinTeam")}
+        />
+      </View>
 
       <Button variant="outline" label="New Team" icon={Plus} onPress={() => navigation.replace("CreateTeam")} />
     </ScrollView>
+  );
+}
+
+/** A page the sheet leads to, and what waits there. */
+function PageRow({
+  icon,
+  title,
+  detail,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Icon>["as"];
+  title: string;
+  detail: string;
+  onPress: () => void;
+}) {
+  return (
+    <PressBounce
+      role="button"
+      accessibilityLabel={`${title}, ${detail}`}
+      onPress={onPress}
+      style={{ minHeight: 56, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8 }}
+    >
+      <Icon as={icon} aria-hidden color={colors.textSecondary} size={20} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <Eyebrow>{title}</Eyebrow>
+        <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
+          {detail}
+        </Text>
+      </View>
+      <Icon as={ChevronRight} aria-hidden color={colors.textSecondary} size={18} />
+    </PressBounce>
   );
 }

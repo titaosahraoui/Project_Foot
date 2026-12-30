@@ -24,6 +24,7 @@ describe("pageKind", () => {
     ["Login", "signIn"],
     ["Register", "signIn"],
     ["CreateTeam", "form"],
+    ["JoinTeam", "form"],
     ["LookingForMatchEditor", "form"],
     ["SubmitScore", "sheet"],
     ["ProfileEdit", "sheet"],

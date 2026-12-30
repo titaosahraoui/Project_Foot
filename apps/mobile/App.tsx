@@ -39,6 +39,7 @@ import { teamsCaptainedBy } from "./src/lib/team-summary";
 import { api } from "./src/lib/api";
 import { AuthProvider, useAuth } from "./src/lib/auth-context";
 import { useClearIcon, useOpenedPushes, usePhonePushes, usePushOffer } from "./src/lib/use-push";
+import { useTeamLinks } from "./src/lib/use-team-links";
 import { useUnreadCount } from "./src/lib/use-unread-count";
 import { useWhereYouPlayQuestion } from "./src/lib/use-where-you-play-question";
 import type {
@@ -77,6 +78,7 @@ import { TeamsListScreen } from "./src/screens/TeamsListScreen";
 import { CreateTeamScreen } from "./src/screens/CreateTeamScreen";
 import { TeamDetailScreen } from "./src/screens/TeamDetailScreen";
 import { InvitationsScreen } from "./src/screens/InvitationsScreen";
+import { JoinTeamScreen } from "./src/screens/JoinTeamScreen";
 import { LineupPickScreen } from "./src/screens/LineupPickScreen";
 import { YourTeamsScreen } from "./src/screens/YourTeamsScreen";
 import { OutcomeReviewScreen } from "./src/screens/OutcomeReviewScreen";
@@ -179,6 +181,7 @@ const SHARED_SCREENS: Record<
   LookingForMatchEditor: { component: LookingForMatchEditorScreen, options: { title: "New window" } },
   CreateTeam: { component: CreateTeamScreen, options: { title: "New Team" } },
   Invitations: { component: InvitationsScreen, options: { title: "Invitations" } },
+  JoinTeam: { component: JoinTeamScreen, options: { title: "Join a Team" } },
   LineupPick: { component: LineupPickScreen, options: { title: "Choose a Player", ...sheetOptions } },
   DivisionLadder: { component: DivisionLadderScreen, options: { title: "Divisions", ...sheetOptions } },
   // What it says about location changes its height, so the sheet opens full height and scrolls.
@@ -368,6 +371,11 @@ function NavigationRoot() {
   const { user, loading } = useAuth();
   const navigationRef = useNavigationContainerRef<ParamListBase>();
   const openWaitingPush = useOpenedPushes(user?.id ?? null, navigationRef);
+  const openWaitingTeam = useTeamLinks(user, navigationRef);
+  const onReady = () => {
+    openWaitingPush();
+    openWaitingTeam();
+  };
   useClearIcon(!loading && !user);
 
   if (loading) {
@@ -387,7 +395,7 @@ function NavigationRoot() {
 
   return (
     <View style={{ flex: 1 }} onStartShouldSetResponderCapture={watchTouch}>
-      <NavigationContainer ref={navigationRef} theme={navTheme} onReady={openWaitingPush}>
+      <NavigationContainer ref={navigationRef} theme={navTheme} onReady={onReady}>
         {user ? (
           <MainTabs />
         ) : (
