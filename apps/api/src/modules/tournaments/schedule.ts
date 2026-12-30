@@ -42,8 +42,7 @@ function findTimes({ durationMinutes, pitches, days, startMinute, endMinute, not
       for (let startAt = addMinutes(startOfDay(day), startMinute); ; startAt = addMinutes(startAt, 30)) {
         const endAt = addMinutes(startAt, durationMinutes);
         if (endAt > closes) break;
-        const runsIntoNextDay = matchDay(addMinutes(endAt, -1)) !== matchDay(startAt);
-        if (startAt < from || runsIntoNextDay || !isFree(pitchId, startAt, endAt)) continue;
+        if (startAt < from || !isFree(pitchId, startAt, endAt)) continue;
         free.push({ pitchId, startAt, endAt });
         from = addMinutes(endAt, bufferMinutes);
       }
@@ -88,7 +87,10 @@ export function proposeSchedule(request: ScheduleRequest): ScheduledMatch[] {
   }
   const scheduled: ScheduledMatch[] = [];
   let left = matchesFor(request.places);
-  for (const times of days.values()) {
+  for (const free of days.values()) {
+    // The last match of the day before can run into this one.
+    const over = scheduled.at(-1)?.endAt;
+    const times = free.filter((time) => !over || time.startAt >= over);
     const stage = left.filter((match) => match.stage === left[0]!.stage);
     const today = stage[0]?.group ? groupMatchesOn(stage, times.length) : stage.slice(0, times.length);
     scheduled.push(...today.map((match, i) => ({ ...match, ...times[i]! })));
