@@ -418,6 +418,14 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     await post(`${tournament.id}/entries`, captain.token, body);
     expect((await post(`${path}/withdraw`, captain.token, {}, withdrawKey)).body.state).toBe("ASKED");
     expect(await prisma.tournamentEntry.count({ where: { tournamentId: tournament.id } })).toBe(1);
+
+    // Once someone else is Captain, a repeat shows nothing.
+    await prisma.teamMembership.updateMany({ where: { teamId: captain.team.id }, data: { role: "MEMBER" } });
+    const repeated = await Promise.all([
+      post(`${tournament.id}/entries`, captain.token, body, askKey),
+      post(`${path}/withdraw`, captain.token, {}, withdrawKey),
+    ]);
+    expect(repeated.map((res) => res.status)).toEqual([403, 403]);
   });
 
   it("only the Host answers, marks fees and draws, and only the Team's Captain withdraws", async () => {

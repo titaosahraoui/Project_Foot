@@ -110,17 +110,18 @@ export async function checkEntry(userId: string, tournamentId: string, teamId: s
 }
 
 /** A Team can wait for several Hosts, and is in only one tournament at a time once accepted. */
-export function askToEnter(
+export async function askToEnter(
   userId: string,
   tournamentId: string,
   teamId: string,
   key: string,
   now: Date = new Date(),
 ): Promise<TournamentEntry> {
+  // Before the command, so a repeated request is checked too.
+  const team = await teamsService.assertActiveCaptain(teamId, userId);
   return runEntryCommand(
     { actorId: userId, tournamentId, name: "ask", key, input: { teamId }, now },
     async (tournament, tx) => {
-      const team = await teamsService.assertActiveCaptain(teamId, userId, false, tx);
       const existing = await repo.findEntry({ tournamentId, teamId }, tx);
       if (existing?.state === "ASKED" || existing?.state === "ACCEPTED") return existing.id;
       if (existing?.state === "DECLINED") throw conflict("The Host declined this Team");
@@ -189,18 +190,20 @@ export function declineEntry(
 }
 
 /** Free of consequences until the draw. After it, withdrawing comes with #366. */
-export function withdrawEntry(
+export async function withdrawEntry(
   userId: string,
   tournamentId: string,
   id: string,
   key: string,
   now: Date = new Date(),
 ): Promise<TournamentEntry> {
+  // Before the command, so a repeated request is checked too.
+  const { teamId } = await requireEntry(tournamentId, id);
+  await teamsService.assertActiveCaptain(teamId, userId, true);
   return runEntryCommand(
     { actorId: userId, tournamentId, name: "withdraw", key, input: { entryId: id }, now },
     async (tournament, tx) => {
-      const { state, teamId } = await requireEntry(tournamentId, id, tx);
-      await teamsService.assertActiveCaptain(teamId, userId, true, tx);
+      const { state } = await requireEntry(tournamentId, id, tx);
       if (state === "WITHDRAWN") return id;
       assertBeforeDraw(tournament);
       if (state === "DECLINED") throw conflict("The Host declined this Team");
