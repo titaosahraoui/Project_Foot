@@ -112,7 +112,7 @@ function clashText(clash: DirectBookingClash, pitch: PitchDetail | undefined): s
 
 /** Above the submit button: what the owner agrees to by pressing it again, or why saving failed. */
 export function WeeklyDatesAnswer({ dates }: { dates: WeeklyDatesState }) {
-  const { asking, error } = dates;
+  const { asking, error, refused } = dates;
   const alert = useRef<HTMLDivElement>(null);
   // Read out, and one Tab away from the button that agrees.
   useEffect(() => {
@@ -126,13 +126,20 @@ export function WeeklyDatesAnswer({ dates }: { dates: WeeklyDatesState }) {
       </Alert>
     );
   }
-  if (!asking) return null;
+  if (!asking) {
+    // What stood in the way is gone, so there's nothing to agree to, but the dates aren't those the button named.
+    return refused ? (
+      <Alert>
+        <AlertDescription>Nothing was saved, because the dates changed. Look at them again, then save.</AlertDescription>
+      </Alert>
+    ) : null;
+  }
   const { what, button } = agreementCopy(asking);
   return (
     <Alert ref={alert} tabIndex={-1} className="border-warning/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
       <TriangleAlert aria-hidden className="text-warning!" />
       <AlertTitle>
-        {dates.refused && "Nothing was saved, because the dates changed. "}
+        {refused && "Nothing was saved, because the dates changed. "}
         {what}
       </AlertTitle>
       <AlertDescription>{button ? `Choose ${button} to go ahead, or change the time.` : "Choose another time."}</AlertDescription>

@@ -47,7 +47,7 @@ export function ExtendWeeklySheet({ weekly, onClose }: { weekly: WeeklyBooking; 
     else dates.submit();
   }
 
-  const hasAnswer = !!dates.asking || !!dates.error;
+  const hasAnswer = !!dates.asking || dates.refused || !!dates.error;
   return (
     <Sheet open onOpenChange={(open) => !open && !dates.isSaving && onClose()} disablePointerDismissal>
       <SheetContent side="right" className="w-full gap-0 p-0 data-[side=right]:sm:max-w-[440px]" initialFocus={() => document.getElementById("extend-until")}>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WeeklyBooking, WeeklyBookingCheck } from "@footconnect/shared";
 import { invalidateOwnerBookingQueries } from "@/lib/bookingQueries";
@@ -8,6 +8,15 @@ import { queryKeys } from "@/lib/queryKeys";
 import { planWeeklyDates, readWeeklyCheck, type WeeklyPlan } from "@/lib/weeklyBookings";
 
 type Agreed = Pick<WeeklyPlan, "leaveOut" | "acceptWarnings">;
+type Answer = Agreed & Pick<WeeklyPlan, "adds" | "question">;
+
+/** The dates are no longer those the owner agreed to. Nothing was sent. */
+class DatesChanged extends Error {
+  constructor(readonly check: WeeklyBookingCheck) {
+    super("The dates changed.");
+  }
+}
+const changedCheck = (err: unknown) => (err instanceof DatesChanged ? err.check : readWeeklyCheck(err));
 
 interface UseWeeklyDatesOptions<Target> {
   /** What to check, or null while the form can't say. */
@@ -26,14 +35,23 @@ export function useWeeklyDates<Target extends Parameters<typeof queryKeys.weekly
   const queryClient = useQueryClient();
   const { keyFor } = useCommandKeys();
   const [asked, setAsked] = useState<string | null>(null);
+  // What was last sent to be saved, until its answer is known.
+  const sent = useRef<Answer | null>(null);
 
   const queryKey = queryKeys.weeklyBookingCheck(target);
-  // Kept fresh: a date that was freed meanwhile must not be left out on an old answer.
   const query = useQuery({ queryKey, queryFn: () => check(target!), enabled: target !== null, refetchInterval: LIVE_REFRESH_MS });
   const plan = target && query.data ? planWeeklyDates(query.data) : null;
 
   const saving = useMutation({
-    mutationFn: ({ leaveOut, acceptWarnings }: Agreed & { adds: number }) => save(target!, { leaveOut, acceptWarnings }, keyFor),
+    mutationFn: async (answer: Answer) => {
+      // The API leaves out what it's told to, even a date that is free again. Not on a repeat: its own dates may be there.
+      if (answer.question !== null && sent.current !== answer) {
+        const now = await check(target!);
+        if (planWeeklyDates(now).question !== answer.question) throw new DatesChanged(now);
+      }
+      sent.current = answer;
+      return save(target!, { leaveOut: answer.leaveOut, acceptWarnings: answer.acceptWarnings }, keyFor);
+    },
     onSuccess: async (weekly, { adds }) => {
       onSaved(weekly, adds);
       // Answered: checked again, these dates would clash with themselves.
@@ -41,15 +59,16 @@ export function useWeeklyDates<Target extends Parameters<typeof queryKeys.weekly
       await invalidateOwnerBookingQueries(queryClient);
     },
     onError: async (err) => {
-      const changed = readWeeklyCheck(err);
+      const changed = changedCheck(err);
       if (changed) {
+        sent.current = null;
         queryClient.setQueryData(queryKey, changed);
         setAsked(planWeeklyDates(changed).question);
       }
       await invalidateOwnerBookingQueries(queryClient);
     },
   });
-  const refused = saving.isError && readWeeklyCheck(saving.error) !== null;
+  const refused = saving.isError && changedCheck(saving.error) !== null;
   const failed = saving.isError && !refused;
 
   return {
@@ -59,21 +78,22 @@ export function useWeeklyDates<Target extends Parameters<typeof queryKeys.weekly
     checkAgain: () => void query.refetch(),
     /** The plan the owner is asked to agree to, once they tried to save it. */
     asking: plan && plan.question !== null && plan.question === asked ? plan : null,
-    /** Someone took a date between the check and saving. */
+    /** The dates changed between the check and saving, so nothing was saved. */
     refused,
     isSaving: saving.isPending,
     error: failed ? saving.error?.message || "The dates could not be saved. Try again." : null,
     submit() {
       if (saving.isPending || !target) return;
       // The answer was lost, so these dates may be saved already and clash with themselves: send the same again.
-      if (failed && saving.variables) return saving.mutate(saving.variables);
+      if (failed && sent.current) return saving.mutate(sent.current);
       if (!plan) return;
       if (plan.adds === 0 || (plan.question !== null && plan.question !== asked)) return setAsked(plan.question);
-      saving.mutate({ leaveOut: plan.leaveOut, acceptWarnings: plan.acceptWarnings, adds: plan.adds });
+      saving.mutate(plan);
     },
     /** Other dates: the last answer is no longer about them. */
     reset() {
       setAsked(null);
+      sent.current = null;
       saving.reset();
     },
   };

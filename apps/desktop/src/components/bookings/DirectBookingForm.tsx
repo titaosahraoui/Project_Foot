@@ -141,7 +141,7 @@ export function DirectBookingForm({ pitches, booking, initial, onSaved, onCancel
     onSaved: (weekly, added) => onSaved(`${customerLabel(weekly)} added on ${countDates(added)}, ${weeklyTime(weekly)}.`),
   });
   const isSaving = save.isPending || dates.isSaving;
-  const hasAnswer = !!obstacle || failed || !!dates.asking || !!dates.error;
+  const hasAnswer = !!obstacle || failed || !!dates.asking || dates.refused || !!dates.error;
 
   // Read out, and one Tab away from its button.
   useEffect(() => {
