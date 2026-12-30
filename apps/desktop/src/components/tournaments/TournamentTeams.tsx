@@ -34,9 +34,9 @@ export function TournamentTeams({ tournament, entries, phase }: TournamentTeamsP
             : `Mark each Entry Fee of ${formatDzd(tournament.entryFeeAmountMinor)} when the Team pays you at the venue, or waive it.`}
         </p>
       )}
-      {isBeforeDraw && (
+      {(isBeforeDraw || waiting.length > 0) && (
         <div className="flex flex-col gap-2">
-          <TeamList id="teams-waiting" title={`Waiting for your answer (${waiting.length})`} empty="No Team is waiting.">
+          <TeamList id="teams-waiting" title={`${isBeforeDraw ? "Waiting for your answer" : "Without an answer"} (${waiting.length})`} empty="No Team is waiting.">
             {waiting.map((entry) => row(entry))}
           </TeamList>
           {phase === "draw" && waiting.length > 0 && (

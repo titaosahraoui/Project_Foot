@@ -75,10 +75,10 @@ export function HomeView() {
     // An Admin hosts none, and the API refuses them.
     enabled: hasDirectBookings,
   });
-  // With either half missing, less would seem to need the owner than does, so they load, fail and retry as one.
+  // When one half fails, the other still shows. A failed query that tries again counts as failed until it succeeds, so nothing blinks.
   const needsQueries = [actionQueue, toAnswer];
-  const needsFailed = needsQueries.some((q) => q.isError);
-  const needsData = needsFailed || needsQueries.some((q) => q.isLoading) ? null : { queue: actionQueue.data, tournaments: toAnswer.data ?? [] };
+  const failedNeeds = needsQueries.filter((q) => q.isFetched && !q.isSuccess);
+  const needsData = needsQueries.some((q) => q.isLoading && !q.isFetched) ? null : { queue: actionQueue.data, tournaments: toAnswer.data ?? [] };
 
   // Requests and outcomes carry only the Booking id: load the Booking (into the panel's cache) first.
   async function openBookingById(bookingId: string) {
@@ -136,8 +136,9 @@ export function HomeView() {
               <TodayNumbers
                 bookings={[...bookings, ...directBookings.map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
                 dateStr={today.dateStr}
-                needsData={needsData}
-                needsFailed={needsFailed}
+                // With one half missing, the count would be too low.
+                needsData={failedNeeds.length > 0 ? null : needsData}
+                needsFailed={failedNeeds.length > 0}
               />
             )}
 
@@ -166,15 +167,16 @@ export function HomeView() {
               )}
 
               <div className="flex min-w-0 flex-col gap-6">
-                {needsFailed ? (
+                {failedNeeds.length > 0 && (
                   <AreaError
-                    message="What needs your action could not be loaded."
-                    onAction={() => void Promise.all(needsQueries.filter((q) => q.isError).map((q) => q.refetch()))}
+                    message={`${needsQueries.some((q) => q.isSuccess) ? "Some of what" : "What"} needs your action could not be loaded.`}
+                    onAction={() => void Promise.all(failedNeeds.map((q) => q.refetch()))}
                   />
-                ) : !needsData ? (
-                  <Skeleton className="h-64 rounded-xl" />
+                )}
+                {needsData ? (
+                  <NeedsActionPanel data={needsData} isPartial={failedNeeds.length > 0} onOpenBooking={(id) => void openBookingById(id)} />
                 ) : (
-                  <NeedsActionPanel data={needsData} onOpenBooking={(id) => void openBookingById(id)} />
+                  <Skeleton className="h-64 rounded-xl" />
                 )}
                 {endingWeekly.isError && (
                   <AreaError message="Weekly Bookings about to end could not be loaded." onAction={() => void endingWeekly.refetch()} />

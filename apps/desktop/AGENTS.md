@@ -80,7 +80,7 @@ apps/desktop/
 - `useNewTournament` holds the times of a tournament before it's published. They belong to the Pitches, days, hours, places and match length they were proposed for, so changing one of those hides them, and changing it back brings them back. The API checks them against the calendar every 15 seconds while they are on screen.
 - A clash, or times the API refuses, stops the owner before the review and before publishing. Warnings need "Publish anyway", which counts only for the warnings on screen: they are checked once more, and nothing is sent when they have changed.
 - After a lost answer the check pauses, because the published tournament's own matches would look like clashes. "Try again" sends the same request with the same key.
-- `EntryActions` (accept, decline, the Entry Fee) is the same on a tournament's page and in Needs your action. Needs your action reads the action queue and `getTournamentsToAnswer` together, so they load, fail and retry as one.
+- `EntryActions` (accept, decline, the Entry Fee) is the same on a tournament's page and in Needs your action. Needs your action also reads `getTournamentsToAnswer`: when it or the action queue fails, the other still shows, and only the count is unavailable.
 - The query keys of published tournaments start with `queryKeys.tournamentsAll()`, so one invalidation refreshes the list, the page and Needs your action. Matches take time from the Pitches, so publishing, the Draw and cancelling also call `invalidateOwnerBookingQueries`.
 - The API refuses an Admin, as for Insights.
 - A day field is a `DayInput`: without a latest day, Chromium takes years of six digits.

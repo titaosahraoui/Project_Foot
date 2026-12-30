@@ -36,7 +36,7 @@ export function EntryTeam({ team }: { team: TournamentEntry["team"] }) {
 }
 
 interface EntryActionsProps {
-  tournament: Pick<HostedTournament, "id" | "name" | "places" | "accepted" | "entryFeeAmountMinor">;
+  tournament: Pick<HostedTournament, "id" | "name" | "places" | "accepted" | "status" | "entryFeeAmountMinor">;
   entry: TournamentEntry;
   /** Entries are still open. Once they close, a Team can only be declined. */
   isOpen: boolean;
@@ -51,7 +51,8 @@ export function EntryActions({ tournament, entry, isOpen, onAnswered }: EntryAct
   const [confirmDecline, setConfirmDecline] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.tournamentsAll() });
   const { id: tournamentId, entryFeeAmountMinor } = tournament;
-  const isWaiting = entry.state === "ASKED";
+  // Nobody answers a Team once the tournament is cancelled, but a fee it paid can still be undone.
+  const isWaiting = entry.state === "ASKED" && tournament.status === "OPEN";
   const isFull = tournament.accepted >= tournament.places;
 
   const answer = useMutation({

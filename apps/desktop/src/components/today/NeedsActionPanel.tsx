@@ -16,14 +16,17 @@ import { cn } from "@/lib/utils";
 
 interface NeedsActionPanelProps {
   data: NeedsActionData;
+  /** A part failed to load, which the page says above. */
+  isPartial: boolean;
   /** Opens the Booking panel on a request or an outcome to report. */
   onOpenBooking: (bookingId: string) => void;
 }
 
 /** Requests and Teams to answer, outcomes to report, scores to submit and draws to make, by deadline. */
-export function NeedsActionPanel({ data, onOpenBooking }: NeedsActionPanelProps) {
+export function NeedsActionPanel({ data, isPartial, onOpenBooking }: NeedsActionPanelProps) {
   const now = useNow();
   const needs = summarizeNeedsAction(data, now);
+  if (isPartial && needs.items.length === 0) return null;
   return (
     <section aria-labelledby="needs-action-heading" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <h2 id="needs-action-heading" tabIndex={-1} className="text-base font-semibold text-foreground outline-none">

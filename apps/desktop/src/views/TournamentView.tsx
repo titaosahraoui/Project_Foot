@@ -99,7 +99,7 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
                 Change closing date
               </Button>
             )}
-            {phase !== "cancelled" && phase !== "finished" && (
+            {phase !== "cancelled" && (
               <Button type="button" variant="outline" className="h-9 text-destructive" onClick={() => setDialog("cancel")}>
                 Cancel tournament
               </Button>
