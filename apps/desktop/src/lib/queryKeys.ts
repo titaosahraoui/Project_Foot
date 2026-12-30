@@ -1,4 +1,4 @@
-import type { CheckWeeklyBookingInput, InsightsQuery } from "@footconnect/shared";
+import type { CheckTournamentScheduleInput, CheckWeeklyBookingInput, InsightsQuery } from "@footconnect/shared";
 import type { DisputeStatusFilter } from "./adminDisputes";
 
 /**
@@ -56,6 +56,18 @@ export const queryKeys = {
   insights: (query: InsightsQuery) => ["insights", query] as const,
   /** The Bookings behind the Unpaid number of the same period and Pitch (`getInsightsBookings`). */
   insightsUnpaid: (query: InsightsQuery) => ["insights", "unpaid", query] as const,
+  /** Prefix of every tournament query, lists and details. */
+  tournamentsAll: () => ["tournaments"] as const,
+  /** The tournaments the owner hosts (`listHostedTournaments`). */
+  hostedTournaments: () => ["tournaments", "hosted"] as const,
+  /** Those open for entries or waiting for their draw, with their Teams, for Needs your action. */
+  tournamentsToAnswer: () => ["tournaments", "to-answer"] as const,
+  /** One tournament with its matches (`getTournament`). */
+  tournament: (id: string) => ["tournaments", "detail", id] as const,
+  /** The Teams of one tournament (`listTournamentEntries`). */
+  tournamentEntries: (id: string) => ["tournaments", "entries", id] as const,
+  /** The times of a tournament that isn't published yet, checked against the calendar. */
+  tournamentScheduleCheck: (input: CheckTournamentScheduleInput | null) => ["tournament-schedule-check", input] as const,
   /** One Booking with its detail, as the Booking modal reads it. */
   bookingDetail: (bookingId: string | null | undefined) => ["booking-detail", bookingId] as const,
   /** One match fixture (`getMatch`). */

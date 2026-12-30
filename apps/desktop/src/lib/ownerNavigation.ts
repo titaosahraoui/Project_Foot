@@ -5,7 +5,7 @@ import type { LinkProps } from "@tanstack/react-router";
 export type NavPath = NonNullable<LinkProps["to"]>;
 
 /** Which icon a navigation item shows; `AppSidebar` maps each key to a lucide icon. */
-export type NavIcon = "today" | "requests" | "schedule" | "pitches" | "insights" | "pitch-owners" | "disputes";
+export type NavIcon = "today" | "requests" | "schedule" | "tournaments" | "pitches" | "insights" | "pitch-owners" | "disputes";
 
 export interface NavItem {
   label: string;
@@ -18,18 +18,20 @@ export function canAccessAdmin(roles?: readonly UserRole[]): boolean {
   return roles?.includes("ADMIN") ?? false;
 }
 
-/** Insights is for the Pitches' owner only: the API refuses an Admin (docs/design.md). */
-export function canSeeInsights(roles?: readonly UserRole[]): boolean {
+/** Tournaments and Insights are for the Pitches' owner only: the API refuses an Admin (docs/design.md). */
+export function isPitchOwner(roles?: readonly UserRole[]): boolean {
   return roles?.includes("PITCH_OWNER") ?? false;
 }
 
 export function getOwnerNavItems(roles?: readonly UserRole[]): NavItem[] {
+  const isOwner = isPitchOwner(roles);
   return [
     { label: "Today", to: "/", icon: "today" },
     { label: "Requests", to: "/requests", icon: "requests" },
     { label: "Schedule", to: "/schedule", icon: "schedule" },
+    ...(isOwner ? [{ label: "Tournaments", to: "/tournaments", icon: "tournaments" } as const] : []),
     { label: "Pitches", to: "/pitches", icon: "pitches" },
-    ...(canSeeInsights(roles) ? [{ label: "Insights", to: "/insights", icon: "insights" } as const] : []),
+    ...(isOwner ? [{ label: "Insights", to: "/insights", icon: "insights" } as const] : []),
   ];
 }
 

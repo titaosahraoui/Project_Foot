@@ -28,6 +28,18 @@ export function findTournamentById(
   return db.tournament.findUnique({ where: { id }, include: withMatches });
 }
 
+/** Every tournament of the Host, the newest first, with only what their list counts. */
+export function findHostedTournaments(hostId: string) {
+  return prisma.tournament.findMany({
+    where: { hostId },
+    include: {
+      matches: { select: { startAt: true, endAt: true } },
+      entries: { select: { state: true, paymentStatus: true } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+}
+
 /** Until the transaction ends, nothing else changes the tournament. */
 export async function lockTournamentById(id: string, db: RepositoryContext): Promise<void> {
   await db.$queryRaw`SELECT "id" FROM "tournaments" WHERE "id" = ${id} FOR UPDATE`;

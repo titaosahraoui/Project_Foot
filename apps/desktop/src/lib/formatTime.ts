@@ -173,6 +173,9 @@ export function formatTimeRange(startMinute: number, endMinute: number): string 
   return `${minutesToTimeString(startMinute)} – ${minutesToTimeString(endMinute)}`;
 }
 
+/** The times a form offers: "00:00" to "23:30". */
+export const HALF_HOURS: readonly string[] = Array.from({ length: 48 }, (_, i) => minutesToTimeString(i * 30));
+
 /** A typed Algiers date (YYYY-MM-DD) and time (HH:mm) as an instant: Algiers is UTC+1 all year. */
 export function algiersInstant(dateStr: string, timeStr: string): Date {
   return new Date(`${dateStr}T${timeStr}:00+01:00`);

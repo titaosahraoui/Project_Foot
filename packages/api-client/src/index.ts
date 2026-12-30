@@ -119,6 +119,7 @@ import type {
   WeeklyBookingCheck,
   CancelTournamentInput,
   CheckTournamentScheduleInput,
+  HostedTournament,
   ProposeTournamentScheduleInput,
   PublishTournamentInput,
   Tournament,
@@ -398,6 +399,8 @@ export interface ApiClient {
   proposeTournamentSchedule(input: ProposeTournamentScheduleInput): Promise<TournamentSchedule>;
   checkTournamentSchedule(input: CheckTournamentScheduleInput): Promise<TournamentSchedule>;
   publishTournament(input: PublishTournamentInput, idempotencyKey: string): Promise<Tournament>;
+  /** The newest first. */
+  listHostedTournaments(): Promise<HostedTournament[]>;
   getTournament(id: string): Promise<Tournament>;
   updateTournament(id: string, input: UpdateTournamentInput): Promise<Tournament>;
   cancelTournament(id: string, input: CancelTournamentInput, idempotencyKey: string): Promise<Tournament>;
@@ -897,6 +900,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         headers: { "Idempotency-Key": idempotencyKey },
         body: json(input),
       }),
+    listHostedTournaments: () => request<HostedTournament[]>("/api/v1/tournaments/hosted"),
     getTournament: (id) => request<Tournament>(`/api/v1/tournaments/${id}`),
     cancelTournament: (id, input, idempotencyKey) =>
       request<Tournament>(`/api/v1/tournaments/${id}/cancel`, {

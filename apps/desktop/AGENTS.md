@@ -40,6 +40,7 @@ apps/desktop/
 │   │   └── _authenticated/
 │   │       ├── index.tsx                 Today
 │   │       ├── requests.tsx, schedule.tsx, pitches/
+│   │       ├── tournaments/              Pitch Owners only (route.tsx): the list, /new, and one at $id/
 │   │       ├── insights.tsx              Pitch Owners only; the period and the Pitch are in the address
 │   │       ├── change-password.tsx       (no navigation)
 │   │       └── admin/route.tsx           Admin gate, renders <Outlet/>; /admin opens /admin/pitch-owners
@@ -74,6 +75,16 @@ apps/desktop/
 
 **Weekly Bookings (#329).** Their dates are Direct Bookings, so they share the panels and the query key prefix. `useWeeklyDates` (`components/bookings/`) checks the dates of a new or extended one as the form changes, and saves only once the owner has agreed to the exact list of clashes and warnings on screen. The check never carries the customer's details, because it is cached. The rules and words are in `lib/weeklyBookings.ts`.
 
+**Tournaments (#367).** `views/TournamentsView.tsx`, `TournamentView.tsx` and `NewTournamentView.tsx`, with `components/tournaments/`. The rules and words are in `lib/tournaments.ts`, and those of the New tournament form in `lib/newTournament.ts`.
+
+- `useNewTournament` holds the times of a tournament before it's published. They belong to the Pitches, days, hours, places and match length they were proposed for, so changing one of those hides them, and changing it back brings them back. The API checks them against the calendar every 15 seconds while they are on screen.
+- A clash, or times the API refuses, stops the owner before the review and before publishing. Warnings need "Publish anyway", which counts only for the warnings on screen: they are checked once more, and nothing is sent when they have changed.
+- After a lost answer the check pauses, because the published tournament's own matches would look like clashes. "Try again" sends the same request with the same key.
+- `EntryActions` (accept, decline, the Entry Fee) is the same on a tournament's page and in Needs your action. Needs your action also reads `getTournamentsToAnswer`: when it or the action queue fails, the other still shows, and only the count is unavailable.
+- The query keys of published tournaments start with `queryKeys.tournamentsAll()`, so one invalidation refreshes the list, the page and Needs your action. Matches take time from the Pitches, so publishing, the Draw and cancelling also call `invalidateOwnerBookingQueries`.
+- The API refuses an Admin, as for Insights.
+- A day field is a `DayInput`: without a latest day, Chromium takes years of six digits.
+
 **Insights (#335, #336).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`, the exported file in `lib/insightsExport.ts`. The API works out every number, so never add one up here.
 
 - One answer holds the numbers, the hours and the requests, so they load, fail and retry as one. The Pitch list is a second area, and the unpaid Bookings a third.
@@ -86,7 +97,7 @@ apps/desktop/
 
 **Timers in the background (#317).** wry doesn't tell WebView2 that the window is minimized, so the page stays `visible` and Chromium never slows its timers: the 15-second refresh keeps its pace without any browser flag. Measure again if a WebView2 or wry update changes that.
 
-**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date, and takes page buttons as `actions`. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, a Pitch Owner's Settings, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys: Today, Requests, Schedule, Pitches, then Insights for a Pitch Owner; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date, and takes page buttons as `actions`. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, a Pitch Owner's Settings, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys: Today, Requests, Schedule, Pitches, with Tournaments (after Schedule) and Insights for a Pitch Owner; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
 
 **The window (#278).** The window has no Windows title bar (`decorations` is off); the app draws its own.
 

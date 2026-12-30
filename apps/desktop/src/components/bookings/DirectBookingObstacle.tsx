@@ -1,13 +1,11 @@
 import type { Ref } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { TriangleAlert } from "lucide-react";
 import type { DirectBookingClash, PitchDetail } from "@footconnect/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { api } from "@/lib/api";
-import { clashCopy, warningCopy, type ClashDetail, type Obstacle } from "@/lib/directBookings";
-import { queryKeys } from "@/lib/queryKeys";
+import { warningCopy, type Obstacle } from "@/lib/directBookings";
+import { useClashCopy } from "./useClashCopy";
 
 interface DirectBookingObstacleProps {
   obstacle: Obstacle;
@@ -38,23 +36,7 @@ export function DirectBookingObstacle({ obstacle, pitch, anyway, onOpenClash, on
 }
 
 function Clash({ clash, pitch, onOpen, onLeave }: { clash: DirectBookingClash; pitch: PitchDetail | undefined; onOpen: () => void; onLeave: () => void }) {
-  const booking = useQuery({
-    queryKey: queryKeys.bookingDetail(clash.id),
-    queryFn: () => api.getBooking(clash.id),
-    enabled: clash.kind === "BOOKING",
-  });
-  const directBooking = useQuery({
-    queryKey: queryKeys.directBooking(clash.id),
-    queryFn: () => api.getDirectBooking(clash.id),
-    enabled: clash.kind === "DIRECT_BOOKING",
-  });
-  const details: Record<DirectBookingClash["kind"], ClashDetail | undefined> = {
-    BOOKING: booking.data,
-    DIRECT_BOOKING: directBooking.data,
-    CLOSURE: pitch?.blocks?.find((block) => block.id === clash.id),
-    TOURNAMENT_MATCH: undefined,
-  };
-  const { what, wayOut, action } = clashCopy(clash, details[clash.kind]);
+  const { what, wayOut, action } = useClashCopy(clash, pitch);
 
   return (
     <>

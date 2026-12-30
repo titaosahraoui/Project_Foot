@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { TournamentEntry } from "@footconnect/shared";
+import { hostedTournamentSchema, type TournamentEntry } from "@footconnect/shared";
 import { createApp } from "../../../app";
 import { prisma } from "../../../lib/prisma";
 import {
@@ -112,6 +112,25 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     // Declined for good.
     await post(`${entry}/decline`);
     expect((await post(`${tournament.id}/entries`, captain.token, { teamId: captain.team.id })).status).toBe(409);
+  });
+
+  it("lists a Host's own tournaments with the Teams that wait, are in and have paid", async () => {
+    const tournament = await createTournament();
+    const [paidThenGone] = await enterTestTeams(tournament.id, await createTeams(3));
+    await enterTestTeams(tournament.id, await createTeams(2), "ASKED");
+    await patch(`${tournament.id}/entries/${paidThenGone}/payment`, { paymentStatus: "PAID_AT_VENUE" });
+    await prisma.tournamentEntry.update({ where: { id: paidThenGone }, data: { state: "WITHDRAWN" } });
+
+    const list = await get("hosted");
+    expect(list.status, JSON.stringify(list.body)).toBe(200);
+    const [newest] = hostedTournamentSchema.array().parse(list.body);
+    expect(newest).toMatchObject({ id: tournament.id, places: 8, status: "OPEN", waiting: 2, accepted: 2, paid: 1 });
+    expect(newest!.startAt).toBe(algiersTime(FIRST_DAY, 18).toISOString());
+    expect(newest!.endAt).toBe(tournament.matches.at(-1)!.endAt.toISOString());
+
+    expect((await get("hosted", otherOwner)).body).toEqual([]);
+    expect((await get("hosted", admin)).status).toBe(403);
+    expect((await get("hosted", (await createCaptain()).token)).status).toBe(403);
   });
 
   it("refuses a Team that can't enter, and anything once entries close", async () => {

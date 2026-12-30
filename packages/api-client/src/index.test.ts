@@ -298,6 +298,7 @@ describe("ApiClient - Bookings methods", () => {
       { ...terms, matches: [], name: "Winter Cup", format: "FIVE_A_SIDE", entryFeeAmountMinor: 0, prize: "A cup" },
       "key-1",
     );
+    await client.listHostedTournaments();
     await client.getTournament("t-1");
     await client.cancelTournament("t-1", { reason: "Flooded" }, "key-2");
     await client.updateTournament("t-1", { note: "Bring bibs" });
@@ -315,6 +316,7 @@ describe("ApiClient - Bookings methods", () => {
       "POST /schedule",
       "POST /schedule/check",
       "POST  key-1",
+      "GET /hosted",
       "GET /t-1",
       "POST /t-1/cancel key-2",
       "PATCH /t-1",

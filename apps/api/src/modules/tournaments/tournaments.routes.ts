@@ -18,6 +18,7 @@ tournamentsRouter.use(requireRole("PITCH_OWNER"));
 tournamentsRouter.post("/schedule", asyncHandler(c.proposeTournamentScheduleHandler));
 tournamentsRouter.post("/schedule/check", asyncHandler(c.checkTournamentScheduleHandler));
 tournamentsRouter.post("/", asyncHandler(c.publishTournamentHandler));
+tournamentsRouter.get("/hosted", asyncHandler(c.listHostedTournamentsHandler));
 tournamentsRouter.get("/:id", asyncHandler(c.getTournamentHandler));
 tournamentsRouter.patch("/:id", asyncHandler(c.updateTournamentHandler));
 tournamentsRouter.post("/:id/cancel", asyncHandler(c.cancelTournamentHandler));

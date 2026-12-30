@@ -1,7 +1,7 @@
 import { NumberTile } from "@/components/layout/NumberTile";
 import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersTime } from "@/lib/formatTime";
-import { dueLabel, type NeedsActionSummary } from "@/lib/needsAction";
+import { dueLabel, summarizeNeedsAction, type NeedsActionData } from "@/lib/needsAction";
 import { summarizeToday, type TodayBooking } from "@/lib/todaySummary";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
@@ -9,14 +9,15 @@ import { cn } from "@/lib/utils";
 interface TodayNumbersProps {
   bookings: readonly TodayBooking[];
   dateStr: string;
-  /** Null while the action queue loads or when it failed: its tile says so, the others still show. */
-  needs: NeedsActionSummary | null;
+  /** Null while it loads or when it failed: its tile says so, the others still show. */
+  needsData: NeedsActionData | null;
   needsFailed: boolean;
 }
 
 /** The day at a glance: Bookings, the next kick-off, money taken at the venue and what needs the owner. */
-export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNumbersProps) {
+export function TodayNumbers({ bookings, dateStr, needsData, needsFailed }: TodayNumbersProps) {
   const now = useNow();
+  const needs = needsData && summarizeNeedsAction(needsData, now);
   const summary = summarizeToday(bookings, dateStr, now);
   const paidPercent = summary.expectedMinor > 0 ? Math.round((summary.paidMinor / summary.expectedMinor) * 100) : 0;
   const first = needs?.items.find((item) => item.deadline);

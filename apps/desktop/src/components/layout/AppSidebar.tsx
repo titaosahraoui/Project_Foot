@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "@tanstack/react-router";
-import { CalendarDays, ChartColumn, Inbox, LayoutDashboard, MapPin, Scale, Users, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, Inbox, LayoutDashboard, MapPin, Scale, Trophy, Users, type LucideIcon } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -32,6 +32,7 @@ const ICONS: Record<NavIcon, LucideIcon> = {
   today: LayoutDashboard,
   requests: Inbox,
   schedule: CalendarDays,
+  tournaments: Trophy,
   pitches: MapPin,
   insights: ChartColumn,
   "pitch-owners": Users,

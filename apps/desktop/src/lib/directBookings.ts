@@ -180,6 +180,13 @@ export function readObstacle(err: unknown): Obstacle | null {
   return warned?.success ? { kind: "warnings", warnings: warned.data.warnings } : null;
 }
 
+export const CLASH_KINDS: Record<DirectBookingClash["kind"], string> = {
+  BOOKING: "Booking",
+  DIRECT_BOOKING: "Direct Booking",
+  CLOSURE: "Closure",
+  TOURNAMENT_MATCH: "Tournament match",
+};
+
 /** What is known of the thing in the way, once loaded. */
 export interface ClashDetail {
   status?: BookingDetailDto["status"] | DirectBooking["status"];

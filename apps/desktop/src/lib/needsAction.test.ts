@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
-import { actionCopy, dueLabel, summarizeNeedsAction, type OwnerActionItem } from "./needsAction";
+import type { HostedTournament, TournamentEntry, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
+import { actionCopy, drawCopy, dueLabel, summarizeNeedsAction as summarize, type OwnerActionItem, type TournamentToAnswer } from "./needsAction";
 
 const item = (id: string, type: ViewerActionQueueItem["type"]): ViewerActionQueueItem => ({
   id,
@@ -15,6 +15,9 @@ const queue = (items: ViewerActionQueueItem[]): ViewerActionQueueResponse => ({
   ownerReportsPending: [],
   captainReviewsPending: [],
 });
+
+const NOW = new Date("2026-12-10T17:40:00Z");
+const summarizeNeedsAction = (q: ViewerActionQueueResponse | undefined, tournaments: TournamentToAnswer[] = [], now = NOW) => summarize({ queue: q, tournaments }, now);
 
 describe("summarizeNeedsAction", () => {
   it("keeps only the owner's three action types, in queue order", () => {
@@ -91,5 +94,41 @@ describe("needs-your-action copy", () => {
       ],
     } as ViewerActionQueueResponse;
     expect(summarizeNeedsAction(q).items.map((i) => i.id)).toEqual(["b", "a", "c"]);
+  });
+});
+
+describe("tournaments in needs-your-action", () => {
+  const tournament = {
+    id: "t1",
+    name: "Hydra Ramadan Cup",
+    places: 8,
+    accepted: 6,
+    status: "OPEN",
+    closesAt: "2026-12-10T19:00:00.000Z",
+    endAt: "2026-12-20T20:00:00.000Z",
+  } as HostedTournament;
+  const entry = (id: string, state: TournamentEntry["state"]) => ({ id, state, askedAt: "2026-12-09T10:00:00.000Z" }) as TournamentEntry;
+  const entries = [entry("waits", "ASKED"), entry("in", "ACCEPTED"), entry("out", "DECLINED")];
+
+  it("lists each Team that waits until entries close, among the rest by deadline", () => {
+    const q = queue([
+      { ...item("soon", "OWNER_CONFIRMATION"), deadline: "2026-12-10T18:00:00Z" },
+      { ...item("late", "OWNER_REPORT"), deadline: "2026-12-11T18:00:00Z" },
+    ]);
+    const summary = summarizeNeedsAction(q, [{ tournament, entries }]);
+    expect(summary.items.map((i) => i.id)).toEqual(["soon", "waits", "late"]);
+    expect(summary.items[1]).toMatchObject({ type: "TOURNAMENT_ENTRY", deadline: tournament.closesAt });
+  });
+
+  it("asks for the draw in place of the Teams once entries have closed, and for nothing after it", () => {
+    const closed = new Date(tournament.closesAt);
+    const summary = summarizeNeedsAction(undefined, [{ tournament, entries }], closed);
+    expect(summary.items).toMatchObject([{ id: "t1", type: "TOURNAMENT_DRAW", deadline: "2026-12-11T07:00:00.000Z" }]);
+    expect(summarizeNeedsAction(undefined, [{ tournament: { ...tournament, status: "DRAWN" }, entries }], closed).total).toBe(0);
+  });
+
+  it("says when there are too few Teams for a draw", () => {
+    expect(drawCopy(tournament)).toEqual({ verb: "Make the draw", detail: "Hydra Ramadan Cup, 6 of 8 Teams" });
+    expect(drawCopy({ ...tournament, accepted: 5 }).verb).toBe("Too few Teams for the draw");
   });
 });

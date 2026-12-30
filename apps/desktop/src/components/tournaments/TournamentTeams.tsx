@@ -1,0 +1,70 @@
+import type { HostedTournament, Tournament, TournamentEntry } from "@footconnect/shared";
+import { Badge } from "@/components/ui/badge";
+import { formatDzd } from "@/lib/formatMoney";
+import { formatAlgiersDateTime } from "@/lib/formatTime";
+import { sortEntries, type TournamentPhase } from "@/lib/tournaments";
+import { EntryActions, EntryTeam } from "./EntryActions";
+
+interface TournamentTeamsProps {
+  tournament: Tournament & Pick<HostedTournament, "accepted">;
+  entries: readonly TournamentEntry[];
+  phase: TournamentPhase;
+}
+
+/** The Teams of a tournament: those waiting for an answer, those in it, and those that are out. */
+export function TournamentTeams({ tournament, entries, phase }: TournamentTeamsProps) {
+  const { waiting, accepted, out } = sortEntries(entries);
+  const isBeforeDraw = phase === "open" || phase === "draw";
+  const row = (entry: TournamentEntry, state?: string) => (
+    <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <EntryTeam team={entry.team} />
+        {state && <Badge variant="outline">{state}</Badge>}
+      </div>
+      <EntryActions tournament={tournament} entry={entry} isOpen={phase === "open"} onAnswered={() => document.getElementById("teams-waiting")?.focus()} />
+    </li>
+  );
+
+  return (
+    <div className="flex max-w-5xl flex-col gap-8">
+      {tournament.entryFeeAmountMinor > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {phase === "cancelled"
+            ? "Refunds happen outside FootConnect."
+            : `Mark each Entry Fee of ${formatDzd(tournament.entryFeeAmountMinor)} when the Team pays you at the venue, or waive it.`}
+        </p>
+      )}
+      {(isBeforeDraw || waiting.length > 0) && (
+        <div className="flex flex-col gap-2">
+          <TeamList id="teams-waiting" title={`${isBeforeDraw ? "Waiting for your answer" : "Without an answer"} (${waiting.length})`} empty="No Team is waiting.">
+            {waiting.map((entry) => row(entry))}
+          </TeamList>
+          {phase === "draw" && waiting.length > 0 && (
+            <p className="text-sm text-muted-foreground">
+              Entries closed on {formatAlgiersDateTime(tournament.closesAt)}, so a Team that still waits can't be accepted, and the draw declines it. Change the closing date to accept it.
+            </p>
+          )}
+        </div>
+      )}
+      <TeamList id="teams-accepted" title={`Accepted (${accepted.length} of ${tournament.places})`} empty="No Team is in yet.">
+        {accepted.map((entry) => row(entry, entry.group ? `Group ${entry.group}` : undefined))}
+      </TeamList>
+      {out.length > 0 && (
+        <TeamList id="teams-out" title={`Declined or withdrawn (${out.length})`} empty="">
+          {out.map((entry) => row(entry, entry.state === "DECLINED" ? "Declined" : "Withdrawn"))}
+        </TeamList>
+      )}
+    </div>
+  );
+}
+
+function TeamList({ id, title, empty, children }: { id: string; title: string; empty: string; children: React.ReactNode[] }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2">
+      <h3 id={id} tabIndex={-1} className="text-base font-semibold text-foreground outline-none">
+        {title}
+      </h3>
+      {children.length > 0 ? <ul className="divide-y divide-border rounded-lg border border-border bg-card">{children}</ul> : <p className="text-sm text-muted-foreground">{empty}</p>}
+    </section>
+  );
+}

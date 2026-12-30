@@ -18,7 +18,7 @@ import { api } from "@/lib/api";
 import { getAllDirectBookings } from "@/lib/bookingQueries";
 import { formatAlgiersLongDate } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
-import { summarizeNeedsAction } from "@/lib/needsAction";
+import { getTournamentsToAnswer } from "@/lib/tournamentQueries";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
@@ -68,7 +68,17 @@ export function HomeView() {
   const pitchName = (id: string) => pitches.find((p) => p.id === id)?.name ?? "a Pitch";
 
   const actionQueue = useQuery({ queryKey: queryKeys.viewerActionQueue(), queryFn: () => api.getViewerActionQueue() });
-  const needs = actionQueue.data ? summarizeNeedsAction(actionQueue.data) : null;
+  const toAnswer = useQuery({
+    queryKey: queryKeys.tournamentsToAnswer(),
+    queryFn: getTournamentsToAnswer,
+    refetchInterval: LIVE_REFRESH_MS,
+    // An Admin hosts none, and the API refuses them.
+    enabled: hasDirectBookings,
+  });
+  // When one half fails, the other still shows. A failed query that tries again counts as failed until it succeeds, so nothing blinks.
+  const needsQueries = [actionQueue, toAnswer];
+  const failedNeeds = needsQueries.filter((q) => q.isFetched && !q.isSuccess);
+  const needsData = needsQueries.some((q) => q.isLoading && !q.isFetched) ? null : { queue: actionQueue.data, tournaments: toAnswer.data ?? [] };
 
   // Requests and outcomes carry only the Booking id: load the Booking (into the panel's cache) first.
   async function openBookingById(bookingId: string) {
@@ -126,8 +136,9 @@ export function HomeView() {
               <TodayNumbers
                 bookings={[...bookings, ...directBookings.map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
                 dateStr={today.dateStr}
-                needs={needs}
-                needsFailed={actionQueue.isError}
+                // With one half missing, the count would be too low.
+                needsData={failedNeeds.length > 0 ? null : needsData}
+                needsFailed={failedNeeds.length > 0}
               />
             )}
 
@@ -156,12 +167,16 @@ export function HomeView() {
               )}
 
               <div className="flex min-w-0 flex-col gap-6">
-                {actionQueue.isError ? (
-                  <AreaError message="What needs your action could not be loaded." onAction={() => void actionQueue.refetch()} />
-                ) : !needs ? (
-                  <Skeleton className="h-64 rounded-xl" />
+                {failedNeeds.length > 0 && (
+                  <AreaError
+                    message={`${needsQueries.some((q) => q.isSuccess) ? "Some of what" : "What"} needs your action could not be loaded.`}
+                    onAction={() => void Promise.all(failedNeeds.map((q) => q.refetch()))}
+                  />
+                )}
+                {needsData ? (
+                  <NeedsActionPanel data={needsData} isPartial={failedNeeds.length > 0} onOpenBooking={(id) => void openBookingById(id)} />
                 ) : (
-                  <NeedsActionPanel needs={needs} onOpenBooking={(id) => void openBookingById(id)} />
+                  <Skeleton className="h-64 rounded-xl" />
                 )}
                 {endingWeekly.isError && (
                   <AreaError message="Weekly Bookings about to end could not be loaded." onAction={() => void endingWeekly.refetch()} />
