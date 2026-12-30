@@ -2,13 +2,14 @@ import { useState } from "react";
 import type { WeeklyBooking } from "@footconnect/shared";
 import { ExtendWeeklySheet } from "@/components/bookings/ExtendWeeklySheet";
 import { Button } from "@/components/ui/button";
-import { formatAlgiersMediumDate } from "@/lib/formatTime";
-import { weeklyEnding } from "@/lib/weeklyBookings";
+import { formatAlgiersMediumDate, getTodayBoundaries } from "@/lib/formatTime";
+import { canExtend, weeklyEnding } from "@/lib/weeklyBookings";
 
-/** Weekly Bookings with three dates or fewer left, each with Extend. Not shown when there are none. */
+/** Weekly Bookings with three dates or fewer left, each with Extend while it can go further. Not shown when there are none. */
 export function EndingWeeklyBookings({ items, pitchName }: { items: readonly WeeklyBooking[]; pitchName: (pitchId: string) => string }) {
   // Kept here, not in the row: a refresh may take the row away while its panel is open.
   const [extending, setExtending] = useState<WeeklyBooking | null>(null);
+  const today = getTodayBoundaries().dateStr;
   return (
     <>
       {items.length > 0 && (
@@ -25,9 +26,11 @@ export function EndingWeeklyBookings({ items, pitchName }: { items: readonly Wee
                     {pitchName(weekly.pitchId)}, until {formatAlgiersMediumDate(weekly.endDay)}
                   </p>
                 </div>
-                <Button type="button" size="sm" variant="outline" aria-label={`Extend ${weeklyEnding(weekly)}`} onClick={() => setExtending(weekly)}>
-                  Extend
-                </Button>
+                {canExtend(weekly, today) && (
+                  <Button type="button" size="sm" variant="outline" aria-label={`Extend ${weeklyEnding(weekly)}`} onClick={() => setExtending(weekly)}>
+                    Extend
+                  </Button>
+                )}
               </li>
             ))}
           </ul>

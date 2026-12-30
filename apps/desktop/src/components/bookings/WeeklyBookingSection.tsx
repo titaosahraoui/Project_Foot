@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatAlgiersMediumDate, getTodayBoundaries } from "@/lib/formatTime";
 import { queryKeys } from "@/lib/queryKeys";
-import { countDates, lastRepeatDay, nextWeeklyDate, weeklyTime } from "@/lib/weeklyBookings";
+import { canExtend, countDates, weeklyTime } from "@/lib/weeklyBookings";
 import { ExtendWeeklySheet } from "./ExtendWeeklySheet";
 
 /** The Weekly Booking a date belongs to: when it repeats, how long it still runs, Extend and Stop. */
@@ -28,8 +28,7 @@ export function WeeklyBookingSection({ id, disabled, onStop }: { id: string; dis
           </div>
           {!weekly.stoppedAt && (
             <div className="flex gap-2">
-              {/* Not once its customer is erased, nor when it already runs as far ahead as it can. */}
-              {weekly.customerName !== null && nextWeeklyDate(weekly, today) <= lastRepeatDay(today) && (
+              {canExtend(weekly, today) && (
                 <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={() => setExtending(true)}>
                   Extend
                 </Button>

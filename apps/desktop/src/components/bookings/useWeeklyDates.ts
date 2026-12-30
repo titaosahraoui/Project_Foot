@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { WeeklyBooking, WeeklyBookingCheck } from "@footconnect/shared";
 import { invalidateOwnerBookingQueries } from "@/lib/bookingQueries";
 import { useCommandKeys } from "@/lib/idempotency";
+import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
 import { planWeeklyDates, readWeeklyCheck, type WeeklyPlan } from "@/lib/weeklyBookings";
 
@@ -27,7 +28,8 @@ export function useWeeklyDates<Target extends Parameters<typeof queryKeys.weekly
   const [asked, setAsked] = useState<string | null>(null);
 
   const queryKey = queryKeys.weeklyBookingCheck(target);
-  const query = useQuery({ queryKey, queryFn: () => check(target!), enabled: target !== null });
+  // Kept fresh: a date that was freed meanwhile must not be left out on an old answer.
+  const query = useQuery({ queryKey, queryFn: () => check(target!), enabled: target !== null, refetchInterval: LIVE_REFRESH_MS });
   const plan = target && query.data ? planWeeklyDates(query.data) : null;
 
   const saving = useMutation({

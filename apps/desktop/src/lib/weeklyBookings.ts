@@ -52,6 +52,10 @@ export function nextWeeklyDate(weekly: Pick<WeeklyBooking, "dayOfWeek" | "endDay
   return addDays(from, (weekly.dayOfWeek - weekdayOf(from) + 7) % 7);
 }
 
+/** Not once it's stopped or its customer is erased, nor when it already runs as far ahead as it can. */
+export const canExtend = (weekly: Pick<WeeklyBooking, "dayOfWeek" | "endDay" | "stoppedAt" | "customerName">, today: string): boolean =>
+  !weekly.stoppedAt && weekly.customerName !== null && nextWeeklyDate(weekly, today) <= lastRepeatDay(today);
+
 /**
  * What to check for the form as it stands, or null while its time can't be saved. The check is about time only,
  * so it runs before the customer is typed and leaves their details out.

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { changedDirectBookingForm, newDirectBookingForm, OTHER_GAME } from "./directBookings";
 import {
   agreementCopy,
+  canExtend,
   checkFollowingChange,
   checkRepeatUntil,
   defaultRepeatUntil,
@@ -60,6 +61,17 @@ describe("how long a Weekly Booking repeats", () => {
     expect(nextWeeklyDate({ ...tuesdays, endDay: "2027-01-14" }, today)).toBe("2027-01-19");
     expect(nextWeeklyDate({ ...tuesdays, endDay: "2026-12-01" }, today)).toBe("2026-12-29");
     expect(nextWeeklyDate({ ...tuesdays, endDay: "2026-12-01" }, "2026-12-30")).toBe("2027-01-05");
+  });
+});
+
+describe("canExtend", () => {
+  const running = { dayOfWeek: 2, endDay: "2027-06-22", stoppedAt: null, customerName: "Karim" };
+
+  it("is for a running group that has a later date within 26 weeks", () => {
+    expect(canExtend(running, today)).toBe(true);
+    expect(canExtend({ ...running, endDay: "2027-06-29" }, today)).toBe(false);
+    expect(canExtend({ ...running, stoppedAt: "2026-12-28T10:00:00.000Z" }, today)).toBe(false);
+    expect(canExtend({ ...running, customerName: null }, today)).toBe(false);
   });
 });
 
