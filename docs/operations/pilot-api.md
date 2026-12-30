@@ -238,7 +238,7 @@ Use the address that doesn't redirect. With both `footconnect.example` and `www.
 
 ### 1. The address
 
-- In the site's Vercel project, set `VITE_SITE_URL` to it, for example `https://footconnect.example`.
+- In the site's Vercel project, set `VITE_SITE_URL` to it, in lower case, for example `https://footconnect.example`.
 - On expo.dev, in **Environment variables**, set `EXPO_PUBLIC_SITE_URL` to exactly the same, for `preview` and `production`. Its visibility must not be **Secret**: `eas build` can't read a secret when it registers the domain with Apple.
 
 ### 2. The files on the site
@@ -283,7 +283,7 @@ If the page opens instead of the app:
 Remove the two variables and deploy the site. It isn't immediate:
 
 - **iPhone:** a new install can still read Apple's copy for a day. Phones that already have the app check about once a week.
-- **Android:** up to Android 14, a phone that already has the app keeps opening the links in it until the app is updated or installed again.
+- **Android:** up to Android 14, a phone that already has the app keeps opening the links in it until the app is updated or installed again. From Android 15, it may take a week.
 
 ## Changing the database
 
