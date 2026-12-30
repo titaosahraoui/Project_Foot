@@ -15,7 +15,7 @@ import { useAuth } from "../lib/auth-context";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { isGone } from "../lib/notification-center";
 import { queryKeys } from "../lib/query-keys";
-import { showTeam } from "../lib/show-team";
+import { useShowTeam } from "../lib/show-team";
 import { checkTeamName } from "../lib/team-forms";
 import { useOpenCities } from "../lib/use-open-cities";
 import { cityTiles, defaultHomeCity } from "../lib/where-you-play";
@@ -33,8 +33,9 @@ function errorText(err: unknown): string {
  * first. You become its Captain. In the Team tab the new Team then shows there; elsewhere its Team
  * page replaces this one. With an API from before cities there is only the name.
  */
-export function CreateTeamScreen({ navigation, route }: Props) {
+export function CreateTeamScreen({ navigation }: Props) {
   const queryClient = useQueryClient();
+  const showTeam = useShowTeam(navigation);
   const { user } = useAuth();
   const openCities = useOpenCities(true);
   const [name, setName] = React.useState("");
@@ -49,7 +50,7 @@ export function CreateTeamScreen({ navigation, route }: Props) {
     mutationFn: (input: CreateTeamInput) => api.createTeam(input),
     onSuccess: (team) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
-      showTeam(navigation, route.key, team.id);
+      showTeam(team.id);
     },
   });
 

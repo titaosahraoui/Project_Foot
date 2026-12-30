@@ -197,13 +197,14 @@ function CaptainActions({
 }) {
   const queryClient = useQueryClient();
   const [askArchive, setAskArchive] = React.useState(false);
+  // Removing a Player replaces it, so the old one mustn't stay on screen.
+  const resetLink = () => queryClient.resetQueries({ queryKey: queryKeys.teamLink(team.id) });
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.team(team.id) }),
       queryClient.invalidateQueries({ queryKey: queryKeys.myTeams }),
       queryClient.invalidateQueries({ queryKey: queryKeys.teamLineups(team.id) }),
-      // Removing a Player replaces it, so the old one mustn't stay on screen.
-      queryClient.resetQueries({ queryKey: queryKeys.teamLink(team.id) }),
+      resetLink(),
     ]);
   const others = team.members.filter((m) => m.userId !== viewerId);
   const archived = team.status === "ARCHIVED";
@@ -258,7 +259,13 @@ function CaptainActions({
               confirmLabel: "Remove",
             })}
             run={async (p) => {
-              await api.removeTeamMember(team.id, p.userId);
+              try {
+                await api.removeTeamMember(team.id, p.userId);
+              } catch (error) {
+                // It may have worked with only the answer lost.
+                void resetLink();
+                throw error;
+              }
               await refresh();
             }}
             successText={(p) => `${p.displayName} was removed.`}

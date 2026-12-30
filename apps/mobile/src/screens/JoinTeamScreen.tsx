@@ -14,7 +14,7 @@ import { divisionLabel } from "../lib/division-words";
 import { problemFor } from "../lib/form-problems";
 import { noteWaitStarted } from "../lib/player-activity";
 import { queryKeys } from "../lib/query-keys";
-import { showTeam } from "../lib/show-team";
+import { useShowTeam } from "../lib/show-team";
 import { checkTeamCode, teamCodeProblem } from "../lib/team-link";
 import { teamTitleDetails } from "../lib/team-summary";
 import { FONT } from "../theme/font-names";
@@ -32,6 +32,7 @@ function announce(text: string) {
  */
 export function JoinTeamScreen({ navigation, route }: Props) {
   const queryClient = useQueryClient();
+  const showTeam = useShowTeam(navigation);
   const linkCode = route.params?.code;
   const [typed, setTyped] = React.useState(linkCode ? formatTeamCode(linkCode) : "");
   const [attempted, setAttempted] = React.useState(false);
@@ -48,7 +49,7 @@ export function JoinTeamScreen({ navigation, route }: Props) {
     onSuccess: async (team) => {
       if (!team.isMember) return;
       await refreshMyTeams();
-      showTeam(navigation, route.key, team.id);
+      showTeam(team.id);
     },
     onError: (error) => {
       const message = teamCodeProblem(error);
@@ -69,7 +70,7 @@ export function JoinTeamScreen({ navigation, route }: Props) {
         void queryClient.invalidateQueries({ queryKey });
       }
       await refreshMyTeams();
-      showTeam(navigation, route.key, team.id);
+      showTeam(team.id);
     },
     onError: (error) => announce(`Couldn't join the Team. ${teamCodeProblem(error)}`),
   });
