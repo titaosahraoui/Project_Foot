@@ -90,7 +90,7 @@ Request flow: `route → middleware → controller → service → repository`. 
 
 A sub-feature with its own routes and rules may live in a nested folder that follows the same naming, for example `modules/pitches/game-options/game-options.{routes,controller,service,repository}.ts`. The parent module re-exports its service; other modules still import only through `*.service.ts`.
 
-Modules: `auth`, `users`, `cities`, `teams`, `pitches`, `matchmaking`, `bookings`, `matches`, `ratings`, `notifications`, `admin`, `health`. `social` is a deferred `501` stub.
+Modules: `auth`, `users`, `cities`, `teams`, `pitches`, `matchmaking`, `bookings`, `matches`, `tournaments`, `ratings`, `notifications`, `admin`, `health`. `social` is a deferred `501` stub.
 
 ### Rules
 

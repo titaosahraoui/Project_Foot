@@ -1,6 +1,6 @@
 # A lock on the Pitch keeps Bookings and Direct Bookings apart
 
-> **Status:** accepted on 29 December 2026, for Spec 23 (#313).
+> **Status:** accepted on 29 December 2026, for Spec 23 (#313). [ADR 0013](0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md) adds a third table, for tournament matches.
 
 Until now, one database constraint guaranteed that no two Blocking Bookings overlap on a Pitch. Direct Bookings, for customers outside FootConnect, are a second table, because a Booking always has a challenge and two Teams. PostgreSQL can't apply one exclusion constraint across two tables.
 
