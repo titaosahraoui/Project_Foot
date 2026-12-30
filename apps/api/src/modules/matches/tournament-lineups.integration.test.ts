@@ -127,10 +127,12 @@ describe("Lineups in a tournament (#366)", { timeout: 60_000 }, () => {
     });
     await saveLineups();
     expect((await submit(two, ofOne)).status).toBe(200);
-    await finishMatch(ofOne, hoursAgo(1));
-    await keepLineups(ofOne);
-    await keepLineups(ofOne);
-    expect(await lineupOf(two, ofOne)).toEqual(two.team.playerIds.slice(0, 5));
+    expect((await submit(one, ofOne)).status).toBe(200);
+    await finishMatch(ofOne, hoursAgo(3));
+    await finishMatch(ofTwo, hoursAgo(1));
+    // Team two's next match comes first after the worker was down, and already keeps them with Team two.
+    for (const match of [ofTwo, ofOne, ofOne]) await keepLineups(match);
+    for (const match of [ofOne, ofTwo]) expect(await lineupOf(two, match)).toEqual(two.team.playerIds.slice(0, 5));
     expect(await lineupOf(one, ofOne)).toEqual([one.team.captainId]);
   });
 

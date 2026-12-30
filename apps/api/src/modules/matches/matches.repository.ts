@@ -428,6 +428,7 @@ export function findStartedLineups(tournamentMatchIds: string[], now: Date, db: 
       id: true,
       matchId: true,
       teamId: true,
+      submittedAt: true,
       match: { select: { status: true, startAt: true, booking: { select: { tournamentMatchId: true } } } },
       players: { select: { userId: true } },
     },
@@ -601,17 +602,13 @@ export async function updateMatchStatus(
   });
 }
 
-export async function updateMatchTime(
+/** Still to be played, so nobody is asked for its score. */
+export async function moveMatch(
   matchId: string,
   time: { startAt: Date; endAt: Date },
   db: RepositoryContext,
 ): Promise<void> {
-  await db.match.update({ where: { id: matchId }, data: time });
-}
-
-/** The saved Lineups that a match kept at its kick-off. */
-export async function deleteKeptLineups(matchId: string, db: RepositoryContext): Promise<void> {
-  await db.matchLineupSnapshot.deleteMany({ where: { matchId, source: "SAVED_LINEUP" } });
+  await db.match.update({ where: { id: matchId }, data: { ...time, status: "SCHEDULED", scoreRequestedAt: null } });
 }
 
 /** The Captains are asked for the score of a tournament match now. */
@@ -889,7 +886,9 @@ export async function findDueConsensusWindows(
 
 export function findActiveMatchesForReconciliation(
   db: RepositoryContext = prisma,
-): Promise<Array<{ id: string; startAt: Date; endAt: Date; createdAt: Date }>> {
+): Promise<
+  Array<{ id: string; startAt: Date; endAt: Date; createdAt: Date; booking: { tournamentMatchId: string | null } }>
+> {
   return db.match.findMany({
     where: {
       status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
@@ -899,6 +898,7 @@ export function findActiveMatchesForReconciliation(
       startAt: true,
       endAt: true,
       createdAt: true,
+      booking: { select: { tournamentMatchId: true } },
     },
     orderBy: { id: "asc" },
   });

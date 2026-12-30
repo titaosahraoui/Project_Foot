@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Tournament, TournamentEntry } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import { disconnectTestDependencies } from "../../test/integration-helpers";
-import { clearMatchWorld, createTestMatch, saveTestLineup } from "../../test/match-world";
+import { clearMatchWorld, createTestMatch } from "../../test/match-world";
 import {
   command,
   createAccount,
@@ -25,6 +25,7 @@ import {
   type Captain,
 } from "../../test/tournament-play";
 import { algiersTime, createTestTournament, enterTestTeams, FIRST_DAY } from "../../test/tournament-world";
+import { getActiveLineupLocks } from "../matches/matches.service";
 
 const CLEAN = { completed: 0, lateCancellations: 0, noShows: 0 };
 
@@ -424,19 +425,24 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       const earlierMs = (Math.ceil((planned - Date.now()) / (24 * HOUR_MS)) + 1) * 24 * HOUR_MS;
       await finishMatch(matchOf(tournament, 13), new Date(planned - earlierMs));
       tournament = await playGroups(tournament, owner, earlierMs);
-      // It has a Booking, in case it was played and only the scores are late. Nobody is asked for its score yet.
+      // It has a Booking, in case it was played and only the scores are late.
       const { matchId, pitchId, bookingId } = matchOf(tournament, 13);
       expect(bookingId).not.toBeNull();
-      await saveTestLineup(captainOf(teamAt(tournament, "A1").id).team, new Date(0));
-      await runJob("lineup-lock", matchId!);
+      const where = { id: matchId! };
+      const isKeepingLineups = async () => (await getActiveLineupLocks()).some((lock) => lock.resourceId === matchId);
+      expect(await isKeepingLineups()).toBe(false);
       await runJob("score-request", matchId!);
-      const read = () => prisma.match.findUniqueOrThrow({ where: { id: matchId! }, include: { lineupSnapshots: true } });
-      expect(await read()).toMatchObject({ status: "SCHEDULED", lineupSnapshots: [{ source: "SAVED_LINEUP" }] });
+      expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "SCHEDULED" });
+      // The Captains are asked 12 hours after its Teams were known.
+      await prisma.match.update({ where, data: { createdAt: new Date(Date.now() - 13 * HOUR_MS) } });
+      await runJob("score-request", matchId!);
+      expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "AWAITING_RESULTS" });
 
-      // It wasn't. At its new time it keeps the Lineups of that moment.
-      const startAt = new Date(new Date(matchOf(tournament, 14).startAt).getTime() - 6 * HOUR_MS).toISOString();
-      await move(tournament, 13, { pitchId, startAt });
-      expect(await read()).toMatchObject({ status: "SCHEDULED", startAt: new Date(startAt), lineupSnapshots: [] });
+      // It wasn't played.
+      const startAt = new Date(new Date(matchOf(tournament, 14).startAt).getTime() - 6 * HOUR_MS);
+      await move(tournament, 13, { pitchId, startAt: startAt.toISOString() });
+      expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "SCHEDULED", scoreRequestedAt: null, startAt });
+      expect(await isKeepingLineups()).toBe(true);
     });
 
     it("never puts a Team in two tournaments at once, when both move a match at the same moment", async () => {

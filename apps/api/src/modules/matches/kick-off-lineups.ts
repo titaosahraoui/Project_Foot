@@ -72,10 +72,19 @@ export async function keepLineupsAtKickOff(
   return tx ? execute(tx) : withTransaction(execute);
 }
 
+/**
+ * A tournament match whose Teams were only known after its time may never have been played, so
+ * nobody has played for a Team there yet. It keeps its Lineups with its result, or at kick-off
+ * once it's moved.
+ */
+export const wasKnownInTime = (match: { startAt: Date; createdAt: Date }) => match.createdAt <= match.startAt;
+
 /** When each match still to be played or verified keeps its Lineups. */
 export async function getActiveLineupLocks(
   tx?: RepositoryContext,
 ): Promise<{ resourceId: string; deadline: Date }[]> {
   const matches = await repo.findActiveMatchesForReconciliation(tx);
-  return matches.map((match) => ({ resourceId: match.id, deadline: match.startAt }));
+  return matches
+    .filter((match) => !match.booking.tournamentMatchId || wasKnownInTime(match))
+    .map((match) => ({ resourceId: match.id, deadline: match.startAt }));
 }

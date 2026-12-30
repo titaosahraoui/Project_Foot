@@ -1,3 +1,4 @@
+import type { MatchStatus } from "@footconnect/shared";
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as tournamentsService from "../tournaments/tournaments.service";
@@ -10,7 +11,7 @@ import * as repo from "./matches.repository";
 
 /** The Lineups of the other matches of its tournament that have started. */
 export interface TournamentLineups {
-  /** Of the matches that decide who can play in this one. */
+  /** Of the matches that decide who can play in this one, the first to decide first. */
   earlier: Pick<repo.StartedLineup, "teamId" | "players">[];
   /** Of matches that came after this one, when its Lineups are kept late. */
   later: repo.StartedLineup[];
@@ -30,22 +31,40 @@ export async function lockTournamentLineups(
   const { tournamentId, numbers } = await tournamentsService.getMatchNumbers(tournamentMatchId, tx);
   await repo.lockTournamentLineups(tournamentId, tx);
 
-  const others = (await repo.findStartedLineups([...numbers.keys()], now, tx)).filter((l) => l.matchId !== match.id);
-  const comesFirst = ({ match: other }: repo.StartedLineup) => {
-    if (other.status === "VERIFIED") return true; // Elo has counted it
-    const difference =
-      other.startAt.getTime() - match.startAt.getTime() ||
-      numbers.get(other.booking.tournamentMatchId!)! - numbers.get(tournamentMatchId)!;
-    return difference < 0;
-  };
+  const compareMatches = (a: MatchOrder, b: MatchOrder) =>
+    Number(b.status === "VERIFIED") - Number(a.status === "VERIFIED") || // Elo has counted it
+    a.startAt.getTime() - b.startAt.getTime() ||
+    numbers.get(a.tournamentMatchId)! - numbers.get(b.tournamentMatchId)!;
+  const orderOf = ({ match: { booking, ...other } }: repo.StartedLineup): MatchOrder => ({
+    ...other,
+    tournamentMatchId: booking.tournamentMatchId!,
+  });
+  const others = (await repo.findStartedLineups([...numbers.keys()], now, tx))
+    .filter((lineup) => lineup.matchId !== match.id)
+    // In one match, the Lineup set first, as at its kick-off.
+    .sort((a, b) => compareMatches(orderOf(a), orderOf(b)) || a.submittedAt.getTime() - b.submittedAt.getTime());
+  const own: MatchOrder = { startAt: match.startAt, status: "SCHEDULED", tournamentMatchId };
+  const comesFirst = (lineup: repo.StartedLineup) => compareMatches(orderOf(lineup), own) < 0;
   return { earlier: others.filter(comesFirst), later: others.filter((lineup) => !comesFirst(lineup)) };
 }
 
-/** Who has already played for another Team, so can't play for this one. */
-export const playersOfOtherTeams = (tournament: TournamentLineups | null, teamId: string) =>
-  new Set(
-    tournament?.earlier.filter((l) => l.teamId !== teamId).flatMap((l) => l.players.map((player) => player.userId)),
-  );
+interface MatchOrder {
+  startAt: Date;
+  status: MatchStatus;
+  tournamentMatchId: string;
+}
+
+/**
+ * Who has already played for another Team, so can't play for this one. The first Lineup with a
+ * Player decides: one after it can still have them, until its own kick-off is dealt with.
+ */
+export function playersOfOtherTeams(tournament: TournamentLineups | null, teamId: string): Set<string> {
+  const teamOf = new Map<string, string>();
+  for (const lineup of tournament?.earlier ?? []) {
+    for (const { userId } of lineup.players) if (!teamOf.has(userId)) teamOf.set(userId, lineup.teamId);
+  }
+  return new Set([...teamOf.keys()].filter((userId) => teamOf.get(userId) !== teamId));
+}
 
 export async function assertPlayForThisTeam(
   match: { id: string; startAt: Date },

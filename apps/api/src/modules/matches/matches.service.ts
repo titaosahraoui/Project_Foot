@@ -61,6 +61,7 @@ import * as teamsService from "../teams/teams.service";
 import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
 import { captainScoreDeadline, scoreRequestAt, submitCaptainScore } from "./captain-scores";
+import { wasKnownInTime } from "./kick-off-lineups";
 import {
   announceCancellations,
   announceMatch,
@@ -337,16 +338,16 @@ async function enqueueMatchJobs(match: NewMatch) {
   const action = scoreAction(match.endAt);
   const remindAt = reminderTime(action);
   await Promise.all([
-    enqueueJobsUntilKickOff(match),
+    tryEnqueueLifecycleJob("lineup-lock", match.id, match.startAt),
+    enqueueReminders(match),
     tryEnqueueLifecycleJob("result-deadline", match.id, action.deadline),
     remindAt && tryEnqueueLifecycleJob("score-reminder", match.id, remindAt),
   ]);
 }
 
-async function enqueueJobsUntilKickOff(match: NewMatch) {
+async function enqueueReminders(match: NewMatch) {
   const { matchReminder, replyReminder } = messageTimes(match);
   await Promise.all([
-    tryEnqueueLifecycleJob("lineup-lock", match.id, match.startAt),
     tryEnqueueLifecycleJob("match-reminder", match.id, matchReminder),
     replyReminder && tryEnqueueLifecycleJob("reply-reminder", match.id, replyReminder),
   ]);
@@ -466,13 +467,13 @@ export async function moveScheduledMatch(
   tx: RepositoryContext,
 ): Promise<NewMatch> {
   await repo.lockMatch(matchId, tx);
-  const match = (await repo.findMatchById(matchId, tx))!;
-  if (match.status !== "SCHEDULED") {
+  const match = (await repo.findMatchWithConsensus(matchId, tx))!;
+  // The Captains can have been asked for its score, if its Teams were only known after its time.
+  const isAsked = match.status === "AWAITING_RESULTS" && match.resultSubmissions.length === 0;
+  if (match.status !== "SCHEDULED" && !isAsked) {
     throw new HttpError(409, `This match can't be moved: it's ${match.status}`, "CONFLICT");
   }
-  await repo.updateMatchTime(matchId, { startAt, endAt }, tx);
-  // It has kept some only if its Teams were known after its old time.
-  await repo.deleteKeptLineups(matchId, tx);
+  await repo.moveMatch(matchId, { startAt, endAt }, tx);
   await notificationsService.forgetReminders(reminderKeys(matchId), tx);
   return { id: matchId, startAt, endAt, createdAt: match.createdAt };
 }
@@ -481,7 +482,8 @@ export async function moveScheduledMatch(
 export async function queueMatchJobs(matches: NewMatch[]): Promise<void> {
   await Promise.all(
     matches.flatMap((match) => [
-      enqueueJobsUntilKickOff(match),
+      wasKnownInTime(match) && tryEnqueueLifecycleJob("lineup-lock", match.id, match.startAt),
+      enqueueReminders(match),
       tryEnqueueLifecycleJob("score-request", match.id, scoreRequestAt(match)),
     ]),
   );
