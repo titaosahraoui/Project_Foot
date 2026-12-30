@@ -107,9 +107,12 @@ export function findActiveMembers(
 }
 
 /** Keeps an account deletion from taking anyone out of these Teams until the transaction ends. */
-export async function lockTeams(teamIds: string[], db: RepositoryContext): Promise<void> {
-  await db.$queryRaw`
-    SELECT "id" FROM "teams" WHERE "id" = ANY(${teamIds}::text[]) ORDER BY "id" FOR SHARE
+export function lockTeams(
+  teamIds: string[],
+  db: RepositoryContext,
+): Promise<{ id: string; status: TeamStatus }[]> {
+  return db.$queryRaw`
+    SELECT "id", "status" FROM "teams" WHERE "id" = ANY(${teamIds}::text[]) ORDER BY "id" FOR SHARE
   `;
 }
 

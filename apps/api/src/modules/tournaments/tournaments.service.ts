@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import {
   cityAt,
   TOURNAMENT_ENTRIES_CLOSE_HOURS,
+  TOURNAMENT_MIN_TEAMS,
   type CancelTournamentInput,
   type CheckTournamentScheduleInput,
   type City,
@@ -11,6 +13,7 @@ import {
   type TournamentPlaces,
   type TournamentSchedule,
   type TournamentWarning,
+  type UpdateTournamentInput,
 } from "@footconnect/shared";
 import { addDays, dayOf, startOfDay } from "../../lib/algiers-day";
 import { runOnce } from "../../lib/idempotency";
@@ -19,8 +22,11 @@ import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as bookingsService from "../bookings/bookings.service";
 import * as pitchesService from "../pitches/pitches.service";
+import * as teamsService from "../teams/teams.service";
+import { drawGroups } from "./draw";
+import * as entriesRepo from "./entries/entries.repository";
 import { addMinutes, findScheduleProblem, proposeSchedule, type ScheduledMatch } from "./schedule";
-import { matchesFor } from "./tournament-matches";
+import { groupNames, matchesFor } from "./tournament-matches";
 import * as repo from "./tournaments.repository";
 
 export { findHeldTimes } from "./tournaments.repository";
@@ -28,13 +34,14 @@ export { findHeldTimes } from "./tournaments.repository";
 const refuse = (message: string, details?: TournamentSchedule) =>
   new HttpError(422, message, "CONDITIONS_VIOLATION", details);
 
-function toTournament({ matches, ...record }: repo.TournamentRecord): Tournament {
+function toTournament({ matches, drawSeed: _drawSeed, ...record }: repo.TournamentRecord): Tournament {
   return {
     ...record,
     places: record.places as TournamentPlaces,
     currency: record.currency as "DZD",
     closesAt: record.closesAt.toISOString(),
     cancelledAt: record.cancelledAt?.toISOString() ?? null,
+    drawnAt: record.drawnAt?.toISOString() ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
     matches: matches.map(({ tournamentId: _tournamentId, holdsTime: _holdsTime, startAt, endAt, ...match }) => ({
@@ -45,13 +52,13 @@ function toTournament({ matches, ...record }: repo.TournamentRecord): Tournament
   };
 }
 
-async function requireTournament(id: string, tx?: RepositoryContext): Promise<repo.TournamentRecord> {
+export async function requireTournament(id: string, tx?: RepositoryContext): Promise<repo.TournamentRecord> {
   const record = await repo.findTournamentById(id, tx);
   if (!record) throw new HttpError(404, "Tournament not found", "NOT_FOUND");
   return record;
 }
 
-function assertHost({ hostId }: repo.TournamentRecord, userId: string): void {
+export function assertHost({ hostId }: repo.TournamentRecord, userId: string): void {
   if (hostId !== userId) throw new HttpError(403, "Only its Host can manage a tournament", "FORBIDDEN");
 }
 
@@ -70,6 +77,8 @@ function cityOf(pitches: PitchDetail[]): City {
   return city;
 }
 
+const CLOSES_TOO_LATE = `Entries close at least ${TOURNAMENT_ENTRIES_CLOSE_HOURS} hours before the first match`;
+
 function firstPossibleStart(closesAt: string, now: Date): Date {
   if (new Date(closesAt) <= now) throw refuse("Entries can't close in the past");
   return addMinutes(new Date(closesAt), TOURNAMENT_ENTRIES_CLOSE_HOURS * 60);
@@ -87,7 +96,7 @@ function scheduleOf(
     return { ...match, pitchId, startAt: new Date(startAt), endAt: addMinutes(new Date(startAt), durationMinutes) };
   });
   if (scheduled.some((match) => match.startAt < earliest)) {
-    throw refuse(`Entries close at least ${TOURNAMENT_ENTRIES_CLOSE_HOURS} hours before the first match`);
+    throw refuse(CLOSES_TOO_LATE);
   }
   const problem = findScheduleProblem(scheduled);
   if (problem) throw refuse(problem);
@@ -243,6 +252,44 @@ export async function getTournament(userId: string, id: string): Promise<Tournam
   return toTournament(record);
 }
 
+export interface TournamentCommand {
+  actorId: string;
+  tournamentId: string;
+  name: "cancel" | "draw" | "ask" | "accept" | "decline" | "withdraw";
+  key: string;
+  /** What else the request asked for. The same key can't ask for something different. */
+  input?: object;
+  now: Date;
+}
+
+/**
+ * Runs a command once per key, with the tournament locked: commands on one tournament follow each
+ * other. `work` returns the id of what it changed.
+ */
+export function runTournamentCommand(
+  { actorId, tournamentId, name, key, input, now }: TournamentCommand,
+  resourceType: "Tournament" | "TournamentEntry",
+  work: (tournament: repo.TournamentRecord, tx: RepositoryContext) => Promise<string>,
+): Promise<{ id: string; isNew: boolean }> {
+  return withTransaction(async (tx) => {
+    await repo.lockTournamentById(tournamentId, tx);
+    const tournament = await requireTournament(tournamentId, tx);
+    return runOnce(
+      {
+        actorId,
+        scope: `tournaments.${name}`,
+        key,
+        input: { id: tournamentId, ...input },
+        resourceType,
+        responseStatus: 200,
+        now,
+      },
+      () => work(tournament, tx),
+      tx,
+    );
+  });
+}
+
 /** Frees every time it holds. Cancelling it again changes nothing. */
 export async function cancelTournament(
   userId: string,
@@ -251,31 +298,111 @@ export async function cancelTournament(
   key: string,
   now: Date = new Date(),
 ): Promise<Tournament> {
-  const { record, isNew } = await withTransaction(async (tx) => {
-    await repo.lockTournamentById(id, tx);
-    const current = await requireTournament(id, tx);
-    assertHost(current, userId);
-    const cancel = async () => {
-      if (current.status === "OPEN") {
+  const { isNew } = await runTournamentCommand(
+    { actorId: userId, tournamentId: id, name: "cancel", key, input: { reason }, now },
+    "Tournament",
+    async (current, tx) => {
+      assertHost(current, userId);
+      if (current.status !== "CANCELLED") {
         await repo.cancelTournament(id, { cancelledAt: now, cancellationReason: reason }, tx);
       }
       return id;
-    };
-    const { isNew } = await runOnce(
-      {
-        actorId: userId,
-        scope: "tournaments.cancel",
-        key,
-        input: { id, reason },
-        resourceType: "Tournament",
-        responseStatus: 200,
-        now,
-      },
-      cancel,
-      tx,
-    );
-    return { record: await requireTournament(id, tx), isNew };
-  });
+    },
+  );
+  const record = await requireTournament(id);
   if (isNew) logTransition(userId, record, "cancel");
   return toTournament(record);
+}
+
+/** What a Team agreed to when it was accepted, or paid. */
+const LOCKED_TERMS = ["format", "entryFeeAmountMinor", "prize"] as const;
+
+export async function updateTournament(
+  userId: string,
+  id: string,
+  { note, closesAt: closesAtInput, ...input }: UpdateTournamentInput,
+  now: Date = new Date(),
+): Promise<Tournament> {
+  const record = await withTransaction(async (tx) => {
+    await repo.lockTournamentById(id, tx);
+    const current = await requireTournament(id, tx);
+    assertHost(current, userId);
+    if (current.status === "CANCELLED") throw new HttpError(409, "This tournament is cancelled", "CONFLICT");
+
+    const changesTerms = LOCKED_TERMS.some((term) => input[term] !== undefined && input[term] !== current[term]);
+    if (changesTerms && (await entriesRepo.hasAcceptedOrPaidEntry(id, tx))) {
+      throw new HttpError(
+        409,
+        "The Format, Entry Fee and prize can't change once a Team has been accepted or has paid",
+        "CONFLICT",
+      );
+    }
+    const closesAt = closesAtInput === undefined ? current.closesAt : new Date(closesAtInput);
+    if (closesAt.getTime() !== current.closesAt.getTime()) {
+      if (current.status === "DRAWN") throw new HttpError(409, "The draw has been made", "CONFLICT");
+      const earliest = firstPossibleStart(closesAt.toISOString(), now);
+      if (current.matches.some((match) => match.startAt < earliest)) throw refuse(CLOSES_TOO_LATE);
+    }
+    await repo.updateTournament(id, { ...input, closesAt, note: note === undefined ? undefined : note || null }, tx);
+    return requireTournament(id, tx);
+  });
+  return toTournament(record);
+}
+
+/**
+ * Puts the accepted Teams in groups, once. A repeated draw returns the first one. When the
+ * tournament is short, the matches of its empty places go, and their times are free again.
+ */
+export async function drawTournament(
+  userId: string,
+  id: string,
+  key: string,
+  now: Date = new Date(),
+): Promise<Tournament> {
+  const { isNew } = await runTournamentCommand(
+    { actorId: userId, tournamentId: id, name: "draw", key, now },
+    "Tournament",
+    async (current, tx) => {
+      assertHost(current, userId);
+      if (current.status !== "DRAWN") await makeDraw(current, now, tx);
+      return id;
+    },
+  );
+  const record = await requireTournament(id);
+  if (isNew) logTransition(userId, record, "draw");
+  return toTournament(record);
+}
+
+async function makeDraw(
+  { id, status, closesAt, format, matches, ...record }: repo.TournamentRecord,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  if (status === "CANCELLED") throw new HttpError(409, "This tournament is cancelled", "CONFLICT");
+  if (now < closesAt) throw new HttpError(409, "The draw takes place after entries close", "CONFLICT");
+  if (matches.some((match) => match.startAt <= now)) {
+    throw new HttpError(409, "It's too late for the draw: the first match should have started", "CONFLICT");
+  }
+
+  const places = record.places as TournamentPlaces;
+  const accepted = await entriesRepo.findAcceptedTeamIds(id, tx);
+  const locked = await teamsService.lockTeams(accepted, tx);
+  // An archived Team doesn't play, so it counts as withdrawn.
+  const teamIds = locked.filter((team) => team.status === "ACTIVE").map((team) => team.id);
+  if (teamIds.length < TOURNAMENT_MIN_TEAMS[places]) {
+    throw refuse(`The draw needs at least ${TOURNAMENT_MIN_TEAMS[places]} Teams, and there are ${teamIds.length}`);
+  }
+  const strengths = await teamsService.getTeamStrengths(teamIds.map((teamId) => ({ teamId, format })), tx);
+  const strengthOf = (teamId: string) => strengths.get(teamsService.strengthKey(teamId, format))!;
+
+  const seed = randomUUID();
+  const drawn = drawGroups(places, teamIds.map((teamId) => ({ id: teamId, strength: strengthOf(teamId) })), seed);
+  const taken = new Set(drawn.map(({ group, place }) => `${group}${place}`));
+  const empty = groupNames(places)
+    .flatMap((group) => [1, 2, 3, 4].map((place) => `${group}${place}`))
+    .filter((place) => !taken.has(place));
+
+  await entriesRepo.saveDraw(id, drawn.map((team) => ({ ...team, drawStrength: strengthOf(team.teamId) })), tx);
+  await repo.deleteGroupMatchesOf(id, empty, tx);
+  await repo.updateTournament(id, { status: "DRAWN", drawnAt: now, drawSeed: seed }, tx);
 }

@@ -78,7 +78,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
 | `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), Weekly Bookings (`weekly-bookings/`), Insights (`insights/`), collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, Replies (`replies/`), lineup snapshots, hidden score submissions, consensus, result disputes |
-| `tournaments`   | Tournaments, their proposed schedule, and the time each match holds until it has a Booking |
+| `tournaments`   | Tournaments, their proposed schedule, the time each match holds until it has a Booking, Entries (`entries/`) and the draw |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |

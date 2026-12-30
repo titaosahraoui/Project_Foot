@@ -4,11 +4,12 @@ import {
   checkTournamentScheduleSchema,
   proposeTournamentScheduleSchema,
   publishTournamentSchema,
+  updateTournamentSchema,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
 import * as service from "./tournaments.service";
 
-function requireKey(req: Request): string {
+export function requireKey(req: Request): string {
   const key = req.header("Idempotency-Key")?.trim();
   if (!key) throw new HttpError(400, "Idempotency-Key header is required", "VALIDATION_ERROR");
   return key;
@@ -38,4 +39,13 @@ export async function cancelTournamentHandler(req: Request, res: Response): Prom
   const key = requireKey(req);
   const input = cancelTournamentSchema.parse(req.body);
   res.json(await service.cancelTournament(req.userId!, req.params.id!, input, key));
+}
+
+export async function updateTournamentHandler(req: Request, res: Response): Promise<void> {
+  const input = updateTournamentSchema.parse(req.body);
+  res.json(await service.updateTournament(req.userId!, req.params.id!, input));
+}
+
+export async function drawTournamentHandler(req: Request, res: Response): Promise<void> {
+  res.json(await service.drawTournament(req.userId!, req.params.id!, requireKey(req)));
 }

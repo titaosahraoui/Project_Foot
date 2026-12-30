@@ -26,7 +26,8 @@ export interface ScheduleRequest {
 }
 
 export const addMinutes = (time: Date, minutes: number) => new Date(time.getTime() + minutes * MINUTE_MS);
-const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -DAY_STARTS_AT_MINUTE));
+/** The day a match counts for: until 06:00, that is the evening before. */
+export const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -DAY_STARTS_AT_MINUTE));
 /** A match can run past the hour a day starts at, so `earlier` must be over too. */
 const isOnLaterDay = (later: ScheduledMatch, earlier: ScheduledMatch) =>
   matchDay(later.startAt) > matchDay(earlier.startAt) && later.startAt >= earlier.endAt;

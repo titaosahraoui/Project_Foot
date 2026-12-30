@@ -23,6 +23,9 @@ const FIRST_KNOCKOUT_ROUND: Record<TournamentPlaces, [string, string][]> = {
 };
 const KNOCKOUT_STAGES: Record<number, TournamentStage> = { 4: "QUARTER_FINAL", 2: "SEMI_FINAL", 1: "FINAL" };
 
+/** The groups of 4: A and B, or A to D. */
+export const groupNames = (places: TournamentPlaces) => ["A", "B", "C", "D"].slice(0, places / 4);
+
 /** Every match, numbered round by round. */
 export function matchesFor(places: TournamentPlaces): MatchPlan[] {
   const matches: MatchPlan[] = [];
@@ -30,7 +33,7 @@ export function matchesFor(places: TournamentPlaces): MatchPlan[] {
     matches.push({ number: matches.length + 1, stage, group, home, away });
 
   for (const pairs of GROUP_ROUNDS) {
-    for (const group of ["A", "B", "C", "D"].slice(0, places / 4)) {
+    for (const group of groupNames(places)) {
       for (const [home, away] of pairs) add("GROUP", group, `${group}${home}`, `${group}${away}`);
     }
   }

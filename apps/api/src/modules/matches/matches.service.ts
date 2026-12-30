@@ -427,6 +427,28 @@ export async function hasFutureConfirmedMatch(
   return repo.hasFutureConfirmedMatch(teamId, now, tx);
 }
 
+/** A Team's scheduled matches that start in from..to, in order. */
+export async function getScheduledMatchesOfTeam(
+  teamId: string,
+  from: Date,
+  to: Date,
+): Promise<{ id: string; startAt: Date; endAt: Date; opponentName: string }[]> {
+  const matches = await repo.findMatchesForViewer({
+    where: {
+      status: "SCHEDULED",
+      startAt: { gte: from, lte: to },
+      OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }],
+    },
+    orderBy: { startAt: "asc" },
+  });
+  return matches.map(({ id, startAt, endAt, homeTeamId, homeTeam, awayTeam }) => ({
+    id,
+    startAt,
+    endAt,
+    opponentName: (homeTeamId === teamId ? awayTeam : homeTeam).name,
+  }));
+}
+
 /**
  * Cancels a match by its bookingId in the provided transaction.
  */

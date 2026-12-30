@@ -275,7 +275,7 @@ describe("ApiClient - Bookings methods", () => {
     ]);
   });
 
-  it("Tournament methods call the Host's endpoints, and saving ones carry their key", async () => {
+  it("Tournament methods call the Host's and the Captain's endpoints, and saving ones carry their key", async () => {
     const calls: string[] = [];
     global.fetch = vi.fn().mockImplementation(async (url, init) => {
       const key = new Headers(init?.headers).get("Idempotency-Key");
@@ -300,6 +300,15 @@ describe("ApiClient - Bookings methods", () => {
     );
     await client.getTournament("t-1");
     await client.cancelTournament("t-1", { reason: "Flooded" }, "key-2");
+    await client.updateTournament("t-1", { note: "Bring bibs" });
+    await client.drawTournament("t-1", "key-3");
+    await client.listTournamentEntries("t-1");
+    await client.acceptTournamentEntry("t-1", "e-1", "key-4");
+    await client.declineTournamentEntry("t-1", "e-1", "key-5");
+    await client.updateEntryFeePayment("t-1", "e-1", { paymentStatus: "WAIVED" });
+    await client.checkTournamentEntry("t-1", "team-1");
+    await client.askToEnterTournament("t-1", "team-1", "key-6");
+    await client.withdrawTournamentEntry("t-1", "e-1", "key-7");
 
     expect(calls).toEqual([
       "POST /schedule",
@@ -307,6 +316,15 @@ describe("ApiClient - Bookings methods", () => {
       "POST  key-1",
       "GET /t-1",
       "POST /t-1/cancel key-2",
+      "PATCH /t-1",
+      "POST /t-1/draw key-3",
+      "GET /t-1/entries",
+      "POST /t-1/entries/e-1/accept key-4",
+      "POST /t-1/entries/e-1/decline key-5",
+      "PATCH /t-1/entries/e-1/payment",
+      "GET /t-1/entries/check?teamId=team-1",
+      "POST /t-1/entries key-6",
+      "POST /t-1/entries/e-1/withdraw key-7",
     ]);
   });
 

@@ -606,9 +606,20 @@ export async function getTeamPlayers(
   );
 }
 
-/** Before writing something about their Players: none can delete their account until `tx` ends. */
-export function lockTeams(teamIds: string[], tx: RepositoryContext): Promise<void> {
+/**
+ * Before writing something about their Players: until `tx` ends none can delete their account, and
+ * the Teams can't be archived. Two transactions can both hold it.
+ */
+export function lockTeams(
+  teamIds: string[],
+  tx: RepositoryContext,
+): Promise<{ id: string; status: TeamStatus }[]> {
   return repo.lockTeams(teamIds, tx);
+}
+
+/** The same for one Team, held by one transaction at a time. Null if there is no such Team. */
+export function lockTeam(teamId: string, tx: RepositoryContext): Promise<TeamStatus | null> {
+  return repo.lockTeam(teamId, tx);
 }
 
 const TEAMS_CHANGED = "Your Teams changed. Check who takes over each one, then try again.";
