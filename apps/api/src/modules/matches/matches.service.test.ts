@@ -83,6 +83,7 @@ describe("matches.service (unit)", () => {
   it("limits result viewing to assigned roles, admins and active team members", async () => {
     vi.spyOn(repo, "findMatchWithConsensus").mockResolvedValue({
       ...dummyMatch, resultSubmissions: [], result: null, resultDisputes: [], consensusWindow: null,
+      booking: { tournamentMatchId: null },
     } as any);
     const member = vi.spyOn(teamsService, "isActiveTeamMember").mockResolvedValue(false);
     vi.spyOn(ratingsService, "getRatedTeamId").mockResolvedValue(null);
@@ -893,6 +894,7 @@ describe("toMatchDetail score actions", () => {
       awayCaptain: { id: awayCaptainId, displayName: "Mehdi" },
       pitchOwner: { id: ownerId, displayName: "Owner" },
       booking: {
+        tournamentMatchId: null,
         format: "FIVE_A_SIDE",
         priceAmountMinor: 400000,
         currency: "DZD",

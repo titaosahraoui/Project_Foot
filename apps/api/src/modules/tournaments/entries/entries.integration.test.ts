@@ -1,9 +1,8 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import type { TournamentEntry, TournamentPlaces } from "@footconnect/shared";
+import type { TournamentEntry } from "@footconnect/shared";
 import { createApp } from "../../../app";
-import { addDays, dayOf, startOfDay } from "../../../lib/algiers-day";
 import { prisma } from "../../../lib/prisma";
 import {
   authHeader,
@@ -17,20 +16,18 @@ import {
   createTestTeam,
   type TestTeam,
 } from "../../../test/match-world";
+import {
+  algiersTime,
+  closeTestEntries,
+  createTestTournament,
+  enterTestTeams,
+  FIRST_DAY,
+} from "../../../test/tournament-world";
 import { drawGroups } from "../draw";
-import { proposeSchedule } from "../schedule";
 
 const app = createApp();
-const HOUR_MS = 3_600_000;
-const DAY_MS = 24 * HOUR_MS;
+const DAY_MS = 24 * 3_600_000;
 const BASE = "/api/v1/tournaments";
-const TODAY = dayOf(new Date());
-/** An hour in Algiers, `days` after today. */
-const algiersTime = (days: number, hour: number) =>
-  new Date(startOfDay(addDays(TODAY, days)).getTime() + hour * HOUR_MS);
-/** The first evening, in days after today. A tournament with 8 places takes five. */
-const FIRST = 5;
-
 interface Captain {
   token: string;
   team: TestTeam;
@@ -70,67 +67,8 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
   const createTeams = async (count: number) =>
     Promise.all((await createTestPlayers(count)).map((playerId) => createTestTeam([playerId])));
 
-  /** Published on a Pitch of its own, open every day from 08:00 to 23:00, from 18:00 to 22:00. */
-  async function createTournament({ places = 8 as TournamentPlaces, firstDay = FIRST, name = "Hydra Cup" } = {}) {
-    const pitch = await prisma.pitch.create({
-      data: {
-        ownerId,
-        name: `Hydra ${randomUUID().slice(0, 8)}`,
-        address: "Hydra",
-        city: "Algiers",
-        lat: 36.75,
-        lng: 3.05,
-        surface: "ARTIFICIAL_TURF",
-        availabilityRules: {
-          create: Array.from({ length: 7 }, (_, dayOfWeek) => ({ dayOfWeek, startMinute: 480, endMinute: 1380 })),
-        },
-        gameOptions: { create: { format: "FIVE_A_SIDE", durationMinutes: 60, priceAmountMinor: 400_000 } },
-      },
-      include: { gameOptions: true },
-    });
-    const matches = proposeSchedule({
-      places,
-      durationMinutes: 60,
-      pitches: [{ id: pitch.id, bufferMinutes: 0 }],
-      days: Array.from({ length: places === 8 ? 5 : 12 }, (_, i) => addDays(TODAY, firstDay + i)),
-      startMinute: 18 * 60,
-      endMinute: 22 * 60,
-      notBefore: new Date(),
-      isFree: () => true,
-    });
-    const { id } = await prisma.tournament.create({
-      data: {
-        hostId: ownerId,
-        pitchOwnerId: ownerId,
-        city: "ALGIERS",
-        name,
-        format: "FIVE_A_SIDE",
-        durationMinutes: 60,
-        places,
-        entryFeeAmountMinor: 500_000,
-        prize: "50 000 DZD",
-        closesAt: algiersTime(firstDay - 3, 12),
-        matches: { createMany: { data: matches } },
-      },
-    });
-    return { id, pitchId: pitch.id, gameOptionId: pitch.gameOptions[0]!.id, matches };
-  }
-
-  /** Entries straight in the database, in the order of the Teams. */
-  async function enter(tournamentId: string, teams: TestTeam[], state: "ASKED" | "ACCEPTED" = "ACCEPTED") {
-    const entries = await prisma.tournamentEntry.createManyAndReturn({
-      data: teams.map((team) => ({
-        tournamentId,
-        teamId: team.id,
-        state,
-        askedAt: new Date(),
-        acceptedAt: state === "ACCEPTED" ? new Date() : null,
-      })),
-    });
-    return teams.map((team) => entries.find((entry) => entry.teamId === team.id)!.id);
-  }
-  const closeEntries = (id: string) =>
-    prisma.tournament.update({ where: { id }, data: { closesAt: new Date(Date.now() - 1000) } });
+  const createTournament = (options?: Parameters<typeof createTestTournament>[1]) =>
+    createTestTournament(ownerId, options);
   const entriesOf = async (id: string): Promise<TournamentEntry[]> => (await get(`${id}/entries`)).body;
   const groupsOf = async (id: string) =>
     (await entriesOf(id))
@@ -146,7 +84,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
       data: { teamId: team.id, completed: 9, noShows: 1, resolvedCount: 10, earnedQuarterPoints: 36, percentage: 90 },
     });
     const captain = await createCaptain();
-    const [entryId] = await enter(tournament.id, [team], "ASKED");
+    const [entryId] = await enterTestTeams(tournament.id, [team], "ASKED");
     const asked = await post(`${tournament.id}/entries`, captain.token, { teamId: captain.team.id });
     expect(asked.status, JSON.stringify(asked.body)).toBe(201);
     expect(asked.body).toMatchObject({ state: "ASKED", paymentStatus: "UNPAID", group: null, place: null });
@@ -186,12 +124,12 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     expect((await ask()).body).toMatchObject({ code: "CONDITIONS_VIOLATION" });
     await prisma.team.update({ where: { id: captain.team.id }, data: { city: "ALGIERS" } });
 
-    const [waiting] = await enter(tournament.id, await createTeams(1), "ASKED");
-    await closeEntries(tournament.id);
+    const [waiting] = await enterTestTeams(tournament.id, await createTeams(1), "ASKED");
+    await closeTestEntries(tournament.id);
     expect((await ask()).body.message).toBe("Entries are closed");
     expect((await post(`${tournament.id}/entries/${waiting}/accept`)).body.message).toBe("Entries are closed");
     // The Host can open them again.
-    expect((await patch(tournament.id, { closesAt: algiersTime(FIRST - 2, 18) })).status).toBe(200);
+    expect((await patch(tournament.id, { closesAt: algiersTime(FIRST_DAY - 2, 18) })).status).toBe(200);
     expect((await ask()).status).toBe(201);
 
     await post(`${tournament.id}/cancel`, owner, { reason: "The floodlights are out" });
@@ -205,10 +143,10 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     const at = (days: number, hour: number, home = captain.team, away = opponent!) =>
       createTestMatch(home, away, { startAt: algiersTime(days, hour), status: "SCHEDULED" });
     // After midnight, the first counts with the evening before the tournament.
-    await at(FIRST, 2);
-    const sameDay = await at(FIRST, 10);
-    const lastNight = await at(FIRST + 5, 1, opponent!, captain.team);
-    await at(FIRST + 5, 20);
+    await at(FIRST_DAY, 2);
+    const sameDay = await at(FIRST_DAY, 10);
+    const lastNight = await at(FIRST_DAY + 5, 1, opponent!, captain.team);
+    await at(FIRST_DAY + 5, 20);
 
     const check = `${tournament.id}/entries/check?teamId=${captain.team.id}`;
     const res = await get(check, captain.token);
@@ -217,8 +155,8 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     expect(res.body.matches).toEqual([
       {
         id: sameDay,
-        startAt: algiersTime(FIRST, 10).toISOString(),
-        endAt: algiersTime(FIRST, 11).toISOString(),
+        startAt: algiersTime(FIRST_DAY, 10).toISOString(),
+        endAt: algiersTime(FIRST_DAY, 11).toISOString(),
         opponentName,
       },
       expect.objectContaining({ id: lastNight, opponentName }),
@@ -229,7 +167,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
   it("locks the Entry Fee, prize and Format once a Team is accepted, or has paid", async () => {
     const tournament = await createTournament();
     const teams = await createTeams(1);
-    const [entryId] = await enter(tournament.id, teams, "ASKED");
+    const [entryId] = await enterTestTeams(tournament.id, teams, "ASKED");
     const terms = { entryFeeAmountMinor: 600_000, prize: "A trophy", format: "SEVEN_A_SIDE" };
     expect((await patch(tournament.id, terms)).body).toMatchObject(terms);
 
@@ -256,11 +194,11 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
       expect((await patch(tournament.id, fixed)).status).toBe(400);
     }
 
-    const closesAt = algiersTime(FIRST - 2, 18).toISOString();
+    const closesAt = algiersTime(FIRST_DAY - 2, 18).toISOString();
     const changed = { ...terms, name: "Hydra Ramadan Cup", note: "Bring bibs", closesAt };
     expect((await patch(tournament.id, changed)).body).toMatchObject(changed);
     expect((await patch(tournament.id, { note: null })).body.note).toBeNull();
-    const tooLate = await patch(tournament.id, { closesAt: algiersTime(FIRST - 2, 19).toISOString() });
+    const tooLate = await patch(tournament.id, { closesAt: algiersTime(FIRST_DAY - 2, 19).toISOString() });
     expect(tooLate.body.message).toContain("at least 48 hours");
   });
 
@@ -269,8 +207,8 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
       Array.from({ length: 10 }, async () => {
         const tournament = await createTournament();
         const teams = await createTeams(9);
-        await enter(tournament.id, teams.slice(0, 7));
-        const waiting = await enter(tournament.id, teams.slice(7), "ASKED");
+        await enterTestTeams(tournament.id, teams.slice(0, 7));
+        const waiting = await enterTestTeams(tournament.id, teams.slice(7), "ASKED");
         const answers = await Promise.all(waiting.map((id) => post(`${tournament.id}/entries/${id}/accept`)));
         const accepted = (await entriesOf(tournament.id)).filter((entry) => entry.state === "ACCEPTED");
         return [accepted.length, ...answers.map((res) => res.status).sort()];
@@ -283,8 +221,8 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     const [cup, sameWeek, nextDay] = await Promise.all([
       createTournament({ name: "Hydra Cup" }),
       // Its first day is the last day of the other.
-      createTournament({ firstDay: FIRST + 4 }),
-      createTournament({ firstDay: FIRST + 5 }),
+      createTournament({ firstDay: FIRST_DAY + 4 }),
+      createTournament({ firstDay: FIRST_DAY + 5 }),
     ]);
     const captain = await createCaptain();
     const teamId = captain.team.id;
@@ -308,7 +246,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
         const pair = await Promise.all([createTournament(), createTournament()]);
         const teams = await createTeams(1);
         const paths = await Promise.all(
-          pair.map(async ({ id }) => `${id}/entries/${(await enter(id, teams, "ASKED"))[0]}/accept`),
+          pair.map(async ({ id }) => `${id}/entries/${(await enterTestTeams(id, teams, "ASKED"))[0]}/accept`),
         );
         return Promise.all(paths.map((path) => post(path)));
       }),
@@ -324,11 +262,11 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
       data: strongest.map((team) => ({ userId: team.captainId, rating: 1800, matchesPlayed: 9 })),
     });
     // Seven play: the eighth archives its Team after being accepted. A ninth never got an answer.
-    const entryIds = await enter(tournament.id, teams);
-    const [waiting] = await enter(tournament.id, await createTeams(1), "ASKED");
+    const entryIds = await enterTestTeams(tournament.id, teams);
+    const [waiting] = await enterTestTeams(tournament.id, await createTeams(1), "ASKED");
     await prisma.team.update({ where: { id: teams[7]!.id }, data: { status: "ARCHIVED" } });
     expect((await post(`${tournament.id}/draw`)).body.message).toBe("The draw takes place after entries close");
-    await closeEntries(tournament.id);
+    await closeTestEntries(tournament.id);
 
     const draws = await Promise.all(Array.from({ length: 5 }, () => post(`${tournament.id}/draw`)));
     expect(draws.map((res) => res.status)).toEqual([200, 200, 200, 200, 200]);
@@ -367,12 +305,12 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     const slots = await request(app)
       .get(`/api/v1/pitches/${tournament.pitchId}/available-slots`)
       .query({
-        from: algiersTime(FIRST, 0).toISOString(),
-        to: new Date(algiersTime(FIRST, 0).getTime() + DAY_MS).toISOString(),
+        from: algiersTime(FIRST_DAY, 0).toISOString(),
+        to: new Date(algiersTime(FIRST_DAY, 0).getTime() + DAY_MS).toISOString(),
         gameOptionId: tournament.gameOptionId,
       });
     const starts = slots.body.map((slot: { startAt: string }) => slot.startAt);
-    const firstEvening = tournament.matches.filter((match) => match.startAt < algiersTime(FIRST + 1, 0));
+    const firstEvening = tournament.matches.filter((match) => match.startAt < algiersTime(FIRST_DAY + 1, 0));
     expect(firstEvening).toHaveLength(4);
     for (const match of firstEvening) {
       expect(starts.includes(match.startAt.toISOString())).toBe(dropped.includes(match));
@@ -380,7 +318,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
 
     // Nobody changes the draw afterwards.
     const after = await Promise.all([
-      patch(tournament.id, { closesAt: algiersTime(FIRST - 2, 18) }),
+      patch(tournament.id, { closesAt: algiersTime(FIRST_DAY - 2, 18) }),
       post(`${tournament.id}/entries/${waiting}/accept`),
     ]);
     expect(after.map((res) => res.status)).toEqual([409, 409]);
@@ -392,13 +330,13 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
   it("draws 16 places with 12 Teams or more, and never with fewer", async () => {
     const tournament = await createTournament({ places: 16 });
     const teams = await createTeams(12);
-    await enter(tournament.id, teams.slice(0, 11));
-    await closeEntries(tournament.id);
+    await enterTestTeams(tournament.id, teams.slice(0, 11));
+    await closeTestEntries(tournament.id);
     const refused = await post(`${tournament.id}/draw`);
     expect(refused.status).toBe(422);
     expect(refused.body.message).toBe("The draw needs at least 12 Teams, and there are 11");
 
-    await enter(tournament.id, teams.slice(11));
+    await enterTestTeams(tournament.id, teams.slice(11));
     const drawn = await post(`${tournament.id}/draw`);
     // Four groups of 3 play 12 matches, then the 7 of the knockout.
     expect(drawn.body.matches).toHaveLength(19);
@@ -431,7 +369,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
   it("only the Host answers, marks fees and draws, and only the Team's Captain withdraws", async () => {
     const [tournament, another] = await Promise.all([createTournament(), createTournament()]);
     const captain = await createCaptain();
-    const [entryId] = await enter(tournament.id, [captain.team], "ASKED");
+    const [entryId] = await enterTestTeams(tournament.id, [captain.team], "ASKED");
     const entry = `${tournament.id}/entries/${entryId}`;
     for (const token of [otherOwner, captain.token, admin]) {
       const refused = await Promise.all([

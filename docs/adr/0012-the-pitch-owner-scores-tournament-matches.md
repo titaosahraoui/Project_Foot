@@ -1,10 +1,10 @@
 # The Pitch Owner's score decides a tournament match
 
-> **Status:** accepted on 30 December 2026, for Spec 26 (#360). Not built yet.
+> **Status:** accepted on 30 December 2026, for Spec 26 (#360). The score, its dispute and its correction are built (#365). Asking the Captains comes with #366.
 
 In an ordinary match, both Captains and the Pitch Owner submit the score separately, and nobody sees another's until they have submitted. If one is missing or different, the result can take 72 hours, and longer when an Admin has to decide. That's fine when nothing depends on it.
 
-In a tournament, the group table and the next round depend on it, sometimes the next evening. So the Pitch Owner enters the score alone and it counts at once. Each Captain then has 24 hours to dispute it. Without a dispute it becomes the Verified Result, and Elo moves.
+In a tournament, the group table and the next round depend on it, sometimes the next evening. So the Pitch Owner enters the score alone and it counts at once. Either Captain then has 24 hours to dispute it, and the first dispute is the only one. Without a dispute it becomes the Verified Result, and Elo moves.
 
 We chose the Pitch Owner because they are at the venue and have no Team playing. That stays true when a Player hosts the tournament and plays in it (Spec 27), so the score never belongs to the Host as such.
 

@@ -25,6 +25,7 @@ describe("match result consensus migration and schema (integration - M11-T01)", 
       "MAJORITY",
       "CAPTAINS_AGREED",
       "ADMIN_RESOLVED",
+      "PITCH_OWNER",
     ]);
 
     expect(byType("MatchResultDisputeStatus")).toEqual(["OPEN", "RESOLVED"]);

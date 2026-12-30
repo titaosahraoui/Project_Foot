@@ -28,23 +28,29 @@ const scheduledKey = (matchId: string) => `match:scheduled:${matchId}`;
 const replyReminderKey = (matchId: string) => `match:reply-reminder:${matchId}`;
 const matchReminderKey = (matchId: string) => `match:reminder:${matchId}`;
 
-/** Both Teams of a match, each with its Players now and their Replies. */
-async function getSides(match: repo.MatchWithDetail, tx: RepositoryContext) {
-  const { homeTeam, awayTeam, homeCaptainId, awayCaptainId } = match;
-  const teamIds = [homeTeam.id, awayTeam.id];
+/** Each match with both its Teams, and of each Team its Players now and their Replies. */
+async function withSides(matches: repo.MatchWithDetail[], tx: RepositoryContext) {
+  const teamIds = [...new Set(matches.flatMap(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId]))];
   const teamPlayers = await teamsService.getTeamPlayers(teamIds, tx);
-  const replies = await findReplies([match.id], teamIds, tx);
-  return [
-    { teamId: homeTeam.id, captainId: homeCaptainId, opponentTeamName: awayTeam.name },
-    { teamId: awayTeam.id, captainId: awayCaptainId, opponentTeamName: homeTeam.name },
-  ].map((side) => ({
-    ...side,
-    players: (teamPlayers.get(side.teamId) ?? []).map(({ userId }) => ({
-      userId,
-      answer: replies.find((r) => r.teamId === side.teamId && r.userId === userId)?.answer ?? null,
-    })),
-  }));
+  const replies = await findReplies(matches.map(({ id }) => id), teamIds, tx);
+  return matches.map((match) => {
+    const { homeTeam, awayTeam, homeCaptainId, awayCaptainId } = match;
+    const own = replies.filter((reply) => reply.matchId === match.id);
+    const sides = [
+      { teamId: homeTeam.id, captainId: homeCaptainId, opponentTeamName: awayTeam.name },
+      { teamId: awayTeam.id, captainId: awayCaptainId, opponentTeamName: homeTeam.name },
+    ].map((side) => ({
+      ...side,
+      players: (teamPlayers.get(side.teamId) ?? []).map(({ userId }) => ({
+        userId,
+        answer: own.find((r) => r.teamId === side.teamId && r.userId === userId)?.answer ?? null,
+      })),
+    }));
+    return { match, sides };
+  });
 }
+
+const getSides = async (match: repo.MatchWithDetail, tx: RepositoryContext) => (await withSides([match], tx))[0]!.sides;
 
 /** The match's Captain, who sets its Lineup, or the Team's once they have left it. */
 async function captainToTell(
@@ -61,63 +67,89 @@ export interface MatchCancellation {
   responsibleTeamId: string | null;
 }
 
+/** Who books a match also gets the Booking's messages. Nobody does for a tournament match. */
+const toldByBooking = ({ booking }: repo.MatchWithDetail) =>
+  booking.tournamentMatchId ? null : booking.organizerUserId;
+
+const toScheduledPayload = (match: repo.MatchWithDetail): notificationsService.MatchScheduledPayload => ({
+  matchId: match.id,
+  startAt: match.startAt.toISOString(),
+  pitchName: match.booking.pitch.name,
+  organizerUserId: toldByBooking(match),
+  sides: [
+    { teamId: match.homeTeamId, opponentTeamName: match.awayTeam.name },
+    { teamId: match.awayTeamId, opponentTeamName: match.homeTeam.name },
+  ],
+});
+
 /** Asks every Player whom "Booking confirmed" doesn't reach. Call it as the match is scheduled. */
 export async function announceMatch(matchId: string, tx?: RepositoryContext): Promise<void> {
   const match = await repo.findMatchDetailById(matchId, tx);
   if (!match) return;
-  const payload: notificationsService.MatchScheduledPayload = {
-    matchId,
-    startAt: match.startAt.toISOString(),
-    pitchName: match.booking.pitch.name,
-    organizerUserId: match.booking.organizerUserId,
-    sides: [
-      { teamId: match.homeTeamId, opponentTeamName: match.awayTeam.name },
-      { teamId: match.awayTeamId, opponentTeamName: match.homeTeam.name },
-    ],
-  };
-  await notificationsService.recordOutboxEvent(scheduledKey(matchId), "match.scheduled", payload, tx);
+  await notificationsService.recordOutboxEvent(scheduledKey(matchId), "match.scheduled", toScheduledPayload(match), tx);
+}
+
+/** The same for matches scheduled together. */
+export async function announceMatches(matchIds: string[], tx: RepositoryContext): Promise<void> {
+  const matches = await repo.findMatchDetailsByIds(matchIds, tx);
+  await notificationsService.recordOutboxEvents(
+    "match.scheduled",
+    matches.map((match) => ({ eventKey: scheduledKey(match.id), payload: toScheduledPayload(match) })),
+    tx,
+  );
 }
 
 /**
- * Tells everyone who heard about the match and isn't Out, except whom "Booking cancelled" tells and
- * whoever cancelled. Call it as the match is cancelled.
+ * Tells everyone who heard about these matches and isn't Out, except whom "Booking cancelled" tells
+ * and whoever cancelled. Call it as the matches are cancelled.
  */
-export async function announceCancellation(
-  matchId: string,
+export async function announceCancellations(
+  matchIds: string[],
   { cancelledByUserId, responsibleTeamId }: MatchCancellation,
   tx: RepositoryContext,
 ): Promise<void> {
-  const match = await repo.findMatchDetailById(matchId, tx);
-  if (!match) return;
+  const matches = await repo.findMatchDetailsByIds(matchIds, tx);
   // Nobody who hasn't been asked yet needs to hear about it at all.
-  await notificationsService.withdrawOutboxEvent(scheduledKey(matchId), new Date(), tx);
-  await notificationsService.dropPushesAboutMatch(matchId, tx);
+  await notificationsService.withdrawOutboxEvents(matchIds.map(scheduledKey), new Date(), tx);
+  await notificationsService.dropPushesAboutMatches(matchIds, tx);
 
-  const sides = await getSides(match, tx);
-  const told = await notificationsService.getNotifiedUserIds(
-    sides.flatMap(({ players }) => players.map(({ userId }) => userId)),
-    [scheduledKey(matchId), replyReminderKey(matchId), matchReminderKey(matchId)],
+  const cancelled = await withSides(matches, tx);
+  const toTell = cancelled.flatMap(({ match, sides }) =>
+    sides.flatMap(({ teamId, captainId, players }) =>
+      players
+        .filter(({ answer }) => answer !== "OUT")
+        .map(({ userId, answer }) => ({
+          teamId,
+          userId,
+          isExpected: answer === "IN" || userId === captainId,
+          matchId: match.id,
+          eventKeys: [scheduledKey(match.id), replyReminderKey(match.id), matchReminderKey(match.id)],
+        })),
+    ),
+  );
+  const wereAsked = await notificationsService.wereNotified(toTell, tx);
+  const told = toTell.filter(({ isExpected }, i) => isExpected || wereAsked[i]);
+
+  await notificationsService.recordOutboxEvents(
+    "match.cancelled",
+    cancelled.map(({ match, sides }) => {
+      const payload: notificationsService.MatchCancelledPayload = {
+        matchId: match.id,
+        startAt: match.startAt.toISOString(),
+        pitchName: match.booking.pitch.name,
+        organizerUserId: toldByBooking(match),
+        cancelledByUserId,
+        responsibleTeamId,
+        sides: sides.map(({ teamId, opponentTeamName }) => ({
+          teamId,
+          opponentTeamName,
+          userIds: told.filter((t) => t.matchId === match.id && t.teamId === teamId).map(({ userId }) => userId),
+        })),
+      };
+      return { eventKey: `match:cancelled:${match.id}`, payload };
+    }),
     tx,
   );
-  const payload: notificationsService.MatchCancelledPayload = {
-    matchId,
-    startAt: match.startAt.toISOString(),
-    pitchName: match.booking.pitch.name,
-    organizerUserId: match.booking.organizerUserId,
-    cancelledByUserId,
-    responsibleTeamId,
-    sides: sides.map(({ teamId, captainId, opponentTeamName, players }) => ({
-      teamId,
-      opponentTeamName,
-      userIds: players
-        .filter(
-          ({ userId, answer }) =>
-            answer === "IN" || (answer === null && (told.has(userId) || userId === captainId)),
-        )
-        .map(({ userId }) => userId),
-    })),
-  };
-  await notificationsService.recordOutboxEvent(`match:cancelled:${matchId}`, "match.cancelled", payload, tx);
 }
 
 /** Runs `send` for a match still to be played. Cancelling it, or saving a Reply, waits until it is done. */

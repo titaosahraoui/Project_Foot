@@ -309,7 +309,7 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
       const { booking } = await prisma.match.findUniqueOrThrow({ where: { id }, include: { booking: true } });
       const deadline = fromNow(-lateBy);
       await prisma.matchChallenge.update({
-        where: { id: booking.challengeId },
+        where: { id: booking.challengeId! },
         data: { status: "PENDING", responseDeadline: deadline },
       });
       await prisma.booking.update({

@@ -138,7 +138,7 @@ export async function settle(
 }
 
 export async function dropWaiting(
-  notification: { resourceType: string; resourceId: string },
+  notification: { resourceType: string; resourceId: { in: string[] } },
   db: RepositoryContext,
 ): Promise<void> {
   await db.pushDelivery.updateMany({

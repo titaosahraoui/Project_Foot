@@ -30,7 +30,7 @@ async function world(startAt: Date) {
     where: { id: matchId },
     include: { booking: true, homeTeam: true, awayTeam: true },
   });
-  return { home: home!, away: away!, match, booking: match.booking, challengeId: match.booking.challengeId };
+  return { home: home!, away: away!, match, booking: match.booking, challengeId: match.booking.challengeId! };
 }
 
 interface Waiting {

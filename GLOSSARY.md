@@ -114,7 +114,7 @@ _Avoid_: Notice period, cutoff
 ### Bookings
 
 **Booking**:
-A request by an Organizer to use a Pitch for an exact time window for an agreed match, along with its outcome once the Pitch Owner confirms it.
+A request by an Organizer to use a Pitch for an exact time window for an agreed match, along with its outcome once the Pitch Owner confirms it. A Tournament match gets one too, confirmed at once and with a Price of 0, when both its Teams are known.
 _Avoid_: Reservation
 
 **Blocking Booking**:
@@ -194,6 +194,10 @@ _Avoid_: Price (of a Game Option or a Booking), deposit, ticket
 **Draw**:
 How FootConnect places the accepted Teams in groups: spread by Strength, then at random. It happens once. A match that ends level is "level" or "a draw", in lower case.
 _Avoid_: Seeding, shuffle
+
+**Shootout**:
+The penalties after a knockout match that ended level. They decide who goes through, and for Elo the match stays a draw.
+_Avoid_: Tie-break, penalties score
 
 **Walkover**:
 A Tournament match awarded 3–0 without being played, because a Team didn't come, withdrew or was removed. It never moves Elo.

@@ -2,8 +2,12 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
-const withMatches = { matches: { orderBy: { number: "asc" } } } satisfies Prisma.TournamentInclude;
+const team = { select: { id: true, name: true, logoUrl: true } };
+const withMatches = {
+  matches: { orderBy: { number: "asc" }, include: { homeTeam: team, awayTeam: team } },
+} satisfies Prisma.TournamentInclude;
 export type TournamentRecord = Prisma.TournamentGetPayload<{ include: typeof withMatches }>;
+export type TournamentMatchRecord = Prisma.TournamentMatchGetPayload<object>;
 
 export async function createTournament(
   data: Prisma.TournamentUncheckedCreateInput,
@@ -52,6 +56,18 @@ export async function updateTournament(
   db: RepositoryContext,
 ): Promise<void> {
   await db.tournament.update({ where: { id }, data });
+}
+
+export function findMatchById(id: string, db: RepositoryContext = prisma): Promise<TournamentMatchRecord | null> {
+  return db.tournamentMatch.findUnique({ where: { id } });
+}
+
+export async function updateMatch(
+  id: string,
+  data: Prisma.TournamentMatchUncheckedUpdateInput,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.tournamentMatch.update({ where: { id }, data });
 }
 
 /** Deletes the group matches of these places ("A4"), which frees their times. */

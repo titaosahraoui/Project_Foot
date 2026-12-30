@@ -1,6 +1,6 @@
 # A tournament match holds its time until its Teams are known
 
-> **Status:** accepted on 30 December 2026, for Spec 26 (#360). Holding the time is built (#363). The Booking without a challenge comes with #365.
+> **Status:** accepted on 30 December 2026, for Spec 26 (#360). Built (#363, #365).
 
 Publishing a tournament takes the time of every match, the final included, so nobody books it meanwhile. But the Teams aren't known until the Draw, or until the round before has been played, and a Booking always has two Teams.
 
@@ -22,5 +22,5 @@ Outcomes, reliability, Lineups, Replies and reminders then work as they do for a
 
 ## Consequences
 
-- Code that reads a Booking's challenge has to expect none, from #365 on.
+- Code that reads a Booking's challenge has to expect none.
 - A fourth thing that takes time would have to be added to each of these checks. By then, the one table of taken times that ADR 0011 turned down is worth another look.

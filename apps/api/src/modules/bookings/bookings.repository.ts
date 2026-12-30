@@ -235,7 +235,7 @@ export async function findChallengeIdsWithBlockingBooking(
     select: { challengeId: true },
     distinct: ["challengeId"],
   });
-  return rows.map((row) => row.challengeId);
+  return rows.flatMap((row) => row.challengeId ?? []);
 }
 
 export function findConflictingBooking(
@@ -753,6 +753,7 @@ export function findPendingOwnerReportBookings(
       pitchId: { in: pitchIds },
       status: { in: ["CONFIRMED", "CANCELLED_BY_OWNER", "CANCELLED_BY_TEAM"] },
       outcomeReport: null,
+      tournamentMatchId: null,
     },
     include: {
       pitch: true,

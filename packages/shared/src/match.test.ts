@@ -23,6 +23,7 @@ import {
   scheduleMatchFromBookingSchema,
   scheduledMatchSummarySchema,
   submitMatchResultInputSchema,
+  tournamentScoreInputSchema,
   type MatchResultSubmission,
 } from "./match";
 
@@ -401,6 +402,20 @@ describe("match schemas", () => {
       expect(parsed.resolvedAwayScore).toBe(1);
     });
 
+    it("takes a shootout only for a level score, and only one that somebody won", () => {
+      const level = { homeScore: 2, awayScore: 2 };
+      const won = { homeScore: 4, awayScore: 3 };
+      const accepts = (input: object) => [
+        tournamentScoreInputSchema.safeParse(input).success,
+        resolveMatchResultDisputeInputSchema.safeParse({ ...input, reason: "Video" }).success,
+      ];
+      expect(accepts({ ...level, shootout: won })).toEqual([true, true]);
+      // Whether it needs one depends on the stage, which only the API knows.
+      expect(accepts(level)).toEqual([true, true]);
+      expect(accepts({ ...level, shootout: { homeScore: 4, awayScore: 4 } })).toEqual([false, false]);
+      expect(accepts({ homeScore: 2, awayScore: 1, shootout: won })).toEqual([false, false]);
+    });
+
     it("validates resolveMatchResultDisputeInputSchema", () => {
       const valid = resolveMatchResultDisputeInputSchema.parse({
         homeScore: 3,
@@ -504,6 +519,42 @@ describe("match schemas", () => {
         expect(validated.mySubmission).toBeNull();
         expect(validated.result).toBeNull();
         expect(viewerState.allSubmissions).toBeUndefined();
+      });
+
+      it("hides nothing in a tournament, and tells each Captain that they can dispute the score", () => {
+        const consensusWindow = {
+          id: "33333333-b2b2-c3c3-d4d4-e5e5e5e5e5e5",
+          matchId,
+          proposedHomeScore: 2,
+          proposedAwayScore: 2,
+          dissentingRole: null,
+          opensAt: "2027-02-08T21:30:00.000Z",
+          closesAt: "2027-02-09T21:30:00.000Z",
+          status: "OPEN" as const,
+          createdAt: "2027-02-08T21:30:00.000Z",
+          updatedAt: "2027-02-08T21:30:00.000Z",
+        };
+        const ownerScore: MatchResultSubmission = { ...homeSubmission, role: "PITCH_OWNER", homeScore: 2, awayScore: 2 };
+        const seenBy = (viewerRole: "HOME_CAPTAIN" | "AWAY_CAPTAIN" | "PITCH_OWNER" | null) =>
+          formatMatchResultViewerState({
+            matchId,
+            status: "CONSENSUS_PENDING",
+            viewerRole,
+            submissions: [ownerScore],
+            consensusWindow,
+            tournament: { shootout: { homeScore: 4, awayScore: 3 } },
+          });
+
+        for (const role of ["HOME_CAPTAIN", "AWAY_CAPTAIN"] as const) {
+          expect(seenBy(role)).toMatchObject({
+            hasViewerSubmitted: false,
+            allSubmissions: [{ homeScore: 2, awayScore: 2 }],
+            consensusWindow: { proposedHomeScore: 2, proposedAwayScore: 2, dissentingRole: role },
+            shootout: { homeScore: 4, awayScore: 3 },
+          });
+        }
+        expect(seenBy("PITCH_OWNER").consensusWindow?.dissentingRole).toBeNull();
+        expect(seenBy(null).allSubmissions).toHaveLength(1);
       });
 
       it("reveals viewer's own submission after they submit, keeping other scores hidden while pending", () => {

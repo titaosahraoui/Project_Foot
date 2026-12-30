@@ -146,9 +146,9 @@ export async function deleteNotificationsOf(userId: string, tx: RepositoryContex
   await repo.deleteEvents(playerJoinedKey(userId), tx);
 }
 
-/** What the Inbox already says about a cancelled match no longer reaches the phones. */
-export function dropPushesAboutMatch(matchId: string, tx: RepositoryContext): Promise<void> {
-  return pushService.dropPushesAbout("match", matchId, tx);
+/** What the Inbox already says about cancelled matches no longer reaches the phones. */
+export function dropPushesAboutMatches(matchIds: string[], tx: RepositoryContext): Promise<void> {
+  return pushService.dropPushesAbout("match", matchIds, tx);
 }
 
 // ---------------------------------------------------------------------------
@@ -230,7 +230,8 @@ export interface MatchScheduledPayload {
   matchId: string;
   startAt: string;
   pitchName: string;
-  organizerUserId: string;
+  /** Null for a tournament match, whose Booking has no messages of its own. */
+  organizerUserId: string | null;
   /** The Organizer's Team first. */
   sides: { teamId: string; opponentTeamName: string }[];
 }
@@ -240,7 +241,8 @@ export interface MatchCancelledPayload {
   matchId: string;
   startAt: string;
   pitchName: string;
-  organizerUserId: string;
+  /** Null for a tournament match, whose Booking has no messages of its own. */
+  organizerUserId: string | null;
   cancelledByUserId: string;
   responsibleTeamId: string | null;
   /** The Organizer's Team first. */
@@ -249,18 +251,19 @@ export interface MatchCancelledPayload {
 
 /**
  * Each side with the Players its Team has now, without the Captains the Booking's own message
- * reaches: the Organizer and the opponents' Captain, except the one of `notToldTeamId`.
+ * reaches: the Organizer and the opponents' Captain, except the one of `notToldTeamId`. With no
+ * Organizer it reaches nobody.
  */
 async function withPlayersNow<Side extends { teamId: string }>(
-  organizerUserId: string,
+  organizerUserId: string | null,
   sides: Side[],
   notToldTeamId: string | null = null,
 ): Promise<(Side & { playerIds: string[] })[]> {
   const teams = await Promise.all(sides.map(({ teamId }) => teamsService.getTeam(teamId)));
   const opponentCaptain = teams[1]!.members.find((m) => m.teamRole === "CAPTAIN");
-  const told = [organizerUserId, opponentCaptain?.userId].filter(
-    (_captain, i) => sides[i]!.teamId !== notToldTeamId,
-  );
+  const told = organizerUserId
+    ? [organizerUserId, opponentCaptain?.userId].filter((_captain, i) => sides[i]!.teamId !== notToldTeamId)
+    : [];
   return sides.map((side, i) => ({
     ...side,
     playerIds: teams[i]!.members.map((m) => m.userId).filter((id) => !told.includes(id)),
@@ -494,7 +497,8 @@ export async function resolveEventNotifications(
         const byOpponent =
           payload.responsibleTeamId && payload.responsibleTeamId === payload.opponentTeamId;
         const otherCap = byOpponent ? challengerCap : opponentCap;
-        if (otherCap) recipients.push(otherCap);
+        // "Match cancelled" tells the Captains of a tournament match.
+        if (otherCap && !payload.isTournamentMatch) recipients.push(otherCap);
       }
       return Array.from(new Set(recipients)).map((recipientUserId) => ({
         recipientUserId,
@@ -752,11 +756,14 @@ export async function resolveEventNotifications(
           submitYours = ` Submit yours by ${formatDeadline(payload.submitBy)}.`;
         }
       }
+      // Only a tournament's score has this deadline. It counts already.
+      const canDispute = payload.disputeBy && now < new Date(payload.disputeBy);
+      const disputeIt = canDispute ? ` You can dispute it until ${formatDeadline(payload.disputeBy)}.` : "";
       return validRecipients.map((recipientUserId) => ({
         recipientUserId,
         type: "SCORE_SUBMITTED",
         title: "Score Submitted",
-        body: `${submitter} submitted a score.${submitYours}`,
+        body: `${submitter} submitted a score.${submitYours}${disputeIt}`,
         resourceType: "match",
         resourceId: payload.matchId,
         eventKey: `${eventKey}:${recipientUserId}`,
@@ -887,6 +894,15 @@ export async function resolveEventNotifications(
   }
 }
 
+/** Several events of one kind at once, for a transition that touches many matches. */
+export function recordOutboxEvents(
+  eventType: string,
+  events: { eventKey: string; payload: object }[],
+  tx: RepositoryContext,
+): Promise<void> {
+  return repo.createOutboxRecords(events.map((event) => ({ ...event, eventType })), tx);
+}
+
 /**
  * Inserts an outbox row into PostgreSQL within the given domain transaction.
  * If the domain transaction rolls back, this record is discarded automatically.
@@ -955,24 +971,25 @@ export async function sendReminder(
 }
 
 /**
- * Takes back an event that hasn't been sent, so it never is. Waits for one that is being sent.
+ * Takes back events that haven't been sent, so they never are. Waits for one that is being sent.
  */
-export async function withdrawOutboxEvent(
-  eventKey: string,
+export async function withdrawOutboxEvents(
+  eventKeys: string[],
   now: Date,
   tx: RepositoryContext,
 ): Promise<void> {
-  await repo.markOutboxRecordProcessed(eventKey, now, tx);
+  await repo.markOutboxRecordsProcessed(eventKeys, now, tx);
 }
 
-/** Which of these users were sent one of these events. */
-export async function getNotifiedUserIds(
-  userIds: string[],
-  eventKeys: string[],
+/** For each of these, whether one of its events was sent to its user, in the same order. */
+export async function wereNotified(
+  asked: { userId: string; eventKeys: string[] }[],
   tx: RepositoryContext,
-): Promise<Set<string>> {
-  const keys = userIds.flatMap((userId) => eventKeys.map((eventKey) => `${eventKey}:${userId}`));
-  return new Set(await repo.findRecipients(userIds, keys, tx));
+): Promise<boolean[]> {
+  const keys = asked.map(({ userId, eventKeys }) => eventKeys.map((eventKey) => `${eventKey}:${userId}`));
+  const userIds = [...new Set(asked.map(({ userId }) => userId))];
+  const sent = new Set(await repo.findSentEventKeys(userIds, keys.flat(), tx));
+  return keys.map((own) => own.some((key) => sent.has(key)));
 }
 
 /**
@@ -1006,7 +1023,7 @@ export async function processOutbox(
           tx,
         );
         // Before anything is sent: the event may have been withdrawn meanwhile.
-        if (!(await repo.markOutboxRecordProcessed(record.eventKey, now, tx))) return;
+        if ((await repo.markOutboxRecordsProcessed([record.eventKey], now, tx)) === 0) return;
         // Deliver notification to each recipient whose account still exists
         for (const notif of notifications) {
           if (deleted.has(notif.recipientUserId)) continue;

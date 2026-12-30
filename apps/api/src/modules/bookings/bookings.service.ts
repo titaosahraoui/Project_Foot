@@ -59,6 +59,7 @@ import { assertBookingCompatible } from "./booking-compatibility";
 import * as repo from "./bookings.repository";
 import { findBlockingDirectBookings } from "./direct-bookings/direct-bookings.repository";
 import { calculateReliability } from "./reliability";
+import { assertOrdinaryBooking, assertTeamsFreeOfTournaments } from "./tournament-bookings/tournament-bookings.service";
 
 const HOUR_MS = 60 * 60 * 1000;
 const OUTCOME_REPORT_WINDOW_MS = BOOKING_OUTCOME_REPORT_WINDOW_HOURS * HOUR_MS;
@@ -70,6 +71,14 @@ export { findObstacles, readCalendar, type TakenTime } from "./direct-bookings/d
 export * from "./direct-bookings/direct-bookings.service";
 export * from "./insights/insights.service";
 export * from "./weekly-bookings/weekly-bookings.service";
+// By name: tournaments and Bookings call each other, and under `tsx` an `export *` in such a cycle can come up empty.
+export {
+  bookTournamentMatches,
+  cancelTournamentBookings,
+  getTournamentBookings,
+  recordTournamentMatchPlayed,
+  type TournamentMatchToBook,
+} from "./tournament-bookings/tournament-bookings.service";
 
 export function toBookingDto(booking: repo.BookingWithRelations | any): BookingDto {
   return {
@@ -209,6 +218,7 @@ export function toBookingDetailDto(
     };
   }
 
+  const isTournament = Boolean(booking.tournamentMatchId);
   return {
     ...base,
     pitch: {
@@ -241,21 +251,23 @@ export function toBookingDetailDto(
       canCancel: Boolean(
         (booking.status === "PENDING_OWNER_CONFIRMATION" && isOrganizer) ||
           (booking.status === "CONFIRMED" &&
+            !isTournament &&
             !hasEnded &&
             (isOwner || isChallengerCaptain || isOpponentCaptain)),
       ),
       canSubmitScore: Boolean(
-        isOwner && booking.status === "CONFIRMED" && booking.match && hasEnded,
+        isOwner && !isTournament && booking.status === "CONFIRMED" && booking.match && hasEnded,
       ),
       canReportOutcome: Boolean(
         isOwner &&
+          !isTournament &&
           (booking.status === "CONFIRMED" ||
             booking.status === "CANCELLED_BY_OWNER" ||
             booking.status === "CANCELLED_BY_TEAM"),
       ),
       canAcceptOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
       canDisputeOutcome: Boolean(isChallengerCaptain || isOpponentCaptain),
-      canMarkPayment: Boolean(isOwner && booking.status === "CONFIRMED"),
+      canMarkPayment: Boolean(isOwner && !isTournament && booking.status === "CONFIRMED"),
     },
     acceptedConditions: comparison,
     comparison,
@@ -368,6 +380,12 @@ export async function createBooking(
         availableSlots: slot ? [slot] : [],
         now,
       });
+
+      await assertTeamsFreeOfTournaments(
+        [challenge.challengerTeamId, challenge.opponentTeamId],
+        { startAt: reqStart, endAt: reqEnd },
+        client,
+      );
 
       // Check active booking for challenge in client
       const activeInTx = await repo.findActiveBookingByChallengeId(challenge.id, client);
@@ -755,6 +773,9 @@ export async function confirmBooking(
       );
     }
 
+    // The draw can come between the request and this answer.
+    await assertTeamsFreeOfTournaments([fresh.challengerTeamId, fresh.opponentTeamId], fresh, tx);
+
     const applied = await repo.updateBookingIfStatus(
       bookingId,
       "PENDING_OWNER_CONFIRMATION",
@@ -779,7 +800,7 @@ export async function confirmBooking(
         pitchOwnerId: fresh.pitch.ownerId,
         startAt: fresh.startAt,
         endAt: fresh.endAt,
-        format: fresh.challenge.format,
+        format: fresh.challenge!.format,
       },
       tx,
     );
@@ -953,6 +974,7 @@ export async function updateBookingPaymentStatus(
       "FORBIDDEN",
     );
   }
+  assertOrdinaryBooking(existing, "Its Teams pay the Entry Fee, not this Booking.");
 
   // Refused on non-confirmed bookings
   if (existing.status !== "CONFIRMED") {
@@ -1008,6 +1030,7 @@ async function applyCancellation(
       challengerCaptainId: booking.organizerUserId,
       challengerTeamId: booking.challengerTeamId,
       opponentTeamId: booking.opponentTeamId,
+      isTournamentMatch: Boolean(booking.tournamentMatchId),
     },
     tx,
   );
@@ -1040,7 +1063,7 @@ export async function cancelUpcomingBookingsOfTeam(
       },
       tx,
     );
-    challengeIds.add(booking.challengeId);
+    if (booking.challengeId) challengeIds.add(booking.challengeId);
   }
   return challengeIds;
 }
@@ -1214,6 +1237,7 @@ export async function cancelBooking(
         "FORBIDDEN",
       );
     }
+    assertOrdinaryBooking(booking, "It can't be cancelled on its own.");
 
     return withTransaction(async (tx) => {
       const fresh = await repo.findBookingById(bookingId, tx);
@@ -1440,6 +1464,8 @@ export async function reportBookingOutcome(
       "FORBIDDEN",
     );
   }
+
+  assertOrdinaryBooking(booking, "Its score says who came.");
 
   // 2. Check for idempotent retry or conflict against existing report
   const existingReport = await repo.findOutcomeReportByBookingId(bookingId);
@@ -2252,7 +2278,7 @@ async function getCaptainQueueItems(userId: string, now: Date): Promise<ViewerAc
   const toBook = challengeActions.filter((a) => a.kind === "book").map((a) => a.challengeId);
   const latestBooking = new Map<string, { id: string; status: string }>();
   for (const b of await repo.findBookingsByChallengeIds(toBook)) {
-    if (!latestBooking.has(b.challengeId)) latestBooking.set(b.challengeId, b);
+    if (b.challengeId && !latestBooking.has(b.challengeId)) latestBooking.set(b.challengeId, b);
   }
 
   const items: ViewerActionQueueItem[] = [];

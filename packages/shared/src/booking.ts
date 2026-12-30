@@ -246,7 +246,8 @@ export const bookingSchema = z
   .object({
     id: z.string().uuid(),
     pitchId: z.string().uuid(),
-    challengeId: z.string().uuid(),
+    /** Null for a tournament match. Its `organizerUserId` is the Host, and its Price is 0. */
+    challengeId: z.string().uuid().nullable(),
     organizerUserId: z.string().uuid(),
     challengerTeamId: z.string().uuid(),
     opponentTeamId: z.string().uuid(),

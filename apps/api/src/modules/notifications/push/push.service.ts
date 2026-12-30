@@ -99,13 +99,13 @@ export async function queuePushes(
   await repo.createDeliveries({ notificationId, userId, expiresAt }, tx);
 }
 
-/** The pushes about this that haven't been sent yet never are. The Inbox keeps the notifications. */
+/** The pushes about these that haven't been sent yet never are. The Inbox keeps the notifications. */
 export function dropPushesAbout(
   resourceType: string,
-  resourceId: string,
+  resourceIds: string[],
   tx: RepositoryContext,
 ): Promise<void> {
-  return repo.dropWaiting({ resourceType, resourceId }, tx);
+  return repo.dropWaiting({ resourceType, resourceId: { in: resourceIds } }, tx);
 }
 
 // ---- Sending ----

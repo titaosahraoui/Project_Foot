@@ -203,6 +203,7 @@ export const applyVerifiedResultInputSchema = z.object({
     "MAJORITY",
     "CAPTAINS_AGREED",
     "ADMIN_RESOLVED",
+    "PITCH_OWNER",
   ]),
   /** The Players in each Team's kept Lineup. Empty when it kept none. */
   homePlayerIds: z.array(z.string().min(1)).default([]),
