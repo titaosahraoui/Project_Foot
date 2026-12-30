@@ -166,6 +166,11 @@ describe("why the API refused the time", () => {
       what: "The Pitch is closed from Tue, Dec 29, 20:00 to Tue, Dec 29, 21:00: Floodlights.",
       action: "Open the Closures",
     });
+    expect(clashCopy({ ...clash, kind: "TOURNAMENT_MATCH" })).toEqual({
+      what: "A tournament match has 20:00 to 21:00.",
+      wayOut: "Choose another time.",
+      action: null,
+    });
   });
 
   it("still says what kind it is before its details load", () => {

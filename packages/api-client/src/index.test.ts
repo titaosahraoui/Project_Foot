@@ -275,6 +275,41 @@ describe("ApiClient - Bookings methods", () => {
     ]);
   });
 
+  it("Tournament methods call the Host's endpoints, and saving ones carry their key", async () => {
+    const calls: string[] = [];
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      const key = new Headers(init?.headers).get("Idempotency-Key");
+      const path = String(url).replace("https://api.test/api/v1/tournaments", "");
+      calls.push([init?.method ?? "GET", path, key].filter((part) => part !== null).join(" "));
+      return { ok: true, text: async () => "{}" } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "desktop" });
+    const terms = { places: 8, durationMinutes: 60, closesAt: "2027-01-05T19:00:00.000Z" } as const;
+    await client.proposeTournamentSchedule({
+      ...terms,
+      pitchIds: ["p-1"],
+      days: ["2027-01-10"],
+      startMinute: 1080,
+      endMinute: 1380,
+    });
+    await client.checkTournamentSchedule({ ...terms, matches: [] });
+    await client.publishTournament(
+      { ...terms, matches: [], name: "Winter Cup", format: "FIVE_A_SIDE", entryFeeAmountMinor: 0, prize: "A cup" },
+      "key-1",
+    );
+    await client.getTournament("t-1");
+    await client.cancelTournament("t-1", { reason: "Flooded" }, "key-2");
+
+    expect(calls).toEqual([
+      "POST /schedule",
+      "POST /schedule/check",
+      "POST  key-1",
+      "GET /t-1",
+      "POST /t-1/cancel key-2",
+    ]);
+  });
+
   it("Insights methods ask for a period, for one Pitch or all, page by page for the Bookings", async () => {
     const calls: string[] = [];
     global.fetch = vi.fn().mockImplementation(async (url) => {

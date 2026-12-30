@@ -7,10 +7,11 @@ import {
 import type { RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as pitchesService from "../../pitches/pitches.service";
+import * as tournamentsService from "../../tournaments/tournaments.service";
 import { findBlockingBookings } from "../bookings.repository";
 import { findBlockingDirectBookings } from "./direct-bookings.repository";
 
-/** What a Direct Booking and a Weekly Booking have in common. */
+/** What a Direct Booking and a Weekly Booking have in common. Tournaments read the calendar the same way. */
 
 const MINUTE_MS = 60 * 1000;
 
@@ -68,14 +69,16 @@ export async function readCalendar(
   { exceptId, tx }: { exceptId?: string; tx?: RepositoryContext } = {},
 ): Promise<TakenTime[]> {
   const near = { from: addMinutes(from, -pitch.bufferMinutes), to };
-  const [bookings, directBookings, closures] = await Promise.all([
+  const [bookings, directBookings, tournamentMatches, closures] = await Promise.all([
     findBlockingBookings({ pitchId: pitch.id, ...near }, tx),
     findBlockingDirectBookings({ pitchIds: [pitch.id], ...near, exceptId }, tx),
+    tournamentsService.findHeldTimes({ pitchIds: [pitch.id], ...near }, tx),
     pitchesService.findActivePitchBlocks(pitch.id, from, to, tx),
   ]);
   return [
     ...bookings.map((b) => ({ ...b, kind: "BOOKING" as const })),
     ...directBookings.map((b) => ({ ...b, kind: "DIRECT_BOOKING" as const })),
+    ...tournamentMatches.map((m) => ({ ...m, kind: "TOURNAMENT_MATCH" as const })),
     ...closures.map((c) => ({
       id: c.id,
       kind: "CLOSURE" as const,

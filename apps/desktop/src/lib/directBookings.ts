@@ -204,6 +204,7 @@ export function clashCopy(clash: DirectBookingClash, detail?: ClashDetail): { wh
     return { what: "That time is free now.", wayOut: "You can save again.", action: null };
   }
   const time = `${formatAlgiersTime(clash.startAt)} to ${formatAlgiersTime(clash.endAt)}`;
+  if (clash.kind === "TOURNAMENT_MATCH") return { what: `A tournament match has ${time}.`, wayOut: "Choose another time.", action: null };
   if (clash.kind === "DIRECT_BOOKING") {
     return {
       what: `${detail?.customerName ?? "A Direct Booking"} has ${time}.`,

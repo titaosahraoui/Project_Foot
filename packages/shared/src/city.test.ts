@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CITIES, citySchema, isInCity, playerCitiesSchema, searchCentre } from "./city";
+import { CITIES, cityAt, citySchema, isInCity, playerCitiesSchema, searchCentre } from "./city";
 import { AVAILABILITY_MAX_RADIUS_KM } from "./matchmaking";
 
 const HYDRA = { lat: 36.74, lng: 3.04 };
@@ -34,6 +34,21 @@ describe("isInCity", () => {
     // One degree of latitude is about 111.19 km, and Blida's radius is 15 km.
     expect(isInCity({ lat: lat + 14.9 / 111.19, lng }, "BLIDA")).toBe(true);
     expect(isInCity({ lat: lat + 15.1 / 111.19, lng }, "BLIDA")).toBe(false);
+  });
+});
+
+describe("cityAt", () => {
+  it("is the city around a place, and none far from all of them", () => {
+    expect(cityAt(HYDRA)).toBe("ALGIERS");
+    expect(cityAt(ORAN_SEAFRONT)).toBe("ORAN");
+    expect(cityAt({ lat: 36.19, lng: 5.41 })).toBeNull(); // Sétif
+  });
+
+  it("is the nearest where two of them meet", () => {
+    // Boufarik, about 13 km from Blida's centre and 24 km from Algiers'.
+    const between = { lat: 36.57, lng: 2.91 };
+    expect(isInCity(between, "ALGIERS")).toBe(true);
+    expect(cityAt(between)).toBe("BLIDA");
   });
 });
 

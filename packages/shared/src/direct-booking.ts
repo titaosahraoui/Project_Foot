@@ -26,12 +26,12 @@ const customerPhoneSchema = z
   .trim()
   .regex(/^\+?[\d ().-]{5,24}$/, "Enter a phone number");
 const noteSchema = z.string().trim().max(BOOKING_MESSAGE_MAX_LENGTH);
-const priceAmountMinorSchema = z.number().int().nonnegative().max(PRICE_MAX_MINOR);
+export const priceAmountMinorSchema = z.number().int().nonnegative().max(PRICE_MAX_MINOR);
 /** Algiers is a whole number of hours from UTC, so its half-hours are UTC's. */
-const startAtSchema = utcDateTimeSchema.refine(
-  (startAt) => new Date(startAt).getTime() % HALF_HOUR_MS === 0,
-  { message: "A Direct Booking starts on the half-hour" },
-);
+export const isOnHalfHour = (startAt: string) => new Date(startAt).getTime() % HALF_HOUR_MS === 0;
+const startAtSchema = utcDateTimeSchema.refine(isOnHalfHour, {
+  message: "A Direct Booking starts on the half-hour",
+});
 
 const GAME_OPTION_SETS_BOTH = {
   message: "A Game Option sets the Format and the Duration",
@@ -147,7 +147,7 @@ export type PaginatedDirectBookings = z.infer<typeof paginatedDirectBookingsSche
 
 /** `details` of a 409 INVENTORY_CONFLICT: what already has the time, so the dashboard can open it. */
 export const directBookingClashSchema = z.object({
-  kind: z.enum(["BOOKING", "DIRECT_BOOKING", "CLOSURE"]),
+  kind: z.enum(["BOOKING", "DIRECT_BOOKING", "CLOSURE", "TOURNAMENT_MATCH"]),
   id: z.string().uuid(),
   startAt: utcDateTimeSchema,
   endAt: utcDateTimeSchema,

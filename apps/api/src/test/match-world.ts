@@ -129,6 +129,43 @@ export async function submitTestLineup(matchId: string, team: TestTeam, playerId
   });
 }
 
+/** A 5v5 challenge around Hydra, ready for `home`'s Captain to request a Booking for that hour. */
+export async function createAcceptedChallenge(home: TestTeam, away: TestTeam, startAt: Date): Promise<string> {
+  const window = { startAt, endAt: new Date(startAt.getTime() + HOUR_MS) };
+  const availability = (team: TestTeam) =>
+    prisma.teamAvailability.create({
+      data: {
+        ...window,
+        teamId: team.id,
+        createdById: team.captainId,
+        format: "FIVE_A_SIDE",
+        originLat: 36.75,
+        originLng: 3.05,
+        radiusKm: 15,
+        expiresAt: startAt,
+        status: "MATCHED",
+      },
+    });
+  const challenge = await prisma.matchChallenge.create({
+    data: {
+      ...window,
+      challengerTeamId: home.id,
+      opponentTeamId: away.id,
+      challengerAvailabilityId: (await availability(home)).id,
+      opponentAvailabilityId: (await availability(away)).id,
+      organizerUserId: home.captainId,
+      format: "FIVE_A_SIDE",
+      originLat: 36.75,
+      originLng: 3.05,
+      radiusKm: 15,
+      status: "ACCEPTED",
+      responseDeadline: startAt,
+      bookingDeadline: new Date(startAt.getTime() - 2 * HOUR_MS),
+    },
+  });
+  return challenge.id;
+}
+
 /** A match on a Pitch of its own, its Booking played and both outcomes accepted. */
 export async function createTestMatch(
   home: TestTeam,

@@ -52,6 +52,7 @@ function Clash({ clash, pitch, onOpen, onLeave }: { clash: DirectBookingClash; p
     BOOKING: booking.data,
     DIRECT_BOOKING: directBooking.data,
     CLOSURE: pitch?.blocks?.find((block) => block.id === clash.id),
+    TOURNAMENT_MATCH: undefined,
   };
   const { what, wayOut, action } = clashCopy(clash, details[clash.kind]);
 

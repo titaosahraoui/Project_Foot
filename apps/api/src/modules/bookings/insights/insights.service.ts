@@ -5,6 +5,7 @@ import type {
   PaginatedInsightsBookings,
   PitchDetail,
 } from "@footconnect/shared";
+import { addDays, startOfDay } from "../../../lib/algiers-day";
 import { HttpError } from "../../../middleware/error-handler";
 import * as pitchesService from "../../pitches/pitches.service";
 import {
@@ -16,7 +17,7 @@ import {
   occupancyOf,
   requestsOf,
 } from "./insights-numbers";
-import { addDays, daysSoFar, periodBefore, startOfDay, type Period } from "./insights-period";
+import { daysSoFar, periodBefore, type Period } from "./insights-period";
 import * as repo from "./insights.repository";
 
 /** The owner's Pitches, or the one asked for. Another owner's looks like one that doesn't exist. */

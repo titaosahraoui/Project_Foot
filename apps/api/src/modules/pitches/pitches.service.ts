@@ -4,6 +4,7 @@ import {
   CreatePitchBlockInput,
   CreatePitchBlockResponse,
   CreatePitchInput,
+  DirectBookingClash,
   GameOption,
   minutesToTimeString,
   Money,
@@ -24,6 +25,7 @@ import {
   getBlockingBookingsForPitch,
   getBlockingDirectBookingsForPitch,
 } from "../bookings/bookings.service";
+import { findHeldTimes } from "../tournaments/tournaments.service";
 import { findGameOptionById, toGameOption } from "./game-options/game-options.service";
 import { computeAvailableSlots, getOpenRanges } from "./inventory";
 import * as repo from "./pitches.repository";
@@ -195,6 +197,13 @@ export async function lockPitch(id: string, tx: RepositoryContext): Promise<Pitc
   return toPitchDetail(pitch);
 }
 
+/** Several Pitches at once, always in the order of their ids, so two callers never wait for each other. */
+export async function lockPitches(ids: string[], tx: RepositoryContext): Promise<PitchDetail[]> {
+  const pitches: PitchDetail[] = [];
+  for (const id of [...ids].sort()) pitches.push(await lockPitch(id, tx));
+  return pitches;
+}
+
 export function isWithinOperatingHours(pitch: PitchDetail, startAt: Date, endAt: Date): boolean {
   return getOpenRanges(pitch.availabilityRules, startAt, endAt).some(
     (open) => open.startAt <= startAt && open.endAt >= endAt,
@@ -304,6 +313,21 @@ export async function createPitchBlock(
     const pitch = await lockPitch(pitchId, tx);
     if (pitch.ownerId !== userId) {
       throw new HttpError(403, "Only the pitch owner can block this pitch");
+    }
+    const [held] = await findHeldTimes({ pitchIds: [pitchId], from: startAt, to: endAt }, tx);
+    if (held) {
+      const details: DirectBookingClash = {
+        kind: "TOURNAMENT_MATCH",
+        id: held.id,
+        startAt: held.startAt.toISOString(),
+        endAt: held.endAt.toISOString(),
+      };
+      throw new HttpError(
+        409,
+        "A tournament match has some of this time. Choose another time, or cancel the tournament",
+        "INVENTORY_CONFLICT",
+        details,
+      );
     }
     const block = await repo.createPitchBlock(
       pitchId,

@@ -51,6 +51,7 @@ import * as matchesService from "../matches/matches.service";
 import * as matchmakingService from "../matchmaking/matchmaking.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
 import * as notificationsService from "../notifications/notifications.service";
 import { haversineKm } from "../matchmaking/recommendation-score";
@@ -65,6 +66,7 @@ const RESULT_SUBMISSION_WINDOW_MS = MATCH_RESULT_SUBMISSION_WINDOW_HOURS * HOUR_
 
 export * from "./booking-compatibility";
 export { isBookingCollisionError } from "./bookings.repository";
+export { findObstacles, readCalendar, type TakenTime } from "./direct-bookings/direct-booking-rules";
 export * from "./direct-bookings/direct-bookings.service";
 export * from "./insights/insights.service";
 export * from "./weekly-bookings/weekly-bookings.service";
@@ -557,16 +559,17 @@ export async function getBookingById(
   return dto;
 }
 
-/** Every time taken on the Pitches: by Blocking Bookings and by booked Direct Bookings. */
+/** Every time taken on the Pitches: by Blocking Bookings, booked Direct Bookings and tournament matches. */
 async function findBlockingRanges(
   filter: { pitchIds: string[]; from: Date; to: Date },
   tx?: RepositoryContext,
 ): Promise<Array<BlockingRange & { pitchId: string }>> {
-  const [bookings, directBookings] = await Promise.all([
+  const [bookings, directBookings, tournamentMatches] = await Promise.all([
     repo.findBlockingBookingRanges(filter, tx),
     findBlockingDirectBookings(filter, tx),
+    tournamentsService.findHeldTimes(filter, tx),
   ]);
-  return [...bookings, ...directBookings].map(({ pitchId, startAt, endAt }) => ({
+  return [...bookings, ...directBookings, ...tournamentMatches].map(({ pitchId, startAt, endAt }) => ({
     pitchId,
     startAt,
     endAt,
