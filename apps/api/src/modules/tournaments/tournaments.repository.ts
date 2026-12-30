@@ -1,0 +1,63 @@
+import type { Prisma } from "@prisma/client";
+import { prisma } from "../../lib/prisma";
+import type { RepositoryContext } from "../../lib/transaction";
+
+const withMatches = { matches: { orderBy: { number: "asc" } } } satisfies Prisma.TournamentInclude;
+export type TournamentRecord = Prisma.TournamentGetPayload<{ include: typeof withMatches }>;
+
+export async function createTournament(
+  data: Prisma.TournamentUncheckedCreateInput,
+  matches: Prisma.TournamentMatchCreateManyTournamentInput[],
+  db: RepositoryContext,
+): Promise<string> {
+  const { id } = await db.tournament.create({
+    data: { ...data, matches: { createMany: { data: matches } } },
+    select: { id: true },
+  });
+  return id;
+}
+
+export function findTournamentById(
+  id: string,
+  db: RepositoryContext = prisma,
+): Promise<TournamentRecord | null> {
+  return db.tournament.findUnique({ where: { id }, include: withMatches });
+}
+
+/** Until the transaction ends, nothing else changes the tournament. */
+export async function lockTournamentById(
+  id: string,
+  db: RepositoryContext,
+): Promise<TournamentRecord | null> {
+  await db.$queryRaw`SELECT "id" FROM "tournaments" WHERE "id" = ${id} FOR UPDATE`;
+  return findTournamentById(id, db);
+}
+
+/** Cancels it, which frees every time it holds. */
+export async function cancelTournament(
+  id: string,
+  { cancelledAt, cancellationReason }: { cancelledAt: Date; cancellationReason: string },
+  db: RepositoryContext,
+): Promise<void> {
+  await db.tournament.update({
+    where: { id },
+    data: {
+      status: "CANCELLED",
+      cancelledAt,
+      cancellationReason,
+      matches: { updateMany: { where: {}, data: { holdsTime: false } } },
+    },
+  });
+}
+
+/** The matches that hold time on the Pitches, overlapping from..to. */
+export function findHeldTimes(
+  { pitchIds, from, to }: { pitchIds: string[]; from: Date; to: Date },
+  db: RepositoryContext = prisma,
+): Promise<{ id: string; pitchId: string; startAt: Date; endAt: Date }[]> {
+  return db.tournamentMatch.findMany({
+    where: { pitchId: { in: pitchIds }, holdsTime: true, startAt: { lt: to }, endAt: { gt: from } },
+    select: { id: true, pitchId: true, startAt: true, endAt: true },
+    orderBy: { startAt: "asc" },
+  });
+}

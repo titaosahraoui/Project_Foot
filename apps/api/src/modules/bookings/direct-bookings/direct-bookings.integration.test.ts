@@ -12,7 +12,13 @@ import {
   createTestUserWithRoles,
   disconnectTestDependencies,
 } from "../../../test/integration-helpers";
-import { clearMatchWorld, createTestPlayers, createTestTeam, type TestTeam } from "../../../test/match-world";
+import {
+  clearMatchWorld,
+  createAcceptedChallenge,
+  createTestPlayers,
+  createTestTeam,
+  type TestTeam,
+} from "../../../test/match-world";
 import { lockPitchById } from "../../pitches/pitches.repository";
 import * as service from "../bookings.service";
 
@@ -115,41 +121,7 @@ describe("Direct Bookings (#326)", { timeout: 60_000 }, () => {
     return res.body.map((s: { startAt: string }) => (new Date(s.startAt).getTime() - from.getTime()) / HOUR_MS);
   }
 
-  async function acceptedChallenge(startAt: Date): Promise<string> {
-    const window = { startAt, endAt: new Date(startAt.getTime() + HOUR_MS) };
-    const availability = (team: TestTeam) =>
-      prisma.teamAvailability.create({
-        data: {
-          ...window,
-          teamId: team.id,
-          createdById: team.captainId,
-          format: "FIVE_A_SIDE",
-          originLat: 36.75,
-          originLng: 3.05,
-          radiusKm: 15,
-          expiresAt: startAt,
-          status: "MATCHED",
-        },
-      });
-    const challenge = await prisma.matchChallenge.create({
-      data: {
-        ...window,
-        challengerTeamId: home.id,
-        opponentTeamId: away.id,
-        challengerAvailabilityId: (await availability(home)).id,
-        opponentAvailabilityId: (await availability(away)).id,
-        organizerUserId: home.captainId,
-        format: "FIVE_A_SIDE",
-        originLat: 36.75,
-        originLng: 3.05,
-        radiusKm: 15,
-        status: "ACCEPTED",
-        responseDeadline: startAt,
-        bookingDeadline: new Date(startAt.getTime() - 2 * HOUR_MS),
-      },
-    });
-    return challenge.id;
-  }
+  const acceptedChallenge = (startAt: Date) => createAcceptedChallenge(home, away, startAt);
 
   async function requestBooking(pitch: { id: string; gameOptionId: string }, startAt: Date, challengeId: string) {
     return request(app)

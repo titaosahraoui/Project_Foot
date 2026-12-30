@@ -43,6 +43,15 @@ export function isInCity(position: Coordinates, city: City): boolean {
   return haversineKm(position, centre) <= startingRadiusKm;
 }
 
+/** The city a place is in: the nearest, where two of them meet. */
+export function cityAt(position: Coordinates): City | null {
+  const distance = (city: City) => haversineKm(position, CITIES[city].centre);
+  const [nearest] = citySchema.options
+    .filter((city) => isInCity(position, city))
+    .sort((a, b) => distance(a) - distance(b));
+  return nearest ?? null;
+}
+
 /** The centre for a search in this city: the saved position if it is in the city, otherwise the city's centre. */
 export function searchCentre(city: City, savedPosition: Coordinates | null): Coordinates {
   return savedPosition && isInCity(savedPosition, city) ? savedPosition : CITIES[city].centre;

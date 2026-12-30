@@ -117,6 +117,12 @@ import type {
   UpdateWeeklyBookingInput,
   WeeklyBooking,
   WeeklyBookingCheck,
+  CancelTournamentInput,
+  CheckTournamentScheduleInput,
+  ProposeTournamentScheduleInput,
+  PublishTournamentInput,
+  Tournament,
+  TournamentSchedule,
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
@@ -382,6 +388,13 @@ export interface ApiClient {
   checkExtendWeeklyBooking(id: string, input: CheckExtendWeeklyBookingInput): Promise<WeeklyBookingCheck>;
   extendWeeklyBooking(id: string, input: ExtendWeeklyBookingInput, idempotencyKey: string): Promise<WeeklyBooking>;
   stopWeeklyBooking(id: string, idempotencyKey: string): Promise<WeeklyBooking>;
+
+  // Tournaments, for the Pitch Owner who hosts them. Both schedule calls list every match, and save nothing.
+  proposeTournamentSchedule(input: ProposeTournamentScheduleInput): Promise<TournamentSchedule>;
+  checkTournamentSchedule(input: CheckTournamentScheduleInput): Promise<TournamentSchedule>;
+  publishTournament(input: PublishTournamentInput, idempotencyKey: string): Promise<Tournament>;
+  getTournament(id: string): Promise<Tournament>;
+  cancelTournament(id: string, input: CancelTournamentInput, idempotencyKey: string): Promise<Tournament>;
 
   // What an owner's Pitches bring in, and the Bookings behind it
   getInsights(query: InsightsQuery): Promise<Insights>;
@@ -851,6 +864,23 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<WeeklyBooking>(`/api/v1/bookings/owner/weekly/${id}/stop`, {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    proposeTournamentSchedule: (input) =>
+      post<TournamentSchedule>("/api/v1/tournaments/schedule", input),
+    checkTournamentSchedule: (input) =>
+      post<TournamentSchedule>("/api/v1/tournaments/schedule/check", input),
+    publishTournament: (input, idempotencyKey) =>
+      request<Tournament>("/api/v1/tournaments", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    getTournament: (id) => request<Tournament>(`/api/v1/tournaments/${id}`),
+    cancelTournament: (id, input, idempotencyKey) =>
+      request<Tournament>(`/api/v1/tournaments/${id}/cancel`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
       }),
     getInsights: (query) =>
       request<Insights>(`/api/v1/bookings/owner/insights${insightsQueryString(query)}`),

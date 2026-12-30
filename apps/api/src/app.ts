@@ -19,6 +19,7 @@ import { notificationsRouter } from "./modules/notifications/notifications.route
 import { matchmakingRouter } from "./modules/matchmaking/matchmaking.routes";
 import { adminRouter } from "./modules/admin/admin.routes";
 import { ratingsRouter } from "./modules/ratings/ratings.routes";
+import { tournamentsRouter } from "./modules/tournaments/tournaments.routes";
 
 export function createApp(): Express {
   const app = express();
@@ -78,6 +79,7 @@ export function createApp(): Express {
   api.use("/notifications", notificationsRouter);
   api.use("/admin", adminRouter);
   api.use("/ratings", ratingsRouter);
+  api.use("/tournaments", tournamentsRouter);
   app.use("/api/v1", api);
 
   app.use(notFound);

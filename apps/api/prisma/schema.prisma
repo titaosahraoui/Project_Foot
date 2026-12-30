@@ -76,6 +76,8 @@ model User {
   invitationsReceived         Invitation[]             @relation("invitee")
   invitationsSent             Invitation[]             @relation("inviter")
   pitches                     Pitch[]
+  hostedTournaments           Tournament[]             @relation("hostedTournaments")
+  ownedTournaments            Tournament[]             @relation("ownedTournaments")
   refreshSessions             RefreshSession[]
   connectedAccounts           ConnectedAccount[]
   organizedChallenges         MatchChallenge[]
@@ -203,6 +205,7 @@ model Pitch {
   bookings          Booking[]
   directBookings    DirectBooking[]
   weeklyBookings    WeeklyBooking[]
+  tournamentMatches TournamentMatch[]
   gameOptions       GameOption[]
 
   @@map("pitches")
@@ -988,6 +991,76 @@ model MatchReply {
   @@index([userId])
   @@index([setById])
   @@map("match_replies")
+}
+
+// ---- Tournaments (owned by the tournaments module) ----
+
+enum TournamentStatus {
+  OPEN
+  CANCELLED
+}
+
+enum TournamentStage {
+  GROUP
+  QUARTER_FINAL
+  SEMI_FINAL
+  FINAL
+}
+
+model Tournament {
+  id                  String           @id @default(uuid())
+  /// Who runs it. In Spec 26 that is always the Pitch Owner.
+  hostId              String
+  pitchOwnerId        String
+  city                City
+  name                String
+  format              MatchFormat
+  durationMinutes     Int
+  /// 8 or 16.
+  places              Int
+  entryFeeAmountMinor Int
+  currency            String           @default("DZD")
+  prize               String
+  note                String?
+  closesAt            DateTime         @db.Timestamptz(3)
+  status              TournamentStatus @default(OPEN)
+  cancelledAt         DateTime?
+  cancellationReason  String?
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  host       User              @relation("hostedTournaments", fields: [hostId], references: [id], onDelete: Cascade)
+  pitchOwner User              @relation("ownedTournaments", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
+  matches    TournamentMatch[]
+
+  @@map("tournaments")
+}
+
+/// One match of a tournament, which holds its time on the Pitch from publication (ADR 0013).
+/// The database refuses two that hold overlapping times on one Pitch (see its migration).
+model TournamentMatch {
+  id           String          @id @default(uuid())
+  tournamentId String
+  number       Int
+  stage        TournamentStage
+  /// A to D, for a group match.
+  group        String?
+  /// Where each Team comes from. In a group match "A1" is the first place of group A. After the
+  /// groups, "A1" is the Team that finishes first in group A, and "W13" the winner of match 13.
+  home         String
+  away         String
+  pitchId      String
+  startAt      DateTime        @db.Timestamptz(3)
+  endAt        DateTime        @db.Timestamptz(3)
+  /// Nothing else can have this time. False once the tournament is cancelled.
+  holdsTime    Boolean         @default(true)
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  pitch      Pitch      @relation(fields: [pitchId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, number])
+  @@index([pitchId, startAt, endAt])
+  @@map("tournament_matches")
 }
 
 // ---- Match Result Consensus (Milestone 11) ----

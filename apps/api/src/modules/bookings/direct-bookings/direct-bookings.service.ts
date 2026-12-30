@@ -95,7 +95,12 @@ async function assertFree(
   const { clashes, warnings } = findObstacles(pitch, calendar, startAt, endAt);
   const [clash] = clashes;
   if (clash) {
-    const what = { BOOKING: "A Booking", DIRECT_BOOKING: "A Direct Booking", CLOSURE: "A Closure" }[clash.kind];
+    const what = {
+      BOOKING: "A Booking",
+      DIRECT_BOOKING: "A Direct Booking",
+      CLOSURE: "A Closure",
+      TOURNAMENT_MATCH: "A tournament match",
+    }[clash.kind];
     const details: DirectBookingClash = clash;
     throw new HttpError(409, `${what} already has this time`, "INVENTORY_CONFLICT", details);
   }

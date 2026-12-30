@@ -9,7 +9,12 @@ import { cn } from "@/lib/utils";
 import { agreementCopy, countDates } from "@/lib/weeklyBookings";
 import type { WeeklyDatesState } from "./useWeeklyDates";
 
-const KINDS: Record<DirectBookingClash["kind"], string> = { BOOKING: "Booking", DIRECT_BOOKING: "Direct Booking", CLOSURE: "Closure" };
+const KINDS: Record<DirectBookingClash["kind"], string> = {
+  BOOKING: "Booking",
+  DIRECT_BOOKING: "Direct Booking",
+  CLOSURE: "Closure",
+  TOURNAMENT_MATCH: "Tournament match",
+};
 
 interface WeeklyDatesProps {
   dates: WeeklyDatesState;
@@ -60,7 +65,7 @@ export function WeeklyDates({ dates, pitch, onOpenClash }: WeeklyDatesProps) {
                 {date.clashes.map((clash) => (
                   <span key={clash.id} className="flex items-start justify-between gap-2">
                     <span className="min-w-0 break-words">{clashText(clash, pitch)}</span>
-                    {clash.kind !== "CLOSURE" && (
+                    {(clash.kind === "BOOKING" || clash.kind === "DIRECT_BOOKING") && (
                       <Button
                         type="button"
                         variant="link"
