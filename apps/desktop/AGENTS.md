@@ -12,6 +12,7 @@ The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It repla
 - **The window only through `src/lib/appWindow.ts`** (ESLint enforces this): minimize, maximize, close, hiding in the tray and whether it is maximized.
 - **Windows alerts only through `src/lib/windowsAlert.ts`** (ESLint enforces this).
 - **Start with Windows only through `src/lib/autostart.ts`** (ESLint enforces this).
+- **Files only through `src/lib/saveFile.ts`** (ESLint enforces this). The save dialog is what allows writing: it adds the one file the owner chose, so never give the `fs` permissions a scope.
 - **Gates are for UX.** `beforeLoad` redirects keep users on pages that make sense for them; the API's role checks are what refuse access (ADR 0002).
 - **Typed links**: `<Link to="/pitches/$id" params={…}>` and `navigate({ to })`, never string `href`s built by hand.
 - **`src/routeTree.gen.ts` is generated** by the router plugin when Vite runs. It is committed; never edit it.
@@ -20,7 +21,7 @@ The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It repla
 
 ## Stack
 
-Tauri 2.13 (WebView2), Vite 8, React 19.2, TypeScript, TanStack Router 1.170 (file-based) and TanStack Query 5, Tailwind CSS 4.3, shadcn CLI 4 on Base UI 1.9 (style `base-vega`), lucide icons, Vitest 5. Rust side: `tauri` 2.13, `tauri-plugin-updater`, `tauri-plugin-process`, `tauri-plugin-single-instance`, `tauri-plugin-autostart`, `keyring-core` with `windows-native-keyring-store`.
+Tauri 2.13 (WebView2), Vite 8, React 19.2, TypeScript, TanStack Router 1.170 (file-based) and TanStack Query 5, Tailwind CSS 4.3, shadcn CLI 4 on Base UI 1.9 (style `base-vega`), lucide icons, Vitest 5. Rust side: `tauri` 2.13, `tauri-plugin-updater`, `tauri-plugin-process`, `tauri-plugin-single-instance`, `tauri-plugin-autostart`, `tauri-plugin-dialog`, `tauri-plugin-fs`, `keyring-core` with `windows-native-keyring-store`.
 
 **These versions are newer than most training data.** Check the installed package's types, or its docs for this version, before using an API. In particular, shadcn's Base UI components differ from the Radix ones in most examples (for instance `render` props instead of `asChild`), and Tailwind 4 has no `tailwind.config.js`. Base UI ships its docs in `node_modules/@base-ui/react/docs/`.
 
@@ -73,9 +74,10 @@ apps/desktop/
 
 **Weekly Bookings (#329).** Their dates are Direct Bookings, so they share the panels and the query key prefix. `useWeeklyDates` (`components/bookings/`) checks the dates of a new or extended one as the form changes, and saves only once the owner has agreed to the exact list of clashes and warnings on screen. The check never carries the customer's details, because it is cached. The rules and words are in `lib/weeklyBookings.ts`.
 
-**Insights (#335).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`. The API works out every number, so never add one up here.
+**Insights (#335, #336).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`, the exported file in `lib/insightsExport.ts`. The API works out every number, so never add one up here.
 
-- One answer holds the numbers, the hours and the requests, so they load, fail and retry as one. The Pitch list is a second area.
+- One answer holds the numbers, the hours and the requests, so they load, fail and retry as one. The Pitch list is a second area, and the unpaid Bookings a third.
+- Text that someone typed goes through `typedText` in the exported file, so Excel never runs a name as a formula.
 - The numbers change with any Booking: `invalidateOwnerBookingQueries` refreshes them, and an open page asks again each minute (`INSIGHTS_REFRESH_MS`).
 - The API refuses an Admin, so `getOwnerNavItems` leaves Insights out for them and `pitchOwnerGate` sends them home.
 - A `validateSearch` must set what it rejects to `undefined`, not leave it out: the router lays the result over the raw address, so a key left out comes back.

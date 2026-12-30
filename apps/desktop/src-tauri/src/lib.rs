@@ -25,6 +25,9 @@ pub fn run() {
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_notification::init())
     .plugin(tauri_plugin_autostart::Builder::new().build())
+    // The app can write only where the owner chooses: the save dialog adds that one file to what fs allows.
+    .plugin(tauri_plugin_fs::init())
+    .plugin(tauri_plugin_dialog::init())
     .manage(Credentials(store))
     .setup(|app| Ok(tray::create(app)?))
     .invoke_handler(tauri::generate_handler![

@@ -13,6 +13,7 @@ function seeded() {
     queryKeys.directBookings(null, "a", "b"),
     queryKeys.directBooking("d1"),
     queryKeys.insights({ startDay: "a", endDay: "b" }),
+    queryKeys.insightsUnpaid({ startDay: "a", endDay: "b" }),
     queryKeys.bookingDetail("b1"),
     queryKeys.bookingDetail("b2"),
     queryKeys.matchResultStatus("m1"),
@@ -35,6 +36,7 @@ describe("invalidateOwnerBookingQueries", () => {
     expect(stale(qc, queryKeys.directBookings(null, "a", "b"))).toBe(true);
     expect(stale(qc, queryKeys.directBooking("d1"))).toBe(true);
     expect(stale(qc, queryKeys.insights({ startDay: "a", endDay: "b" }))).toBe(true);
+    expect(stale(qc, queryKeys.insightsUnpaid({ startDay: "a", endDay: "b" }))).toBe(true);
     expect(stale(qc, queryKeys.bookingDetail("b1"))).toBe(false);
     expect(stale(qc, queryKeys.matchResultStatus("m1"))).toBe(false);
     expect(stale(qc, queryKeys.teamReliability("t1"))).toBe(false);

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "The main window: core APIs, the window buttons and drag strip the app draws itself, hiding the window in the tray or closing it for good, starting with Windows, the updater, relaunch after an update, showing a Windows alert, and the three Credential Manager commands.",
+  "description": "The main window: core APIs, the window buttons and drag strip the app draws itself, hiding the window in the tray or closing it for good, starting with Windows, the updater, relaunch after an update, showing a Windows alert, asking where to save a file and writing it there, and the three Credential Manager commands.",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -17,6 +17,8 @@
     "updater:default",
     "process:default",
     "notification:allow-notify",
+    "dialog:allow-save",
+    "fs:allow-write-text-file",
     "allow-get-refresh-token",
     "allow-set-refresh-token",
     "allow-delete-refresh-token"

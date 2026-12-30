@@ -2,9 +2,11 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useSearch } from "@tanstack/react-router";
 import { NewBookingButton } from "@/components/bookings/BookingPanels";
+import { ExportBookings } from "@/components/insights/ExportBookings";
 import { InsightsNumbers } from "@/components/insights/InsightsNumbers";
 import { PitchHours } from "@/components/insights/PitchHours";
 import { RequestNumbers } from "@/components/insights/RequestNumbers";
+import { UnpaidBookings } from "@/components/insights/UnpaidBookings";
 import { AreaError } from "@/components/layout/AreaError";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -20,7 +22,7 @@ import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
 const DEFAULT_PERIOD: InsightsPeriod = "this-month";
 
-/** Insights: what the owner's Pitches brought in over a period, when they are full, and what became of the requests. */
+/** Insights: what the owner's Pitches brought in over a period, when they are full, what became of the requests and who still owes. */
 export function InsightsView() {
   const search = useSearch({ from: "/_authenticated/insights" });
   const navigate = useNavigate({ from: "/insights" });
@@ -44,13 +46,14 @@ export function InsightsView() {
     refetchInterval: INSIGHTS_REFRESH_MS,
   });
   const insights = insightsQuery.data;
+  const isLoading = !insights && !insightsQuery.isError;
 
   function choose(next: InsightsSearch) {
     void navigate({ search: (prev) => ({ ...prev, ...next }), replace: true });
   }
 
   return (
-    <OwnerShell busy={!insights && !insightsQuery.isError}>
+    <OwnerShell busy={isLoading}>
       <PageHeader
         title="Insights"
         context={periodLabel(days)}
@@ -76,6 +79,7 @@ export function InsightsView() {
                 </NativeSelectOption>
               ))}
             </NativeSelect>
+            <ExportBookings query={query} disabled={!insights?.bookings.total} />
           </div>
         }
       />
@@ -96,23 +100,33 @@ export function InsightsView() {
               New Pitch
             </Link>
           </NothingYet>
-        ) : !insights ? (
-          !insightsQuery.isError && <InsightsSkeleton />
         ) : (
           <>
-            {hasNothingYet(insights) && (
+            {isLoading && <NumbersSkeleton />}
+            {insights && hasNothingYet(insights) && (
               <NothingYet title={`No Bookings${pitch ? ` on ${pitch.name}` : ""} ${periodName}${isOver ? "" : " yet"}`}>
                 <NewBookingButton start={pitch && { pitchId: pitch.id }} />
               </NothingYet>
             )}
-            <InsightsNumbers
-              insights={insights}
-              // A Booking that runs past midnight can still be on after the period's last day.
-              stillToCome={!isOver ? `Still to come ${periodName}` : insights.money.stillToComeAmountMinor > 0 ? "Still to come" : null}
-            />
+            {insights && (
+              <InsightsNumbers
+                insights={insights}
+                // A Booking that runs past midnight can still be on after the period's last day.
+                stillToCome={!isOver ? `Still to come ${periodName}` : insights.money.stillToComeAmountMinor > 0 ? "Still to come" : null}
+              />
+            )}
             <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-              <PitchHours hours={insights.hours} bufferNote={bufferNote(pitches ?? [], pitchId)} />
-              <RequestNumbers requests={insights.requests} />
+              {insights ? (
+                <PitchHours hours={insights.hours} bufferNote={bufferNote(pitches ?? [], pitchId)} />
+              ) : isLoading ? (
+                <Skeleton className="h-[480px] rounded-xl" />
+              ) : (
+                <div aria-hidden />
+              )}
+              <div className="flex min-w-0 flex-col gap-6">
+                {insights ? <RequestNumbers requests={insights.requests} /> : isLoading && <Skeleton className="h-64 rounded-xl" />}
+                <UnpaidBookings query={query} />
+              </div>
             </div>
           </>
         )}
@@ -142,18 +156,12 @@ function NothingYet({ title, children }: { title: string; children: ReactNode })
   );
 }
 
-function InsightsSkeleton() {
+function NumbersSkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-hidden>
-      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, i) => (
-          <Skeleton key={i} className="h-32 rounded-xl" />
-        ))}
-      </div>
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
-        <Skeleton className="h-[480px] rounded-xl" />
-        <Skeleton className="h-64 rounded-xl" />
-      </div>
+    <div className="grid grid-cols-2 gap-4 xl:grid-cols-4" aria-hidden>
+      {Array.from({ length: 4 }, (_, i) => (
+        <Skeleton key={i} className="h-32 rounded-xl" />
+      ))}
     </div>
   );
 }

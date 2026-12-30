@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import type { DirectBooking } from "@footconnect/shared";
+import type { DirectBooking, InsightsBooking, InsightsQuery } from "@footconnect/shared";
 import { api } from "./api";
 import { queryKeys } from "./queryKeys";
 
@@ -33,12 +33,22 @@ export async function invalidateOwnerBookingQueries(
   await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 }
 
-/** Every Direct Booking in a time range. The API sends at most 100 at once, and a calendar with some missing looks free. */
-export async function getAllDirectBookings(range: { from: string; to: string; pitchId?: string }): Promise<DirectBooking[]> {
-  const all: DirectBooking[] = [];
+/** Every item of a paged list. The API sends at most 100 at once. */
+async function getAll<T>(getPage: (paging: { page: number; pageSize: number }) => Promise<{ items: T[] }>): Promise<T[]> {
+  const all: T[] = [];
   for (let page = 1; ; page++) {
-    const { items } = await api.getDirectBookings({ ...range, page, pageSize: 100 });
+    const { items } = await getPage({ page, pageSize: 100 });
     all.push(...items);
     if (items.length < 100) return all;
   }
+}
+
+/** Every Direct Booking in a time range: a calendar with some missing looks free. */
+export function getAllDirectBookings(range: { from: string; to: string; pitchId?: string }): Promise<DirectBooking[]> {
+  return getAll((paging) => api.getDirectBookings({ ...range, ...paging }));
+}
+
+/** Every Booking behind the Insights numbers, or only the unpaid ones, in order of time. */
+export function getAllInsightsBookings(query: InsightsQuery & { unpaid?: boolean }): Promise<InsightsBooking[]> {
+  return getAll((paging) => api.getInsightsBookings({ ...query, ...paging }));
 }
