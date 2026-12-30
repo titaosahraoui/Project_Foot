@@ -11,6 +11,7 @@ import {
   type WeeklyBooking,
   type WeeklyBookingCheck,
 } from "@footconnect/shared";
+import { addDays, dayOf, startOfDay } from "../../../lib/algiers-day";
 import {
   hashIdempotencyRequest,
   readIdempotentResult,
@@ -34,7 +35,6 @@ import {
   findDirectBookingById,
   updateUnpaidWeeklyDates,
 } from "../direct-bookings/direct-bookings.repository";
-import { addDays, dayOf, startOfDay } from "../insights/insights-period";
 import * as repo from "./weekly-bookings.repository";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
