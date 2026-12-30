@@ -1792,8 +1792,21 @@ export async function disputeMatchResult(
   now: Date = new Date(),
 ): Promise<MatchResultDisputeDto> {
   const parsed = disputeMatchResultInputSchema.parse(input);
+  // Locked first: the other Captain, the deadline or a new Captain can come before this.
+  return withTransaction(async (tx) => {
+    await repo.lockMatch(matchId, tx);
+    return disputeLockedMatch(actorId, matchId, parsed, now, tx);
+  });
+}
 
-  const match = await repo.findMatchWithConsensus(matchId);
+async function disputeLockedMatch(
+  actorId: string,
+  matchId: string,
+  parsed: DisputeMatchResultInput,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<MatchResultDisputeDto> {
+  const match = await repo.findMatchWithConsensus(matchId, tx);
   if (!match) {
     throw new HttpError(404, "Match not found", "NOT_FOUND");
   }
@@ -1875,59 +1888,49 @@ export async function disputeMatchResult(
     );
   }
 
-  const result = await withTransaction(async (tx) => {
-    await repo.lockMatch(matchId, tx);
-    // The other Captain, or the deadline, can come first.
-    const fresh = await repo.findMatchWithConsensus(matchId, tx);
-    if (fresh?.consensusWindow?.status !== "OPEN") {
-      throw new HttpError(409, "This score can't be disputed any more", "STATE_CONFLICT");
-    }
-    const dispute = await repo.createMatchResultDispute(
-      {
-        matchId,
-        openedById: actorId,
-        reason: parsed.reason,
-        status: "OPEN",
-      },
-      tx,
-    );
-
-    await repo.updateMatchConsensusWindow(
+  const dispute = await repo.createMatchResultDispute(
+    {
       matchId,
-      {
-        status: "DISPUTED",
-        ...(window.dissentingRole ? {} : { dissentingRole: role }),
-      },
-      tx,
-    );
-    await repo.updateMatchStatus(matchId, "DISPUTED", tx);
+      openedById: actorId,
+      reason: parsed.reason,
+      status: "OPEN",
+    },
+    tx,
+  );
 
-    await notificationsService.recordOutboxEvent(
-      `result:disputed:${match.id}`,
-      "result.disputed",
-      {
-        matchId: match.id,
-        homeCaptainId: match.homeCaptainId,
-        awayCaptainId: match.awayCaptainId,
-        pitchOwnerId: match.pitchOwnerId,
-      },
-      tx,
-    );
+  await repo.updateMatchConsensusWindow(
+    matchId,
+    {
+      status: "DISPUTED",
+      ...(window.dissentingRole ? {} : { dissentingRole: role }),
+    },
+    tx,
+  );
+  await repo.updateMatchStatus(matchId, "DISPUTED", tx);
 
-    metrics.incrementCounter("disputes", { type: "match_result" });
-    logLifecycleTransition({
-      actorId,
-      matchId,
-      transition: "match.dispute",
-      previousState: match.status,
-      nextState: "DISPUTED",
-      metadata: { reason: parsed.reason },
-    });
+  await notificationsService.recordOutboxEvent(
+    `result:disputed:${match.id}`,
+    "result.disputed",
+    {
+      matchId: match.id,
+      homeCaptainId: match.homeCaptainId,
+      awayCaptainId: match.awayCaptainId,
+      pitchOwnerId: match.pitchOwnerId,
+    },
+    tx,
+  );
 
-    return toMatchResultDisputeDto(dispute);
+  metrics.incrementCounter("disputes", { type: "match_result" });
+  logLifecycleTransition({
+    actorId,
+    matchId,
+    transition: "match.dispute",
+    previousState: match.status,
+    nextState: "DISPUTED",
+    metadata: { reason: parsed.reason },
   });
 
-  return result;
+  return toMatchResultDisputeDto(dispute);
 }
 
 export function toMatchResultDisputeDetailedDto(

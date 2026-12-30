@@ -359,9 +359,10 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     const match = matchOf(tournament, 1);
     const captain = captainOf(match.awayTeam!.id);
     const dispute = () => send("post", `/api/v1/matches/${match.matchId}/disputes`, captain.token, { reason: "We won 3-0" });
-    const disputed = await dispute();
+    // Sent twice at once, as when the first answer is slow.
+    const [disputed, again] = await Promise.all([dispute(), dispute()]);
     expect(disputed.status, JSON.stringify(disputed.body)).toBe(200);
-    expect((await dispute()).body).toEqual(disputed.body);
+    expect(again.body).toEqual(disputed.body);
     // Elo waits for the Admin, whatever the time.
     await finalizeConsensusWindows(new Date(Date.now() + 25 * HOUR_MS));
     expect(await ratingChanges(match)).toEqual([]);
