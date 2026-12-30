@@ -250,7 +250,7 @@ A tournament's Booking is created confirmed, with a price of 0 and payment Waive
 - It uses `bookings.service`, `matches.service`, `teams.service` (`getTeamStrengths`), `pitches.service` (`lockPitch`) and `notifications.service`, and never their tables.
 - `matches.service.scheduleFromConfirmedBooking` creates the match from the tournament's Booking, so participants, reminders and the kept Lineup are the same as today. It sends "Are you in?" for each match, which the message about the draw has to replace.
 - `verifyMatchResult` stays the only way to a Verified Result. `matches.service` tells `tournaments.service` when a score is entered, verified or changed.
-- The worker gets the closing date, the 12 hours for the draw, the 12 hours for the score and the 24 hours for a dispute. PostgreSQL holds the state, and every job can run twice.
+- The worker gets the closing date, the 12 hours for the draw, the 12 hours for the score and the 24 hours for a dispute. PostgreSQL holds the state, and every job can run twice. Nothing asks Captains for a score today (`requestMatchScores` is never called), so asking them after 12 hours is new.
 - Publishing, accepting, drawing, withdrawing, moving and cancelling take an idempotency key. The draw's random seed is stored with it.
 - Contracts: a new `packages/shared/src/tournament.ts`.
 - Local world: one tournament open for entries, one in its groups, and one finished.
@@ -271,6 +271,8 @@ The interview didn't cover these. They follow the closest existing rule, and can
 - [ ] Whether Algerian rules allow paid entry with a cash prize, and whether a public tournament needs a permit. Neither has been checked. Both need someone qualified before the first tournament opens
 - [ ] Who the first Host is, so that the schedule can be tried on real Operating Hours
 - [ ] When this is released. Specs 18 to 25 are on `dev` and would go out with it. To play on 8 February, entries close by 6 February, so Teams need the app in January
+
+- [ ] What keeps the pilot API awake. Asleep, it runs no deadline: the draw, a forgotten score and the end of a dispute all wait until someone opens an app. A free uptime service that pings `/health` is enough (`docs/operations/pilot-api.md`)
 
 ## Documents to update
 
