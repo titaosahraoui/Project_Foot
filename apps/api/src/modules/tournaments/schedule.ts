@@ -27,6 +27,9 @@ export interface ScheduleRequest {
 
 export const addMinutes = (time: Date, minutes: number) => new Date(time.getTime() + minutes * MINUTE_MS);
 const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -DAY_STARTS_AT_MINUTE));
+/** A match can run past the hour a day starts at, so `earlier` must be over too. */
+const isOnLaterDay = (later: ScheduledMatch, earlier: ScheduledMatch) =>
+  matchDay(later.startAt) > matchDay(earlier.startAt) && later.startAt >= earlier.endAt;
 const teamInBoth = (a: MatchPlan, b: MatchPlan) => [a.home, a.away].find((team) => team === b.home || team === b.away);
 
 /** Every free time for a match on the Pitches, one after another with the Buffer between them, in order. */
@@ -39,7 +42,8 @@ function findTimes({ durationMinutes, pitches, days, startMinute, endMinute, not
       for (let startAt = addMinutes(startOfDay(day), startMinute); ; startAt = addMinutes(startAt, 30)) {
         const endAt = addMinutes(startAt, durationMinutes);
         if (endAt > closes) break;
-        if (startAt < from || !isFree(pitchId, startAt, endAt)) continue;
+        const runsIntoNextDay = matchDay(addMinutes(endAt, -1)) !== matchDay(startAt);
+        if (startAt < from || runsIntoNextDay || !isFree(pitchId, startAt, endAt)) continue;
         free.push({ pitchId, startAt, endAt });
         from = addMinutes(endAt, bufferMinutes);
       }
@@ -102,11 +106,11 @@ export function findScheduleProblem(matches: ScheduledMatch[]): string | null {
         return `Matches ${a.number} and ${b.number} overlap on the same Pitch`;
       }
       if (a.stage !== b.stage) {
-        if (matchDay(b.startAt) > matchDay(a.startAt)) continue;
+        if (isOnLaterDay(b, a)) continue;
         return `Match ${b.number} must be on a later day than match ${a.number}, which is in an earlier round`;
       }
       const team = teamInBoth(a, b);
-      if (team && matchDay(a.startAt) === matchDay(b.startAt)) {
+      if (team && !isOnLaterDay(a, b) && !isOnLaterDay(b, a)) {
         return `${team} would play twice on the same day, in matches ${a.number} and ${b.number}`;
       }
     }

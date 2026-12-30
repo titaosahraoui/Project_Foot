@@ -69,7 +69,7 @@ describe("the proposed schedule", () => {
           { hours: "18:00 to 22:00", startMinute: 18 * 60, endMinute: 22 * 60 },
           { hours: "21:30 to 02:30", startMinute: 21.5 * 60, endMinute: 2.5 * 60 },
           { hours: "00:30 to 03:30", startMinute: 30, endMinute: 3.5 * 60 },
-          { hours: "04:00 to 09:00", startMinute: 4 * 60, endMinute: 9 * 60 },
+          { hours: "05:00 to 10:00", startMinute: 5 * 60, endMinute: 10 * 60 },
         ].map((hours) => ({ pitches, ...hours })),
       ),
     )("no Team plays twice on one evening, on $pitches Pitches from $hours", ({ pitches, startMinute, endMinute }) => {
@@ -92,6 +92,12 @@ describe("the proposed schedule", () => {
       const group = matches.filter((m) => m.stage === "GROUP");
       const played = group.flatMap((m) => [m.home, m.away].map((team) => `${team} ${evening(m.startAt)}`));
       expect(new Set(played).size).toBe(played.length);
+      // Nor two matches at once, when one runs past the hour a new day starts at.
+      for (const team of new Set(group.flatMap((m) => [m.home, m.away]))) {
+        const own = group.filter((m) => m.home === team || m.away === team);
+        own.sort((a, b) => a.startAt.getTime() - b.startAt.getTime());
+        expect(own.slice(1).every((m, i) => m.startAt >= own[i]!.endAt)).toBe(true);
+      }
       // Every Team meets the three others of its group once.
       const pairs = group.map((m) => [m.home, m.away].sort().join(" v "));
       expect(new Set(pairs).size).toBe((places / 4) * 6);
@@ -146,14 +152,13 @@ describe("the proposed schedule", () => {
 
 describe("the Host's own times", () => {
   const matches = proposeSchedule(request());
-  const problem = (number: number, change: Partial<ScheduledMatch>) =>
-    findScheduleProblem(
-      matches.map((m) => {
-        if (m.number !== number) return m;
-        const startAt = change.startAt ?? m.startAt;
-        return { ...m, ...change, startAt, endAt: new Date(startAt.getTime() + HOUR_MS) };
-      }),
-    );
+  const move = (from: ScheduledMatch[], number: number, change: Partial<ScheduledMatch>) =>
+    from.map((m) => {
+      if (m.number !== number) return m;
+      const startAt = change.startAt ?? m.startAt;
+      return { ...m, ...change, startAt, endAt: new Date(startAt.getTime() + HOUR_MS) };
+    });
+  const problem = (number: number, change: Partial<ScheduledMatch>) => findScheduleProblem(move(matches, number, change));
 
   it("can't have a Team twice on one evening, also after midnight", () => {
     expect(problem(5, { startAt: at("2027-02-08", "20:00") })).toBe(
@@ -161,6 +166,16 @@ describe("the Host's own times", () => {
     );
     expect(problem(5, { startAt: at("2027-02-09", "05:30") })).toContain("matches 1 and 5");
     expect(problem(5, { startAt: at("2027-02-09", "06:00") })).toBeNull();
+  });
+
+  it("can't have a Team in two matches at once, or a round before the last one is over, around 06:00", () => {
+    const late = { startAt: at("2027-02-09", "05:30") };
+    const next = { startAt: at("2027-02-09", "06:00"), pitchId: "b" };
+    expect(findScheduleProblem(move(move(matches, 1, late), 5, next))).toContain("A1 would play twice");
+    const final = { startAt: at("2027-02-12", "06:00"), pitchId: "b" };
+    expect(findScheduleProblem(move(move(matches, 14, { startAt: at("2027-02-12", "05:30") }), 15, final))).toContain(
+      "Match 15 must be on a later day than match 14",
+    );
   });
 
   it("can't have a round on the same day as the one before", () => {
