@@ -265,7 +265,7 @@ The interview didn't cover these. They follow the closest existing rule, and can
 - In Insights, an Entry Fee belongs to the day of the tournament's first match.
 - A knockout match that a Team might reach doesn't block an ordinary Booking. The Captain is warned.
 - Two places in a tournament can't be asked for by the same Team, and a declined Team can't ask again.
-- A fee can be marked before accepting, so the Entry Fee, prize and Format are also locked once a Team has paid. They stay locked if the Team withdraws.
+- A fee can be marked before accepting, so the Entry Fee, prize and Format are also locked once a Team has paid. They stay locked if the Team withdraws. Undoing the mark of a Team that was never accepted unlocks them, so a mistake can be corrected.
 - The match length and the number of places can't change at all, because every time depends on them. The Host cancels and publishes another.
 - A Team can wait for an answer from two tournaments with dates in common. The second Host can't accept it.
 

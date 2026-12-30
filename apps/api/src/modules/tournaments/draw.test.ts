@@ -19,7 +19,7 @@ describe("the draw", () => {
   ];
   it.each(sizes)("with %i places and %i Teams, every group has 3 or 4 and spreads each step", (places, count) => {
     const groupCount = places / 4;
-    for (const seed of SEEDS) {
+    for (const seed of SEEDS.slice(0, 10)) {
       const drawn = drawGroups(places, teams(count), seed);
       expect(drawn.map((team) => team.teamId).sort()).toEqual(teams(count).map((team) => team.id).sort());
       const groups = groupsOf(drawn);

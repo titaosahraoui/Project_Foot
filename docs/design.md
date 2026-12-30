@@ -217,7 +217,7 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 **The terms**
 
 - Entries close at least 48 hours before the first match. The Host can move the closing date until the Draw, also after it has passed.
-- The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws.
+- The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws. Undoing the mark, before any Team is accepted, unlocks them.
 - The match length and the number of places never change, because every match time depends on them. The Host cancels and publishes another.
 
 **Entries**

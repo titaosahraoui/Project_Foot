@@ -364,7 +364,7 @@ export async function drawTournament(
     "Tournament",
     async (current, tx) => {
       assertHost(current, userId);
-      if (current.status !== "DRAWN") await makeDraw(current, now, tx);
+      if (!current.drawnAt) await makeDraw(current, now, tx);
       return id;
     },
   );

@@ -8,7 +8,7 @@ import { withTransaction, type RepositoryContext } from "../../../lib/transactio
 import { HttpError } from "../../../middleware/error-handler";
 import * as matchesService from "../../matches/matches.service";
 import * as teamsService from "../../teams/teams.service";
-import { matchDay } from "../schedule";
+import { haveDaysInCommon, matchDay } from "../schedule";
 import { lockTournamentById, type TournamentRecord } from "../tournaments.repository";
 import {
   assertHost,
@@ -65,19 +65,9 @@ function assertEntriesOpen(tournament: TournamentRecord, now: Date): void {
   if (now >= tournament.closesAt) throw conflict("Entries are closed");
 }
 
-/** From the day of its first match to the day of its last. */
-function datesOf(matches: { startAt: Date }[]): { first: string; last: string } {
-  const days = matches.map((match) => matchDay(match.startAt)).sort();
-  return { first: days[0]!, last: days.at(-1)! };
-}
-
 async function assertNoOverlap(tournament: TournamentRecord, teamId: string, tx: RepositoryContext): Promise<void> {
-  const { first, last } = datesOf(tournament.matches);
   const others = await repo.findOtherTournamentsOfTeam({ teamId, tournamentId: tournament.id }, tx);
-  const overlapping = others.find((other) => {
-    const dates = datesOf(other.matches);
-    return dates.first <= last && first <= dates.last;
-  });
+  const overlapping = others.find((other) => haveDaysInCommon(tournament.matches, other.matches));
   if (overlapping) throw conflict(`This Team is already in ${overlapping.name}, which has dates in common`);
 }
 
