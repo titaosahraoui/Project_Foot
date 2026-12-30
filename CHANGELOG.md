@@ -2,6 +2,57 @@
 
 What changed in each platform release. Versions follow [semantic versioning](https://semver.org). The dashboard's installer has its own version: see [Releases](CONTRIBUTING.md#releases).
 
+## Unreleased
+
+Specs 18 to 25, merged into `dev` since 1.1.0. A Team fills up from one link, Players say whether they're coming, and a Pitch Owner runs every customer and every payment from the dashboard.
+
+### Players (mobile app)
+
+- **Team links:** a Captain shares one link, QR code or Team code, and any Player who has it can join for 7 days. A personal invitation now reaches the Player's Inbox, and the Captain is told when someone joins.
+- **Replies:** every Player of both Teams is told about a match and answers In or Out in one tap. The Captain sees who is coming, can answer for a Player, and is told when someone in the Lineup is Out.
+- **Reminders** reach Captains before a challenge, a Booking request or a score is due.
+- **Promotions:** reaching a higher Division plays an animation once, and the match page can replay it. Each Division has its own badge, with the distance to the next one and a ladder. Level 4 is now called Gold and level 5 Platinum; they were Platinum and Emerald.
+- **Cities:** Players choose where they play, and can add an approximate location, in place of typing coordinates. Each Team has a Home city, opponent searches start from a city, and each city has its own Leaderboard. The app knows Algiers, Blida and Oran.
+- **Accounts:** a Player can delete their account, and a Captain chooses who takes over. Every Player has a Player code that a Captain can type in place of an email. Profile lists the Sign-in methods.
+- **Ready but switched off:** Google and Apple sign-in, and pushes with a switch for each kind. The app says "Coming soon" until each is on.
+
+### Pitch Owners and Admins (Windows dashboard)
+
+- **Direct Bookings** record customers who call or walk in, and **Weekly Bookings** the groups that play every week. Players aren't offered that time.
+- **Insights** shows what the Pitches took, what is unpaid, which hours stay empty and what became of the requests, for a week up to three months. It exports the Bookings to a file for Excel.
+- **Alerts:** the dashboard refreshes itself every 15 seconds and announces new requests. With another window in front, Windows shows the alert.
+- **The tray:** closing the window keeps a Pitch Owner's dashboard running next to the clock. It can also start with Windows.
+- One app bar replaces the Windows title bar.
+
+### Marketing site
+
+- A privacy policy, "Delete your account" and the Join page a Team link leads to, in French and English.
+
+### Platform
+
+- A match that keeps the saved Lineup leaves out Players who are Out: they get no Appearance and aren't rated.
+- A Booking and a Direct Booking can't take the same time: whoever takes time locks the Pitch first ([ADR 0011](docs/adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)).
+- Deleting an account erases the person and keeps the matches ([ADR 0008](docs/adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md)). Staff can do it with `delete-player`.
+- A Direct Booking's customer details are erased 12 months after it ends.
+- `pnpm local-world` starts a private, seeded world for both apps. The seed refuses any database or Redis that isn't on the same computer.
+- Twelve database migrations. The merge to `main` applies those the pilot doesn't have yet.
+
+### Fixed
+
+- The Player app stopped loading pages after 15 minutes, until it was reopened.
+- A notification showed the other Captain's score before the reader had submitted their own.
+- The Team that sent a challenge wasn't told when the other Team cancelled the confirmed Booking.
+- A Player who belongs to both Teams in a match could see their Elo change under the wrong Team. A match's Captain still sees it from their own Team's side.
+
+### Known limits
+
+- Google and Apple sign-in (#303), pushes (#321) and Team links that open the app without the web page (#333) wait for keys, a domain, our own builds and a check on real phones: see [the pilot runbook](docs/operations/pilot-api.md).
+- No check on a real phone is recorded for the ladder, the Promotion animation, searching by city, deleting an account, Player codes, Sign-in methods, Replies or Team links.
+- The pilot API sleeps most of the time, because GitHub runs the keep-alive far less often than asked. Asleep, it sends no reminders: see [what the free plans mean](docs/operations/pilot-api.md#what-the-free-plans-mean).
+- Nothing tells a Captain to submit the score when a match ends. They first hear about it when somebody else submits one, or from the reminder 12 hours before the deadline.
+- The privacy policy doesn't mention the customers of Direct Bookings yet, and nobody qualified has checked what Algerian law asks for (#313). Both are due before the first real customer is entered.
+- A Player with exactly four rated matches at the release sees "You start in" on a match from before it.
+
 ## 1.1.0 (2026-12-24)
 
 Every Player now has an Elo, and opponents are chosen by who is in the Team.

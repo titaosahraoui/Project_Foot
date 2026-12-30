@@ -1,7 +1,7 @@
 # FootConnect Product Design
 
-**Status:** Living design. The core loop is built; sections marked _(spec #n)_ are in progress.
-**Pilot market:** Algiers, Algeria. Blida and Oran are planned next _(spec #282)_
+**Status:** Living design. It describes what is built on `dev`. A mark such as _(spec #282)_ names the issue that added a rule, not work in progress.
+**Pilot market:** Algiers, Algeria. Blida and Oran are built but not open _(spec #282)_
 **Vocabulary:** [`GLOSSARY.md`](../GLOSSARY.md) · **Decisions:** [`adr/`](adr/) · **System shape:** [`architecture.md`](architecture.md)
 
 ## Purpose
@@ -29,6 +29,11 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Team Elo and records update exactly once per verified match.
 - Every Player has a Player Elo that moves only on a Verified Result, shown on their player card. _(spec #236)_
 - Opponents are chosen by the Players a Team has now, through its Strength. _(spec #236)_
+- A Captain gets a whole Team together with one link. _(spec #314)_
+- Every Player hears about a match and says whether they're coming, early enough for the Captain to act. _(spec #312)_
+- People are reminded before a deadline, not only told after it. _(spec #311)_
+- The dashboard is the only calendar a Pitch Owner needs, with customers from outside FootConnect in it. _(spec #313)_
+- A Pitch Owner knows in under a minute what they earned, what they're owed and when their Pitches are empty. _(spec #315)_
 - Each app serves one audience, with complete and recoverable lifecycle experiences.
 
 ## Non-goals
@@ -169,7 +174,7 @@ Acceptance means the Teams agreed to play within the stored conditions. It doesn
 - **Closure** (`PitchBlock`): a specific window when the Pitch is out of service.
 - **Slot:** derived, never stored. A Slot is a window for one Game Option. It starts on the half-hour, sits inside Operating Hours and after the Lead Time, and overlaps no Closure, and no Blocking Booking or Direct Booking plus its Buffer.
 
-The hourly price per Pitch is being replaced by Game Options. Each existing hourly rate migrates into a 60-minute Game Option at the Pitch's current size. _(spec #11)_
+A Pitch has no hourly price and no size of its own: Game Options replaced both. _(spec #11)_
 
 ### Booking
 

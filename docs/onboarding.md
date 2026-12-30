@@ -22,11 +22,15 @@ Amateur Teams in Algiers can usually find a pitch and a few friends. What's hard
 2. FootConnect recommends opponents and says why each one fits: level, distance, Format and time.
 3. The Captain sends a **challenge**. The other Captain accepts or declines.
 4. The challenging Captain, now the **Organizer**, books a Pitch at a fixed price.
-5. The **Pitch Owner** confirms, and the match exists.
+5. The **Pitch Owner** confirms, and the match exists. Every Player of both Teams then says whether they're **In** or **Out**.
 6. After the match, both Captains and the Pitch Owner each submit the score without seeing the others.
 7. When the scores agree, the result is verified, and the **Elo** of both Teams and of the Players in their Lineups changes.
 
-Pitch Owners get a second benefit: every Team has a **reliability** record, built from whether it turned up to past Bookings.
+Pitch Owners get more than Bookings:
+
+- Every Team has a **reliability** record, built from whether it turned up to past Bookings.
+- Customers who call or walk in go on the same calendar, as **Direct Bookings**, so Players aren't offered that time.
+- **Insights** shows what their Pitches took, what is unpaid and which hours stay empty.
 
 **What we don't do:** take payments (Teams pay at the venue), run a social feed, or offer chat.
 
@@ -44,27 +48,30 @@ An account has exactly one Role ([ADR 0002](adr/0002-single-role-accounts-admin-
 
 We use the same words in code, UI, issues and conversation. The [glossary](../GLOSSARY.md) has them all. These come up daily:
 
-| Say             | Not                  | Meaning                                          |
-| --------------- | -------------------- | ------------------------------------------------ |
-| **Team**        | Squad, club          | Players who play together under one Captain      |
-| **Pitch**       | Field, venue         | One playing surface                              |
-| **Booking**     | Reservation          | A request to use a Pitch for an agreed match     |
-| **Game Option** | Hourly rate, package | A Format, a Duration and a fixed Price           |
-| **Slot**        | Opening              | A time a Game Option can be booked; never stored |
+| Say                | Not                     | Meaning                                                                         |
+| ------------------ | ----------------------- | ------------------------------------------------------------------------------- |
+| **Team**           | Squad, club             | Players who play together under one Captain                                     |
+| **Pitch**          | Field, venue            | One playing surface                                                             |
+| **Booking**        | Reservation             | A request to use a Pitch for an agreed match                                    |
+| **Game Option**    | Hourly rate, package    | A Format, a Duration and a fixed Price                                          |
+| **Slot**           | Opening                 | A time a Game Option can be booked; never stored                                |
+| **Reply**          | RSVP, attendance        | A Player's In or Out for one match                                              |
+| **Direct Booking** | Walk-in, manual booking | Time given to a customer from outside FootConnect; it has no Teams and no match |
 
 ## The rules that matter most
 
 [`design.md`](design.md) is the full rulebook. These shape most of the code:
 
-| Rule                                | How it works                                                                                                 |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| **Accepting isn't booking**         | An accepted challenge means "we agree to play". There's no match until the Pitch Owner confirms the Booking. |
-| **A Pitch can't be double-booked**  | PostgreSQL itself refuses overlapping Bookings. Checks in the code only give friendlier errors.              |
-| **Three scores**                    | All three agree: verified. Two agree: the third has 24 hours to dispute. None agree: an Admin decides.       |
-| **Team Elo is zero-sum**            | What one Team gains the other loses. A new Team starts from its first Lineup's average Player Elo, or 1000.  |
-| **Only a verified result counts**   | It changes Team Elo and Player Elo together, exactly once.                                                   |
-| **Reliability isn't Elo**           | Elo says how well a Team plays. Reliability says whether it turns up.                                        |
-| **An owner's cancellation is free** | If the Pitch Owner cancels, neither Team's reliability is affected.                                          |
+| Rule                                | How it works                                                                                                                                                                                                                    |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Accepting isn't booking**         | An accepted challenge means "we agree to play". There's no match until the Pitch Owner confirms the Booking.                                                                                                                    |
+| **A Pitch can't be double-booked**  | PostgreSQL itself refuses overlapping Bookings. Between Bookings and Direct Bookings, which are two tables, whoever takes time locks the Pitch first ([ADR 0011](adr/0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)). |
+| **A Reply is only for the Team**    | The other Team and the Pitch Owner never see it. A Lineup the Captain sets always wins over a Reply.                                                                                                                            |
+| **Three scores**                    | All three agree: verified. Two agree: the third has 24 hours to dispute. None agree: an Admin decides.                                                                                                                          |
+| **Team Elo is zero-sum**            | What one Team gains the other loses. A new Team starts from its first Lineup's average Player Elo, or 1000.                                                                                                                     |
+| **Only a verified result counts**   | It changes Team Elo and Player Elo together, exactly once.                                                                                                                                                                      |
+| **Reliability isn't Elo**           | Elo says how well a Team plays. Reliability says whether it turns up.                                                                                                                                                           |
+| **An owner's cancellation is free** | If the Pitch Owner cancels, neither Team's reliability is affected.                                                                                                                                                             |
 
 A match moves through these states:
 
@@ -125,6 +132,7 @@ Reading these files in order is the fastest way to understand the backend. All p
 | Recommend opponents           | `modules/matchmaking/matchmaking.service.ts` | `modules/matchmaking/recommendation-score.ts`    |
 | Work out free Slots           | `modules/pitches/pitches.service.ts`         | `modules/pitches/inventory.ts`                   |
 | Request and confirm a Booking | `modules/bookings/bookings.service.ts`       | `modules/bookings/booking-compatibility.ts`      |
+| Say who is coming             | `modules/matches/replies/replies.service.ts` | `modules/matches/kick-off-lineups.ts`            |
 | Submit and compare scores     | `modules/matches/matches.service.ts`         | `modules/matches/result-consensus.ts`            |
 | Update Elo                    | `modules/ratings/ratings.service.ts`         | `modules/ratings/elo.ts`                         |
 | Update reliability            | `modules/bookings/bookings.service.ts`       | `modules/bookings/reliability.ts`                |
@@ -170,13 +178,13 @@ To use a real phone, start the [local world](seed-accounts.md#the-local-world) w
 
 The seed builds a small world with one live example of each stage. Every password is `password123`.
 
-| Sign in as                    | On        | Try                                                  |
-| ----------------------------- | --------- | ---------------------------------------------------- |
-| `captain.a@footconnect.local` | Mobile    | Find an opponent, book a Pitch, submit a score       |
-| `captain.b@footconnect.local` | Mobile    | Accept or decline a challenge                        |
-| `player.a2@footconnect.local` | Mobile    | See what a Player who isn't Captain can do           |
-| `owner@footconnect.local`     | Dashboard | Confirm a Booking request, look at tonight's matches |
-| `admin@footconnect.local`     | Dashboard | Resolve a disputed result, create a Pitch Owner      |
+| Sign in as                    | On        | Try                                                            |
+| ----------------------------- | --------- | -------------------------------------------------------------- |
+| `captain.a@footconnect.local` | Mobile    | Find an opponent, book a Pitch, submit a score                 |
+| `captain.b@footconnect.local` | Mobile    | Accept or decline a challenge                                  |
+| `player.a2@footconnect.local` | Mobile    | See what a Player who isn't Captain can do                     |
+| `owner@footconnect.local`     | Dashboard | Confirm a Booking request, add a Direct Booking, open Insights |
+| `admin@footconnect.local`     | Dashboard | Resolve a disputed result, create a Pitch Owner                |
 
 [`seed-accounts.md`](seed-accounts.md) describes everyone. Run the seed again whenever you want a fresh start.
 
@@ -209,9 +217,12 @@ The seed builds a small world with one live example of each stage. Every passwor
 - **Versions are very new.** Expo 58, Vite 8 and Tauri 2 are newer than most tutorials, and than most AI assistants' training. Check the docs for the exact version.
 - **Some files are generated.** Never edit `apps/desktop/src/routeTree.gen.ts`, or anything in a `components/ui/` folder, by hand.
 - **A browser isn't a phone.** Expo's web preview hides real layout problems. Check Player app changes in Expo Go before calling them done.
+- **Expo Go isn't our own build.** Real pushes, Google sign-in and links that open the app work only in a build of ours. All three are also off until the owner switches them on: see the [pilot runbook](operations/pilot-api.md).
 - **Times are stored in UTC** and shown in `Africa/Algiers`.
 - **Integration tests don't run in CI.** Run `pnpm --filter @footconnect/api test:integration` yourself when you change the API.
-- **One deadline differs between the docs and the code.** `design.md` gives Pitch Owners 12 hours to answer a Booking request; the code gives 24. The code is what runs today, and the final number is still to be decided.
+- **Two things differ between the docs and the code.** The code is what runs today.
+  - `design.md` gives Pitch Owners 12 hours to answer a Booking request; the code gives 24. The final number is still to be decided.
+  - `design.md` lists a "Score requested" message, but nothing calls `requestMatchScores`, so nothing is sent when a match ends. Captains first hear about it when somebody else submits a score, or from the reminder 12 hours before the deadline.
 - **`CLAUDE.md` and `AGENTS.md` are identical.** They guide people and AI agents alike. Edit both together.
 
 ## Where to find answers

@@ -109,13 +109,14 @@ The health endpoint provides granular dependency status across all architectural
 ### 3.3 Degradation Semantics & Fault Isolation Invariant
 
 - **Database Down (HTTP 503)**:
-  If PostgreSQL or Redis is unreachable, `status: "down"` is returned with HTTP 503 Service Unavailable.
-- **Worker Missing / Degraded (HTTP 200)**:
-  If the lifecycle worker is down, slow, or missing heartbeat (`worker.status: "missing"` or `"stale"`):
+  If PostgreSQL is unreachable, `status: "down"` is returned with HTTP 503 Service Unavailable.
+- **Redis or Worker Missing / Degraded (HTTP 200)**:
+  If Redis is unreachable, or the lifecycle worker is down, slow, or missing its heartbeat (`worker.status: "missing"` or `"expired"`):
   - Overall status degrades to `"degraded"`.
   - HTTP status code remains **`200 OK`**.
   - `postgres: true` and `db: true` **MUST remain true**.
   - **Invariant**: A missing or delayed worker degrades system health, but does NOT mark the database down or fail API routing.
+- **Pushes** aren't part of `/health`. The logs that say whether Expo, Apple or Google refused one are listed in [the pilot runbook](pilot-api.md#3-check-on-a-real-phone).
 
 ---
 
