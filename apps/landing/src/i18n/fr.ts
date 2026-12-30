@@ -430,7 +430,7 @@ export const fr: Messages = {
       body: "Demandez le lien de l'équipe à votre capitaine. Il se trouve dans l'onglet «\u00a0Team\u00a0» de l'application, sous «\u00a0Invite your Team\u00a0». Un code d'équipe compte huit caractères, par exemple K7M4-QX9P.",
     },
     withoutJavaScript:
-      "Votre code d'équipe, ce sont les huit caractères après le # dans l'adresse de cette page. Dans l'application FootConnect, ouvrez l'onglet «\u00a0Team\u00a0», appuyez sur «\u00a0Have a Team code?\u00a0» et saisissez-le.",
+      "Votre code d'équipe, ce sont les huit caractères après le # dans l'adresse de cette page. Dans l'application FootConnect, ouvrez l'onglet «\u00a0Team\u00a0», appuyez sur «\u00a0Have a Team code?\u00a0» et saisissez-le. Si l'adresse ne contient pas de code, demandez le lien de l'équipe à votre capitaine.",
     noApp: {
       title: "Vous n'avez pas encore l'application\u00a0?",
       afterSigningUp:

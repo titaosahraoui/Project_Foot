@@ -431,7 +431,7 @@ export const en = {
       body: "Ask your Captain for the Team link. It's in the app's Team tab, under “Invite your Team”. A Team code has eight characters, like K7M4-QX9P.",
     },
     withoutJavaScript:
-      "Your Team code is the eight characters after the # in this page's address. In the FootConnect app, open the Team tab, tap “Have a Team code?” and enter it.",
+      "Your Team code is the eight characters after the # in this page's address. In the FootConnect app, open the Team tab, tap “Have a Team code?” and enter it. If the address has no code, ask your Captain for the Team link.",
     noApp: {
       title: "Don't have the app yet?",
       afterSigningUp:
