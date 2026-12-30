@@ -250,7 +250,7 @@ In the site's Vercel project, for Production, then deploy it again. The build st
 | `VITE_APPLE_TEAM_ID`        | The team's 10 characters, under Membership details                                                       |
 | `VITE_ANDROID_FINGERPRINTS` | The SHA-256 fingerprint of each key that signs the app, comma-separated. Not the SHA-1 shown next to it   |
 
-`eas credentials --platform android`, run in `apps/mobile`, shows the fingerprint of our own builds. **Google Play signs the app again with its own key:** once the app is there, add the one from Play Console, under **App signing**.
+`eas credentials --platform android`, run in `apps/mobile`, shows the fingerprint of our own builds: choose the `preview` profile, and let it create a key if there is none. **Google Play signs the app again with its own key:** once the app is there, add the one from Play Console, under **App signing**.
 
 Check that both answer `200` with `content-type: application/json`, and no redirect:
 
@@ -280,7 +280,10 @@ If the page opens instead of the app:
 
 ### Switch it off again
 
-Remove the two variables and deploy the site. Newly installed apps open the page. Phones that already have the app may take a week or more to notice.
+Remove the two variables and deploy the site. It isn't immediate:
+
+- **iPhone:** a new install can still read Apple's copy for a day. Phones that already have the app check about once a week.
+- **Android:** up to Android 14, a phone that already has the app keeps opening the links in it until the app is updated or installed again.
 
 ## Changing the database
 

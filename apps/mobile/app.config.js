@@ -18,7 +18,9 @@ module.exports = ({ config }) => {
   if (googleServicesFile) android.googleServicesFile = googleServicesFile;
 
   // The site's Team links open the app, once the site names this app too (apps/landing/src/lib/appLinks.ts).
-  const siteHost = /^https:\/\/([^/:]+)/.exec(process.env.EXPO_PUBLIC_SITE_URL?.trim() ?? "")?.[1];
+  // In lower case: Android compares the host letter by letter.
+  const siteUrl = process.env.EXPO_PUBLIC_SITE_URL?.trim().toLowerCase() ?? "";
+  const siteHost = /^https:\/\/([^/:]+)/.exec(siteUrl)?.[1];
   if (siteHost) {
     ios.associatedDomains = [`applinks:${siteHost}`];
     android.intentFilters = [
