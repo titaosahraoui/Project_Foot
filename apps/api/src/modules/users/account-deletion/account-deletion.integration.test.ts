@@ -800,6 +800,29 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
     expect(await tablesContaining([leaver.user.displayName])).toEqual([]);
   });
 
+  it("takes it back too when it is being sent at the same moment", async () => {
+    const [captain, leaver] = [await player(), await player()];
+    const team = await newTeam(captain);
+    const { body: link } = await post(captain, `/teams/${team.id}/link`).expect(200);
+    await post(leaver, "/teams/links/join", { code: link.code }).expect(200);
+
+    // The worker's transaction: it has claimed the event, and commits once the deletion is under way.
+    const { deleting } = await prisma.$transaction(async (tx) => {
+      const event = { startsWith: notificationsService.playerJoinedKey(leaver.user.id) };
+      await tx.notificationOutbox.updateMany({ where: { eventKey: event }, data: { processedAt: new Date() } });
+      const deleting = deleteAccount(leaver).then((res) => res.status);
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const { eventKey } = await tx.notificationOutbox.findFirstOrThrow({ where: { eventKey: event } });
+      await notificationsService.createNotification(
+        { recipientUserId: captain.user.id, type: "TEAM_PLAYER_JOINED", title: "t", body: "b", eventKey },
+        tx,
+      );
+      return { deleting };
+    });
+    expect(await deleting).toBe(204);
+    expect(await notificationsOf(captain, "TEAM_PLAYER_JOINED")).toEqual([]);
+  });
+
   it("never leaves a Player who joins at the same moment in an archived Team", async () => {
     for (let round = 0; round < 5; round++) {
       const [captain, joiner] = [await player(), await player()];

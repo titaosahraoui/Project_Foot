@@ -322,9 +322,11 @@ export async function transferCaptain(
     throw new HttpError(409, "Target user is not an active member of this team");
   }
 
-  const updatedTeam = await withTransaction((tx) =>
-    moveCaptaincy(teamId, userId, input.newCaptainUserId, tx),
-  );
+  const updatedTeam = await withTransaction(async (tx) => {
+    // Not while the new Captain is being removed.
+    await repo.lockTeam(teamId, tx);
+    return moveCaptaincy(teamId, userId, input.newCaptainUserId, tx);
+  });
   const [rating, reliability] = await Promise.all([
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),

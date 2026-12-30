@@ -140,8 +140,9 @@ export async function deleteNotificationsOf(
 /** Deletes the events whose key starts like this, with everyone's notifications of them. */
 export async function deleteEvents(eventKeyPrefix: string, db: RepositoryContext): Promise<void> {
   const where = { eventKey: { startsWith: eventKeyPrefix } };
-  await db.notification.deleteMany({ where });
+  // The events first: that waits for the worker to finish sending one it has claimed.
   await db.notificationOutbox.deleteMany({ where });
+  await db.notification.deleteMany({ where });
 }
 
 // ---------------------------------------------------------------------------

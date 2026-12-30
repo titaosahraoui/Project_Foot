@@ -187,7 +187,7 @@ describe("Team links (integration, #330)", { timeout: 60_000 }, () => {
     await as(yacine).remove(team.id, yacine.user.id).expect(204); // leaves by themselves
     expect(await playersOf(team)).toEqual([team.captain.user.id]);
 
-    await as(yacine).join(team.code).expect(200);
+    await as(yacine).join(team.code).expect(200); // the link is still the same
     expect(await playersOf(team)).toHaveLength(2);
     expect(await messagesTo(team.captain)).toHaveLength(2);
   });
@@ -252,16 +252,12 @@ describe("Team links (integration, #330)", { timeout: 60_000 }, () => {
     await as(await player()).join(link.code).expect(200);
   });
 
-  it("keeps the link when a Player leaves, and makes none for a Team without one", async () => {
+  it("makes no link for a Team without one when the Captain removes a Player", async () => {
     const team = await newLink();
-    const leaving = await player();
-    await as(leaving).join(team.code).expect(200);
-    await as(leaving).remove(team.id, leaving.user.id).expect(204);
-    expect((await as(team.captain).readLink(team.id)).body.code).toBe(team.code);
-
-    await as(leaving).join(team.code).expect(200);
+    const removed = await player();
+    await as(removed).join(team.code).expect(200);
     await prisma.teamLink.delete({ where: { teamId: team.id } });
-    await as(team.captain).remove(team.id, leaving.user.id).expect(204);
+    await as(team.captain).remove(team.id, removed.user.id).expect(204);
     expect((await as(team.captain).readLink(team.id)).body).toBeNull();
   });
 
