@@ -97,6 +97,13 @@ describe("findNewPairings", () => {
       expect(pairingsOf(tournament(8, a1Out, SEMI_FINALS), daysIn(13))).toEqual({});
     });
 
+    it("gives the open place to the Team that should be in the started match", () => {
+      // a3 finishes first, a1 second and a2 third. a1 is playing a3's match, so a3 takes a2's.
+      const a3First: Scores = { ...GROUP_A, ...GROUP_B, 5: [0, 3], 9: [3, 0] };
+      expect(pairingsOf(tournament(8, a3First, SEMI_FINALS))).toEqual({ 13: ["a3", "b2"], 14: ["b1", "a1"] });
+      expect(pairingsOf(tournament(8, a3First, SEMI_FINALS), daysIn(13))).toEqual({ 14: ["b1", "a3"] });
+    });
+
     it("still changes the second place when the started match has the right first", () => {
       // a3 beats a2 in match 10, by enough to finish second. a1 is still first.
       const a3Second: Scores = { ...GROUP_A, ...GROUP_B, 10: [0, 5] };

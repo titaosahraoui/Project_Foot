@@ -30,18 +30,17 @@ export async function createOrGetNotification(data: CreateNotificationInput, db:
   return { notification, isNew: count === 1 };
 }
 
-/** Which of these users have a notification with one of these event keys. */
-export async function findRecipients(
+/** Which of these event keys these users have a notification with. */
+export async function findSentEventKeys(
   userIds: string[],
   eventKeys: string[],
   db: RepositoryContext,
 ): Promise<string[]> {
   const rows = await db.notification.findMany({
     where: { recipientUserId: { in: userIds }, eventKey: { in: eventKeys } },
-    select: { recipientUserId: true },
-    distinct: ["recipientUserId"],
+    select: { eventKey: true },
   });
-  return rows.map((row) => row.recipientUserId);
+  return rows.map((row) => row.eventKey);
 }
 
 export async function findNotificationById(
@@ -195,6 +194,11 @@ export async function createOutboxRecord(
   }
 }
 
+/** Several at once. One already recorded stays as it is. */
+export async function createOutboxRecords(data: CreateOutboxRecordInput[], db: RepositoryContext): Promise<void> {
+  await db.notificationOutbox.createMany({ data, skipDuplicates: true });
+}
+
 /** Records an event whose notifications are sent with it. False if it was already recorded. */
 export async function createProcessedOutboxRecord(
   data: { eventKey: string; eventType: string; payload: Prisma.InputJsonValue; processedAt: Date },
@@ -222,20 +226,20 @@ export async function findUnprocessedOutboxRecords(
   });
 }
 
-/** False if it was already processed. Until the transaction ends, nobody else can process it. */
-export async function markOutboxRecordProcessed(
-  eventKey: string,
+/** How many weren't processed yet. Until the transaction ends, nobody else can process them. */
+export async function markOutboxRecordsProcessed(
+  eventKeys: string[],
   processedAt: Date,
   db: RepositoryContext,
-): Promise<boolean> {
+): Promise<number> {
   const { count } = await db.notificationOutbox.updateMany({
-    where: { eventKey, processedAt: null },
+    where: { eventKey: { in: eventKeys }, processedAt: null },
     data: {
       processedAt,
       lastError: null,
     },
   });
-  return count === 1;
+  return count;
 }
 
 export async function markOutboxRecordFailed(

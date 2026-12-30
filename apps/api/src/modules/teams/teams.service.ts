@@ -163,6 +163,16 @@ export async function isActiveTeamMember(
   return membership?.status === "ACTIVE";
 }
 
+function captainIdOf(team: repo.TeamWithMembers): string {
+  const captain = team.members.find(
+    (m) => m.role === "CAPTAIN" && m.status === "ACTIVE",
+  );
+  if (!captain) {
+    throw new HttpError(404, "Active captain not found for team", "NOT_FOUND");
+  }
+  return captain.userId;
+}
+
 export async function getActiveCaptainId(
   teamId: string,
   tx?: RepositoryContext,
@@ -171,13 +181,12 @@ export async function getActiveCaptainId(
   if (!team) {
     throw new HttpError(404, "Team not found", "NOT_FOUND");
   }
-  const captain = team.members.find(
-    (m) => m.role === "CAPTAIN" && m.status === "ACTIVE",
-  );
-  if (!captain) {
-    throw new HttpError(404, "Active captain not found for team", "NOT_FOUND");
-  }
-  return captain.userId;
+  return captainIdOf(team);
+}
+
+/** The Captain of each of these Teams. */
+export async function getActiveCaptainIds(teamIds: string[], tx: RepositoryContext): Promise<Map<string, string>> {
+  return new Map((await repo.findTeamsByIds(teamIds, tx)).map((team) => [team.id, captainIdOf(team)]));
 }
 
 export async function createTeam(userId: string, input: CreateTeamInput): Promise<TeamDetail> {

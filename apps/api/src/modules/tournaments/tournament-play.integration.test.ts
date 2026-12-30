@@ -25,6 +25,7 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
   let ownerId: string;
   let owner: string;
   let admin: string;
+  let adminId: string;
   /** Eight Captains, each alone in a Team. Every test has a tournament of its own for them. */
   let captains: Captain[];
 
@@ -35,6 +36,7 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     ownerId = ownerAccount!.user.id;
     owner = ownerAccount!.accessToken;
     admin = adminAccount!.accessToken;
+    adminId = adminAccount!.user.id;
     captains = await Promise.all(
       Array.from({ length: 8 }, async () => {
         const { user, accessToken } = await createTestUserWithRoles(app, ["PLAYER"]);
@@ -347,6 +349,9 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     // The shootout decided who went on. For Elo the match is a draw.
     await finalizeConsensusWindows(new Date(Date.now() + 25 * HOUR_MS));
     expect((await ratingChanges(semiFinal)).map((change) => Number(change.actualScore))).toEqual([0.5, 0.5]);
+
+    const cancelled = await send("post", `${BASE}/${tournament.id}/cancel`, owner, { reason: "Test" }, randomUUID());
+    expect(cancelled.body).toMatchObject({ status: "CANCELLED", winner: null });
   });
 
   /** A2's Captain disputes the first match, which A1 won 1-0. An Admin gives it to A2, 3-0. */
@@ -386,6 +391,7 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     expect(booked.matchId).not.toBe(replaced.matchId);
     const old = await prisma.match.findUniqueOrThrow({ where: { id: replaced.matchId! }, include: { booking: true } });
     expect([old.status, old.booking.status]).toEqual(["CANCELLED", "CANCELLED_BY_OWNER"]);
+    expect(old.booking.cancelledByUserId).toBe(adminId);
 
     // Both Teams are told.
     await tellEveryone();
@@ -409,6 +415,25 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
       expect(teamsOf(after, number)).toEqual(teamsOf(before, number));
       expect(matchOf(after, number).matchId).toBe(matchOf(before, number).matchId);
     }
+  });
+
+  it("an Admin's correction doesn't book a match whose time something else has taken since", async () => {
+    const before = await playGroups(await drawnTournament());
+    const [a1, a2, b1, b2] = ["A1", "A2", "B1", "B2"].map((place) => teamAt(before, place));
+    // Its Booking was cancelled, as when a Team's last Player deletes their account.
+    const { id, bookingId, matchId, pitchId, startAt } = matchOf(before, 13);
+    await prisma.booking.update({ where: { id: bookingId! }, data: { status: "CANCELLED_BY_OWNER", cancelledAt: new Date() } });
+    await prisma.match.update({ where: { id: matchId! }, data: { status: "CANCELLED" } });
+    const direct = { pitchId, startAt, durationMinutes: 60, priceAmountMinor: 0, customerName: "Karim" };
+    const taken = await send("post", "/api/v1/bookings/owner/direct", owner, direct, randomUUID());
+    expect(taken.status, JSON.stringify(taken.body)).toBe(201);
+
+    const after = await correctFirstMatch(before);
+    expect(teamsOf(after, 13)).toEqual([a2, b2]);
+    expect(matchOf(after, 13)).toMatchObject({ bookingId: null, matchId: null });
+    expect((await prisma.tournamentMatch.findUniqueOrThrow({ where: { id } })).holdsTime).toBe(false);
+    expect(teamsOf(after, 14)).toEqual([b1, a1]);
+    expect(matchOf(after, 14).bookingId).not.toBeNull();
   });
 
   it("cancelling a drawn tournament cancels its matches to come, and keeps those that started", async () => {

@@ -57,7 +57,7 @@ The runtime maintains in-memory and Prometheus-exportable metrics tracking opera
 | `booking_conflict` | Counter | `reason` | Incremented when a booking request collides with existing pitch reservations, active owner blocks, or overlapping requests (HTTP 409 `INVENTORY_CONFLICT`). |
 | `booking_confirmation` | Counter | - | Incremented when a pitch owner successfully confirms a pending booking, creating a scheduled match fixture. |
 | `no_show` | Counter | - | Incremented when a team outcome is reported or finalized as `NO_SHOW`. |
-| `result_verification_method` | Counter | `method`: `UNANIMOUS`, `MAJORITY`, `CAPTAINS_AGREED`, `ADMIN_RESOLVED` | Incremented upon successful match result verification and transition to final standings. |
+| `result_verification_method` | Counter | `method`: `UNANIMOUS`, `MAJORITY`, `CAPTAINS_AGREED`, `ADMIN_RESOLVED`, `PITCH_OWNER` | Incremented upon successful match result verification and transition to final standings. |
 | `disputes` | Counter | `type`: `booking_outcome`, `match_result` | Incremented when a team outcome is contested by a captain or match score consensus fails. |
 | `worker_failures` | Counter | `jobName` | Incremented whenever a background BullMQ lifecycle job encounters an unhandled failure. |
 | `rating_application_failures` | Counter | - | Incremented if Elo rating application fails or errors out during match result finalization. |

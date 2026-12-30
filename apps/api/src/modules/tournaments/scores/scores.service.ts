@@ -1,23 +1,15 @@
-import type { ScheduledMatchSummary, Shootout, Tournament, TournamentScoreInput } from "@footconnect/shared";
+import type { Shootout, Tournament, TournamentScoreInput } from "@footconnect/shared";
 import { logLifecycleTransition } from "../../../lib/observability";
 import type { RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
 import * as bookingsService from "../../bookings/bookings.service";
 import * as matchesService from "../../matches/matches.service";
-import { lockTeamsAndPitches, updateKnockout } from "../pairings";
-import {
-  findMatchById,
-  lockTournamentById,
-  updateMatch,
-  type TournamentMatchRecord,
-  type TournamentRecord,
-} from "../tournaments.repository";
+import { shootoutOf } from "../knockout";
+import { lockTeamsAndPitches, teamIdsOf, updateKnockout, type TournamentLocks } from "../pairings";
+import { findMatchById, lockTournamentById, updateMatch, type TournamentMatchRecord } from "../tournaments.repository";
 import { requireTournament, runTournamentCommand, toTournament } from "../tournaments.service";
 
 const refuse = (message: string) => new HttpError(422, message, "CONDITIONS_VIOLATION");
-
-const shootoutOf = ({ homeShootout, awayShootout }: TournamentMatchRecord): Shootout | null =>
-  homeShootout === null || awayShootout === null ? null : { homeScore: homeShootout, awayScore: awayShootout };
 
 /** What to save for a score. Only a knockout match that ended level has a shootout, and it needs one. */
 function toScoreData(
@@ -37,9 +29,11 @@ function toScoreData(
   };
 }
 
-const teamIdsOf = ({ matches }: TournamentRecord) => [
-  ...new Set(matches.flatMap(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId]).filter((id) => id !== null)),
-];
+interface EnteredScore {
+  matchId: string;
+  disputeBy: Date;
+  scheduled: matchesService.NewMatch[];
+}
 
 /**
  * The Pitch Owner's score. It counts at once, so the Teams it decides go on to the next round, and
@@ -53,7 +47,7 @@ export async function enterScore(
   key: string,
   now: Date = new Date(),
 ): Promise<Tournament> {
-  let entered: { matchId: string; disputeBy: Date; scheduled: ScheduledMatchSummary[] } | null = null;
+  let entered = null as EnteredScore | null;
   await runTournamentCommand(
     { actorId: userId, tournamentId, name: "score", key, input: { tournamentMatchId, ...input }, now },
     "Tournament",
@@ -72,24 +66,18 @@ export async function enterScore(
       const matchId = (await bookingsService.getTournamentBookings([match.id], tx)).get(match.id)?.matchId;
       if (!matchId) throw new HttpError(409, "This match has no Booking, so it can't have a score", "CONFLICT");
 
-      const activeTeamIds = await lockTeamsAndPitches(teamIdsOf(tournament), tournament, tx);
+      const locks = await lockTeamsAndPitches(teamIdsOf(tournament), tournament, tx);
       const disputeBy = await matchesService.enterTournamentScore(matchId, input, userId, now, tx);
       await updateMatch(match.id, score, tx);
-      entered = { matchId, disputeBy, scheduled: await updateKnockout(tournamentId, activeTeamIds, now, tx) };
+      entered = { matchId, disputeBy, scheduled: await updateKnockout(tournamentId, locks, userId, now, tx) };
       return tournamentId;
     },
   );
-  if (entered) await queueJobs(entered);
+  if (entered) {
+    await matchesService.queueTournamentScore(entered.matchId, entered.disputeBy);
+    await matchesService.queueMatchJobs(entered.scheduled);
+  }
   return toTournament(await requireTournament(tournamentId));
-}
-
-async function queueJobs({ matchId, disputeBy, scheduled }: {
-  matchId: string;
-  disputeBy: Date;
-  scheduled: ScheduledMatchSummary[];
-}): Promise<void> {
-  await matchesService.queueTournamentScore(matchId, disputeBy);
-  await matchesService.queueMatchJobs(scheduled);
 }
 
 /** The shootout that counts for a tournament match, if it had one. */
@@ -98,7 +86,7 @@ export async function getShootout(tournamentMatchId: string, tx?: RepositoryCont
 }
 
 /** Locks what a corrected score can change. Call it before anything locks the match. */
-export async function lockForCorrection(tournamentMatchId: string, tx: RepositoryContext): Promise<Set<string>> {
+export async function lockForCorrection(tournamentMatchId: string, tx: RepositoryContext): Promise<TournamentLocks> {
   const { tournamentId } = (await findMatchById(tournamentMatchId, tx))!;
   await lockTournamentById(tournamentId, tx);
   const tournament = await requireTournament(tournamentId, tx);
@@ -114,13 +102,13 @@ export async function correctScore(
   adminId: string,
   tournamentMatchId: string,
   input: TournamentScoreInput,
-  activeTeamIds: Set<string>,
+  locks: TournamentLocks,
   now: Date,
   tx: RepositoryContext,
-): Promise<ScheduledMatchSummary[]> {
+): Promise<matchesService.NewMatch[]> {
   const match = (await findMatchById(tournamentMatchId, tx))!;
   await updateMatch(match.id, toScoreData(match, input, shootoutOf(match)), tx);
-  const scheduled = await updateKnockout(match.tournamentId, activeTeamIds, now, tx);
+  const scheduled = await updateKnockout(match.tournamentId, locks, adminId, now, tx);
   logLifecycleTransition({
     actorId: adminId,
     transition: "tournament.score_corrected",

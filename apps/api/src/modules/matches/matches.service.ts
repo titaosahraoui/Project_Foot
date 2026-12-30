@@ -61,8 +61,9 @@ import * as teamsService from "../teams/teams.service";
 import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
 import {
-  announceCancellation,
+  announceCancellations,
   announceMatch,
+  announceMatches,
   messageTimes,
   type MatchCancellation,
 } from "./match-messages";
@@ -306,11 +307,19 @@ function scoreAction(endAt: Date): DueAction {
   };
 }
 
+/** What the jobs of a match just scheduled need to know about it. */
+export interface NewMatch {
+  id: string;
+  startAt: Date;
+  endAt: Date;
+  createdAt: Date;
+}
+
 /**
  * Queues everything that happens to a scheduled match on its own. All at once: each job waits
  * up to two seconds for an unreachable Redis, and the caller's transaction is open meanwhile.
  */
-async function enqueueMatchJobs(match: { id: string; startAt: Date; endAt: Date; createdAt: Date }) {
+async function enqueueMatchJobs(match: NewMatch) {
   const { id, startAt, endAt } = match;
   const action = scoreAction(endAt);
   const remindAt = reminderTime(action);
@@ -332,8 +341,6 @@ async function enqueueMatchJobs(match: { id: string; startAt: Date; endAt: Date;
 export async function scheduleFromConfirmedBooking(
   input: ScheduleMatchInput,
   tx?: RepositoryContext,
-  /** False for a caller that schedules many at once. It calls `queueMatchJobs` after its commit. */
-  { queueJobs = true }: { queueJobs?: boolean } = {},
 ): Promise<ScheduledMatchSummary> {
   const existing = await repo.findMatchByBookingId(input.bookingId, tx);
   if (existing) {
@@ -391,25 +398,48 @@ export async function scheduleFromConfirmedBooking(
     );
 
     await announceMatch(match.id, tx);
-    if (queueJobs) await enqueueMatchJobs(match);
+    await enqueueMatchJobs(match);
     return toScheduledMatchSummary(match);
   } catch (err: unknown) {
     const concurrent = await repo.findMatchByBookingId(input.bookingId, tx);
     if (concurrent) {
-      if (queueJobs) await enqueueMatchJobs(concurrent);
+      await enqueueMatchJobs(concurrent);
       return toScheduledMatchSummary(concurrent);
     }
     throw err;
   }
 }
 
-/** Queues the jobs of matches scheduled without them. */
-export async function queueMatchJobs(matches: ScheduledMatchSummary[]): Promise<void> {
-  await Promise.all(
-    matches.map(({ id, startAt, endAt, createdAt }) =>
-      enqueueMatchJobs({ id, startAt: new Date(startAt), endAt: new Date(endAt), createdAt: new Date(createdAt) }),
-    ),
+/**
+ * Schedules the matches of Bookings made in the same transaction, together: a draw has up to 24.
+ * Once that commits, the caller queues their jobs with `queueMatchJobs`.
+ */
+export async function scheduleMatches(
+  matches: (Pick<ScheduleMatchInput, "bookingId" | "pitchOwnerId" | "format"> & {
+    homeTeamId: string;
+    awayTeamId: string;
+    startAt: Date;
+    endAt: Date;
+  })[],
+  tx: RepositoryContext,
+): Promise<NewMatch[]> {
+  const teamIds = [...new Set(matches.flatMap(({ homeTeamId, awayTeamId }) => [homeTeamId, awayTeamId]))];
+  const captainIds = await teamsService.getActiveCaptainIds(teamIds, tx);
+  const scheduled = await repo.createScheduledMatches(
+    matches.map((match) => ({
+      ...match,
+      homeCaptainId: captainIds.get(match.homeTeamId)!,
+      awayCaptainId: captainIds.get(match.awayTeamId)!,
+    })),
+    tx,
   );
+  await announceMatches(scheduled.map((match) => match.id), tx);
+  return scheduled;
+}
+
+/** Queues the jobs of the matches `scheduleMatches` made. */
+export async function queueMatchJobs(matches: NewMatch[]): Promise<void> {
+  await Promise.all(matches.map(enqueueMatchJobs));
 }
 
 /**
@@ -476,8 +506,18 @@ export async function cancelMatchByBookingId(
   tx: RepositoryContext,
 ): Promise<ScheduledMatchSummary | null> {
   const updated = await repo.updateMatchStatusByBookingId(bookingId, "CANCELLED", tx);
-  if (updated) await announceCancellation(updated.id, cancellation, tx);
+  if (updated) await announceCancellations([updated.id], cancellation, tx);
   return updated ? toScheduledMatchSummary(updated) : null;
+}
+
+/** The same for Bookings cancelled together. */
+export async function cancelMatchesByBookingIds(
+  bookingIds: string[],
+  cancellation: MatchCancellation,
+  tx: RepositoryContext,
+): Promise<void> {
+  if (bookingIds.length === 0) return;
+  await announceCancellations(await repo.cancelMatchesByBookingIds(bookingIds, tx), cancellation, tx);
 }
 
 /**
@@ -1138,7 +1178,7 @@ export async function submitResult(
       "FORBIDDEN",
     );
   }
-  if (existing.booking.tournamentMatchId) throw new HttpError(409, TOURNAMENT_SCORE_MESSAGE, "STATE_CONFLICT");
+  if (existing.booking.tournamentMatchId) throw new HttpError(409, TOURNAMENT_SCORE_MESSAGE, "CONFLICT");
 
   if (now.getTime() < existing.endAt.getTime()) {
     throw new HttpError(
@@ -2045,13 +2085,13 @@ export async function resolveMatchResultDispute(
     );
   }
 
-  let scheduled: ScheduledMatchSummary[] = [];
+  let scheduled: NewMatch[] = [];
   const res = await withTransaction(async (tx) => {
     const deleted = await usersService.getDeletedUserIds(
       existing.openedById ? [existing.openedById] : [],
       tx,
     );
-    const tournamentTeamIds = tournamentMatchId
+    const tournamentLocks = tournamentMatchId
       ? await tournamentsService.lockForCorrection(tournamentMatchId, tx)
       : null;
     const fresh = await repo.findMatchResultDisputeById(disputeId, tx);
@@ -2106,13 +2146,13 @@ export async function resolveMatchResultDispute(
       },
       tx,
     );
-    if (tournamentMatchId && tournamentTeamIds) {
+    if (tournamentMatchId && tournamentLocks) {
       const { reason: _reason, ...score } = input;
       scheduled = await tournamentsService.correctScore(
         resolverId,
         tournamentMatchId,
         score,
-        tournamentTeamIds,
+        tournamentLocks,
         now,
         tx,
       );

@@ -59,7 +59,7 @@ import { assertBookingCompatible } from "./booking-compatibility";
 import * as repo from "./bookings.repository";
 import { findBlockingDirectBookings } from "./direct-bookings/direct-bookings.repository";
 import { calculateReliability } from "./reliability";
-import { assertNoTournamentMatch, assertNotTournamentMatch } from "./tournament-bookings/tournament-bookings.service";
+import { assertOrdinaryBooking, assertTeamsFreeOfTournaments } from "./tournament-bookings/tournament-bookings.service";
 
 const HOUR_MS = 60 * 60 * 1000;
 const OUTCOME_REPORT_WINDOW_MS = BOOKING_OUTCOME_REPORT_WINDOW_HOURS * HOUR_MS;
@@ -70,8 +70,15 @@ export { isBookingCollisionError } from "./bookings.repository";
 export { findObstacles, readCalendar, type TakenTime } from "./direct-bookings/direct-booking-rules";
 export * from "./direct-bookings/direct-bookings.service";
 export * from "./insights/insights.service";
-export * from "./tournament-bookings/tournament-bookings.service";
 export * from "./weekly-bookings/weekly-bookings.service";
+// By name: tournaments and Bookings call each other, and under `tsx` an `export *` in such a cycle can come up empty.
+export {
+  bookTournamentMatches,
+  cancelTournamentBookings,
+  getTournamentBookings,
+  recordTournamentMatchPlayed,
+  type TournamentMatchToBook,
+} from "./tournament-bookings/tournament-bookings.service";
 
 export function toBookingDto(booking: repo.BookingWithRelations | any): BookingDto {
   return {
@@ -374,7 +381,7 @@ export async function createBooking(
         now,
       });
 
-      await assertNoTournamentMatch(
+      await assertTeamsFreeOfTournaments(
         [challenge.challengerTeamId, challenge.opponentTeamId],
         { startAt: reqStart, endAt: reqEnd },
         client,
@@ -767,7 +774,7 @@ export async function confirmBooking(
     }
 
     // The draw can come between the request and this answer.
-    await assertNoTournamentMatch([fresh.challengerTeamId, fresh.opponentTeamId], fresh, tx);
+    await assertTeamsFreeOfTournaments([fresh.challengerTeamId, fresh.opponentTeamId], fresh, tx);
 
     const applied = await repo.updateBookingIfStatus(
       bookingId,
@@ -967,7 +974,7 @@ export async function updateBookingPaymentStatus(
       "FORBIDDEN",
     );
   }
-  assertNotTournamentMatch(existing, "Its Teams pay the Entry Fee, not this Booking.");
+  assertOrdinaryBooking(existing, "Its Teams pay the Entry Fee, not this Booking.");
 
   // Refused on non-confirmed bookings
   if (existing.status !== "CONFIRMED") {
@@ -1230,7 +1237,7 @@ export async function cancelBooking(
         "FORBIDDEN",
       );
     }
-    assertNotTournamentMatch(booking, "It can't be cancelled on its own.");
+    assertOrdinaryBooking(booking, "It can't be cancelled on its own.");
 
     return withTransaction(async (tx) => {
       const fresh = await repo.findBookingById(bookingId, tx);
@@ -1458,7 +1465,7 @@ export async function reportBookingOutcome(
     );
   }
 
-  assertNotTournamentMatch(booking, "Its score says who came.");
+  assertOrdinaryBooking(booking, "Its score says who came.");
 
   // 2. Check for idempotent retry or conflict against existing report
   const existingReport = await repo.findOutcomeReportByBookingId(bookingId);

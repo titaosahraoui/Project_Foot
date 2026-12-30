@@ -158,12 +158,12 @@ export const tournamentScheduleSchema = z.object({
 });
 export type TournamentSchedule = z.infer<typeof tournamentScheduleSchema>;
 
-const tournamentTeamSchema = z
+export const tournamentTeamSchema = z
   .object({ id: z.string().uuid(), name: z.string(), logoUrl: z.string().nullable() })
   .strict();
 export type TournamentTeam = z.infer<typeof tournamentTeamSchema>;
 
-const tournamentMatchSchema = plannedMatchSchema
+export const tournamentMatchSchema = plannedMatchSchema
   .extend({
     id: z.string().uuid(),
     /** Null until the Draw, or until the round before has decided it. */

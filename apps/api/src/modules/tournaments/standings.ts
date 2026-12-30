@@ -1,4 +1,4 @@
-import type { TournamentStage } from "@footconnect/shared";
+import type { TournamentStage, TournamentStanding } from "@footconnect/shared";
 import { shuffle } from "./draw";
 
 /** A match of a tournament with what is known so far. `home` and `away` say where each Team comes from. */
@@ -20,18 +20,7 @@ export interface MatchState {
   walkover: boolean;
 }
 
-export interface Standing {
-  teamId: string;
-  played: number;
-  won: number;
-  drawn: number;
-  lost: number;
-  goalsFor: number;
-  goalsAgainst: number;
-  points: number;
-  /** Nothing else could separate it from another Team, so FootConnect drew lots. */
-  byLot: boolean;
-}
+export type Standing = Omit<TournamentStanding, "team"> & { teamId: string };
 
 const WALKOVER_GOALS = 3;
 const POINTS = { won: 3, drawn: 1, lost: 0 };
@@ -82,19 +71,19 @@ export function groupTable(matches: MatchState[], seed: string): Standing[] {
 
   const rows = inOrder.map((teamId) => {
     const row = countUp(teamId, matches);
-    return { row, rank: [row.points, row.goalsFor - row.goalsAgainst, row.goalsFor] };
+    return { row, tieBreaks: [row.points, row.goalsFor - row.goalsAgainst, row.goalsFor] };
   });
   const isLevel = (a: number[], b: number[]) => a.every((value, i) => value === b[i]);
-  const ranked = rows.map(({ row, rank }) => {
-    const level = new Set(rows.filter((other) => isLevel(other.rank, rank)).map((other) => other.row.teamId));
+  const ranked = rows.map(({ row, tieBreaks }) => {
+    const level = new Set(rows.filter((other) => isLevel(other.tieBreaks, tieBreaks)).map((other) => other.row.teamId));
     const between = matches.filter(({ homeTeamId, awayTeamId }) => level.has(homeTeamId!) && level.has(awayTeamId!));
-    return { row, rank: [...rank, countUp(row.teamId, between).points] };
+    return { row, tieBreaks: [...tieBreaks, countUp(row.teamId, between).points] };
   });
   return ranked
-    .map(({ row, rank }) => ({
-      rank,
-      row: { ...row, byLot: useLots && ranked.some((other) => other.row !== row && isLevel(other.rank, rank)) },
+    .map(({ row, tieBreaks }) => ({
+      tieBreaks,
+      row: { ...row, byLot: useLots && ranked.some((other) => other.row !== row && isLevel(other.tieBreaks, tieBreaks)) },
     }))
-    .sort((a, b) => b.rank.map((value, i) => value - a.rank[i]!).find((difference) => difference !== 0) ?? 0)
+    .sort((a, b) => b.tieBreaks.map((value, i) => value - a.tieBreaks[i]!).find((difference) => difference !== 0) ?? 0)
     .map(({ row }) => row);
 }

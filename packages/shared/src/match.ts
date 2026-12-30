@@ -691,30 +691,8 @@ export function formatMatchResultViewerState(params: {
   const isConsensusClosed =
     result !== null || status === "VERIFIED" || status === "DISPUTED";
 
-  if (tournament) {
-    const canDissent = viewerRole === "HOME_CAPTAIN" || viewerRole === "AWAY_CAPTAIN";
-    return {
-      matchId,
-      viewerRole,
-      hasViewerSubmitted,
-      submittedRoleCount,
-      submittedRoles,
-      status,
-      mySubmission,
-      result,
-      dispute,
-      // The apps offer Dispute to the role named here.
-      consensusWindow:
-        consensusWindow?.status === "OPEN" && canDissent
-          ? { ...consensusWindow, dissentingRole: viewerRole }
-          : consensusWindow,
-      allSubmissions: submissions,
-      shootout: tournament.shootout,
-    };
-  }
-
-  if (isConsensusClosed) {
-    return {
+  if (tournament || isConsensusClosed) {
+    const everything = {
       matchId,
       viewerRole,
       hasViewerSubmitted,
@@ -726,6 +704,15 @@ export function formatMatchResultViewerState(params: {
       dispute,
       consensusWindow,
       allSubmissions: submissions,
+    };
+    if (!tournament) return everything;
+    // The apps offer Dispute to the role the window names.
+    const isDisputable =
+      consensusWindow?.status === "OPEN" && (viewerRole === "HOME_CAPTAIN" || viewerRole === "AWAY_CAPTAIN");
+    return {
+      ...everything,
+      consensusWindow: isDisputable ? { ...consensusWindow, dissentingRole: viewerRole } : consensusWindow,
+      shootout: tournament.shootout,
     };
   }
 

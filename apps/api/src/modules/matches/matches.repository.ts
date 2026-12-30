@@ -131,6 +131,21 @@ export async function createScheduledMatch(
   });
 }
 
+/** Several matches with their participants, in one insert each. */
+export async function createScheduledMatches(
+  data: Omit<CreateScheduledMatchData, "status" | "participants">[],
+  db: RepositoryContext,
+): Promise<{ id: string; startAt: Date; endAt: Date; createdAt: Date }[]> {
+  const matches = await db.match.createManyAndReturn({ data });
+  await db.matchParticipant.createMany({
+    data: matches.flatMap(({ id: matchId, homeTeamId, awayTeamId, homeCaptainId, awayCaptainId }) => [
+      { matchId, teamId: homeTeamId, captainId: homeCaptainId, role: "HOME" as const },
+      { matchId, teamId: awayTeamId, captainId: awayCaptainId, role: "AWAY" as const },
+    ]),
+  });
+  return matches;
+}
+
 /**
  * Finds a scheduled match by its bookingId, including participants.
  */
@@ -168,6 +183,10 @@ export async function findMatchDetailById(
     where: { id },
     include: matchDetailInclude,
   });
+}
+
+export function findMatchDetailsByIds(ids: string[], db: RepositoryContext): Promise<MatchWithDetail[]> {
+  return db.match.findMany({ where: { id: { in: ids } }, include: matchDetailInclude });
 }
 
 /**
@@ -246,6 +265,16 @@ export async function hasFutureConfirmedMatch(
 /**
  * Updates match status by bookingId.
  */
+/** Cancels the matches of these Bookings. Returns their ids. */
+export async function cancelMatchesByBookingIds(bookingIds: string[], db: RepositoryContext): Promise<string[]> {
+  const matches = await db.match.updateManyAndReturn({
+    where: { bookingId: { in: bookingIds } },
+    data: { status: "CANCELLED" },
+    select: { id: true },
+  });
+  return matches.map((match) => match.id);
+}
+
 export async function updateMatchStatusByBookingId(
   bookingId: string,
   status: MatchStatus,

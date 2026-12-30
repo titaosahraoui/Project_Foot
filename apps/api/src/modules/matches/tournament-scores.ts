@@ -25,10 +25,10 @@ export async function enterTournamentScore(
   await repo.lockMatch(matchId, tx);
   const match = (await repo.findMatchById(matchId, tx))!;
   if (now < match.endAt) {
-    throw new HttpError(409, "The score can be entered once the match has ended", "STATE_CONFLICT");
+    throw new HttpError(409, "The score can be entered once the match has ended", "CONFLICT");
   }
   if (match.status !== "SCHEDULED" && match.status !== "AWAITING_RESULTS") {
-    throw new HttpError(409, `This match can't take a score: it's ${match.status}`, "STATE_CONFLICT");
+    throw new HttpError(409, `This match can't take a score: it's ${match.status}`, "CONFLICT");
   }
 
   const disputeBy = new Date(now.getTime() + TOURNAMENT_DISPUTE_HOURS * 3_600_000);
