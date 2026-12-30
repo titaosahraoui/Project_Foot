@@ -20,8 +20,14 @@ import { matchScoreSchema, shootoutSchema } from "./match";
 export const TOURNAMENT_DISPUTE_HOURS = 24;
 /** Entries close at least this long before the first match. */
 export const TOURNAMENT_ENTRIES_CLOSE_HOURS = 48;
-/** A Host who does nothing has this long after entries close: then FootConnect makes the draw, or cancels. */
+/** How long the Host has to make the draw once entries have closed. Then FootConnect makes it. */
 export const TOURNAMENT_DRAW_HOURS = 12;
+/** How long the Pitch Owner has to enter a score. Then the two Captains are asked for it. */
+export const TOURNAMENT_SCORE_HOURS = 12;
+/** How long the two Captains have to agree on a score, once asked. Then an Admin decides. */
+export const TOURNAMENT_CAPTAINS_SCORE_HOURS = 12;
+/** Missing a match moved with less notice than this doesn't count for reliability. */
+export const TOURNAMENT_MOVE_NOTICE_HOURS = 24;
 /** A match that starts after midnight and before this minute counts with the evening before. */
 export const TOURNAMENT_DAY_STARTS_AT_MINUTE = 6 * 60;
 /** The most days and Pitches a Host can offer for the proposed schedule. */
@@ -64,18 +70,13 @@ export const proposeTournamentScheduleSchema = scheduleTermsSchema
   .strict();
 export type ProposeTournamentScheduleInput = z.infer<typeof proposeTournamentScheduleSchema>;
 
+const matchTimeSchema = z.object({
+  pitchId: z.string().uuid(),
+  startAt: utcDateTimeSchema.refine(isOnHalfHour, { message: "A match starts on the half-hour" }),
+});
+
 const scheduleSchema = scheduleTermsSchema.extend({
-  matches: z.array(
-    z
-      .object({
-        number: z.number().int().min(1),
-        pitchId: z.string().uuid(),
-        startAt: utcDateTimeSchema.refine(isOnHalfHour, {
-          message: "A match starts on the half-hour",
-        }),
-      })
-      .strict(),
-  ),
+  matches: z.array(matchTimeSchema.extend({ number: z.number().int().min(1) }).strict()),
 });
 
 const hasEveryMatchOnce = ({ places, matches }: z.infer<typeof scheduleSchema>) => {
@@ -121,10 +122,33 @@ export const updateTournamentSchema = detailsSchema
   .strict();
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;
 
-export const cancelTournamentSchema = z
-  .object({ reason: z.string().trim().min(1, "Give a reason").max(BOOKING_MESSAGE_MAX_LENGTH) })
-  .strict();
+const reasonSchema = z.string().trim().min(1, "Give a reason").max(BOOKING_MESSAGE_MAX_LENGTH);
+
+export const cancelTournamentSchema = z.object({ reason: reasonSchema }).strict();
 export type CancelTournamentInput = z.infer<typeof cancelTournamentSchema>;
+
+/** Another time for one match, until it kicks off. It is refused like publishing, with the same `details`. */
+export const moveTournamentMatchSchema = matchTimeSchema
+  .extend({
+    reason: reasonSchema,
+    /** The Host has seen the warnings and goes ahead. */
+    acceptWarnings: z.boolean().default(false),
+  })
+  .strict();
+export type MoveTournamentMatchInput = z.input<typeof moveTournamentMatchSchema>;
+export type MoveTournamentMatchPayload = z.output<typeof moveTournamentMatchSchema>;
+
+/** The Teams that didn't come to a match: one of them, or both. */
+export const reportTournamentNoShowSchema = z
+  .object({
+    teamIds: z
+      .array(z.string().uuid())
+      .min(1)
+      .max(2)
+      .refine((ids) => new Set(ids).size === ids.length, { message: "Name each Team once" }),
+  })
+  .strict();
+export type ReportTournamentNoShowInput = z.infer<typeof reportTournamentNoShowSchema>;
 
 const plannedMatchSchema = z.object({
   number: z.number().int().min(1),
@@ -266,11 +290,21 @@ export const hostedTournamentSchema = tournamentSchema
   .strict();
 export type HostedTournament = z.infer<typeof hostedTournamentSchema>;
 
-export const tournamentEntryStateSchema = z.enum(["ASKED", "ACCEPTED", "DECLINED", "WITHDRAWN"]);
+/** REMOVED is by the Host, and never counts against the Team. */
+export const tournamentEntryStateSchema = z.enum([
+  "ASKED",
+  "ACCEPTED",
+  "DECLINED",
+  "WITHDRAWN",
+  "REMOVED",
+]);
 export type TournamentEntryState = z.infer<typeof tournamentEntryStateSchema>;
 
 export const askToEnterTournamentSchema = z.object({ teamId: z.string().uuid() }).strict();
 export type AskToEnterTournamentInput = z.infer<typeof askToEnterTournamentSchema>;
+
+export const removeTournamentEntrySchema = z.object({ reason: reasonSchema }).strict();
+export type RemoveTournamentEntryInput = z.infer<typeof removeTournamentEntrySchema>;
 
 export const updateEntryFeePaymentSchema = z
   .object({ paymentStatus: offlinePaymentStatusSchema })

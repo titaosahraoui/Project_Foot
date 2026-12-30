@@ -23,6 +23,7 @@ import * as bookingsService from "../bookings/bookings.service";
 import { SUPPORTED_FORMATIONS, validateLineup } from "./lineup-rules";
 import * as matchesService from "../matches/matches.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import { findPlayerByCode, getDeletedUserIds } from "../users/users.service";
 import { strength } from "./strength";
 import { replaceLiveLink } from "./team-link/new-link";
@@ -361,6 +362,7 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
     }
     return repo.updateTeamStatus(teamId, "ARCHIVED", tx);
   });
+  await tournamentsService.queueWithdrawals([teamId]);
   const [rating, reliability] = await Promise.all([
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),

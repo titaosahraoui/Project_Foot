@@ -9,6 +9,7 @@ import {
 } from "./bookings.service";
 
 vi.mock("./bookings.repository");
+vi.mock("../tournaments/entries/entries.repository", () => ({ countLateWithdrawals: async () => 0 }));
 vi.mock("../../lib/transaction", () => ({
   withTransaction: vi.fn((cb) => cb({})),
 }));

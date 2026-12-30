@@ -304,9 +304,17 @@ describe("ApiClient - Bookings methods", () => {
     await client.updateTournament("t-1", { note: "Bring bibs" });
     await client.drawTournament("t-1", "key-3");
     await client.enterTournamentScore("t-1", "m-1", { homeScore: 2, awayScore: 1 }, "key-8");
+    await client.reportTournamentNoShow("t-1", "m-1", { teamIds: ["team-1"] }, "key-9");
+    await client.moveTournamentMatch(
+      "t-1",
+      "m-1",
+      { pitchId: "p-1", startAt: "2027-01-12T19:00:00.000Z", reason: "Flooded" },
+      "key-10",
+    );
     await client.listTournamentEntries("t-1");
     await client.acceptTournamentEntry("t-1", "e-1", "key-4");
     await client.declineTournamentEntry("t-1", "e-1", "key-5");
+    await client.removeTournamentEntry("t-1", "e-1", { reason: "Never paid" }, "key-11");
     await client.updateEntryFeePayment("t-1", "e-1", { paymentStatus: "WAIVED" });
     await client.checkTournamentEntry("t-1", "team-1");
     await client.askToEnterTournament("t-1", "team-1", "key-6");
@@ -322,9 +330,12 @@ describe("ApiClient - Bookings methods", () => {
       "PATCH /t-1",
       "POST /t-1/draw key-3",
       "POST /t-1/matches/m-1/score key-8",
+      "POST /t-1/matches/m-1/no-show key-9",
+      "POST /t-1/matches/m-1/move key-10",
       "GET /t-1/entries",
       "POST /t-1/entries/e-1/accept key-4",
       "POST /t-1/entries/e-1/decline key-5",
+      "POST /t-1/entries/e-1/remove key-11",
       "PATCH /t-1/entries/e-1/payment",
       "GET /t-1/entries/check?teamId=team-1",
       "POST /t-1/entries key-6",

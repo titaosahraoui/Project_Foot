@@ -415,6 +415,13 @@ export type MatchResultDisputeStatus = z.infer<
   typeof matchResultDisputeStatusSchema
 >;
 
+/** The penalties after a knockout match of a tournament that ended level. Somebody always wins them. */
+export const shootoutSchema = z
+  .object({ homeScore: matchScoreSchema, awayScore: matchScoreSchema })
+  .strict()
+  .refine(({ homeScore, awayScore }) => homeScore !== awayScore, { message: "A shootout has a winner" });
+export type Shootout = z.infer<typeof shootoutSchema>;
+
 export const matchResultSubmissionSchema = z.object({
   id: z.string().uuid(),
   matchId: z.string().uuid(),
@@ -422,6 +429,8 @@ export const matchResultSubmissionSchema = z.object({
   role: matchResultSubmitterRoleSchema,
   homeScore: matchScoreSchema,
   awayScore: matchScoreSchema,
+  /** What a Captain gave for a knockout match of a tournament that ended level. */
+  shootout: shootoutSchema.nullable().optional(),
   submittedAt: z.union([z.string().datetime({ offset: true }), z.date()]),
 });
 export type MatchResultSubmission = z.infer<typeof matchResultSubmissionSchema>;
@@ -429,17 +438,12 @@ export type MatchResultSubmission = z.infer<typeof matchResultSubmissionSchema>;
 export const submitMatchResultInputSchema = z.object({
   homeScore: matchScoreSchema,
   awayScore: matchScoreSchema,
+  /** For a Captain asked for the score of a knockout match of a tournament that ended level. */
+  shootout: shootoutSchema.optional(),
 });
 export type SubmitMatchResultInput = z.infer<
   typeof submitMatchResultInputSchema
 >;
-
-/** The penalties after a knockout match of a tournament that ended level. Somebody always wins them. */
-export const shootoutSchema = z
-  .object({ homeScore: matchScoreSchema, awayScore: matchScoreSchema })
-  .strict()
-  .refine(({ homeScore, awayScore }) => homeScore !== awayScore, { message: "A shootout has a winner" });
-export type Shootout = z.infer<typeof shootoutSchema>;
 
 type ScoreWithShootout = { homeScore: number; awayScore: number; shootout?: Shootout };
 const hasShootoutOnlyWhenLevel = ({ homeScore, awayScore, shootout }: ScoreWithShootout) =>

@@ -20,6 +20,11 @@ export const LIFECYCLE_JOB_NAMES = [
   "challenge-reminder",
   "booking-request-reminder",
   "score-reminder",
+  "score-request",
+  "captain-score-deadline",
+  "tournament-entries-close",
+  "tournament-draw",
+  "tournament-withdrawal",
 ] as const;
 
 export type LifecycleJobName = (typeof LIFECYCLE_JOB_NAMES)[number];

@@ -22,7 +22,7 @@ export interface MatchState {
 
 export type Standing = Omit<TournamentStanding, "team"> & { teamId: string };
 
-const WALKOVER_GOALS = 3;
+export const WALKOVER_GOALS = 3;
 const POINTS = { won: 3, drawn: 1, lost: 0 };
 
 /** What each Team got out of a match that has a score. */

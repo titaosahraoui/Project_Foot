@@ -16,4 +16,5 @@ tournamentEntriesRouter.post("/:entryId/withdraw", captain, asyncHandler(c.withd
 tournamentEntriesRouter.get("/", host, asyncHandler(c.listEntriesHandler));
 tournamentEntriesRouter.post("/:entryId/accept", host, asyncHandler(c.acceptEntryHandler));
 tournamentEntriesRouter.post("/:entryId/decline", host, asyncHandler(c.declineEntryHandler));
+tournamentEntriesRouter.post("/:entryId/remove", host, asyncHandler(c.removeEntryHandler));
 tournamentEntriesRouter.patch("/:entryId/payment", host, asyncHandler(c.updateEntryFeePaymentHandler));

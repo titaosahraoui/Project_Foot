@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TournamentPlaces } from "@footconnect/shared";
-import { findNewPairings, winnerOf } from "./knockout";
-import type { MatchState } from "./standings";
+import { findChanges, isStillIn, winnerOf, type ScheduledState } from "./knockout";
 import { matchesFor } from "./tournament-matches";
 
 const DAY_MS = 24 * 3_600_000;
@@ -12,10 +11,11 @@ type Scores = Record<number, [number, number] | [number, number, [number, number
 
 /**
  * A drawn tournament whose Teams are named after their places ("A1" is the Team "a1"), one match a
- * day in the order of their numbers. `pairings` are the Teams already set in the knockout.
+ * day in the order of their numbers. `pairings` are the Teams already set in the knockout. A match
+ * with two Teams has its Booking.
  */
 function tournament(places: TournamentPlaces, scores: Scores, pairings: Record<number, [string, string]> = {}) {
-  return matchesFor(places).map((plan): MatchState => {
+  return matchesFor(places).map((plan): ScheduledState => {
     const [homeScore = null, awayScore = null, shootout] = scores[plan.number] ?? [];
     const [homeTeamId, awayTeamId] =
       plan.stage === "GROUP" ? [plan.home.toLowerCase(), plan.away.toLowerCase()] : (pairings[plan.number] ?? [null, null]);
@@ -29,6 +29,8 @@ function tournament(places: TournamentPlaces, scores: Scores, pairings: Record<n
       homeShootout: shootout?.[0] ?? null,
       awayShootout: shootout?.[1] ?? null,
       walkover: false,
+      isBooked: homeTeamId !== null && awayTeamId !== null,
+      holdsTime: homeTeamId === null || awayTeamId === null,
     };
   });
 }
@@ -38,15 +40,24 @@ const GROUP_A: Scores = { 1: [1, 0], 2: [1, 0], 5: [2, 0], 6: [1, 0], 9: [1, 0],
 const GROUP_B: Scores = { 3: [1, 0], 4: [1, 0], 7: [2, 0], 8: [1, 0], 11: [1, 0], 12: [1, 0] };
 const SEMI_FINALS: Record<number, [string, string]> = { 13: ["a1", "b2"], 14: ["b1", "a2"] };
 
-const pairingsOf = (matches: MatchState[], now = daysIn(12.5)) =>
+const changesOf = (matches: ScheduledState[], now = daysIn(12.5), gone: string[] = []) =>
+  findChanges(matches, { seed: "seed", goneTeamIds: new Set(gone), now });
+
+const pairingsOf = (matches: ScheduledState[], now?: Date) =>
   Object.fromEntries(
-    findNewPairings(matches, "seed", now).map(({ match, homeTeamId, awayTeamId }) => [
+    changesOf(matches, now).map(({ match, homeTeamId, awayTeamId }) => [match.number, [homeTeamId, awayTeamId]]),
+  );
+
+/** The score of each match that becomes a Walkover, and "open" for one that is no longer awarded. */
+const walkoversOf = (matches: ScheduledState[], now: Date, gone: string[]) =>
+  Object.fromEntries(
+    changesOf(matches, now, gone).map(({ match, isPlayed, walkover }) => [
       match.number,
-      [homeTeamId, awayTeamId],
+      walkover ? [walkover.homeScore, walkover.awayScore] : isPlayed ? "played" : "not played",
     ]),
   );
 
-describe("findNewPairings", () => {
+describe("findChanges", () => {
   it("sends the first two of each group to the semi-finals", () => {
     expect(pairingsOf(tournament(8, { ...GROUP_A, ...GROUP_B }))).toEqual(SEMI_FINALS);
   });
@@ -138,13 +149,73 @@ describe("findNewPairings", () => {
     });
   });
 
+  describe("when a Team is gone", () => {
+    it("awards the group matches it hasn't started to its opponents, and no other", () => {
+      // a1 has played matches 1 and 5, and leaves before match 9.
+      expect(walkoversOf(tournament(8, { 1: [1, 0], 5: [2, 0] }), daysIn(8.5), ["a1"])).toEqual({ 9: [0, 3] });
+    });
+
+    it("leaves a match that has started to its Pitch Owner", () => {
+      expect(walkoversOf(tournament(8, { 1: [1, 0] }), daysIn(5), ["a1"])).toEqual({ 9: [0, 3] });
+    });
+
+    it("scores nobody when both Teams are gone", () => {
+      expect(walkoversOf(tournament(8, {}), daysIn(0), ["a1", "a2"])).toMatchObject({ 9: expect.anything() });
+      const both = changesOf(tournament(8, {}), daysIn(0), ["a1", "a2"]).find(
+        ({ match }) => match.homeTeamId === "a1" && match.awayTeamId === "a2",
+      );
+      expect(both).toMatchObject({ isPlayed: false, walkover: { homeScore: 0, awayScore: 0 } });
+    });
+
+    it("sends its opponent on in the knockout, all the way when nobody is left", () => {
+      const groupsOver = tournament(8, { ...GROUP_A, ...GROUP_B }, SEMI_FINALS);
+      // b2 goes on to the final, whose other Team isn't known yet.
+      expect(walkoversOf(groupsOver, daysIn(12.5), ["a1"])).toEqual({ 13: [0, 3], 15: "played" });
+      expect(changesOf(groupsOver, daysIn(12.5), ["a1"]).at(-1)).toMatchObject({ homeTeamId: "b2", awayTeamId: null });
+      // Nobody comes out of match 13, so the winner of 14 has won the tournament.
+      expect(walkoversOf(groupsOver, daysIn(12.5), ["a1", "b2"])).toEqual({ 13: [0, 0], 15: "not played" });
+      const scored = tournament(8, { ...GROUP_A, ...GROUP_B, 13: [0, 0], 14: [1, 0] }, SEMI_FINALS);
+      Object.assign(scored[12]!, { walkover: true, isBooked: false });
+      expect(walkoversOf(scored, daysIn(14.5), ["a1", "b2"])).toEqual({ 15: [0, 3] });
+      expect(walkoversOf(groupsOver, daysIn(12.5), ["a1", "b2", "b1", "a2"])).toEqual({
+        13: [0, 0],
+        14: [0, 0],
+        15: [0, 0],
+      });
+    });
+
+    it("places it in the knockout when it finished high enough, and its opponent goes through", () => {
+      const groupsOver = tournament(8, { ...GROUP_A, ...GROUP_B });
+      expect(walkoversOf(groupsOver, daysIn(12.5), ["a1"])).toEqual({ 13: [0, 3], 14: "played", 15: "played" });
+    });
+
+    it("has nothing left to change the second time", () => {
+      const once = tournament(8, { 1: [1, 0] });
+      const changes = changesOf(once, daysIn(1.5), ["a1"]);
+      const after = once.map((match) => {
+        const change = changes.find((c) => c.match.number === match.number);
+        return change
+          ? { ...match, ...change.walkover!, walkover: true, isBooked: false, holdsTime: false }
+          : match;
+      });
+      expect(changes).toHaveLength(2);
+      expect(changesOf(after, daysIn(1.5), ["a1"])).toEqual([]);
+    });
+  });
+
+  it("opens the next match again when a score is taken back", () => {
+    const final = { ...SEMI_FINALS, 15: ["a1", "b1"] as [string, string] };
+    const scores: Scores = { ...GROUP_A, ...GROUP_B, 14: [1, 0] };
+    expect(pairingsOf(tournament(8, scores, final), daysIn(14.5))).toEqual({ 15: [null, "b1"] });
+  });
+
   it("fills a match whose time has passed when the round before is scored late", () => {
     expect(pairingsOf(tournament(8, { ...GROUP_A, ...GROUP_B }), daysIn(20))).toEqual(SEMI_FINALS);
   });
 });
 
 describe("winnerOf", () => {
-  const final = (match: Partial<MatchState>): MatchState => ({
+  const final = (match: Partial<ScheduledState>): ScheduledState => ({
     ...tournament(8, {}, { 15: ["a1", "b1"] }).at(-1)!,
     ...match,
   });
@@ -157,5 +228,24 @@ describe("winnerOf", () => {
   it("is the Team with more goals, or the one that won the shootout", () => {
     expect(winnerOf(final({ homeScore: 0, awayScore: 1 }))).toBe("b1");
     expect(winnerOf(final({ homeScore: 2, awayScore: 2, homeShootout: 4, awayShootout: 3 }))).toBe("a1");
+  });
+});
+
+describe("isStillIn", () => {
+  const groups: Scores = { ...GROUP_A, ...GROUP_B };
+
+  it("is every Team until its group is over, and then the first two", () => {
+    const { 12: _last, ...unfinished } = groups;
+    expect(isStillIn(tournament(8, unfinished), "b4", daysIn(11.5))).toBe(true);
+    const over = tournament(8, groups, SEMI_FINALS);
+    expect(["a1", "a2", "a3", "a4"].map((id) => isStillIn(over, id, daysIn(12.5)))).toEqual([true, true, false, false]);
+  });
+
+  it("is the winner of a knockout match, until the final starts", () => {
+    const semiFinal = tournament(8, { ...groups, 13: [1, 0] }, SEMI_FINALS);
+    expect(["a1", "b2"].map((id) => isStillIn(semiFinal, id, daysIn(13.5)))).toEqual([true, false]);
+    const final = tournament(8, { ...groups, 13: [1, 0], 14: [1, 0] }, { ...SEMI_FINALS, 15: ["a1", "b1"] });
+    expect(isStillIn(final, "a1", daysIn(14.5))).toBe(true);
+    expect(isStillIn(final, "a1", daysIn(15))).toBe(false);
   });
 });

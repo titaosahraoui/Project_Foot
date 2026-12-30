@@ -30,13 +30,24 @@ import * as teamsService from "../teams/teams.service";
 import { drawGroups } from "./draw";
 import * as entriesRepo from "./entries/entries.repository";
 import { shootoutOf, winnerOf } from "./knockout";
-import { lockTeamsAndPitches, savePairings, teamIdsOf } from "./pairings";
+import { lockTeamsAndPitches, saveChanges, teamIdsOf } from "./pairings";
 import { addMinutes, findScheduleProblem, proposeSchedule, type ScheduledMatch } from "./schedule";
 import { groupTable } from "./standings";
+import { queueTournamentDeadlines } from "./tournament-deadlines";
 import { groupNames, matchesFor } from "./tournament-matches";
 import * as repo from "./tournaments.repository";
 
-export { correctScore, getShootout, lockForCorrection } from "./scores/scores.service";
+export { checkScore, correctNoShow, getShootout, lockForCorrection, saveScore } from "./scores/scores.service";
+export { countLateWithdrawals } from "./entries/entries.repository";
+export {
+  closeEntries,
+  drawOverdueTournament,
+  getActiveDrawDeadlines,
+  getActiveEntryClosings,
+  getActiveWithdrawals,
+  queueWithdrawals,
+  withdrawArchivedTeam,
+} from "./tournament-deadlines";
 export { findHeldTimes } from "./tournaments.repository";
 
 const refuse = (message: string, details?: TournamentSchedule) =>
@@ -111,18 +122,27 @@ export async function requireTournament(id: string, tx?: RepositoryContext): Pro
   return record;
 }
 
+/** The tournament of a match, and the number of each of its matches, which say which comes first. */
+export async function getMatchNumbers(
+  tournamentMatchId: string,
+  tx: RepositoryContext,
+): Promise<{ tournamentId: string; numbers: Map<string, number> }> {
+  const { tournamentId } = (await repo.findMatchById(tournamentMatchId, tx))!;
+  return { tournamentId, numbers: await repo.findMatchNumbers(tournamentId, tx) };
+}
+
 export function assertHost({ hostId }: repo.TournamentRecord, userId: string): void {
   if (hostId !== userId) throw new HttpError(403, "Only its Host can manage a tournament", "FORBIDDEN");
 }
 
-function assertOwner(pitches: PitchDetail[], userId: string): void {
+export function assertOwner(pitches: PitchDetail[], userId: string): void {
   if (pitches.some((pitch) => pitch.ownerId !== userId)) {
     throw new HttpError(403, "Only the Pitch Owner can host a tournament on a Pitch", "FORBIDDEN");
   }
 }
 
 /** The one City of the Pitches, which is the tournament's. Refuses Pitches of two Cities. */
-function cityOf(pitches: PitchDetail[]): City {
+export function cityOf(pitches: PitchDetail[]): City {
   const cities = new Set(pitches.map(cityAt));
   if (cities.size > 1) throw refuse("A tournament's Pitches must all be in the same City");
   const [city] = cities;
@@ -132,9 +152,14 @@ function cityOf(pitches: PitchDetail[]): City {
 
 const CLOSES_TOO_LATE = `Entries close at least ${TOURNAMENT_ENTRIES_CLOSE_HOURS} hours before the first match`;
 
-function firstPossibleStart(closesAt: string, now: Date): Date {
-  if (new Date(closesAt) <= now) throw refuse("Entries can't close in the past");
-  return addMinutes(new Date(closesAt), TOURNAMENT_ENTRIES_CLOSE_HOURS * 60);
+const earliestStart = (closesAt: Date) => addMinutes(closesAt, TOURNAMENT_ENTRIES_CLOSE_HOURS * 60);
+
+export function assertAfterEntriesClose(matches: { startAt: Date }[], closesAt: Date): void {
+  if (matches.some((match) => match.startAt < earliestStart(closesAt))) throw refuse(CLOSES_TOO_LATE);
+}
+
+function assertClosesLater(closesAt: Date, now: Date): void {
+  if (closesAt <= now) throw refuse("Entries can't close in the past");
 }
 
 /** The matches at the Host's times. Refuses what can't be a tournament, whatever is on the calendar. */
@@ -142,15 +167,13 @@ function scheduleOf(
   { places, durationMinutes, closesAt, matches }: CheckTournamentScheduleInput,
   now: Date,
 ): ScheduledMatch[] {
-  const earliest = firstPossibleStart(closesAt, now);
+  assertClosesLater(new Date(closesAt), now);
   const times = new Map(matches.map((match) => [match.number, match]));
   const scheduled = matchesFor(places).map((match) => {
     const { pitchId, startAt } = times.get(match.number)!;
     return { ...match, pitchId, startAt: new Date(startAt), endAt: addMinutes(new Date(startAt), durationMinutes) };
   });
-  if (scheduled.some((match) => match.startAt < earliest)) {
-    throw refuse(CLOSES_TOO_LATE);
-  }
+  assertAfterEntriesClose(scheduled, new Date(closesAt));
   const problem = findScheduleProblem(scheduled);
   if (problem) throw refuse(problem);
   return scheduled;
@@ -193,16 +216,30 @@ function findObstacles(pitches: PitchDetail[], calendars: Calendars, scheduled: 
   return { matches: matches.sort((a, b) => a.number - b.number) };
 }
 
-/** Only the caller that holds the Pitches' locks can rely on it (ADR 0011). */
-async function checkAgainstCalendar(
+/**
+ * Only the caller that holds the Pitches' locks can rely on it (ADR 0011). `exceptIds` is what has
+ * time on the calendar now and will let it go.
+ */
+export async function checkAgainstCalendar(
   pitches: PitchDetail[],
   scheduled: ScheduledMatch[],
-  tx?: RepositoryContext,
+  { exceptIds = [], tx }: { exceptIds?: string[]; tx?: RepositoryContext } = {},
 ): Promise<TournamentSchedule> {
   const starts = scheduled.map((match) => match.startAt.getTime());
   const ends = scheduled.map((match) => match.endAt.getTime());
   const calendars = await readCalendars(pitches, new Date(Math.min(...starts)), new Date(Math.max(...ends)), tx);
+  for (const [id, taken] of calendars) calendars.set(id, taken.filter((time) => !exceptIds.includes(time.id)));
   return findObstacles(pitches, calendars, scheduled);
+}
+
+/** The Host can accept warnings, but never take a time that something else has. */
+export function assertFree(schedule: TournamentSchedule, acceptWarnings: boolean): void {
+  if (schedule.matches.some((match) => match.clashes.length > 0)) {
+    throw new HttpError(409, "Something already has some of these times", "INVENTORY_CONFLICT", schedule);
+  }
+  if (!acceptWarnings && schedule.matches.some((match) => match.warnings.length > 0)) {
+    throw refuse("Some matches are outside Operating Hours, across midnight or inside a Buffer", schedule);
+  }
 }
 
 const pitchIdsOf = (matches: { pitchId: string }[]) => [...new Set(matches.map((match) => match.pitchId))];
@@ -214,7 +251,7 @@ export async function proposeTournamentSchedule(
   input: ProposeTournamentScheduleInput,
   now: Date = new Date(),
 ): Promise<TournamentSchedule> {
-  const notBefore = firstPossibleStart(input.closesAt, now);
+  assertClosesLater(new Date(input.closesAt), now);
   const pitches = await getPitches(input.pitchIds);
   assertOwner(pitches, ownerId);
   cityOf(pitches);
@@ -224,7 +261,7 @@ export async function proposeTournamentSchedule(
   const scheduled = proposeSchedule({
     ...input,
     pitches,
-    notBefore,
+    notBefore: earliestStart(new Date(input.closesAt)),
     isFree: (pitchId, startAt, endAt) => {
       const pitch = pitches.find((p) => p.id === pitchId)!;
       const { clashes, warnings } = bookingsService.findObstacles(pitch, calendars.get(pitchId)!, startAt, endAt);
@@ -251,7 +288,8 @@ export async function checkTournamentSchedule(
   return checkAgainstCalendar(pitches, scheduleOf(input, now));
 }
 
-function logTransition(actorId: string, record: repo.TournamentRecord, transition: string): void {
+/** Without an actor, FootConnect did it. */
+export function logTransition(actorId: string | undefined, record: repo.TournamentRecord, transition: string): void {
   logLifecycleTransition({
     actorId,
     transition: `tournament.${transition}`,
@@ -275,13 +313,7 @@ export async function publishTournament(
     const publish = async () => {
       const { matches: _times, acceptWarnings, note, closesAt, ...terms } = input;
       const scheduled = scheduleOf(input, now);
-      const schedule = await checkAgainstCalendar(pitches, scheduled, tx);
-      if (schedule.matches.some((match) => match.clashes.length > 0)) {
-        throw new HttpError(409, "Something already has some of these times", "INVENTORY_CONFLICT", schedule);
-      }
-      if (!acceptWarnings && schedule.matches.some((match) => match.warnings.length > 0)) {
-        throw refuse("Some matches are outside Operating Hours, across midnight or inside a Buffer", schedule);
-      }
+      assertFree(await checkAgainstCalendar(pitches, scheduled, { tx }), acceptWarnings);
       return repo.createTournament(
         { ...terms, hostId: ownerId, pitchOwnerId: ownerId, city, note: note || null, closesAt: new Date(closesAt) },
         scheduled,
@@ -296,6 +328,7 @@ export async function publishTournament(
     return { record: await requireTournament(id, tx), isNew };
   });
   if (isNew) logTransition(ownerId, record, "publish");
+  await queueTournamentDeadlines(record);
   return toTournament(record);
 }
 
@@ -327,7 +360,7 @@ export async function listHostedTournaments(userId: string): Promise<HostedTourn
 export interface TournamentCommand {
   actorId: string;
   tournamentId: string;
-  name: "cancel" | "draw" | "score" | "ask" | "accept" | "decline" | "withdraw";
+  name: "cancel" | "draw" | "score" | "no-show" | "move" | "ask" | "accept" | "decline" | "withdraw" | "remove";
   key: string;
   /** What else the request asked for. The same key can't ask for something different. */
   input?: object;
@@ -382,7 +415,8 @@ export async function cancelTournament(
         await lockTeamsAndPitches(teamIdsOf(current), current, tx);
         const cancelledAt = new Date(); // kick-off can pass while waiting for the locks
         const toCome = current.matches.filter((match) => match.startAt > cancelledAt).map((match) => match.id);
-        await bookingsService.cancelTournamentBookings(toCome, { cancelledByUserId: userId, reason }, cancelledAt, tx);
+        const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason };
+        await bookingsService.cancelTournamentBookings(toCome, cancellation, cancelledAt, tx);
         await repo.cancelTournament(id, { cancelledAt, cancellationReason: reason }, tx);
       }
       return id;
@@ -402,6 +436,7 @@ export async function updateTournament(
   { note, closesAt: closesAtInput, ...input }: UpdateTournamentInput,
   now: Date = new Date(),
 ): Promise<Tournament> {
+  let hasNewDate = false;
   const record = await withTransaction(async (tx) => {
     await repo.lockTournamentById(id, tx);
     const current = await requireTournament(id, tx);
@@ -419,12 +454,15 @@ export async function updateTournament(
     const closesAt = closesAtInput === undefined ? current.closesAt : new Date(closesAtInput);
     if (closesAt.getTime() !== current.closesAt.getTime()) {
       if (current.status === "DRAWN") throw new HttpError(409, "The draw has been made", "CONFLICT");
-      const earliest = firstPossibleStart(closesAt.toISOString(), now);
-      if (current.matches.some((match) => match.startAt < earliest)) throw refuse(CLOSES_TOO_LATE);
+      assertClosesLater(closesAt, now);
+      assertAfterEntriesClose(current.matches, closesAt);
+      await entriesRepo.reopenUnanswered(id, tx);
+      hasNewDate = true;
     }
     await repo.updateTournament(id, { ...input, closesAt, note: note === undefined ? undefined : note || null }, tx);
     return requireTournament(id, tx);
   });
+  if (hasNewDate) await queueTournamentDeadlines(record);
   return toTournament(record);
 }
 
@@ -455,7 +493,8 @@ export async function drawTournament(
   return toTournament(record);
 }
 
-async function makeDraw(
+/** The caller holds the tournament's lock, and queues the jobs of the matches returned. */
+export async function makeDraw(
   tournament: repo.TournamentRecord,
   now: Date,
   tx: RepositoryContext,
@@ -490,10 +529,10 @@ async function makeDraw(
 
   // In the knockout, "A1" is who wins group A.
   const groupMatches = matches.filter((match) => match.stage === "GROUP");
-  const pairings = groupMatches.flatMap((match) => {
+  const paired = groupMatches.flatMap((match) => {
     const homeTeamId = teamAt.get(match.home);
     const awayTeamId = teamAt.get(match.away);
-    return homeTeamId && awayTeamId ? [{ match, homeTeamId, awayTeamId }] : [];
+    return homeTeamId && awayTeamId ? [{ match, homeTeamId, awayTeamId, isPlayed: true, walkover: null }] : [];
   });
-  return savePairings(tournament, pairings, locks, tournament.hostId, now, tx);
+  return saveChanges(tournament, paired, locks.pitches, now, tx);
 }

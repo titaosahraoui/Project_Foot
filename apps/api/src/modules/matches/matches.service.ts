@@ -60,15 +60,18 @@ import * as ratingsService from "../ratings/ratings.service";
 import * as teamsService from "../teams/teams.service";
 import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
+import { captainScoreDeadline, scoreRequestAt, submitCaptainScore } from "./captain-scores";
 import {
   announceCancellations,
   announceMatch,
   announceMatches,
   messageTimes,
+  reminderKeys,
   type MatchCancellation,
 } from "./match-messages";
 import * as repo from "./matches.repository";
 import * as repliesService from "./replies/replies.service";
+import { assertPlayForThisTeam } from "./tournament-lineups";
 import { TOURNAMENT_SCORE_MESSAGE } from "./tournament-scores";
 import type {
   MatchLineupSnapshotWithPlayers,
@@ -84,7 +87,15 @@ export {
   sendReplyReminder,
 } from "./match-messages";
 export * from "./replies/replies.service";
-export { enterTournamentScore, queueTournamentScore } from "./tournament-scores";
+export {
+  askCaptainsForScore,
+  endCaptainScores,
+  getActiveCaptainScoreDeadlines,
+  getActiveScoreRequests,
+  queueCaptainScoreDeadline,
+  requestMatchScores,
+} from "./captain-scores";
+export { enterTournamentNoShow, enterTournamentScore, queueTournamentScore } from "./tournament-scores";
 
 export interface ScheduleMatchInput {
   bookingId: string;
@@ -217,15 +228,18 @@ export function toMatchDetail(
   const window = m.consensusWindow;
   const windowDeadline = window?.status === "OPEN" ? window.closesAt : null;
   const takesScore =
-    !isTournament &&
-    (isScheduled || m.status === "AWAITING_RESULTS" || (m.status === "CONSENSUS_PENDING" && !!windowDeadline));
+    isScheduled || m.status === "AWAITING_RESULTS" || (m.status === "CONSENSUS_PENDING" && !!windowDeadline);
   const submissionDeadline = new Date(endAtDate.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000);
   const scoreDeadline = takesScore ? (windowDeadline ?? submissionDeadline) : null;
-  // In a tournament, the only deadline is the one to dispute the Pitch Owner's score.
-  const resultDeadline = isTournament ? windowDeadline : scoreDeadline;
+  // In a tournament, the deadline is the one to dispute the Pitch Owner's score, or the Captains'
+  // to give it when the Pitch Owner forgot.
+  const captainsDeadline = captainScoreDeadline(m);
+  const resultDeadline = isTournament ? (windowDeadline ?? captainsDeadline) : scoreDeadline;
   const windowStillOpen =
     m.status !== "CONSENSUS_PENDING" || (!!window && now.getTime() < window.closesAt.getTime());
-  const canSubmitResult = !beforeEnd && takesScore && windowStillOpen && isCaptain;
+  const canSubmitResult = isTournament
+    ? (isHomeCaptain || isAwayCaptain) && !!captainsDeadline && now < captainsDeadline
+    : !beforeEnd && takesScore && windowStillOpen && isCaptain;
   const canDispute = isTournament
     ? (isHomeCaptain || isAwayCaptain) && !!windowDeadline && now < windowDeadline
     : !beforeStart && (isCaptain || isAdmin);
@@ -320,16 +334,21 @@ export interface NewMatch {
  * up to two seconds for an unreachable Redis, and the caller's transaction is open meanwhile.
  */
 async function enqueueMatchJobs(match: NewMatch) {
-  const { id, startAt, endAt } = match;
-  const action = scoreAction(endAt);
+  const action = scoreAction(match.endAt);
   const remindAt = reminderTime(action);
+  await Promise.all([
+    enqueueJobsUntilKickOff(match),
+    tryEnqueueLifecycleJob("result-deadline", match.id, action.deadline),
+    remindAt && tryEnqueueLifecycleJob("score-reminder", match.id, remindAt),
+  ]);
+}
+
+async function enqueueJobsUntilKickOff(match: NewMatch) {
   const { matchReminder, replyReminder } = messageTimes(match);
   await Promise.all([
-    tryEnqueueLifecycleJob("lineup-lock", id, startAt),
-    tryEnqueueLifecycleJob("result-deadline", id, action.deadline),
-    tryEnqueueLifecycleJob("match-reminder", id, matchReminder),
-    replyReminder && tryEnqueueLifecycleJob("reply-reminder", id, replyReminder),
-    remindAt && tryEnqueueLifecycleJob("score-reminder", id, remindAt),
+    tryEnqueueLifecycleJob("lineup-lock", match.id, match.startAt),
+    tryEnqueueLifecycleJob("match-reminder", match.id, matchReminder),
+    replyReminder && tryEnqueueLifecycleJob("reply-reminder", match.id, replyReminder),
   ]);
 }
 
@@ -437,9 +456,33 @@ export async function scheduleMatches(
   return scheduled;
 }
 
-/** Queues the jobs of the matches `scheduleMatches` made. */
+/**
+ * Another time for a scheduled match. What was sent about the old one is forgotten, so the
+ * reminders go out again for the new one. The caller queues them with `queueMatchJobs`.
+ */
+export async function moveScheduledMatch(
+  matchId: string,
+  { startAt, endAt }: { startAt: Date; endAt: Date },
+  tx: RepositoryContext,
+): Promise<NewMatch> {
+  await repo.lockMatch(matchId, tx);
+  const match = (await repo.findMatchById(matchId, tx))!;
+  if (match.status !== "SCHEDULED") {
+    throw new HttpError(409, `This match can't be moved: it's ${match.status}`, "CONFLICT");
+  }
+  await repo.updateMatchTime(matchId, { startAt, endAt }, tx);
+  await notificationsService.forgetReminders(reminderKeys(matchId), tx);
+  return { id: matchId, startAt, endAt, createdAt: match.createdAt };
+}
+
+/** Queues the jobs of tournament matches just scheduled or moved. Their Pitch Owner enters the score. */
 export async function queueMatchJobs(matches: NewMatch[]): Promise<void> {
-  await Promise.all(matches.map(enqueueMatchJobs));
+  await Promise.all(
+    matches.flatMap((match) => [
+      enqueueJobsUntilKickOff(match),
+      tryEnqueueLifecycleJob("score-request", match.id, scoreRequestAt(match)),
+    ]),
+  );
 }
 
 /**
@@ -473,6 +516,15 @@ export async function hasFutureConfirmedMatch(
   tx?: RepositoryContext,
 ): Promise<boolean> {
   return repo.hasFutureConfirmedMatch(teamId, now, tx);
+}
+
+/** Whether a Team has another match, scheduled or under way, at any moment of this time. */
+export function hasMatchBetween(
+  teamId: string,
+  time: { startAt: Date; endAt: Date; exceptMatchId?: string },
+  tx: RepositoryContext,
+): Promise<boolean> {
+  return repo.hasMatchBetween(teamId, time, tx);
 }
 
 /** A Team's scheduled matches that start in from..to, in order. */
@@ -820,6 +872,12 @@ export async function submitMatchLineup(
       );
     }
 
+    const players = slots.map(({ userId }) => ({
+      userId,
+      displayName: memberMap.get(userId)?.displayName ?? "This Player",
+    }));
+    await assertPlayForThisTeam(match, { teamId, players }, now ?? new Date(), tx);
+
     let nextVersion = 1;
     if (isReplacement && existing) {
       await repo.supersedeLineupSnapshot(
@@ -1027,12 +1085,16 @@ export function toMatchResultSubmissionDto(
     role: s.role as MatchResultSubmitterRole,
     homeScore: s.homeScore,
     awayScore: s.awayScore,
+    shootout: shootoutOf(s),
     submittedAt:
       s.submittedAt instanceof Date
         ? s.submittedAt.toISOString()
         : String(s.submittedAt),
   };
 }
+
+const shootoutOf = ({ homeShootout, awayShootout }: { homeShootout: number | null; awayShootout: number | null }) =>
+  homeShootout === null || awayShootout === null ? null : { homeScore: homeShootout, awayScore: awayShootout };
 
 export function toMatchResultDto(
   r: NonNullable<repo.MatchWithConsensus["result"]>,
@@ -1178,7 +1240,18 @@ export async function submitResult(
       "FORBIDDEN",
     );
   }
-  if (existing.booking.tournamentMatchId) throw new HttpError(409, TOURNAMENT_SCORE_MESSAGE, "CONFLICT");
+  const { tournamentMatchId } = existing.booking;
+  if (tournamentMatchId) {
+    if (role === "PITCH_OWNER" || !existing.scoreRequestedAt) {
+      throw new HttpError(409, TOURNAMENT_SCORE_MESSAGE, "CONFLICT");
+    }
+    // Repeating it is safe without the key: a Captain's score never changes.
+    await queueMatchJobs(await submitCaptainScore({ matchId, tournamentMatchId, actorId }, parsedInput, now));
+    return getMatchResultViewerState(actorId, matchId);
+  }
+  if (parsedInput.shootout) {
+    throw new HttpError(422, "Only a knockout match of a tournament has a shootout", "CONDITIONS_VIOLATION");
+  }
 
   if (now.getTime() < existing.endAt.getTime()) {
     throw new HttpError(
@@ -1509,9 +1582,11 @@ export async function getMatchResultViewerState(
   }
 
   const { tournamentMatchId } = match.booking;
+  // While the Captains are asked for the score, theirs is hidden from the other like in any match.
+  const isPitchOwnersScore = match.status !== "AWAITING_RESULTS";
   return formatMatchResultViewerState({
     matchId,
-    tournament: tournamentMatchId
+    tournament: tournamentMatchId && isPitchOwnersScore
       ? { shootout: await tournamentsService.getShootout(tournamentMatchId, tx) }
       : null,
     status: match.status,
@@ -2000,6 +2075,7 @@ export function toMatchResultDisputeDetailedDto(
             role: s.role,
             homeScore: s.homeScore,
             awayScore: s.awayScore,
+            shootout: shootoutOf(s),
             submittedAt:
               s.submittedAt instanceof Date
                 ? s.submittedAt.toISOString()
@@ -2111,6 +2187,13 @@ export async function resolveMatchResultDispute(
       );
     }
 
+    // Nobody said who came if neither the Pitch Owner nor the Captains gave the score.
+    if (tournamentMatchId) {
+      const { bookingId, pitchOwnerId, homeTeamId, awayTeamId } = fresh.match;
+      const attendance = { bookingId, ownerId: pitchOwnerId, teamIds: [homeTeamId, awayTeamId] };
+      await bookingsService.recordTournamentMatchPlayed(attendance, now, tx);
+    }
+
     // Gate verification check
     const gate = await bookingsService.assertBookingOutcomesPermitVerification(
       fresh.match.bookingId,
@@ -2151,7 +2234,7 @@ export async function resolveMatchResultDispute(
     );
     if (tournamentMatchId && tournamentLocks) {
       const { reason: _reason, ...score } = input;
-      scheduled = await tournamentsService.correctScore(
+      scheduled = await tournamentsService.saveScore(
         resolverId,
         tournamentMatchId,
         score,
@@ -2269,32 +2352,6 @@ export async function sendScoreReminders(
   return tx ? execute(tx) : withTransaction(execute);
 }
 
-export async function requestMatchScores(
-  matchId: string,
-  tx?: RepositoryContext,
-): Promise<void> {
-  const execute = async (currentTx: RepositoryContext) => {
-    const match = await repo.findMatchWithConsensus(matchId, currentTx);
-    if (!match) return;
-    await notificationsService.recordOutboxEvent(
-      `score:requested:${match.id}`,
-      "score.requested",
-      {
-        matchId: match.id,
-        homeCaptainId: match.homeCaptainId,
-        awayCaptainId: match.awayCaptainId,
-        pitchOwnerId: match.pitchOwnerId,
-      },
-      currentTx,
-    );
-  };
-  if (tx) {
-    await execute(tx);
-  } else {
-    await withTransaction(execute);
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Owner Score Submission & Dispute Service Functions (M13-T06)
 // ---------------------------------------------------------------------------
@@ -2359,7 +2416,7 @@ export async function getCaptainResultActions(
       }
       const submitted = m.resultSubmissions.some((s) => s.role === side.role);
       if (submitted) continue;
-      const deadline = window?.closesAt ??
+      const deadline = window?.closesAt ?? captainScoreDeadline(m) ??
         new Date(m.endAt.getTime() + MATCH_RESULT_SUBMISSION_WINDOW_HOURS * 3600 * 1000);
       if (now.getTime() < deadline.getTime()) {
         actions.push({ ...base, kind: "score", deadline });

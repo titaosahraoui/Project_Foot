@@ -4,14 +4,17 @@ import * as bookingsService from "../bookings/bookings.service";
 import type { NewMatch } from "../matches/matches.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
-import { findNewPairings, type NewPairing } from "./knockout";
+import * as entriesRepo from "./entries/entries.repository";
+import { findChanges, isStillIn, type MatchChange } from "./knockout";
 import * as repo from "./tournaments.repository";
 
-type Pairing = NewPairing<repo.TournamentRecord["matches"][number]>;
+type MatchRecord = repo.TournamentRecord["matches"][number];
+/** Why the Booking of a match that changes is cancelled, and by whom. */
+export type Cancellation = Parameters<typeof bookingsService.cancelTournamentBookings>[1];
 
 /** What `lockTeamsAndPitches` locked. */
 export interface TournamentLocks {
-  /** The Teams that can play: an archived one can't. */
+  /** Without those archived since. */
   activeTeamIds: Set<string>;
   pitches: PitchDetail[];
 }
@@ -23,20 +26,23 @@ export const teamIdsOf = ({ matches }: repo.TournamentRecord): string[] => [
 
 /**
  * Locks a tournament's Teams, then its Pitches (ADR 0011). Call it with the tournament locked, and
- * before a match of it is: an account deletion takes the Team first too.
+ * before a match of it is: an account deletion takes the Team first too. `otherPitchIds` are
+ * locked with its own.
  */
 export async function lockTeamsAndPitches(
   teamIds: string[],
   { matches }: repo.TournamentRecord,
   tx: RepositoryContext,
+  otherPitchIds: string[] = [],
 ): Promise<TournamentLocks> {
   const teams = await teamsService.lockTeams(teamIds, tx);
-  const pitches = await pitchesService.lockPitches([...new Set(matches.map((match) => match.pitchId))], tx);
+  const pitchIds = new Set([...matches.map((match) => match.pitchId), ...otherPitchIds]);
+  const pitches = await pitchesService.lockPitches([...pitchIds], tx);
   return { activeTeamIds: new Set(teams.filter((team) => team.status === "ACTIVE").map((team) => team.id)), pitches };
 }
 
 async function isFree(
-  { pitchId, startAt, endAt }: Pairing["match"],
+  { pitchId, startAt, endAt }: MatchRecord,
   pitches: PitchDetail[],
   tx: RepositoryContext,
 ): Promise<boolean> {
@@ -45,53 +51,86 @@ async function isFree(
   return bookingsService.findObstacles(pitch, calendar, startAt, endAt).clashes.length === 0;
 }
 
+type Change = Pick<MatchChange, "homeTeamId" | "awayTeamId" | "isPlayed" | "walkover"> & { match: MatchRecord };
+
 /**
- * Gives matches their Teams. One whose two Teams are known gets its confirmed Booking and its match,
- * and the Booking takes over the time (ADR 0013). A match that had other Teams loses its Booking
- * first, cancelled by the user of `changedBy`. The caller queues the jobs of the matches returned
- * once it has committed.
+ * Saves what matches without a Booking become. One whose two Teams are known gets its confirmed
+ * Booking and its match, and the Booking takes over the time (ADR 0013). One that won't be played
+ * gives its time back. The caller queues the jobs of the matches returned once it has committed.
  */
-export async function savePairings(
+export async function saveChanges(
   { hostId, pitchOwnerId, format, durationMinutes }: repo.TournamentRecord,
-  pairings: Pairing[],
-  { activeTeamIds, pitches }: TournamentLocks,
-  changedBy: string,
+  changes: Change[],
+  pitches: PitchDetail[],
   now: Date,
   tx: RepositoryContext,
 ): Promise<NewMatch[]> {
-  const freed = await bookingsService.cancelTournamentBookings(
-    pairings.map(({ match }) => match.id),
-    { cancelledByUserId: changedBy, reason: "A corrected score changed who plays this match" },
-    now,
-    tx,
-  );
-  // An archived Team can't play. The match keeps its time until #366 awards a Walkover.
-  const canPlay = (teamId: string | null): teamId is string => teamId !== null && activeTeamIds.has(teamId);
   const toBook: bookingsService.TournamentMatchToBook[] = [];
-  for (const { match, homeTeamId, awayTeamId } of pairings) {
+  for (const { match, homeTeamId, awayTeamId, isPlayed, walkover } of changes) {
     const { id: tournamentMatchId, pitchId, startAt, endAt } = match;
     // It let go of its time if its Booking was cancelled before. Something else can have taken it since.
-    const hasTime = match.holdsTime || freed.has(match.id) || (await isFree(match, pitches, tx));
-    const isBooked = hasTime && canPlay(homeTeamId) && canPlay(awayTeamId);
-    await repo.updateMatch(match.id, { homeTeamId, awayTeamId, holdsTime: hasTime && !isBooked }, tx);
+    const hasTime = isPlayed && (match.holdsTime || (await isFree(match, pitches, tx)));
+    const teams = homeTeamId !== null && awayTeamId !== null ? { homeTeamId, awayTeamId } : null;
+    const isBooked = hasTime && teams !== null;
+    const score = walkover ?? { homeScore: null, awayScore: null };
+    await repo.updateMatch(
+      match.id,
+      { homeTeamId, awayTeamId, holdsTime: hasTime && !isBooked, ...score, walkover: walkover !== null },
+      tx,
+    );
     if (!isBooked) continue;
-    const teams = { homeTeamId, awayTeamId };
     toBook.push({ tournamentMatchId, pitchId, startAt, endAt, ...teams, hostId, pitchOwnerId, format, durationMinutes });
   }
   return bookingsService.bookTournamentMatches(toBook, now, tx);
 }
 
-/** Sends Teams on to the next round, now that the scores are what they are. */
-export async function updateKnockout(
+export const correctedBy = (userId: string): Cancellation => ({
+  cancelledByUserId: userId,
+  responsibleTeamId: null,
+  reason: "A corrected score changed who plays this match",
+});
+
+/** Its matches, and whether a Booking holds each now. */
+export async function getScheduledMatches({ matches }: repo.TournamentRecord, tx: RepositoryContext) {
+  const bookings = await bookingsService.getTournamentBookings(matches.map((match) => match.id), tx);
+  return matches.map((match) => ({ ...match, isBooked: bookings.has(match.id) }));
+}
+
+/**
+ * Brings a drawn tournament up to date once a score, or who is still in it, has changed: sends
+ * Teams on to the next round, and awards a Walkover wherever a Team has gone. An archived Team has
+ * gone too, and withdraws here if it hasn't yet.
+ */
+export async function updateMatches(
   tournamentId: string,
-  locks: TournamentLocks,
-  changedBy: string,
+  { activeTeamIds, pitches }: TournamentLocks,
+  cancellation: Cancellation,
   tx: RepositoryContext,
 ): Promise<NewMatch[]> {
   const now = new Date(); // kick-off can pass while waiting for the locks
   const tournament = (await repo.findTournamentById(tournamentId, tx))!;
   // A cancelled tournament still takes the scores of the matches played, and nobody goes on.
   if (tournament.status !== "DRAWN") return [];
-  const pairings = findNewPairings(tournament.matches, tournament.drawSeed!, now);
-  return savePairings(tournament, pairings, locks, changedBy, now, tx);
+
+  const matches = await getScheduledMatches(tournament, tx);
+  const accepted = await entriesRepo.findAcceptedTeamIds(tournamentId, tx);
+  const playing = new Set(accepted.filter((teamId) => activeTeamIds.has(teamId)));
+  for (const teamId of accepted.filter((id) => !playing.has(id)).sort()) {
+    if (!isStillIn(matches, teamId, now)) continue; // out already, so it leaves nothing
+    await entriesRepo.withdrawTeam(tournamentId, teamId, tx);
+    await bookingsService.recomputeTeamReliability(teamId, tx);
+  }
+  const goneTeamIds = new Set(teamIdsOf(tournament).filter((teamId) => !playing.has(teamId)));
+  const changes = findChanges(matches, { seed: tournament.drawSeed!, goneTeamIds, now });
+  const freed = await bookingsService.cancelTournamentBookings(
+    changes.map(({ match }) => match.id),
+    cancellation,
+    now,
+    tx,
+  );
+  const withTheirTime = changes.map(({ match, ...change }) => ({
+    ...change,
+    match: { ...match, holdsTime: match.holdsTime || freed.has(match.id) },
+  }));
+  return saveChanges(tournament, withTheirTime, pitches, now, tx);
 }

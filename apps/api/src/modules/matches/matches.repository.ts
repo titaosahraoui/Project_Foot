@@ -262,6 +262,24 @@ export async function hasFutureConfirmedMatch(
   return match !== null;
 }
 
+export async function hasMatchBetween(
+  teamId: string,
+  { startAt, endAt, exceptMatchId }: { startAt: Date; endAt: Date; exceptMatchId?: string },
+  db: RepositoryContext,
+): Promise<boolean> {
+  const match = await db.match.findFirst({
+    where: {
+      id: { not: exceptMatchId },
+      status: "SCHEDULED",
+      startAt: { lt: endAt },
+      endAt: { gt: startAt },
+      OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }],
+    },
+    select: { id: true },
+  });
+  return match !== null;
+}
+
 /**
  * Updates match status by bookingId.
  */
@@ -382,6 +400,50 @@ export async function findCurrentLineupsByMatchId(
   });
 }
 
+export async function findTournamentMatchId(matchId: string, db: RepositoryContext): Promise<string | null> {
+  const match = await db.match.findUnique({
+    where: { id: matchId },
+    select: { booking: { select: { tournamentMatchId: true } } },
+  });
+  return match?.booking.tournamentMatchId ?? null;
+}
+
+/** Until the transaction ends, no other match of the tournament settles its Lineups. */
+export async function lockTournamentLineups(tournamentId: string, db: RepositoryContext): Promise<void> {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`tournament-lineups:${tournamentId}`}, 0))`;
+}
+
+/** The current Lineups of these tournament matches, once they have started and unless they weren't played. */
+export function findStartedLineups(tournamentMatchIds: string[], now: Date, db: RepositoryContext) {
+  return db.matchLineupSnapshot.findMany({
+    where: {
+      isCurrent: true,
+      match: {
+        booking: { tournamentMatchId: { in: tournamentMatchIds } },
+        status: { notIn: ["CANCELLED", "NO_SHOW"] },
+        startAt: { lte: now },
+      },
+    },
+    select: {
+      id: true,
+      matchId: true,
+      teamId: true,
+      match: { select: { status: true, startAt: true, booking: { select: { tournamentMatchId: true } } } },
+      players: { select: { userId: true } },
+    },
+  });
+}
+export type StartedLineup = Awaited<ReturnType<typeof findStartedLineups>>[number];
+
+export async function removeLineupPlayers(
+  snapshotIds: string[],
+  userIds: string[],
+  db: RepositoryContext,
+): Promise<void> {
+  if (snapshotIds.length === 0 || userIds.length === 0) return;
+  await db.matchLineupPlayer.deleteMany({ where: { snapshotId: { in: snapshotIds }, userId: { in: userIds } } });
+}
+
 export async function supersedeLineupSnapshot(
   snapshotId: string,
   data: { replacedById: string; replacementReason?: string },
@@ -454,6 +516,8 @@ export interface CreateMatchResultSubmissionData {
   role: MatchResultSubmitterRole;
   homeScore: number;
   awayScore: number;
+  homeShootout?: number | null;
+  awayShootout?: number | null;
   submittedAt?: Date;
 }
 
@@ -468,6 +532,8 @@ export async function createMatchResultSubmission(
       role: data.role,
       homeScore: data.homeScore,
       awayScore: data.awayScore,
+      homeShootout: data.homeShootout,
+      awayShootout: data.awayShootout,
       submittedAt: data.submittedAt ?? new Date(),
     },
   });
@@ -532,6 +598,34 @@ export async function updateMatchStatus(
   return db.match.update({
     where: { id: matchId },
     data: { status },
+  });
+}
+
+export async function updateMatchTime(
+  matchId: string,
+  time: { startAt: Date; endAt: Date },
+  db: RepositoryContext,
+): Promise<void> {
+  await db.match.update({ where: { id: matchId }, data: time });
+}
+
+/** The Captains are asked for the score of a tournament match now. */
+export async function requestScore(matchId: string, now: Date, db: RepositoryContext): Promise<void> {
+  await db.match.update({
+    where: { id: matchId },
+    data: { status: "AWAITING_RESULTS", scoreRequestedAt: now },
+  });
+}
+
+/** Tournament matches with no score yet, whose Captains have or haven't been asked for it. */
+export function findUnscoredTournamentMatches({ isRequested }: { isRequested: boolean }) {
+  return prisma.match.findMany({
+    where: {
+      status: isRequested ? "AWAITING_RESULTS" : "SCHEDULED",
+      booking: { tournamentMatchId: { not: null } },
+    },
+    select: { id: true, status: true, endAt: true, scoreRequestedAt: true },
+    orderBy: { id: "asc" },
   });
 }
 
@@ -888,7 +982,8 @@ export async function findCaptainResultMatches(
       status: { in: ["SCHEDULED", "AWAITING_RESULTS", "CONSENSUS_PENDING"] },
       result: null,
       endAt: { lte: now },
-      booking: { tournamentMatchId: null },
+      // Of a tournament, only what the Captains are asked for.
+      AND: { OR: [{ booking: { tournamentMatchId: null } }, { status: "AWAITING_RESULTS" }] },
     },
     include: ownerScoreMatchInclude,
     orderBy: { endAt: "asc" },

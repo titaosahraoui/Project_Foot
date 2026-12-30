@@ -40,6 +40,11 @@ export function findHostedTournaments(hostId: string) {
   });
 }
 
+/** The tournaments whose draw hasn't been made. */
+export function findOpenTournaments(): Promise<{ id: string; closesAt: Date }[]> {
+  return prisma.tournament.findMany({ where: { status: "OPEN" }, select: { id: true, closesAt: true } });
+}
+
 /** Until the transaction ends, nothing else changes the tournament. */
 export async function lockTournamentById(id: string, db: RepositoryContext): Promise<void> {
   await db.$queryRaw`SELECT "id" FROM "tournaments" WHERE "id" = ${id} FOR UPDATE`;
@@ -72,6 +77,11 @@ export async function updateTournament(
 
 export function findMatchById(id: string, db: RepositoryContext = prisma): Promise<TournamentMatchRecord | null> {
   return db.tournamentMatch.findUnique({ where: { id } });
+}
+
+export async function findMatchNumbers(tournamentId: string, db: RepositoryContext): Promise<Map<string, number>> {
+  const matches = await db.tournamentMatch.findMany({ where: { tournamentId }, select: { id: true, number: true } });
+  return new Map(matches.map((match) => [match.id, match.number]));
 }
 
 export async function updateMatch(

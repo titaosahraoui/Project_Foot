@@ -44,6 +44,7 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
       status: "CONSENSUS_PENDING",
       createdAt: new Date("2026-11-20T12:00:00.000Z"),
       updatedAt: new Date("2026-11-20T20:00:00.000Z"),
+      scoreRequestedAt: null,
       booking: {} as any,
       participants: [],
       resultSubmissions: [
@@ -54,6 +55,8 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
           role: "HOME_CAPTAIN",
           homeScore: 2,
           awayScore: 1,
+          homeShootout: null,
+          awayShootout: null,
           submittedAt: new Date("2026-11-20T19:35:00.000Z"),
         },
         {
@@ -63,6 +66,8 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
           role: "PITCH_OWNER",
           homeScore: 2,
           awayScore: 1,
+          homeShootout: null,
+          awayShootout: null,
           submittedAt: new Date("2026-11-20T19:40:00.000Z"),
         },
         {
@@ -72,6 +77,8 @@ describe("result disputes and booking-outcome gate (unit - M11-T05)", () => {
           role: "AWAY_CAPTAIN",
           homeScore: 0,
           awayScore: 0,
+          homeShootout: null,
+          awayShootout: null,
           submittedAt: new Date("2026-11-20T19:45:00.000Z"),
         },
       ],
