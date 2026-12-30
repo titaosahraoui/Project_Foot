@@ -24,6 +24,11 @@ export function adminGate(user: AuthUser): GateRedirect | null {
   return user.roles.includes("ADMIN") ? null : { to: "/" };
 }
 
+/** Insights is for Pitch Owners only: the API refuses an Admin, who is sent home. */
+export function pitchOwnerGate(user: AuthUser): GateRedirect | null {
+  return user.roles.includes("PITCH_OWNER") ? null : { to: "/" };
+}
+
 /** Where to go after signing in: the remembered page if it is a path inside the app, else home. */
 export function afterSignIn(redirect: string | undefined): string {
   if (!redirect || !redirect.startsWith("/") || redirect.startsWith("//")) return "/";

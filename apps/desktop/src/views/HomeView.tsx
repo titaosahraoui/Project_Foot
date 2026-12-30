@@ -4,14 +4,14 @@ import { Link } from "@tanstack/react-router";
 import type { BookingDetailDto } from "@footconnect/shared";
 import { NewBookingButton, useBookingPanels } from "@/components/bookings/BookingPanels";
 import { BookingSheet } from "@/components/bookings/BookingSheet";
+import { AreaError } from "@/components/layout/AreaError";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { EndingWeeklyBookings } from "@/components/today/EndingWeeklyBookings";
 import { NeedsActionPanel } from "@/components/today/NeedsActionPanel";
 import { PitchBoard } from "@/components/today/PitchBoard";
 import { TodayNumbers } from "@/components/today/TodayNumbers";
-import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
@@ -177,20 +177,6 @@ export function HomeView() {
         <BookingSheet key={selected.id} bookingId={selected.id} initialBooking={selected} open onClose={() => setSelected(null)} />
       )}
     </OwnerShell>
-  );
-}
-
-/** An area that failed to load, with Retry (or Dismiss). */
-function AreaError({ message, onAction, actionLabel = "Retry" }: { message: string; onAction: () => void; actionLabel?: string }) {
-  return (
-    <Alert variant="destructive">
-      <AlertDescription>{message}</AlertDescription>
-      <AlertAction>
-        <Button type="button" size="sm" variant="outline" onClick={onAction}>
-          {actionLabel}
-        </Button>
-      </AlertAction>
-    </Alert>
   );
 }
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { NumberTile } from "@/components/layout/NumberTile";
 import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersTime } from "@/lib/formatTime";
 import { dueLabel, type NeedsActionSummary } from "@/lib/needsAction";
@@ -14,16 +14,6 @@ interface TodayNumbersProps {
   needsFailed: boolean;
 }
 
-function Tile({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-4">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-2xl font-semibold text-foreground tabular-nums">{value}</span>
-      {children}
-    </div>
-  );
-}
-
 /** The day at a glance: Bookings, the next kick-off, money taken at the venue and what needs the owner. */
 export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNumbersProps) {
   const now = useNow();
@@ -34,20 +24,20 @@ export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNum
 
   return (
     <section aria-label="Today's numbers" className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-      <Tile label="Bookings today" value={summary.bookings}>
+      <NumberTile label="Bookings today" value={summary.bookings}>
         <span className="text-xs text-muted-foreground">
           {summary.confirmed} confirmed, {summary.waiting} waiting for you
           {summary.direct > 0 && `, ${summary.direct} direct`}
         </span>
-      </Tile>
+      </NumberTile>
 
-      <Tile label="Next kick-off" value={summary.nextKickoff ? formatAlgiersTime(summary.nextKickoff.startAt) : "None"}>
+      <NumberTile label="Next kick-off" value={summary.nextKickoff ? formatAlgiersTime(summary.nextKickoff.startAt) : "None"}>
         <span className="truncate text-xs text-muted-foreground">
           {summary.nextKickoff ? `at ${summary.nextKickoff.pitchName}` : "No more kick-offs today"}
         </span>
-      </Tile>
+      </NumberTile>
 
-      <Tile label="Paid at the venue" value={formatDzd(summary.paidMinor)}>
+      <NumberTile label="Paid at the venue" value={formatDzd(summary.paidMinor)}>
         <div
           role="meter"
           aria-label="Paid at the venue"
@@ -60,9 +50,9 @@ export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNum
           <div className="h-full rounded-full bg-primary" style={{ width: `${paidPercent}%` }} />
         </div>
         <span className="text-xs text-muted-foreground tabular-nums">of {formatDzd(summary.expectedMinor)} expected</span>
-      </Tile>
+      </NumberTile>
 
-      <Tile label="Needs your action" value={needs ? needs.total : needsFailed ? "Unavailable" : "Loading"}>
+      <NumberTile label="Needs your action" value={needs ? needs.total : needsFailed ? "Unavailable" : "Loading"}>
         <span className={cn("text-xs", firstDue?.urgent ? "text-destructive" : "text-muted-foreground")}>
           {!needs
             ? needsFailed
@@ -72,7 +62,7 @@ export function TodayNumbers({ bookings, dateStr, needs, needsFailed }: TodayNum
               ? `First: ${firstDue.text.charAt(0).toLowerCase()}${firstDue.text.slice(1)}`
               : "Nothing due"}
         </span>
-      </Tile>
+      </NumberTile>
     </section>
   );
 }

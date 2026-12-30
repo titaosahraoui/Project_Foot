@@ -17,7 +17,7 @@ export function buildCommandItems(input: {
   roles?: readonly UserRole[];
   pitches: readonly { id: string; name: string }[];
 }): CommandItem[] {
-  const pages: CommandItem[] = [...getOwnerNavItems(), ...getAdminNavItems(input.roles)].map((item) => ({
+  const pages: CommandItem[] = [...getOwnerNavItems(input.roles), ...getAdminNavItems(input.roles)].map((item) => ({
     id: `go:${item.to}`,
     group: "Go to",
     label: item.label,

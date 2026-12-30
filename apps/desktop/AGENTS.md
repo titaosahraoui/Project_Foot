@@ -39,6 +39,7 @@ apps/desktop/
 │   │   └── _authenticated/
 │   │       ├── index.tsx                 Today
 │   │       ├── requests.tsx, schedule.tsx, pitches/
+│   │       ├── insights.tsx              Pitch Owners only; the period and the Pitch are in the address
 │   │       ├── change-password.tsx       (no navigation)
 │   │       └── admin/route.tsx           Admin gate, renders <Outlet/>; /admin opens /admin/pitch-owners
 │   ├── views/              page bodies (<Name>View.tsx)
@@ -72,11 +73,18 @@ apps/desktop/
 
 **Weekly Bookings (#329).** Their dates are Direct Bookings, so they share the panels and the query key prefix. `useWeeklyDates` (`components/bookings/`) checks the dates of a new or extended one as the form changes, and saves only once the owner has agreed to the exact list of clashes and warnings on screen. The check never carries the customer's details, because it is cached. The rules and words are in `lib/weeklyBookings.ts`.
 
+**Insights (#335).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`. The API works out every number, so never add one up here.
+
+- One answer holds the numbers, the hours and the requests, so they load, fail and retry as one. The Pitch list is a second area.
+- The numbers change with any Booking: `invalidateOwnerBookingQueries` refreshes them, and an open page asks again each minute (`INSIGHTS_REFRESH_MS`).
+- The API refuses an Admin, so `getOwnerNavItems` leaves Insights out for them and `pitchOwnerGate` sends them home.
+- A `validateSearch` must set what it rejects to `undefined`, not leave it out: the router lays the result over the raw address, so a key left out comes back.
+
 **Windows alerts (#317).** `components/bookings/OwnerAlerts.tsx`, mounted beside it, tells a Pitch Owner about new requests, 1-hour reminders and cancellations while they use another app. Each time the action queue is read, it also reads `GET /notifications`; `lib/ownerAlerts.ts` holds the rules and the words. It calls `showWindowsAlert` only when `isWindowInFront()` (`lib/appWindow.ts`) is false. Only an installed build shows it under FootConnect's name: `tauri dev` borrows PowerShell's, and an exe copied out of `target/debug` shows no banner at all.
 
 **Timers in the background (#317).** wry doesn't tell WebView2 that the window is minimized, so the page stays `visible` and Chromium never slows its timers: the 15-second refresh keeps its pace without any browser flag. Measure again if a WebView2 or wry update changes that.
 
-**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date, and takes page buttons as `actions`. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, a Pitch Owner's Settings, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
+**Owner pages** wrap themselves in `<OwnerShell>` and start with `<PageHeader title=…>`, which holds the title and the breadcrumb or a context line such as Today's date, and takes page buttons as `actions`. The app bar above them holds the logo, the sidebar toggle, Search (Ctrl+K opens the command palette) and the Algiers clock. The account menu (who is signed in, their Role, a Pitch Owner's Settings, Change password, Sign out) sits in the sidebar footer, with the update card. The Admin pages use the same shell; the sidebar's Admin group links them. Navigation items live in `lib/ownerNavigation.ts` as typed paths with icon keys: Today, Requests, Schedule, Pitches, then Insights for a Pitch Owner; the active item follows its `isRouteActive`, because Disputes also covers match result disputes. The window's minimum width (1024 px) keeps the sidebar on screen; it collapses to icons with Ctrl+B.
 
 **The window (#278).** The window has no Windows title bar (`decorations` is off); the app draws its own.
 

@@ -1,0 +1,53 @@
+import type { Insights } from "@footconnect/shared";
+import { NumberTile } from "@/components/layout/NumberTile";
+import { formatDzd } from "@/lib/formatMoney";
+import { changeLabel, openHoursLabel, periodLabel } from "@/lib/insights";
+import { cn } from "@/lib/utils";
+
+/** The change from the period before. Nothing when there is nothing to compare with. */
+function Change({ value, unit }: { value: number | null | undefined; unit: "percent" | "points" }) {
+  const label = changeLabel(value, unit);
+  if (!label) return null;
+  return <span className={cn("text-sm font-medium tabular-nums", value! > 0 ? "text-success" : value! < 0 ? "text-warning" : "text-muted-foreground")}>{label}</span>;
+}
+
+const detail = "text-xs text-muted-foreground tabular-nums";
+
+/** The four numbers with their change, and the money still to come. */
+export function InsightsNumbers({ insights, stillToCome }: { insights: Insights; stillToCome: string | null }) {
+  const { money, bookings, occupancy, comparison } = insights;
+  return (
+    <section aria-label="The numbers" className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <NumberTile label="Taken" value={formatDzd(money.takenAmountMinor)}>
+          <Change value={comparison?.takenPercent} unit="percent" />
+          {money.waivedAmountMinor > 0 && <span className={detail}>Waived {formatDzd(money.waivedAmountMinor)}</span>}
+        </NumberTile>
+        <NumberTile label="Unpaid" value={formatDzd(money.unpaidAmountMinor)}>
+          <span className={detail}>
+            {money.unpaidCount} {money.unpaidCount === 1 ? "Booking that is over" : "Bookings that are over"}
+          </span>
+        </NumberTile>
+        <NumberTile label="Occupancy" value={occupancy.percent === null ? "–" : `${occupancy.percent}%`}>
+          <Change value={comparison?.occupancyPoints} unit="points" />
+          <span className={detail}>{openHoursLabel(occupancy)}</span>
+        </NumberTile>
+        <NumberTile label="Bookings" value={bookings.total}>
+          <Change value={comparison?.bookingsPercent} unit="percent" />
+          <span className={detail}>
+            {bookings.footConnect} FootConnect, {bookings.direct} Direct
+          </span>
+        </NumberTile>
+      </div>
+      {stillToCome && (
+        <p className="text-sm text-foreground tabular-nums">
+          {stillToCome}: <span className="font-semibold">{formatDzd(money.stillToComeAmountMinor)}</span>
+        </p>
+      )}
+      <p className="text-xs text-muted-foreground">
+        Confirmed and Direct Bookings count, also when the customer didn&apos;t come. Requests waiting for your answer don&apos;t.
+        {comparison && ` Changes are from ${periodLabel(comparison)}.`}
+      </p>
+    </section>
+  );
+}

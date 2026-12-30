@@ -15,6 +15,7 @@ describe("buildCommandItems", () => {
       ["Go to", "Requests"],
       ["Go to", "Schedule"],
       ["Go to", "Pitches"],
+      ["Go to", "Insights"],
       ["Pitches", "Casbah Indoor Five"],
       ["Pitches", "El Biar Grass Park"],
       ["Create", "New booking"],
