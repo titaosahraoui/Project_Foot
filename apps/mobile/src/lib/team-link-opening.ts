@@ -1,4 +1,4 @@
-import { canOpenOver, isSheet } from "./push-opening";
+import { canOpenOver, isSheet } from "./quiet-moment";
 import { teamCodeFromLink } from "./team-link";
 
 /** How long a code waits for a Player to sign in or create an account. */
@@ -69,6 +69,7 @@ export function watchTeamLinks(links: Links, storage: Storage, app: AppPages) {
     if (!waiting) return;
     if (Date.now() - waiting.keptAt > KEPT_FOR_MS) return forget();
     const front = app.front();
+    if (front?.name === "WhereYouPlay") asked = true;
     if (!question || question === "checking" || !canOpenOver(front?.name)) return;
 
     const { code } = waiting;
@@ -77,7 +78,6 @@ export function watchTeamLinks(links: Links, storage: Storage, app: AppPages) {
     if (isSheet(front?.name)) app.closeSheet();
     if (question === "due" && !asked) {
       // The Player may leave it only when saving fails. Then the Team comes anyway.
-      asked = true;
       app.askWhereYouPlay();
       return;
     }

@@ -179,6 +179,14 @@ describe("a Player who hasn't said where they play", () => {
     expect(open).toHaveBeenCalledOnce();
   });
 
+  it("isn't asked twice when the question was already open", async () => {
+    const { tap, open, show, askWhereYouPlay } = await start({ page: "WhereYouPlay", question: "due" });
+    await tap(LINK);
+    show("HomeMain");
+    expect(askWhereYouPlay).not.toHaveBeenCalled();
+    expect(open).toHaveBeenCalledOnce();
+  });
+
   it("waits until the app knows whether to ask", async () => {
     const { tap, open, askWhereYouPlay, changeQuestion } = await start({ question: "checking" });
     await tap(LINK);

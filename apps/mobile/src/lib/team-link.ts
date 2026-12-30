@@ -13,9 +13,9 @@ export function shareableLink(siteUrl: string | undefined, code: string): string
 /** What the phone's share sheet sends. */
 export function shareWords(teamName: string, code: string, siteUrl: string | undefined): string {
   const link = shareableLink(siteUrl, code);
-  const invitation = `Join ${teamName} on FootConnect: `;
+  const opening = `Join ${teamName} on FootConnect: `;
   const typed = `type the code ${formatTeamCode(code)} in the app.`;
-  return link ? `${invitation}${link}. Or ${typed}` : invitation + typed;
+  return link ? `${opening}${link}. Or ${typed}` : opening + typed;
 }
 
 /** The code of a Join link: the site's, in either language, or one that opens the app itself. */
@@ -24,9 +24,10 @@ export function teamCodeFromLink(text: string): string | null {
   return teamCodeSchema.safeParse(typed).data ?? null;
 }
 
-/** A Team code as a Player typed it, or the link or message it came in, pasted. */
+/** A Team code as a Player typed it, or the link or message it came in (`shareWords`), pasted. */
 export function checkTeamCode(typed: string): FormCheck<string> {
-  const code = teamCodeFromLink(typed) ?? teamCodeSchema.safeParse(typed).data;
+  const inMessage = /the code ([a-z\d]{4}-[a-z\d]{4})/i.exec(typed)?.[1];
+  const code = teamCodeFromLink(typed) ?? teamCodeSchema.safeParse(inMessage ?? typed).data;
   if (code) return { ok: true, input: code };
   const message = typed.trim() ? TEAM_CODE_NOT_WORKING : "Enter a Team code like K7M4-QX9P.";
   return { ok: false, problems: [{ field: "code", message }] };

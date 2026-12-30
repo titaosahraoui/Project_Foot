@@ -1,7 +1,7 @@
 import { pushDataSchema, type PushData } from "@footconnect/shared";
 import { resolveNotificationDeepLink } from "./notification-center";
 import type { PushPhone } from "./push";
-import { pageKind } from "./quiet-moment";
+import { canOpenOver, isSheet } from "./quiet-moment";
 import type { SharedPage } from "./shared-pages";
 
 /** What opening a push does to the app. */
@@ -15,15 +15,6 @@ interface AppPages {
   refresh: () => void;
   markRead: (notificationId: string) => void;
 }
-
-/** "Where do you play?" stays until it's answered. */
-export const canOpenOver = (page: string | undefined) => {
-  const kind = pageKind(page);
-  return kind !== null && kind !== "signIn" && page !== "WhereYouPlay";
-};
-
-/** The Booking review is a sheet too, though its kind is `booking`. */
-export const isSheet = (page: string | undefined) => pageKind(page) === "sheet" || page === "BookingReview";
 
 const isSame = (a: object = {}, b: object = {}) =>
   JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());

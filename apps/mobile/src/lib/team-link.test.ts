@@ -46,7 +46,7 @@ describe("teamCodeFromLink", () => {
 });
 
 describe("checkTeamCode", () => {
-  it.each(["K7M4-QX9P", " k7m4 qx9p ", "https://footconnect.example/en/join#K7M4QX9P", shareWords("Atlas Hydra FC", CODE, SITE)])(
+  it.each(["K7M4-QX9P", " k7m4 qx9p ", "https://footconnect.example/en/join#K7M4QX9P", shareWords("Atlas Hydra FC", CODE, SITE), shareWords("Atlas Hydra FC", CODE, undefined)])(
     "takes %s",
     (typed) => {
       expect(checkTeamCode(typed)).toEqual({ ok: true, input: CODE });

@@ -7,9 +7,8 @@ import {
 import * as React from "react";
 import { Linking } from "react-native";
 import { phoneStorage } from "./phone-storage";
-import { watchTeamLinks, type CitiesQuestion } from "./team-link-opening";
-import { useOpenCities } from "./use-open-cities";
-import { mayAskWhereYouPlay } from "./where-you-play";
+import { watchTeamLinks } from "./team-link-opening";
+import { useCitiesQuestion } from "./use-where-you-play-question";
 
 const phoneLinks = {
   first: async () => (await Linking.getInitialURL()) ?? null,
@@ -18,17 +17,6 @@ const phoneLinks = {
     return () => subscription.remove();
   },
 };
-
-/** Whether "Where do you play?" is due for this Player, or null while nobody is signed in. */
-function useCitiesQuestion(user: AuthUser | null): CitiesQuestion | null {
-  // Undefined with an API from before cities, whatever the type says.
-  const cities = user?.cities as AuthUser["cities"] | undefined;
-  const isUnanswered = cities?.length === 0;
-  const openCities = useOpenCities(isUnanswered);
-  if (!user) return null;
-  if (isUnanswered && openCities.isPending) return "checking";
-  return mayAskWhereYouPlay({ cities, openCities: openCities.data?.openCities }) ? "due" : "none";
-}
 
 /** Shows the Team of every Team link that opens the app. For as long as the app runs. */
 export function useTeamLinks(user: AuthUser | null, navigationRef: NavigationContainerRefWithCurrent<ParamListBase>) {

@@ -39,27 +39,36 @@ export function JoinTeamScreen({ navigation, route }: Props) {
   const [showsForm, setShowsForm] = React.useState(!linkCode);
   const inputRef = React.useRef<InputRef>(null);
 
+  // The Team tab shows only a Team it knows the Player is in, so this comes before `showTeam`.
+  const refreshMyTeams = () => queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
+
   // Never retried by itself: every try counts towards the limit.
   const lookUp = useMutation({
     mutationFn: (code: string) => api.lookUpTeamCode(code),
-    onSuccess: (team) => {
-      if (team.isMember) showTeam(navigation, team.id);
+    onSuccess: async (team) => {
+      if (!team.isMember) return;
+      await refreshMyTeams();
+      showTeam(navigation, team.id);
     },
     onError: (error) => {
+      const message = teamCodeProblem(error);
+      announce(message);
+      // Android stays silent about a problem that comes together with its form, as after a link.
+      if (!showsForm && Platform.OS === "android") AccessibilityInfo.announceForAccessibility(message);
       setShowsForm(true);
-      announce(teamCodeProblem(error));
     },
   });
   const join = useMutation({
     mutationFn: (code: string) => api.joinTeam(code),
-    onSuccess: (team) => {
+    onSuccess: async (team) => {
       haptics.success();
       noteWaitStarted();
       queryClient.setQueryData(queryKeys.team(team.id), team);
       // Joining accepts a waiting invitation, and the Team's matches now ask for a Reply.
-      for (const queryKey of [queryKeys.myTeams, queryKeys.invitations, queryKeys.myMatches(), queryKeys.allMatches]) {
+      for (const queryKey of [queryKeys.invitations, queryKeys.myMatches(), queryKeys.allMatches]) {
         void queryClient.invalidateQueries({ queryKey });
       }
+      await refreshMyTeams();
       showTeam(navigation, team.id);
     },
     onError: (error) => announce(`Couldn't join the Team. ${teamCodeProblem(error)}`),

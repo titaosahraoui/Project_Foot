@@ -40,7 +40,11 @@ export function InviteTeam({ team, lime = false }: { team: Pick<TeamDetail, "id"
       queryClient.setQueryData(queryKey, fresh);
       say(`New ${noun} ready. The old one no longer works.`);
     },
-    onError: () => say(`Couldn't make a new ${noun}. Check your connection and try again.`, true),
+    onError: () => {
+      say(`Couldn't make a new ${noun}. Check your connection and try again.`, true);
+      // It may have worked with only the answer lost, and then the one shown is dead.
+      void queryClient.invalidateQueries({ queryKey });
+    },
   });
 
   // The tab stays mounted, and the link may have been replaced on another phone, or have expired.

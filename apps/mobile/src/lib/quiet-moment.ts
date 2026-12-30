@@ -72,6 +72,15 @@ export function pageKind(route: string | undefined): PageKind | null {
   return PAGE_KINDS[route as RouteName];
 }
 
+/** Whether a push or a link the Player tapped may open its page now. "Where do you play?" stays until it's answered. */
+export function canOpenOver(route: string | undefined): boolean {
+  const kind = pageKind(route);
+  return kind !== null && kind !== "signIn" && route !== "WhereYouPlay";
+}
+
+/** The Booking review is a sheet too, though its kind is `booking`. */
+export const isSheet = (route: string | undefined) => pageKind(route) === "sheet" || route === "BookingReview";
+
 /** How long a page takes to slide in, or a sheet to slide away. */
 export const SETTLE_MS = 600;
 /** How long after arriving the Player is taken to be reading. */
