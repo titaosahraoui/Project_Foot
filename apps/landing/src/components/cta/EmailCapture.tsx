@@ -51,6 +51,7 @@ export function EmailCapture({ endpoint }: { endpoint: string }) {
       onSubmit={handleSubmit}
       noValidate
     >
+      <input type="hidden" name="locale" value={locale} />
       <label className="visually-hidden" htmlFor={inputId}>
         {t.cta.emailLabel}
       </label>
