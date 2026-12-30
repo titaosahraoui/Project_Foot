@@ -59,10 +59,12 @@ describe("allRoutes", () => {
       "/pitch-owners",
       "/privacy",
       "/delete-account",
+      "/join",
       "/en",
       "/en/pitch-owners",
       "/en/privacy",
       "/en/delete-account",
+      "/en/join",
     ]);
   });
 });

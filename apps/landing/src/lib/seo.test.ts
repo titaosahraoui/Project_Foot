@@ -43,6 +43,16 @@ describe("pageHead", () => {
     expect(head.alternates).toEqual([]);
   });
 
+  it("keeps the Join page out of search results, and gives it no address without its Team code", () => {
+    const head = pageHead({ route: { page: "join", locale: "en" }, locale: "en" }, SITE);
+
+    expect(head.title).toBe("You're invited to a Team | FootConnect");
+    expect(head.image).toBe("https://footconnect.example/share/join-en.jpg");
+    expect(head.indexable).toBe(false);
+    expect(head.canonical).toBeNull();
+    expect(head.alternates).toEqual([]);
+  });
+
   it("ignores a trailing slash on the site URL", () => {
     const head = pageHead({ route: { page: "home", locale: "en" }, locale: "en" }, `${SITE}/`);
     expect(head.canonical).toBe("https://footconnect.example/en");
@@ -80,7 +90,7 @@ describe("headHtml", () => {
 });
 
 describe("sitemapXml", () => {
-  it("lists every route once, each with its language alternates", () => {
+  it("lists every route but the Join page once, each with its language alternates", () => {
     const xml = sitemapXml(SITE);
 
     const locations = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((match) => match[1]);

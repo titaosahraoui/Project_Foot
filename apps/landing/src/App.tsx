@@ -8,6 +8,7 @@ import { routeKey, type PageId } from "@/lib/routes";
 import { pageMeta } from "@/lib/seo";
 import { DeleteAccountPage } from "@/pages/DeleteAccountPage";
 import { HomePage } from "@/pages/HomePage";
+import { JoinPage } from "@/pages/JoinPage";
 import { NotFoundPage } from "@/pages/NotFoundPage";
 import { PitchOwnersPage } from "@/pages/PitchOwnersPage";
 import { PrivacyPage } from "@/pages/PrivacyPage";
@@ -17,6 +18,7 @@ const PAGE_COMPONENTS: Record<PageId, () => React.JSX.Element> = {
   pitchOwners: PitchOwnersPage,
   privacy: PrivacyPage,
   deleteAccount: DeleteAccountPage,
+  join: JoinPage,
 };
 
 export function App() {

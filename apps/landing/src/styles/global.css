@@ -55,6 +55,11 @@ a {
   border-radius: var(--radius-xs);
 }
 
+/* Only "Skip to content" focuses it, and a frame around the whole page says nothing. */
+#main:focus-visible {
+  outline: none;
+}
+
 /* ---- Layout ---- */
 
 .container {
@@ -391,6 +396,7 @@ a {
 
 .button--outline {
   --button-fill: var(--brand);
+  background: transparent;
   border-color: var(--border-brand);
   color: var(--brand);
 }

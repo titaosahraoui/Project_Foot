@@ -14,6 +14,7 @@ export const fr: Messages = {
     pitchOwnersTitle: "FootConnect pour les propriétaires de terrain",
     privacyTitle: "Politique de confidentialité | FootConnect",
     deleteAccountTitle: "Supprimer votre compte | FootConnect",
+    joinTitle: "On vous invite dans une équipe | FootConnect",
     notFoundTitle: "Page introuvable | FootConnect",
     homeDescription:
       "Football amateur compétitif à Alger. FootConnect trouve à votre équipe un adversaire à son niveau, vous permet de réserver le terrain et veille à l'honnêteté du score.",
@@ -23,6 +24,8 @@ export const fr: Messages = {
       "Ce que FootConnect conserve sur les joueurs et les propriétaires de terrain, pourquoi, qui le voit, et ce que la suppression d'un compte efface et conserve.",
     deleteAccountDescription:
       "Comment supprimer votre compte FootConnect, dans l'application ou en nous écrivant, ce qui est effacé et ce qui reste.",
+    joinDescription:
+      "Ouvrez ce lien pour rejoindre votre équipe sur FootConnect, l'application de football amateur compétitif à Alger.",
     notFoundDescription: "Cette page n'existe pas. Revenez à l'accueil de FootConnect.",
   },
   nav: {
@@ -413,6 +416,26 @@ export const fr: Messages = {
         points: [],
       },
     ],
+  },
+  join: {
+    headline: "On vous invite dans une équipe",
+    lead: "Ouvrez FootConnect pour voir l'équipe. Vous ne la rejoignez qu'en appuyant sur «\u00a0Join this Team\u00a0».",
+    codeLabel: "Code d'équipe",
+    copy: "Copier",
+    copied: "Copié.",
+    copyFailed: "Le code n'a pas pu être copié. Sélectionnez-le et copiez-le vous-même.",
+    open: "Ouvrir FootConnect",
+    withoutCode: {
+      title: "Ce lien ne contient pas de code d'équipe",
+      body: "Demandez le lien de l'équipe à votre capitaine. Il se trouve dans l'onglet «\u00a0Team\u00a0» de l'application, sous «\u00a0Invite your Team\u00a0». Un code d'équipe compte huit caractères, par exemple K7M4-QX9P.",
+    },
+    withoutJavaScript:
+      "Votre code d'équipe, ce sont les huit caractères après le # dans l'adresse de cette page. Dans l'application FootConnect, ouvrez l'onglet «\u00a0Team\u00a0», appuyez sur «\u00a0Have a Team code?\u00a0» et saisissez-le.",
+    noApp: {
+      title: "Vous n'avez pas encore l'application\u00a0?",
+      afterSigningUp:
+        "Après votre inscription, ouvrez l'onglet «\u00a0Team\u00a0», appuyez sur «\u00a0Have a Team code?\u00a0» et saisissez votre code d'équipe.",
+    },
   },
   contactPending: "Notre adresse de contact sera publiée ici avant l'ouverture de l'application.",
   notFound: {

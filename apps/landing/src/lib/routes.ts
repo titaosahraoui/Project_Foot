@@ -8,7 +8,7 @@ export const LOCALES = ["fr", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
 export const DEFAULT_LOCALE: Locale = "fr";
 
-export const PAGES = ["home", "pitchOwners", "privacy", "deleteAccount"] as const;
+export const PAGES = ["home", "pitchOwners", "privacy", "deleteAccount", "join"] as const;
 export type PageId = (typeof PAGES)[number];
 
 export type Route = { locale: Locale; page: PageId };
@@ -21,6 +21,7 @@ const PAGE_SLUGS: Record<PageId, string> = {
   pitchOwners: "pitch-owners",
   privacy: "privacy",
   deleteAccount: "delete-account",
+  join: "join",
 };
 
 /** The canonical path of a page in a language, for example `/en/pitch-owners`. */
@@ -68,7 +69,7 @@ export function switchLocale(route: Route, locale: Locale): string {
   return pathFor(route.page, locale);
 }
 
-/** Every route the site serves. Prerendering and the sitemap build from this list. */
+/** Every route the site serves. Prerendering builds from this list, and so does the sitemap (`seo.ts`). */
 export function allRoutes(): Array<Route & { path: string }> {
   return LOCALES.flatMap((locale) =>
     PAGES.map((page) => ({ locale, page, path: pathFor(page, locale) })),

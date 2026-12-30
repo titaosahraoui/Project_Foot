@@ -40,6 +40,9 @@ if (container.dataset.route === here) {
 }
 
 // Vercel Analytics, fetched after the page so it never delays it. It only reports from a Vercel deploy.
+// It reports the address without its `#` part, which holds the Team code on the Join page.
 if (import.meta.env.PROD) {
-  void import("@vercel/analytics").then(({ inject }) => inject());
+  void import("@vercel/analytics").then(({ inject }) =>
+    inject({ beforeSend: (event) => ({ ...event, url: event.url.replace(/#.*/, "") }) }),
+  );
 }

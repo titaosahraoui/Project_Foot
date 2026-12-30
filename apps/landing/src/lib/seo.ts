@@ -18,7 +18,7 @@ export type PageHead = {
   lang: Locale;
   title: string;
   description: string;
-  /** Absolute URL of the page. `null` for a missing page, which has no address worth indexing. */
+  /** Absolute URL of the page. `null` for a missing page and for one left out of search engines. */
   canonical: string | null;
   /** The same page in every language, plus `x-default` for the default language. */
   alternates: Array<{ hreflang: Locale | "x-default"; href: string }>;
@@ -33,6 +33,7 @@ const SHARE_IMAGE_NAMES: Record<PageId, string> = {
   pitchOwners: "pitch-owners",
   privacy: "privacy",
   deleteAccount: "delete-account",
+  join: "join",
 };
 
 export const SHARE_IMAGE_SIZE = { width: 1200, height: 630 };
@@ -43,7 +44,14 @@ const PAGE_META: Record<PageId, { title: keyof Messages["meta"]; description: ke
   pitchOwners: { title: "pitchOwnersTitle", description: "pitchOwnersDescription" },
   privacy: { title: "privacyTitle", description: "privacyDescription" },
   deleteAccount: { title: "deleteAccountTitle", description: "deleteAccountDescription" },
+  join: { title: "joinTitle", description: "joinDescription" },
 };
+
+/**
+ * The Join page is only for people who were sent a Team link. It gets no canonical address either:
+ * phones share a page by that address, and it would lose the Team code after the `#`.
+ */
+const isListed = (page: PageId) => page !== "join";
 
 const OG_LOCALES: Record<Locale, string> = { fr: "fr_FR", en: "en_US" };
 
@@ -62,14 +70,15 @@ export function pageMeta({ route, locale }: PageTarget): { title: string; descri
 export function pageHead(target: PageTarget, siteUrl: string): PageHead {
   const { route, locale } = target;
   const sharePage: PageId = route?.page ?? "home";
+  const listed = route && isListed(route.page) ? route : null;
 
   return {
     lang: locale,
     ...pageMeta(target),
-    canonical: route ? absolute(siteUrl, pathFor(route.page, route.locale)) : null,
-    alternates: route ? alternatesFor(route.page, siteUrl) : [],
+    canonical: listed ? absolute(siteUrl, pathFor(listed.page, listed.locale)) : null,
+    alternates: listed ? alternatesFor(listed.page, siteUrl) : [],
     image: absolute(siteUrl, `/share/${SHARE_IMAGE_NAMES[sharePage]}-${locale}.jpg`),
-    indexable: route !== null,
+    indexable: listed !== null,
   };
 }
 
@@ -120,9 +129,10 @@ export function headHtml(head: PageHead): string {
   return tags.filter((tag) => tag !== null).join("\n");
 }
 
-/** `sitemap.xml`: every route, each with its language alternates. */
+/** `sitemap.xml`: every listed route, each with its language alternates. */
 export function sitemapXml(siteUrl: string): string {
-  const urls = allRoutes().map(({ page, path }) => {
+  const routes = allRoutes().filter(({ page }) => isListed(page));
+  const urls = routes.map(({ page, path }) => {
     const alternates = alternatesFor(page, siteUrl).map(
       ({ hreflang, href }) =>
         `    <xhtml:link rel="alternate" hreflang="${hreflang}" href="${escapeHtml(href)}" />`,
