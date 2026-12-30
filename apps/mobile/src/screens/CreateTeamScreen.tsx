@@ -15,6 +15,7 @@ import { useAuth } from "../lib/auth-context";
 import { problemCountAnnouncement, problemFor } from "../lib/form-problems";
 import { isGone } from "../lib/notification-center";
 import { queryKeys } from "../lib/query-keys";
+import { useShowTeam } from "../lib/show-team";
 import { checkTeamName } from "../lib/team-forms";
 import { useOpenCities } from "../lib/use-open-cities";
 import { cityTiles, defaultHomeCity } from "../lib/where-you-play";
@@ -34,6 +35,7 @@ function errorText(err: unknown): string {
  */
 export function CreateTeamScreen({ navigation }: Props) {
   const queryClient = useQueryClient();
+  const showTeam = useShowTeam(navigation);
   const { user } = useAuth();
   const openCities = useOpenCities(true);
   const [name, setName] = React.useState("");
@@ -48,12 +50,7 @@ export function CreateTeamScreen({ navigation }: Props) {
     mutationFn: (input: CreateTeamInput) => api.createTeam(input),
     onSuccess: (team) => {
       void queryClient.invalidateQueries({ queryKey: queryKeys.myTeams });
-      const routeNames: readonly string[] = navigation.getState().routeNames;
-      if (routeNames.includes("TeamsList")) {
-        (navigation as unknown as { popTo: (name: string, params: object) => void }).popTo("TeamsList", { teamId: team.id });
-      } else {
-        navigation.replace("TeamDetail", { teamId: team.id });
-      }
+      showTeam(team.id);
     },
   });
 

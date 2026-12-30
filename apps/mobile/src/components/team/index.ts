@@ -2,6 +2,7 @@ export { CaptainActions } from "./CaptainActions";
 export { FormationBoard, FORMATION_CONFIGS } from "./FormationBoard";
 export type { FormationBoardProps, FormationSlotAssignment, TacticalPosition } from "./FormationBoard";
 export { FormatChips } from "./FormatChips";
+export { InviteTeam } from "./InviteTeam";
 export { LineupPitch } from "./LineupPitch";
 export { LineupPlayerList } from "./LineupPlayerList";
 export { PlayerAvatar } from "./PlayerAvatar";

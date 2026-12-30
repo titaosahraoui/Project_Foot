@@ -34,6 +34,7 @@ import { FONT } from "../../theme/font-names";
 import { HomeTitle, NextMatchCard, SectionHeading, TeamStanding } from "../home";
 import { CaptainActions } from "./CaptainActions";
 import { FormatChips } from "./FormatChips";
+import { InviteTeam } from "./InviteTeam";
 import { LineupPitch } from "./LineupPitch";
 import { PlayerCardTile, PlayerFace } from "./PlayerCardTile";
 import { TeamDetailSkeleton } from "./TeamSkeletons";
@@ -201,6 +202,7 @@ export function TeamPage({
         isMember ? matchesQuery.refetch() : null,
         queryClient.invalidateQueries({ queryKey: queryKeys.teamRating(teamId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.teamReliability(teamId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.teamLink(teamId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.teamRatingHistory(teamId) }),
       ]);
     } finally {
@@ -225,6 +227,8 @@ export function TeamPage({
 
   const where = new Map([...draft.entries()].map(([pos, id]) => [id, pos]));
   const benched = bench(members, draft);
+  // With nobody else in the Team yet, inviting them comes before everything else.
+  const inviteFirst = editable && members.length === 1;
   // A Captain can't leave a Team that still has other Players: the Captaincy goes first.
   const canLeave = isMember && !(summary.viewerIsCaptain && team.members.length > 1);
   const openDirections = (match: MatchSummary) => {
@@ -249,6 +253,12 @@ export function TeamPage({
               This Team can't publish availability or receive challenges.
             </Text>
           </View>
+        ) : null}
+
+        {inviteFirst ? (
+          <Panel title="Invite your Team">
+            <InviteTeam team={team} lime />
+          </Panel>
         ) : null}
 
         <Entrance index={0}>
@@ -321,7 +331,7 @@ export function TeamPage({
 
         {summary.canManage && user ? (
           <Panel title="Captain's actions">
-            <CaptainActions team={team} viewerId={user.id} />
+            <CaptainActions team={team} viewerId={user.id} inviteShownFirst={inviteFirst} />
           </Panel>
         ) : null}
 
@@ -340,7 +350,7 @@ export function TeamPage({
               open={askLeave}
               onOpenChange={setAskLeave}
               title={`Leave ${team.name}?`}
-              description="A Captain has to invite you again to come back."
+              description="You need an invitation or the Team code to come back."
               confirmLabel="Leave"
               cancelLabel="Stay"
               onConfirm={() => leave.mutate()}

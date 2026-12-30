@@ -38,6 +38,10 @@ describe("SHARED_PAGES", () => {
     expect(SHARED_PAGES).toContain("PushOffer");
   });
 
+  it("holds Join a Team, which a Team link opens over whichever tab is in front", () => {
+    expect(SHARED_PAGES).toContain("JoinTeam");
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

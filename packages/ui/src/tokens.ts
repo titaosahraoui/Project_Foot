@@ -296,6 +296,9 @@ export const stadium = {
   badgeShineEdge: "rgba(255, 255, 255, 0)",
   /** The seam of light between the old metal and the new, as it spreads over the ball. */
   badgeSeam: "#ffffff",
+  /** A QR code: dark on white, as cameras expect, whatever the theme. */
+  qrDark: "#0A0F0A",
+  qrLight: "#ffffff",
 } as const;
 
 /** Google's sign-in button in its light theme, as Google's branding rules give it. Not ours to change. */

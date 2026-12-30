@@ -72,6 +72,8 @@ export const queryKeys = {
   /** A Booking outcome, for a Captain to review. */
   teamOutcome: (id: string) => ["team-outcome", id] as const,
   team: (id: string) => ["team", id] as const,
+  /** A Team's link, for its Captain. */
+  teamLink: (teamId: string) => ["teamLink", teamId] as const,
   /** A Team's default lineup for each format. */
   teamLineups: (teamId: string) => ["teamLineups", teamId] as const,
   /** Every window's opponents, after something changes who can be challenged. */

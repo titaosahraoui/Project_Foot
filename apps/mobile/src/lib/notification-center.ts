@@ -137,6 +137,11 @@ export function resolveNotificationDeepLink(
         params: { teamId: resourceId },
         requiresPreflight: true,
       };
+    case "invitation":
+      return {
+        screen: "Invitations",
+        requiresPreflight: false,
+      };
     default:
       // A kind of resource the app doesn't know has no page to open.
       return null;

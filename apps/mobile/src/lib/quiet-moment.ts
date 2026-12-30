@@ -44,6 +44,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
 
   LookingForMatchEditor: "form",
   CreateTeam: "form",
+  JoinTeam: "form",
   DeleteAccount: "form",
   SignInMethods: "form",
   NotificationSettings: "form",
@@ -70,6 +71,15 @@ export function pageKind(route: string | undefined): PageKind | null {
   if (route === undefined || !Object.hasOwn(PAGE_KINDS, route)) return null;
   return PAGE_KINDS[route as RouteName];
 }
+
+/** Whether a push or a link the Player tapped may open its page now. "Where do you play?" stays until it's answered. */
+export function canOpenOver(route: string | undefined): boolean {
+  const kind = pageKind(route);
+  return kind !== null && kind !== "signIn" && route !== "WhereYouPlay";
+}
+
+/** The Booking review is a sheet too, though its kind is `booking`. */
+export const isSheet = (route: string | undefined) => pageKind(route) === "sheet" || route === "BookingReview";
 
 /** How long a page takes to slide in, or a sheet to slide away. */
 export const SETTLE_MS = 600;
