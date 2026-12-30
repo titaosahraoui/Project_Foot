@@ -20,6 +20,10 @@ import { matchScoreSchema, shootoutSchema } from "./match";
 export const TOURNAMENT_DISPUTE_HOURS = 24;
 /** Entries close at least this long before the first match. */
 export const TOURNAMENT_ENTRIES_CLOSE_HOURS = 48;
+/** A Host who does nothing has this long after entries close: then FootConnect makes the draw, or cancels. */
+export const TOURNAMENT_DRAW_HOURS = 12;
+/** A match that starts after midnight and before this minute counts with the evening before. */
+export const TOURNAMENT_DAY_STARTS_AT_MINUTE = 6 * 60;
 /** The most days and Pitches a Host can offer for the proposed schedule. */
 export const TOURNAMENT_MAX_DAYS = 62;
 export const TOURNAMENT_MAX_PITCHES = 10;
@@ -236,6 +240,31 @@ export const tournamentSchema = z
   })
   .strict();
 export type Tournament = z.infer<typeof tournamentSchema>;
+
+/** A tournament in its Host's list, with what they have to follow. */
+export const hostedTournamentSchema = tournamentSchema
+  .pick({
+    id: true,
+    name: true,
+    format: true,
+    durationMinutes: true,
+    places: true,
+    entryFeeAmountMinor: true,
+    closesAt: true,
+    status: true,
+  })
+  .extend({
+    /** The first kick-off, and the end of the last match. */
+    startAt: utcDateTimeSchema,
+    endAt: utcDateTimeSchema,
+    /** Teams waiting for an answer, and Teams accepted. */
+    waiting: z.number().int().nonnegative(),
+    accepted: z.number().int().nonnegative(),
+    /** Entry Fees marked as paid, also by a Team that has withdrawn since. */
+    paid: z.number().int().nonnegative(),
+  })
+  .strict();
+export type HostedTournament = z.infer<typeof hostedTournamentSchema>;
 
 export const tournamentEntryStateSchema = z.enum(["ASKED", "ACCEPTED", "DECLINED", "WITHDRAWN"]);
 export type TournamentEntryState = z.infer<typeof tournamentEntryStateSchema>;

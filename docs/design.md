@@ -208,7 +208,7 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 
 ### Tournaments _(spec #360)_
 
-A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API publishes one, takes its Entries, makes the Draw, and takes the scores up to the final. Its Walkovers and deadlines ([#366](https://github.com/titaosahraoui/Project_Foot/issues/366)) and both apps aren't built yet.
+A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API publishes one, takes its Entries, makes the Draw, and takes the scores up to the final. In the dashboard, a Pitch Owner publishes one, answers its Teams and makes the Draw. Its Walkovers and deadlines ([#366](https://github.com/titaosahraoui/Project_Foot/issues/366)), its scores in the dashboard ([#368](https://github.com/titaosahraoui/Project_Foot/issues/368)) and the Player app ([#369](https://github.com/titaosahraoui/Project_Foot/issues/369)) aren't built yet.
 
 - `Tournament`: Host, City, name, Format, match length, places, Entry Fee, prize, note and closing date. States: `OPEN`, `DRAWN`, `CANCELLED`.
 - `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Later its two Teams, its Booking and its score. Cancelling the Tournament frees every time and cancels the matches that haven't started. Those that have can still get their score.
@@ -657,11 +657,15 @@ The mobile app shares the dashboard's **Stadium-at-Night** visual language and, 
 
 The dashboard is organised around the owner's day. There's no public sign-up, and the sign-in page explains how to get an account.
 
-1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, outcomes and scores by deadline. The numbers, the board and the list include Direct Bookings.
+1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, outcomes, scores, Teams waiting to enter a Tournament, and Draws to make, by deadline. The numbers, the board and the list include Direct Bookings.
 2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability.
 3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, pending and confirmed Bookings, and Direct Bookings.
-4. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
-5. **Insights** (Pitch Owners only): what the Pitches, or one of them, brought in this week, this month, last month or in the last 3 whole months. The choice stays in the address. _(spec #315)_
+4. **Tournaments** (Pitch Owners only): the current ones by first match, and the past ones. _(spec #360)_
+   - **New tournament**, in three steps: the details, the schedule, and a review before publishing. FootConnect proposes a time for every match, and the owner can move any of them. Clashes stop the owner. Warnings, such as a match outside Operating Hours, need "Publish anyway".
+   - A Tournament's page shows its Teams (waiting, accepted, declined), each with its Division, Strength, reliability and Entry Fee, and its schedule. The owner accepts, declines and marks each Entry Fee there or from Needs your action.
+   - Making the Draw, changing the closing date and cancelling each say what they change first. Cancelling asks for a reason and names the Teams that have paid.
+5. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
+6. **Insights** (Pitch Owners only): what the Pitches, or one of them, brought in this week, this month, last month or in the last 3 whole months. The choice stays in the address. _(spec #315)_
    - Taken, Unpaid, Occupancy and Bookings, with the change from [the period before](#insights-spec-315), and the money still to come.
    - **When your Pitches are full:** occupancy for each hour of the week. Every open hour shows its percentage, or a dash while it's still to come, so the shade is only extra help. The arrow keys move between the hours.
    - Requests by what became of them, with the value of the expired ones and the usual time to answer.
@@ -669,7 +673,7 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
    - **Export** saves the Bookings of the period as one CSV file, where the owner chooses: day, time, Pitch, Format, source, Teams or customer, Price, payment and state. It opens in Excel with French settings, and the prices of each payment (Paid, Unpaid, Waived, Still to come) add up to the page's numbers. A name that Excel would run as a formula gets an apostrophe in front, so it stays text.
    - Notes say that past figures use today's Operating Hours, and which Pitches can't reach 100% because of their Buffer.
    - With no Bookings to show or compare with, the page also says what will appear, with a link to add a Pitch or a booking.
-6. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
+7. **Admin** (Admins only): Pitch Owners (create, see onboarding status, issue a new temporary password) and Disputes (booking outcomes and match results, with evidence, audit history and resolution input).
 
 The dashboard refreshes its Bookings and the Requests badge every 15 seconds, and Insights every minute. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_
 

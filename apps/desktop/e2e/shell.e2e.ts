@@ -15,6 +15,7 @@ test("a Pitch Owner moves between the owner pages from the sidebar", async ({ da
   for (const [label, heading] of [
     ["REQUESTS", "Booking Requests"],
     ["SCHEDULE", "Pitch Schedule"],
+    ["TOURNAMENTS", "Tournaments"],
     ["PITCHES", "Pitches"],
     ["INSIGHTS", "Insights"],
     ["TODAY", "Today"],

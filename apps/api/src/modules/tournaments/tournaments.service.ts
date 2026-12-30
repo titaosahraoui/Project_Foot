@@ -6,6 +6,7 @@ import {
   type CancelTournamentInput,
   type CheckTournamentScheduleInput,
   type City,
+  type HostedTournament,
   type PitchDetail,
   type ProposeTournamentScheduleInput,
   type PublishTournamentPayload,
@@ -302,6 +303,25 @@ export async function getTournament(userId: string, id: string): Promise<Tournam
   const record = await requireTournament(id);
   assertHost(record, userId);
   return toTournament(record);
+}
+
+export async function listHostedTournaments(userId: string): Promise<HostedTournament[]> {
+  const tournaments = await repo.findHostedTournaments(userId);
+  return tournaments.map(({ id, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, ...found }) => ({
+    id,
+    name,
+    format,
+    durationMinutes,
+    places: places as TournamentPlaces,
+    entryFeeAmountMinor,
+    closesAt: closesAt.toISOString(),
+    status,
+    startAt: new Date(Math.min(...found.matches.map((match) => match.startAt.getTime()))).toISOString(),
+    endAt: new Date(Math.max(...found.matches.map((match) => match.endAt.getTime()))).toISOString(),
+    waiting: found.entries.filter((entry) => entry.state === "ASKED").length,
+    accepted: found.entries.filter((entry) => entry.state === "ACCEPTED").length,
+    paid: found.entries.filter((entry) => entry.paymentStatus === "PAID_AT_VENUE").length,
+  }));
 }
 
 export interface TournamentCommand {

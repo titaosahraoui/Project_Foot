@@ -4,17 +4,11 @@ import type { DirectBookingClash, PitchDetail } from "@footconnect/shared";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CLASH_KINDS } from "@/lib/directBookings";
 import { formatAlgiersShortDate, formatAlgiersTime } from "@/lib/formatTime";
 import { cn } from "@/lib/utils";
 import { agreementCopy, countDates } from "@/lib/weeklyBookings";
 import type { WeeklyDatesState } from "./useWeeklyDates";
-
-const KINDS: Record<DirectBookingClash["kind"], string> = {
-  BOOKING: "Booking",
-  DIRECT_BOOKING: "Direct Booking",
-  CLOSURE: "Closure",
-  TOURNAMENT_MATCH: "Tournament match",
-};
 
 interface WeeklyDatesProps {
   dates: WeeklyDatesState;
@@ -70,7 +64,7 @@ export function WeeklyDates({ dates, pitch, onOpenClash }: WeeklyDatesProps) {
                         type="button"
                         variant="link"
                         className="h-auto shrink-0 p-0"
-                        aria-label={`Open the ${KINDS[clash.kind]} on ${formatAlgiersShortDate(clash.startAt)}`}
+                        aria-label={`Open the ${CLASH_KINDS[clash.kind]} on ${formatAlgiersShortDate(clash.startAt)}`}
                         onClick={() => onOpenClash(clash)}
                       >
                         Open
@@ -110,7 +104,7 @@ function DateGroup({ label, dates, isWarning = false }: { label: string; dates: 
 }
 
 function clashText(clash: DirectBookingClash, pitch: PitchDetail | undefined): string {
-  if (clash.kind !== "CLOSURE") return `${KINDS[clash.kind]}, ${formatAlgiersTime(clash.startAt)} to ${formatAlgiersTime(clash.endAt)}`;
+  if (clash.kind !== "CLOSURE") return `${CLASH_KINDS[clash.kind]}, ${formatAlgiersTime(clash.startAt)} to ${formatAlgiersTime(clash.endAt)}`;
   const reason = pitch?.blocks?.find((block) => block.id === clash.id)?.reason;
   return reason ? `Closure: ${reason}` : "Closure";
 }

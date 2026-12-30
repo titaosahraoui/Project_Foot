@@ -1,0 +1,180 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
+import { TOURNAMENT_MIN_TEAMS, type Tournament, type TournamentEntry } from "@footconnect/shared";
+import { AreaError } from "@/components/layout/AreaError";
+import { OwnerShell } from "@/components/layout/OwnerShell";
+import { PageHeader } from "@/components/layout/PageHeader";
+import { Facts } from "@/components/tournaments/Facts";
+import { MatchDays, PlacesNote } from "@/components/tournaments/MatchDays";
+import { CancelTournamentDialog, ClosingDateDialog, DrawDialog } from "@/components/tournaments/TournamentDialogs";
+import { TournamentPhaseBadge } from "@/components/tournaments/TournamentPhaseBadge";
+import { TournamentTeams } from "@/components/tournaments/TournamentTeams";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { api } from "@/lib/api";
+import { formatDzd } from "@/lib/formatMoney";
+import { formatAlgiersDate, formatAlgiersDateTime } from "@/lib/formatTime";
+import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
+import { queryKeys } from "@/lib/queryKeys";
+import {
+  canDraw,
+  countEntries,
+  countOf,
+  drawDeadline,
+  entryCounts,
+  phaseOf,
+  TOURNAMENT_TABS,
+  tournamentDates,
+  tournamentTerms,
+  type TournamentTab,
+} from "@/lib/tournaments";
+import { useNow } from "@/lib/useNow";
+
+const TAB_LABELS: Record<TournamentTab, string> = { teams: "Teams", schedule: "Schedule" };
+type OpenDialog = "draw" | "closing" | "cancel";
+
+/** One tournament: where it stands, what the Host can do now, its Teams and its schedule. */
+export function TournamentView() {
+  const { id } = useParams({ from: "/_authenticated/tournaments/$id/" });
+  const tournamentQuery = useQuery({ queryKey: queryKeys.tournament(id), queryFn: () => api.getTournament(id), refetchInterval: LIVE_REFRESH_MS });
+  const entriesQuery = useQuery({ queryKey: queryKeys.tournamentEntries(id), queryFn: () => api.listTournamentEntries(id), refetchInterval: LIVE_REFRESH_MS });
+  // The page's counts and what it offers come from both, so they load, fail and retry as one.
+  const queries = [tournamentQuery, entriesQuery];
+  const name = tournamentQuery.data?.name ?? "Tournament";
+
+  return (
+    <OwnerShell busy={queries.some((query) => query.isLoading)}>
+      <PageHeader title={name} breadcrumb={[{ label: "Tournaments", to: "/tournaments" }, { label: name }]} />
+      <div className="flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6">
+        {tournamentQuery.data && entriesQuery.data ? (
+          <TournamentPage tournament={tournamentQuery.data} entries={entriesQuery.data} />
+        ) : queries.some((query) => query.isError) ? (
+          <>
+            <AreaError
+              message={queries.find((query) => query.error)?.error?.message || "This tournament could not be loaded."}
+              onAction={() => void Promise.all(queries.filter((query) => query.isError).map((query) => query.refetch()))}
+            />
+            <Link to="/tournaments" className={buttonVariants({ variant: "outline", className: "w-fit" })}>
+              Back to Tournaments
+            </Link>
+          </>
+        ) : (
+          <Skeleton className="h-72 rounded-xl" />
+        )}
+      </div>
+    </OwnerShell>
+  );
+}
+
+function TournamentPage({ tournament, entries }: { tournament: Tournament; entries: readonly TournamentEntry[] }) {
+  // Entries close to the minute, and what the page offers changes with them.
+  const now = useNow(tournament.closesAt);
+  const { tab = "teams" } = useSearch({ from: "/_authenticated/tournaments/$id/" });
+  const navigate = useNavigate({ from: "/tournaments/$id/" });
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const pitchesQuery = useQuery({ queryKey: queryKeys.myPitches(), queryFn: () => api.getMyPitches() });
+  const pitchName = (pitchId: string) => pitchesQuery.data?.find((pitch) => pitch.id === pitchId)?.name ?? "A Pitch";
+
+  const phase = phaseOf(tournament, now);
+  const counts = countEntries(entries);
+  const { startAt, endAt } = tournamentDates(tournament.matches);
+  const isBeforeDraw = phase === "open" || phase === "draw";
+  const close = () => setDialog(null);
+
+  return (
+    <>
+      <section aria-labelledby="tournament-summary" className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center gap-3">
+          {/* A dialog gives the focus back here, because its button may be gone. */}
+          <h2 id="tournament-summary" tabIndex={-1} className="text-base font-semibold text-foreground tabular-nums outline-none">
+            {entryCounts({ ...counts, entryFeeAmountMinor: tournament.entryFeeAmountMinor })}
+          </h2>
+          <TournamentPhaseBadge phase={phase} />
+          <div className="ml-auto flex gap-2">
+            {isBeforeDraw && (
+              <Button type="button" variant="outline" className="h-9" onClick={() => setDialog("closing")}>
+                Change closing date
+              </Button>
+            )}
+            {phase !== "cancelled" && phase !== "finished" && (
+              <Button type="button" variant="outline" className="h-9 text-destructive" onClick={() => setDialog("cancel")}>
+                Cancel tournament
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {phase === "draw" && <DrawAlert tournament={tournament} accepted={counts.accepted} onDraw={() => setDialog("draw")} />}
+        {tournament.cancelledAt && (
+          <Alert>
+            <AlertTitle>Cancelled on {formatAlgiersDateTime(tournament.cancelledAt)}</AlertTitle>
+            <AlertDescription>{tournament.cancellationReason}</AlertDescription>
+          </Alert>
+        )}
+
+        <Facts
+          items={[
+            ["Game", tournamentTerms(tournament)],
+            ["Entry Fee", tournament.entryFeeAmountMinor > 0 ? `${formatDzd(tournament.entryFeeAmountMinor)} for each Team, paid at the venue` : "Free"],
+            ["Prize", tournament.prize],
+            ["Note", tournament.note],
+            [phase === "open" ? "Entries close" : "Entries closed", formatAlgiersDateTime(tournament.closesAt)],
+            ["Matches", `${countOf(tournament.matches.length, "match", "matches")}, ${formatAlgiersDate(startAt)} to ${formatAlgiersDate(endAt)}`],
+          ]}
+        />
+      </section>
+
+      <Tabs value={tab} onValueChange={(next) => void navigate({ search: { tab: next as TournamentTab }, replace: true })} className="gap-6">
+        <TabsList variant="line" aria-label="Tournament" className="h-auto w-full justify-start border-b border-border">
+          {TOURNAMENT_TABS.map((value) => (
+            <TabsTrigger key={value} value={value} className="min-h-10 flex-none px-4">
+              {TAB_LABELS[value]}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="teams">
+          <TournamentTeams tournament={{ ...tournament, accepted: counts.accepted }} entries={entries} phase={phase} />
+        </TabsContent>
+        <TabsContent value="schedule" className="flex max-w-4xl flex-col gap-4">
+          {tournament.matches.some((match) => !match.homeTeam || !match.awayTeam) && <PlacesNote isDrawn={tournament.status === "DRAWN"} />}
+          <MatchDays matches={tournament.matches} pitchName={pitchName} />
+        </TabsContent>
+      </Tabs>
+
+      {dialog === "draw" && <DrawDialog tournament={tournament} entries={entries} onClose={close} />}
+      {dialog === "closing" && <ClosingDateDialog tournament={tournament} entries={entries} onClose={close} />}
+      {dialog === "cancel" && <CancelTournamentDialog tournament={tournament} entries={entries} onClose={close} />}
+    </>
+  );
+}
+
+/** Entries have closed: the draw is the Host's to make, or there are too few Teams for one. */
+function DrawAlert({ tournament, accepted, onDraw }: { tournament: Tournament; accepted: number; onDraw: () => void }) {
+  const deadline = formatAlgiersDateTime(drawDeadline(tournament.closesAt));
+  const isReady = canDraw({ places: tournament.places, accepted });
+  return (
+    <Alert className="border-warning/40">
+      <AlertTitle>
+        {isReady
+          ? `Make the draw with ${countOf(accepted, "Team")}`
+          : `The draw needs ${TOURNAMENT_MIN_TEAMS[tournament.places]} Teams, and ${accepted === 0 ? "none is" : accepted === 1 ? "1 is" : `${accepted} are`} in`}
+      </AlertTitle>
+      <AlertDescription className="flex flex-col items-start gap-3">
+        <p>
+          {isReady
+            ? `Entries are closed. If you don't make the draw by ${deadline}, FootConnect makes it.`
+            : `Change the closing date to accept more. If nothing changes by ${deadline}, FootConnect cancels the tournament.`}
+        </p>
+        {isReady && (
+          <Button type="button" onClick={onDraw}>
+            Make the draw
+          </Button>
+        )}
+      </AlertDescription>
+    </Alert>
+  );
+}
+

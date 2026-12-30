@@ -31,6 +31,10 @@ export async function publishTournamentHandler(req: Request, res: Response): Pro
   res.status(201).json(await service.publishTournament(req.userId!, input, key));
 }
 
+export async function listHostedTournamentsHandler(req: Request, res: Response): Promise<void> {
+  res.json(await service.listHostedTournaments(req.userId!));
+}
+
 export async function getTournamentHandler(req: Request, res: Response): Promise<void> {
   res.json(await service.getTournament(req.userId!, req.params.id!));
 }

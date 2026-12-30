@@ -14,7 +14,7 @@ import type { NavPath } from "@/lib/ownerNavigation";
 export interface BreadcrumbStep {
   label: string;
   /** A page without path parameters, so its link needs none. */
-  to?: Exclude<NavPath, "/pitches/$id">;
+  to?: Exclude<NavPath, "/pitches/$id" | "/tournaments/$id">;
 }
 
 interface PageHeaderProps {

@@ -1,10 +1,8 @@
-import type { TournamentPlaces } from "@footconnect/shared";
+import { TOURNAMENT_DAY_STARTS_AT_MINUTE, type TournamentPlaces } from "@footconnect/shared";
 import { addDays, dayOf, startOfDay } from "../../lib/algiers-day";
 import { matchesFor, type MatchPlan } from "./tournament-matches";
 
 const MINUTE_MS = 60 * 1000;
-/** A match that starts after midnight and before this hour counts with the evening before. */
-const DAY_STARTS_AT_MINUTE = 6 * 60;
 
 export interface ScheduledMatch extends MatchPlan {
   pitchId: string;
@@ -27,7 +25,7 @@ export interface ScheduleRequest {
 
 export const addMinutes = (time: Date, minutes: number) => new Date(time.getTime() + minutes * MINUTE_MS);
 /** The day a match counts for: until 06:00, that is the evening before. */
-export const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -DAY_STARTS_AT_MINUTE));
+export const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -TOURNAMENT_DAY_STARTS_AT_MINUTE));
 /** From the first match to the last. One that runs past 06:00 also takes the day that starts then. */
 function daysOf(matches: { startAt: Date; endAt: Date }[]): { first: string; last: string } {
   const starts = matches.map((match) => match.startAt.getTime());

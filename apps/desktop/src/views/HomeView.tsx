@@ -18,7 +18,7 @@ import { api } from "@/lib/api";
 import { getAllDirectBookings } from "@/lib/bookingQueries";
 import { formatAlgiersLongDate } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
-import { summarizeNeedsAction } from "@/lib/needsAction";
+import { getTournamentsToAnswer } from "@/lib/tournamentQueries";
 import { queryKeys } from "@/lib/queryKeys";
 import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
@@ -68,7 +68,17 @@ export function HomeView() {
   const pitchName = (id: string) => pitches.find((p) => p.id === id)?.name ?? "a Pitch";
 
   const actionQueue = useQuery({ queryKey: queryKeys.viewerActionQueue(), queryFn: () => api.getViewerActionQueue() });
-  const needs = actionQueue.data ? summarizeNeedsAction(actionQueue.data) : null;
+  const toAnswer = useQuery({
+    queryKey: queryKeys.tournamentsToAnswer(),
+    queryFn: getTournamentsToAnswer,
+    refetchInterval: LIVE_REFRESH_MS,
+    // An Admin hosts none, and the API refuses them.
+    enabled: hasDirectBookings,
+  });
+  // With either half missing, less would seem to need the owner than does, so they load, fail and retry as one.
+  const needsQueries = [actionQueue, toAnswer];
+  const needsFailed = needsQueries.some((q) => q.isError);
+  const needsData = needsFailed || needsQueries.some((q) => q.isLoading) ? null : { queue: actionQueue.data, tournaments: toAnswer.data ?? [] };
 
   // Requests and outcomes carry only the Booking id: load the Booking (into the panel's cache) first.
   async function openBookingById(bookingId: string) {
@@ -126,8 +136,8 @@ export function HomeView() {
               <TodayNumbers
                 bookings={[...bookings, ...directBookings.map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
                 dateStr={today.dateStr}
-                needs={needs}
-                needsFailed={actionQueue.isError}
+                needsData={needsData}
+                needsFailed={needsFailed}
               />
             )}
 
@@ -156,12 +166,15 @@ export function HomeView() {
               )}
 
               <div className="flex min-w-0 flex-col gap-6">
-                {actionQueue.isError ? (
-                  <AreaError message="What needs your action could not be loaded." onAction={() => void actionQueue.refetch()} />
-                ) : !needs ? (
+                {needsFailed ? (
+                  <AreaError
+                    message="What needs your action could not be loaded."
+                    onAction={() => void Promise.all(needsQueries.filter((q) => q.isError).map((q) => q.refetch()))}
+                  />
+                ) : !needsData ? (
                   <Skeleton className="h-64 rounded-xl" />
                 ) : (
-                  <NeedsActionPanel needs={needs} onOpenBooking={(id) => void openBookingById(id)} />
+                  <NeedsActionPanel data={needsData} onOpenBooking={(id) => void openBookingById(id)} />
                 )}
                 {endingWeekly.isError && (
                   <AreaError message="Weekly Bookings about to end could not be loaded." onAction={() => void endingWeekly.refetch()} />

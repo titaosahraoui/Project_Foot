@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BOOKING_MESSAGE_MAX_LENGTH, minutesToTimeString, type DirectBooking, type DirectBookingClash, type MatchFormat, type Pitch } from "@footconnect/shared";
+import { BOOKING_MESSAGE_MAX_LENGTH, type DirectBooking, type DirectBookingClash, type MatchFormat, type Pitch } from "@footconnect/shared";
 import { FormErrorSummary } from "@/components/forms/FormErrorSummary";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ import {
 import { formatMoney } from "@/lib/formatMoney";
 import { gameOptionLabel } from "@/lib/formatPitch";
 import { problemFor } from "@/lib/formProblems";
-import { formatAlgiersDateTime, getTodayBoundaries } from "@/lib/formatTime";
+import { formatAlgiersDateTime, getTodayBoundaries, HALF_HOURS } from "@/lib/formatTime";
 import { useCommandKeys } from "@/lib/idempotency";
 import { DURATION_OPTIONS, durationLabel, FORMAT_OPTIONS } from "@/lib/pitchForm";
 import { queryKeys } from "@/lib/queryKeys";
@@ -36,8 +36,6 @@ import { checkFollowingChange, checkRepeatUntil, countDates, defaultRepeatUntil,
 import { DirectBookingObstacle } from "./DirectBookingObstacle";
 import { useWeeklyDates } from "./useWeeklyDates";
 import { submitWords, WeeklyDates, WeeklyDatesAnswer } from "./WeeklyDates";
-
-const HALF_HOURS = Array.from({ length: 48 }, (_, i) => minutesToTimeString(i * 30));
 
 const CHOICE =
   "flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md border border-border px-3 py-1.5 text-sm text-foreground has-checked:border-primary has-checked:bg-primary/15 has-focus-visible:ring-2 has-focus-visible:ring-ring";

@@ -24,7 +24,7 @@ export function adminGate(user: AuthUser): GateRedirect | null {
   return user.roles.includes("ADMIN") ? null : { to: "/" };
 }
 
-/** Insights is for Pitch Owners only: the API refuses an Admin, who is sent home. */
+/** Insights and Tournaments are for Pitch Owners only: the API refuses an Admin, who is sent home. */
 export function pitchOwnerGate(user: AuthUser): GateRedirect | null {
   return user.roles.includes("PITCH_OWNER") ? null : { to: "/" };
 }
