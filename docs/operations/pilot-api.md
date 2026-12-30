@@ -9,7 +9,7 @@ For the maintainer. The pilot API is what the Dashboard on venue PCs signs in to
 | API + lifecycle worker     | Render web service `footconnect-api`, free plan, Frankfurt       | One process (`RUN_WORKER_IN_PROCESS=true`). Its URL is `VITE_API_URL`      |
 | Redis (BullMQ, rate limit) | Render Key Value `footconnect-pilot-redis`, free plan, Frankfurt | In-memory, internal only, `noeviction`                                     |
 | PostgreSQL                 | Supabase project `FootConnect`, free plan, Ireland (`eu-west-1`) | **Shared with local development**: see [Shared database](#shared-database) |
-| Keep-alive                 | GitHub Actions `pilot-keepalive.yml`, every 5 minutes            | Pings `$VITE_API_URL/health`                                               |
+| Keep-alive                 | GitHub Actions `pilot-keepalive.yml`, asked for every 5 minutes  | Pings `$VITE_API_URL/health`. [Runs far less often](#what-the-free-plans-mean) |
 
 Everything on Render is described by `render.yaml` at the repository root and built from `apps/api/Dockerfile`. `NODE_ENV=production` makes the API refuse to start with the development JWT secrets or the shared test Redis, and makes the seed refuse to run.
 
@@ -26,7 +26,7 @@ To separate them again, create a new Supabase project and follow [Changing the d
 
 ## What the free plans mean
 
-- **Sleep.** Render stops a free web service after 15 minutes without traffic and takes about a minute to wake it. The keep-alive ping prevents that; one service running all month uses 744 of the 750 free hours. GitHub can delay scheduled runs, and it disables them after 60 days without a commit, so if a venue reports a slow first sign-in, check the workflow first.
+- **Sleep.** Render stops a free web service after 15 minutes without traffic and takes about a minute to wake it. The keep-alive ping is meant to prevent that, and one service running all month fits: it uses 744 of the 750 free hours. **But GitHub delays scheduled runs.** In December 2026 the ping ran 1 to 6 times a day, so the API was asleep most of the time. The worker sleeps with it: expiries wait until it wakes, and a reminder whose deadline has passed by then is never sent. GitHub also disables the workflow after 60 days without a commit, so if a venue reports a slow first sign-in, check it first.
 - **Actions minutes.** The repository is private, so every keep-alive run uses the GitHub plan's monthly Actions minutes, rounded up to a whole minute. If CI stops for lack of minutes, look here first.
 - **Restarts.** Render may restart a free service at any time, and the Key Value keeps nothing across restarts. This is safe: PostgreSQL owns every lifecycle state, and the worker rebuilds its jobs from it on start (`reconcileLifecycleDeadlines`).
 - **Size.** 0.1 CPU and 512 MB. A sign-in (password hashing) takes about a second.

@@ -21,7 +21,7 @@ The Pitch Owner and Admin dashboard as a Windows desktop app (Tauri 2). It repla
 
 ## Stack
 
-Tauri 2.13 (WebView2), Vite 8, React 19.2, TypeScript, TanStack Router 1.170 (file-based) and TanStack Query 5, Tailwind CSS 4.3, shadcn CLI 4 on Base UI 1.9 (style `base-vega`), lucide icons, Vitest 5. Rust side: `tauri` 2.13, `tauri-plugin-updater`, `tauri-plugin-process`, `tauri-plugin-single-instance`, `tauri-plugin-autostart`, `tauri-plugin-dialog`, `tauri-plugin-fs`, `keyring-core` with `windows-native-keyring-store`.
+Tauri 2.13 (WebView2), Vite 8, React 19.2, TypeScript, TanStack Router 1.170 (file-based) and TanStack Query 5, Tailwind CSS 4.3, shadcn CLI 4 on Base UI 1.9 (style `base-vega`), lucide icons, Vitest 5. Rust side: `tauri` 2.13, `tauri-plugin-updater`, `tauri-plugin-process`, `tauri-plugin-single-instance`, `tauri-plugin-notification`, `tauri-plugin-autostart`, `tauri-plugin-dialog`, `tauri-plugin-fs`, `keyring-core` with `windows-native-keyring-store`.
 
 **These versions are newer than most training data.** Check the installed package's types, or its docs for this version, before using an API. In particular, shadcn's Base UI components differ from the Radix ones in most examples (for instance `render` props instead of `asChild`), and Tailwind 4 has no `tailwind.config.js`. Base UI ships its docs in `node_modules/@base-ui/react/docs/`.
 

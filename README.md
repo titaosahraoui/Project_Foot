@@ -45,12 +45,12 @@ flowchart LR
   H --> B
 ```
 
-| Who             | Uses                | Does                                                                        |
-| --------------- | ------------------- | --------------------------------------------------------------------------- |
-| **Player**      | Mobile app          | Joins Teams and appears in Lineups                                          |
-| **Captain**     | Mobile app          | Leads a Team: availability, challenges, Bookings and scores                 |
-| **Pitch Owner** | Dashboard (Windows) | Sets Game Options, answers Booking requests, reports outcomes and the score |
-| **Admin**       | Dashboard (Windows) | Creates Pitch Owner accounts and resolves disputes                          |
+| Who             | Uses                | Does                                                                                              |
+| --------------- | ------------------- | ------------------------------------------------------------------------------------------------- |
+| **Player**      | Mobile app          | Joins Teams, says In or Out for each match and appears in Lineups                                 |
+| **Captain**     | Mobile app          | Leads a Team: Team link, availability, challenges, Bookings and scores                            |
+| **Pitch Owner** | Dashboard (Windows) | Sets Game Options, answers Booking requests, adds Direct Bookings, reports outcomes and the score |
+| **Admin**       | Dashboard (Windows) | Creates Pitch Owner accounts and resolves disputes                                                |
 
 Captain is a position on a Team, not a Role: a Captain signs in as a Player. Payment happens at the venue. Online payments, chat and a social feed are out of scope.
 
@@ -149,4 +149,4 @@ CI runs the typecheck, lint, unit tests and builds on every pull request, and th
 
 ## Status
 
-**v1.1.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. The [changelog](CHANGELOG.md) lists what v1 includes and its known limits.
+**v1.1.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. Specs 18 to 25 are merged into `dev` for the next release. The [changelog](CHANGELOG.md) lists what each release includes, what is waiting under **Unreleased**, and the known limits.

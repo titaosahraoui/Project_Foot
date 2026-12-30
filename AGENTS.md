@@ -20,21 +20,28 @@ Payment happens at the venue. Online payments, the social feed and chat are out 
 
 The core competitive loop is built end to end: matchmaking, challenges, bookings, matches, three-party results, Elo, reliability, notifications, admin disputes and lifecycle workers. The current work is tracked as spec issues on GitHub:
 
-| Spec | Issue | Topic                                                                                     |
-| ---- | ----- | ----------------------------------------------------------------------------------------- |
-| 1/5  | #10   | Single-Role accounts, app-surface enforcement, Admin-provisioned owners                   |
-| 2/5  | #11   | Fixed-price Game Options, Supported Formats, Slots with Buffer and Lead Time              |
-| 3/5  | #12   | Owner dashboard organised around the day (Today, Requests, Schedule, Pitches, Admin)      |
-| 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                               |
-| 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design                   |
-| 8    | #92   | Marketing site for Players and Pitch Owners (`apps/landing`)                              |
-| 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms            |
-| 15   | #179  | Mobile revamp: kit, shell, Home, Play, Booking flow, match page and the remaining screens |
+| Spec | Issue | Topic                                                                                                 |
+| ---- | ----- | ----------------------------------------------------------------------------------------------------- |
+| 1/5  | #10   | Single-Role accounts, app-surface enforcement, Admin-provisioned owners                               |
+| 2/5  | #11   | Fixed-price Game Options, Supported Formats, Slots with Buffer and Lead Time                          |
+| 3/5  | #12   | Owner dashboard organised around the day (Today, Requests, Schedule, Pitches, Admin)                  |
+| 4/5  | #13   | Mobile booking flow with Game Options, Slots and Book again                                           |
+| 5/5  | #14   | Mobile design audit and restyle of Team and Profile, Leaderboard design                               |
+| 8    | #92   | Marketing site for Players and Pitch Owners (`apps/landing`)                                          |
+| 14   | #165  | Desktop revamp: kick-off mark, app shell, Booking panel, Today board and forms                        |
+| 15   | #179  | Mobile revamp: kit, shell, Home, Play, Booking flow, match page and the remaining screens             |
 | 16   | #213  | Player app redesign in the Stadium direction: game-style shell, four tabs, Lineup cards, every screen |
-| 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team |
-| 18   | #260  | Division badges, the ladder and the Promotion animation, checked on a private local world |
-| 19   | #282  | Cities and phone location in place of coordinates: Algiers, Blida and Oran               |
-| 20   | #296  | Deleting an account, then Sign in with Apple and Google                                   |
+| 17   | #236  | Player Elo, Team Strength and Divisions: rate every Player, choose opponents by who is in the Team    |
+| 18   | #260  | Division badges, the ladder and the Promotion animation, checked on a private local world             |
+| 19   | #282  | Cities and phone location in place of coordinates: Algiers, Blida and Oran                            |
+| 20   | #296  | Deleting an account, then Sign in with Apple and Google                                               |
+| 21   | #311  | Push notifications for Players, Windows alerts and the tray for Pitch Owners                          |
+| 22   | #312  | Replies (In or Out) to a match, who is told about it, and Who's coming                                |
+| 23   | #313  | Direct Bookings and Weekly Bookings for customers outside FootConnect                                 |
+| 24   | #314  | Team links: one link, QR code or Team code that any Player can join a Team with                       |
+| 25   | #315  | Insights: what a Pitch Owner's Pitches bring in, what is unpaid, and an export                        |
+
+Every spec above is built. v1.1.0, the latest release, stops at Spec 17; Specs 18 to 25 are on `dev`. Three features stay off until the owner switches them on, with the steps in `docs/operations/pilot-api.md`: Google and Apple sign-in (#303), pushes (#321), and Team links that open the app directly (#333).
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 
@@ -107,7 +114,7 @@ The dashboard (desktop) and the mobile app call the API only through `@footconne
 - `src/views/<Name>View.tsx`: page bodies.
 - `src/components/ui/`: shadcn primitives, added with the CLI and never hand-edited. `src/components/<feature>/`: feature components.
 - `src/lib/`: `api.ts`, `auth/` (session rules, auth store, gates), `credentials.ts` (the only `invoke` caller), `queryKeys.ts` (every query key), `themeVars.ts` (tokens to shadcn variables), pure helpers with unit tests next to them.
-- `src-tauri/`: the Rust shell. It holds only official plugins and the three Credential Manager commands, which keep the refresh token.
+- `src-tauri/`: the Rust shell. It holds only official plugins, the tray icon and the three Credential Manager commands, which keep the refresh token.
 - The app signs in with `surface: "desktop"` and gets its refresh token in the response body. `VITE_API_URL` is required for `tauri build`.
 
 **Mobile (`apps/mobile/src`)**

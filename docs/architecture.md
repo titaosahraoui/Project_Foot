@@ -4,7 +4,7 @@ How the system is built. Product rules (lifecycle states, deadlines, formulas) l
 
 ## Status
 
-The core competitive loop is implemented end to end and covered by integration and full-loop tests. It was released as **v1.0.0**: see the [changelog](../CHANGELOG.md) for what that includes and its known limits.
+The core competitive loop is implemented end to end and covered by integration and full-loop tests. The latest release is **v1.1.0**, and this document describes `dev`, which is ahead of it. The [changelog](../CHANGELOG.md) lists what each release includes, what is waiting under **Unreleased**, and the known limits.
 
 Work is planned as spec issues on GitHub. [`CLAUDE.md`](../CLAUDE.md#where-the-project-is) lists them. The marketing site in `apps/landing` is a static build that never calls the API ([ADR 0003](adr/0003-marketing-site-is-static-and-isolated.md)), so it doesn't appear in the runtime diagram below.
 
@@ -18,7 +18,7 @@ Work is planned as spec issues on GitHub. [`CLAUDE.md`](../CLAUDE.md#where-the-p
            Express API (apps/api, one deployable)
               |                 |
      PostgreSQL (Supabase)   Redis (Upstash)
-     source of truth         cache, sessions, BullMQ queues
+     source of truth         BullMQ queues, rate limits, worker heartbeat
                                 |
                       Lifecycle worker (apps/api/src/worker.ts)
                       deadlines, expiries, reminders, notification delivery
