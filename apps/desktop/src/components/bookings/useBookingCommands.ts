@@ -152,6 +152,14 @@ export function useBookingCommands() {
         failure: "The booking could not be changed. Try again.",
         invalidate: {},
       }),
+    stopWeekly: (id: string) =>
+      run({
+        command: `stop-weekly:${id}`,
+        call: (key) => api.stopWeeklyBooking(id, key),
+        success: "Weekly Booking stopped. The times it gives up are free again.",
+        failure: "The Weekly Booking could not be stopped. Try again.",
+        invalidate: {},
+      }),
   };
 
   /** Records the payment; the toast's Undo puts back `previous`. */

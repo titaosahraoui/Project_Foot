@@ -70,6 +70,8 @@ apps/desktop/
 
 **Direct Bookings (#328).** `BookingPanelsProvider` (`components/bookings/BookingPanels.tsx`), mounted in `_authenticated.tsx`, holds the New booking panel and the panel of one Direct Booking. Open them from anywhere with `useBookingPanels()`. Only a Pitch Owner may call the Direct Booking endpoints (an Admin gets a 403), so check `hasDirectBookings` before querying. The rules and words are in `lib/directBookings.ts`.
 
+**Weekly Bookings (#329).** Their dates are Direct Bookings, so they share the panels and the query key prefix. `useWeeklyDates` (`components/bookings/`) checks the dates of a new or extended one as the form changes, and saves only once the owner has agreed to the exact list of clashes and warnings on screen. The check never carries the customer's details, because it is cached. The rules and words are in `lib/weeklyBookings.ts`.
+
 **Windows alerts (#317).** `components/bookings/OwnerAlerts.tsx`, mounted beside it, tells a Pitch Owner about new requests, 1-hour reminders and cancellations while they use another app. Each time the action queue is read, it also reads `GET /notifications`; `lib/ownerAlerts.ts` holds the rules and the words. It calls `showWindowsAlert` only when `isWindowInFront()` (`lib/appWindow.ts`) is false. Only an installed build shows it under FootConnect's name: `tauri dev` borrows PowerShell's, and an exe copied out of `target/debug` shows no banner at all.
 
 **Timers in the background (#317).** wry doesn't tell WebView2 that the window is minimized, so the page stays `visible` and Chromium never slows its timers: the 15-second refresh keeps its pace without any browser flag. Measure again if a WebView2 or wry update changes that.

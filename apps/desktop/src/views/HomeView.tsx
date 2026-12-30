@@ -6,6 +6,7 @@ import { NewBookingButton, useBookingPanels } from "@/components/bookings/Bookin
 import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { EndingWeeklyBookings } from "@/components/today/EndingWeeklyBookings";
 import { NeedsActionPanel } from "@/components/today/NeedsActionPanel";
 import { PitchBoard } from "@/components/today/PitchBoard";
 import { TodayNumbers } from "@/components/today/TodayNumbers";
@@ -54,6 +55,12 @@ export function HomeView() {
     enabled: hasDirectBookings,
   });
   const directBookings = directQuery.data ?? [];
+  const endingWeekly = useQuery({
+    queryKey: queryKeys.endingWeeklyBookings(),
+    queryFn: () => api.getEndingWeeklyBookings(),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled: hasDirectBookings,
+  });
   // Without either half the day would look freer than it is, so they load, fail and retry as one.
   const dayQueries = [bookingsQuery, directQuery];
   const dayFailed = dayQueries.some((q) => q.isError);
@@ -148,13 +155,19 @@ export function HomeView() {
                 </div>
               )}
 
-              {actionQueue.isError ? (
-                <AreaError message="What needs your action could not be loaded." onAction={() => void actionQueue.refetch()} />
-              ) : !needs ? (
-                <Skeleton className="h-64 rounded-xl" />
-              ) : (
-                <NeedsActionPanel needs={needs} onOpenBooking={(id) => void openBookingById(id)} />
-              )}
+              <div className="flex min-w-0 flex-col gap-6">
+                {actionQueue.isError ? (
+                  <AreaError message="What needs your action could not be loaded." onAction={() => void actionQueue.refetch()} />
+                ) : !needs ? (
+                  <Skeleton className="h-64 rounded-xl" />
+                ) : (
+                  <NeedsActionPanel needs={needs} onOpenBooking={(id) => void openBookingById(id)} />
+                )}
+                {endingWeekly.isError && (
+                  <AreaError message="Weekly Bookings about to end could not be loaded." onAction={() => void endingWeekly.refetch()} />
+                )}
+                <EndingWeeklyBookings items={endingWeekly.data?.items ?? []} pitchName={pitchName} />
+              </div>
             </div>
           </>
         )}

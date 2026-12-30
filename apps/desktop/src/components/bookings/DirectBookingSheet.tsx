@@ -29,6 +29,30 @@ import { BookingSheet } from "./BookingSheet";
 import { BookingStatusBadge } from "./BookingSheetHeader";
 import { DirectBookingForm } from "./DirectBookingForm";
 import { useBookingCommands } from "./useBookingCommands";
+import { WeeklyBookingSection } from "./WeeklyBookingSection";
+import { WeeklyIcon } from "./WeeklyIcon";
+
+type Ending = "cancel" | "did-not-come" | "stop";
+
+/** What ending a date, or the whole group, means. None can be undone. */
+function endingCopy(ending: Ending, customer: string, isWeekly: boolean): { title: string; description: string; action: string } {
+  switch (ending) {
+    case "cancel":
+      return {
+        title: `Cancel the booking for ${customer}?`,
+        description: `The time is free again at once.${isWeekly ? " Only this date is cancelled. The others stay." : ""} This can't be undone.`,
+        action: "Cancel booking",
+      };
+    case "did-not-come":
+      return { title: `${customer} didn't come?`, description: "The time is free again at once. This can't be undone.", action: "Didn't come" };
+    case "stop":
+      return {
+        title: `Stop the Weekly Booking for ${customer}?`,
+        description: "Every date to come that isn't marked Paid is cancelled, and its time is free again. Past dates stay. This can't be undone.",
+        action: "Stop",
+      };
+  }
+}
 
 interface DirectBookingSheetProps {
   id: string;
@@ -41,7 +65,7 @@ interface DirectBookingSheetProps {
 export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookingSheetProps) {
   const commands = useBookingCommands();
   const [changing, setChanging] = useState(false);
-  const [ending, setEnding] = useState<"cancel" | "did-not-come" | null>(null);
+  const [ending, setEnding] = useState<Ending | null>(null);
   const [clash, setClash] = useState<DirectBookingClash | null>(null);
 
   const query = useQuery({ queryKey: queryKeys.directBooking(id), queryFn: () => api.getDirectBooking(id) });
@@ -56,6 +80,7 @@ export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookin
   const { isProcessing } = commands;
   const status = booking?.status;
   const booked = status === "BOOKED";
+  const endingWords = ending && booking && endingCopy(ending, customerLabel(booking), booking.weeklyBookingId !== null);
 
   // The button that was pressed goes away with its view, which would leave the keyboard nowhere.
   const title = useRef<HTMLHeadingElement>(null);
@@ -83,8 +108,9 @@ export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookin
         ) : (
           <>
             <SheetHeader className="gap-3 border-b border-border p-6 pr-12">
-              <div>
+              <div className="flex items-center gap-2 text-info">
                 <BookingStatusBadge {...directBookingStatus(booking, now)} />
+                {booking.weeklyBookingId && <WeeklyIcon />}
               </div>
               <SheetTitle ref={title} tabIndex={-1} className="font-sans text-lg font-semibold outline-none">
                 {customerLabel(booking)}
@@ -101,8 +127,8 @@ export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookin
                 pitches={[]}
                 booking={booking}
                 initial={() => changedDirectBookingForm(booking, pitchQuery.data?.gameOptions ?? [])}
-                onSaved={() => {
-                  toast.success("Booking changed.");
+                onSaved={(message) => {
+                  toast.success(message);
                   setChanging(false);
                 }}
                 onCancel={() => setChanging(false)}
@@ -146,6 +172,8 @@ export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookin
                       onChange={(next) => void commands.updateDirectPayment(booking.id, next, booking.paymentStatus)}
                     />
                   )}
+
+                  {booking.weeklyBookingId && <WeeklyBookingSection id={booking.weeklyBookingId} disabled={isProcessing} onStop={() => setEnding("stop")} />}
                 </div>
 
                 {booked && (
@@ -169,25 +197,25 @@ export function DirectBookingSheet({ id, initialBooking, onClose }: DirectBookin
               </>
             )}
 
-            {ending && (
+            {ending && endingWords && (
               <AlertDialog open onOpenChange={(next) => !next && setEnding(null)}>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle className="font-sans">
-                      {ending === "cancel" ? `Cancel the booking for ${customerLabel(booking)}?` : `${customerLabel(booking)} didn't come?`}
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>The time is free again at once. This can't be undone.</AlertDialogDescription>
+                    <AlertDialogTitle className="font-sans">{endingWords.title}</AlertDialogTitle>
+                    <AlertDialogDescription>{endingWords.description}</AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>Keep booking</AlertDialogCancel>
+                    <AlertDialogCancel>{ending === "stop" ? "Keep going" : "Keep booking"}</AlertDialogCancel>
                     <AlertDialogAction
                       variant="destructive"
                       onClick={() => {
                         setEnding(null);
-                        void (ending === "cancel" ? commands.cancelDirect(booking.id) : commands.markDidNotCome(booking.id));
+                        if (ending === "cancel") void commands.cancelDirect(booking.id);
+                        else if (ending === "did-not-come") void commands.markDidNotCome(booking.id);
+                        else if (booking.weeklyBookingId) void commands.stopWeekly(booking.weeklyBookingId);
                       }}
                     >
-                      {ending === "cancel" ? "Cancel booking" : "Didn't come"}
+                      {endingWords.action}
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>

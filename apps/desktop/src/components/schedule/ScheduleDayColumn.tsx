@@ -1,6 +1,7 @@
 import type { DirectBooking } from "@footconnect/shared";
 import { Phone } from "lucide-react";
 import { PaymentStatusBadge } from "@/components/bookings/PaymentStatusBadge";
+import { WeeklyIcon } from "@/components/bookings/WeeklyIcon";
 import { cn } from "@/lib/utils";
 import { customerLabel } from "@/lib/directBookings";
 import { formatDzd } from "@/lib/formatMoney";
@@ -162,7 +163,10 @@ function ScheduleDirectCard({ booking, onSelect }: { booking: DirectBooking; onS
         {booking.format && <span className="font-mono text-[10px] font-semibold text-primary">{getFormatBadge(booking.format)}</span>}
       </div>
 
-      <span className="mt-1 block truncate font-heading text-xs font-bold text-foreground">{customerLabel(booking)}</span>
+      <span className="mt-1 flex items-center gap-1 font-heading text-xs font-bold text-foreground">
+        <span className="truncate">{customerLabel(booking)}</span>
+        {booking.weeklyBookingId && <WeeklyIcon className="size-3 text-info" />}
+      </span>
 
       <div className="mt-2 flex items-center justify-between border-t border-border pt-1.5 font-mono text-[10px]">
         <span className="text-muted-foreground">Price</span>

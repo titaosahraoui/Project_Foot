@@ -595,6 +595,10 @@ Every Booking opens into one shared detail view. That view holds every action: c
 
 A Direct Booking has its own colour, a phone icon and the word **Direct**, and its own panel: payment, Change, Cancel booking and, once it has started, Didn't come. One whose customer didn't come leaves the board and the count, but stays in the list and the Schedule so its payment can be settled. Until it's waived, its Price still counts as expected. _(spec #313)_
 
+**Repeat every Tuesday** in New booking makes it a Weekly Booking, until a day that starts at 26 dates and can be changed. The form then lists every date: those already taken or closed with what is there, those outside Operating Hours or inside the Buffer, and the free ones. If any date isn't free, the first press of the button only asks, and the button then says what it will do, such as **Leave out 1, add 25**. If the list changes before it's saved, nothing is saved and the owner is asked again. _(spec #313)_
+
+The dates of a Weekly Booking carry a repeat icon. **Change** asks whether it's for this date, or this and the following ones; for the following ones only the customer, Price and note can change. The panel also shows how long the group still runs, with **Extend** and **Stop**. Today lists the Weekly Bookings with one to three dates left, each with **Extend**. _(spec #313)_
+
 ## Notifications and Deadlines
 
 Domain state stays in PostgreSQL. BullMQ delivers expiries, deadlines, reminders and notifications. Every job re-reads current state and is safe to retry. A lost or delayed notification never changes a lifecycle outcome.

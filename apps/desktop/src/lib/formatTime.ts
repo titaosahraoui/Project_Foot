@@ -48,6 +48,13 @@ export function formatAlgiersMediumDate(dateOrIso: Date | string): string {
   return mediumDateFormat.format(toDate(dateOrIso));
 }
 
+const shortDateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: ALGIERS_TIMEZONE });
+
+/** Algiers day and month, for dates that share a weekday: "23 Aug". */
+export function formatAlgiersShortDate(dateOrIso: Date | string): string {
+  return shortDateFormat.format(toDate(dateOrIso));
+}
+
 /** The Algiers calendar date as YYYY-MM-DD (the en-CA format). */
 function algiersDateString(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {

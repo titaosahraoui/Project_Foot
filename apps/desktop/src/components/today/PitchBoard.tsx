@@ -181,6 +181,7 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
                       const item = booking
                         ? { ...booking, title: bookingTitle(booking), status: boardBlockStatus(booking, now), open: () => onOpen(booking) }
                         : direct && { ...direct, title: customerLabel(direct), status: directBlockStatus(direct, now), open: () => openDirectBooking(direct) };
+                      const isWeekly = !!direct?.weeklyBookingId;
                       return (
                         item && (
                           <BoardBlockButton
@@ -188,7 +189,8 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
                             block={block}
                             title={item.title}
                             status={item.status}
-                            label={`${formatAlgiersTime(item.startAt)} to ${formatAlgiersTime(item.endAt)}, ${item.title}, ${pitchName(lane.pitchId)}, ${item.status.label}`}
+                            isWeekly={isWeekly}
+                            label={`${formatAlgiersTime(item.startAt)} to ${formatAlgiersTime(item.endAt)}, ${item.title}, ${pitchName(lane.pitchId)}, ${item.status.label}${isWeekly ? ", repeats every week" : ""}`}
                             window={window}
                             onOpen={item.open}
                           />
