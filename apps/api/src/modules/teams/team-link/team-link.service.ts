@@ -24,8 +24,9 @@ const notWorking = () => new HttpError(404, TEAM_CODE_NOT_WORKING, "NOT_FOUND");
 
 /** The Team's link, or null when it has none or it has expired. */
 export async function getLink(teamId: string, userId: string): Promise<TeamLink | null> {
-  await teamsService.assertActiveCaptain(teamId, userId);
+  // Read before the check, so a former Captain never gets the next one's link.
   const link = await repo.findLiveLink(teamId, new Date());
+  await teamsService.assertActiveCaptain(teamId, userId);
   return link && toTeamLink(link);
 }
 

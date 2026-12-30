@@ -344,12 +344,14 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
     return toTeamDetailWithStats(team, rating, reliability);
   }
 
-  const hasMatches = await matchesService.hasFutureConfirmedMatch(teamId);
-  if (hasMatches) {
-    throw new HttpError(400, "Cannot archive team with confirmed future matches");
-  }
-
-  const updated = await repo.updateTeamStatus(teamId, "ARCHIVED");
+  const updated = await withTransaction(async (tx) => {
+    // From here on, nobody joins.
+    await repo.lockTeam(teamId, tx);
+    if (await matchesService.hasFutureConfirmedMatch(teamId, new Date(), tx)) {
+      throw new HttpError(400, "Cannot archive team with confirmed future matches");
+    }
+    return repo.updateTeamStatus(teamId, "ARCHIVED", tx);
+  });
   const [rating, reliability] = await Promise.all([
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),
