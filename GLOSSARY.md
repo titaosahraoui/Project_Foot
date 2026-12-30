@@ -58,6 +58,7 @@ _Avoid_: Manager, moderator
 
 **Organizer**:
 The Captain of the challenging team, who requests the Booking for an agreed match.
+_Avoid_: Using it for the person who runs a Tournament (Host)
 
 ### Places
 
@@ -134,7 +135,7 @@ _Avoid_: Client, guest
 ### Results
 
 **Verified Result**:
-The single score a Match ends with, reached by Result Consensus (Unanimous, Majority or Captains Agreed) or by Admin resolution. Only a Verified Result moves Elo and reliability.
+The single score a Match ends with, reached by Result Consensus (Unanimous, Majority or Captains Agreed) or by Admin resolution. In a Tournament, it's the Pitch Owner's score once the time to dispute it is over. Only a Verified Result moves Elo and reliability.
 _Avoid_: Final score, confirmed result
 
 **Team Elo**:
@@ -167,6 +168,36 @@ _Avoid_: Position (taken by the Lineup), standing (as the counted term)
 
 **Unranked**:
 A Team with no Verified Result yet, so it has no Rank and no Division.
+
+### Tournaments
+
+**Tournament**:
+A competition for 8 or 16 Teams in one Format: groups of up to 4, then a knockout. Its matches are played over several days on one Pitch Owner's Pitches.
+_Avoid_: Cup (except in a name), league, competition, event
+
+**Host**:
+The person who runs a Tournament: a Pitch Owner, or a Player with a Pitch Owner's agreement.
+_Avoid_: Organizer (the challenging Captain), partner, manager
+
+**Tournament Proposal**:
+A Player's request to a Pitch Owner to host a Tournament on their Pitches. The Pitch Owner declines it or answers with a schedule and a Price.
+_Avoid_: Partnership, application, Booking request
+
+**Entry**:
+A Team's place in a Tournament: asked for by its Captain, then accepted or declined by the Host.
+_Avoid_: Registration, sign-up, participation
+
+**Entry Fee**:
+What a Team pays the Host, once, for all its matches in a Tournament. FootConnect shows it and never collects it.
+_Avoid_: Price (of a Game Option or a Booking), deposit, ticket
+
+**Draw**:
+How FootConnect places the accepted Teams in groups: spread by Strength, then at random. It happens once. A match that ends level is "level" or "a draw", in lower case.
+_Avoid_: Seeding, shuffle
+
+**Walkover**:
+A Tournament match awarded 3–0 without being played, because a Team didn't come, withdrew or was removed. It never moves Elo.
+_Avoid_: Forfeit, default win
 
 ### Notifications
 
