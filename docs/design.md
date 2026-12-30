@@ -44,7 +44,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Goals, assists, cards, Player of the Match or other player performance claims
 - Sportsmanship stars, written reviews or subjective reputation
 - Automatic opponent assignment
-- Tournaments, leagues, seasons or seasonal card tiers. Divisions are permanent: they have no seasons, resets or rewards.
+- Leagues, seasons or seasonal card tiers. [Tournaments](#tournaments-spec-360) are groups, then a knockout. Divisions are permanent: they have no seasons, resets or rewards.
 - Dynamic pitch pricing
 - Owner employees, staff permissions, invoices or advanced CRM. A Direct Booking keeps a customer's name and phone for that booking only; there is no customer list
 - Self-service Pitch Owner sign-up or emailed invite links
@@ -205,6 +205,35 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 - **Extend** adds the dates after the end date, none before today, with the same check. They get the Price and customer of the latest change to the following dates.
 - Today warns when one to three dates are left. With none left it has ended, and can still be extended until its customer is erased.
 - The customer it keeps for Extend is erased 12 months after its last date ends.
+
+### Tournaments _(spec #360)_
+
+A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API publishes one, takes its Entries and makes the Draw. Its scores, its deadlines and both apps aren't built yet.
+
+- `Tournament`: Host, City, name, Format, match length, places, Entry Fee, prize, note and closing date. States: `OPEN`, `DRAWN`, `CANCELLED`.
+- `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Cancelling frees every time.
+- `TournamentEntry`: one per Team and Tournament. States: `ASKED`, `ACCEPTED`, `DECLINED`, `WITHDRAWN`. The Entry Fee uses the same three payment states as a Booking, and the Host can always undo the mark.
+
+**The terms**
+
+- Entries close at least 48 hours before the first match. The Host can move the closing date until the Draw, also after it has passed.
+- The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws. Undoing the mark, before any Team is accepted, unlocks them.
+- The match length and the number of places never change, because every match time depends on them. The Host cancels and publishes another.
+
+**Entries**
+
+- A Captain asks for an active Team whose Home city is the Tournament's City. Before asking, they can see the matches the Team already has on the Tournament's days. A match that starts before 06:00 counts with the evening before.
+- The Host sees the Team's Division, reliability, and Strength for the Format, then accepts or declines while entries are open.
+- A Team can wait for an answer from several Tournaments, but isn't accepted in two that have a day in common, counted from the first match to the final.
+- Until the Draw, a Team can withdraw, and ask again. A declined Team can't ask again.
+
+**The Draw**
+
+- The Host starts it once entries have closed, with at least 6 of 8 Teams, or 12 of 16. A repeated Draw returns the first one.
+- The Teams are ordered by Strength and dealt out in steps of one per group, at random within each step. Between equal Strengths, the order is random too.
+- With empty places, some groups have 3 Teams. The matches of an empty place are deleted, and their times become Slots again.
+- An Entry still unanswered is declined. An archived Team is withdrawn.
+- The random seed and each Team's Strength are stored, so the same groups can be worked out again.
 
 ### Insights _(spec #315)_
 

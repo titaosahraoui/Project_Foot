@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { BOOKING_MESSAGE_MAX_LENGTH } from "./booking";
+import {
+  BOOKING_MESSAGE_MAX_LENGTH,
+  offlinePaymentStatusSchema,
+  teamReliabilitySummarySchema,
+} from "./booking";
 import { citySchema } from "./city";
 import {
   directBookingClashSchema,
@@ -7,6 +11,7 @@ import {
   isOnHalfHour,
   priceAmountMinorSchema,
 } from "./direct-booking";
+import { divisionLevelSchema } from "./division";
 import { currencyCodeSchema, daySchema, matchFormatSchema, utcDateTimeSchema } from "./domain";
 import { gameOptionDurationSchema } from "./game-option";
 
@@ -22,7 +27,10 @@ export type TournamentPlaces = z.infer<typeof tournamentPlacesSchema>;
 /** Groups of 4, then a knockout. */
 export const TOURNAMENT_MATCH_COUNT: Readonly<Record<TournamentPlaces, number>> = { 8: 15, 16: 31 };
 
-export const tournamentStatusSchema = z.enum(["OPEN", "CANCELLED"]);
+/** The fewest Teams there can be a draw with. */
+export const TOURNAMENT_MIN_TEAMS: Readonly<Record<TournamentPlaces, number>> = { 8: 6, 16: 12 };
+
+export const tournamentStatusSchema = z.enum(["OPEN", "DRAWN", "CANCELLED"]);
 export type TournamentStatus = z.infer<typeof tournamentStatusSchema>;
 
 /** In the order they are played. */
@@ -76,13 +84,17 @@ export const checkTournamentScheduleSchema = scheduleSchema
   .refine(hasEveryMatchOnce, EVERY_MATCH_ONCE);
 export type CheckTournamentScheduleInput = z.infer<typeof checkTournamentScheduleSchema>;
 
+const detailsSchema = z.object({
+  name: z.string().trim().min(3).max(80),
+  format: matchFormatSchema,
+  entryFeeAmountMinor: priceAmountMinorSchema,
+  prize: z.string().trim().min(1).max(BOOKING_MESSAGE_MAX_LENGTH),
+  note: z.string().trim().max(BOOKING_MESSAGE_MAX_LENGTH).optional(),
+});
+
 export const publishTournamentSchema = scheduleSchema
+  .merge(detailsSchema)
   .extend({
-    name: z.string().trim().min(3).max(80),
-    format: matchFormatSchema,
-    entryFeeAmountMinor: priceAmountMinorSchema,
-    prize: z.string().trim().min(1).max(BOOKING_MESSAGE_MAX_LENGTH),
-    note: z.string().trim().max(BOOKING_MESSAGE_MAX_LENGTH).optional(),
     /** The Host has seen the warnings and goes ahead. */
     acceptWarnings: z.boolean().default(false),
   })
@@ -90,6 +102,17 @@ export const publishTournamentSchema = scheduleSchema
   .refine(hasEveryMatchOnce, EVERY_MATCH_ONCE);
 export type PublishTournamentInput = z.input<typeof publishTournamentSchema>;
 export type PublishTournamentPayload = z.output<typeof publishTournamentSchema>;
+
+/**
+ * What isn't sent stays as it is. The Format, Entry Fee and prize are locked once a Team has been
+ * accepted or has paid. The match length and the number of places never change, because the times
+ * depend on them: cancel, and publish another.
+ */
+export const updateTournamentSchema = detailsSchema
+  .extend({ note: detailsSchema.shape.note.unwrap().nullable(), closesAt: utcDateTimeSchema })
+  .partial()
+  .strict();
+export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;
 
 export const cancelTournamentSchema = z
   .object({ reason: z.string().trim().min(1, "Give a reason").max(BOOKING_MESSAGE_MAX_LENGTH) })
@@ -150,9 +173,60 @@ export const tournamentSchema = z
     status: tournamentStatusSchema,
     cancelledAt: utcDateTimeSchema.nullable(),
     cancellationReason: z.string().nullable(),
+    /** After the draw, `matches` no longer has those of the empty places. */
+    drawnAt: utcDateTimeSchema.nullable(),
     createdAt: utcDateTimeSchema,
     updatedAt: utcDateTimeSchema,
     matches: z.array(plannedMatchSchema.extend({ id: z.string().uuid() }).strict()),
   })
   .strict();
 export type Tournament = z.infer<typeof tournamentSchema>;
+
+export const tournamentEntryStateSchema = z.enum(["ASKED", "ACCEPTED", "DECLINED", "WITHDRAWN"]);
+export type TournamentEntryState = z.infer<typeof tournamentEntryStateSchema>;
+
+export const askToEnterTournamentSchema = z.object({ teamId: z.string().uuid() }).strict();
+export type AskToEnterTournamentInput = z.infer<typeof askToEnterTournamentSchema>;
+
+export const updateEntryFeePaymentSchema = z
+  .object({ paymentStatus: offlinePaymentStatusSchema })
+  .strict();
+export type UpdateEntryFeePaymentInput = z.infer<typeof updateEntryFeePaymentSchema>;
+
+/** A Team's Entry, with what helps the Host decide. */
+export const tournamentEntrySchema = z
+  .object({
+    id: z.string().uuid(),
+    tournamentId: z.string().uuid(),
+    team: z.object({
+      id: z.string().uuid(),
+      name: z.string(),
+      logoUrl: z.string().nullable(),
+      /** Null while the Team is Unranked. */
+      division: divisionLevelSchema.nullable(),
+      /** Now, for the tournament's Format. */
+      strength: z.number().int(),
+      reliability: teamReliabilitySummarySchema,
+    }),
+    state: tournamentEntryStateSchema,
+    paymentStatus: offlinePaymentStatusSchema,
+    askedAt: utcDateTimeSchema,
+    /** A to D, and 1 to 4, once drawn. Group A's place 1 plays the matches of "A1". */
+    group: z.string().nullable(),
+    place: z.number().int().min(1).max(4).nullable(),
+  })
+  .strict();
+export type TournamentEntry = z.infer<typeof tournamentEntrySchema>;
+
+/** The matches a Team already has on the tournament's days, for its Captain to see before asking. */
+export const tournamentEntryCheckSchema = z.object({
+  matches: z.array(
+    z.object({
+      id: z.string().uuid(),
+      startAt: utcDateTimeSchema,
+      endAt: utcDateTimeSchema,
+      opponentName: z.string(),
+    }),
+  ),
+});
+export type TournamentEntryCheck = z.infer<typeof tournamentEntryCheckSchema>;

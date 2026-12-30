@@ -320,6 +320,7 @@ model Team {
   ratingHistories      RatingHistory[]       @relation("teamRatingHistories")
   opponentRatingHistories RatingHistory[]    @relation("opponentRatingHistories")
   playerRatingHistories   PlayerRatingHistory[]
+  tournamentEntries    TournamentEntry[]
 
   @@map("teams")
 }
@@ -997,7 +998,16 @@ model MatchReply {
 
 enum TournamentStatus {
   OPEN
+  /// The draw is made: every Team knows its group.
+  DRAWN
   CANCELLED
+}
+
+enum TournamentEntryState {
+  ASKED
+  ACCEPTED
+  DECLINED
+  WITHDRAWN
 }
 
 enum TournamentStage {
@@ -1026,14 +1036,47 @@ model Tournament {
   status              TournamentStatus @default(OPEN)
   cancelledAt         DateTime?
   cancellationReason  String?
+  drawnAt             DateTime?
+  /// With each Entry's drawStrength, it gives the same groups again (draw.ts).
+  drawSeed            String?
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
   host       User              @relation("hostedTournaments", fields: [hostId], references: [id], onDelete: Cascade)
   pitchOwner User              @relation("ownedTournaments", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
   matches    TournamentMatch[]
+  entries    TournamentEntry[]
 
   @@map("tournaments")
+}
+
+/// A Team's place in a tournament, asked for by its Captain. One per Team: asking again after
+/// withdrawing uses the same row.
+model TournamentEntry {
+  id            String               @id @default(uuid())
+  tournamentId  String
+  teamId        String
+  state         TournamentEntryState @default(ASKED)
+  /// The Entry Fee, which FootConnect never collects.
+  paymentStatus OfflinePaymentStatus @default(UNPAID)
+  askedAt       DateTime
+  /// Kept after a withdrawal, because the first Team accepted locks the tournament's terms for good.
+  acceptedAt    DateTime?
+  /// A to D, and 1 to 4, from the draw.
+  group         String?
+  place         Int?
+  /// The Strength the draw used.
+  drawStrength  Int?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+
+  tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
+  team       Team       @relation(fields: [teamId], references: [id], onDelete: Cascade)
+
+  @@unique([tournamentId, teamId])
+  @@unique([tournamentId, group, place])
+  @@index([teamId])
+  @@map("tournament_entries")
 }
 
 /// One match of a tournament, which holds its time on the Pitch from publication (ADR 0013).

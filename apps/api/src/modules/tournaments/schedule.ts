@@ -26,7 +26,22 @@ export interface ScheduleRequest {
 }
 
 export const addMinutes = (time: Date, minutes: number) => new Date(time.getTime() + minutes * MINUTE_MS);
-const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -DAY_STARTS_AT_MINUTE));
+/** The day a match counts for: until 06:00, that is the evening before. */
+export const matchDay = (startAt: Date) => dayOf(addMinutes(startAt, -DAY_STARTS_AT_MINUTE));
+/** From the first match to the last. One that runs past 06:00 also takes the day that starts then. */
+function daysOf(matches: { startAt: Date; endAt: Date }[]): { first: string; last: string } {
+  const starts = matches.map((match) => match.startAt.getTime());
+  const ends = matches.map((match) => match.endAt.getTime());
+  return { first: matchDay(new Date(Math.min(...starts))), last: matchDay(new Date(Math.max(...ends) - 1)) };
+}
+/** Whether two tournaments, given by their matches, are too close for one Team to enter both. */
+export function haveDaysInCommon(
+  matches: { startAt: Date; endAt: Date }[],
+  others: { startAt: Date; endAt: Date }[],
+): boolean {
+  const [a, b] = [daysOf(matches), daysOf(others)];
+  return a.first <= b.last && b.first <= a.last;
+}
 /** A match can run past the hour a day starts at, so `earlier` must be over too. */
 const isOnLaterDay = (later: ScheduledMatch, earlier: ScheduledMatch) =>
   matchDay(later.startAt) > matchDay(earlier.startAt) && later.startAt >= earlier.endAt;

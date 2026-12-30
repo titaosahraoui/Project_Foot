@@ -122,7 +122,11 @@ import type {
   ProposeTournamentScheduleInput,
   PublishTournamentInput,
   Tournament,
+  TournamentEntry,
+  TournamentEntryCheck,
   TournamentSchedule,
+  UpdateEntryFeePaymentInput,
+  UpdateTournamentInput,
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
@@ -394,7 +398,18 @@ export interface ApiClient {
   checkTournamentSchedule(input: CheckTournamentScheduleInput): Promise<TournamentSchedule>;
   publishTournament(input: PublishTournamentInput, idempotencyKey: string): Promise<Tournament>;
   getTournament(id: string): Promise<Tournament>;
+  updateTournament(id: string, input: UpdateTournamentInput): Promise<Tournament>;
   cancelTournament(id: string, input: CancelTournamentInput, idempotencyKey: string): Promise<Tournament>;
+  drawTournament(id: string, idempotencyKey: string): Promise<Tournament>;
+  listTournamentEntries(id: string): Promise<TournamentEntry[]>;
+  acceptTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
+  declineTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
+  updateEntryFeePayment(id: string, entryId: string, input: UpdateEntryFeePaymentInput): Promise<TournamentEntry>;
+
+  // Tournaments, for the Captain of a Team that enters
+  checkTournamentEntry(id: string, teamId: string): Promise<TournamentEntryCheck>;
+  askToEnterTournament(id: string, teamId: string, idempotencyKey: string): Promise<TournamentEntry>;
+  withdrawTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
 
   // What an owner's Pitches bring in, and the Bookings behind it
   getInsights(query: InsightsQuery): Promise<Insights>;
@@ -881,6 +896,43 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
         body: json(input),
+      }),
+    updateTournament: (id, input) =>
+      request<Tournament>(`/api/v1/tournaments/${id}`, { method: "PATCH", body: json(input) }),
+    drawTournament: (id, idempotencyKey) =>
+      request<Tournament>(`/api/v1/tournaments/${id}/draw`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    listTournamentEntries: (id) =>
+      request<TournamentEntry[]>(`/api/v1/tournaments/${id}/entries`),
+    acceptTournamentEntry: (id, entryId, idempotencyKey) =>
+      request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/accept`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    declineTournamentEntry: (id, entryId, idempotencyKey) =>
+      request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/decline`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    updateEntryFeePayment: (id, entryId, input) =>
+      request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/payment`, {
+        method: "PATCH",
+        body: json(input),
+      }),
+    checkTournamentEntry: (id, teamId) =>
+      request<TournamentEntryCheck>(`/api/v1/tournaments/${id}/entries/check?teamId=${teamId}`),
+    askToEnterTournament: (id, teamId, idempotencyKey) =>
+      request<TournamentEntry>(`/api/v1/tournaments/${id}/entries`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json({ teamId }),
+      }),
+    withdrawTournamentEntry: (id, entryId, idempotencyKey) =>
+      request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/withdraw`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
       }),
     getInsights: (query) =>
       request<Insights>(`/api/v1/bookings/owner/insights${insightsQueryString(query)}`),

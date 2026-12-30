@@ -100,11 +100,11 @@ A specific time window when a Pitch Owner takes a Pitch out of service, such as 
 _Avoid_: Block, blackout
 
 **Slot**:
-A time window for a specific Game Option on a Pitch. It starts on the half-hour, falls within Operating Hours, respects the Lead Time, and overlaps no Closure, no Blocking Booking and no Direct Booking (including its Buffer). Slots are derived, never recorded.
+A time window for a specific Game Option on a Pitch. It starts on the half-hour, falls within Operating Hours, respects the Lead Time, and overlaps no Closure, no Blocking Booking, no Direct Booking and no Tournament match (including its Buffer). Slots are derived, never recorded.
 _Avoid_: Availability, opening
 
 **Buffer**:
-The changeover time a Pitch Owner reserves after each Blocking Booking or Direct Booking before the Pitch can be booked again.
+The changeover time a Pitch Owner reserves after each Blocking Booking, Direct Booking or Tournament match before the Pitch can be booked again.
 _Avoid_: Gap, padding
 
 **Lead Time**:
@@ -184,7 +184,7 @@ A Player's request to a Pitch Owner to host a Tournament on their Pitches. The P
 _Avoid_: Partnership, application, Booking request
 
 **Entry**:
-A Team's place in a Tournament: asked for by its Captain, then accepted or declined by the Host.
+A Team's place in a Tournament: asked for by its Captain, then accepted or declined by the Host. One per Team and Tournament. Until the Draw, the Captain can withdraw it.
 _Avoid_: Registration, sign-up, participation
 
 **Entry Fee**:

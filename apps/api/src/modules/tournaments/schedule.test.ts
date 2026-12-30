@@ -1,6 +1,6 @@
 import { TOURNAMENT_MATCH_COUNT, type TournamentPlaces } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
-import { findScheduleProblem, proposeSchedule, type ScheduledMatch, type ScheduleRequest } from "./schedule";
+import { findScheduleProblem, haveDaysInCommon, proposeSchedule, type ScheduledMatch, type ScheduleRequest } from "./schedule";
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -188,5 +188,17 @@ describe("the Host's own times", () => {
   it("can't overlap on one Pitch", () => {
     expect(problem(2, { startAt: at("2027-02-08", "21:30") })).toBe("Matches 1 and 2 overlap on the same Pitch");
     expect(problem(2, { startAt: at("2027-02-08", "21:30"), pitchId: "b" })).toBeNull();
+  });
+});
+
+describe("the days two tournaments have in common", () => {
+  const match = (day: string, from: string, to: string) => [{ startAt: at(day, from), endAt: at(day, to) }];
+
+  it("counts a match until 06:00 with the evening before, and one that runs past it with both", () => {
+    const opener = match("2027-02-13", "06:00", "07:00");
+    expect(haveDaysInCommon(match("2027-02-13", "05:00", "06:00"), opener)).toBe(false);
+    expect(haveDaysInCommon(match("2027-02-13", "05:30", "06:30"), opener)).toBe(true);
+    expect(haveDaysInCommon(opener, match("2027-02-13", "05:30", "06:30"))).toBe(true);
+    expect(haveDaysInCommon(match("2027-02-12", "21:00", "22:00"), match("2027-02-13", "00:00", "01:00"))).toBe(true);
   });
 });

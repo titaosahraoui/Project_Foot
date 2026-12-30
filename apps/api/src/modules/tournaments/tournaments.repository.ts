@@ -46,6 +46,25 @@ export async function cancelTournament(
   });
 }
 
+export async function updateTournament(
+  id: string,
+  data: Prisma.TournamentUncheckedUpdateInput,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.tournament.update({ where: { id }, data });
+}
+
+/** Deletes the group matches of these places ("A4"), which frees their times. */
+export async function deleteGroupMatchesOf(
+  tournamentId: string,
+  places: string[],
+  db: RepositoryContext,
+): Promise<void> {
+  await db.tournamentMatch.deleteMany({
+    where: { tournamentId, stage: "GROUP", OR: [{ home: { in: places } }, { away: { in: places } }] },
+  });
+}
+
 /** The matches that hold time on the Pitches, overlapping from..to. */
 export function findHeldTimes(
   { pitchIds, from, to }: { pitchIds: string[]; from: Date; to: Date },
