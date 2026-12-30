@@ -48,10 +48,15 @@ export interface RequestedBooking {
 const sum = (numbers: number[]) => numbers.reduce((total, n) => total + n, 0);
 const priceOf = (bookings: { priceAmountMinor: number }[]) => sum(bookings.map((b) => b.priceAmountMinor));
 
+/** Owed: not paid, and over. The rule for the Unpaid number and for its list. */
+export function isUnpaid({ paymentStatus, endAt }: Pick<CountedBooking, "paymentStatus" | "endAt">, now: Date): boolean {
+  return paymentStatus === "UNPAID" && endAt <= now;
+}
+
 export function moneyOf(bookings: CountedBooking[], now: Date): Insights["money"] {
   const withPayment = (status: OfflinePaymentStatus) => bookings.filter((b) => b.paymentStatus === status);
   const owed = withPayment("UNPAID");
-  const unpaid = owed.filter((b) => b.endAt <= now);
+  const unpaid = owed.filter((b) => isUnpaid(b, now));
   return {
     takenAmountMinor: priceOf(withPayment("PAID_AT_VENUE")),
     unpaidAmountMinor: priceOf(unpaid),

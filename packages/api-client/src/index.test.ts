@@ -287,11 +287,13 @@ describe("ApiClient - Bookings methods", () => {
     await client.getInsights(month);
     await client.getInsights({ ...month, pitchId: "p-1" });
     await client.getInsightsBookings({ ...month, page: 2, pageSize: 100 });
+    await client.getInsightsBookings({ ...month, unpaid: true });
 
     expect(calls).toEqual([
       "?startDay=2027-01-01&endDay=2027-01-31",
       "?startDay=2027-01-01&endDay=2027-01-31&pitchId=p-1",
       "/bookings?startDay=2027-01-01&endDay=2027-01-31&page=2&pageSize=100",
+      "/bookings?startDay=2027-01-01&endDay=2027-01-31&unpaid=true",
     ]);
   });
 });

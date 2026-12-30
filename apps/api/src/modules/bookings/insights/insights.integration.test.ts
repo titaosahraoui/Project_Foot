@@ -10,7 +10,7 @@ import {
   disconnectTestDependencies,
 } from "../../../test/integration-helpers";
 import { clearMatchWorld, createTestPlayers, createTestTeam, type TestTeam } from "../../../test/match-world";
-import { getInsights } from "../bookings.service";
+import { getInsights, listInsightsBookings } from "../bookings.service";
 
 const app = createApp();
 const BASE = "/api/v1/bookings/owner/insights";
@@ -259,6 +259,18 @@ describe("Insights (#334)", { timeout: 60_000 }, () => {
     const paid = items.filter((b) => b.paymentStatus === "PAID_AT_VENUE");
     expect(paid.reduce((total, b) => total + b.priceAmountMinor, 0)).toBe(money.takenAmountMinor);
     expect(items).toHaveLength(bookings.total);
+  });
+
+  it("lists only the ones behind Unpaid, once they are over", async () => {
+    const { items, total } = await listInsightsBookings(owner.id, { ...JANUARY, unpaid: true, page: 1, pageSize: 20 }, NOW);
+    // Not the one being played, nor the one on the 25th.
+    expect(items.map((b) => [b.startAt, b.priceAmountMinor])).toEqual([["2027-01-03T17:00:00.000Z", 700_000]]);
+    expect(total).toBe(1);
+
+    // Everything in December was paid.
+    const december = { startDay: "2026-12-01", endDay: "2026-12-31" };
+    expect((await get("/bookings", december)).body).toMatchObject({ total: 5 });
+    expect((await get("/bookings", { ...december, unpaid: true })).body).toMatchObject({ items: [], total: 0 });
   });
 
   it("is only for the Pitch's owner, also when asked for the Pitch", async () => {

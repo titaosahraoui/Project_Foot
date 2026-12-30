@@ -146,9 +146,10 @@ export interface ApiClientOptions {
 }
 
 /** "?page=…&from=…" for a Booking or Direct Booking list query, or "" when nothing is set. */
-function insightsQueryString({ startDay, endDay, pitchId, page, pageSize }: InsightsBookingsInput): string {
+function insightsQueryString({ startDay, endDay, pitchId, unpaid, page, pageSize }: InsightsBookingsInput): string {
   const params = new URLSearchParams({ startDay, endDay });
   if (pitchId) params.set("pitchId", pitchId);
+  if (unpaid) params.set("unpaid", "true");
   if (page) params.set("page", String(page));
   if (pageSize) params.set("pageSize", String(pageSize));
   return `?${params}`;

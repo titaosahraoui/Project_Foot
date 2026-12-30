@@ -30,7 +30,11 @@ export const insightsQuerySchema = z.object(periodShape).strict().refine(isPerio
 export type InsightsQuery = z.infer<typeof insightsQuerySchema>;
 
 export const insightsBookingsQuerySchema = paginationQuerySchema
-  .extend(periodShape)
+  .extend({
+    ...periodShape,
+    /** Only the ones behind the Unpaid number: not paid, and over. */
+    unpaid: z.union([z.boolean(), z.enum(["true", "false"]).transform((v) => v === "true")]).optional(),
+  })
   .strict()
   .refine(isPeriod, PERIOD_MESSAGE);
 export type InsightsBookingsInput = z.input<typeof insightsBookingsQuerySchema>;
