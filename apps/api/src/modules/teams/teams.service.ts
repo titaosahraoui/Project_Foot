@@ -11,6 +11,7 @@ import type {
   TeamLineup,
   TeamCompetitiveSummary,
   TeamReliabilitySummary,
+  TeamStatus,
   TransferCaptainInput,
   UpdateTeamInput,
 } from "@footconnect/shared";
@@ -21,8 +22,10 @@ import * as ratingsService from "../ratings/ratings.service";
 import * as bookingsService from "../bookings/bookings.service";
 import { SUPPORTED_FORMATIONS, validateLineup } from "./lineup-rules";
 import * as matchesService from "../matches/matches.service";
-import { findPlayerByCode } from "../users/users.service";
+import * as notificationsService from "../notifications/notifications.service";
+import { findPlayerByCode, getDeletedUserIds } from "../users/users.service";
 import { strength } from "./strength";
+import { replaceLiveLink } from "./team-link/new-link";
 import * as repo from "./teams.repository";
 import type {
   InvitationWithRefs,
@@ -433,7 +436,7 @@ export async function getSavedLineup(
 }
 
 export async function invite(teamId: string, userId: string, input: InviteInput): Promise<void> {
-  await assertActiveCaptain(teamId, userId);
+  const team = await assertActiveCaptain(teamId, userId);
   const byCode = "playerCode" in input;
   const invitee = byCode
     ? await findPlayerByCode(input.playerCode)
@@ -442,30 +445,74 @@ export async function invite(teamId: string, userId: string, input: InviteInput)
     const what = byCode ? "code" : "email address";
     throw new HttpError(404, `No Player has that ${what}. Check it with them.`);
   }
-  const existing = await repo.findMembership(teamId, invitee.id);
-  if (existing && existing.status === "ACTIVE") {
-    throw new HttpError(409, "That user is already a team member");
-  }
-  await repo.upsertInvitation(teamId, invitee.id, userId);
+  await withTransaction(async (tx) => {
+    // One at a time: two taps invite, and tell the Player, once.
+    await repo.lockTeam(teamId, tx);
+    if (await isActiveTeamMember(teamId, invitee.id, tx)) {
+      throw new HttpError(409, "That user is already a team member");
+    }
+    const waiting = (await repo.findInvitation(teamId, invitee.id, tx))?.status === "PENDING";
+    const { id: invitationId } = await repo.upsertInvitation(teamId, invitee.id, userId, tx);
+    if (waiting) return;
+    await notificationsService.recordOutboxEvent(
+      `team:invited:${invitationId}:${Date.now()}`,
+      "team.invited",
+      { invitationId, inviteeId: invitee.id, teamName: team.name },
+      tx,
+    );
+  });
 }
 
 export async function getMyInvitations(userId: string): Promise<Invitation[]> {
   return (await repo.findPendingInvitationsForUser(userId)).map(toInvitation);
 }
 
-export async function acceptInvitation(userId: string, invitationId: string): Promise<TeamDetail> {
-  const inv = await repo.findInvitationById(invitationId);
-  if (!inv || inv.inviteeId !== userId) throw new HttpError(404, "Invitation not found");
-  if (inv.status !== "PENDING") throw new HttpError(409, "Invitation already handled");
-
-  const team = await repo.findTeamById(inv.teamId);
-  if (!team) throw new HttpError(404, "Team not found");
-  if (team.status === "ARCHIVED") {
-    throw new HttpError(409, "Cannot join an archived team");
+/**
+ * Before a Player joins: until `tx` ends the Team can't be archived, reset its link or lose anyone,
+ * and their account can't be deleted. Check that they may join after this, then `addPlayer`.
+ */
+export async function lockTeamToJoin(
+  teamId: string,
+  userId: string,
+  tx: RepositoryContext,
+): Promise<TeamStatus | null> {
+  // The account first, in the order a deletion takes them.
+  if ((await getDeletedUserIds([userId], tx)).has(userId)) {
+    throw new HttpError(401, "User no longer exists");
   }
+  return repo.lockTeam(teamId, tx);
+}
 
-  await repo.acceptInvitation(inv.id, inv.teamId, userId);
-  return getTeam(inv.teamId);
+/**
+ * Puts a Player in the Team, by link or by invitation, and tells its Captain. An invitation of
+ * theirs to this Team that was waiting is accepted. Changes nothing for someone already in it.
+ */
+export async function addPlayer(teamId: string, userId: string, tx: RepositoryContext): Promise<void> {
+  await repo.acceptPendingInvitation(teamId, userId, tx);
+  if (await isActiveTeamMember(teamId, userId, tx)) return;
+  const { team, user } = await repo.saveMember(teamId, userId, tx);
+  await notificationsService.recordOutboxEvent(
+    `${notificationsService.playerJoinedKey(userId)}${teamId}:${Date.now()}`,
+    "team.player_joined",
+    { teamId, teamName: team.name, playerName: user.displayName },
+    tx,
+  );
+}
+
+export async function acceptInvitation(userId: string, invitationId: string): Promise<TeamDetail> {
+  const teamId = await withTransaction(async (tx) => {
+    const found = await repo.findInvitationById(invitationId, tx);
+    if (!found || found.inviteeId !== userId) throw new HttpError(404, "Invitation not found");
+
+    const teamStatus = await lockTeamToJoin(found.teamId, userId, tx);
+    const invitation = await repo.findInvitationById(invitationId, tx);
+    if (invitation?.status !== "PENDING") throw new HttpError(409, "Invitation already handled");
+    if (teamStatus !== "ACTIVE") throw new HttpError(409, "Cannot join an archived team");
+
+    await addPlayer(found.teamId, userId, tx);
+    return found.teamId;
+  });
+  return getTeam(teamId);
 }
 
 export async function declineInvitation(userId: string, invitationId: string): Promise<void> {
@@ -480,27 +527,32 @@ export async function removeMember(
   requesterId: string,
   targetUserId: string,
 ): Promise<void> {
-  const team = await repo.findTeamById(teamId);
-  if (!team) throw new HttpError(404, "Team not found");
-  if (team.status === "ARCHIVED") {
-    throw new HttpError(409, "Team is archived and cannot be modified");
-  }
+  await withTransaction(async (tx) => {
+    await repo.lockTeam(teamId, tx);
+    const team = await repo.findTeamById(teamId, tx);
+    if (!team) throw new HttpError(404, "Team not found");
+    if (team.status === "ARCHIVED") {
+      throw new HttpError(409, "Team is archived and cannot be modified");
+    }
 
-  const requester = team.members.find((m) => m.userId === requesterId);
-  if (!requester) throw new HttpError(403, "Not a team member");
+    const requester = team.members.find((m) => m.userId === requesterId);
+    if (!requester) throw new HttpError(403, "Not a team member");
 
-  const isSelf = requesterId === targetUserId;
-  if (!isSelf && requester.role !== "CAPTAIN") {
-    throw new HttpError(403, "Only the captain can remove members");
-  }
+    const isSelf = requesterId === targetUserId;
+    if (!isSelf && requester.role !== "CAPTAIN") {
+      throw new HttpError(403, "Only the captain can remove members");
+    }
 
-  const target = team.members.find((m) => m.userId === targetUserId);
-  if (!target) throw new HttpError(404, "Member not found");
-  if (target.role === "CAPTAIN") {
-    throw new HttpError(400, "The captain cannot leave or be removed in this version. Transfer captaincy first.");
-  }
+    const target = team.members.find((m) => m.userId === targetUserId);
+    if (!target) throw new HttpError(404, "Member not found");
+    if (target.role === "CAPTAIN") {
+      throw new HttpError(400, "The captain cannot leave or be removed in this version. Transfer captaincy first.");
+    }
 
-  await repo.setMembershipLeft(teamId, targetUserId);
+    await repo.setMembershipLeft(teamId, targetUserId, tx);
+    // They may still have the link.
+    if (!isSelf) await replaceLiveLink(teamId, tx);
+  });
 }
 
 /**

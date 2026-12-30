@@ -349,7 +349,7 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     const change = (body: object) =>
       request(app).patch("/api/v1/notifications/push/settings").set(authHeader(player.accessToken)).send(body);
 
-    const allOn = { challengesAndBookings: true, matchDay: true, results: true };
+    const allOn = { challengesAndBookings: true, matchDay: true, results: true, teams: true };
     expect((await settings()).body).toEqual({ switches: allOn, available: { ios: true, android: true } });
 
     await notify(player); // already on its way
@@ -362,7 +362,8 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     expect(expo.to(token)).toEqual([]);
     expect(await prisma.notification.count({ where: { recipientUserId: player.user.id } })).toBe(2);
 
-    await change({ challengesAndBookings: true, matchDay: false }).expect(200);
+    const { body } = await change({ challengesAndBookings: true, matchDay: false, teams: false }).expect(200);
+    expect(body.switches).toEqual({ ...allOn, matchDay: false, teams: false });
     await notify(player);
     await deliverPushes();
     expect(expo.to(token)).toHaveLength(1);

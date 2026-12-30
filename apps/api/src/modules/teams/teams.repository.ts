@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, type TeamStatus } from "@prisma/client";
 import { DEFAULT_CITY, type CreateTeamInput, type UpdateTeamInput } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
@@ -113,6 +113,17 @@ export async function lockTeams(teamIds: string[], db: RepositoryContext): Promi
   `;
 }
 
+/**
+ * Holds off everything else that changes who is in the Team or its link, until the transaction
+ * ends. Returns the Team's status, or null if there is no such Team.
+ */
+export async function lockTeam(teamId: string, db: RepositoryContext): Promise<TeamStatus | null> {
+  const [team] = await db.$queryRaw<{ status: TeamStatus }[]>`
+    SELECT "status" FROM "teams" WHERE "id" = ${teamId} FOR NO KEY UPDATE
+  `;
+  return team?.status ?? null;
+}
+
 export function findActiveCaptainMembership(teamId: string, db: RepositoryContext = prisma) {
   return db.teamMembership.findFirst({
     where: { teamId, role: "CAPTAIN", status: "ACTIVE" },
@@ -154,6 +165,10 @@ export function findUserByEmail(email: string, db: RepositoryContext = prisma) {
   return db.user.findUnique({ where: { email, deletedAt: null } });
 }
 
+export function findInvitation(teamId: string, inviteeId: string, db: RepositoryContext) {
+  return db.invitation.findUnique({ where: { teamId_inviteeId: { teamId, inviteeId } } });
+}
+
 export function upsertInvitation(
   teamId: string,
   inviteeId: string,
@@ -189,23 +204,25 @@ export function findInvitationById(id: string, db: RepositoryContext = prisma) {
   return db.invitation.findUnique({ where: { id } });
 }
 
-export function acceptInvitation(
-  invitationId: string,
+export async function acceptPendingInvitation(
   teamId: string,
-  userId: string,
-  db: RepositoryContext = prisma,
-) {
-  return prisma.$transaction([
-    db.invitation.update({
-      where: { id: invitationId },
-      data: { status: "ACCEPTED", respondedAt: new Date() },
-    }),
-    db.teamMembership.upsert({
-      where: { teamId_userId: { teamId, userId } },
-      create: { teamId, userId, role: "MEMBER", status: "ACTIVE" },
-      update: { status: "ACTIVE", role: "MEMBER" },
-    }),
-  ]);
+  inviteeId: string,
+  db: RepositoryContext,
+): Promise<void> {
+  await db.invitation.updateMany({
+    where: { teamId, inviteeId, status: "PENDING" },
+    data: { status: "ACCEPTED", respondedAt: new Date() },
+  });
+}
+
+/** Makes someone who isn't in the Team, or has left it, a member. */
+export function saveMember(teamId: string, userId: string, db: RepositoryContext) {
+  return db.teamMembership.upsert({
+    where: { teamId_userId: { teamId, userId } },
+    create: { teamId, userId, role: "MEMBER", status: "ACTIVE" },
+    update: { status: "ACTIVE", role: "MEMBER" },
+    include: { team: { select: { name: true } }, user: { select: { displayName: true } } },
+  });
 }
 
 export function declineInvitation(id: string, db: RepositoryContext = prisma) {

@@ -423,7 +423,7 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
         pushDeliveries: { create: { deviceId: device.id, ticketId: `ticket ${marker}`, expiresAt: new Date() } },
       },
     });
-    await prisma.user.update({ where: { id: leaver.user.id }, data: { pushResults: false } });
+    await prisma.user.update({ where: { id: leaver.user.id }, data: { pushResults: false, pushTeams: false } });
 
     expect((await tablesContaining([marker])).length).toBeGreaterThan(8);
     await deleteAccount(leaver, [{ teamId: team.id, userId: mate!.user.id }]).expect(204);
@@ -438,6 +438,7 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
       position: null,
       skillLevel: null,
       pushResults: true,
+      pushTeams: true,
     });
     expect(row.deletedAt).toBeInstanceOf(Date);
     expect(await notificationsOf(leaver)).toEqual([]);
@@ -780,6 +781,43 @@ describe("Delete account (integration, #297)", { timeout: 60_000 }, () => {
   });
 
   // ---- a Team left empty ----
+
+  it("takes back what told a Captain that the Player joined, sent or not", async () => {
+    const [captain, leaver] = [await player(), await player({ displayName: `Joins ${randomUUID()}` })];
+    const [first, second] = [await newTeam(captain), await newTeam(captain)];
+    const join = async (team: TestTeam) => {
+      const { body: link } = await post(captain, `/teams/${team.id}/link`).expect(200);
+      await post(leaver, "/teams/links/join", { code: link.code }).expect(200);
+    };
+    await join(first);
+    await drainOutbox();
+    expect(await notificationsOf(captain, "TEAM_PLAYER_JOINED")).toHaveLength(1);
+    await join(second);
+
+    await deleteAccount(leaver).expect(204);
+    await drainOutbox();
+    expect(await notificationsOf(captain, "TEAM_PLAYER_JOINED")).toEqual([]);
+    expect(await tablesContaining([leaver.user.displayName])).toEqual([]);
+  });
+
+  it("never leaves a Player who joins at the same moment in an archived Team", async () => {
+    for (let round = 0; round < 5; round++) {
+      const [captain, joiner] = [await player(), await player()];
+      const team = await newTeam(captain);
+      const { body: link } = await post(captain, `/teams/${team.id}/link`).expect(200);
+      const [deleted, joined] = await Promise.all([
+        deleteAccount(captain).then((res) => res.status),
+        post(joiner, "/teams/links/join", { code: link.code }).then((res) => res.status),
+      ]);
+      // Whoever comes second is refused: the Captain must now choose who takes over.
+      expect([[204, 404], [409, 200]]).toContainEqual([deleted, joined]);
+      const { status, members } = await prisma.team.findUniqueOrThrow({
+        where: { id: team.id },
+        include: { members: { where: { status: "ACTIVE" } } },
+      });
+      expect([status, members.length]).toEqual(joined === 200 ? ["ACTIVE", 2] : ["ARCHIVED", 0]);
+    }
+  });
 
   it("archives a Team left empty, cancels what it had coming and tells the others once per match", async () => {
     const alone = await player();

@@ -173,6 +173,8 @@ export const envSchema = z.object({
   AUTH_RATE_LIMIT_PER_IP: z.coerce.number().int().positive().default(30),
   // Invitations a Captain can send in the same window, whether or not they find a Player.
   INVITE_RATE_LIMIT_PER_CAPTAIN: z.coerce.number().int().positive().default(10),
+  // Team codes a Player can try in the same window, whether or not they work.
+  TEAM_CODE_RATE_LIMIT_PER_PLAYER: z.coerce.number().int().positive().default(10),
   RATE_LIMIT_KEY_PREFIX: z.string().min(1).default("rl:auth"),
 }).superRefine((e, ctx) => {
   const refuse = (key: string, message: string) =>

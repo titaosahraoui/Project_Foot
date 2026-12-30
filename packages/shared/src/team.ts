@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { citySchema } from "./city";
-import { playerCodeSchema, playerPositionSchema } from "./user";
+import { playerCodeSchema, playerPositionSchema, typedCodeSchema } from "./user";
 import { teamReliabilitySummarySchema } from "./booking";
 import { divisionLevelSchema } from "./division";
 import { playerRatingSummarySchema } from "./rating";
@@ -139,3 +139,34 @@ export const invitationSchema = z.object({
   }),
 });
 export type Invitation = z.infer<typeof invitationSchema>;
+
+// ---- Team links (Spec 24) ----
+
+export const TEAM_CODE_LENGTH = 8;
+
+/** The one answer for a code that is mistyped, expired or reset, or whose Team is archived. */
+export const TEAM_CODE_NOT_WORKING =
+  "This code doesn't work any more. Check it, or ask the Captain for a new one.";
+
+/** A Team code as stored: eight characters. */
+export const teamCodeSchema = typedCodeSchema(TEAM_CODE_LENGTH, TEAM_CODE_NOT_WORKING);
+
+/** What looking up a Team code and joining with it send. */
+export const teamCodeInputSchema = z.object({ code: teamCodeSchema }).strict();
+export type TeamCodeInput = z.infer<typeof teamCodeInputSchema>;
+
+/** A Team's link, for its Captain. */
+export const teamLinkSchema = z.object({ code: teamCodeSchema, expiresAt: z.string() });
+export type TeamLink = z.infer<typeof teamLinkSchema>;
+
+/** What a Player sees of a Team before joining it with its code. */
+export const teamLinkPreviewSchema = teamSchema
+  .pick({ id: true, name: true, logoUrl: true, city: true, memberCount: true })
+  .extend({
+    /** Null while the Team is Unranked. */
+    division: divisionLevelSchema.nullable(),
+    captainName: z.string(),
+    /** The viewer is in the Team already. */
+    isMember: z.boolean(),
+  });
+export type TeamLinkPreview = z.infer<typeof teamLinkPreviewSchema>;

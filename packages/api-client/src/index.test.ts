@@ -385,6 +385,29 @@ describe("ApiClient - Matches methods", () => {
     expect(res.matchId).toBe("m-123");
   });
 
+  it("manages a Team link, and sends a Team code in the body, never in the URL", async () => {
+    const calls: [url: string, init?: RequestInit][] = [];
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      calls.push([String(url), init]);
+      return { ok: true, text: async () => "null" } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
+    expect(await client.getTeamLink("t-456")).toBeNull();
+    await client.createTeamLink("t-456");
+    await client.resetTeamLink("t-456");
+    await client.lookUpTeamCode("K7M4QX9P");
+    await client.joinTeam("K7M4QX9P");
+
+    expect(calls.map(([url, init]) => [init?.method ?? "GET", url.replace("https://api.test/api/v1", ""), init?.body])).toEqual([
+      ["GET", "/teams/t-456/link", undefined],
+      ["POST", "/teams/t-456/link", undefined],
+      ["POST", "/teams/t-456/link/reset", undefined],
+      ["POST", "/teams/links/lookup", '{"code":"K7M4QX9P"}'],
+      ["POST", "/teams/links/join", '{"code":"K7M4QX9P"}'],
+    ]);
+  });
+
   it("reads and sets Replies at /api/v1/matches/:id/replies/:teamId", async () => {
     const calls: [url: string, init?: RequestInit][] = [];
     global.fetch = vi.fn().mockImplementation(async (url, init) => {

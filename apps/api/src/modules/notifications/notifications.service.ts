@@ -136,10 +136,14 @@ export async function markAllNotificationsRead(
 /** How the event keys start that tell a Captain, by name, that this Player is out. */
 export const playerOutKey = (playerId: string) => `match:out:${playerId}:`;
 
+/** How the event keys start that tell a Captain, by name, that this Player joined their Team. */
+export const playerJoinedKey = (playerId: string) => `team:joined:${playerId}:`;
+
 /** Deletes every notification of a Player who deleted their account, and those that name them. */
 export async function deleteNotificationsOf(userId: string, tx: RepositoryContext): Promise<void> {
   await repo.deleteNotificationsOf(userId, tx);
   await repo.deleteEvents(playerOutKey(userId), tx);
+  await repo.deleteEvents(playerJoinedKey(userId), tx);
 }
 
 /** What the Inbox already says about a cancelled match no longer reaches the phones. */
@@ -852,6 +856,30 @@ export async function resolveEventNotifications(
         resourceType: "match",
         resourceId: matchId,
         eventKey: `${eventKey}:${userId}`,
+      }));
+    }
+    case "team.invited":
+      return [
+        {
+          recipientUserId: payload.inviteeId,
+          type: "TEAM_INVITATION",
+          title: "Join a Team",
+          body: `${payload.teamName} invited you`,
+          resourceType: "invitation",
+          resourceId: payload.invitationId,
+          eventKey: `${eventKey}:${payload.inviteeId}`,
+        },
+      ];
+    case "team.player_joined": {
+      const recipients = await resolveOneCaptain("teamId", null, payload.teamId);
+      return recipients.map((recipientUserId) => ({
+        recipientUserId,
+        type: "TEAM_PLAYER_JOINED",
+        title: "New Player",
+        body: `${payload.playerName} joined ${payload.teamName}`,
+        resourceType: "team",
+        resourceId: payload.teamId,
+        eventKey: `${eventKey}:${recipientUserId}`,
       }));
     }
     default:

@@ -70,6 +70,7 @@ model User {
   pushChallengesAndBookings Boolean @default(true)
   pushMatchDay              Boolean @default(true)
   pushResults               Boolean @default(true)
+  pushTeams                 Boolean @default(true)
 
   teamMemberships             TeamMembership[]
   invitationsReceived         Invitation[]             @relation("invitee")
@@ -298,6 +299,7 @@ model Team {
   rating               TeamRating?
   members              TeamMembership[]
   invitations          Invitation[]
+  link                 TeamLink?
   lineups              TeamLineup[]
   availabilities       TeamAvailability[]
   challengerChallenges MatchChallenge[]      @relation("challengerChallenges")
@@ -458,6 +460,16 @@ model Invitation {
 
   @@unique([teamId, inviteeId])
   @@map("invitations")
+}
+
+/// The one link that lets any Player join the Team until it expires (Spec 24). A reset replaces the code.
+model TeamLink {
+  teamId    String   @id
+  team      Team     @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  code      String   @unique @db.VarChar(8)
+  expiresAt DateTime
+
+  @@map("team_links")
 }
 
 // ---- Matchmaking (owned by the matchmaking module) ----

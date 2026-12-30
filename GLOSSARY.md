@@ -29,6 +29,10 @@ _Avoid_: Deactivated account, former player (someone who left a Team)
 A group of Players who play matches together under one Captain.
 _Avoid_: Squad, club
 
+**Team link**:
+A link that lets any Player join one Team until it expires. It carries the Team's **Team code**, which can also be typed.
+_Avoid_: Invitation (which is for one Player), Player code, invite code
+
 **Captain**:
 A Player who leads a specific team. Captain is a position within a team, not a Role.
 

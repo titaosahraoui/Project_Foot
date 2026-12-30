@@ -3,6 +3,7 @@ import { asyncHandler } from "../../middleware/async-handler";
 import { inviteRateLimit } from "../../middleware/rate-limit";
 import { requireAuth } from "../../middleware/require-auth";
 import { requireRole } from "../../middleware/require-role";
+import { teamLinkRouter } from "./team-link/team-link.routes";
 import * as c from "./teams.controller";
 
 export const teamsRouter: Router = Router();
@@ -22,6 +23,7 @@ teamsRouter.get("/invitations", asyncHandler(c.myInvitationsHandler));
 teamsRouter.post("/invitations/:id/accept", asyncHandler(c.acceptInvitationHandler));
 teamsRouter.post("/invitations/:id/decline", asyncHandler(c.declineInvitationHandler));
 teamsRouter.get("/mine", asyncHandler(c.getMyTeamsHandler));
+teamsRouter.use(teamLinkRouter);
 
 teamsRouter.post("/", asyncHandler(c.createTeamHandler));
 teamsRouter.get("/:id/reliability", asyncHandler(c.getTeamReliabilityHandler));

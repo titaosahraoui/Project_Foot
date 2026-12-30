@@ -22,6 +22,7 @@ const user: User = {
   pushChallengesAndBookings: true,
   pushMatchDay: true,
   pushResults: true,
+  pushTeams: true,
   createdAt: new Date("2026-08-12T12:00:00.000Z"),
   updatedAt: new Date("2026-08-12T12:00:00.000Z"),
 };

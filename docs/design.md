@@ -109,11 +109,31 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - `Team`: identity, logo, home city _(spec #282)_, home location, preferred Formats and active Captain.
 - `TeamMembership`: active or historical membership and Team role.
 - `Invitation`: a pending invitation for a Player to join a Team.
+- `TeamLink`: the Team's one link, with its Team code and when it expires. See [Team links](#team-links-spec-314) _(spec #314)_.
 - `TeamLineup`: formation and ordered player positions for the Team.
 - `MatchLineupSnapshot`: immutable participating players and formation recorded for a scheduled match. Its source says whether the Captain submitted it or it is the Team's saved Lineup, kept at kick-off _(spec #236)_.
 - `MatchReply`: a Player's Reply to a match for one Team, In or Out, and who set it. No row means no Reply _(spec #312)_.
 
 Player cards show profile information, verified appearances, the Player Elo and the Team's competitive record. They never show unverified goals, assists or Player of the Match.
+
+### Team links _(spec #314)_
+
+- A Team has one link at a time. Only its Captain can see, create or reset it, and a new Captain takes over the same one.
+- It lasts 7 days. A reset replaces it at once, and the old code stops working.
+- Its Team code has eight random characters, from the same set as Player codes, shown as `K7M4-QX9P`.
+- Any Player with the code sees the Team first: name, logo, city, Division, number of Players and Captain. They join only by asking to, at once and as a member.
+- Joining accepts a personal invitation to that Team, if one was waiting. Someone who left can return, and someone already in the Team stays as they are.
+- An expired, reset, wrong or archived Team's code gets the same answer, so a code reveals nothing.
+- **When the Captain removes a Player, the link is reset** in the same transaction. When a Player leaves by themselves, it stays.
+- Joining, by link or by invitation, waits for an archive, a removal or an account deletion under way, and then follows what it left.
+
+| Endpoint | What it does |
+| --- | --- |
+| `GET /teams/:id/link` | The Team's link for its Captain, or null |
+| `POST /teams/:id/link` | The Team's link, made now if it has none |
+| `POST /teams/:id/link/reset` | A new link in place of the old one |
+| `POST /teams/links/lookup` | The Team a code belongs to |
+| `POST /teams/links/join` | Joins it, and returns the Team |
 
 ### Cities _(spec #282)_
 
@@ -554,7 +574,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Sign-in methods** (Spec 20, #302): opened from Profile, in Profile's stack. A row each for Apple, Google and the password, saying whether it's connected, with an outline **Add** or **Remove**. The last one has no Remove and says "Your only way to sign in"; one that is off says "Coming soon". Add opens a panel that asks for the password, or says which sign-in comes first, with a lime **Continue**. Remove asks once more and says what is left to sign in with.
 - **Notifications settings** (Spec 21, #320): opened from Profile, in Profile's stack.
   - **On this phone:** "On"; "Off", with the lime **Turn on notifications**, which shows the phone's prompt; or "Not allowed", with an outline **Open settings**, once the phone won't ask again.
-  - **What it tells you:** the three switches. They work only while notifications are on, and never change the Inbox.
+  - **What it tells you:** the four switches. They work only while notifications are on, and never change the Inbox.
 - **The notifications offer** (Spec 21, #320): a sheet, "Know when they answer", with the lime **Turn on notifications** and a plain **Not now**.
   - **When:** at the first quiet moment after the Player publishes a window, sends or accepts a challenge, or joins a Team. A waiting Promotion and "Where do you play?" go first. It never comes up while notifications are on, refused for good or not switched on yet.
   - **Not now** hides it for 14 days, and the second time for good; Profile still has it. Closing the sheet or refusing the phone's prompt counts as Not now. The app remembers this per Player, on the phone.
@@ -615,6 +635,8 @@ Events include:
 - Result disputed and resolved
 - Team Elo updated, to both Captains
 - A Promotion or a first Division, to that Player, Captain or not. One event per match lists them all, and each gets one notification that opens the match, with that match's own Elo. A first Division leaves the change out, because it would reveal the Elo that Placement hid. A drop or an ordinary result sends none. _(spec #260)_
+- A Captain invites a Player: "Atlas Hydra FC invited you", to that Player. Inviting them again while they haven't answered sends nothing. _(spec #314)_
+- A Player joins, by link or by accepting: "Yacine B. joined Atlas Hydra FC", to the Captain. It's deleted when that Player deletes their account. _(spec #314)_
 
 ### Reminders before a deadline
 
@@ -660,6 +682,7 @@ _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each plat
 | **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders |
 | **Match day**               | Every message about a match, score requested and its reminder, a majority or a dispute, a Booking outcome to review              |
 | **Results**                 | Team Elo updated, Promotion, first Division, result or outcome resolved                                                          |
+| **Your Teams**              | An invitation to a Team, a Player who joined yours _(spec #314)_                                                                  |
 
 - Each group has a switch, on at first. It stops the push, never the Inbox. "Your opponent submitted a score" is never pushed.
 - A push is dropped 2 hours after what it tells happened, once it has been read in the Inbox, or when its deadline has passed.
@@ -691,11 +714,12 @@ A deleted Player gets no notifications, not even those already on their way. Aft
 - Temporary passwords are shown once and never stored in readable form. An owner who hasn't changed theirs can't do anything else.
 - Score submissions stay hidden until the viewer submits or the window closes. The notification says who submitted a score, never the score.
 - Every Player has a **Player code**: six characters, shown as `K7M-4QX`, without look-alikes. It never changes. A Captain invites with an email address or a code, typed in any case, with or without the dash. A deleted Player's code finds nobody, and is never given to anyone else. _(spec #296)_
+- A Team code lets anyone join, so it is random, expires, and travels in the request's body, never in its address. _(spec #314)_
 - Discovery shows the city and a distance rounded up to whole kilometres, never another user's coordinates. Every `approximateArea`, and `agreedOriginLat` and `agreedOriginLng` on a Booking, is a city's centre. _(spec #282)_
 - A Direct Booking's customer, also on its Weekly Booking, is shown only to the Pitch's owner, never logged, and erased after 12 months. _(spec #313)_
 - Deleting an account erases the person and keeps the matches. See [Deleting an account](#deleting-an-account).
 - An identity token from Google or Apple signs in once. It must be made for our own app and carry a code the API issued in the last 15 minutes.
-- Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), challenges, Booking requests, score submissions and disputes.
+- Rate limits protect authentication, including a signed-in account giving its password, invitations (10 a minute per Captain, found or not), Team codes (10 a minute per Player, looked up or joined, found or not), challenges, Booking requests, score submissions and disputes.
 - The audit trail covers:
   - Role changes and owner provisioning
   - Captain transfers

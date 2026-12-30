@@ -110,7 +110,7 @@ export type ProfileStackParamList = SharedPagesParamList & {
   ProfileEdit: { focusCities?: boolean } | undefined;
   /** The Player's Sign-in methods, with Add and Remove. */
   SignInMethods: undefined;
-  /** Whether this phone gets notifications, and the three switches. */
+  /** Whether this phone gets notifications, and the switches. */
   NotificationSettings: undefined;
   /** Deletes the Player's own account, after asking who takes over their Teams. */
   DeleteAccount: undefined;
