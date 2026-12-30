@@ -471,6 +471,8 @@ export async function moveScheduledMatch(
     throw new HttpError(409, `This match can't be moved: it's ${match.status}`, "CONFLICT");
   }
   await repo.updateMatchTime(matchId, { startAt, endAt }, tx);
+  // It has kept some only if its Teams were known after its old time.
+  await repo.deleteKeptLineups(matchId, tx);
   await notificationsService.forgetReminders(reminderKeys(matchId), tx);
   return { id: matchId, startAt, endAt, createdAt: match.createdAt };
 }
@@ -813,9 +815,9 @@ export async function submitMatchLineup(
     );
   }
 
-  const startAt = match.startAt instanceof Date ? match.startAt : new Date(match.startAt);
-  const assertBeforeStart = () => {
-    if ((now ?? new Date()) >= startAt) {
+  const assertBeforeStart = ({ startAt, status }: { startAt: Date; status: MatchStatus }) => {
+    if (status === "CANCELLED") throw new HttpError(409, "This match is cancelled", "CONFLICT");
+    if ((now ?? new Date()) >= new Date(startAt)) {
       throw new HttpError(
         409,
         "Lineup submission is closed after match start",
@@ -823,7 +825,7 @@ export async function submitMatchLineup(
       );
     }
   };
-  assertBeforeStart();
+  assertBeforeStart(match);
 
   const slots = input.slots ?? (input as any).players;
   if (!slots || !Array.isArray(slots) || slots.length === 0) {
@@ -860,9 +862,10 @@ export async function submitMatchLineup(
   );
 
   return withTransaction(async (tx) => {
-    // Kick-off, or another submission, may have settled the Lineup since the checks above.
+    // Since the checks above, the match may have kicked off, moved, been cancelled or got another Lineup.
     await repo.lockMatch(matchId, tx);
-    assertBeforeStart();
+    const current = (await repo.findMatchById(matchId, tx))!;
+    assertBeforeStart(current);
     const latest = await repo.findLatestLineupSnapshot(matchId, teamId, tx);
     if (latest?.id !== existing?.id) {
       throw new HttpError(
@@ -876,7 +879,7 @@ export async function submitMatchLineup(
       userId,
       displayName: memberMap.get(userId)?.displayName ?? "This Player",
     }));
-    await assertPlayForThisTeam(match, { teamId, players }, now ?? new Date(), tx);
+    await assertPlayForThisTeam(current, { teamId, players }, now ?? new Date(), tx);
 
     let nextVersion = 1;
     if (isReplacement && existing) {
@@ -2221,17 +2224,7 @@ export async function resolveMatchResultDispute(
       tx,
     );
 
-    // 2. Verify (MatchResult, status, Elo, metric, log); the gate was checked above
-    await verifyMatchResult(
-      {
-        match: fresh.match,
-        score: { homeScore: input.homeScore, awayScore: input.awayScore },
-        method: "ADMIN_RESOLVED",
-        verifiedById: resolverId,
-        now,
-      },
-      tx,
-    );
+    // 2. The tournament's other matches, before verifying locks its Lineups: none can be locked after that
     if (tournamentMatchId && tournamentLocks) {
       const { reason: _reason, ...score } = input;
       scheduled = await tournamentsService.saveScore(
@@ -2242,6 +2235,18 @@ export async function resolveMatchResultDispute(
         tx,
       );
     }
+
+    // 3. Verify (MatchResult, status, Elo, metric, log); the gate was checked above
+    await verifyMatchResult(
+      {
+        match: fresh.match,
+        score: { homeScore: input.homeScore, awayScore: input.awayScore },
+        method: "ADMIN_RESOLVED",
+        verifiedById: resolverId,
+        now,
+      },
+      tx,
+    );
 
     await notificationsService.recordOutboxEvent(
       `result:resolved:${fresh.matchId}`,

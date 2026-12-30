@@ -56,7 +56,11 @@ describe("Lineups in a tournament (#366)", { timeout: 60_000 }, () => {
   const hoursAgo = (hours: number) => new Date(Date.now() - hours * HOUR_MS);
   /** The Lineup saved long before, its first five Players. */
   const saveLineups = () => Promise.all([one, two].map(({ team }) => saveTestLineup(team, hoursAgo(200))));
-  const keepLineups = ({ matchId }: TournamentMatch) => runJob("lineup-lock", matchId!);
+  /** With its real deadline, which a late job still has: the kick-off of the match. */
+  const keepLineups = async ({ matchId }: TournamentMatch) => {
+    const { startAt } = await prisma.match.findUniqueOrThrow({ where: { id: matchId! } });
+    return runJob("lineup-lock", matchId!, startAt);
+  };
   const submit = ({ token, team }: Captain, { matchId }: TournamentMatch, userIds = team.playerIds.slice(0, 5)) =>
     send("put", `/api/v1/matches/${matchId}/lineups/${team.id}`, token, {
       formationCode,
@@ -110,6 +114,24 @@ describe("Lineups in a tournament (#366)", { timeout: 60_000 }, () => {
     await Promise.all([keepLineups(ofOne), keepLineups(ofTwo)]);
     expect(await lineupOf(one, ofOne)).toEqual(one.team.playerIds.slice(0, 5));
     expect(await lineupOf(two, ofTwo)).toEqual([two.team.captainId]);
+  });
+
+  it("in a match between both Teams, keeps them with the one whose Captain submitted first", async () => {
+    // Wherever the draw put Team two, it's now Team one's opponent.
+    const isHome = ofOne.homeTeam!.id === one.team.id;
+    await prisma.match.update({
+      where: { id: ofOne.matchId! },
+      data: isHome
+        ? { awayTeamId: two.team.id, awayCaptainId: two.team.captainId }
+        : { homeTeamId: two.team.id, homeCaptainId: two.team.captainId },
+    });
+    await saveLineups();
+    expect((await submit(two, ofOne)).status).toBe(200);
+    await finishMatch(ofOne, hoursAgo(1));
+    await keepLineups(ofOne);
+    await keepLineups(ofOne);
+    expect(await lineupOf(two, ofOne)).toEqual(two.team.playerIds.slice(0, 5));
+    expect(await lineupOf(one, ofOne)).toEqual([one.team.captainId]);
   });
 
   it("a match that wasn't played doesn't decide it, nor does another tournament", async () => {

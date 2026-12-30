@@ -25,9 +25,12 @@ import { ensureSystemDispute, verifyMatchResult } from "./result-verification";
 const HOUR_MS = 3_600_000;
 const conflict = (message: string) => new HttpError(409, message, "CONFLICT");
 
-/** When a tournament match asks its Captains, if it has no score by then. */
-export const scoreRequestAt = ({ endAt }: { endAt: Date }) =>
-  new Date(endAt.getTime() + TOURNAMENT_SCORE_HOURS * HOUR_MS);
+/**
+ * When a tournament match asks its Captains, if it has no score by then. One whose Teams were only
+ * known after its time leaves the Pitch Owner as long to enter its score, or to move it.
+ */
+export const scoreRequestAt = ({ endAt, createdAt }: { endAt: Date; createdAt: Date }) =>
+  new Date(Math.max(endAt.getTime(), createdAt.getTime()) + TOURNAMENT_SCORE_HOURS * HOUR_MS);
 
 /** Until when the Captains can give the score, or null when nobody is asking them now. */
 export function captainScoreDeadline(match: { status: MatchStatus; scoreRequestedAt: Date | null }): Date | null {
@@ -161,9 +164,11 @@ export async function submitCaptainScore(
       now,
       tx,
     );
+    // Before verifying, which locks the tournament's Lineups: no other match can be locked after that.
+    const scheduled = await tournamentsService.saveScore(actorId, tournamentMatchId, input, locks, tx);
     const { homeScore, awayScore } = score;
     await verifyMatchResult({ match, score: { homeScore, awayScore }, method: "CAPTAINS_AGREED", now }, tx);
-    return tournamentsService.saveScore(actorId, tournamentMatchId, input, locks, tx);
+    return scheduled;
   });
 }
 

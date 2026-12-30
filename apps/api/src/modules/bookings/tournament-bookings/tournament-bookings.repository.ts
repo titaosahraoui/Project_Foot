@@ -36,12 +36,14 @@ export async function createTournamentBookings(
 export async function findTournamentBookings(
   tournamentMatchIds: string[],
   db: RepositoryContext = prisma,
-): Promise<Map<string, { bookingId: string; matchId: string }>> {
+): Promise<Map<string, { bookingId: string; matchId: string; bookedAt: Date }>> {
   const bookings = await db.booking.findMany({
     where: { tournamentMatchId: { in: tournamentMatchIds }, status: "CONFIRMED" },
-    select: { id: true, tournamentMatchId: true, match: { select: { id: true } } },
+    select: { id: true, tournamentMatchId: true, confirmedAt: true, match: { select: { id: true } } },
   });
-  return new Map(bookings.map((b) => [b.tournamentMatchId!, { bookingId: b.id, matchId: b.match!.id }]));
+  return new Map(
+    bookings.map((b) => [b.tournamentMatchId!, { bookingId: b.id, matchId: b.match!.id, bookedAt: b.confirmedAt! }]),
+  );
 }
 
 export async function moveBooking(

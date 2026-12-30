@@ -3,7 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { Tournament, TournamentEntry } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import { disconnectTestDependencies } from "../../test/integration-helpers";
-import { clearMatchWorld, createTestMatch } from "../../test/match-world";
+import { clearMatchWorld, createTestMatch, saveTestLineup } from "../../test/match-world";
 import {
   command,
   createAccount,
@@ -415,6 +415,42 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       const moved = matchOf(await move(tournament, 13, { pitchId, startAt }), 13);
       expect(moved).toMatchObject({ startAt, bookingId: expect.any(String), matchId: expect.any(String) });
       expect(await book({ pitchId, startAt })).toBe(409);
+    });
+
+    it("moves a semi-final whose Teams were only known after its time", async () => {
+      let tournament = await drawn();
+      // The same days, but so long ago that the semi-final's time ended more than 12 hours ago.
+      const planned = new Date(matchOf(tournament, 13).startAt).getTime();
+      const earlierMs = (Math.ceil((planned - Date.now()) / (24 * HOUR_MS)) + 1) * 24 * HOUR_MS;
+      await finishMatch(matchOf(tournament, 13), new Date(planned - earlierMs));
+      tournament = await playGroups(tournament, owner, earlierMs);
+      // It has a Booking, in case it was played and only the scores are late. Nobody is asked for its score yet.
+      const { matchId, pitchId, bookingId } = matchOf(tournament, 13);
+      expect(bookingId).not.toBeNull();
+      await saveTestLineup(captainOf(teamAt(tournament, "A1").id).team, new Date(0));
+      await runJob("lineup-lock", matchId!);
+      await runJob("score-request", matchId!);
+      const read = () => prisma.match.findUniqueOrThrow({ where: { id: matchId! }, include: { lineupSnapshots: true } });
+      expect(await read()).toMatchObject({ status: "SCHEDULED", lineupSnapshots: [{ source: "SAVED_LINEUP" }] });
+
+      // It wasn't. At its new time it keeps the Lineups of that moment.
+      const startAt = new Date(new Date(matchOf(tournament, 14).startAt).getTime() - 6 * HOUR_MS).toISOString();
+      await move(tournament, 13, { pitchId, startAt });
+      expect(await read()).toMatchObject({ status: "SCHEDULED", startAt: new Date(startAt), lineupSnapshots: [] });
+    });
+
+    it("never puts a Team in two tournaments at once, when both move a match at the same moment", async () => {
+      const first = await drawn();
+      const second = await drawTestTournament(owner, [captains[0]!, ...(await createCaptains(7))], { firstDay: FIRST_DAY + 20 });
+      // Both to the same free day in between, each on its own Pitch.
+      const to = (tournament: Tournament, number: number, hour: number) =>
+        send("post", `/api/v1/tournaments/${matchPath(tournament, number)}/move`, owner.token, {
+          pitchId: matchOf(tournament, number).pitchId,
+          startAt: morning(12, hour),
+          reason: "Flooded",
+        }, randomUUID());
+      const statuses = await Promise.all([to(first, 15, 10), to(second, 1, 12)]);
+      expect(statuses.map((res) => res.status).sort(), JSON.stringify(statuses.map((r) => r.body.message))).toEqual([200, 409]);
     });
 
     it("is what a Closure over a booked match needs first", async () => {

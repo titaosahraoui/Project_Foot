@@ -50,7 +50,8 @@ export async function handleLifecycleJob(
       return bookingsService.finalizeDueTeamOutcomes(deadlineDate);
     }
     case "lineup-lock": {
-      return matchesService.keepLineupsAtKickOff(resourceId, deadlineDate);
+      // The real time: a late job also looks at the matches that have started since this one.
+      return matchesService.keepLineupsAtKickOff(resourceId, reminderClock(deadlineDate)());
     }
     case "result-deadline": {
       return matchesService.processResultDeadlines(deadlineDate);

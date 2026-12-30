@@ -70,11 +70,14 @@ async function moveLocked(
   const startAt = new Date(start);
   const time = { pitchId, startAt, endAt: addMinutes(startAt, tournament.durationMinutes) };
   const teamIds = await entriesRepo.findAcceptedTeamIds(tournament.id, tx);
-  const locks = await lockTeamsAndPitches(teamIds, tournament, tx, [pitchId]);
+  // Alone, so that nothing else gives one of these Teams a match, or other dates, after the checks.
+  const locks = await lockTeamsAndPitches(teamIds, tournament, tx, { otherPitchIds: [pitchId], alone: true });
   const now = new Date(); // kick-off can pass while waiting for the locks
 
   const booked = (await bookingsService.getTournamentBookings([match.id], tx)).get(match.id);
-  if (booked && match.startAt <= now) throw conflict("This match has kicked off");
+  // It can't have when its Teams were only known after its time.
+  const hasKickedOff = booked && match.startAt <= now && booked.bookedAt <= match.startAt;
+  if (hasKickedOff) throw conflict("This match has kicked off");
   if (startAt <= now) throw refuse("Choose a time that hasn't passed");
   if (tournament.status === "OPEN") assertAfterEntriesClose([time], tournament.closesAt);
   const [pitch] = locks.pitches.filter(({ id }) => id === pitchId);

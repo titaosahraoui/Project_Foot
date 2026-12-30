@@ -778,8 +778,10 @@ export async function confirmBooking(
       );
     }
 
-    // The draw can come between the request and this answer.
-    await assertTeamsFreeOfTournaments([fresh.challengerTeamId, fresh.opponentTeamId], fresh, tx);
+    // The draw can come between the request and this answer. A match being moved waits for this one.
+    const teamIds = [fresh.challengerTeamId, fresh.opponentTeamId];
+    await teamsService.lockTeams(teamIds, tx);
+    await assertTeamsFreeOfTournaments(teamIds, fresh, tx);
 
     const applied = await repo.updateBookingIfStatus(
       bookingId,
@@ -1769,6 +1771,8 @@ export async function recomputeTeamReliability(
   teamId: string,
   tx?: RepositoryContext,
 ): Promise<void> {
+  // One at a time for each Team, or two at once would each miss what the other has just written.
+  if (tx) await repo.lockTeamReliability(teamId, tx);
   const outcomes = await repo.findTeamOutcomesByTeamId(teamId, tx);
   const mapped = outcomes
     .filter((o) => !o.excused)

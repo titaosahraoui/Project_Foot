@@ -699,6 +699,11 @@ export interface UpsertTeamReliabilityData {
   percentage: number | null;
 }
 
+/** Held until the transaction ends. */
+export async function lockTeamReliability(teamId: string, db: RepositoryContext): Promise<void> {
+  await db.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`team-reliability:${teamId}`}, 0))`;
+}
+
 export function upsertTeamReliability(
   data: UpsertTeamReliabilityData,
   db: RepositoryContext = prisma,

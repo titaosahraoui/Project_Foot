@@ -21,10 +21,12 @@ import {
   teamAt,
   teamsOf,
   tellEveryone,
+  untilSomethingWaits,
   type Account,
   type Captain,
 } from "../../test/tournament-play";
 import { algiersTime, createTestTournament, FIRST_DAY } from "../../test/tournament-world";
+import { lockMatch, lockTournamentLineups } from "../matches/matches.repository";
 import { finalizeConsensusWindows, processResultDeadlines } from "../matches/matches.service";
 
 const BASE = "/api/v1/tournaments";
@@ -363,6 +365,22 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
       expect(teamsOf(after, number)).toEqual(teamsOf(before, number));
       expect(matchOf(after, number).matchId).toBe(matchOf(before, number).matchId);
     }
+  });
+
+  it("an Admin's correction waits for a Captain who is setting the next match's Lineup, without a deadlock", async () => {
+    const before = await playGroups(await drawnTournament());
+    let correction!: Promise<Tournament>;
+    // What setting a Lineup locks: the match, then who plays for whom in the tournament.
+    await prisma.$transaction(
+      async (tx) => {
+        await lockMatch(matchOf(before, 13).matchId!, tx);
+        correction = correctFirstMatch(before);
+        await untilSomethingWaits();
+        await lockTournamentLineups(before.id, tx);
+      },
+      { timeout: 20_000 },
+    );
+    expect(teamsOf(await correction, 13)).toEqual(["A2", "B2"].map((place) => teamAt(before, place)));
   });
 
   it("an Admin's correction doesn't book a match whose time something else has taken since", async () => {

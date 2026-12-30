@@ -27,15 +27,15 @@ export const teamIdsOf = ({ matches }: repo.TournamentRecord): string[] => [
 /**
  * Locks a tournament's Teams, then its Pitches (ADR 0011). Call it with the tournament locked, and
  * before a match of it is: an account deletion takes the Team first too. `otherPitchIds` are
- * locked with its own.
+ * locked with its own. `alone`, nobody else holds the Teams, not even to read their calendar.
  */
 export async function lockTeamsAndPitches(
   teamIds: string[],
   { matches }: repo.TournamentRecord,
   tx: RepositoryContext,
-  otherPitchIds: string[] = [],
+  { otherPitchIds = [], alone = false }: { otherPitchIds?: string[]; alone?: boolean } = {},
 ): Promise<TournamentLocks> {
-  const teams = await teamsService.lockTeams(teamIds, tx);
+  const teams = await teamsService.lockTeams(teamIds, tx, { alone });
   const pitchIds = new Set([...matches.map((match) => match.pitchId), ...otherPitchIds]);
   const pitches = await pitchesService.lockPitches([...pitchIds], tx);
   return { activeTeamIds: new Set(teams.filter((team) => team.status === "ACTIVE").map((team) => team.id)), pitches };

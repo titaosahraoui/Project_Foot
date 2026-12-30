@@ -11,24 +11,22 @@ import * as repo from "./matches.repository";
 /** The Lineups of the other matches of its tournament that have started. */
 export interface TournamentLineups {
   /** Of the matches that decide who can play in this one. */
-  earlier: repo.StartedLineup[];
+  earlier: Pick<repo.StartedLineup, "teamId" | "players">[];
   /** Of matches that came after this one, when its Lineups are kept late. */
   later: repo.StartedLineup[];
 }
 
-const NO_LINEUPS: TournamentLineups = { earlier: [], later: [] };
-
 /**
  * Locks who plays for whom in the tournament until the transaction ends. The caller holds the
- * match's lock, and locks no other match after this. Without a tournament there is nothing to lock.
+ * match's lock, and locks no other match after this. Null for a match outside tournaments.
  */
 export async function lockTournamentLineups(
   match: { id: string; startAt: Date },
   now: Date,
   tx: RepositoryContext,
-): Promise<TournamentLineups> {
+): Promise<TournamentLineups | null> {
   const tournamentMatchId = await repo.findTournamentMatchId(match.id, tx);
-  if (!tournamentMatchId) return NO_LINEUPS;
+  if (!tournamentMatchId) return null;
   const { tournamentId, numbers } = await tournamentsService.getMatchNumbers(tournamentMatchId, tx);
   await repo.lockTournamentLineups(tournamentId, tx);
 
@@ -44,8 +42,10 @@ export async function lockTournamentLineups(
 }
 
 /** Who has already played for another Team, so can't play for this one. */
-export const playersOfOtherTeams = ({ earlier }: TournamentLineups, teamId: string) =>
-  new Set(earlier.filter((l) => l.teamId !== teamId).flatMap((l) => l.players.map((player) => player.userId)));
+export const playersOfOtherTeams = (tournament: TournamentLineups | null, teamId: string) =>
+  new Set(
+    tournament?.earlier.filter((l) => l.teamId !== teamId).flatMap((l) => l.players.map((player) => player.userId)),
+  );
 
 export async function assertPlayForThisTeam(
   match: { id: string; startAt: Date },
@@ -64,12 +64,17 @@ export async function assertPlayForThisTeam(
   }
 }
 
-/** Takes these Players out of the Lineups that other Teams kept for later matches. */
-export async function removeFromLaterLineups(
-  { later }: TournamentLineups,
+/**
+ * These Players play for this Team from now on: not for its opponent in this match, whose Lineup
+ * comes next, nor in the Lineups that other Teams kept for later matches.
+ */
+export async function settlePlayers(
+  tournament: TournamentLineups | null,
   { teamId, userIds }: { teamId: string; userIds: string[] },
   tx: RepositoryContext,
 ): Promise<void> {
-  const others = later.filter((lineup) => lineup.teamId !== teamId).map((lineup) => lineup.id);
+  if (!tournament) return;
+  tournament.earlier.push({ teamId, players: userIds.map((userId) => ({ userId })) });
+  const others = tournament.later.filter((lineup) => lineup.teamId !== teamId).map((lineup) => lineup.id);
   await repo.removeLineupPlayers(others, userIds, tx);
 }

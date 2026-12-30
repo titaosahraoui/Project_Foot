@@ -609,6 +609,11 @@ export async function updateMatchTime(
   await db.match.update({ where: { id: matchId }, data: time });
 }
 
+/** The saved Lineups that a match kept at its kick-off. */
+export async function deleteKeptLineups(matchId: string, db: RepositoryContext): Promise<void> {
+  await db.matchLineupSnapshot.deleteMany({ where: { matchId, source: "SAVED_LINEUP" } });
+}
+
 /** The Captains are asked for the score of a tournament match now. */
 export async function requestScore(matchId: string, now: Date, db: RepositoryContext): Promise<void> {
   await db.match.update({
@@ -624,7 +629,7 @@ export function findUnscoredTournamentMatches({ isRequested }: { isRequested: bo
       status: isRequested ? "AWAITING_RESULTS" : "SCHEDULED",
       booking: { tournamentMatchId: { not: null } },
     },
-    select: { id: true, status: true, endAt: true, scoreRequestedAt: true },
+    select: { id: true, status: true, endAt: true, createdAt: true, scoreRequestedAt: true },
     orderBy: { id: "asc" },
   });
 }

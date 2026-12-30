@@ -290,17 +290,16 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
       expect(result).toEqual({ finalizedCount: 1 });
     });
 
-    it("routes lineup-lock to matchesService.keepLineupsAtKickOff", async () => {
-      vi.mocked(matchesService.keepLineupsAtKickOff).mockResolvedValue({ keptTeamIds: ["team-1"] });
-
-      const job = makeJob("lineup-lock", "match-1", "2026-10-25T18:00:00.000Z");
-      const result = await handleLifecycleJob(job);
-
-      expect(matchesService.keepLineupsAtKickOff).toHaveBeenCalledWith(
-        "match-1",
-        new Date("2026-10-25T18:00:00.000Z"),
-      );
-      expect(result).toEqual({ keptTeamIds: ["team-1"] });
+    it("routes lineup-lock to matchesService.keepLineupsAtKickOff with the real time", async () => {
+      vi.useFakeTimers({ now: new Date("2026-10-25T21:00:00.000Z") });
+      try {
+        vi.mocked(matchesService.keepLineupsAtKickOff).mockResolvedValue({ keptTeamIds: ["team-1"] });
+        const result = await handleLifecycleJob(makeJob("lineup-lock", "match-1", "2026-10-25T18:00:00.000Z"));
+        expect(matchesService.keepLineupsAtKickOff).toHaveBeenCalledWith("match-1", new Date());
+        expect(result).toEqual({ keptTeamIds: ["team-1"] });
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it("routes match-reminder to notificationsService.createNotification when payload is provided", async () => {

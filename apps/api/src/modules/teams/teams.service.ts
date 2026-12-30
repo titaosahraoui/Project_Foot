@@ -619,13 +619,14 @@ export async function getTeamPlayers(
 
 /**
  * Before writing something about their Players: until `tx` ends none can delete their account, and
- * the Teams can't be archived. Two transactions can both hold it.
+ * the Teams can't be archived. Two transactions can both hold it, unless one asks for it `alone`.
  */
 export function lockTeams(
   teamIds: string[],
   tx: RepositoryContext,
+  { alone = false }: { alone?: boolean } = {},
 ): Promise<{ id: string; status: TeamStatus }[]> {
-  return repo.lockTeams(teamIds, tx);
+  return repo.lockTeams(teamIds, alone, tx);
 }
 
 /** The same for one Team, held by one transaction at a time. Null if there is no such Team. */

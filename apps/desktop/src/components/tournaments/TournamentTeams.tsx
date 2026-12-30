@@ -11,6 +11,12 @@ interface TournamentTeamsProps {
   phase: TournamentPhase;
 }
 
+const OUT_LABELS: Partial<Record<TournamentEntry["state"], string>> = {
+  DECLINED: "Declined",
+  WITHDRAWN: "Withdrawn",
+  REMOVED: "Removed",
+};
+
 /** The Teams of a tournament: those waiting for an answer, those in it, and those that are out. */
 export function TournamentTeams({ tournament, entries, phase }: TournamentTeamsProps) {
   const { waiting, accepted, out } = sortEntries(entries);
@@ -50,8 +56,8 @@ export function TournamentTeams({ tournament, entries, phase }: TournamentTeamsP
         {accepted.map((entry) => row(entry, entry.group ? `Group ${entry.group}` : undefined))}
       </TeamList>
       {out.length > 0 && (
-        <TeamList id="teams-out" title={`Declined or withdrawn (${out.length})`} empty="">
-          {out.map((entry) => row(entry, entry.state === "DECLINED" ? "Declined" : "Withdrawn"))}
+        <TeamList id="teams-out" title={`Declined, withdrawn or removed (${out.length})`} empty="">
+          {out.map((entry) => row(entry, OUT_LABELS[entry.state]))}
         </TeamList>
       )}
     </div>

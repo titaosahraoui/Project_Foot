@@ -109,10 +109,12 @@ export function findActiveMembers(
 /** Keeps an account deletion from taking anyone out of these Teams until the transaction ends. */
 export function lockTeams(
   teamIds: string[],
+  alone: boolean,
   db: RepositoryContext,
 ): Promise<{ id: string; status: TeamStatus }[]> {
+  const mode = alone ? Prisma.sql`FOR NO KEY UPDATE` : Prisma.sql`FOR SHARE`;
   return db.$queryRaw`
-    SELECT "id", "status" FROM "teams" WHERE "id" = ANY(${teamIds}::text[]) ORDER BY "id" FOR SHARE
+    SELECT "id", "status" FROM "teams" WHERE "id" = ANY(${teamIds}::text[]) ORDER BY "id" ${mode}
   `;
 }
 

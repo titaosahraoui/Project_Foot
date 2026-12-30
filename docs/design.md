@@ -273,11 +273,13 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - The Booking moves with it, so the Lineups already set and the Replies stay. The two reminders are sent again for the new time.
 - A move is refused when a Team has another match then, would play twice in one day, or would have dates in common with another Tournament it's in. A knockout match still comes after those that decide its Teams.
 - If the new time is less than 24 hours away, missing the match doesn't count for reliability.
+- When late scores decide a knockout match's Teams only after its time, it still gets its Booking, because it may have been played. For 12 hours the Pitch Owner can enter its score, or the Host can move it.
 - A Closure over a Tournament match to come is refused. The Host moves the match first.
 
 **One Team per Player**
 
 - The first match whose kept Lineup includes a Player decides their Team for the whole Tournament. A match that wasn't played decides nothing.
+- When two Teams with a Player in common meet, the Player is kept with the Team whose Captain set its Lineup first, or with the home Team when neither did.
 - A Captain can't put someone who has played for another Team in a Lineup. At kick-off, the saved Lineup is kept without them, as it is for Players who are Out.
 
 **The group table**

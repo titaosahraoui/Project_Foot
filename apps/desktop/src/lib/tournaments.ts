@@ -110,7 +110,7 @@ export interface EntryLists {
   waiting: TournamentEntry[];
   /** In the order of the draw once it's made. */
   accepted: TournamentEntry[];
-  /** Declined or withdrawn. */
+  /** Declined, withdrawn or removed. */
   out: TournamentEntry[];
 }
 

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
+import { expect, vi } from "vitest";
 import type { Tournament, TournamentMatch, TournamentPlaces } from "@footconnect/shared";
 import { createApp } from "../app";
 import type { LifecycleJobName } from "../lib/queue";
@@ -92,15 +93,16 @@ export async function drawTestTournament(
   return command(`${id}/draw`, owner.token);
 }
 
-/** As if the match had been played, each at an hour of its own on the Pitch. */
+/** As if the match had been booked and then played, each at an hour of its own on the Pitch. */
 export async function finishMatch(
   { id, number }: TournamentMatch,
   startAt = new Date(Date.now() - (40 - 2 * number) * HOUR_MS),
 ): Promise<void> {
   const data = { startAt, endAt: new Date(startAt.getTime() + HOUR_MS) };
   await prisma.tournamentMatch.update({ where: { id }, data });
-  await prisma.booking.updateMany({ where: { tournamentMatchId: id }, data });
-  await prisma.match.updateMany({ where: { booking: { tournamentMatchId: id } }, data });
+  const bookedAt = new Date(startAt.getTime() - 48 * HOUR_MS);
+  await prisma.booking.updateMany({ where: { tournamentMatchId: id }, data: { ...data, confirmedAt: bookedAt } });
+  await prisma.match.updateMany({ where: { booking: { tournamentMatchId: id } }, data: { ...data, createdAt: bookedAt } });
 }
 
 /**
@@ -124,6 +126,19 @@ export async function playGroups(tournament: Tournament, owner: Account, earlier
 /** Sends every message waiting, also those other test files left behind. */
 export async function tellEveryone(): Promise<void> {
   while ((await processOutbox(200)).processedCount > 0);
+}
+
+/** Until another transaction waits for a lock, in the database of this test file. */
+export async function untilSomethingWaits(): Promise<void> {
+  await vi.waitFor(
+    async () => {
+      const waiting = await prisma.$queryRaw<unknown[]>`
+        SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'
+      `;
+      expect(waiting).not.toHaveLength(0);
+    },
+    { timeout: 10_000 },
+  );
 }
 
 /** Runs a lifecycle job as the worker does, at any time after its deadline. */

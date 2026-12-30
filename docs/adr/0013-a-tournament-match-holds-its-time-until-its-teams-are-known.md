@@ -14,8 +14,9 @@ Outcomes, reliability, Lineups, Replies and reminders then work as they do for a
 - **Several Pitches are locked in the order of their ids** (`pitchesService.lockPitches`), so two tournaments never wait for each other. Whoever also locks the tournament's row locks it before the Pitches.
 - **`holdsTime` says whether the row holds its time.** The table's exclusion constraint looks only at those rows. Cancelling the tournament turns it off, and so does the Booking, in the transaction that creates it. The time is never free in between, and never held twice.
 - **A Closure over a tournament match to come is refused,** with or without its Booking. Over another Booking, a Closure is saved and the owner is shown which Bookings it covers, so they can cancel them. A tournament match can't be cancelled by itself. The owner moves it first, picks another time for the Closure, or cancels the tournament.
-- **Moving a match moves whatever holds its time:** its Booking, or the row while its Teams aren't known. The old Pitch and the new one are locked together, and the calendar is read without the match itself.
+- **Moving a match moves whatever holds its time:** its Booking, or the row while its Teams aren't known. The old Pitch and the new one are locked together, and the calendar is read without the match itself. A move also locks the tournament's Teams, before the Pitches and with nobody else (`FOR NO KEY UPDATE`), so no other move or confirmed Booking gives a Team a match at the same time.
 - **A match that won't be played holds nothing.** A Walkover gives its time back in the transaction that awards it. If an Admin's correction means it's played after all, it takes its time again, unless something else has it by then. The Host then moves it.
+- **A tournament's Lineups come last.** Who plays for whom is behind one lock per tournament (`lockTournamentLineups`). It's taken with one match locked, and no other match can be locked after it. So a score saves the matches it changes before it's verified.
 
 ## Considered Options
 
