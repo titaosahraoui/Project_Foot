@@ -210,7 +210,7 @@ async function toMatchSummaries(matches: MatchWithDetail[]): Promise<MatchSummar
   const tournaments = await tournamentsOf(matches);
   return matches.map((match) => ({
     ...toMatchSummary(match),
-    tournament: tournaments.get(match.booking.tournamentMatchId ?? ""),
+    tournament: tournaments.get(match.id),
   }));
 }
 
@@ -654,7 +654,7 @@ export async function getMatchDetail(
 
   const detail = toMatchDetail(match, actorId, actorRoles, userRoleInMatch, now);
   detail.viewerReplies = (await repliesService.getViewerReplies(actorId, [match])).get(matchId);
-  detail.tournament = [...(await tournamentsOf([match])).values()][0];
+  detail.tournament = (await tournamentsOf([match])).get(matchId);
   if (match.status === "VERIFIED") {
     const [changes, viewerPlayerRating] = await Promise.all([
       ratingsService.getMatchRatingChanges(matchId),
@@ -1952,11 +1952,12 @@ async function disputeLockedMatch(
   }
 
   // 3. Check window state
+  const tooLate = isTournament ? "This score can't be disputed any more" : null;
   const window = match.consensusWindow;
   if (!window || window.status !== "OPEN") {
     throw new HttpError(
       409,
-      "No open majority consensus window exists for this match",
+      tooLate ?? "No open majority consensus window exists for this match",
       "STATE_CONFLICT",
     );
   }
@@ -1965,7 +1966,7 @@ async function disputeLockedMatch(
   if (now.getTime() >= window.closesAt.getTime()) {
     throw new HttpError(
       409,
-      "Majority consensus window has closed",
+      tooLate ?? "Majority consensus window has closed",
       "STATE_CONFLICT",
     );
   }

@@ -176,6 +176,10 @@ async function resolveCaptainId(teamId?: string | null): Promise<string | null> 
   }
 }
 
+/** The Team's Captain, or nobody once it has no Player left. */
+const captainsOf = ({ members }: Awaited<ReturnType<typeof teamsService.getTeam>>): string[] =>
+  members.filter((member) => member.teamRole === "CAPTAIN").map(({ userId }) => userId);
+
 /** The one Captain an event is for. None if their Team has no Player left. */
 async function resolveOneCaptain(
   field: string,
@@ -185,8 +189,7 @@ async function resolveOneCaptain(
   if (captainId) return [captainId];
   if (!teamId) throw new Error(`Missing ${field} in payload`);
   // Not `resolveCaptainId`: a failed read must fail the event, so it is tried again.
-  const team = await teamsService.getTeam(teamId);
-  return team.members.filter((m) => m.teamRole === "CAPTAIN").map((m) => m.userId);
+  return captainsOf(await teamsService.getTeam(teamId));
 }
 
 async function resolveMatchCaptains(payload: any): Promise<{
@@ -364,7 +367,11 @@ export interface TournamentOpenedPayload {
 }
 
 /** What a Team's Captain is told about its Entry. */
-export type EntryEvent = "tournament.entry_accepted" | "tournament.entry_declined" | "tournament.entry_removed";
+export type EntryEvent =
+  | "tournament.entry_accepted"
+  | "tournament.entry_declined"
+  | "tournament.entry_reopened"
+  | "tournament.entry_removed";
 export interface TournamentEntryPayload {
   tournamentId: string;
   tournamentName: string;
@@ -1000,6 +1007,7 @@ export async function resolveEventNotifications(
     }
     case "tournament.entry_accepted":
     case "tournament.entry_declined":
+    case "tournament.entry_reopened":
     case "tournament.entry_removed": {
       const { tournamentId, tournamentName, teamId, reason } = payload as TournamentEntryPayload;
       const team = await teamsService.getTeam(teamId);
@@ -1014,21 +1022,24 @@ export async function resolveEventNotifications(
           title: "Your Team isn't in",
           body: `${team.name} didn't get a place in ${tournamentName}.`,
         },
+        "tournament.entry_reopened": {
+          type: "TOURNAMENT_ENTRY_REOPENED",
+          title: "Your request is open again",
+          body: `The Host moved the closing date of ${tournamentName}, so ${team.name} waits for an answer again.`,
+        },
         "tournament.entry_removed": {
           type: "TOURNAMENT_ENTRY_REMOVED",
           title: "Your Team was removed",
           body: `The Host removed ${team.name} from ${tournamentName}: “${reason}”`,
         },
       }[eventType];
-      return team.members
-        .filter((member) => member.teamRole === "CAPTAIN")
-        .map(({ userId }) => ({
-          recipientUserId: userId,
-          ...message,
-          resourceType: "tournament",
-          resourceId: tournamentId,
-          eventKey: `${eventKey}:${userId}`,
-        }));
+      return captainsOf(team).map((recipientUserId) => ({
+        recipientUserId,
+        ...message,
+        resourceType: "tournament",
+        resourceId: tournamentId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
     }
     case "tournament.cancelled": {
       const { tournamentId, tournamentName, reason, recipientUserIds } = payload as TournamentCancelledPayload;

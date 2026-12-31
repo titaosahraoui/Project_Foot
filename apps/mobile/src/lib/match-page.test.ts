@@ -334,6 +334,18 @@ describe("a tournament match", () => {
     });
   });
 
+  it("says a no-show is a Walkover, and ends its story there", () => {
+    const now = at("2026-12-12T20:00:00Z");
+    const noShow = match({ tournament, status: "NO_SHOW" });
+    expect(presentMatchPage({ match: noShow, result: null, viewerSide: "home", now }).line).toBe(
+      "Recorded as a no-show, so it's a Walkover.",
+    );
+    expect(matchTimeline({ match: noShow, booking: null, result: null, now })).toEqual([
+      { label: "Kick-off", when: "Today, 19:00", done: true },
+      { label: "Walkover", done: true },
+    ]);
+  });
+
   it("offers Dispute to a Captain until the time is up, and not after", () => {
     const page = (now: string) => presentMatchPage({ match: scored, result: result({ consensusWindow: entered }), viewerSide: "home", now: at(now) });
     expect(page("2026-12-13T19:59:00Z")).toEqual({

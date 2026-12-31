@@ -95,7 +95,9 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
     if (submit.isPending) return;
     const checked = checkScore({ home, away, shootout });
     setProblems(checked.ok ? [] : checked.problems);
-    if (checked.ok) submit.mutate(checked.input);
+    if (checked.ok) return submit.mutate(checked.input);
+    const problem = problemFor(checked.problems, "shootout");
+    if (problem && Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(problem, { queue: true });
   };
   // Goes away once the penalties have a winner, or the match no longer needs them.
   const shootoutError = shootout?.home === shootout?.away ? problemFor(problems, "shootout") : undefined;
@@ -130,11 +132,12 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
             <ScoreField of="penalties" team={homeTeam} value={penalties.home} onChange={(value) => setPenalties({ ...penalties, home: value })} />
             <ScoreField of="penalties" team={awayTeam} value={penalties.away} onChange={(value) => setPenalties({ ...penalties, away: value })} />
           </View>
-          {shootoutError ? (
-            <Text accessibilityLiveRegion="polite" style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.loss, textAlign: "center" }}>
-              {shootoutError}
-            </Text>
-          ) : null}
+          {/* Always there: Android only reads out what changes in a live region it knows. */}
+          <View accessibilityLiveRegion="polite" collapsable={false}>
+            {shootoutError ? (
+              <Text style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.loss, textAlign: "center" }}>{shootoutError}</Text>
+            ) : null}
+          </View>
         </View>
       ) : null}
 

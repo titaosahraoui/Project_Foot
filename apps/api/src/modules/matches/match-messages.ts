@@ -89,12 +89,17 @@ export interface MatchCancellation {
 const toldByBooking = ({ booking }: repo.MatchWithDetail) =>
   booking.tournamentMatchId ? null : booking.organizerUserId;
 
-/** The tournament of each of these matches that has one, by tournament match. */
-export const tournamentsOf = (matches: repo.MatchWithDetail[], tx?: RepositoryContext) =>
-  tournamentsService.getMatchTournaments(
-    matches.flatMap(({ booking }) => booking.tournamentMatchId ?? []),
-    tx,
+/** The tournament of each of these matches that has one, by match. */
+export async function tournamentsOf(
+  matches: repo.MatchWithDetail[],
+  tx?: RepositoryContext,
+): Promise<Map<string, MatchTournament>> {
+  const matchIds = new Map(
+    matches.flatMap(({ id, booking }) => (booking.tournamentMatchId ? [[booking.tournamentMatchId, id]] : [])),
   );
+  const tournaments = await tournamentsService.getMatchTournaments([...matchIds.keys()], tx);
+  return new Map([...tournaments].map(([tournamentMatchId, found]) => [matchIds.get(tournamentMatchId)!, found]));
+}
 
 const toScheduledPayload = (
   match: repo.MatchWithDetail,
@@ -127,7 +132,7 @@ export async function announceMatches(matchIds: string[], tx: RepositoryContext)
     "match.scheduled",
     matches.map((match) => ({
       eventKey: scheduledKey(match.id),
-      payload: toScheduledPayload(match, tournaments.get(match.booking.tournamentMatchId!)),
+      payload: toScheduledPayload(match, tournaments.get(match.id)),
     })),
     tx,
   );
@@ -206,7 +211,7 @@ export async function announceCancellations(
             scheduledKey(match.id),
             replyReminderKey(match.id),
             matchReminderKey(match.id),
-            ...drawKeys(tournaments.get(match.booking.tournamentMatchId ?? "")),
+            ...drawKeys(tournaments.get(match.id)),
           ],
         })),
     ),

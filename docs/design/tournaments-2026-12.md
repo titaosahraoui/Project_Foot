@@ -250,7 +250,7 @@ A tournament's Booking is created confirmed, with a price of 0 and payment Waive
 
 - A new module, `modules/tournaments/`. The schedule, the draw, the table and who goes through are pure functions with unit tests.
 - It uses `bookings.service`, `matches.service`, `teams.service` (`getTeamStrengths`), `pitches.service` (`lockPitch`) and `notifications.service`, and never their tables.
-- `matches.service.scheduleMatches` creates the matches from the tournament's Bookings, together, so participants, reminders and the kept Lineup are the same as today. It sends "Are you in?" for each match, which the message about the draw has to replace.
+- `matches.service.scheduleMatches` creates the matches from the tournament's Bookings, together, so participants, reminders and the kept Lineup are the same as today. `announceMatches` then sends "Are you in?" for each match, except the group matches of the draw, which has a message of its own.
 - `verifyMatchResult` stays the only way to a Verified Result. `matches.service` tells `tournaments.service` when a score is entered, verified or changed.
 - The worker gets the closing date, the 12 hours for the draw, the 12 hours for the score and the 24 hours for a dispute. PostgreSQL holds the state, and every job can run twice. Only a tournament match asks its Captains for a score (`requestMatchScores`).
 - Publishing, accepting, drawing, withdrawing, moving and cancelling take an idempotency key. The draw's random seed is stored with it.

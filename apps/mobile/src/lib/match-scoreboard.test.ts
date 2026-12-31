@@ -130,7 +130,7 @@ describe("matchHero", () => {
 
   it("shows the agreed score with Full time once verified", () => {
     const hero = matchHero({ match: match({ status: "VERIFIED" }), view: view("verified"), result: verified(3, 1), viewerSide: "home", viewerIsCaptain: true, now: at("2026-12-14T10:00:00Z") });
-    expect(hero.centre).toEqual({ kind: "score", home: 3, away: 1, caption: "Full time" });
+    expect(hero.centre).toEqual({ kind: "score", home: 3, away: 1, shootout: null });
   });
 
   it("shows dashes on a verified match whose result hasn't loaded", () => {
@@ -189,8 +189,8 @@ describe("matchHero", () => {
       matchHero({ match: m, view: state, result, viewerSide: "home", viewerIsCaptain: true, now: at("2026-12-13T10:00:00Z") });
 
     it.each(["majority", "waiting", "disputed"] as const)("shows the Pitch Owner's score before it's verified, while %s", (state) => {
-      expect(hero(view(state), entered).centre).toEqual({ kind: "score", home: 2, away: 2, caption: "3–4 on penalties" });
-      expect(hero(view(state), { ...entered, shootout: null }).centre).toMatchObject({ caption: "Full time" });
+      expect(hero(view(state), entered).centre).toEqual({ kind: "score", home: 2, away: 2, shootout: { homeScore: 3, awayScore: 4 } });
+      expect(hero(view(state), { ...entered, shootout: null }).centre).toMatchObject({ shootout: null });
     });
 
     it("shows dashes until the Pitch Owner enters it", () => {

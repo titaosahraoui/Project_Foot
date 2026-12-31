@@ -7,7 +7,8 @@ import { teamIdsOf } from "./pairings";
 import type { TournamentRecord } from "./tournaments.repository";
 
 /**
- * Who is told about a tournament (Spec 26). Each message works out its recipients when it is sent.
+ * Who is told about a tournament (Spec 26). Each message works out its recipients when it is sent,
+ * except a cancellation, whose matches then leave out whom it told.
  * Those about one match are in `match-messages.ts` of the matches module.
  */
 

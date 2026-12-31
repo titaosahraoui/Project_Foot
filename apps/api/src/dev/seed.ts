@@ -3,8 +3,12 @@ import { Prisma, type PlayerPosition, type PrismaClient } from "@prisma/client";
 import type { Queue } from "bullmq";
 import { hashPassword } from "../lib/password";
 import { calculateReliability } from "../modules/bookings/reliability";
-import { resolveEventNotifications } from "../modules/notifications/notifications.service";
-import { CITIES, cityArea, nextDivision, type DivisionLevel } from "@footconnect/shared";
+import {
+  resolveEventNotifications,
+  type TournamentDrawnPayload,
+  type TournamentOpenedPayload,
+} from "../modules/notifications/notifications.service";
+import { CITIES, cityArea, nextDivision, tournamentStageName, type DivisionLevel } from "@footconnect/shared";
 import { calculateEloDelta } from "../modules/ratings/elo";
 import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
@@ -1273,16 +1277,22 @@ export async function resetAndSeed(
     });
 
     const played = playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now);
-    const news = { tournamentId: id, tournamentName: t.name };
+    const named = { tournamentId: id, tournamentName: t.name };
     if (!drawnAt) {
       const startAt = played.map((match) => match.startAt).reduce((a, b) => (a < b ? a : b));
-      const payload = { ...news, city: pitch.city, format: SEED_FORMAT, startAt: startAt.toISOString(), closesAt: closesAt.toISOString() };
+      const payload = {
+        ...named,
+        city: pitch.city,
+        format: SEED_FORMAT,
+        startAt: startAt.toISOString(),
+        closesAt: closesAt.toISOString(),
+      } satisfies TournamentOpenedPayload;
       tournamentEvents.push({ eventType: "tournament.opened", eventKey: `tournament:opened:${id}`, payload });
     } else if (played.some((match) => match.startAt > now)) {
       const teams = Object.entries(t.groups!).flatMap(([group, inGroup]) =>
         inGroup.map((team) => ({
           teamId: teamCtx[team].id,
-          stageName: `Group ${group}`,
+          stageName: tournamentStageName({ stage: "GROUP", group }),
           matches: played
             .filter((match) => match.stage === "GROUP" && (match.home === team || match.away === team))
             .map(({ home, away, startAt }) => ({
@@ -1291,7 +1301,8 @@ export async function resetAndSeed(
             })),
         })),
       );
-      tournamentEvents.push({ eventType: "tournament.drawn", eventKey: `tournament:drawn:${id}`, payload: { ...news, teams } });
+      const payload = { ...named, teams } satisfies TournamentDrawnPayload;
+      tournamentEvents.push({ eventType: "tournament.drawn", eventKey: `tournament:drawn:${id}`, payload });
     }
 
     for (const match of played) {

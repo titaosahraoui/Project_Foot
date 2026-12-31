@@ -80,9 +80,9 @@ export function declineUnanswered(tournamentId: string, db: RepositoryContext): 
   });
 }
 
-/** They wait for an answer again, because entries reopened. */
-export async function reopenUnanswered(tournamentId: string, db: RepositoryContext): Promise<void> {
-  await db.tournamentEntry.updateMany({
+/** They wait for an answer again, because entries reopened. Returns them. */
+export function reopenUnanswered(tournamentId: string, db: RepositoryContext): Promise<EntryRecord[]> {
+  return db.tournamentEntry.updateManyAndReturn({
     where: { tournamentId, unanswered: true },
     data: { state: "ASKED", unanswered: false },
   });

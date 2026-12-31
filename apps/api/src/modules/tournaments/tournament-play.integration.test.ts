@@ -266,6 +266,9 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
       status: "VERIFIED",
       result: { homeScore: 2, awayScore: 1, verificationMethod: "PITCH_OWNER" },
     });
+    const late = await send("post", `/api/v1/matches/${match.matchId}/disputes`, home.token, { reason: "We won 3-1" });
+    expect(late.status).toBe(409);
+    expect(late.body.message).toBe("This score can't be disputed any more");
   });
 
   it("goes from the groups to the semi-finals, a shootout and a winner", async () => {

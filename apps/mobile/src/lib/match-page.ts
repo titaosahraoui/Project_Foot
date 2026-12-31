@@ -128,7 +128,7 @@ export function presentMatchPage(input: {
       return {
         state: "no-show",
         status: { kind: "closed", label: "No-show" },
-        line: "Recorded as a no-show.",
+        line: match.tournament ? "Recorded as a no-show, so it's a Walkover." : "Recorded as a no-show.",
       };
     case "DISPUTED":
       return {
@@ -376,6 +376,10 @@ export function matchTimeline(input: {
     when: formatWhen(match.startAt, now),
     done: now.getTime() >= Date.parse(match.startAt),
   });
+  if (match.tournament && match.status === "NO_SHOW") {
+    steps.push({ label: "Walkover", done: true });
+    return steps;
+  }
   const count = result?.submittedRoleCount ?? 0;
   const verifiedAt = result?.result?.verifiedAt;
   if (match.tournament) {

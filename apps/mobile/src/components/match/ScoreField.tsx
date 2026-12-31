@@ -7,7 +7,6 @@ import { Text, TextInput, View } from "react-native";
 import { MAX_SCORE, parseScoreText } from "../../lib/match-forms";
 import { FONT } from "../../theme/font-names";
 
-
 function Step({ icon, label, disabled, onPress }: { icon: typeof Minus; label: string; disabled: boolean; onPress: () => void }) {
   return (
     <PressBounce
@@ -50,6 +49,7 @@ function ScoreField({
   onChange: (value: number) => void;
 }) {
   const labelId = `${of}-${team.id}`;
+  const label = `${team.name} ${of}`;
   const one = of === "score" ? "goal" : "penalty";
   const set = (next: number) => {
     const clamped = Math.min(MAX_SCORE, Math.max(0, next));
@@ -60,7 +60,7 @@ function ScoreField({
   return (
     <View style={{ flex: 1, alignItems: "center", gap: 10 }}>
       {of === "score" ? <Crest teamId={team.id} name={team.name} size={52} /> : null}
-      <Text nativeID={labelId} numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 19, color: colors.textPrimary, textAlign: "center" }}>
+      <Text nativeID={labelId} accessibilityLabel={label} numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 19, color: colors.textPrimary, textAlign: "center" }}>
         {team.name}
       </Text>
       <SpringIn trigger={String(value)} style={{ alignSelf: "center" }}>
@@ -71,7 +71,7 @@ function ScoreField({
           inputMode="numeric"
           selectTextOnFocus
           maxLength={2}
-          accessibilityLabel={`${team.name} ${of}`}
+          accessibilityLabel={label}
           aria-labelledby={labelId}
           allowFontScaling={false}
           style={{

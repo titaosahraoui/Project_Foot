@@ -17,6 +17,7 @@ const GROUP_OF_TYPE: Readonly<Record<string, PushGroup>> = {
   TOURNAMENT_OPENED: "challengesAndBookings",
   TOURNAMENT_ENTRY_ACCEPTED: "challengesAndBookings",
   TOURNAMENT_ENTRY_DECLINED: "challengesAndBookings",
+  TOURNAMENT_ENTRY_REOPENED: "challengesAndBookings",
   TOURNAMENT_ENTRY_REMOVED: "challengesAndBookings",
   TOURNAMENT_CANCELLED: "challengesAndBookings",
 

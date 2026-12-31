@@ -809,7 +809,7 @@ _(spec #360, #370)_
 | When                                                | Who is told                                                                                        | Push group              |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
 | It opens                                            | Captains of active Teams with that Home city and a saved Lineup for its Format, or no Lineup at all | Challenges and Bookings |
-| An Entry is accepted or declined, or a Team removed | The Team's Captain, with the Host's reason for a removal                                            | Challenges and Bookings |
+| An Entry is accepted, declined or open again, or a Team removed | The Team's Captain, with the Host's reason for a removal                                | Challenges and Bookings |
 | It is cancelled                                     | The Captains of the Teams in it, with the reason                                                   | Challenges and Bookings |
 | The Draw is made                                    | Every Player of each Team, with their group matches                                                | Match day               |
 | A Team reaches a knockout match                     | Every Player of the Team: "Hydra Cup, semi-final: … Are you in?"                                    | Match day               |
@@ -817,7 +817,9 @@ _(spec #360, #370)_
 | The Pitch Owner enters a score                      | Both Captains, with the score and until when they can dispute it                                   | Match day               |
 
 - A Team has no preferred Format of its own, so its saved Lineups stand for it.
-- An Entry nobody answered is declined when entries close or at the Draw, and its Captain is told then.
+- An Entry nobody answered is declined when entries close or at the Draw, and its Captain is told then. They are told again if the Host moves the closing date and it waits for an answer once more.
+- A knockout match that moves before both its Teams are known tells nobody. They first hear of it with its new time.
+- A Walkover sends no message.
 - The message about the Draw takes the place of "Are you in?" for each group match. A Player in two of the Teams gets one, with both groups. The reminders 24 hours and 2 hours before kick-off stay.
 - Nobody hears the same thing twice. A Captain told that the Tournament is cancelled, or that their Team was removed, gets no "is cancelled" for each match. The Team's other Players do, for the matches they had heard of.
 - A Tournament cancelled before a message about its opening or its Draw was sent sends none.

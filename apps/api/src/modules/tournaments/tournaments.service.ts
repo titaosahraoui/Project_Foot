@@ -37,7 +37,7 @@ import { lockTeamsAndPitches, saveChanges, teamIdsOf } from "./pairings";
 import { addMinutes, findScheduleProblem, proposeSchedule, type ScheduledMatch } from "./schedule";
 import { groupTable } from "./standings";
 import { declineUnanswered, queueTournamentDeadlines } from "./tournament-deadlines";
-import { announceCancellation, announceDraw, announceOpening } from "./tournament-messages";
+import { announceCancellation, announceDraw, announceEntry, announceOpening } from "./tournament-messages";
 import { groupNames, matchesFor } from "./tournament-matches";
 import * as repo from "./tournaments.repository";
 
@@ -528,7 +528,9 @@ export async function updateTournament(
       if (current.status === "DRAWN") throw new HttpError(409, "The draw has been made", "CONFLICT");
       assertClosesLater(closesAt, now);
       assertAfterEntriesClose(current.matches, closesAt);
-      await entriesRepo.reopenUnanswered(id, tx);
+      for (const entry of await entriesRepo.reopenUnanswered(id, tx)) {
+        await announceEntry(current, entry, "tournament.entry_reopened", now, tx);
+      }
       hasNewDate = true;
     }
     await repo.updateTournament(id, { ...input, closesAt, note: note === undefined ? undefined : note || null }, tx);

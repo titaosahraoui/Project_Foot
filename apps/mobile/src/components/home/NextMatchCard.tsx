@@ -50,7 +50,7 @@ function NextMatchCard({
       <MatchdayCard
         home={match.homeTeam}
         away={match.awayTeam}
-        competition={match.tournament ? matchTournamentWords(match.tournament) : undefined}
+        tournament={match.tournament ? matchTournamentWords(match.tournament) : undefined}
         when={`Kick-off ${formatWhen(match.startAt, now)}`}
         where={where}
         status={<StatusChip word={confirmed.label} icon={CircleCheck} tone="good" />}

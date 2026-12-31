@@ -157,6 +157,31 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
     }
   });
 
+  it("tells a Captain whose unanswered Entry waits again, once the Host moves the closing date", async () => {
+    const [byHost, unanswered] = captains;
+    const { id } = await createTestTournament(host.id, { firstDay: FIRST_DAY + 45 });
+    const [first] = await enterTestTeams(id, [byHost!.team, unanswered!.team], "ASKED");
+    await command(`${id}/entries/${first}/decline`, host.token);
+    await closeTestEntries(id);
+    await runJob("tournament-entries-close", id);
+    const closesAt = algiersTime(FIRST_DAY + 40, 12).toISOString();
+    for (let i = 0; i < 2; i += 1) {
+      const { status, body } = await send("patch", `${BASE}/${id}`, host.token, { closesAt });
+      expect(status, JSON.stringify(body)).toBe(200);
+    }
+
+    expect(await told(unanswered!.team.captainId, { id })).toMatchObject([
+      { type: "TOURNAMENT_ENTRY_DECLINED" },
+      {
+        type: "TOURNAMENT_ENTRY_REOPENED",
+        body: expect.stringContaining(await nameOf(unanswered!.team.id)),
+        resourceType: "tournament",
+        resourceId: id,
+      },
+    ]);
+    expect(await typesTold(byHost!.team.captainId, { id })).toEqual(["TOURNAMENT_ENTRY_DECLINED"]);
+  });
+
   const answer = (matchId: string, teamId: string, userId: string, reply: "IN" | "OUT") =>
     prisma.matchReply.create({ data: { matchId, teamId, userId, setById: userId, answer: reply } });
   const cancel = (id: string) => command(`${id}/cancel`, host.token, { reason: "The floodlights are out" });

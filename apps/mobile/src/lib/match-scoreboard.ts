@@ -1,4 +1,4 @@
-import type { MatchDetail, MatchResultViewerState } from "@footconnect/shared";
+import type { MatchDetail, MatchResultViewerState, Shootout } from "@footconnect/shared";
 import { deadlineCountdown } from "./countdown";
 import { eloChangeWords, scoreWords, toIso, type MatchPageView } from "./match-page";
 import { matchChangeWords } from "./player-elo-words";
@@ -75,8 +75,7 @@ export type HeroCentre =
   | { kind: "clock"; clock: string; day: string; until: string | null; untilSpoken: string | null }
   | { kind: "live" }
   | { kind: "dashes" }
-  /** `caption` is "Full time", or the shootout: "3–4 on penalties", home first like the score. */
-  | { kind: "score"; home: number; away: number; caption: string };
+  | { kind: "score"; home: number; away: number; shootout: Shootout | null };
 
 /** The one deadline that drains under the hero. */
 export interface HeroCountdown {
@@ -192,11 +191,6 @@ function resultCard({
   return { outcome, elo, player: matchChangeWords(match.viewerPlayerRating) };
 }
 
-function scoreCentre(score: { homeScore: number; awayScore: number }, { shootout }: MatchResultViewerState): HeroCentre {
-  const caption = shootout ? `${scoreWords(shootout.homeScore, shootout.awayScore)} on penalties` : "Full time";
-  return { kind: "score", home: score.homeScore, away: score.awayScore, caption };
-}
-
 function heroCentre({
   match,
   view,
@@ -213,7 +207,9 @@ function heroCentre({
       return { kind: "live" };
     case "verified": {
       const final = result?.result;
-      return final ? scoreCentre(final, result) : { kind: "dashes" };
+      return final
+        ? { kind: "score", home: final.homeScore, away: final.awayScore, shootout: result.shootout ?? null }
+        : { kind: "dashes" };
     }
     case "score-due":
     case "waiting":
@@ -222,7 +218,7 @@ function heroCentre({
       // Nobody hides the score of a tournament match: the Pitch Owner's counts at once.
       const entered = match.tournament && result?.consensusWindow;
       return entered
-        ? scoreCentre({ homeScore: entered.proposedHomeScore, awayScore: entered.proposedAwayScore }, result)
+        ? { kind: "score", home: entered.proposedHomeScore, away: entered.proposedAwayScore, shootout: result.shootout ?? null }
         : { kind: "dashes" };
     }
     case "upcoming":

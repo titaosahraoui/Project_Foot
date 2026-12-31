@@ -1,11 +1,11 @@
 import { CountdownBar, Crest, Eyebrow, KindChip, PressBounce, Pulse, raisedSurface } from "@/components/stadium";
 import { Icon } from "@/components/ui/icon";
-import type { MatchDetail } from "@footconnect/shared";
+import type { MatchDetail, Shootout } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import { ChevronRight, Trophy } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
-import { matchTournamentWords, type MatchPageView } from "../../lib/match-page";
+import { matchTournamentWords, scoreWords, type MatchPageView } from "../../lib/match-page";
 import type { HeroCentre, MatchHero } from "../../lib/match-scoreboard";
 import { FONT } from "../../theme/font-names";
 
@@ -27,6 +27,9 @@ function Side({ team, tag }: { team: { id: string; name: string }; tag: string }
 const BIG = { fontFamily: FONT.heading, fontSize: 40, lineHeight: 42, color: colors.textPrimary, fontVariant: ["tabular-nums"] } as const;
 const SMALL = { fontFamily: FONT.sansSemibold, fontSize: 12, color: colors.textSecondary, textAlign: "center" } as const;
 
+/** Home first, like the score above it. */
+const penaltyWords = ({ homeScore, awayScore }: Shootout) => `${scoreWords(homeScore, awayScore)} on penalties`;
+
 function centreLabel(centre: HeroCentre, match: MatchDetail): string {
   switch (centre.kind) {
     case "clock":
@@ -36,8 +39,12 @@ function centreLabel(centre: HeroCentre, match: MatchDetail): string {
     case "dashes":
       return "No score yet";
     case "score":
-      return [`Full time: ${match.homeTeam.name} ${centre.home}`, `${match.awayTeam.name} ${centre.away}`, centre.caption]
-        .filter((part) => part !== "Full time")
+      return [
+        `Full time: ${match.homeTeam.name} ${centre.home}`,
+        `${match.awayTeam.name} ${centre.away}`,
+        centre.shootout && penaltyWords(centre.shootout),
+      ]
+        .filter(Boolean)
         .join(", ");
   }
 }
@@ -74,7 +81,7 @@ function Centre({ centre, match }: { centre: HeroCentre; match: MatchDetail }) {
           <Text allowFontScaling={false} style={[BIG, { fontSize: 48, lineHeight: 50 }]}>
             {centre.home}–{centre.away}
           </Text>
-          <Text style={SMALL}>{centre.caption}</Text>
+          <Text style={SMALL}>{centre.shootout ? penaltyWords(centre.shootout) : "Full time"}</Text>
         </>
       )}
     </View>
