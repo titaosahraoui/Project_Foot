@@ -53,11 +53,13 @@ Spec #314. For the QR code and the link, set `EXPO_PUBLIC_SITE_URL` in `apps/mob
 
 ### Try a tournament
 
-Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are listed under [Tournaments](#tournaments). The Player app has no tournament screens yet, so only the Pitch Owner's half can be tried by hand.
+Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are listed under [Tournaments](#tournaments). On the phone they are under Play, once the Player has chosen Algiers.
 
 1. In the dashboard, sign in as `owner@footconnect.local` and open Tournaments. **Casbah Night Cup** has two Teams waiting for an answer and three accepted, one of them paid.
-2. Accept both. That makes five Teams, one short of the 6 a draw needs. Another can only enter through the API until the Player app has its screens ([#369](https://github.com/titaosahraoui/Project_Foot/issues/369)).
-3. **Hydra Arena Cup** is in its groups, and **Indoor Five Trophy** is finished.
+2. Accept both. That makes five Teams, one short of the 6 a draw needs.
+3. On the phone, sign in as `captain.a@footconnect.local` and open Casbah Night Cup from Play. **Ask to enter** shows every date first. Accept Atlas Hydra FC in the dashboard, then pull the page down on the phone: it's Accepted, and **Withdraw** is free until the draw.
+4. **Hydra Arena Cup** is in its groups. As `captain.a`, **Withdraw** now says what it costs. As `player.a2`, who isn't Captain, there is no button.
+5. **Indoor Five Trophy** is finished. Bab El Oued FC's Team page (`captain.f`) says "Winner, Indoor Five Trophy".
 
 ### Try the notifications offer
 
