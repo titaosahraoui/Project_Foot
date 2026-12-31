@@ -18,8 +18,9 @@ import { api } from "@/lib/api";
 import { getAllDirectBookings } from "@/lib/bookingQueries";
 import { formatAlgiersLongDate } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
-import { getTournamentsToAnswer } from "@/lib/tournamentQueries";
 import { queryKeys } from "@/lib/queryKeys";
+import { ordinaryBookings } from "@/lib/tournamentMatches";
+import { getTournamentMatches, getTournamentsToAnswer } from "@/lib/tournamentQueries";
 import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
 /**
@@ -45,7 +46,6 @@ export function HomeView() {
     queryFn: () => api.getOwnerBookings({ page: 1, pageSize: 100, from: today.from, to: today.to }),
     refetchInterval: LIVE_REFRESH_MS,
   });
-  const bookings = (bookingsQuery.data?.items ?? []) as BookingDetailDto[];
 
   const { hasDirectBookings } = useBookingPanels();
   const directQuery = useQuery({
@@ -55,14 +55,24 @@ export function HomeView() {
     enabled: hasDirectBookings,
   });
   const directBookings = directQuery.data ?? [];
+  const matchesQuery = useQuery({
+    queryKey: queryKeys.tournamentMatches(today.from, today.to),
+    queryFn: () => getTournamentMatches({ from: today.from, to: today.to }),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled: hasDirectBookings,
+  });
+  const tournamentMatches = matchesQuery.data ?? [];
+  const allBookings = (bookingsQuery.data?.items ?? []) as BookingDetailDto[];
+  // An Admin can't read the tournaments, so their matches show as the Bookings they have.
+  const bookings = hasDirectBookings ? ordinaryBookings(allBookings) : allBookings;
   const endingWeekly = useQuery({
     queryKey: queryKeys.endingWeeklyBookings(),
     queryFn: () => api.getEndingWeeklyBookings(),
     refetchInterval: LIVE_REFRESH_MS,
     enabled: hasDirectBookings,
   });
-  // Without either half the day would look freer than it is, so they load, fail and retry as one.
-  const dayQueries = [bookingsQuery, directQuery];
+  // With a part missing the day would look freer than it is, so they load, fail and retry as one.
+  const dayQueries = [bookingsQuery, directQuery, matchesQuery];
   const dayFailed = dayQueries.some((q) => q.isError);
   const dayLoading = dayQueries.some((q) => q.isLoading);
   const pitchName = (id: string) => pitches.find((p) => p.id === id)?.name ?? "a Pitch";
@@ -134,7 +144,7 @@ export function HomeView() {
               <NumbersSkeleton />
             ) : (
               <TodayNumbers
-                bookings={[...bookings, ...directBookings.map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
+                bookings={[...bookings, ...[...directBookings, ...tournamentMatches].map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
                 dateStr={today.dateStr}
                 // With one half missing, the count would be too low.
                 needsData={failedNeeds.length > 0 ? null : needsData}
@@ -161,6 +171,7 @@ export function HomeView() {
                     rules={rules}
                     bookings={bookings}
                     directBookings={directBookings}
+                    tournamentMatches={tournamentMatches}
                     onOpen={setSelected}
                   />
                 </div>

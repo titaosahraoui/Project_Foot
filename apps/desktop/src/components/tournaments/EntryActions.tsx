@@ -75,7 +75,7 @@ export function EntryActions({ tournament, entry, isOpen, onAnswered }: EntryAct
     mutationFn: (paymentStatus: TournamentEntry["paymentStatus"]) => api.updateEntryFeePayment(tournamentId, entry.id, { paymentStatus }),
     onSuccess: async (_, paymentStatus) => {
       toast.success(`${entry.team.name}: ${PAYMENT_LABELS[paymentStatus].toLowerCase()}.`);
-      await refresh();
+      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: queryKeys.insightsAll() })]);
     },
   });
   const isBusy = answer.isPending || payment.isPending;

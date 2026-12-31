@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useBookingPanels } from "@/components/bookings/BookingPanels";
 import { EntryActions, EntryTeam } from "@/components/tournaments/EntryActions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
@@ -10,7 +11,9 @@ import {
   type EntryActionItem,
   type NeedsActionData,
   type OwnerActionItem,
+  type TournamentScoreActionItem,
 } from "@/lib/needsAction";
+import { matchTitle } from "@/lib/tournamentMatches";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
@@ -22,14 +25,14 @@ interface NeedsActionPanelProps {
   onOpenBooking: (bookingId: string) => void;
 }
 
-/** Requests and Teams to answer, outcomes to report, scores to submit and draws to make, by deadline. */
+/** Requests and Teams to answer, outcomes to report, scores to give and draws to make, by deadline. */
 export function NeedsActionPanel({ data, isPartial, onOpenBooking }: NeedsActionPanelProps) {
   const now = useNow();
   const needs = summarizeNeedsAction(data, now);
   if (isPartial && needs.items.length === 0) return null;
   return (
-    <section aria-labelledby="needs-action-heading" className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
-      <h2 id="needs-action-heading" tabIndex={-1} className="text-base font-semibold text-foreground outline-none">
+    <section aria-labelledby={HEADING_ID} className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4">
+      <h2 id={HEADING_ID} tabIndex={-1} className="text-base font-semibold text-foreground outline-none">
         Needs your action
       </h2>
       {needs.items.length === 0 ? (
@@ -41,6 +44,8 @@ export function NeedsActionPanel({ data, isPartial, onOpenBooking }: NeedsAction
               <EntryRow key={item.id} item={item} now={now} />
             ) : item.type === "TOURNAMENT_DRAW" ? (
               <DrawRow key={item.id} item={item} now={now} />
+            ) : item.type === "TOURNAMENT_SCORE" ? (
+              <TournamentScoreRow key={item.id} item={item} now={now} />
             ) : (
               <ActionRow key={item.id} item={item} now={now} onOpenBooking={onOpenBooking} />
             ),
@@ -50,6 +55,9 @@ export function NeedsActionPanel({ data, isPartial, onOpenBooking }: NeedsAction
     </section>
   );
 }
+
+/** Where the focus goes when the row that was used has gone. */
+const HEADING_ID = "needs-action-heading";
 
 const VERB_CLASS = "h-auto min-h-8 justify-start px-2 py-1 text-left whitespace-normal";
 
@@ -68,7 +76,7 @@ function EntryRow({ item: { tournament, entry, deadline }, now }: { item: EntryA
       <div className="flex flex-col gap-2 px-2">
         <EntryTeam team={entry.team} />
         <span className="text-sm text-foreground">{tournament.name}</span>
-        <EntryActions tournament={tournament} entry={entry} isOpen onAnswered={() => document.getElementById("needs-action-heading")?.focus()} />
+        <EntryActions tournament={tournament} entry={entry} isOpen onAnswered={() => document.getElementById(HEADING_ID)?.focus()} />
       </div>
       <Due deadline={deadline} now={now} />
     </li>
@@ -84,6 +92,22 @@ function DrawRow({ item: { tournament, deadline }, now }: { item: DrawActionItem
       </Link>
       <span className="px-2 text-sm text-foreground">{detail}</span>
       <Due deadline={deadline} now={now} />
+    </li>
+  );
+}
+
+/** A tournament match that has ended without a score. */
+function TournamentScoreRow({ item: { tournament, match, deadline }, now }: { item: TournamentScoreActionItem; now: Date }) {
+  const { openTournamentMatch } = useBookingPanels();
+  return (
+    <li className="flex flex-col gap-0.5 py-2.5">
+      <Button type="button" variant="link" className={VERB_CLASS} onClick={() => openTournamentMatch(tournament, match.id, HEADING_ID)}>
+        Enter the score
+      </Button>
+      <span className="px-2 text-sm text-foreground">
+        {matchTitle(match, tournament.matches)}, {tournament.name}
+      </span>
+      {deadline && <Due deadline={deadline} now={now} />}
     </li>
   );
 }

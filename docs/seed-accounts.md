@@ -60,6 +60,11 @@ Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are list
 3. On the phone, sign in as `captain.a@footconnect.local` and open Casbah Night Cup from Play. **Ask to enter** shows every date first. Accept Atlas Hydra FC in the dashboard, then pull the page down on the phone: it's Accepted, and **Withdraw** is free until the draw.
 4. **Hydra Arena Cup** is in its groups. As `captain.a`, **Withdraw** now says what it costs. As `player.a2`, who isn't Captain, there is no button.
 5. **Indoor Five Trophy** is finished. Bab El Oued FC's Team page (`captain.f`) says "Winner, Indoor Five Trophy".
+6. In the dashboard, the Groups and Knockout tabs of Hydra Arena Cup and Indoor Five Trophy show the tables and who goes through.
+7. On Today, Needs your action has a match of Hydra Arena Cup without a score. **Enter the score** opens its panel. Choose "Didn't come" for a Team to give the other a Walkover.
+8. In Hydra Arena Cup, open a match to come from the Schedule tab and choose **Move match**. It asks for a reason. A time that is taken is refused, and one outside Operating Hours needs "Move anyway".
+9. In its Teams tab, **Remove** takes a Team out. The other Teams win its remaining matches 3–0.
+10. Insights shows the Entry Fees taken and unpaid in a line of their own.
 
 ### Try the notifications offer
 

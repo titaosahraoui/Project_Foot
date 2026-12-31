@@ -10,16 +10,17 @@ import { formatAlgiersDateTime } from "@/lib/formatTime";
 import { obstacleCopy, tournamentWarningCopy, type ScheduleObstacles } from "@/lib/newTournament";
 import { queryKeys } from "@/lib/queryKeys";
 import { matchTeams } from "@/lib/tournaments";
+import { cn } from "@/lib/utils";
 
 type CheckedMatch = TournamentSchedule["matches"][number];
 
-/** What stands in the way of one match, under its row: what has the time, and what the owner should know. */
-export function MatchObstacles({ match, onOpenClash }: { match: CheckedMatch; onOpenClash: (clash: DirectBookingClash) => void }) {
+/** What stands in the way of one match: what has the time, and what the owner should know. */
+export function MatchObstacles({ match, onOpenClash, className }: { match: CheckedMatch; onOpenClash: (clash: DirectBookingClash) => void; className?: string }) {
   const isClear = match.clashes.length + match.warnings.length === 0;
   const { data: pitch } = useQuery({ queryKey: queryKeys.pitch(match.pitchId), queryFn: () => api.getPitch(match.pitchId), enabled: !isClear });
   if (isClear) return null;
   return (
-    <ul className="flex flex-col gap-1.5 pl-16">
+    <ul className={cn("flex flex-col gap-1.5", className)}>
       {match.clashes.map((clash) => (
         <ClashLine key={clash.id} clash={clash} pitch={pitch} onOpen={() => onOpenClash(clash)} />
       ))}

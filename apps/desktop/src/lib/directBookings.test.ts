@@ -171,6 +171,12 @@ describe("why the API refused the time", () => {
       wayOut: "Choose another time.",
       action: null,
     });
+    // Once both Teams are known the match has a Booking, which the owner can't cancel.
+    expect(clashCopy(booking, { ...teams, status: "CONFIRMED", challengeId: null })).toEqual({
+      what: "A tournament match, Atlas v Kouba, has 20:00 to 21:00.",
+      wayOut: "Choose another time.",
+      action: null,
+    });
   });
 
   it("still says what kind it is before its details load", () => {

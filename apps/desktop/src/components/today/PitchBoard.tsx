@@ -8,6 +8,7 @@ import { customerLabel, directBlockStatus } from "@/lib/directBookings";
 import { pitchLaneDetail } from "@/lib/formatPitch";
 import { formatAlgiersTime } from "@/lib/formatTime";
 import { BOARD_PX_PER_HOUR, boardBookings, boardOffset, buildTodayBoard, type BoardWindow } from "@/lib/todayBoard";
+import { matchStatus, type HostedMatch } from "@/lib/tournamentMatches";
 import { useNow } from "@/lib/useNow";
 import { BoardBlockButton } from "./BoardBlockButton";
 import { BoardFreeTime } from "./BoardFreeTime";
@@ -19,7 +20,11 @@ const LEGEND: readonly { tone: BookingTone; label: string }[] = [
   { tone: "playing", label: "Playing now" },
   { tone: "played", label: "Played" },
   { tone: "direct", label: "Direct" },
+  { tone: "tournament", label: "Tournament" },
 ];
+
+/** Where the focus goes when a match has moved to another day. */
+const HEADING_ID = "pitch-board-heading";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const hhmm = (minute: number) => `${pad(Math.floor(minute / 60) % 24)}:${pad(minute % 60)}`;
@@ -48,14 +53,21 @@ interface PitchBoardProps {
   rules: readonly (readonly PitchAvailabilityRule[] | null)[];
   bookings: readonly BookingDetailDto[];
   directBookings: readonly DirectBooking[];
+  tournamentMatches: readonly HostedMatch[];
   onOpen: (booking: BookingDetailDto) => void;
 }
 
-/** Today's Bookings and Direct Bookings on one lane per Pitch over its Operating Hours, with a list view. */
-export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, onOpen }: PitchBoardProps) {
+/** Today's Bookings, Direct Bookings and tournament matches on one lane per Pitch over its Operating Hours, with a list view. */
+export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, tournamentMatches, onOpen }: PitchBoardProps) {
   const now = useNow();
-  const { hasDirectBookings, newBooking, openDirectBooking } = useBookingPanels();
-  const board = buildTodayBoard({ dateStr, now, pitches: pitches.map((p, i) => ({ id: p.id, rules: rules[i] ?? null })), bookings: [...bookings, ...directBookings] });
+  const { hasDirectBookings, newBooking, openDirectBooking, openTournamentMatch } = useBookingPanels();
+  const openMatch = ({ tournament, match }: HostedMatch) => openTournamentMatch(tournament, match.id, HEADING_ID);
+  const board = buildTodayBoard({
+    dateStr,
+    now,
+    pitches: pitches.map((p, i) => ({ id: p.id, rules: rules[i] ?? null })),
+    bookings: [...bookings, ...directBookings, ...tournamentMatches],
+  });
   const listed = boardBookings(bookings);
   // A customer who didn't come has no time on the board, but the owner may still settle the price.
   const listedDirect = directBookings.filter((b) => b.status !== "CANCELLED");
@@ -63,8 +75,13 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
   const scroller = useRef<HTMLDivElement>(null);
   const { window } = board;
   const height = ((window.endMinute - window.startMinute) / 60) * BOARD_PX_PER_HOUR;
-  const byId = new Map(bookings.map((b) => [b.id, b]));
-  const directById = new Map(directBookings.map((b) => [b.id, b]));
+  const blockItems = new Map(
+    [
+      ...bookings.map((b) => ({ ...b, title: bookingTitle(b), status: boardBlockStatus(b, now), isWeekly: false, open: () => onOpen(b) })),
+      ...directBookings.map((b) => ({ ...b, title: customerLabel(b), status: directBlockStatus(b, now), isWeekly: !!b.weeklyBookingId, open: () => openDirectBooking(b) })),
+      ...tournamentMatches.map((m) => ({ ...m, status: matchStatus(m.match, now), isWeekly: false, open: () => openMatch(m) })),
+    ].map((item) => [item.id, item]),
+  );
   const pitchName = (id: string) => pitches.find((p) => p.id === id)?.name ?? "Pitch";
   const hours = Array.from({ length: (window.endMinute - window.startMinute) / 60 + 1 }, (_, i) => window.startMinute + i * 60);
   const blocking = board.lanes.some((lane) => lane.blocks.length > 0);
@@ -80,14 +97,14 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
   }, [view]);
 
   return (
-    <section aria-labelledby="pitch-board-heading" className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
+    <section aria-labelledby={HEADING_ID} className="flex min-w-0 flex-col gap-3 rounded-xl border border-border bg-card p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h2 id="pitch-board-heading" className="text-base font-semibold text-foreground">
+          <h2 id={HEADING_ID} tabIndex={-1} className="text-base font-semibold text-foreground outline-none">
             Pitches today
           </h2>
           <ul aria-label="Legend" className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            {LEGEND.map(({ tone, label }) => {
+            {LEGEND.filter(({ tone }) => tone !== "tournament" || tournamentMatches.length > 0).map(({ tone, label }) => {
               const { className, icon: Icon } = BOOKING_TONES[tone];
               return (
                 <li key={tone} className="flex items-center gap-1">
@@ -121,8 +138,17 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
       {!blocking && <p className="text-sm text-muted-foreground">No Bookings today</p>}
 
       {view === "list" ? (
-        listed.length + listedDirect.length > 0 && (
-          <TodayList bookings={listed} directBookings={listedDirect} pitchName={pitchName} now={now} onOpen={onOpen} onOpenDirect={openDirectBooking} />
+        listed.length + listedDirect.length + tournamentMatches.length > 0 && (
+          <TodayList
+            bookings={listed}
+            directBookings={listedDirect}
+            tournamentMatches={tournamentMatches}
+            pitchName={pitchName}
+            now={now}
+            onOpen={onOpen}
+            onOpenDirect={openDirectBooking}
+            onOpenMatch={openMatch}
+          />
         )
       ) : (
         <div ref={scroller} className="max-h-[480px] overflow-auto rounded-lg border border-border">
@@ -176,12 +202,7 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
                       />
                     )}
                     {lane.blocks.map((block) => {
-                      const booking = byId.get(block.bookingId);
-                      const direct = directById.get(block.bookingId);
-                      const item = booking
-                        ? { ...booking, title: bookingTitle(booking), status: boardBlockStatus(booking, now), open: () => onOpen(booking) }
-                        : direct && { ...direct, title: customerLabel(direct), status: directBlockStatus(direct, now), open: () => openDirectBooking(direct) };
-                      const isWeekly = !!direct?.weeklyBookingId;
+                      const item = blockItems.get(block.bookingId);
                       return (
                         item && (
                           <BoardBlockButton
@@ -189,8 +210,8 @@ export function PitchBoard({ dateStr, pitches, rules, bookings, directBookings, 
                             block={block}
                             title={item.title}
                             status={item.status}
-                            isWeekly={isWeekly}
-                            label={`${formatAlgiersTime(item.startAt)} to ${formatAlgiersTime(item.endAt)}, ${item.title}, ${pitchName(lane.pitchId)}, ${item.status.label}${isWeekly ? ", repeats every week" : ""}`}
+                            isWeekly={item.isWeekly}
+                            label={`${formatAlgiersTime(item.startAt)} to ${formatAlgiersTime(item.endAt)}, ${item.title}, ${pitchName(lane.pitchId)}, ${item.status.label}${item.isWeekly ? ", repeats every week" : ""}`}
                             window={window}
                             onOpen={item.open}
                           />

@@ -1,4 +1,4 @@
-import { marketing, radii, themeColorRoles } from "@footconnect/ui";
+import { colors, marketing, radii, themeColorRoles } from "@footconnect/ui";
 
 /**
  * The shadcn theme, built from `@footconnect/ui` so the dashboard never hard-codes a colour.
@@ -14,6 +14,8 @@ export function buildThemeVars(): Record<string, string> {
   }
   return {
     ...vars,
+    // Only the dashboard marks tournament matches with a colour of their own.
+    "--tournament": colors.tournament,
     "--radius": `${radii.md}px`,
 
     // Fonts (bundled with @fontsource in main.tsx, so the app needs no network for them)

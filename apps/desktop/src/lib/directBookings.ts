@@ -194,6 +194,8 @@ export interface ClashDetail {
   opponentTeam?: { name: string } | null;
   customerName?: string | null;
   reason?: string | null;
+  /** Null for the Booking of a tournament match. */
+  challengeId?: string | null;
 }
 
 /** What has the time, how to get past it, and the button that opens it. */
@@ -211,7 +213,10 @@ export function clashCopy(clash: DirectBookingClash, detail?: ClashDetail): { wh
     return { what: "That time is free now.", wayOut: "You can save again.", action: null };
   }
   const time = `${formatAlgiersTime(clash.startAt)} to ${formatAlgiersTime(clash.endAt)}`;
-  if (clash.kind === "TOURNAMENT_MATCH") return { what: `A tournament match has ${time}.`, wayOut: "Choose another time.", action: null };
+  const teams = detail?.challengerTeam && detail.opponentTeam ? `${detail.challengerTeam.name} v ${detail.opponentTeam.name}` : null;
+  if (clash.kind === "TOURNAMENT_MATCH" || detail?.challengeId === null) {
+    return { what: `A tournament match${teams ? `, ${teams},` : ""} has ${time}.`, wayOut: "Choose another time.", action: null };
+  }
   if (clash.kind === "DIRECT_BOOKING") {
     return {
       what: `${detail?.customerName ?? "A Direct Booking"} has ${time}.`,
@@ -219,7 +224,6 @@ export function clashCopy(clash: DirectBookingClash, detail?: ClashDetail): { wh
       action: "Open the Direct Booking",
     };
   }
-  const teams = detail?.challengerTeam && detail.opponentTeam ? `${detail.challengerTeam.name} v ${detail.opponentTeam.name}` : null;
   if (status === "PENDING_OWNER_CONFIRMATION") {
     return {
       what: `${teams ?? "A request"} asked for ${time}.`,

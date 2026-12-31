@@ -13,7 +13,7 @@ export interface BoardWindow {
 export const DEFAULT_BOARD_WINDOW: BoardWindow = { startMinute: 540, endMinute: 1380 };
 
 export interface BoardBlock {
-  /** A Booking's id, or a Direct Booking's. */
+  /** A Booking's id, a Direct Booking's or a tournament match's. */
   bookingId: string;
   startMinute: number;
   endMinute: number;
@@ -40,11 +40,11 @@ export interface TodayBoard {
 }
 
 const DAY_MINUTES = 1440;
-type AnyStatus = BookingDto["status"] | DirectBooking["status"];
-const BLOCKING = new Set<AnyStatus>(["PENDING_OWNER_CONFIRMATION", "CONFIRMED", "BOOKED"]);
+type AnyStatus = BookingDto["status"] | DirectBooking["status"] | "TOURNAMENT_MATCH";
+const BLOCKING = new Set<AnyStatus>(["PENDING_OWNER_CONFIRMATION", "CONFIRMED", "BOOKED", "TOURNAMENT_MATCH"]);
 
 /** The Bookings the board draws, and so the ones its list view shows: waiting or confirmed. */
-export function boardBookings<T extends Pick<BookingDto, "status">>(bookings: readonly T[]): T[] {
+export function boardBookings<T extends { status: AnyStatus }>(bookings: readonly T[]): T[] {
   return bookings.filter((b) => BLOCKING.has(b.status));
 }
 
@@ -66,7 +66,7 @@ export function buildTodayBoard(input: {
     /** Null when the Pitch's Operating Hours could not be loaded. */
     rules: readonly Pick<PitchAvailabilityRule, "dayOfWeek" | "startMinute" | "endMinute" | "isActive">[] | null;
   }[];
-  /** The day's Bookings and Direct Bookings together. */
+  /** The day's Bookings, Direct Bookings and tournament matches together. */
   bookings: readonly (Pick<BookingDto, "id" | "pitchId" | "startAt" | "endAt"> & { status: AnyStatus })[];
 }): TodayBoard {
   const weekday = new Date(`${input.dateStr}T12:00:00+01:00`).getUTCDay();

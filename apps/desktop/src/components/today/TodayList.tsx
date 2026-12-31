@@ -6,21 +6,26 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { bookingStatus, bookingTitle, PAYMENT_LABELS } from "@/lib/bookingPresentation";
 import { customerLabel, directBookingStatus } from "@/lib/directBookings";
 import { formatAlgiersTime } from "@/lib/formatTime";
+import { matchStatus, type HostedMatch } from "@/lib/tournamentMatches";
 
 interface TodayListProps {
   bookings: readonly BookingDetailDto[];
   directBookings: readonly DirectBooking[];
+  tournamentMatches: readonly HostedMatch[];
   pitchName: (pitchId: string) => string;
   now: Date;
   onOpen: (booking: BookingDetailDto) => void;
   onOpenDirect: (booking: DirectBooking) => void;
+  onOpenMatch: (match: HostedMatch) => void;
 }
 
-/** The board's Bookings and Direct Bookings as a table, for keyboard and screen reader users and for many Pitches. */
-export function TodayList({ bookings, directBookings, pitchName, now, onOpen, onOpenDirect }: TodayListProps) {
+/** The board's Bookings, Direct Bookings and tournament matches as a table, for keyboard and screen reader users and for many Pitches. */
+export function TodayList({ bookings, directBookings, tournamentMatches, pitchName, now, onOpen, onOpenDirect, onOpenMatch }: TodayListProps) {
   const rows = [
-    ...bookings.map((b) => ({ ...b, title: bookingTitle(b), isWeekly: false, badge: bookingStatus(b, now), open: () => onOpen(b) })),
-    ...directBookings.map((b) => ({ ...b, title: customerLabel(b), isWeekly: b.weeklyBookingId !== null, badge: directBookingStatus(b, now), open: () => onOpenDirect(b) })),
+    ...bookings.map((b) => ({ ...b, title: bookingTitle(b), payment: PAYMENT_LABELS[b.paymentStatus], isWeekly: false, badge: bookingStatus(b, now), open: () => onOpen(b) })),
+    ...directBookings.map((b) => ({ ...b, title: customerLabel(b), payment: PAYMENT_LABELS[b.paymentStatus], isWeekly: b.weeklyBookingId !== null, badge: directBookingStatus(b, now), open: () => onOpenDirect(b) })),
+    // Its Teams pay an Entry Fee, on the tournament's page.
+    ...tournamentMatches.map((m) => ({ ...m, payment: "None", isWeekly: false, badge: matchStatus(m.match, now), open: () => onOpenMatch(m) })),
   ].sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
   return (
     <Table>
@@ -46,7 +51,7 @@ export function TodayList({ bookings, directBookings, pitchName, now, onOpen, on
               {row.isWeekly && <WeeklyIcon className="ml-1.5 size-3.5 align-middle text-info" />}
             </TableCell>
             <TableCell className="whitespace-normal">{pitchName(row.pitchId)}</TableCell>
-            <TableCell className="whitespace-normal">{PAYMENT_LABELS[row.paymentStatus]}</TableCell>
+            <TableCell className="whitespace-normal">{row.payment}</TableCell>
             <TableCell>
               <BookingStatusBadge {...row.badge} />
             </TableCell>

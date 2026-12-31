@@ -1,13 +1,16 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearch } from "@tanstack/react-router";
-import { TOURNAMENT_MIN_TEAMS, type Tournament, type TournamentEntry } from "@footconnect/shared";
+import { TOURNAMENT_MIN_TEAMS, type Tournament, type TournamentEntry, type TournamentMatch } from "@footconnect/shared";
+import { useBookingPanels } from "@/components/bookings/BookingPanels";
 import { AreaError } from "@/components/layout/AreaError";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Facts } from "@/components/tournaments/Facts";
 import { MatchDays, PlacesNote } from "@/components/tournaments/MatchDays";
 import { CancelTournamentDialog, ClosingDateDialog, DrawDialog } from "@/components/tournaments/TournamentDialogs";
+import { TournamentGroups } from "@/components/tournaments/TournamentGroups";
+import { TournamentKnockout } from "@/components/tournaments/TournamentKnockout";
 import { TournamentPhaseBadge } from "@/components/tournaments/TournamentPhaseBadge";
 import { TournamentTeams } from "@/components/tournaments/TournamentTeams";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -19,6 +22,7 @@ import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersDate, formatAlgiersDateTime } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
+import { canEnterScore, matchTitle, scoreLabel } from "@/lib/tournamentMatches";
 import {
   canDraw,
   countEntries,
@@ -33,7 +37,7 @@ import {
 } from "@/lib/tournaments";
 import { useNow } from "@/lib/useNow";
 
-const TAB_LABELS: Record<TournamentTab, string> = { teams: "Teams", schedule: "Schedule" };
+const TAB_LABELS: Record<TournamentTab, string> = { teams: "Teams", schedule: "Schedule", groups: "Groups", knockout: "Knockout" };
 type OpenDialog = "draw" | "closing" | "cancel";
 
 /** One tournament: where it stands, what the Host can do now, its Teams and its schedule. */
@@ -76,6 +80,7 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
   const navigate = useNavigate({ from: "/tournaments/$id/" });
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const pitchesQuery = useQuery({ queryKey: queryKeys.myPitches(), queryFn: () => api.getMyPitches() });
+  const { openTournamentMatch } = useBookingPanels();
   const pitchName = (pitchId: string) => pitchesQuery.data?.find((pitch) => pitch.id === pitchId)?.name ?? "A Pitch";
 
   const phase = phaseOf(tournament, now);
@@ -119,6 +124,7 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
           items={[
             ["Game", tournamentTerms(tournament)],
             ["Entry Fee", tournament.entryFeeAmountMinor > 0 ? `${formatDzd(tournament.entryFeeAmountMinor)} for each Team, paid at the venue` : "Free"],
+            ["Winner", tournament.winner?.name],
             ["Prize", tournament.prize],
             ["Note", tournament.note],
             [phase === "open" ? "Entries close" : "Entries closed", formatAlgiersDateTime(tournament.closesAt)],
@@ -136,11 +142,27 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
           ))}
         </TabsList>
         <TabsContent value="teams">
-          <TournamentTeams tournament={{ ...tournament, accepted: counts.accepted }} entries={entries} phase={phase} />
+          <TournamentTeams tournament={{ ...tournament, accepted: counts.accepted }} entries={entries} phase={phase} now={now} />
         </TabsContent>
-        <TabsContent value="schedule" className="flex max-w-4xl flex-col gap-4">
+        <TabsContent value="schedule" className="flex max-w-5xl flex-col gap-4">
           {tournament.matches.some((match) => !match.homeTeam || !match.awayTeam) && <PlacesNote isDrawn={tournament.status === "DRAWN"} />}
-          <MatchDays matches={tournament.matches} pitchName={pitchName} />
+          <MatchDays
+            matches={tournament.matches}
+            pitchName={pitchName}
+            action={(match) => <MatchAction match={match} title={matchTitle(match, tournament.matches)} now={now} onOpen={() => openTournamentMatch(tournament, match.id, openButtonId(match))} />}
+          />
+        </TabsContent>
+        <TabsContent value="groups">
+          <TournamentGroups groups={tournament.groups} />
+        </TabsContent>
+        <TabsContent value="knockout">
+          <TournamentKnockout
+            matches={tournament.matches}
+            pitchName={pitchName}
+            now={now}
+            buttonId={openButtonId}
+            onOpen={(match) => openTournamentMatch(tournament, match.id, openButtonId(match))}
+          />
         </TabsContent>
       </Tabs>
 
@@ -148,6 +170,26 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
       {dialog === "closing" && <ClosingDateDialog tournament={tournament} entries={entries} onClose={close} />}
       {dialog === "cancel" && <CancelTournamentDialog tournament={tournament} entries={entries} onClose={close} />}
     </>
+  );
+}
+
+/** The button that opens a match, wherever a move has put it in the list. The Schedule and Knockout tabs are never shown together. */
+const openButtonId = ({ number }: Pick<TournamentMatch, "number">) => `open-match-${number}`;
+
+/** A match's score, or what is missing, and the button that opens its panel. */
+function MatchAction({ match, title, now, onOpen }: { match: TournamentMatch; title: string; now: Date; onOpen: () => void }) {
+  const isDue = canEnterScore(match, now);
+  return (
+    <span className="flex w-56 shrink-0 items-center justify-end gap-3">
+      {match.score ? (
+        <span className="text-right font-medium text-foreground tabular-nums">{scoreLabel(match.score)}</span>
+      ) : (
+        !match.holdsTime && <span className="text-right text-muted-foreground">No time on the Pitch</span>
+      )}
+      <Button id={openButtonId(match)} type="button" size="sm" variant={isDue ? "default" : "outline"} aria-label={`${isDue ? "Enter the score of" : "Open"} ${title}`} onClick={onOpen}>
+        {isDue ? "Enter score" : "Open"}
+      </Button>
+    </span>
   );
 }
 

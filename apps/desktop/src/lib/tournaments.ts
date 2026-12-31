@@ -137,7 +137,7 @@ export const entryCounts = ({ accepted, waiting, paid, entryFeeAmountMinor }: Pi
   [`${accepted} accepted`, `${waiting} waiting`, entryFeeAmountMinor > 0 && `${paid} paid`].filter(Boolean).join(", ");
 
 /** The tournament page's tabs, in the order they are shown. */
-export const TOURNAMENT_TABS = ["teams", "schedule"] as const;
+export const TOURNAMENT_TABS = ["teams", "schedule", "groups", "knockout"] as const;
 export type TournamentTab = (typeof TOURNAMENT_TABS)[number];
 export interface TournamentSearch {
   tab?: TournamentTab;

@@ -5,6 +5,7 @@ import {
   utcIsoToAlgiersLocal,
   type WeekDayInfo,
 } from "./formatTime";
+import type { HostedMatch } from "./tournamentMatches";
 
 export interface ScheduledClosure {
   id: string;
@@ -46,7 +47,8 @@ export interface PitchScheduleDay {
   bookings: ScheduledBooking[];
   /** Not the cancelled ones. A customer who didn't come stays, so the owner can still settle the price. */
   directBookings: DirectBooking[];
-  /** Bookings and Direct Bookings that have time on the day. */
+  tournamentMatches: HostedMatch[];
+  /** Bookings, Direct Bookings and tournament matches that have time on the day. */
   totalBookingsCount: number;
   pendingCount: number;
   confirmedCount: number;
@@ -57,6 +59,7 @@ export interface PitchWeekScheduleTotals {
   confirmedBookings: number;
   pendingBookings: number;
   directBookings: number;
+  tournamentMatches: number;
   totalClosures: number;
 }
 
@@ -70,6 +73,8 @@ export interface BuildPitchWeekScheduleParams {
   pitch: PitchDetail | null | undefined;
   bookings: BookingDetailDto[];
   directBookings?: readonly DirectBooking[];
+  /** On any Pitch: only those on this one are kept. */
+  tournamentMatches?: readonly HostedMatch[];
   todayDateStr?: string;
 }
 
@@ -119,13 +124,15 @@ export function getPaymentStatusBadge(
 
 /**
  * One Pitch's week in Algiers days: each day's Operating Hours (or "Closed"), the active Closures
- * overlapping it, its pending and confirmed Bookings by kickoff time, and its Direct Bookings, with the week's totals.
+ * overlapping it, its pending and confirmed Bookings by kickoff time, its Direct Bookings and its tournament matches, with the
+ * week's totals.
  */
 export function buildPitchWeekSchedule({
   days,
   pitch,
   bookings,
   directBookings = [],
+  tournamentMatches = [],
   todayDateStr,
 }: BuildPitchWeekScheduleParams): PitchWeekSchedule {
   const activeClosures = (pitch?.blocks ?? []).filter((b) => b.cancelledAt === null);
@@ -140,6 +147,7 @@ export function buildPitchWeekSchedule({
   let confirmedBookings = 0;
   let pendingBookings = 0;
   let totalDirectBookings = 0;
+  let totalTournamentMatches = 0;
   const countedClosureIds = new Set<string>();
 
   const scheduleDays: PitchScheduleDay[] = days.map((day) => {
@@ -240,6 +248,12 @@ export function buildPitchWeekSchedule({
     totalBookings += directCount;
     totalDirectBookings += directCount;
 
+    const dayTournamentMatches = tournamentMatches.filter(
+      (m) => m.pitchId === pitch?.id && new Date(m.startAt).getTime() < dayEndMs && new Date(m.endAt).getTime() > dayStartMs,
+    );
+    totalBookings += dayTournamentMatches.length;
+    totalTournamentMatches += dayTournamentMatches.length;
+
     const pendingCount = dayBookings.filter((b) => b.isPending).length;
     const confirmedCount = dayBookings.filter((b) => b.isConfirmed).length;
 
@@ -256,7 +270,8 @@ export function buildPitchWeekSchedule({
       closures: dayClosures,
       bookings: dayBookings,
       directBookings: dayDirectBookings,
-      totalBookingsCount: dayBookings.length + directCount,
+      tournamentMatches: dayTournamentMatches,
+      totalBookingsCount: dayBookings.length + directCount + dayTournamentMatches.length,
       pendingCount,
       confirmedCount,
     };
@@ -269,6 +284,7 @@ export function buildPitchWeekSchedule({
       confirmedBookings,
       pendingBookings,
       directBookings: totalDirectBookings,
+      tournamentMatches: totalTournamentMatches,
       totalClosures: countedClosureIds.size,
     },
   };

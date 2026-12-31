@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProposeTournamentScheduleInput, PublishTournamentInput, Tournament, TournamentSchedule } from "@footconnect/shared";
 import { api } from "@/lib/api";
-import { invalidateOwnerBookingQueries } from "@/lib/bookingQueries";
 import { useCommandKeys } from "@/lib/idempotency";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import {
@@ -19,6 +18,7 @@ import {
   type TournamentDetails,
 } from "@/lib/newTournament";
 import { queryKeys } from "@/lib/queryKeys";
+import { refreshTournaments } from "@/lib/tournamentQueries";
 
 /** The warnings are no longer those the Host agreed to. Nothing was sent. */
 class WarningsChanged extends Error {}
@@ -66,7 +66,7 @@ export function useNewTournament(form: NewTournamentForm, onPublished: (tourname
     },
     onSuccess: async (tournament) => {
       onPublished(tournament);
-      await Promise.all([queryClient.invalidateQueries({ queryKey: queryKeys.tournamentsAll() }), invalidateOwnerBookingQueries(queryClient)]);
+      await refreshTournaments(queryClient, tournament);
     },
     onError: (err) => {
       const refused = readRefusedSchedule(err);

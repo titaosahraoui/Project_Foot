@@ -53,6 +53,7 @@
   --color-on-warning: var(--on-warning);
   --color-waived: var(--waived);
   --color-info: var(--info);
+  --color-tournament: var(--tournament);
   --color-text-secondary: var(--text-secondary);
   --color-surface-sunken: var(--surface-sunken);
   --color-surface-raised: var(--surface-raised);

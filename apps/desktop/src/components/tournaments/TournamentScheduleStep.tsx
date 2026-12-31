@@ -261,7 +261,7 @@ export function TournamentScheduleStep({ form, onChange, pitches, pitchName, tou
                 Move
               </Button>
             )}
-            below={(match) => obstacles && <MatchObstacles match={match} onOpenClash={setClash} />}
+            below={(match) => obstacles && <MatchObstacles match={match} onOpenClash={setClash} className="pl-16" />}
           />
         </section>
       )}

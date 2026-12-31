@@ -2,12 +2,11 @@ import { useState } from "react";
 import type { Pitch, TournamentSchedule } from "@footconnect/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { algiersInstant, HALF_HOURS, utcIsoToAlgiersLocal } from "@/lib/formatTime";
+import { FieldGroup } from "@/components/ui/field";
+import { algiersInstant } from "@/lib/formatTime";
 import type { MatchTime } from "@/lib/newTournament";
 import { matchTeams, stageLabel } from "@/lib/tournaments";
-import { DayInput } from "./DayInput";
+import { MatchTimeFields, MOVE_DAY_ID, typedMatchTime } from "./MatchTimeFields";
 
 interface MoveMatchDialogProps {
   match: TournamentSchedule["matches"][number];
@@ -22,8 +21,7 @@ export const moveButtonId = (number: number) => `move-match-${number}`;
 
 /** Another Pitch, day or kick-off for one match, before publishing. The calendar is checked again after it. */
 export function MoveMatchDialog({ match, pitches, onMove, onClose }: MoveMatchDialogProps) {
-  const [pitchId, setPitchId] = useState(match.pitchId);
-  const [{ dateStr, timeStr }, setTime] = useState(() => utcIsoToAlgiersLocal(match.startAt));
+  const [to, setTo] = useState(() => typedMatchTime(match));
   const [tried, setTried] = useState(false);
 
   return (
@@ -43,46 +41,13 @@ export function MoveMatchDialog({ match, pitches, onMove, onClose }: MoveMatchDi
             // A dialog's submit also reaches the forms around it in React's tree.
             e.stopPropagation();
             setTried(true);
-            if (!dateStr) return document.getElementById("move-day")?.focus();
-            onMove({ pitchId, startAt: algiersInstant(dateStr, timeStr).toISOString() });
+            if (!to.day) return document.getElementById(MOVE_DAY_ID)?.focus();
+            onMove({ pitchId: to.pitchId, startAt: algiersInstant(to.day, to.time).toISOString() });
             onClose();
           }}
         >
           <FieldGroup>
-            <Field>
-              <FieldLabel htmlFor="move-pitch">Pitch</FieldLabel>
-              <NativeSelect id="move-pitch" className="w-full" value={pitchId} onChange={(e) => setPitchId(e.target.value)}>
-                {pitches.map((pitch) => (
-                  <NativeSelectOption key={pitch.id} value={pitch.id}>
-                    {pitch.name}
-                  </NativeSelectOption>
-                ))}
-              </NativeSelect>
-            </Field>
-            <div className="grid grid-cols-2 gap-3">
-              <Field data-invalid={tried && !dateStr}>
-                <FieldLabel htmlFor="move-day">Day</FieldLabel>
-                <DayInput
-                  id="move-day"
-                  value={dateStr}
-                  aria-invalid={tried && !dateStr}
-                  aria-describedby="move-day-help"
-                  onChange={(day) => setTime({ dateStr: day, timeStr })}
-                />
-                {tried && !dateStr && <FieldError>Choose a day.</FieldError>}
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="move-time">Kick-off</FieldLabel>
-                <NativeSelect id="move-time" className="w-full tabular-nums" value={timeStr} onChange={(e) => setTime({ dateStr, timeStr: e.target.value })}>
-                  {HALF_HOURS.map((time) => (
-                    <NativeSelectOption key={time} value={time}>
-                      {time}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
-            </div>
-            <FieldDescription id="move-day-help">After midnight, choose the next day. Until 06:00 the match still counts with the evening before.</FieldDescription>
+            <MatchTimeFields value={to} onChange={setTo} pitches={pitches} isDayMissing={tried && !to.day} />
           </FieldGroup>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>

@@ -1,5 +1,6 @@
-import type { HostedTournament, TournamentEntry, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
+import type { HostedTournament, Tournament, TournamentEntry, TournamentMatch, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
 import { ALGIERS_TIMEZONE, formatAlgiersLongDate, formatAlgiersTime } from "./formatTime";
+import { canEnterScore } from "./tournamentMatches";
 import { canDraw, drawDeadline, sortEntries, tournamentPhase } from "./tournaments";
 
 /** The action types the Pitch Owner acts on from Today. */
@@ -11,10 +12,13 @@ const OWNER_ACTION_TYPES: readonly OwnerActionType[] = ["OWNER_CONFIRMATION", "O
 const isOwnerAction = (item: ViewerActionQueueItem): item is OwnerActionItem =>
   (OWNER_ACTION_TYPES as readonly string[]).includes(item.type);
 
-/** A tournament that isn't drawn yet, with its Teams. */
+/** A tournament that may need something from its Host. */
 export interface TournamentToAnswer {
   tournament: HostedTournament;
+  /** Its Teams, while some wait for an answer. */
   entries: TournamentEntry[];
+  /** With its matches, while some miss a score. */
+  detail: Tournament | null;
 }
 
 /** A Team waiting for an answer until entries close. */
@@ -32,7 +36,15 @@ export interface DrawActionItem {
   deadline: string;
   tournament: HostedTournament;
 }
-export type NeedsActionItem = OwnerActionItem | EntryActionItem | DrawActionItem;
+/** A match that has ended without a score. */
+export interface TournamentScoreActionItem {
+  id: string;
+  type: "TOURNAMENT_SCORE";
+  deadline: string | null;
+  tournament: Tournament;
+  match: TournamentMatch;
+}
+export type NeedsActionItem = OwnerActionItem | EntryActionItem | DrawActionItem | TournamentScoreActionItem;
 
 /** What Needs your action is worked out from, as the API sent it. */
 export interface NeedsActionData {
@@ -48,8 +60,15 @@ export interface NeedsActionSummary {
 
 const deadlineTime = (item: NeedsActionItem) => (item.deadline ? new Date(item.deadline).getTime() : Number.POSITIVE_INFINITY);
 
-/** What the Host has to do for one tournament: answer the Teams until entries close, then the draw. */
-function tournamentActions({ tournament, entries }: TournamentToAnswer, now: Date): NeedsActionItem[] {
+/** What the Host has to do for one tournament: answer the Teams until entries close, then the draw, then the scores. */
+const tournamentActions = (toAnswer: TournamentToAnswer, now: Date): NeedsActionItem[] => [...beforeTheDraw(toAnswer, now), ...scoresToEnter(toAnswer, now)];
+
+const scoresToEnter = ({ detail }: TournamentToAnswer, now: Date): TournamentScoreActionItem[] =>
+  (detail?.matches ?? [])
+    .filter((match) => canEnterScore(match, now))
+    .map((match) => ({ id: match.id, type: "TOURNAMENT_SCORE", deadline: match.missingScore?.by ?? null, tournament: detail!, match }));
+
+function beforeTheDraw({ tournament, entries }: TournamentToAnswer, now: Date): NeedsActionItem[] {
   switch (tournamentPhase(tournament, now)) {
     case "open":
       return sortEntries(entries).waiting.map((entry) => ({ id: entry.id, type: "TOURNAMENT_ENTRY", deadline: tournament.closesAt, tournament, entry }));

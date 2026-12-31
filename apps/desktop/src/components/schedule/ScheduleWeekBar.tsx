@@ -1,6 +1,9 @@
 import { Button } from "@/components/ui/button";
 import type { PitchWeekScheduleTotals } from "@/lib/scheduleCalendar";
 
+/** Where the focus goes when a match has moved to another week or Pitch. */
+export const WEEK_HEADING_ID = "schedule-week";
+
 interface ScheduleWeekBarProps {
   weekLabel: string;
   /** 0 is this week, -1 the previous one, +1 the next. */
@@ -25,7 +28,7 @@ export function ScheduleWeekBar({ weekLabel, weekOffset, onWeekOffsetChange, tot
             Next →
           </Button>
         </div>
-        <h2 className="font-heading text-base font-bold tracking-wide text-foreground">{weekLabel}</h2>
+        <h2 id={WEEK_HEADING_ID} tabIndex={-1} className="font-heading text-base font-bold tracking-wide text-foreground outline-none">{weekLabel}</h2>
       </div>
 
       <div className="flex flex-wrap items-center gap-3 font-mono text-xs" aria-label="Week totals">
@@ -45,6 +48,12 @@ export function ScheduleWeekBar({ weekLabel, weekOffset, onWeekOffsetChange, tot
           <span className="flex items-center gap-1.5 rounded-lg border border-info/20 bg-info/10 px-3 py-1.5 font-bold text-info">
             <span className="size-2 rounded-full bg-info" aria-hidden="true" />
             {totals.directBookings} Direct
+          </span>
+        )}
+        {totals.tournamentMatches > 0 && (
+          <span className="flex items-center gap-1.5 rounded-lg border border-tournament/20 bg-tournament/10 px-3 py-1.5 font-bold text-tournament">
+            <span className="size-2 rounded-full bg-tournament" aria-hidden="true" />
+            {totals.tournamentMatches} Tournament
           </span>
         )}
         {totals.totalClosures > 0 && (

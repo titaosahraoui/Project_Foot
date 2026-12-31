@@ -29,6 +29,7 @@ export function TodayNumbers({ bookings, dateStr, needsData, needsFailed }: Toda
         <span className="text-xs text-muted-foreground">
           {summary.confirmed} confirmed, {summary.waiting} waiting for you
           {summary.direct > 0 && `, ${summary.direct} direct`}
+          {summary.tournament > 0 && `, ${summary.tournament} tournament`}
         </span>
       </NumberTile>
 

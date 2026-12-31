@@ -75,14 +75,18 @@ apps/desktop/
 
 **Weekly Bookings (#329).** Their dates are Direct Bookings, so they share the panels and the query key prefix. `useWeeklyDates` (`components/bookings/`) checks the dates of a new or extended one as the form changes, and saves only once the owner has agreed to the exact list of clashes and warnings on screen. The check never carries the customer's details, because it is cached. The rules and words are in `lib/weeklyBookings.ts`.
 
-**Tournaments (#367).** `views/TournamentsView.tsx`, `TournamentView.tsx` and `NewTournamentView.tsx`, with `components/tournaments/`. The rules and words are in `lib/tournaments.ts`, and those of the New tournament form in `lib/newTournament.ts`.
+**Tournaments (#367, #368).** `views/TournamentsView.tsx`, `TournamentView.tsx` and `NewTournamentView.tsx`, with `components/tournaments/`. The rules and words are in `lib/tournaments.ts`, those of the New tournament form in `lib/newTournament.ts`, and those of a match in `lib/tournamentMatches.ts`.
 
 - `useNewTournament` holds the times of a tournament before it's published. They belong to the Pitches, days, hours, places and match length they were proposed for, so changing one of those hides them, and changing it back brings them back. The API checks them against the calendar every 15 seconds while they are on screen.
 - A clash, or times the API refuses, stops the owner before the review and before publishing. Warnings need "Publish anyway", which counts only for the warnings on screen: they are checked once more, and nothing is sent when they have changed.
 - After a lost answer the check pauses, because the published tournament's own matches would look like clashes. "Try again" sends the same request with the same key.
 - `EntryActions` (accept, decline, the Entry Fee) is the same on a tournament's page and in Needs your action. Needs your action also reads `getTournamentsToAnswer`: when it or the action queue fails, the other still shows, and only the count is unavailable.
 - The query keys of published tournaments start with `queryKeys.tournamentsAll()`, so one invalidation refreshes the list, the page and Needs your action. Matches take time from the Pitches, so publishing, the Draw and cancelling also call `invalidateOwnerBookingQueries`.
-- The API refuses an Admin, as for Insights.
+- The panel of one match is held by `BookingPanelsProvider` too: `openTournamentMatch(tournament, matchId, focusAfter)`. A score or a move can take away what opened the panel, now or once the page has refreshed, so `focusAfter` is the id of something on the page that stays and can take the focus.
+- `useTournamentCommand` runs its commands. It doesn't wait for the refresh, because no panel closes while a command is pending.
+- The API says what a match allows (`holdsTime`, `canMove`, `missingScore`), so never work that out here.
+- A tournament match with two Teams also has a Booking. Today and Schedule read the matches with `getTournamentMatches` and leave those Bookings out (`ordinaryBookings`).
+- The API refuses an Admin, as for Insights. An Admin's Today and Schedule show the Bookings of the matches instead.
 - A day field is a `DayInput`: without a latest day, Chromium takes years of six digits.
 
 **Insights (#335, #336).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`, the exported file in `lib/insightsExport.ts`. The API works out every number, so never add one up here.

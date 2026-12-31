@@ -1,14 +1,19 @@
+import { useState } from "react";
 import type { HostedTournament, Tournament, TournamentEntry } from "@footconnect/shared";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersDateTime } from "@/lib/formatTime";
+import { hasMatchesLeft } from "@/lib/tournamentMatches";
 import { sortEntries, type TournamentPhase } from "@/lib/tournaments";
 import { EntryActions, EntryTeam } from "./EntryActions";
+import { RemoveTeamDialog } from "./TournamentDialogs";
 
 interface TournamentTeamsProps {
   tournament: Tournament & Pick<HostedTournament, "accepted">;
   entries: readonly TournamentEntry[];
   phase: TournamentPhase;
+  now: Date;
 }
 
 const OUT_LABELS: Partial<Record<TournamentEntry["state"], string>> = {
@@ -18,16 +23,27 @@ const OUT_LABELS: Partial<Record<TournamentEntry["state"], string>> = {
 };
 
 /** The Teams of a tournament: those waiting for an answer, those in it, and those that are out. */
-export function TournamentTeams({ tournament, entries, phase }: TournamentTeamsProps) {
+export function TournamentTeams({ tournament, entries, phase, now }: TournamentTeamsProps) {
+  const [removing, setRemoving] = useState<TournamentEntry | null>(null);
   const { waiting, accepted, out } = sortEntries(entries);
   const isBeforeDraw = phase === "open" || phase === "draw";
+  // Once the draw is made, a Team that is out has no match left to give up.
+  const canRemove = (entry: TournamentEntry) =>
+    entry.state === "ACCEPTED" && (isBeforeDraw || (tournament.status === "DRAWN" && hasMatchesLeft(tournament.matches, entry.team.id, now)));
   const row = (entry: TournamentEntry, state?: string) => (
     <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
       <div className="flex min-w-0 items-center gap-3">
         <EntryTeam team={entry.team} />
         {state && <Badge variant="outline">{state}</Badge>}
       </div>
-      <EntryActions tournament={tournament} entry={entry} isOpen={phase === "open"} onAnswered={() => document.getElementById("teams-waiting")?.focus()} />
+      <div className="flex flex-wrap items-start gap-2">
+        <EntryActions tournament={tournament} entry={entry} isOpen={phase === "open"} onAnswered={() => document.getElementById("teams-waiting")?.focus()} />
+        {canRemove(entry) && (
+          <Button type="button" size="sm" variant="outline" className="text-destructive" aria-label={`Remove ${entry.team.name}`} onClick={() => setRemoving(entry)}>
+            Remove
+          </Button>
+        )}
+      </div>
     </li>
   );
 
@@ -60,6 +76,7 @@ export function TournamentTeams({ tournament, entries, phase }: TournamentTeamsP
           {out.map((entry) => row(entry, OUT_LABELS[entry.state]))}
         </TeamList>
       )}
+      {removing && <RemoveTeamDialog tournament={tournament} entry={removing} onClose={() => setRemoving(null)} />}
     </div>
   );
 }

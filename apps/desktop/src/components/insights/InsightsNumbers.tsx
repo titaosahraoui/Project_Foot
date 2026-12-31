@@ -2,7 +2,8 @@ import type { Insights } from "@footconnect/shared";
 import { NumberTile } from "@/components/layout/NumberTile";
 import { Button } from "@/components/ui/button";
 import { formatDzd } from "@/lib/formatMoney";
-import { changeLabel, openHoursLabel, periodLabel } from "@/lib/insights";
+import { changeLabel, hasEntryFees, openHoursLabel, periodLabel } from "@/lib/insights";
+import { countOf } from "@/lib/tournaments";
 import { cn } from "@/lib/utils";
 import { showUnpaidBookings } from "./UnpaidBookings";
 
@@ -17,7 +18,7 @@ const detail = "text-xs text-muted-foreground tabular-nums";
 
 /** The four numbers with their change, and the money still to come. */
 export function InsightsNumbers({ insights, stillToCome }: { insights: Insights; stillToCome: string | null }) {
-  const { money, bookings, occupancy, comparison } = insights;
+  const { money, bookings, occupancy, tournaments, comparison } = insights;
   return (
     <section aria-label="The numbers" className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
@@ -49,6 +50,17 @@ export function InsightsNumbers({ insights, stillToCome }: { insights: Insights;
       {stillToCome && (
         <p className="text-sm text-foreground tabular-nums">
           {stillToCome}: <span className="font-semibold">{formatDzd(money.stillToComeAmountMinor)}</span>
+        </p>
+      )}
+      {hasEntryFees(tournaments) && (
+        <p className="text-sm text-foreground tabular-nums">
+          Tournaments: <span className="font-semibold">{formatDzd(tournaments.takenAmountMinor)}</span> in Entry Fees taken
+          {tournaments.unpaidCount > 0 && (
+            <>
+              , <span className="font-semibold">{formatDzd(tournaments.unpaidAmountMinor)}</span> unpaid by {countOf(tournaments.unpaidCount, "Team")}
+            </>
+          )}
+          . <span className="text-muted-foreground">Not added to Taken or Unpaid. A fee counts on the day of its tournament&apos;s first match.</span>
         </p>
       )}
       <p className="text-xs text-muted-foreground">
