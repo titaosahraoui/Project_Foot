@@ -14,6 +14,7 @@ import {
   runJob,
   send,
   tellEveryone,
+  untilSomethingWaits,
   type Account,
   type Captain,
 } from "../../test/tournament-play";
@@ -205,7 +206,8 @@ describe("The Player who hosts a tournament (#380)", { timeout: 60_000 }, () => 
     it("the reasons they gave are erased, also in what others were told, and the Pitch Owner's stay", async () => {
       const host = await createHost();
       const [captain] = captains;
-      const [byHost, byOwner] = [await hostedBy(host, [captain!]), await hostedBy(host, [captain!])];
+      const byHost = await hostedBy(host, [captain!], "Cup: “Final”");
+      const byOwner = await hostedBy(host, [captain!]);
       const removing = await hostedBy(host, [captain!]);
       await command(`${byHost.id}/cancel`, host.token, { reason: "Ask me on 0550 00 00 00" });
       await command(`${byOwner.id}/cancel`, owner.token, { reason: "The Pitch is flooded" });
@@ -221,6 +223,25 @@ describe("The Player who hosts a tournament (#380)", { timeout: 60_000 }, () => 
       expect(await said(byHost)).toEqual([`${byHost.name} is cancelled.`]);
       expect(await said(removing)).toEqual([`${team.name} was removed from ${removing.name}.`]);
       expect(await said(byOwner)).toEqual([`${byOwner.name} is cancelled: “The Pitch is flooded”`]);
+    });
+
+    it("a message on its way while the account goes has no reason either", async () => {
+      const host = await createHost();
+      const [captain] = captains;
+      const { id, name } = await hostedBy(host, [captain!]);
+      await command(`${id}/cancel`, host.token, { reason: "Ask me on 0550 00 00 00" });
+      let sending: Promise<void> | undefined;
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT 1 FROM "users" WHERE "id" = ${captainId(captain!)} FOR UPDATE`;
+          sending = tellEveryone(); // has read the message, and waits for the Captain's account
+          await untilSomethingWaits();
+          await deleteAccount(host);
+        },
+        { timeout: 20_000 },
+      );
+      await sending;
+      expect((await told(captainId(captain!), id)).map(({ body }) => body)).toEqual([`${name} is cancelled.`]);
     });
 
     it("an edit that waited for the deletion writes nothing", async () => {

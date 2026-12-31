@@ -154,7 +154,11 @@ const reasonGiven = (reason: string | undefined) => (reason ? `: “${reason}”
 
 /** Takes the reason out of these events and of everyone's notifications of them. */
 export async function eraseReasons(eventKeyPrefixes: string[], tx: RepositoryContext): Promise<void> {
-  for (const prefix of eventKeyPrefixes) await repo.eraseReasons(prefix, tx);
+  for (const prefix of eventKeyPrefixes) {
+    for (const { eventKey, reason } of await repo.takeReasons(prefix, tx)) {
+      await repo.replaceEnding(eventKey, reasonGiven(reason), reasonGiven(undefined), tx);
+    }
+  }
 }
 
 /** For a match that was moved: its reminders name the old time, and are sent again for the new one. */
@@ -1380,8 +1384,8 @@ export async function processOutbox(
           notifications.map((notif) => notif.recipientUserId),
           tx,
         );
-        // Before anything is sent: the event may have been withdrawn meanwhile.
-        if ((await repo.markOutboxRecordsProcessed([record.eventKey], now, tx)) === 0) return;
+        // Before anything is sent: the event may have been withdrawn meanwhile, or changed, and then the next pass sends it.
+        if (!(await repo.claimOutboxRecord(record, now, tx))) return;
         // Deliver notification to each recipient whose account still exists
         for (const notif of notifications) {
           if (deleted.has(notif.recipientUserId)) continue;

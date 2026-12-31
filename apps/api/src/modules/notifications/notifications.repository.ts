@@ -161,14 +161,26 @@ export async function deleteEvents(eventKeyPrefix: string, db: RepositoryContext
   await db.notification.deleteMany({ where });
 }
 
-/** Everyone keeps their notification of these events, without the reason it ended with. */
-export async function eraseReasons(eventKeyPrefix: string, db: RepositoryContext): Promise<void> {
-  // The events first: that waits for the worker to finish sending one it has claimed.
-  await db.$executeRaw`
-    UPDATE "notification_outbox" SET "payload" = "payload" - 'reason' WHERE starts_with("eventKey", ${eventKeyPrefix})
+/** Takes the reason out of the events whose key starts like this, and returns it for each that had one. */
+export function takeReasons(eventKeyPrefix: string, db: RepositoryContext): Promise<{ eventKey: string; reason: string }[]> {
+  // Waits for the worker to finish sending one it has claimed.
+  return db.$queryRaw<{ eventKey: string; reason: string }[]>`
+    WITH "told" AS (
+      SELECT "eventKey", "payload"->>'reason' AS "reason" FROM "notification_outbox"
+      WHERE starts_with("eventKey", ${eventKeyPrefix}) AND "payload" ? 'reason'
+      FOR UPDATE
+    )
+    UPDATE "notification_outbox" AS "event" SET "payload" = "event"."payload" - 'reason'
+    FROM "told" WHERE "event"."eventKey" = "told"."eventKey"
+    RETURNING "told"."eventKey", "told"."reason"
   `;
+}
+
+/** Gives everyone's notification of this event another ending. */
+export async function replaceEnding(eventKey: string, from: string, to: string, db: RepositoryContext): Promise<void> {
   await db.$executeRaw`
-    UPDATE "notifications" SET "body" = regexp_replace("body", ': “.*”$', '.') WHERE starts_with("eventKey", ${eventKeyPrefix})
+    UPDATE "notifications" SET "body" = left("body", -length(${from}::text)) || ${to}::text
+    WHERE starts_with("eventKey", ${`${eventKey}:`}) AND right("body", length(${from}::text)) = ${from}::text
   `;
 }
 
@@ -268,6 +280,19 @@ export async function markOutboxRecordsProcessed(
     },
   });
   return count;
+}
+
+/** Makes the event this transaction's to send. False when it was sent, withdrawn or changed since it was read. */
+export async function claimOutboxRecord(
+  { eventKey, payload }: { eventKey: string; payload: Prisma.JsonValue },
+  now: Date,
+  db: RepositoryContext,
+): Promise<boolean> {
+  const { count } = await db.notificationOutbox.updateMany({
+    where: { eventKey, processedAt: null, payload: { equals: payload as Prisma.InputJsonValue } },
+    data: { processedAt: now, lastError: null },
+  });
+  return count === 1;
 }
 
 export async function markOutboxRecordFailed(
