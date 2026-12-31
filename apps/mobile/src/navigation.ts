@@ -1,5 +1,5 @@
 import type { NavigatorScreenParams } from "@react-navigation/native";
-import type { FormatCode, MatchChallengeDetail, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
+import type { City, FormatCode, MatchChallengeDetail, MatchFormat, OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import type { DivisionStanding } from "./lib/division-standing";
 import type { PendingSignIn } from "./lib/external-sign-in";
 
@@ -14,6 +14,9 @@ export type LineupPickResult = {
   userId: string | null;
   at: number;
 };
+
+/** The Pitch a Host chose, for the Format they chose it for. */
+export type HostPitchPick = { id: string; name: string; address: string; format: MatchFormat };
 
 export type AuthStackParamList = {
   Login: undefined;
@@ -87,6 +90,17 @@ export type SharedPagesParamList = {
   Tournament: { tournamentId: string };
   /** Ask to enter: a sheet with every date the Team could play, and its clashes. */
   EnterTournament: { tournamentId: string };
+  /** Host a tournament: the form a Captain sends to a Pitch Owner. `pick` comes back from the Pitch sheet. */
+  HostTournament: { pick?: HostPitchPick } | undefined;
+  /** The Pitches a Host can ask for, by city. It hands the choice back to the page whose route key is `sourceKey`. */
+  HostPitch: { format: MatchFormat; cities: City[]; chosenId?: string; sourceKey: string };
+  /** A Player's tournament until entries open: the proposal, then the Pitch Owner's offer. Once open it has the same id. */
+  TournamentProposal: { proposalId: string };
+  /** The Entry Fee, prize and closing date, to take the offer the Host was looking at (`respondBy`). */
+  OpenEntries: { proposalId: string; respondBy: string };
+  EditTournament: { tournamentId: string };
+  /** The Host's reason to remove a Team, or without an Entry, to cancel the tournament. */
+  TournamentReason: { tournamentId: string; entryId?: string };
 };
 
 export type HomeStackParamList = SharedPagesParamList & {

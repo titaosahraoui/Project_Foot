@@ -244,6 +244,14 @@ describe("Notification Center Utilities (M13-T05)", () => {
       expect(resolveNotificationDeepLink({ type: "SCORE_ENTERED", resourceType: "match", resourceId: "m1" })).toMatchObject({ screen: "MatchDetail" });
     });
 
+    it("resolves a proposal or an offer to its page, which is only for its Host", () => {
+      expect(resolveNotificationDeepLink({ type: "TOURNAMENT_OFFERED", resourceType: "tournament_proposal", resourceId: "t1" })).toEqual({
+        screen: "TournamentProposal",
+        params: { proposalId: "t1" },
+        requiresPreflight: true,
+      });
+    });
+
     it("only names screens that every tab's stack holds", () => {
       const screens = [
         resolveNotificationDeepLink(baseNotification),
@@ -252,6 +260,7 @@ describe("Notification Center Utilities (M13-T05)", () => {
         resolveNotificationDeepLink({ ...baseNotification, resourceType: "outcome", resourceId: "o" }),
         resolveNotificationDeepLink({ ...baseNotification, resourceType: "team", resourceId: "t" }),
         resolveNotificationDeepLink({ ...baseNotification, resourceType: "tournament", resourceId: "t" }),
+        resolveNotificationDeepLink({ ...baseNotification, resourceType: "tournament_proposal", resourceId: "t" }),
         resolveNotificationDeepLink({ ...baseNotification, type: "ELO_APPLIED", resourceType: null, resourceId: null }),
       ].map((l) => l!.screen);
       for (const screen of screens) expect(SHARED_PAGES).toContain(screen);

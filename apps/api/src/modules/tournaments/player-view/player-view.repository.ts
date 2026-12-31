@@ -3,6 +3,7 @@ import { prisma } from "../../../lib/prisma";
 import { asOpened } from "../tournaments.repository";
 
 const listed = {
+  host: { select: { displayName: true } },
   matches: { select: { startAt: true, endAt: true } },
   entries: { select: { teamId: true, state: true } },
 } satisfies Prisma.TournamentInclude;

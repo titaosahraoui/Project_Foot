@@ -5,7 +5,7 @@ import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shar
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarPlus, History } from "lucide-react-native";
+import { CalendarPlus, History, Trophy } from "lucide-react-native";
 import * as React from "react";
 import { RefreshControl, ScrollView, Text, View } from "react-native";
 import { HomeTitle, SectionHeading } from "../components/home";
@@ -19,7 +19,7 @@ import {
   WindowBoard,
   WindowRow,
 } from "../components/matchmaking";
-import { TournamentRow } from "../components/tournament";
+import { TournamentListRow, TournamentRow, useHosting } from "../components/tournament";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { orderChallenges } from "../lib/challenge-board";
@@ -29,6 +29,7 @@ import { queryKeys } from "../lib/query-keys";
 import { yourLevelFrom } from "../lib/strength-words";
 import { useNow } from "../lib/use-now";
 import { activeTeam as pickActiveTeam, teamsCaptainedBy } from "../lib/team-summary";
+import { HOSTING_REFUSAL, hostedRow } from "../lib/tournament-hosting";
 import { orderWindows } from "../lib/window-list";
 import { FONT } from "../theme/font-names";
 import type { PlayStackParamList } from "../navigation";
@@ -65,9 +66,9 @@ function PanelText({ children }: { children: string }) {
 /**
  * Play, the Matchday hub: your open window as a scoreboard with the screen's one lime button,
  * Find an opponent (Captains only), the window's opponents as crest tiles, Challenges (Received
- * and Sent), the next three matches, tournaments, and Availability. A Player sees no opponents, no
- * count and no Find an opponent: recommendations are Captain-only. Without a Team, tournaments are
- * all there is to see.
+ * and Sent), the next three matches, tournaments with Host a tournament, and Availability. A Player
+ * sees no opponents, no count and no Find an opponent: recommendations are Captain-only. Without a
+ * Team, tournaments are all there is to see.
  */
 export function PlayScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -106,6 +107,7 @@ export function PlayScreen({ navigation }: Props) {
     queryFn: () => api.listPlayerTournaments(),
     enabled: teamsQuery.isSuccess,
   });
+  const hostingQuery = useHosting();
 
   // The top bar: the Team's mark, "Play", and the Team's name with "Captain".
   const titleKey = `${team?.id}|${team?.name}|${isCaptain}`;
@@ -123,7 +125,7 @@ export function PlayScreen({ navigation }: Props) {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      const queries = [teamsQuery, windowsQuery, opponentsQuery, queueQuery, lists.received, lists.sent, matchesQuery, tournamentsQuery];
+      const queries = [teamsQuery, windowsQuery, opponentsQuery, queueQuery, lists.received, lists.sent, matchesQuery, tournamentsQuery, hostingQuery];
       await Promise.all(queries.filter((q) => !q.isPending || q.isError).map((q) => q.refetch()));
     } finally {
       setRefreshing(false);
@@ -157,11 +159,53 @@ export function PlayScreen({ navigation }: Props) {
     if (tournamentsQuery.isError) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void tournamentsQuery.refetch()} /></View>;
     const { yours, inYourCities } = tournamentsQuery.data;
     const listed = [...yours, ...inYourCities];
-    if (listed.length === 0) return <PanelText>No tournament in your cities. One appears here when a Pitch Owner publishes it.</PanelText>;
-    return listed.map((t, i) => (
-      <TournamentRow key={t.id} tournament={t} now={now} first={i === 0} onPress={() => navigation.navigate("Tournament", { tournamentId: t.id })} />
-    ));
+    // The list has the tournaments to enter, so the one you host is often not in it.
+    const hosted = hostingQuery.data?.current;
+    const ownRow = hosted && !listed.some((t) => t.id === hosted.id) ? { ...hosted, ...hostedRow(hosted, now) } : null;
+    if (listed.length === 0 && !ownRow) return <PanelText>No tournament in your cities. One appears here when its Host opens entries.</PanelText>;
+    return (
+      <>
+        {ownRow ? (
+          <TournamentListRow
+            name={ownRow.name}
+            terms={[ownRow.detail]}
+            status={ownRow}
+            hint={ownRow.page === "Tournament" ? "Opens the tournament" : "Opens your proposal"}
+            first
+            onPress={() =>
+              ownRow.page === "Tournament"
+                ? navigation.navigate("Tournament", { tournamentId: ownRow.id })
+                : navigation.navigate("TournamentProposal", { proposalId: ownRow.id })
+            }
+          />
+        ) : null}
+        {listed.map((t, i) => (
+          <TournamentRow
+            key={t.id}
+            tournament={t}
+            viewerId={user?.id}
+            now={now}
+            first={i === 0 && !ownRow}
+            onPress={() => navigation.navigate("Tournament", { tournamentId: t.id })}
+          />
+        ))}
+      </>
+    );
   })();
+  const refusal = hostingQuery.data?.refusal;
+  const tournamentsSection = (
+    <>
+      <SectionHead title="Tournaments" />
+      <RowsPanel>{tournaments}</RowsPanel>
+      {refusal === null ? (
+        <Button variant="outline" label="Host a tournament" icon={Trophy} onPress={() => navigation.navigate("HostTournament")} />
+      ) : refusal ? (
+        <Text style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{HOSTING_REFUSAL[refusal]}</Text>
+      ) : hostingQuery.isError ? (
+        <ScreenState state="error" message="Couldn't check whether you can host a tournament." onRetry={() => void hostingQuery.refetch()} />
+      ) : null}
+    </>
+  );
   const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />;
 
   if (!team) {
@@ -177,8 +221,7 @@ export function PlayScreen({ navigation }: Props) {
           <Button variant="lime" label="Create a Team" onPress={() => navigation.navigate("CreateTeam")} />
         </View>
         <View style={{ gap: 10 }}>
-          <SectionHead title="Tournaments" />
-          <RowsPanel>{tournaments}</RowsPanel>
+          {tournamentsSection}
         </View>
       </ScrollView>
     );
@@ -282,8 +325,7 @@ export function PlayScreen({ navigation }: Props) {
       </Entrance>
 
       <Entrance index={4} style={{ gap: 10 }}>
-        <SectionHead title="Tournaments" />
-        <RowsPanel>{tournaments}</RowsPanel>
+        {tournamentsSection}
       </Entrance>
 
       <Entrance index={5} style={{ gap: 10 }}>

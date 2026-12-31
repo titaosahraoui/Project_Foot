@@ -145,6 +145,12 @@ export function resolveNotificationDeepLink(
         params: { tournamentId: resourceId },
         requiresPreflight: true,
       };
+    case "tournament_proposal":
+      return {
+        screen: "TournamentProposal",
+        params: { proposalId: resourceId },
+        requiresPreflight: true,
+      };
     case "invitation":
       return {
         screen: "Invitations",

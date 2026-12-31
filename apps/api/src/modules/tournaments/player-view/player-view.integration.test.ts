@@ -105,6 +105,7 @@ describe("What a Player sees of tournaments (#369)", { timeout: 60_000 }, () => 
     expect(yours.map((t) => t.id)).toEqual([accepted.id, asked.id, cancelled.id, over.id]);
     expect(yours[0]).toMatchObject({
       name: "Hydra Cup",
+      host: { displayName: expect.stringMatching(/./) },
       city: "ALGIERS",
       places: 8,
       accepted: 3,

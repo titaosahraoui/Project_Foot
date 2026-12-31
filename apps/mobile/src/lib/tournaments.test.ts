@@ -1,10 +1,12 @@
 import type { PlayerEntry, PlayerTournament, TournamentMatch, TournamentStanding } from "@footconnect/shared";
 import { describe, expect, it } from "vitest";
 import {
+  collectsWords,
   datesWords,
   entryFeeWords,
   entryStatus,
   knockoutRounds,
+  listedTerms,
   matchesByDay,
   matchView,
   phaseOf,
@@ -84,6 +86,19 @@ describe("the facts", () => {
   it("writes an Entry Fee, or Free", () => {
     expect(entryFeeWords(400_000)).toBe("4,000 DZD");
     expect(entryFeeWords(0)).toBe("Free");
+  });
+  it("says who collects the Entry Fee and gives the prize", () => {
+    const hosted = { hostId: "p1", pitchOwnerId: "o1", host: { displayName: "Yacine Brahimi" }, entryFeeAmountMinor: 400_000 };
+    expect(collectsWords(hosted)).toBe("Yacine Brahimi, a Player, collects the Entry Fee and gives the prize. FootConnect doesn't.");
+    expect(collectsWords({ ...hosted, entryFeeAmountMinor: 0 })).toBe("Yacine Brahimi, a Player, gives the prize. FootConnect doesn't.");
+    expect(collectsWords({ ...hosted, hostId: "o1", host: { displayName: "Karim Mansouri" } })).toBe(
+      "Karim Mansouri, the Pitch Owner, collects the Entry Fee and gives the prize. FootConnect doesn't.",
+    );
+  });
+  it("sums a tournament up in a list, with who gets the Entry Fee and whether it's yours", () => {
+    const listed = { hostId: "p1", host: { displayName: "Yacine Brahimi" }, city: "ALGIERS", format: "FIVE_A_SIDE", entryFeeAmountMinor: 400_000, accepted: 5, places: 8 } as const;
+    expect(listedTerms(listed, "someone")).toEqual(["Algiers", "5v5", "Entry Fee 4,000 DZD to Yacine Brahimi", "5 of 8 Teams"]);
+    expect(listedTerms({ ...listed, entryFeeAmountMinor: 0 }, "p1")).toEqual(["You're the Host", "Algiers", "5v5", "Free entry", "5 of 8 Teams"]);
   });
 });
 
@@ -196,14 +211,15 @@ describe("the Entry of the viewer's Team", () => {
   const entry = (rest: Partial<PlayerEntry>): PlayerEntry => ({
     id: "e", teamId: "atlas", state: "ACCEPTED", paymentStatus: "UNPAID", removalReason: null, canWithdraw: true, ...rest,
   });
-  const fee = { entryFeeAmountMinor: 400_000 };
+  const host = { displayName: "Yacine Brahimi" };
+  const fee = { entryFeeAmountMinor: 400_000, host };
 
   it("says where it stands, and what the Entry Fee needs", () => {
     expect(entryStatus(entry({ state: "ASKED" }), fee)).toMatchObject({ word: "Waiting for the Host", kind: "waiting" });
-    expect(entryStatus(entry({}), fee)).toMatchObject({ word: "Accepted", kind: "confirmed", detail: "Entry Fee: 4,000 DZD to pay at the venue" });
-    expect(entryStatus(entry({ paymentStatus: "PAID_AT_VENUE" }), fee).detail).toBe("Entry Fee: paid at the venue");
+    expect(entryStatus(entry({}), fee)).toMatchObject({ word: "Accepted", kind: "confirmed", detail: "Entry Fee: 4,000 DZD to pay to Yacine Brahimi" });
+    expect(entryStatus(entry({ paymentStatus: "PAID_AT_VENUE" }), fee).detail).toBe("Entry Fee: paid");
     expect(entryStatus(entry({ paymentStatus: "WAIVED" }), fee).detail).toBe("Entry Fee: waived by the Host");
-    expect(entryStatus(entry({}), { entryFeeAmountMinor: 0 }).detail).toBeNull();
+    expect(entryStatus(entry({}), { entryFeeAmountMinor: 0, host }).detail).toBeNull();
   });
   it("says why it isn't in any more", () => {
     expect(entryStatus(entry({ state: "DECLINED" }), fee)).toMatchObject({ word: "Declined", kind: "closed" });

@@ -41,8 +41,9 @@ The core competitive loop is built end to end: matchmaking, challenges, bookings
 | 24   | #314  | Team links: one link, QR code or Team code that any Player can join a Team with                       |
 | 25   | #315  | Insights: what a Pitch Owner's Pitches bring in, what is unpaid, and an export                        |
 | 26   | #360  | Pitch Owner tournaments: groups and a knockout for 8 or 16 Teams, from publication to the final       |
+| 27   | #361  | Player tournaments: a Captain hosts one on a Pitch Owner's Pitches, for one agreed Price              |
 
-Every spec above is built. v1.1.0, the latest release, stops at Spec 17; Specs 18 to 26 are on `dev`. Three features stay off until the owner switches them on, with the steps in `docs/operations/pilot-api.md`: Google and Apple sign-in (#303), pushes (#321), and Team links that open the app directly (#333).
+Every spec above is built. v1.1.0, the latest release, stops at Spec 17; Specs 18 to 27 are on `dev`. Three features stay off until the owner switches them on, with the steps in `docs/operations/pilot-api.md`: Google and Apple sign-in (#303), pushes (#321), and Team links that open the app directly (#333).
 
 The implementation slices are the issues labelled `[n.m]` (for example `[2.1]`). Read the parent spec issue before starting a slice.
 

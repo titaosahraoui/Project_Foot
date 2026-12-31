@@ -47,6 +47,12 @@ describe("SHARED_PAGES", () => {
     expect(SHARED_PAGES).toContain("EnterTournament");
   });
 
+  it("holds a proposal, which the Inbox opens too, and every page a Host reaches from it", () => {
+    for (const page of ["TournamentProposal", "HostTournament", "HostPitch", "OpenEntries", "EditTournament", "TournamentReason"]) {
+      expect(SHARED_PAGES).toContain(page);
+    }
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

@@ -1,4 +1,5 @@
 import {
+  CITIES,
   TOURNAMENT_DAY_STARTS_AT_MINUTE,
   tournamentStageName,
   tournamentStageSchema,
@@ -57,7 +58,7 @@ export const phaseOf = (tournament: Pick<Tournament, "status" | "closesAt" | "ma
   tournamentPhase({ ...tournament, endAt: tournamentDates(tournament.matches).endAt }, now);
 
 /** A moment before 06:00 counts with the evening before: that evening's date, "Mon 8 Feb". */
-const eveningOf = (iso: string): string =>
+export const eveningOf = (iso: string): string =>
   formatDate(new Date(Date.parse(iso) - TOURNAMENT_DAY_STARTS_AT_MINUTE * 60_000).toISOString());
 
 /** "Mon 8 Feb to Fri 12 Feb". */
@@ -72,8 +73,23 @@ export const termsWords = (t: Pick<Tournament, "format" | "durationMinutes" | "p
 
 export const entryFeeWords = (amountMinor: number): string => (amountMinor === 0 ? "Free" : formatDzd(amountMinor));
 
-/** What FootConnect does with the Entry Fee: nothing. */
-export const FEE_AT_VENUE = "You pay the Entry Fee at the venue. FootConnect doesn't handle it.";
+/** Who the Teams deal with about money, said wherever the Entry Fee is: FootConnect handles none of it (Spec 27). */
+export function collectsWords(t: Pick<Tournament, "hostId" | "pitchOwnerId" | "host" | "entryFeeAmountMinor">): string {
+  const who = `${t.host.displayName}, ${t.hostId === t.pitchOwnerId ? "the Pitch Owner" : "a Player"},`;
+  return `${who} ${t.entryFeeAmountMinor > 0 ? "collects the Entry Fee and " : ""}gives the prize. FootConnect doesn't.`;
+}
+
+/** What a list says about a tournament beside its name and dates. */
+export const listedTerms = (
+  t: Pick<TournamentSummary, "hostId" | "host" | "city" | "format" | "entryFeeAmountMinor" | "accepted" | "places">,
+  viewerId: string | undefined,
+): string[] => [
+  ...(t.hostId === viewerId ? ["You're the Host"] : []),
+  CITIES[t.city].name,
+  FORMAT_LABEL[t.format],
+  t.entryFeeAmountMinor > 0 ? `Entry Fee ${entryFeeWords(t.entryFeeAmountMinor)} to ${t.host.displayName}` : "Free entry",
+  `${t.accepted} of ${t.places} Teams`,
+];
 
 const STAGE_MATCHES: Record<TournamentStage, string> = {
   GROUP: "Group matches",
@@ -132,7 +148,10 @@ export function possibleDates(
 }
 
 /** "Group A", "Semi-final 1", "Final". */
-function stageName(match: Pick<TournamentMatch, "stage" | "group" | "number">, matches: readonly TournamentMatch[]): string {
+export function stageName(
+  match: Pick<TournamentMatch, "stage" | "group" | "number">,
+  matches: readonly Pick<TournamentMatch, "stage" | "number">[],
+): string {
   const name = tournamentStageName(match);
   if (match.stage === "GROUP" || match.stage === "FINAL") return name;
   return `${name} ${matches.filter((m) => m.stage === match.stage && m.number <= match.number).length}`;
@@ -244,21 +263,21 @@ const ENTRY_STATUS: Record<PlayerEntry["state"], StatusWords> = {
   REMOVED: { word: "Removed by the Host", kind: "closed" },
 };
 
-function paymentWords({ paymentStatus }: PlayerEntry, amountMinor: number): string {
-  if (paymentStatus === "PAID_AT_VENUE") return "Entry Fee: paid at the venue";
+function paymentWords({ paymentStatus }: PlayerEntry, { entryFeeAmountMinor, host }: Pick<Tournament, "entryFeeAmountMinor" | "host">): string {
+  if (paymentStatus === "PAID_AT_VENUE") return "Entry Fee: paid";
   if (paymentStatus === "WAIVED") return "Entry Fee: waived by the Host";
-  return `Entry Fee: ${formatDzd(amountMinor)} to pay at the venue`;
+  return `Entry Fee: ${formatDzd(entryFeeAmountMinor)} to pay to ${host.displayName}`;
 }
 
 /** The Entry of one of the viewer's Teams, with its Entry Fee once accepted, or why it was removed. */
 export function entryStatus(
   entry: PlayerEntry,
-  { entryFeeAmountMinor }: Pick<Tournament, "entryFeeAmountMinor">,
+  terms: Pick<Tournament, "entryFeeAmountMinor" | "host">,
 ): StatusWords & { detail: string | null } {
   const status = ENTRY_STATUS[entry.state];
   if (entry.state === "REMOVED") return { ...status, detail: entry.removalReason && `“${entry.removalReason}”` };
-  const hasFee = entry.state === "ACCEPTED" && entryFeeAmountMinor > 0;
-  return { ...status, detail: hasFee ? paymentWords(entry, entryFeeAmountMinor) : null };
+  const hasFee = entry.state === "ACCEPTED" && terms.entryFeeAmountMinor > 0;
+  return { ...status, detail: hasFee ? paymentWords(entry, terms) : null };
 }
 
 /** A tournament's status in a list: the viewer's Entry until the draw, then where the tournament stands. */

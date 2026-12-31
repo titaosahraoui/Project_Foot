@@ -96,6 +96,14 @@ export const queryKeys = {
   tournament: (id: string) => ["tournament", id] as const,
   /** What a Team already has on a tournament's days, before its Captain asks. */
   tournamentEntryCheck: (id: string, teamId: string) => ["tournament-entry-check", id, teamId] as const,
+  /** Every Team that asked, for the Host. */
+  tournamentEntries: (id: string) => ["tournament-entries", id] as const,
+  /** Whether the Player can host a tournament, and the one they host. */
+  tournamentHosting: ["tournament-hosting"] as const,
+  /** A tournament while its Pitch Owner and its Host agree on it. */
+  tournamentProposal: (id: string) => ["tournament-proposal", id] as const,
+  /** Every Pitch with a Game Option in this Format, for a Host to choose from. */
+  pitchesToHost: (format: MatchFormat) => ["pitches-to-host", format] as const,
   /** The tournaments a Team has won. */
   tournamentsWon: (teamId: string) => ["tournaments-won", teamId] as const,
   challengeInbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>

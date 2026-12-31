@@ -88,6 +88,12 @@ import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { PushOfferScreen } from "./src/screens/PushOfferScreen";
 import { TournamentScreen } from "./src/screens/TournamentScreen";
 import { EnterTournamentScreen } from "./src/screens/EnterTournamentScreen";
+import { HostTournamentScreen } from "./src/screens/HostTournamentScreen";
+import { HostPitchScreen } from "./src/screens/HostPitchScreen";
+import { TournamentProposalScreen } from "./src/screens/TournamentProposalScreen";
+import { OpenEntriesScreen } from "./src/screens/OpenEntriesScreen";
+import { EditTournamentScreen } from "./src/screens/EditTournamentScreen";
+import { TournamentReasonScreen } from "./src/screens/TournamentReasonScreen";
 import { WhereYouPlayScreen } from "./src/screens/WhereYouPlayScreen";
 
 // The app has one theme. RNR's components use dark: classes, so force dark before the first render.
@@ -202,6 +208,12 @@ const SHARED_SCREENS: Record<
   Tournament: { component: TournamentScreen, options: { title: "Tournament" } },
   // Up to 62 dates, so the sheet opens full height and scrolls.
   EnterTournament: { component: EnterTournamentScreen, options: { title: "Ask to enter", ...sheetOptions, sheetAllowedDetents: [1] } },
+  HostTournament: { component: HostTournamentScreen, options: { title: "Host a tournament" } },
+  HostPitch: { component: HostPitchScreen, options: { title: "Choose a Pitch", ...sheetOptions, sheetAllowedDetents: [1] } },
+  TournamentProposal: { component: TournamentProposalScreen, options: { title: "Your proposal" } },
+  OpenEntries: { component: OpenEntriesScreen, options: { title: "Open entries" } },
+  EditTournament: { component: EditTournamentScreen, options: { title: "Edit the tournament" } },
+  TournamentReason: { component: TournamentReasonScreen, options: { title: "Give a reason", ...sheetOptions } },
 };
 
 /**

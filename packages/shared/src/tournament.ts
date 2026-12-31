@@ -415,7 +415,7 @@ export type TournamentEntryCheck = z.infer<typeof tournamentEntryCheckSchema>;
 
 /** A tournament in a Player's list. */
 export const tournamentSummarySchema = hostedTournamentSchema
-  .omit({ pitchOwnerId: true, host: true, price: true, waiting: true, paid: true, scoresToEnter: true })
+  .omit({ pitchOwnerId: true, price: true, waiting: true, paid: true, scoresToEnter: true })
   .extend({
     city: citySchema,
     /** The Entries of the Player's own Teams. */

@@ -40,3 +40,23 @@ export function useIdempotencyKey(): {
 
   return { idempotencyKey: key, resetKey };
 }
+
+/**
+ * Keys that follow the request: sending the same one again keeps its key, so a lost answer never
+ * does it twice, and any change is a new request. Call `settle` once a command has succeeded.
+ */
+export function commandKeys(): { keyFor: (request: unknown) => string; settle: () => void } {
+  let last: { request: string; key: string } | undefined;
+  return {
+    keyFor: (request) => {
+      const text = JSON.stringify(request);
+      if (last?.request !== text) last = { request: text, key: generateIdempotencyKey() };
+      return last.key;
+    },
+    settle: () => {
+      last = undefined;
+    },
+  };
+}
+
+export const useCommandKeys = () => useState(commandKeys)[0];
