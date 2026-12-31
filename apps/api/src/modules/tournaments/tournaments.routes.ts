@@ -4,14 +4,16 @@ import { requireAuth } from "../../middleware/require-auth";
 import { requireRole } from "../../middleware/require-role";
 import { tournamentEntriesRouter } from "./entries/entries.routes";
 import { tournamentMovesRouter } from "./moves/moves.routes";
+import { tournamentPlayerViewRouter } from "./player-view/player-view.routes";
 import { tournamentScoresRouter } from "./scores/scores.routes";
 import * as c from "./tournaments.controller";
 
 export const tournamentsRouter: Router = Router();
 
 tournamentsRouter.use(requireAuth);
-// Before the rest, because Captains use it too.
+// Before the rest, because Players use them too.
 tournamentsRouter.use("/:id/entries", tournamentEntriesRouter);
+tournamentsRouter.use(tournamentPlayerViewRouter);
 
 /** For the Pitch's owner only, who is the Host of every tournament for now (Spec 26). */
 tournamentsRouter.use(requireRole("PITCH_OWNER"));

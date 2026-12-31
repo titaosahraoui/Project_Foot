@@ -42,6 +42,11 @@ describe("SHARED_PAGES", () => {
     expect(SHARED_PAGES).toContain("JoinTeam");
   });
 
+  it("holds a tournament, which Play and every Team page open, and its Ask to enter sheet", () => {
+    expect(SHARED_PAGES).toContain("Tournament");
+    expect(SHARED_PAGES).toContain("EnterTournament");
+  });
+
   it("holds each page once", () => {
     expect(new Set(SHARED_PAGES).size).toBe(SHARED_PAGES.length);
   });

@@ -84,6 +84,9 @@ export type SharedPagesParamList = {
   WhereYouPlay: undefined;
   /** "Know when they answer": a sheet that offers notifications by itself, after an action that starts a wait. */
   PushOffer: undefined;
+  Tournament: { tournamentId: string };
+  /** Ask to enter: a sheet with every date the Team could play, and its clashes. */
+  EnterTournament: { tournamentId: string };
 };
 
 export type HomeStackParamList = SharedPagesParamList & {

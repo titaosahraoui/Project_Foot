@@ -30,8 +30,17 @@ function dayWords(ms: number, nowMs: number): string {
   if (diff === 0) return "Today";
   if (diff === 1) return "Tomorrow";
   if (diff === -1) return "Yesterday";
+  return dateWords(ms);
+}
+
+function dateWords(ms: number): string {
   const wall = algiersWall(ms);
   return `${DAY_NAMES[wall.getUTCDay()]} ${wall.getUTCDate()} ${MONTH_NAMES[wall.getUTCMonth()]}`;
+}
+
+/** The Algiers day of a moment, never relative to now: "Sat 12 Dec". */
+export function formatDate(iso: string): string {
+  return dateWords(Date.parse(iso));
 }
 
 /** The Algiers day of a moment, relative to now: "Today", "Tomorrow", "Yesterday" or "Sat 12 Dec". */

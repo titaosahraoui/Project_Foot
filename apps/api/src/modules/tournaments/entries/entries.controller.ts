@@ -3,6 +3,7 @@ import {
   askToEnterTournamentSchema,
   removeTournamentEntrySchema,
   updateEntryFeePaymentSchema,
+  withdrawTournamentEntrySchema,
 } from "@footconnect/shared";
 import { requireKey } from "../tournaments.controller";
 import * as service from "./entries.service";
@@ -31,7 +32,9 @@ export async function declineEntryHandler(req: Request, res: Response): Promise<
 }
 
 export async function withdrawEntryHandler(req: Request, res: Response): Promise<void> {
-  res.json(await service.withdrawEntry(req.userId!, req.params.id!, req.params.entryId!, requireKey(req)));
+  const key = requireKey(req);
+  const input = withdrawTournamentEntrySchema.parse(req.body);
+  res.json(await service.withdrawEntry(req.userId!, req.params.id!, req.params.entryId!, input, key));
 }
 
 export async function removeEntryHandler(req: Request, res: Response): Promise<void> {

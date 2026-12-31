@@ -121,6 +121,8 @@ import type {
   CheckTournamentScheduleInput,
   HostedTournament,
   MoveTournamentMatchInput,
+  PlayerTournament,
+  PlayerTournaments,
   ProposeTournamentScheduleInput,
   PublishTournamentInput,
   RemoveTournamentEntryInput,
@@ -130,8 +132,10 @@ import type {
   TournamentEntryCheck,
   TournamentSchedule,
   TournamentScoreInput,
+  TournamentWon,
   UpdateEntryFeePaymentInput,
   UpdateTournamentInput,
+  WithdrawTournamentEntryInput,
   TransferCaptainInput,
   UpdateGameOptionInput,
   UpdatePitchInput,
@@ -437,10 +441,18 @@ export interface ApiClient {
   ): Promise<TournamentEntry>;
   updateEntryFeePayment(id: string, entryId: string, input: UpdateEntryFeePaymentInput): Promise<TournamentEntry>;
 
-  // Tournaments, for the Captain of a Team that enters
+  // Tournaments, for Players. Any of them can read, and the Captain enters.
+  listPlayerTournaments(): Promise<PlayerTournaments>;
+  getPlayerTournament(id: string): Promise<PlayerTournament>;
+  listTournamentsWon(teamId: string): Promise<TournamentWon[]>;
   checkTournamentEntry(id: string, teamId: string): Promise<TournamentEntryCheck>;
   askToEnterTournament(id: string, teamId: string, idempotencyKey: string): Promise<TournamentEntry>;
-  withdrawTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
+  withdrawTournamentEntry(
+    id: string,
+    entryId: string,
+    input: WithdrawTournamentEntryInput,
+    idempotencyKey: string,
+  ): Promise<TournamentEntry>;
 
   // What an owner's Pitches bring in, and the Bookings behind it
   getInsights(query: InsightsQuery): Promise<Insights>;
@@ -977,6 +989,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
+    listPlayerTournaments: () => request<PlayerTournaments>("/api/v1/tournaments"),
+    getPlayerTournament: (id) => request<PlayerTournament>(`/api/v1/tournaments/${id}/player-view`),
+    listTournamentsWon: (teamId) => request<TournamentWon[]>(`/api/v1/tournaments/won?teamId=${teamId}`),
     checkTournamentEntry: (id, teamId) =>
       request<TournamentEntryCheck>(`/api/v1/tournaments/${id}/entries/check?teamId=${teamId}`),
     askToEnterTournament: (id, teamId, idempotencyKey) =>
@@ -985,10 +1000,11 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         headers: { "Idempotency-Key": idempotencyKey },
         body: json({ teamId }),
       }),
-    withdrawTournamentEntry: (id, entryId, idempotencyKey) =>
+    withdrawTournamentEntry: (id, entryId, input, idempotencyKey) =>
       request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/withdraw`, {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
       }),
     getInsights: (query) =>
       request<Insights>(`/api/v1/bookings/owner/insights${insightsQueryString(query)}`),

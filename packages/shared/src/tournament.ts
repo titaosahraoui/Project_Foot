@@ -303,6 +303,12 @@ export type TournamentEntryState = z.infer<typeof tournamentEntryStateSchema>;
 export const askToEnterTournamentSchema = z.object({ teamId: z.string().uuid() }).strict();
 export type AskToEnterTournamentInput = z.infer<typeof askToEnterTournamentSchema>;
 
+/** Where the tournament stood when the Captain read what withdrawing costs. The Draw changes that. */
+export const withdrawTournamentEntrySchema = z
+  .object({ status: tournamentStatusSchema.extract(["OPEN", "DRAWN"]) })
+  .strict();
+export type WithdrawTournamentEntryInput = z.infer<typeof withdrawTournamentEntrySchema>;
+
 export const removeTournamentEntrySchema = z.object({ reason: reasonSchema }).strict();
 export type RemoveTournamentEntryInput = z.infer<typeof removeTournamentEntrySchema>;
 
@@ -336,8 +342,13 @@ export const tournamentEntrySchema = z
   .strict();
 export type TournamentEntry = z.infer<typeof tournamentEntrySchema>;
 
-/** The matches a Team already has on the tournament's days, for its Captain to see before asking. */
+/** What a Team already has on the tournament's days, for its Captain to see before asking. */
 export const tournamentEntryCheckSchema = z.object({
+  /** The tournament's own matches when this was checked. */
+  schedule: z.array(tournamentMatchSchema.pick({ number: true, stage: true, startAt: true, endAt: true })),
+  /** Another tournament the Team is in, with dates in common. The Team can't ask while it is. */
+  overlapping: tournamentSchema.pick({ id: true, name: true }).nullable(),
+  /** Its matches. They don't stop it from asking. */
   matches: z.array(
     z.object({
       id: z.string().uuid(),
@@ -348,3 +359,59 @@ export const tournamentEntryCheckSchema = z.object({
   ),
 });
 export type TournamentEntryCheck = z.infer<typeof tournamentEntryCheckSchema>;
+
+/** A tournament in a Player's list. */
+export const tournamentSummarySchema = hostedTournamentSchema
+  .omit({ waiting: true, paid: true })
+  .extend({
+    city: citySchema,
+    /** The Entries of the Player's own Teams. */
+    entries: z.array(z.object({ teamId: z.string().uuid(), state: tournamentEntryStateSchema }).strict()),
+  })
+  .strict();
+export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
+
+/** How long a tournament that is over or cancelled stays in the list of the Teams that were in it. */
+export const TOURNAMENT_KEPT_DAYS = 30;
+
+export const playerTournamentsSchema = z
+  .object({
+    /** Where one of the Player's Teams is in, or waits for an answer: the current ones by first match, then the past ones. */
+    yours: z.array(tournamentSummarySchema),
+    /** The others open for entries in the Player's cities, by first match. */
+    inYourCities: z.array(tournamentSummarySchema),
+  })
+  .strict();
+export type PlayerTournaments = z.infer<typeof playerTournamentsSchema>;
+
+/** The Entry of one of the Player's own Teams. */
+export const playerEntrySchema = tournamentEntrySchema
+  .pick({ id: true, state: true, paymentStatus: true })
+  .extend({
+    teamId: z.string().uuid(),
+    /** Why the Host removed the Team. */
+    removalReason: z.string().nullable(),
+    /** False once the Team has no match left to play, and after it has left. */
+    canWithdraw: z.boolean(),
+  })
+  .strict();
+export type PlayerEntry = z.infer<typeof playerEntrySchema>;
+
+/** The tournament page of the Player app. */
+export const playerTournamentSchema = tournamentSchema
+  .extend({
+    host: z.object({ displayName: z.string() }).strict(),
+    /** Where its matches are played. */
+    pitches: z.array(z.object({ id: z.string().uuid(), name: z.string(), address: z.string() }).strict()),
+    /** The Teams accepted, in the order they asked. */
+    teams: z.array(tournamentTeamSchema),
+    entries: z.array(playerEntrySchema),
+  })
+  .strict();
+export type PlayerTournament = z.infer<typeof playerTournamentSchema>;
+
+export const tournamentsWonQuerySchema = z.object({ teamId: z.string().uuid() }).strict();
+
+/** A tournament a Team has won, for its page. */
+export const tournamentWonSchema = tournamentSchema.pick({ id: true, name: true });
+export type TournamentWon = z.infer<typeof tournamentWonSchema>;

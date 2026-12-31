@@ -1,5 +1,6 @@
 export { ConfirmDialog } from "./ConfirmDialog";
 export { CopyStatusLine } from "./CopyStatusLine";
+export { Fact } from "./Fact";
 export { LargeTitle } from "./LargeTitle";
 export { ListRow } from "./ListRow";
 export { Pager } from "./Pager";

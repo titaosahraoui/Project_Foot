@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatClock,
+  formatDate,
   formatDay,
   formatDue,
   formatDuration,
@@ -18,6 +19,10 @@ describe("formatDay", () => {
     expect(formatDay("2026-12-10T17:00:00Z", now)).toBe("Yesterday");
     expect(formatDay("2026-12-12T18:00:00Z", new Date("2026-12-01T10:00:00Z"))).toBe("Sat 12 Dec");
   });
+});
+
+it("gives the date alone, also for today", () => {
+  expect(formatDate("2026-12-11T23:30:00Z")).toBe("Sat 12 Dec");
 });
 
 describe("formatExpiry", () => {

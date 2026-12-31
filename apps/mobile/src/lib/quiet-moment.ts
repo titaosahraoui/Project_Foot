@@ -41,6 +41,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
   Leaderboard: "page",
   RecommendedOpponents: "page",
   Invitations: "page",
+  Tournament: "page",
 
   LookingForMatchEditor: "form",
   CreateTeam: "form",
@@ -59,6 +60,7 @@ const PAGE_KINDS: Record<RouteName, PageKind> = {
   DivisionLadder: "sheet",
   WhereYouPlay: "sheet",
   PushOffer: "sheet",
+  EnterTournament: "sheet",
 
   ChoosePitch: "booking",
   ChooseGameOption: "booking",

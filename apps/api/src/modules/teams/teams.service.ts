@@ -282,6 +282,11 @@ export async function getMyTeams(userId: string): Promise<TeamDetail[]> {
   });
 }
 
+/** The Teams the Player is in now, archived ones included. */
+export function getActiveTeamIds(userId: string): Promise<string[]> {
+  return repo.findMyTeamIds(userId);
+}
+
 export async function updateTeam(
   teamId: string,
   userId: string,

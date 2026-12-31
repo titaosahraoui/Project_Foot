@@ -90,6 +90,14 @@ export const queryKeys = {
     params === undefined
       ? (["pitch-slots-for-challenge", pitchId] as const)
       : (["pitch-slots-for-challenge", pitchId, params] as const),
+  /** Play's tournaments: they follow from the Player's cities and Teams. Without both, every list. */
+  tournaments: (viewer?: { cities: readonly City[]; teamIds: readonly string[] }): readonly unknown[] =>
+    viewer === undefined ? (["tournaments"] as const) : (["tournaments", viewer] as const),
+  tournament: (id: string) => ["tournament", id] as const,
+  /** What a Team already has on a tournament's days, before its Captain asks. */
+  tournamentEntryCheck: (id: string, teamId: string) => ["tournament-entry-check", id, teamId] as const,
+  /** The tournaments a Team has won. */
+  tournamentsWon: (teamId: string) => ["tournaments-won", teamId] as const,
   challengeInbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>
     params === undefined ? (["challengeInbox"] as const) : (["challengeInbox", teamId ?? "all", params] as const),
   challengeOutbox: (teamId?: string, params?: { page: number; pageSize: number }): readonly unknown[] =>

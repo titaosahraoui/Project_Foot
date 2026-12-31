@@ -32,6 +32,7 @@ import { isCaptainMember, summarizeTeamDetail, teamTitleDetails } from "../../li
 import type { LineupPickResult } from "../../navigation";
 import { FONT } from "../../theme/font-names";
 import { HomeTitle, NextMatchCard, SectionHeading, TeamStanding } from "../home";
+import { TournamentsWon } from "../tournament";
 import { CaptainActions } from "./CaptainActions";
 import { FormatChips } from "./FormatChips";
 import { InviteTeam } from "./InviteTeam";
@@ -204,6 +205,7 @@ export function TeamPage({
         queryClient.invalidateQueries({ queryKey: queryKeys.teamReliability(teamId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.teamLink(teamId) }),
         queryClient.invalidateQueries({ queryKey: queryKeys.teamRatingHistory(teamId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tournamentsWon(teamId) }),
       ]);
     } finally {
       setRefreshing(false);
@@ -261,8 +263,9 @@ export function TeamPage({
           </Panel>
         ) : null}
 
-        <Entrance index={0}>
+        <Entrance index={0} style={{ gap: 10 }}>
           <TeamStanding team={team} onOpenLeaderboard={() => navigation.navigate("Leaderboard")} />
+          <TournamentsWon teamId={teamId} onOpen={(tournamentId) => navigation.navigate("Tournament", { tournamentId })} />
         </Entrance>
 
         <Entrance index={1} style={{ gap: 12 }}>
