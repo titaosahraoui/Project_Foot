@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameOption, PitchDetail, TournamentProposal, TournamentSchedule } from "@footconnect/shared";
 import { checkScheduleOptions } from "./newTournament";
-import { answeredCopy, checkOffer, heldMatches, offerCloses, offerForm, offerStartNote, offerTotal, pitchesInCity, proposalDays, proposalsToAnswer } from "./tournamentProposals";
+import { answeredCopy, checkOffer, earliestClosing, heldMatches, offerCloses, offerForm, offerStartNote, offerTotal, pitchesInCity, proposalDays, proposalsToAnswer } from "./tournamentProposals";
 
 const NOW = new Date("2027-02-01T10:10:00Z"); // 11:10 in Algiers
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -87,8 +87,11 @@ describe("the offer's schedule", () => {
     expect(check).toMatchObject({ ok: true, input: { closesAt: "2027-02-03T11:30:00.000Z" } });
   });
 
-  it("keeps that time ahead while the owner works on the offer", () => {
-    expect(offerCloses(new Date(NOW.getTime() + 2 * 3_600_000))).toEqual({ closesDay: "2027-02-03", closesTime: "14:30" });
+  it("keeps that time ahead while the owner works on the offer, and still takes a match at the API's own limit", () => {
+    const later = new Date(NOW.getTime() + 2 * 3_600_000);
+    expect(offerCloses(later)).toEqual({ closesDay: "2027-02-03", closesTime: "14:30" });
+    // 48 hours to the minute, on the next half-hour: matches start on one.
+    expect(earliestClosing(later)).toBe("2027-02-03T12:30:00.000Z");
   });
 
   it("says from when a match can start, and why", () => {

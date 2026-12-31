@@ -30,6 +30,8 @@ type WithTimes<T> = T & Required<Pick<PublishTournamentInput, "matches" | "accep
 interface TimesTarget<Terms, Result> {
   send: (input: WithTimes<Terms>, idempotencyKey: string) => Promise<Result>;
   onSent: (result: Result) => void;
+  /** When entries close, for the check, where the form's own leaves time to spare. */
+  closesAt?: string;
   words: {
     /** No answer came back, so it may have worked. */
     unanswered: string;
@@ -43,7 +45,7 @@ interface TimesTarget<Terms, Result> {
  * The times of a tournament that isn't published yet: proposed by the API, moved by the owner, and checked against
  * the calendar while they are on screen. They belong to the Pitches, days and hours they were proposed for.
  */
-export function useNewTournament<Terms extends object, Result>(form: NewTournamentForm, { send, onSent, words }: TimesTarget<Terms, Result>) {
+export function useNewTournament<Terms extends object, Result>(form: NewTournamentForm, { send, onSent, closesAt: checkedClosesAt, words }: TimesTarget<Terms, Result>) {
   const queryClient = useQueryClient();
   const { keyFor } = useCommandKeys();
   const [times, setTimes] = useState<{ key: string; matches: TournamentSchedule["matches"]; isMoved: boolean } | null>(null);
@@ -51,7 +53,7 @@ export function useNewTournament<Terms extends object, Result>(form: NewTourname
   const [unanswered, setUnanswered] = useState<WithTimes<Terms> | null>(null);
 
   const options = checkScheduleOptions(form);
-  const closesAt = closesAtOf(form);
+  const closesAt = checkedClosesAt ?? closesAtOf(form);
   const planned = times && options.ok && times.key === timesKey(options.input) ? times : null;
   const input = planned && closesAt ? checkInput(form, closesAt, planned.matches) : null;
   const queryKey = queryKeys.tournamentScheduleCheck(input);
@@ -60,7 +62,7 @@ export function useNewTournament<Terms extends object, Result>(form: NewTourname
   const proposing = useMutation({
     mutationFn: (wanted: ProposeTournamentScheduleInput) => api.proposeTournamentSchedule(wanted),
     onSuccess: (proposed, wanted) => {
-      queryClient.setQueryData(queryKeys.tournamentScheduleCheck(checkInput(wanted, wanted.closesAt, proposed.matches)), proposed);
+      queryClient.setQueryData(queryKeys.tournamentScheduleCheck(checkInput(wanted, checkedClosesAt ?? wanted.closesAt, proposed.matches)), proposed);
       setTimes({ key: timesKey(wanted), matches: proposed.matches, isMoved: false });
     },
   });

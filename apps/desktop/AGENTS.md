@@ -94,7 +94,7 @@ apps/desktop/
 
 - What the Pitch Owner can do comes from `ownerActions` (`lib/tournaments.ts`), the shared `tournamentActions` for them. Never compare the state or the Host in a component to show a button.
 - A proposal isn't in the list of tournaments. `proposalsQuery` (`lib/tournamentQueries.ts`) reads those that wait for the owner or for the Host, and an offer brings the times it holds. Requests, its badge, Needs your action and Schedule share it. An offer is never on Today: its first match is at least 4 days away, and it waits 2.
-- An offer is the schedule step of a New tournament, with the Price as its second step. `useNewTournament` runs both. The Host chooses the closing date later, so the form of an offer has the earliest one (`offerCloses`), which moves on with the clock.
+- An offer is the schedule step of a New tournament, with the Price as its second step. `useNewTournament` runs both. The Host chooses the closing date later, so an offer goes by the earliest one, which moves on with the clock: times are proposed for an hour later (`offerCloses`) and checked against the real limit (`earliestClosing`).
 - A Pitch's `city` is part of its address. Its City is `cityAt` its position, as in the API (`pitchesInCity`).
 
 **Insights (#335, #336).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`, the exported file in `lib/insightsExport.ts`. The API works out every number, so never add one up here.

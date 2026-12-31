@@ -60,12 +60,15 @@ export function answeredCopy({ status, respondBy, host, name }: Pick<TournamentP
 export const pitchesInCity = <P extends Pick<Pitch, "lat" | "lng">>(pitches: readonly P[], city: City): P[] => pitches.filter((pitch) => cityAt(pitch) === city);
 
 /**
- * The Host chooses the closing date later, so the form of an offer has the earliest one: once their time to
- * answer is over, and an hour more in which to send the offer.
+ * The Host chooses the closing date later, so an offer goes by the earliest one: when their time to answer
+ * is over, for an offer sent at this moment. Matches start on the half-hour, so it is on one too.
  */
+export const earliestClosing = (sentAt: Date): string =>
+  new Date(Math.ceil((sentAt.getTime() + TOURNAMENT_OFFER_HOURS * HOUR_MS) / HALF_HOUR_MS) * HALF_HOUR_MS).toISOString();
+
+/** The one that times are proposed for: it leaves the owner an hour to send the offer. */
 export function offerCloses(now: Date): Pick<NewTournamentForm, "closesDay" | "closesTime"> {
-  const closesAt = Math.ceil((now.getTime() + (TOURNAMENT_OFFER_HOURS + 1) * HOUR_MS) / HALF_HOUR_MS) * HALF_HOUR_MS;
-  const { dateStr, timeStr } = utcIsoToAlgiersLocal(new Date(closesAt).toISOString());
+  const { dateStr, timeStr } = utcIsoToAlgiersLocal(earliestClosing(new Date(now.getTime() + HOUR_MS)));
   return { closesDay: dateStr, closesTime: timeStr };
 }
 
