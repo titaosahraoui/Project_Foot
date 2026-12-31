@@ -1277,16 +1277,8 @@ export async function resetAndSeed(
     });
 
     const played = playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now);
-    const named = { tournamentId: id, tournamentName: t.name };
     if (!drawnAt) {
-      const startAt = played.map((match) => match.startAt).reduce((a, b) => (a < b ? a : b));
-      const payload = {
-        ...named,
-        city: pitch.city,
-        format: SEED_FORMAT,
-        startAt: startAt.toISOString(),
-        closesAt: closesAt.toISOString(),
-      } satisfies TournamentOpenedPayload;
+      const payload = { tournamentId: id } satisfies TournamentOpenedPayload;
       tournamentEvents.push({ eventType: "tournament.opened", eventKey: `tournament:opened:${id}`, payload });
     } else if (played.some((match) => match.startAt > now)) {
       const teams = Object.entries(t.groups!).flatMap(([group, inGroup]) =>
@@ -1301,7 +1293,7 @@ export async function resetAndSeed(
             })),
         })),
       );
-      const payload = { ...named, teams } satisfies TournamentDrawnPayload;
+      const payload = { tournamentId: id, tournamentName: t.name, teams } satisfies TournamentDrawnPayload;
       tournamentEvents.push({ eventType: "tournament.drawn", eventKey: `tournament:drawn:${id}`, payload });
     }
 

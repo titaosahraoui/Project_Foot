@@ -193,14 +193,14 @@ export async function announceCancellations(
   tx: RepositoryContext,
 ): Promise<void> {
   const matches = await repo.findMatchDetailsByIds(matchIds, tx);
+  // A Player who joined since the match was scheduled may only have heard that it was moved.
+  const moves = await notificationsService.getEventKeys(matchIds.map(movedKey), tx);
   // Nobody who hasn't been asked yet needs to hear about it at all.
-  await notificationsService.withdrawOutboxEvents(matchIds.map(scheduledKey), new Date(), tx);
+  await notificationsService.withdrawOutboxEvents([...matchIds.map(scheduledKey), ...moves], new Date(), tx);
   await notificationsService.dropPushesAboutMatches(matchIds, tx);
 
   const cancelled = await withSides(matches, tx);
   const tournaments = await tournamentsOf(matches, tx);
-  // A Player who joined since may only have heard that it was moved.
-  const moves = await notificationsService.getEventKeys(matchIds.map(movedKey), tx);
   const toTell = cancelled.flatMap(({ match, sides }) =>
     sides.flatMap(({ teamId, captainId, players }) =>
       players

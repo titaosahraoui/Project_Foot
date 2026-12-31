@@ -291,11 +291,10 @@ export async function removeEntry(
       const current = await requireEntry(tournamentId, id, tx);
       if (current.state === "REMOVED") return id;
       if (current.state !== "ACCEPTED") throw conflict("This Team isn't in the tournament");
-      const toldUserIds = await teamsService.getCaptainsOf([current.teamId], tx);
+      const toldUserIds = await announceEntry(tournament, current, "tournament.entry_removed", now, tx, reason);
       const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason, toldUserIds };
       const removal = { state: "REMOVED" as const, removalReason: reason };
       scheduled = await leaveTournament(tournament, current, removal, cancellation, tx);
-      await announceEntry(tournament, current, "tournament.entry_removed", now, tx, reason);
       return id;
     },
   );

@@ -149,6 +149,14 @@ export async function getMatchTournaments(
   return new Map(matches.map(({ id, stage, group, tournament }) => [id, { ...tournament, stage, group }]));
 }
 
+/** What there is to say about a tournament a Team can ask to enter, or null once none can. */
+export async function getOpening(id: string, now: Date) {
+  const { name, city, format, status, closesAt, matches } = await requireTournament(id);
+  if (status !== "OPEN" || closesAt <= now) return null;
+  const startAt = new Date(Math.min(...matches.map((match) => match.startAt.getTime())));
+  return { name, city, format, startAt: startAt.toISOString(), closesAt: closesAt.toISOString() };
+}
+
 /** The tournament of a match, and the number of each of its matches, which say which comes first. */
 export async function getMatchNumbers(
   tournamentMatchId: string,
@@ -346,7 +354,7 @@ export async function publishTournament(
         scheduled,
         tx,
       );
-      await announceOpening(await requireTournament(id, tx), tx);
+      await announceOpening(id, tx);
       return id;
     };
     const { id, isNew } = await runOnce(

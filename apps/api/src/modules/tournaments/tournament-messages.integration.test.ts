@@ -96,7 +96,7 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
       name: "Casbah Night Cup",
       places: 8,
       durationMinutes: 60,
-      format: "FIVE_A_SIDE",
+      format: "SEVEN_A_SIDE",
       entryFeeAmountMinor: 500_000,
       prize: "50 000 DZD",
       closesAt: algiersTime(FIRST_DAY + 55, 12).toISOString(),
@@ -107,6 +107,8 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
     const { status, body } = await publish();
     expect(status, JSON.stringify(body)).toBe(201);
     expect((await publish()).body.id).toBe(body.id);
+    // The Host corrects it before the message goes out.
+    expect((await send("patch", `${BASE}/${body.id}`, host.token, { format: "FIVE_A_SIDE" })).status).toBe(200);
 
     expect(await told(both.team.captainId, body)).toMatchObject([
       { type: "TOURNAMENT_OPENED", body: expect.stringContaining("Casbah Night Cup"), resourceType: "tournament", resourceId: body.id },
@@ -186,6 +188,12 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
     prisma.matchReply.create({ data: { matchId, teamId, userId, setById: userId, answer: reply } });
   const cancel = (id: string) => command(`${id}/cancel`, host.token, { reason: "The floodlights are out" });
   const count = (types: string[], type: string) => types.filter((t) => t === type).length;
+  const moveEarlier = ({ id }: Tournament, match: Tournament["matches"][number], hours: number) =>
+    command(`${id}/matches/${match.id}/move`, host.token, {
+      pitchId: match.pitchId,
+      startAt: new Date(new Date(match.startAt).getTime() - hours * HOUR_MS).toISOString(),
+      reason: "The Pitch is flooded",
+    });
 
   describe("that is cancelled", () => {
     it("tells the Captains once, and the other Players of each match they had heard of", async () => {
@@ -205,8 +213,9 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
       expect(player).not.toContain("TOURNAMENT_CANCELLED");
     });
 
-    it("before the message about the draw was sent, doesn't tell the Players of matches they never had", async () => {
+    it("before the messages about the draw and a move were sent, doesn't tell the Players of matches they never had", async () => {
       const tournament = await drawTestTournament(host, captains, { firstDay: FIRST_DAY + 80 });
+      await moveEarlier(tournament, matchesOf(tournament, captains[0]!.team.id)[0]!, 8);
       await cancel(tournament.id);
       expect(await typesTold(captains[0]!.team.captainId, tournament)).toEqual(["TOURNAMENT_CANCELLED"]);
       expect(await told(playerId, tournament)).toEqual([]);
@@ -242,15 +251,9 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
     const [match, other] = matchesOf(tournament, team.id) as [Tournament["matches"][number], Tournament["matches"][number]];
     for (const userId of [team.captainId, playerId]) await answer(match.matchId!, team.id, userId, "OUT");
     await tellEveryone();
-    const move = ({ id, pitchId, startAt }: typeof match, hours: number) =>
-      command(`${tournament.id}/matches/${id}/move`, host.token, {
-        pitchId,
-        startAt: new Date(new Date(startAt).getTime() - hours * HOUR_MS).toISOString(),
-        reason: "The Pitch is flooded",
-      });
-    await move(match, 8);
-    await move(match, 7);
-    await move(other, 8);
+    await moveEarlier(tournament, match, 8);
+    await moveEarlier(tournament, match, 7);
+    await moveEarlier(tournament, other, 8);
 
     const moved = (await told(team.captainId, tournament)).filter(({ type }) => type === "MATCH_MOVED");
     expect(moved.map(({ resourceId }) => resourceId)).toEqual([match.matchId, match.matchId, other.matchId]);
@@ -272,15 +275,14 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
     await tellEveryone();
     const [joinerId] = (await createTestPlayers(1)) as [string];
     await prisma.teamMembership.create({ data: { teamId: team.id, userId: joinerId, role: "MEMBER" } });
-    const [{ id, matchId, pitchId, startAt }] = matchesOf(tournament, team.id) as [Tournament["matches"][number]];
-    const earlier = new Date(new Date(startAt).getTime() - 8 * HOUR_MS).toISOString();
-    await command(`${tournament.id}/matches/${id}/move`, host.token, { pitchId, startAt: earlier, reason: "Another event" });
+    const [match] = matchesOf(tournament, team.id) as [Tournament["matches"][number]];
+    await moveEarlier(tournament, match, 8);
     await tellEveryone();
-    await command(`${tournament.id}/cancel`, host.token, { reason: "The floodlights are out" });
+    await cancel(tournament.id);
 
     expect(await told(joinerId, tournament)).toMatchObject([
-      { type: "MATCH_MOVED", resourceId: matchId },
-      { type: "MATCH_CANCELLED", resourceId: matchId },
+      { type: "MATCH_MOVED", resourceId: match.matchId },
+      { type: "MATCH_CANCELLED", resourceId: match.matchId },
     ]);
   });
 

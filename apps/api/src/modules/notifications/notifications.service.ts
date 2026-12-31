@@ -2,11 +2,9 @@ import {
   createNotificationInputSchema,
   divisionName,
   listNotificationsQuerySchema,
-  type City,
   type CreateNotificationInput,
   type DivisionLevel,
   type ListNotificationsQuery,
-  type MatchFormat,
   type MatchReplyCounts,
   type MarkAllNotificationsReadResult,
   type NotificationDto,
@@ -18,6 +16,7 @@ import { computeBackoffMs } from "../../lib/backoff";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as teamsService from "../teams/teams.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
 import * as repo from "./notifications.repository";
 import * as pushService from "./push/push.service";
@@ -176,10 +175,6 @@ async function resolveCaptainId(teamId?: string | null): Promise<string | null> 
   }
 }
 
-/** The Team's Captain, or nobody once it has no Player left. */
-const captainsOf = ({ members }: Awaited<ReturnType<typeof teamsService.getTeam>>): string[] =>
-  members.filter((member) => member.teamRole === "CAPTAIN").map(({ userId }) => userId);
-
 /** The one Captain an event is for. None if their Team has no Player left. */
 async function resolveOneCaptain(
   field: string,
@@ -189,7 +184,8 @@ async function resolveOneCaptain(
   if (captainId) return [captainId];
   if (!teamId) throw new Error(`Missing ${field} in payload`);
   // Not `resolveCaptainId`: a failed read must fail the event, so it is tried again.
-  return captainsOf(await teamsService.getTeam(teamId));
+  const team = await teamsService.getTeam(teamId);
+  return team.members.filter((m) => m.teamRole === "CAPTAIN").map((m) => m.userId);
 }
 
 async function resolveMatchCaptains(payload: any): Promise<{
@@ -356,14 +352,9 @@ export interface PlayerPromotedPayload {
   }[];
 }
 
-/** What `tournament.opened` carries. Its recipients are worked out when it is sent. */
+/** What `tournament.opened` carries. The rest is read when it is sent: the Host can change it until then. */
 export interface TournamentOpenedPayload {
   tournamentId: string;
-  tournamentName: string;
-  city: City;
-  format: MatchFormat;
-  startAt: string;
-  closesAt: string;
 }
 
 /** What a Team's Captain is told about its Entry. */
@@ -378,6 +369,8 @@ export interface TournamentEntryPayload {
   teamId: string;
   /** Why the Host removed the Team. */
   reason?: string;
+  /** Its Captain. */
+  recipientUserIds: string[];
 }
 
 /** What `tournament.cancelled` carries. */
@@ -993,13 +986,15 @@ export async function resolveEventNotifications(
       }));
     }
     case "tournament.opened": {
-      const { tournamentId, tournamentName, city, format, startAt, closesAt } = payload as TournamentOpenedPayload;
-      if (new Date(closesAt) <= now) return [];
+      const { tournamentId } = payload as TournamentOpenedPayload;
+      const opening = await tournamentsService.getOpening(tournamentId, now);
+      if (!opening) return [];
+      const { name, city, format, startAt, closesAt } = opening;
       return (await teamsService.getCaptainsByFormat(city, format)).map((recipientUserId) => ({
         recipientUserId,
         type: "TOURNAMENT_OPENED",
         title: "New tournament",
-        body: `${tournamentName} starts ${formatKickOff(startAt, now)}. Ask to enter by ${formatKickOff(closesAt, now)}.`,
+        body: `${name} starts ${formatKickOff(startAt, now)}. Ask to enter by ${formatKickOff(closesAt, now)}.`,
         resourceType: "tournament",
         resourceId: tournamentId,
         eventKey: `${eventKey}:${recipientUserId}`,
@@ -1009,7 +1004,7 @@ export async function resolveEventNotifications(
     case "tournament.entry_declined":
     case "tournament.entry_reopened":
     case "tournament.entry_removed": {
-      const { tournamentId, tournamentName, teamId, reason } = payload as TournamentEntryPayload;
+      const { tournamentId, tournamentName, teamId, reason, recipientUserIds } = payload as TournamentEntryPayload;
       const team = await teamsService.getTeam(teamId);
       const message = {
         "tournament.entry_accepted": {
@@ -1033,7 +1028,7 @@ export async function resolveEventNotifications(
           body: `The Host removed ${team.name} from ${tournamentName}: “${reason}”`,
         },
       }[eventType];
-      return captainsOf(team).map((recipientUserId) => ({
+      return recipientUserIds.map((recipientUserId) => ({
         recipientUserId,
         ...message,
         resourceType: "tournament",

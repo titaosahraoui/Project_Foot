@@ -7,8 +7,8 @@ import { teamIdsOf } from "./pairings";
 import type { TournamentRecord } from "./tournaments.repository";
 
 /**
- * Who is told about a tournament (Spec 26). Each message works out its recipients when it is sent,
- * except a cancellation, whose matches then leave out whom it told.
+ * Who is told about a tournament (Spec 26). The messages about its opening and its draw work out
+ * their recipients when they are sent. The others go to the Captains of the moment they are recorded.
  * Those about one match are in `match-messages.ts` of the matches module.
  */
 
@@ -16,20 +16,15 @@ const openedKey = (tournamentId: string) => `tournament:opened:${tournamentId}`;
 export const drawnKey = (tournamentId: string) => `tournament:drawn:${tournamentId}`;
 
 /** Tells the Captains it can interest. Call it as the tournament is published. */
-export async function announceOpening(tournament: TournamentRecord, tx: RepositoryContext): Promise<void> {
-  const { id, name, city, format, closesAt, matches } = tournament;
-  const payload: notificationsService.TournamentOpenedPayload = {
-    tournamentId: id,
-    tournamentName: name,
-    city,
-    format,
-    startAt: new Date(Math.min(...matches.map((match) => match.startAt.getTime()))).toISOString(),
-    closesAt: closesAt.toISOString(),
-  };
-  await notificationsService.recordOutboxEvent(openedKey(id), "tournament.opened", payload, tx);
+export async function announceOpening(tournamentId: string, tx: RepositoryContext): Promise<void> {
+  const payload: notificationsService.TournamentOpenedPayload = { tournamentId };
+  await notificationsService.recordOutboxEvent(openedKey(tournamentId), "tournament.opened", payload, tx);
 }
 
-/** Tells the Team's Captain what became of its Entry. A Team can enter again, so each time counts. */
+/**
+ * Tells the Team's Captain what became of its Entry, and returns them. A Team can enter again, so
+ * each time counts.
+ */
 export async function announceEntry(
   { id: tournamentId, name: tournamentName }: TournamentRecord,
   entry: { id: string; teamId: string },
@@ -37,14 +32,17 @@ export async function announceEntry(
   now: Date,
   tx: RepositoryContext,
   reason?: string,
-): Promise<void> {
+): Promise<string[]> {
+  const recipientUserIds = await teamsService.getCaptainsOf([entry.teamId], tx);
   const payload: notificationsService.TournamentEntryPayload = {
     tournamentId,
     tournamentName,
     teamId: entry.teamId,
     reason,
+    recipientUserIds,
   };
   await notificationsService.recordOutboxEvent(`${event}:${entry.id}:${now.getTime()}`, event, payload, tx);
+  return recipientUserIds;
 }
 
 /**

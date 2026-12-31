@@ -615,7 +615,8 @@ describe("development world", () => {
 
   it("leaves the worker a tournament's opening and a draw to tell about", async () => {
     const events = await db.notificationOutbox.findMany({ orderBy: { eventType: "desc" } });
-    expect(events.map(({ eventType, payload }) => [eventType, (payload as { tournamentName: string }).tournamentName])).toEqual([
+    const names = new Map((await db.tournament.findMany()).map(({ id, name }) => [id, name]));
+    expect(events.map(({ eventType, payload }) => [eventType, names.get((payload as { tournamentId: string }).tournamentId)])).toEqual([
       ["tournament.opened", "Casbah Night Cup"],
       ["tournament.drawn", "Hydra Arena Cup"],
     ]);
