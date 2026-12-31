@@ -142,6 +142,19 @@ describe("Direct Bookings on the board", () => {
   });
 });
 
+describe("tournament matches on the board", () => {
+  it("are drawn at their time beside the Bookings, and widen the board like them", () => {
+    const board = buildTodayBoard({
+      dateStr,
+      now,
+      pitches: [{ id: "p1", rules: [] }],
+      bookings: [{ id: "m13", pitchId: "p1", status: "TOURNAMENT_MATCH", startAt: "2026-12-10T22:30:00Z", endAt: "2026-12-10T23:30:00Z" }],
+    });
+    expect(board.window.endMinute).toBe(1440);
+    expect(board.lanes[0]?.blocks).toMatchObject([{ bookingId: "m13", startMinute: 1410, clippedEnd: true }]);
+  });
+});
+
 describe("boardStartAt", () => {
   it("turns a click into the half-hour it fell in, and never past the board", () => {
     // The board starts at 09:00 and an hour is 64 px.

@@ -60,12 +60,14 @@ export const queryKeys = {
   tournamentsAll: () => ["tournaments"] as const,
   /** The tournaments the owner hosts (`listHostedTournaments`). */
   hostedTournaments: () => ["tournaments", "hosted"] as const,
-  /** Those open for entries or waiting for their draw, with their Teams, for Needs your action. */
+  /** Those with something for Needs your action: Teams to answer, a draw to make, scores to enter. */
   tournamentsToAnswer: () => ["tournaments", "to-answer"] as const,
   /** One tournament with its matches (`getTournament`). */
   tournament: (id: string) => ["tournaments", "detail", id] as const,
   /** The Teams of one tournament (`listTournamentEntries`). */
   tournamentEntries: (id: string) => ["tournaments", "entries", id] as const,
+  /** The tournament matches on the owner's Pitches between two instants, for Today and the Schedule. */
+  tournamentMatches: (from: string, to: string) => ["tournaments", "matches", from, to] as const,
   /** The times of a tournament that isn't published yet, checked against the calendar. */
   tournamentScheduleCheck: (input: CheckTournamentScheduleInput | null) => ["tournament-schedule-check", input] as const,
   /** One Booking with its detail, as the Booking modal reads it. */

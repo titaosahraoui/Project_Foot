@@ -620,6 +620,35 @@ export async function requestScore(matchId: string, now: Date, db: RepositoryCon
   });
 }
 
+const scoreRequestSelect = {
+  id: true,
+  status: true,
+  endAt: true,
+  createdAt: true,
+  scoreRequestedAt: true,
+} satisfies Prisma.MatchSelect;
+
+export function findScoreRequests(ids: string[]) {
+  return prisma.match.findMany({
+    where: { id: { in: ids } },
+    select: { ...scoreRequestSelect, _count: { select: { resultSubmissions: true } } },
+  });
+}
+
+/** The tournament matches, by their own id, that have ended and whose score the Pitch Owner can enter. */
+export async function findTournamentMatchesToScore(ownerId: string, now: Date): Promise<string[]> {
+  const matches = await prisma.match.findMany({
+    where: {
+      pitchOwnerId: ownerId,
+      status: { in: ["SCHEDULED", "AWAITING_RESULTS"] },
+      endAt: { lte: now },
+      booking: { tournamentMatchId: { not: null }, status: "CONFIRMED" },
+    },
+    select: { booking: { select: { tournamentMatchId: true } } },
+  });
+  return matches.map((match) => match.booking.tournamentMatchId!);
+}
+
 /** Tournament matches with no score yet, whose Captains have or haven't been asked for it. */
 export function findUnscoredTournamentMatches({ isRequested }: { isRequested: boolean }) {
   return prisma.match.findMany({
@@ -627,7 +656,7 @@ export function findUnscoredTournamentMatches({ isRequested }: { isRequested: bo
       status: isRequested ? "AWAITING_RESULTS" : "SCHEDULED",
       booking: { tournamentMatchId: { not: null } },
     },
-    select: { id: true, status: true, endAt: true, createdAt: true, scoreRequestedAt: true },
+    select: scoreRequestSelect,
     orderBy: { id: "asc" },
   });
 }

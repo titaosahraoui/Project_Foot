@@ -7,6 +7,7 @@ import {
   type CheckTournamentScheduleInput,
   type City,
   type HostedTournament,
+  type Insights,
   type PitchDetail,
   type ProposeTournamentScheduleInput,
   type PublishTournamentPayload,
@@ -82,9 +83,15 @@ function toStandings({
   return { groups, winner: winnerId ? teams.get(winnerId)! : null };
 }
 
+/** Its Teams being only known after its time is not a kick-off: it can still have another time. */
+export const hasKickedOff = ({ startAt }: { startAt: Date }, booking: { bookedAt: Date } | undefined, now: Date) =>
+  booking !== undefined && startAt <= now && booking.bookedAt <= startAt;
+
 export async function toTournament(tournament: repo.TournamentRecord): Promise<Tournament> {
   const { matches, drawSeed: _drawSeed, ...record } = tournament;
+  const now = new Date();
   const bookings = await bookingsService.getTournamentBookings(matches.map((match) => match.id));
+  const scoreRequests = await matchesService.getScoreRequests([...bookings.values()].map((booking) => booking.matchId));
   return {
     ...record,
     places: record.places as TournamentPlaces,
@@ -96,6 +103,9 @@ export async function toTournament(tournament: repo.TournamentRecord): Promise<T
     updatedAt: record.updatedAt.toISOString(),
     matches: matches.map((match) => {
       const { id, number, stage, group, home, away, pitchId, homeTeam, awayTeam } = match;
+      const booking = bookings.get(id);
+      const score = toMatchScore(match);
+      const request = booking && score === null ? scoreRequests.get(booking.matchId) : undefined;
       return {
         id,
         number,
@@ -108,9 +118,12 @@ export async function toTournament(tournament: repo.TournamentRecord): Promise<T
         endAt: match.endAt.toISOString(),
         homeTeam,
         awayTeam,
-        bookingId: bookings.get(id)?.bookingId ?? null,
-        matchId: bookings.get(id)?.matchId ?? null,
-        score: toMatchScore(match),
+        bookingId: booking?.bookingId ?? null,
+        matchId: booking?.matchId ?? null,
+        hasTime: match.holdsTime || booking !== undefined,
+        canMove: record.status !== "CANCELLED" && score === null && !hasKickedOff(match, booking, now) && !request?.isAnswered,
+        score,
+        missingScore: request?.missingScore ?? null,
       };
     }),
     ...toStandings(tournament),
@@ -351,7 +364,7 @@ export function toListed(tournament: {
   status: HostedTournament["status"];
   matches: { startAt: Date; endAt: Date }[];
   entries: { state: TournamentEntryState }[];
-}): Omit<HostedTournament, "waiting" | "paid"> {
+}): Omit<HostedTournament, "waiting" | "paid" | "scoresToEnter"> {
   const { id, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, matches, entries } = tournament;
   return {
     id,
@@ -369,12 +382,35 @@ export function toListed(tournament: {
 }
 
 export async function listHostedTournaments(userId: string): Promise<HostedTournament[]> {
-  const tournaments = await repo.findHostedTournaments(userId);
+  const [tournaments, toScore] = await Promise.all([
+    repo.findHostedTournaments(userId),
+    matchesService.getTournamentMatchesToScore(userId),
+  ]);
+  const withoutScore = new Set(toScore);
   return tournaments.map((tournament) => ({
     ...toListed(tournament),
     waiting: tournament.entries.filter((entry) => entry.state === "ASKED").length,
     paid: tournament.entries.filter((entry) => entry.paymentStatus === "PAID_AT_VENUE").length,
+    scoresToEnter: tournament.matches.filter((match) => withoutScore.has(match.id)).length,
   }));
+}
+
+/** What a Host took and is still owed in Entry Fees, by the day of each tournament's first match. */
+export async function getEntryFees(
+  hostId: string,
+  period: { from: Date; to: Date },
+): Promise<NonNullable<Insights["tournaments"]>> {
+  const fees = { takenAmountMinor: 0, unpaidAmountMinor: 0, unpaidCount: 0 };
+  for (const { status, entryFeeAmountMinor, entries } of await repo.findEntryFees(hostId, period)) {
+    if (entryFeeAmountMinor === 0) continue;
+    for (const { state, paymentStatus } of entries) {
+      if (paymentStatus === "PAID_AT_VENUE") fees.takenAmountMinor += entryFeeAmountMinor;
+      if (paymentStatus !== "UNPAID" || state !== "ACCEPTED" || status === "CANCELLED") continue;
+      fees.unpaidAmountMinor += entryFeeAmountMinor;
+      fees.unpaidCount += 1;
+    }
+  }
+  return fees;
 }
 
 export interface TournamentCommand {

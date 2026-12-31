@@ -8,6 +8,7 @@ import type {
 import { addDays, startOfDay } from "../../../lib/algiers-day";
 import { HttpError } from "../../../middleware/error-handler";
 import * as pitchesService from "../../pitches/pitches.service";
+import * as tournamentsService from "../../tournaments/tournaments.service";
 import {
   bookingCountsOf,
   changeBetween,
@@ -87,7 +88,10 @@ export async function getInsights(
   const soFar = daysSoFar(period, now);
   const before = periodBefore(period, now);
   const pitches = await findPitches(ownerId, pitchId);
-  const loaded = await load(pitches, { startDay: before?.startDay ?? startDay, endDay });
+  const [loaded, tournaments] = await Promise.all([
+    load(pitches, { startDay: before?.startDay ?? startDay, endDay }),
+    pitchId ? null : tournamentsService.getEntryFees(ownerId, timesOf(period)),
+  ]);
 
   const compared = (days: Period) => {
     const bookings = startingIn(loaded.counted, days);
@@ -105,6 +109,7 @@ export async function getInsights(
     ...period,
     currency: "DZD",
     money: moneyOf(bookings, now),
+    tournaments,
     bookings: bookingCountsOf(bookings),
     occupancy,
     hours,

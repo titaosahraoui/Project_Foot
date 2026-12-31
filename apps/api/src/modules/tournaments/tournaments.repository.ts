@@ -33,10 +33,22 @@ export function findHostedTournaments(hostId: string) {
   return prisma.tournament.findMany({
     where: { hostId },
     include: {
-      matches: { select: { startAt: true, endAt: true } },
+      matches: { select: { id: true, startAt: true, endAt: true } },
       entries: { select: { state: true, paymentStatus: true } },
     },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+  });
+}
+
+/** The Entry Fees of the Host's tournaments whose first match starts in from..to. */
+export function findEntryFees(hostId: string, { from, to }: { from: Date; to: Date }) {
+  return prisma.tournament.findMany({
+    where: { hostId, matches: { some: { startAt: { gte: from, lt: to } }, none: { startAt: { lt: from } } } },
+    select: {
+      status: true,
+      entryFeeAmountMinor: true,
+      entries: { select: { state: true, paymentStatus: true } },
+    },
   });
 }
 

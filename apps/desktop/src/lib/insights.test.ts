@@ -130,11 +130,15 @@ describe("the page for an owner with no Bookings", () => {
   const nothing = {
     bookings: { total: 0, footConnect: 0, direct: 0 },
     requests: { received: 0 },
+    tournaments: { takenAmountMinor: 0, unpaidAmountMinor: 0, unpaidCount: 0 },
     comparison: null,
   } as Insights;
 
-  it("shows until there is a Booking, a request or a period before to compare with", () => {
+  it("shows until there is a Booking, a request, an Entry Fee or a period before to compare with", () => {
     expect(hasNothingYet(nothing)).toBe(true);
+    expect(hasNothingYet({ ...nothing, tournaments: null })).toBe(true);
+    expect(hasNothingYet({ ...nothing, tournaments: { takenAmountMinor: 500_000, unpaidAmountMinor: 0, unpaidCount: 0 } })).toBe(false);
+    expect(hasNothingYet({ ...nothing, tournaments: { takenAmountMinor: 0, unpaidAmountMinor: 500_000, unpaidCount: 1 } })).toBe(false);
     expect(hasNothingYet({ ...nothing, bookings: { total: 1, footConnect: 0, direct: 1 } })).toBe(false);
     expect(hasNothingYet({ ...nothing, requests: { ...nothing.requests, received: 1 } })).toBe(false);
     expect(hasNothingYet({ ...nothing, comparison: { startDay: "2026-12-01", endDay: "2026-12-12", takenPercent: -100, bookingsPercent: -100, occupancyPoints: -40 } })).toBe(false);

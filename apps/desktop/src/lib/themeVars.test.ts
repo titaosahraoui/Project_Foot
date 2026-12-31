@@ -66,6 +66,7 @@ describe("buildThemeVars", () => {
       "--success": "#00fd93",
       "--warning": "#ffb200",
       "--waived": "#d0bcff",
+      "--tournament": "#ff9bd2",
       "--font-body": '"Inter Variable", "Inter", system-ui, -apple-system, sans-serif',
     });
   });

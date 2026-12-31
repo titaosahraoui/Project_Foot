@@ -73,6 +73,20 @@ export const insightsSchema = z
         stillToComeAmountMinor: amountMinorSchema,
       })
       .strict(),
+    /**
+     * The Entry Fees of the tournaments whose first match is in the period. They aren't in `money`.
+     * Null for one Pitch: a fee is for the whole tournament, which can be on several.
+     */
+    tournaments: z
+      .object({
+        /** Marked as paid, also by a Team that has left since. */
+        takenAmountMinor: amountMinorSchema,
+        /** Of the Teams that are in, unless the tournament is cancelled. */
+        unpaidAmountMinor: amountMinorSchema,
+        unpaidCount: countSchema,
+      })
+      .strict()
+      .nullable(),
     bookings: z.object({ total: countSchema, footConnect: countSchema, direct: countSchema }).strict(),
     occupancy: occupancySchema.strict(),
     hours: z.array(insightsHourSchema),

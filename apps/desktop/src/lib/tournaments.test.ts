@@ -31,6 +31,7 @@ const tournament: HostedTournament = {
   waiting: 3,
   accepted: 6,
   paid: 4,
+  scoresToEnter: 0,
 };
 const entry = (id: string, patch: Partial<TournamentEntry>) =>
   ({ id, state: "ASKED", paymentStatus: "UNPAID", askedAt: "2027-02-01T10:00:00.000Z", group: null, place: null, ...patch }) as TournamentEntry;
@@ -123,6 +124,7 @@ describe("the Teams", () => {
 
 it("keeps only a tab the page has", () => {
   expect(parseTournamentSearch({ tab: "schedule" })).toEqual({ tab: "schedule" });
-  expect("tab" in parseTournamentSearch({ tab: "knockout" })).toBe(true);
-  expect(parseTournamentSearch({ tab: "knockout" }).tab).toBeUndefined();
+  expect(parseTournamentSearch({ tab: "knockout" })).toEqual({ tab: "knockout" });
+  expect("tab" in parseTournamentSearch({ tab: "prizes" })).toBe(true);
+  expect(parseTournamentSearch({ tab: "prizes" }).tab).toBeUndefined();
 });

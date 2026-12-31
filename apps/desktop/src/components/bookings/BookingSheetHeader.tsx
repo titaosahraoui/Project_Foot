@@ -1,5 +1,5 @@
 import type { BookingDetailDto } from "@footconnect/shared";
-import { Check, CircleCheck, CirclePlay, CircleSlash, Clock, Info, Phone, type LucideIcon } from "lucide-react";
+import { Check, CircleCheck, CirclePlay, CircleSlash, Clock, Info, Phone, Trophy, type LucideIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -16,6 +16,7 @@ export const BOOKING_TONES: Record<BookingTone, { className: string; icon: Lucid
   playing: { className: "border-primary text-foreground", icon: CirclePlay },
   played: { className: "border-border text-muted-foreground", icon: CircleCheck },
   direct: { className: "border-info/40 bg-info/10 text-info", icon: Phone },
+  tournament: { className: "border-tournament/40 bg-tournament/10 text-tournament", icon: Trophy },
   closed: { className: "border-border text-muted-foreground", icon: CircleSlash },
 };
 

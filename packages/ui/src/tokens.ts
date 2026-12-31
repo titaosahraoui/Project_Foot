@@ -105,6 +105,7 @@ export const colors = {
   surfaceHover: "#343a37",
   danger: "#ff3b3b",
   info: "#34b7ff",
+  tournament: "#ff9bd2",
 
   // ---- Outlines & Borders ----
   outline: "#8e9379",

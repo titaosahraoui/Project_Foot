@@ -1,5 +1,5 @@
 import type { DirectBooking } from "@footconnect/shared";
-import { Phone } from "lucide-react";
+import { Phone, Trophy } from "lucide-react";
 import { PaymentStatusBadge } from "@/components/bookings/PaymentStatusBadge";
 import { WeeklyIcon } from "@/components/bookings/WeeklyIcon";
 import { cn } from "@/lib/utils";
@@ -8,19 +8,22 @@ import { formatDzd } from "@/lib/formatMoney";
 import { getFormatBadge } from "@/lib/formatPitch";
 import { formatAlgiersTime } from "@/lib/formatTime";
 import { type PitchScheduleDay, type ScheduledBooking } from "@/lib/scheduleCalendar";
+import { matchName, scoreLabel, type HostedMatch } from "@/lib/tournamentMatches";
 
 interface ScheduleDayColumnProps {
   day: PitchScheduleDay;
   isLoading: boolean;
   onSelectBooking: (booking: ScheduledBooking) => void;
   onSelectDirect: (booking: DirectBooking) => void;
+  onSelectMatch: (match: HostedMatch) => void;
 }
 
-/** One day of the week: its Operating Hours, Closures, Bookings and Direct Bookings. */
-export function ScheduleDayColumn({ day, isLoading, onSelectBooking, onSelectDirect }: ScheduleDayColumnProps) {
+/** One day of the week: its Operating Hours, Closures, Bookings, Direct Bookings and tournament matches. */
+export function ScheduleDayColumn({ day, isLoading, onSelectBooking, onSelectDirect, onSelectMatch }: ScheduleDayColumnProps) {
   const cards = [
     ...day.bookings.map((b) => ({ startAt: b.startAt, card: <ScheduleBookingCard key={b.id} booking={b} onSelect={onSelectBooking} /> })),
     ...day.directBookings.map((b) => ({ startAt: b.startAt, card: <ScheduleDirectCard key={b.id} booking={b} onSelect={onSelectDirect} /> })),
+    ...day.tournamentMatches.map((m) => ({ startAt: m.startAt, card: <ScheduleMatchCard key={m.id} item={m} onSelect={onSelectMatch} /> })),
   ].sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
   return (
@@ -171,6 +174,39 @@ function ScheduleDirectCard({ booking, onSelect }: { booking: DirectBooking; onS
       <div className="mt-2 flex items-center justify-between border-t border-border pt-1.5 font-mono text-[10px]">
         <span className="text-muted-foreground">Price</span>
         <span className="font-bold text-foreground">{formatDzd(booking.priceAmountMinor)}</span>
+      </div>
+    </button>
+  );
+}
+
+function ScheduleMatchCard({ item, onSelect }: { item: HostedMatch; onSelect: (match: HostedMatch) => void }) {
+  const { title, match, tournament } = item;
+  const name = matchName(match, tournament.matches);
+  return (
+    <button
+      type="button"
+      onClick={() => onSelect(item)}
+      className="w-full rounded-lg border border-tournament/40 bg-tournament/5 p-2.5 text-left transition-colors hover:border-tournament hover:bg-tournament/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <span className="mb-1.5 inline-flex items-center gap-1 rounded border border-tournament/30 bg-tournament/20 px-1.5 py-0.5 font-mono text-[9px] font-bold text-tournament">
+        <Trophy aria-hidden="true" className="size-2.5" />
+        TOURNAMENT
+      </span>
+
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="font-mono text-xs font-bold tracking-tight text-foreground">
+          {formatAlgiersTime(item.startAt)} – {formatAlgiersTime(item.endAt)}
+        </span>
+        <span className="font-mono text-[10px] font-semibold text-primary">{getFormatBadge(tournament.format)}</span>
+      </div>
+
+      <div className="mt-1 flex flex-col gap-0.5">
+        <span className="font-heading text-xs font-bold break-words text-foreground">{title}</span>
+        {match.score && <span className="font-mono text-[10px] font-bold text-foreground">{scoreLabel(match.score)}</span>}
+        <span className="font-mono text-[10px] break-words text-muted-foreground">
+          {tournament.name}
+          {name !== title && `, ${name}`}
+        </span>
       </div>
     </button>
   );

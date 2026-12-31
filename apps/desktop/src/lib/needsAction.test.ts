@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HostedTournament, TournamentEntry, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
+import type { HostedTournament, Tournament, TournamentEntry, TournamentMatch, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
 import { actionCopy, drawCopy, dueLabel, summarizeNeedsAction as summarize, type OwnerActionItem, type TournamentToAnswer } from "./needsAction";
 
 const item = (id: string, type: ViewerActionQueueItem["type"]): ViewerActionQueueItem => ({
@@ -115,16 +115,39 @@ describe("tournaments in needs-your-action", () => {
       { ...item("soon", "OWNER_CONFIRMATION"), deadline: "2026-12-10T18:00:00Z" },
       { ...item("late", "OWNER_REPORT"), deadline: "2026-12-11T18:00:00Z" },
     ]);
-    const summary = summarizeNeedsAction(q, [{ tournament, entries }]);
+    const summary = summarizeNeedsAction(q, [{ tournament, entries, detail: null }]);
     expect(summary.items.map((i) => i.id)).toEqual(["soon", "waits", "late"]);
     expect(summary.items[1]).toMatchObject({ type: "TOURNAMENT_ENTRY", deadline: tournament.closesAt });
   });
 
   it("asks for the draw in place of the Teams once entries have closed, and for nothing after it", () => {
     const closed = new Date(tournament.closesAt);
-    const summary = summarizeNeedsAction(undefined, [{ tournament, entries }], closed);
+    const summary = summarizeNeedsAction(undefined, [{ tournament, entries, detail: null }], closed);
     expect(summary.items).toMatchObject([{ id: "t1", type: "TOURNAMENT_DRAW", deadline: "2026-12-11T07:00:00.000Z" }]);
-    expect(summarizeNeedsAction(undefined, [{ tournament: { ...tournament, status: "DRAWN" }, entries }], closed).total).toBe(0);
+    expect(summarizeNeedsAction(undefined, [{ tournament: { ...tournament, status: "DRAWN" }, entries, detail: null }], closed).total).toBe(0);
+  });
+
+  it("lists each score to enter once its match has ended, until the Pitch Owner can't any more", () => {
+    const match = (id: string, patch: Partial<TournamentMatch>) =>
+      ({ id, endAt: "2026-12-10T17:00:00.000Z", missingScore: { from: "PITCH_OWNER", by: "2026-12-11T05:00:00.000Z" }, ...patch }) as TournamentMatch;
+    const detail = {
+      id: "t1",
+      matches: [
+        match("ended", {}),
+        match("playing", { endAt: "2026-12-10T18:00:00.000Z" }),
+        match("scored", { missingScore: null }),
+        match("asked", { missingScore: { from: "CAPTAINS", by: "2026-12-10T19:00:00.000Z" } }),
+        match("disputed", { missingScore: { from: "ADMIN", by: null } }),
+      ],
+    } as Tournament;
+    // Also once it's cancelled: a match played before that keeps its score.
+    for (const status of ["DRAWN", "CANCELLED"] as const) {
+      const summary = summarizeNeedsAction(undefined, [{ tournament: { ...tournament, status }, entries: [], detail }]);
+      expect(summary.items).toMatchObject([
+        { id: "asked", type: "TOURNAMENT_SCORE", deadline: "2026-12-10T19:00:00.000Z" },
+        { id: "ended", type: "TOURNAMENT_SCORE", deadline: "2026-12-11T05:00:00.000Z" },
+      ]);
+    }
   });
 
   it("says when there are too few Teams for a draw", () => {

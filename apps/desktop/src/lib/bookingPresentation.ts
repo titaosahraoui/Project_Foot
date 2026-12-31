@@ -36,8 +36,8 @@ export function sortByResponseDeadline<T extends { ownerResponseDeadline: string
   return [...items].sort((a, b) => new Date(a.ownerResponseDeadline).getTime() - new Date(b.ownerResponseDeadline).getTime());
 }
 
-/** How a Booking's state is drawn: the colour family of its badge and board block. `direct` is a Direct Booking's. */
-export type BookingTone = "direct" | "waiting" | "confirmed" | "playing" | "played" | "closed";
+/** How a Booking's state is drawn: the colour family of its badge and board block. `direct` and `tournament` are for what isn't a Booking from the app. */
+export type BookingTone = "direct" | "tournament" | "waiting" | "confirmed" | "playing" | "played" | "closed";
 
 const CLOSED_LABELS: Record<Exclude<BookingStatus, "PENDING_OWNER_CONFIRMATION" | "CONFIRMED">, string> = {
   DECLINED: "Declined",

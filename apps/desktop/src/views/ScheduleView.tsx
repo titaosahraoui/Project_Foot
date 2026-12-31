@@ -7,7 +7,7 @@ import { BookingSheet } from "@/components/bookings/BookingSheet";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ScheduleDayColumn } from "@/components/schedule/ScheduleDayColumn";
-import { ScheduleWeekBar } from "@/components/schedule/ScheduleWeekBar";
+import { ScheduleWeekBar, WEEK_HEADING_ID } from "@/components/schedule/ScheduleWeekBar";
 import { Button } from "@/components/ui/button";
 import { api } from "@/lib/api";
 import { getAllDirectBookings } from "@/lib/bookingQueries";
@@ -17,9 +17,11 @@ import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
 import { buildPitchWeekSchedule } from "@/lib/scheduleCalendar";
 import { resolveSchedulePitchId } from "@/lib/scheduleSearch";
+import { ordinaryBookings } from "@/lib/tournamentMatches";
+import { getTournamentMatches } from "@/lib/tournamentQueries";
 import { cn } from "@/lib/utils";
 
-/** Schedule: one Pitch's week, Sunday to Saturday in Algiers, with its hours, Closures, Bookings and Direct Bookings. */
+/** Schedule: one Pitch's week, Sunday to Saturday in Algiers, with its hours, Closures, Bookings, Direct Bookings and tournament matches. */
 export function ScheduleView() {
   const { pitchId: urlPitchId } = useSearch({ from: "/_authenticated/schedule" });
   const navigate = useNavigate({ from: "/schedule" });
@@ -55,7 +57,7 @@ export function ScheduleView() {
     enabled: !!selectedPitchId,
   });
 
-  const { hasDirectBookings, openDirectBooking } = useBookingPanels();
+  const { hasDirectBookings, openDirectBooking, openTournamentMatch } = useBookingPanels();
   const directQuery = useQuery({
     queryKey: queryKeys.directBookings(selectedPitchId, week.from, week.to),
     queryFn: () => getAllDirectBookings({ pitchId: selectedPitchId as string, from: week.from, to: week.to }),
@@ -63,18 +65,29 @@ export function ScheduleView() {
     enabled: hasDirectBookings && !!selectedPitchId,
   });
 
-  const loadError = bookingsQuery.error ?? directQuery.error ?? pitchQuery.error;
+  const matchesQuery = useQuery({
+    queryKey: queryKeys.tournamentMatches(week.from, week.to),
+    queryFn: () => getTournamentMatches({ from: week.from, to: week.to }),
+    refetchInterval: LIVE_REFRESH_MS,
+    enabled: hasDirectBookings,
+  });
+
+  const weekQueries = [bookingsQuery, directQuery, matchesQuery];
+  const weekFailed = weekQueries.some((query) => query.isError);
+  const loadError = weekQueries.find((query) => query.error)?.error ?? pitchQuery.error;
 
   const schedule = useMemo(
     () =>
       buildPitchWeekSchedule({
         days: week.days,
         pitch: pitchQuery.data,
-        bookings: bookingsQuery.data?.items ?? [],
+        // An Admin can't read the tournaments, so their matches show as the Bookings they have.
+        bookings: hasDirectBookings ? ordinaryBookings(bookingsQuery.data?.items ?? []) : (bookingsQuery.data?.items ?? []),
         directBookings: directQuery.data,
+        tournamentMatches: matchesQuery.data,
         todayDateStr,
       }),
-    [week.days, pitchQuery.data, bookingsQuery.data, directQuery.data, todayDateStr],
+    [week.days, pitchQuery.data, bookingsQuery.data, directQuery.data, matchesQuery.data, hasDirectBookings, todayDateStr],
   );
 
   return (
@@ -113,7 +126,7 @@ export function ScheduleView() {
             {loadError && (
               <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-xs text-destructive">
                 <span>
-                  {bookingsQuery.isError || directQuery.isError ? "Failed to load bookings: " : "Failed to load the Pitch: "}
+                  {weekFailed ? "Failed to load bookings: " : "Failed to load the Pitch: "}
                   {loadError instanceof Error ? loadError.message : "Network error."}
                 </span>
                 <Button
@@ -121,9 +134,7 @@ export function ScheduleView() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    if (bookingsQuery.isError) void bookingsQuery.refetch();
-                    if (directQuery.isError) void directQuery.refetch();
-                    if (pitchQuery.isError) void pitchQuery.refetch();
+                    for (const query of [...weekQueries, pitchQuery]) if (query.isError) void query.refetch();
                   }}
                 >
                   Retry
@@ -136,9 +147,10 @@ export function ScheduleView() {
                 <ScheduleDayColumn
                   key={day.dateStr}
                   day={day}
-                  isLoading={bookingsQuery.isLoading || directQuery.isLoading || pitchQuery.isLoading}
+                  isLoading={pitchQuery.isLoading || weekQueries.some((query) => query.isLoading)}
                   onSelectBooking={(booking) => setSelected(booking.raw)}
                   onSelectDirect={openDirectBooking}
+                  onSelectMatch={({ tournament, match }) => openTournamentMatch(tournament, match.id, WEEK_HEADING_ID)}
                 />
               ))}
             </div>

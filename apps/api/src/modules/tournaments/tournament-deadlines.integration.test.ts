@@ -1,7 +1,7 @@
 import type { Queue } from "bullmq";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MatchResultViewerState, Tournament } from "@footconnect/shared";
+import type { HostedTournament, MatchResultViewerState, Tournament } from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import type { LifecycleJobData } from "../../lib/queue";
 import { disconnectTestDependencies } from "../../test/integration-helpers";
@@ -200,6 +200,36 @@ describe("The deadlines of a tournament (#366)", { timeout: 60_000 }, () => {
       expect((await row()).status).toBe("AWAITING_RESULTS");
       await askedAgo(13);
       expect((await give(away, score)).status).toBe(409);
+    });
+
+    it("tells the Host who gives the score, until when, and how many it's still time to enter", async () => {
+      const drawn = await drawTestTournament(owner, captains);
+      const seenByHost = async () => {
+        const list: HostedTournament[] = (await send("get", "/api/v1/tournaments/hosted", owner.token)).body;
+        return [
+          matchOf(await read(drawn.id), 1).missingScore,
+          list.find((tournament) => tournament.id === drawn.id)!.scoresToEnter,
+        ];
+      };
+      const inHours = (from: string, hours: number) => new Date(new Date(from).getTime() + hours * HOUR_MS).toISOString();
+      const toCome = matchOf(drawn, 1);
+      expect(await seenByHost()).toEqual([{ from: "PITCH_OWNER", by: inHours(toCome.endAt, 12) }, 0]);
+
+      const { askCaptains, askedAgo, endTime } = await forgotten(13, 1, drawn);
+      const { endAt } = matchOf(await read(drawn.id), 1);
+      expect(await seenByHost()).toEqual([{ from: "PITCH_OWNER", by: inHours(endAt, 12) }, 1]);
+      await askCaptains();
+      const { scoreRequestedAt } = await askedAgo(2);
+      expect(await seenByHost()).toEqual([{ from: "CAPTAINS", by: inHours(scoreRequestedAt!.toISOString(), 12) }, 1]);
+      await askedAgo(13);
+      await endTime();
+      expect(await seenByHost()).toEqual([{ from: "ADMIN", by: null }, 0]);
+
+      const { enter } = await forgotten(1, 2, drawn);
+      expect((await seenByHost())[1]).toBe(1);
+      expect((await enter({ homeScore: 1, awayScore: 0 })).status).toBe(200);
+      expect((await seenByHost())[1]).toBe(0);
+      expect(matchOf(await read(drawn.id), 2).missingScore).toBeNull();
     });
 
     it("counts the score both Captains give, at once and for good", async () => {
