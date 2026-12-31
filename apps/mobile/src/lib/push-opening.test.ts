@@ -74,7 +74,7 @@ describe("opening a push", () => {
 
   it("opens the Inbox for a kind of page this version of the app doesn't have", () => {
     const { tap, open, openInbox, markRead } = app();
-    tap(push({ type: "SOMETHING_NEW", resourceType: "tournament" }));
+    tap(push({ type: "SOMETHING_NEW", resourceType: "something" }));
     expect(openInbox).toHaveBeenCalledOnce();
     expect(open).not.toHaveBeenCalled();
     expect(markRead).toHaveBeenCalledOnce();

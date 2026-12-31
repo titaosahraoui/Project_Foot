@@ -1,9 +1,11 @@
-import { CountdownBar, Crest, Eyebrow, KindChip, Pulse, raisedSurface } from "@/components/stadium";
+import { CountdownBar, Crest, Eyebrow, KindChip, PressBounce, Pulse, raisedSurface } from "@/components/stadium";
+import { Icon } from "@/components/ui/icon";
 import type { MatchDetail } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
+import { ChevronRight, Trophy } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
-import type { MatchPageView } from "../../lib/match-page";
+import { matchTournamentWords, type MatchPageView } from "../../lib/match-page";
 import type { HeroCentre, MatchHero } from "../../lib/match-scoreboard";
 import { FONT } from "../../theme/font-names";
 
@@ -34,11 +36,13 @@ function centreLabel(centre: HeroCentre, match: MatchDetail): string {
     case "dashes":
       return "No score yet";
     case "score":
-      return `Full time: ${match.homeTeam.name} ${centre.home}, ${match.awayTeam.name} ${centre.away}`;
+      return [`Full time: ${match.homeTeam.name} ${centre.home}`, `${match.awayTeam.name} ${centre.away}`, centre.caption]
+        .filter((part) => part !== "Full time")
+        .join(", ");
   }
 }
 
-/** Between the crests: the kick-off clock, LIVE with a pulsing dot, dashes, or the agreed score. One item. */
+/** Between the crests: the kick-off clock, LIVE with a pulsing dot, dashes, or the score. One item. */
 function Centre({ centre, match }: { centre: HeroCentre; match: MatchDetail }) {
   return (
     <View accessible accessibilityLabel={centreLabel(centre, match)} style={{ alignItems: "center", minWidth: 96, gap: 2 }}>
@@ -79,14 +83,43 @@ function Centre({ centre, match }: { centre: HeroCentre; match: MatchDetail }) {
 
 /**
  * The Match page's Scoreboard: the status chip, both crests tagged You, Home or Away with the
- * centre between them, the state's line, and, before kick-off, "Lineup locks in" draining to the
- * lineup deadline.
+ * centre between them, the state's line, and the deadline that drains: "Lineup locks in" before
+ * kick-off, and the time left to dispute the score of a tournament match. That match also names its
+ * tournament and stage, which open the tournament.
  */
-function ScoreboardHero({ match, view, hero }: { match: MatchDetail; view: MatchPageView; hero: MatchHero }) {
-  const lock = hero.lineupLock;
+function ScoreboardHero({
+  match,
+  view,
+  hero,
+  onOpenTournament,
+}: {
+  match: MatchDetail;
+  view: MatchPageView;
+  hero: MatchHero;
+  onOpenTournament: (tournamentId: string) => void;
+}) {
+  const { countdown } = hero;
+  const { tournament } = match;
   return (
     <View style={[raisedSurface, { padding: 18, gap: 16 }]}>
       <KindChip kind={view.status.kind} word={view.status.label} size="large" />
+
+      {tournament ? (
+        <PressBounce
+          role="button"
+          accessibilityLabel={matchTournamentWords(tournament).replace(" · ", ", ")}
+          accessibilityHint="Opens the tournament"
+          onPress={() => onOpenTournament(tournament.id)}
+          scaleTo={0.98}
+          style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44 }}
+        >
+          <Icon as={Trophy} aria-hidden color={colors.textSecondary} size={18} />
+          <Text style={{ flex: 1, fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 20, color: colors.textPrimary }}>
+            {matchTournamentWords(tournament)}
+          </Text>
+          <Icon as={ChevronRight} aria-hidden color={colors.textMuted} size={16} />
+        </PressBounce>
+      ) : null}
 
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
         <Side team={match.homeTeam} tag={hero.tags.home} />
@@ -98,11 +131,11 @@ function ScoreboardHero({ match, view, hero }: { match: MatchDetail; view: Match
         {view.line}
       </Text>
 
-      {lock ? (
+      {countdown ? (
         <View style={{ gap: 6 }}>
-          <CountdownBar remainingMs={lock.remainingMs} totalMs={lock.totalMs} label={`Lineup locks in ${lock.left}`} />
-          {lock.line ? (
-            <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>{lock.line}</Text>
+          <CountdownBar remainingMs={countdown.remainingMs} totalMs={countdown.totalMs} label={countdown.label} />
+          {countdown.line ? (
+            <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>{countdown.line}</Text>
           ) : null}
         </View>
       ) : null}

@@ -26,7 +26,10 @@ function Fact({ icon, label, value }: { icon: React.ComponentProps<typeof Icon>[
   );
 }
 
-/** The match's Booking: Pitch, Slot, Game Option and Price with payment, then Directions and Cancel the Booking. */
+/**
+ * The match's Booking: Pitch, Slot, Game Option and Price with payment, then Directions and Cancel
+ * the Booking. The Host of a tournament books its matches, with no Game Option or Price.
+ */
 function MatchBookingPanel({
   match,
   now,
@@ -43,12 +46,15 @@ function MatchBookingPanel({
   cancelling: boolean;
   cancelError?: string;
 }) {
+  const terms = `${FORMAT_LABEL[match.format]} · ${formatDuration(matchMinutes(match))}`;
   return (
     <Panel title="Booking">
       <Fact icon={MapPin} label="Pitch" value={matchPlaceWords(match.pitch)} />
       <Fact icon={CalendarClock} label="Slot" value={formatWhenRange(match.startAt, match.endAt, now)} />
-      <Fact icon={Timer} label="Game Option" value={`${FORMAT_LABEL[match.format]} · ${formatDuration(matchMinutes(match))}`} />
-      <Fact icon={Banknote} label="Price" value={`${formatDzd(match.priceAmountMinor)} · ${PAYMENT_LABEL[match.paymentStatus]}`} />
+      <Fact icon={Timer} label={match.tournament ? "Format" : "Game Option"} value={terms} />
+      {match.tournament ? null : (
+        <Fact icon={Banknote} label="Price" value={`${formatDzd(match.priceAmountMinor)} · ${PAYMENT_LABEL[match.paymentStatus]}`} />
+      )}
       <Button variant="outline" label="Directions" icon={Navigation} accessibilityLabel={`Directions to ${match.pitch.name}`} onPress={onDirections} />
       {onCancel ? (
         <Button variant="plain" label={cancelling ? "Cancelling…" : "Cancel the Booking"} busy={cancelling} onPress={onCancel} />

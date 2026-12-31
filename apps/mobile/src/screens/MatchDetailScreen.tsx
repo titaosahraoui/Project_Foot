@@ -40,15 +40,14 @@ function errorText(err: unknown): string {
 
 /**
  * The Match page, Scoreboard: the hero (status, both crests tagged You, Home or Away, and the
- * kick-off clock, LIVE, dashes or the agreed score between them, with "Lineup locks in" before
- * kick-off), the result card once verified with what it did to the viewer's Division, "Are you in?"
- * and Who's coming, then Lineups, Booking and Timeline as panels. The state's one action is docked
- * above the tab bar.
+ * kick-off clock, LIVE, dashes or the score between them, with "Lineup locks in" before kick-off,
+ * and for a tournament match its tournament and the time left to dispute), the result card once
+ * verified with what it did to the viewer's Division, "Are you in?" and Who's coming, then Lineups,
+ * Booking and Timeline as panels. The state's one action is docked above the tab bar.
  */
 export function MatchDetailScreen({ route, navigation }: Props) {
   const { matchId } = route.params;
   const queryClient = useQueryClient();
-  const now = useNow();
   const [refreshing, setRefreshing] = React.useState(false);
   const [lineupOpen, setLineupOpen] = React.useState(false);
   const [confirmCancel, setConfirmCancel] = React.useState(false);
@@ -59,6 +58,8 @@ export function MatchDetailScreen({ route, navigation }: Props) {
 
   const matchQuery = useMatch(matchId);
   const match = matchQuery.data;
+  // Submit the score and Dispute go at the deadline, not half a minute later.
+  const now = useNow(match?.viewerActions.resultDeadline ?? undefined);
   const resultQuery = useMatchResult(matchId, Boolean(match));
   const lineupsQuery = useQuery({
     queryKey: queryKeys.matchLineups(matchId),
@@ -150,7 +151,12 @@ export function MatchDetailScreen({ route, navigation }: Props) {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />}
       >
         <Entrance index={0}>
-          <ScoreboardHero match={match} view={view} hero={hero} />
+          <ScoreboardHero
+            match={match}
+            view={view}
+            hero={hero}
+            onOpenTournament={(tournamentId) => navigation.navigate("Tournament", { tournamentId })}
+          />
         </Entrance>
 
         {hero.result && myTeam ? (

@@ -152,10 +152,10 @@ describe("matchHero", () => {
       viewerIsCaptain: true,
       now: at("2026-12-12T11:50:00Z"),
     });
-    expect(hero.lineupLock).toMatchObject({
+    expect(hero.countdown).toMatchObject({
       remainingMs: 310 * 60_000,
       totalMs: Date.parse("2026-12-12T17:00:00Z") - Date.parse("2026-12-01T10:00:00Z"),
-      left: "5 h 10 min",
+      label: "Lineup locks in 5 h 10 min",
       line: "Your Lineup is what counts your Players' Appearances.",
     });
   });
@@ -169,14 +169,48 @@ describe("matchHero", () => {
       viewerIsCaptain: false,
       now: at("2026-12-12T11:50:00Z"),
     });
-    expect(hero.lineupLock).toMatchObject({ left: "5 h 10 min", line: null });
+    expect(hero.countdown).toMatchObject({ label: "Lineup locks in 5 h 10 min", line: null });
   });
 
   it("drops Lineup locks in once the deadline has passed, and without a deadline", () => {
     const passed = matchHero({ match: match({}, { lineupDeadline: "2026-12-12T17:00:00.000Z" }), view: view("upcoming"), result: null, viewerSide: "home", viewerIsCaptain: true, now: at("2026-12-12T17:10:00Z") });
-    expect(passed.lineupLock).toBeNull();
+    expect(passed.countdown).toBeNull();
     const none = matchHero({ match: match(), view: view("upcoming"), result: null, viewerSide: "home", viewerIsCaptain: true, now: at("2026-12-12T11:50:00Z") });
-    expect(none.lineupLock).toBeNull();
+    expect(none.countdown).toBeNull();
+  });
+
+  describe("in a tournament", () => {
+    const tournament = { id: "t1", name: "Hydra Cup", stage: "SEMI_FINAL", group: null } as const;
+    const entered = {
+      consensusWindow: { status: "OPEN", proposedHomeScore: 2, proposedAwayScore: 2, opensAt: "2026-12-12T20:00:00Z", closesAt: "2026-12-13T20:00:00Z" },
+      shootout: { homeScore: 3, awayScore: 4 },
+    } as MatchResultViewerState;
+    const hero = (state: MatchPageView, result: MatchResultViewerState | null, m = match({ tournament })) =>
+      matchHero({ match: m, view: state, result, viewerSide: "home", viewerIsCaptain: true, now: at("2026-12-13T10:00:00Z") });
+
+    it.each(["majority", "waiting", "disputed"] as const)("shows the Pitch Owner's score before it's verified, while %s", (state) => {
+      expect(hero(view(state), entered).centre).toEqual({ kind: "score", home: 2, away: 2, caption: "3–4 on penalties" });
+      expect(hero(view(state), { ...entered, shootout: null }).centre).toMatchObject({ caption: "Full time" });
+    });
+
+    it("shows dashes until the Pitch Owner enters it", () => {
+      expect(hero(view("waiting"), {} as MatchResultViewerState).centre).toEqual({ kind: "dashes" });
+    });
+
+    it("drains the time left to dispute it, for whoever can", () => {
+      const canDispute = view("majority", { label: "Dispute", action: "dispute" });
+      expect(hero(canDispute, entered).countdown).toEqual({
+        remainingMs: 10 * 3_600_000,
+        totalMs: 24 * 3_600_000,
+        label: "Dispute within 10 h 0 min",
+        line: null,
+      });
+      expect(hero(view("waiting"), entered).countdown).toBeNull();
+    });
+
+    it("keeps an ordinary match's agreed score hidden behind dashes", () => {
+      expect(hero(view("majority", { label: "Dispute", action: "dispute" }), entered, match())).toMatchObject({ centre: { kind: "dashes" }, countdown: null });
+    });
   });
 
   it("gives a verified win with the Team's Elo from before to after and the change with its sign", () => {

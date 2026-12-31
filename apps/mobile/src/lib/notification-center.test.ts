@@ -33,6 +33,7 @@ describe("Notification Center Utilities (M13-T05)", () => {
       expect(getNotificationMeta("TEAM_INVITATION")).toMatchObject({ kind: "team", word: "Team" });
       expect(getNotificationMeta("PROMOTION")).toMatchObject({ kind: "division", word: "Division" });
       expect(getNotificationMeta("FIRST_DIVISION")).toMatchObject({ kind: "division", word: "Division" });
+      expect(getNotificationMeta("TOURNAMENT_DRAWN")).toEqual({ kind: "tournament", icon: "trophy", word: "Tournament" });
       expect(getNotificationMeta("SYSTEM_ALERT")).toMatchObject({ kind: "other", icon: "bell", word: "Notification" });
     });
   });
@@ -234,6 +235,15 @@ describe("Notification Center Utilities (M13-T05)", () => {
       expect(link).toEqual({ screen: "TeamDetail", params: { teamId: "team-9" }, requiresPreflight: true });
     });
 
+    it("resolves a tournament to its page, and its matches to theirs", () => {
+      expect(resolveNotificationDeepLink({ type: "TOURNAMENT_DRAWN", resourceType: "tournament", resourceId: "t1" })).toEqual({
+        screen: "Tournament",
+        params: { tournamentId: "t1" },
+        requiresPreflight: true,
+      });
+      expect(resolveNotificationDeepLink({ type: "SCORE_ENTERED", resourceType: "match", resourceId: "m1" })).toMatchObject({ screen: "MatchDetail" });
+    });
+
     it("only names screens that every tab's stack holds", () => {
       const screens = [
         resolveNotificationDeepLink(baseNotification),
@@ -241,6 +251,7 @@ describe("Notification Center Utilities (M13-T05)", () => {
         resolveNotificationDeepLink({ ...baseNotification, resourceType: "booking", resourceId: "b" }),
         resolveNotificationDeepLink({ ...baseNotification, resourceType: "outcome", resourceId: "o" }),
         resolveNotificationDeepLink({ ...baseNotification, resourceType: "team", resourceId: "t" }),
+        resolveNotificationDeepLink({ ...baseNotification, resourceType: "tournament", resourceId: "t" }),
         resolveNotificationDeepLink({ ...baseNotification, type: "ELO_APPLIED", resourceType: null, resourceId: null }),
       ].map((l) => l!.screen);
       for (const screen of screens) expect(SHARED_PAGES).toContain(screen);

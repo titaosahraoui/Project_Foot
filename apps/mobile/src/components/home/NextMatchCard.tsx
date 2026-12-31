@@ -4,6 +4,7 @@ import { colors } from "@footconnect/ui";
 import { CircleCheck, Navigation, Shirt } from "lucide-react-native";
 import { Text, View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
+import { matchTournamentWords } from "../../lib/match-page";
 import { statusStyle } from "../../lib/status-words";
 import { formatWhen } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
@@ -11,8 +12,8 @@ import { ReplyQuestion } from "../match";
 import { SectionHeading } from "./SectionHeading";
 
 /**
- * The next scheduled match as a matchday card: both crests, the kick-off with its day, where, and
- * the status. The card opens the match; "Are you in?", Set lineup and Directions sit under it. With no match, an empty card, which holds "Find an opponent" when Home passes it.
+ * The next scheduled match as a matchday card: both crests, its tournament and stage if it has one,
+ * the kick-off with its day, where, and the status. The card opens the match; "Are you in?", Set lineup and Directions sit under it. With no match, an empty card, which holds "Find an opponent" when Home passes it.
  */
 function NextMatchCard({
   match,
@@ -49,6 +50,7 @@ function NextMatchCard({
       <MatchdayCard
         home={match.homeTeam}
         away={match.awayTeam}
+        competition={match.tournament ? matchTournamentWords(match.tournament) : undefined}
         when={`Kick-off ${formatWhen(match.startAt, now)}`}
         where={where}
         status={<StatusChip word={confirmed.label} icon={CircleCheck} tone="good" />}

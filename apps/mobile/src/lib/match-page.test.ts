@@ -5,6 +5,7 @@ import {
   matchStatusWords,
   matchTermsWords,
   matchTimeline,
+  matchTournamentWords,
   presentMatchPage,
   viewerSideOf,
 } from "./match-page";
@@ -289,6 +290,174 @@ describe("presentMatchPage", () => {
       status: { kind: "closed", label: "No-show" },
       line: "Recorded as a no-show.",
     });
+  });
+});
+
+describe("a tournament match", () => {
+  const tournament = {
+    id: "00000000-0000-4000-8000-0000000000d1",
+    name: "Hydra Cup",
+    stage: "SEMI_FINAL",
+    group: null,
+  } as const;
+  /** The Pitch Owner entered 2–2 at 21:00 in Algiers: a Captain can dispute it for 24 hours. */
+  const entered = {
+    status: "OPEN",
+    proposedHomeScore: 2,
+    proposedAwayScore: 2,
+    dissentingRole: null,
+    opensAt: "2026-12-12T20:00:00Z",
+    closesAt: "2026-12-13T20:00:00Z",
+  } as MatchResultViewerState["consensusWindow"];
+  const scored = match({
+    tournament,
+    status: "CONSENSUS_PENDING",
+    viewerActions: { resultDeadline: "2026-12-13T20:00:00Z" },
+  });
+
+  it("names the tournament and the stage", () => {
+    expect(matchTournamentWords(tournament)).toBe("Hydra Cup · Semi-final");
+    expect(matchTournamentWords({ ...tournament, stage: "GROUP", group: "A" })).toBe("Hydra Cup · Group A");
+  });
+
+  it("waits for the Pitch Owner's score, and offers no Submit the score", () => {
+    const view = presentMatchPage({
+      match: match({ tournament, viewerActions: { canDispute: false, resultDeadline: null } }),
+      result: result({ status: "SCHEDULED" }),
+      viewerSide: "home",
+      now: at("2026-12-12T19:30:00Z"),
+    });
+    expect(view).toEqual({
+      state: "waiting",
+      status: { kind: "waiting", label: "Waiting for the score" },
+      line: "The Pitch Owner enters the score.",
+    });
+  });
+
+  it("offers Dispute to a Captain until the time is up, and not after", () => {
+    const page = (now: string) => presentMatchPage({ match: scored, result: result({ consensusWindow: entered }), viewerSide: "home", now: at(now) });
+    expect(page("2026-12-13T19:59:00Z")).toEqual({
+      state: "majority",
+      status: { kind: "waiting", label: "Score entered" },
+      line: "The Pitch Owner entered this score. You can dispute it until Today, 21:00.",
+      primary: { label: "Dispute", action: "dispute" },
+    });
+    expect(page("2026-12-13T20:00:00Z")).toEqual({
+      state: "waiting",
+      status: { kind: "waiting", label: "Score entered" },
+      line: "The Pitch Owner entered this score. The time to dispute it is over.",
+    });
+  });
+
+  it("tells a Player who can dispute the score, and who won the shootout", () => {
+    expect(
+      presentMatchPage({
+        match: match({ tournament, status: "CONSENSUS_PENDING", viewerActions: { canDispute: false, role: "AWAY_PLAYER" } }),
+        result: result({ consensusWindow: entered, shootout: { homeScore: 3, awayScore: 4 } }),
+        viewerSide: "away",
+        now: at("2026-12-13T10:00:00Z"),
+      }),
+    ).toEqual({
+      state: "waiting",
+      status: { kind: "waiting", label: "Score entered" },
+      line: "Casbah United won 4–3 on penalties. The Pitch Owner entered this score. A Captain can dispute it until Today, 21:00.",
+    });
+  });
+
+  it("asks a Captain for the score the Pitch Owner forgot, until the time is up", () => {
+    const asked = match({
+      tournament,
+      status: "AWAITING_RESULTS",
+      viewerActions: { canDispute: false, canSubmitResult: true, resultDeadline: "2026-12-13T19:00:00Z" },
+    });
+    const page = (state: Partial<MatchResultViewerState>, view = asked, now = "2026-12-13T10:00:00Z") =>
+      presentMatchPage({ match: view, result: result(state), viewerSide: "home", now: at(now) });
+    expect(page({})).toMatchObject({
+      state: "score-due",
+      line: "The Pitch Owner didn't enter the score. Submit it by Today, 20:00.",
+      primary: { label: "Submit the score", action: "score" },
+    });
+    expect(
+      page({
+        hasViewerSubmitted: true,
+        submittedRoleCount: 1,
+        mySubmission: { homeScore: 2, awayScore: 1 } as MatchResultViewerState["mySubmission"],
+      }).line,
+    ).toBe("You submitted 2–1. It counts once the other Captain gives the same score.");
+    const level = { homeScore: 2, awayScore: 2, shootout: { homeScore: 3, awayScore: 4 } } as MatchResultViewerState["mySubmission"];
+    expect(page({ hasViewerSubmitted: true, submittedRoleCount: 1, mySubmission: level }).line).toBe(
+      "You submitted 2–2. Casbah United won 4–3 on penalties. It counts once the other Captain gives the same score.",
+    );
+    const player = match({ ...asked, viewerActions: { ...asked.viewerActions, canSubmitResult: false } });
+    expect(page({}, player).line).toBe("The Pitch Owner didn't enter the score. The Captains can until Today, 20:00.");
+    expect(page({}, asked, "2026-12-13T19:00:00Z")).toEqual({
+      state: "waiting",
+      status: { kind: "waiting", label: "Waiting for the score" },
+      line: "Deadline passed · Today, 20:00",
+    });
+  });
+
+  it("says an Admin is reviewing the Pitch Owner's score", () => {
+    expect(
+      presentMatchPage({
+        match: match({ tournament, status: "DISPUTED" }),
+        result: result({ consensusWindow: { ...entered!, status: "DISPUTED" } }),
+        viewerSide: "home",
+        now: at("2026-12-13T10:00:00Z"),
+      }).line,
+    ).toBe("The Pitch Owner entered this score. An Admin is reviewing it.");
+  });
+
+  it("gives a verified shootout with the draw it is for Elo", () => {
+    expect(
+      presentMatchPage({
+        match: match({ tournament, status: "VERIFIED" }),
+        result: result({
+          result: { homeScore: 2, awayScore: 2 } as MatchResultViewerState["result"],
+          shootout: { homeScore: 3, awayScore: 4 },
+        }),
+        viewerSide: "home",
+        now: at("2026-12-14T10:00:00Z"),
+      }).line,
+    ).toBe("Draw · 2–2 · Casbah United won 4–3 on penalties");
+  });
+
+  it("has no challenge to open once cancelled", () => {
+    expect(
+      presentMatchPage({
+        match: match({ tournament, status: "CANCELLED" }),
+        result: null,
+        viewerSide: "home",
+        now: at("2026-12-12T10:00:00Z"),
+        booking: { cancelledAt: "2026-12-12T09:00:00Z", cancelledByUserId: null, cancellationReason: "The tournament was cancelled" },
+      }),
+    ).toEqual({
+      state: "cancelled",
+      status: { kind: "closed", label: "Cancelled" },
+      line: "Cancelled · Today, 10:00 · The tournament was cancelled",
+    });
+  });
+
+  it("tells its story without a Booking request or three scores", () => {
+    const steps = (state: MatchResultViewerState) =>
+      matchTimeline({
+        match: scored,
+        booking: { createdAt: "2026-12-10T09:00:00Z", confirmedAt: "2026-12-10T09:00:00Z", cancelledAt: null },
+        result: state,
+        now: at("2026-12-13T10:00:00Z"),
+      });
+    expect(steps(result({ consensusWindow: entered, submittedRoleCount: 1 }))).toEqual([
+      { label: "Kick-off", when: "Yesterday, 19:00", done: true },
+      { label: "Score entered", when: "Yesterday, 21:00", done: true },
+      { label: "Verified", done: false },
+    ]);
+    expect(steps(result())[1]).toEqual({ label: "Score entered", done: false });
+  });
+
+  it("gives lists the word for its one score", () => {
+    expect(matchStatusWords("CONSENSUS_PENDING", tournament).label).toBe("Score entered");
+    expect(matchStatusWords("AWAITING_RESULTS", tournament).label).toBe("Waiting for the score");
+    expect(matchStatusWords("VERIFIED", tournament).label).toBe("Verified");
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkDispute, checkScore, parseScoreText } from "./match-forms";
+import { checkDispute, checkScore, needsShootout, parseScoreText } from "./match-forms";
 
 it("asks for a reason to dispute", () => {
   expect(checkDispute(" ")).toEqual({
@@ -47,5 +47,27 @@ describe("parseScoreText", () => {
 
   it("keeps the score at 99 or under", () => {
     expect(parseScoreText("150")).toBe(99);
+  });
+});
+
+describe("a knockout match of a tournament that ended level", () => {
+  const semiFinal = { stage: "SEMI_FINAL" } as const;
+
+  it("needs its shootout, unlike a group match or an ordinary one", () => {
+    expect(needsShootout(semiFinal, { home: 2, away: 2 })).toBe(true);
+    expect(needsShootout(semiFinal, { home: 2, away: 1 })).toBe(false);
+    expect(needsShootout({ stage: "GROUP" }, { home: 2, away: 2 })).toBe(false);
+    expect(needsShootout(undefined, { home: 2, away: 2 })).toBe(false);
+  });
+
+  it("sends the shootout with the score, once it has a winner", () => {
+    expect(checkScore({ home: 2, away: 2, shootout: { home: 3, away: 4 } })).toEqual({
+      ok: true,
+      input: { homeScore: 2, awayScore: 2, shootout: { homeScore: 3, awayScore: 4 } },
+    });
+    expect(checkScore({ home: 2, away: 2, shootout: { home: 3, away: 3 } })).toEqual({
+      ok: false,
+      problems: [{ field: "shootout", message: "Somebody wins the penalties." }],
+    });
   });
 });

@@ -35,18 +35,22 @@ function Step({ icon, label, disabled, onPress }: { icon: typeof Minus; label: s
 
 /**
  * One Team's goals on the score sheet: its crest and name, a big number you can type (the number
- * pad opens) and − and + under it. Each change springs the number with a haptic tick.
+ * pad opens) and − and + under it. Each change springs the number with a haptic tick. `of` is
+ * "penalties" for the shootout, under the goals, which goes without the crest.
  */
 function ScoreField({
   team,
+  of = "score",
   value,
   onChange,
 }: {
   team: { id: string; name: string };
+  of?: "score" | "penalties";
   value: number;
   onChange: (value: number) => void;
 }) {
-  const labelId = `score-${team.id}`;
+  const labelId = `${of}-${team.id}`;
+  const one = of === "score" ? "goal" : "penalty";
   const set = (next: number) => {
     const clamped = Math.min(MAX_SCORE, Math.max(0, next));
     if (clamped === value) return;
@@ -55,7 +59,7 @@ function ScoreField({
   };
   return (
     <View style={{ flex: 1, alignItems: "center", gap: 10 }}>
-      <Crest teamId={team.id} name={team.name} size={52} />
+      {of === "score" ? <Crest teamId={team.id} name={team.name} size={52} /> : null}
       <Text nativeID={labelId} numberOfLines={2} style={{ fontFamily: FONT.sansSemibold, fontSize: 15, lineHeight: 19, color: colors.textPrimary, textAlign: "center" }}>
         {team.name}
       </Text>
@@ -67,7 +71,7 @@ function ScoreField({
           inputMode="numeric"
           selectTextOnFocus
           maxLength={2}
-          accessibilityLabel={`${team.name} score`}
+          accessibilityLabel={`${team.name} ${of}`}
           aria-labelledby={labelId}
           allowFontScaling={false}
           style={{
@@ -86,8 +90,8 @@ function ScoreField({
         />
       </SpringIn>
       <View style={{ flexDirection: "row", gap: 14 }}>
-        <Step icon={Minus} label={`One goal fewer for ${team.name}`} disabled={value <= 0} onPress={() => set(value - 1)} />
-        <Step icon={Plus} label={`One goal more for ${team.name}`} disabled={value >= MAX_SCORE} onPress={() => set(value + 1)} />
+        <Step icon={Minus} label={`One ${one} fewer for ${team.name}`} disabled={value <= 0} onPress={() => set(value - 1)} />
+        <Step icon={Plus} label={`One ${one} more for ${team.name}`} disabled={value >= MAX_SCORE} onPress={() => set(value + 1)} />
       </View>
     </View>
   );

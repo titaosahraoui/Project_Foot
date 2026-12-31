@@ -1,6 +1,7 @@
 import { ApiProblem } from "@/components/auth";
 import { ScreenState } from "@/components/screen";
 import { Button, Eyebrow, haptics, raisedSurface } from "@/components/stadium";
+import type { SubmitMatchResultInput } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +12,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScoreField, useMatch } from "../components/match";
 import { api } from "../lib/api";
 import { useIdempotencyKey } from "../lib/idempotency";
-import { checkScore } from "../lib/match-forms";
+import { problemFor, type FieldProblem } from "../lib/form-problems";
+import { checkScore, needsShootout } from "../lib/match-forms";
+import { matchTournamentWords, shootoutWords } from "../lib/match-page";
 import { scoreReadBack } from "../lib/match-scoreboard";
 import { queryKeys } from "../lib/query-keys";
 import { useNow } from "../lib/use-now";
@@ -29,7 +32,8 @@ function errorText(err: unknown): string {
  * The score sheet, a native form sheet: both crests with a big score under each, typed on the
  * number pad or changed with − and +, then the read-back ("Atlas Hydra FC win 3–1") before the
  * lime Submit the score, which gives the success haptic when sent. The others' scores aren't
- * shown here or after, until the window closes.
+ * shown here or after, until the window closes. A Captain sees it for a tournament match only when
+ * the Pitch Owner forgot the score; a level knockout match then also takes its penalties.
  */
 export function SubmitScoreScreen({ route, navigation }: Props) {
   const { matchId } = route.params;
@@ -40,11 +44,13 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
   const now = useNow();
   const [home, setHome] = React.useState(0);
   const [away, setAway] = React.useState(0);
+  const [penalties, setPenalties] = React.useState({ home: 0, away: 0 });
+  const [problems, setProblems] = React.useState<FieldProblem[]>([]);
   const matchQuery = useMatch(matchId);
   const match = matchQuery.data;
 
   const submit = useMutation({
-    mutationFn: (input: { homeScore: number; awayScore: number }) => api.submitMatchResult(matchId, input, idempotencyKey),
+    mutationFn: (input: SubmitMatchResultInput) => api.submitMatchResult(matchId, input, idempotencyKey),
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.match(matchId) }),
@@ -78,12 +84,21 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
     );
   }
 
-  const readBack = scoreReadBack({ home: match.homeTeam.name, away: match.awayTeam.name, homeScore: home, awayScore: away });
+  const { homeTeam, awayTeam, tournament } = match;
+  const shootout = needsShootout(tournament, { home, away }) ? penalties : undefined;
+  const score = scoreReadBack({ home: homeTeam.name, away: awayTeam.name, homeScore: home, awayScore: away });
+  const readBack =
+    shootout && shootout.home !== shootout.away
+      ? `${score}. ${shootoutWords({ homeScore: shootout.home, awayScore: shootout.away }, homeTeam.name, awayTeam.name)}`
+      : score;
   const send = () => {
     if (submit.isPending) return;
-    const checked = checkScore({ home, away });
+    const checked = checkScore({ home, away, shootout });
+    setProblems(checked.ok ? [] : checked.problems);
     if (checked.ok) submit.mutate(checked.input);
   };
+  // Goes away once the penalties have a winner, or the match no longer needs them.
+  const shootoutError = shootout?.home === shootout?.away ? problemFor(problems, "shootout") : undefined;
 
   return (
     <ScrollView
@@ -98,12 +113,30 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
         <Text style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary, fontVariant: ["tabular-nums"] }}>
           {formatWhenRange(match.startAt, match.endAt, now)} · {match.pitch.name}
         </Text>
+        {tournament ? (
+          <Text style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.textSecondary }}>{matchTournamentWords(tournament)}</Text>
+        ) : null}
       </View>
 
       <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
         <ScoreField team={match.homeTeam} value={home} onChange={setHome} />
         <ScoreField team={match.awayTeam} value={away} onChange={setAway} />
       </View>
+
+      {shootout ? (
+        <View style={{ gap: 12 }}>
+          <Eyebrow>Penalties</Eyebrow>
+          <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+            <ScoreField of="penalties" team={homeTeam} value={penalties.home} onChange={(value) => setPenalties({ ...penalties, home: value })} />
+            <ScoreField of="penalties" team={awayTeam} value={penalties.away} onChange={(value) => setPenalties({ ...penalties, away: value })} />
+          </View>
+          {shootoutError ? (
+            <Text accessibilityLiveRegion="polite" style={{ fontFamily: FONT.sansMedium, fontSize: 14, color: colors.loss, textAlign: "center" }}>
+              {shootoutError}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
 
       <View
         accessible
@@ -121,7 +154,9 @@ export function SubmitScoreScreen({ route, navigation }: Props) {
       <ApiProblem title={submit.isError ? "Couldn't submit the score" : undefined} message={submit.isError ? errorText(submit.error) : undefined} />
 
       <Text style={{ fontFamily: FONT.sans, fontSize: 13, lineHeight: 18, color: colors.textSecondary }}>
-        The other Captain and the Pitch Owner submit theirs too. You see the score once two of you agree.
+        {tournament
+          ? "The other Captain gives the score too. It counts once you both give the same one."
+          : "The other Captain and the Pitch Owner submit theirs too. You see the score once two of you agree."}
       </Text>
 
       <View style={{ gap: 8 }}>
