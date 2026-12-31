@@ -90,7 +90,7 @@ export async function deletePlayer(plan: PlayerDeletionPlan, now: Date = new Dat
 /**
  * Erases the person and keeps the matches (ADR 0008). The Captain of each Team takes over what the
  * Player left unfinished there, and a Team left without a Player is archived and its upcoming
- * Bookings cancelled. All of it happens, or none, and then such a Team withdraws from its
+ * Bookings cancelled. The Pitch Owner takes over a tournament they host. All of it happens, or none, and then such a Team withdraws from its
  * tournaments (`queueWithdrawals`). `confirmation` is how the Player confirmed it;
  * staff give none.
  */
@@ -110,6 +110,8 @@ async function deleteAccount(
       await mySignInMethodsService.redeemConfirmation(userId, confirmation, tx);
     }
 
+    // A tournament is locked before its Teams (ADR 0011).
+    await tournamentsService.lockTournamentsOfHost(userId, tx);
     const { captains, emptyTeamIds } = await teamsService.leaveAllTeams(userId, newCaptains, tx);
 
     // Before handing over, while what they wrote can still be told from what others wrote.
@@ -124,6 +126,7 @@ async function deleteAccount(
       await matchmakingService.closeTeamWithoutPlayers(teamId, userId, now, tx);
     }
 
+    await tournamentsService.handOverTournaments(userId, now, tx);
     await bookingsService.eraseBookingTexts(userId, tx);
     await matchesService.eraseMatchTraces(userId, now, tx);
     await deleteIdempotentResults(userId, tx);

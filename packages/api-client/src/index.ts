@@ -142,6 +142,7 @@ import type {
   TournamentWon,
   UpdateEntryFeePaymentInput,
   UpdateTournamentInput,
+  UpdateTournamentPricePaymentInput,
   WithdrawTournamentEntryInput,
   TransferCaptainInput,
   UpdateGameOptionInput,
@@ -409,7 +410,8 @@ export interface ApiClient {
   extendWeeklyBooking(id: string, input: ExtendWeeklyBookingInput, idempotencyKey: string): Promise<WeeklyBooking>;
   stopWeeklyBooking(id: string, idempotencyKey: string): Promise<WeeklyBooking>;
 
-  // Tournaments, for the Pitch Owner who hosts them. Both schedule calls list every match, and save nothing.
+  // Tournaments, for the Pitch Owner. A Player who hosts one updates it, draws, cancels, and does
+  // everything with its Entries. Both schedule calls list every match, and save nothing.
   proposeTournamentSchedule(input: ProposeTournamentScheduleInput): Promise<TournamentSchedule>;
   checkTournamentSchedule(input: CheckTournamentScheduleInput): Promise<TournamentSchedule>;
   publishTournament(input: PublishTournamentInput, idempotencyKey: string): Promise<Tournament>;
@@ -447,6 +449,8 @@ export interface ApiClient {
     idempotencyKey: string,
   ): Promise<TournamentEntry>;
   updateEntryFeePayment(id: string, entryId: string, input: UpdateEntryFeePaymentInput): Promise<TournamentEntry>;
+  /** What the Player who hosts paid the Pitch Owner. */
+  updateTournamentPricePayment(id: string, input: UpdateTournamentPricePaymentInput): Promise<Tournament>;
 
   // Tournaments, for Players. Any of them can read, and the Captain enters.
   listPlayerTournaments(): Promise<PlayerTournaments>;
@@ -1022,6 +1026,8 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
+    updateTournamentPricePayment: (id, input) =>
+      request<Tournament>(`/api/v1/tournaments/${id}/price/payment`, { method: "PATCH", body: json(input) }),
     listPlayerTournaments: () => request<PlayerTournaments>("/api/v1/tournaments"),
     getPlayerTournament: (id) => request<PlayerTournament>(`/api/v1/tournaments/${id}/player-view`),
     listTournamentsWon: (teamId) => request<TournamentWon[]>(`/api/v1/tournaments/won?teamId=${teamId}`),

@@ -15,9 +15,11 @@ import { isStillIn } from "../knockout";
 import { getScheduledMatches, lockTeamsAndPitches, teamIdsOf, updateMatches, type Cancellation } from "../pairings";
 import { haveDaysInCommon, matchDay } from "../schedule";
 import { lockTournamentById, type TournamentRecord } from "../tournaments.repository";
-import { announceEntry } from "../tournament-messages";
+import { announceAsked, announceEntry } from "../tournament-messages";
 import {
-  assertHost,
+  assertHostOrPitchOwner,
+  assertUpTo,
+  assertUpToNow,
   requireTournament,
   runTournamentCommand,
   type TournamentCommand,
@@ -149,20 +151,22 @@ export async function askToEnter(
       const existing = await repo.findEntry({ tournamentId, teamId }, tx);
       if (existing?.state === "ASKED" || existing?.state === "ACCEPTED") return existing.id;
       if (existing?.state === "DECLINED") throw conflict("The Host declined this Team");
-      if (existing?.state === "REMOVED") throw conflict("The Host removed this Team");
+      if (existing?.state === "REMOVED") throw conflict("This Team was removed");
       assertEntriesOpen(tournament, now);
       if (team.city !== tournament.city) {
         throw new HttpError(422, "Only Teams from the tournament's City can enter", "CONDITIONS_VIOLATION");
       }
       await assertNoOverlap(tournament, teamId, tx);
-      return repo.saveAskedEntry({ tournamentId, teamId, askedAt: now }, tx);
+      const id = await repo.saveAskedEntry({ tournamentId, teamId, askedAt: now }, tx);
+      if (tournament.hostId !== userId) await announceAsked(tournament, { id, teamName: team.name }, now, tx);
+      return id;
     },
   );
 }
 
 export async function listEntries(userId: string, tournamentId: string): Promise<TournamentEntry[]> {
   const tournament = await requireTournament(tournamentId);
-  assertHost(tournament, userId);
+  assertHostOrPitchOwner(tournament, userId);
   return toEntries(await repo.findEntries(tournamentId), tournament);
 }
 
@@ -176,7 +180,7 @@ export function acceptEntry(
   return runEntryCommand(
     { actorId: userId, tournamentId, name: "accept", key, input: { entryId: id }, now },
     async (tournament, tx) => {
-      assertHost(tournament, userId);
+      assertUpTo(tournament, userId, "answerTeams");
       const { state, teamId } = await requireEntry(tournamentId, id, tx);
       if (state === "ACCEPTED") return id;
       assertEntriesOpen(tournament, now);
@@ -204,7 +208,7 @@ export function declineEntry(
   return runEntryCommand(
     { actorId: userId, tournamentId, name: "decline", key, input: { entryId: id }, now },
     async (tournament, tx) => {
-      assertHost(tournament, userId);
+      assertUpTo(tournament, userId, "answerTeams");
       const { state, teamId } = await requireEntry(tournamentId, id, tx);
       if (state === "DECLINED") return id;
       assertBeforeDraw(tournament);
@@ -257,7 +261,7 @@ export async function withdrawEntry(
       const current = await requireEntry(tournamentId, id, tx);
       if (current.state === "WITHDRAWN") return id;
       if (current.state === "DECLINED") throw conflict("The Host declined this Team");
-      if (current.state === "REMOVED") throw conflict("The Host removed this Team");
+      if (current.state === "REMOVED") throw conflict("This Team was removed");
       if (input.status === "OPEN" && tournament.status === "DRAWN") {
         throw conflict("The draw has been made. Check what withdrawing costs now.");
       }
@@ -274,7 +278,7 @@ export async function withdrawEntry(
   return entry;
 }
 
-/** The Host takes a Team out, before or after the draw. It never changes the Team's reliability. */
+/** Takes a Team out: up to the Host before the draw, and to the Pitch Owner after it. It never changes the Team's reliability. */
 export async function removeEntry(
   userId: string,
   tournamentId: string,
@@ -287,9 +291,10 @@ export async function removeEntry(
   const entry = await runEntryCommand(
     { actorId: userId, tournamentId, name: "remove", key, input: { entryId: id, reason }, now },
     async (tournament, tx) => {
-      assertHost(tournament, userId);
+      assertUpTo(tournament, userId, "removeTeams");
       const current = await requireEntry(tournamentId, id, tx);
       if (current.state === "REMOVED") return id;
+      assertUpToNow(tournament, userId, "removeTeams");
       if (current.state !== "ACCEPTED") throw conflict("This Team isn't in the tournament");
       const toldUserIds = await announceEntry(tournament, current, "tournament.entry_removed", now, tx, reason);
       const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason, toldUserIds };
@@ -313,7 +318,7 @@ export async function updateEntryFeePayment(
     // The Entry Fee can't change while it's marked as paid.
     await lockTournamentById(tournamentId, tx);
     const tournament = await requireTournament(tournamentId, tx);
-    assertHost(tournament, userId);
+    assertUpToNow(tournament, userId, "markEntryFees");
     await requireEntry(tournamentId, id, tx);
     return { record: await repo.updateEntry(id, { paymentStatus }, tx), tournament };
   });

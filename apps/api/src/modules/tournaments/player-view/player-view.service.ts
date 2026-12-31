@@ -49,11 +49,10 @@ export async function getPlayerTournament(
   now: Date = new Date(),
 ): Promise<PlayerTournament> {
   const record = await requireTournament(id);
-  const [tournament, entries, teamIds, host, pitches] = await Promise.all([
-    toTournament(record),
+  const [tournament, entries, teamIds, pitches] = await Promise.all([
+    toTournament(record, userId),
     findEntries(id),
     teamsService.getActiveTeamIds(userId),
-    usersService.getProfile(record.hostId),
     Promise.all([...new Set(record.matches.map((match) => match.pitchId))].map((pitchId) => pitchesService.getPitch(pitchId))),
   ]);
   const accepted = entries.filter((entry) => entry.state === "ACCEPTED").map((entry) => entry.teamId);
@@ -67,7 +66,6 @@ export async function getPlayerTournament(
   };
   return {
     ...tournament,
-    host: { displayName: host.displayName },
     pitches: pitches.map(({ id: pitchId, name, address }) => ({ id: pitchId, name, address })),
     teams: accepted.map((teamId) => {
       const { name, logoUrl } = teams.get(teamId)!;

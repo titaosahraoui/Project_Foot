@@ -4,6 +4,7 @@ import {
   checkTournamentScheduleSchema,
   proposeTournamentScheduleSchema,
   publishTournamentSchema,
+  updateTournamentPricePaymentSchema,
   updateTournamentSchema,
 } from "@footconnect/shared";
 import { HttpError } from "../../middleware/error-handler";
@@ -48,6 +49,11 @@ export async function cancelTournamentHandler(req: Request, res: Response): Prom
 export async function updateTournamentHandler(req: Request, res: Response): Promise<void> {
   const input = updateTournamentSchema.parse(req.body);
   res.json(await service.updateTournament(req.userId!, req.params.id!, input));
+}
+
+export async function updatePricePaymentHandler(req: Request, res: Response): Promise<void> {
+  const input = updateTournamentPricePaymentSchema.parse(req.body);
+  res.json(await service.updatePricePayment(req.userId!, req.params.id!, input));
 }
 
 export async function drawTournamentHandler(req: Request, res: Response): Promise<void> {

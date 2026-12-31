@@ -59,7 +59,7 @@ type Change = Pick<MatchChange, "homeTeamId" | "awayTeamId" | "isPlayed" | "walk
  * gives its time back. The caller queues the jobs of the matches returned once it has committed.
  */
 export async function saveChanges(
-  { hostId, pitchOwnerId, format, durationMinutes }: repo.TournamentRecord,
+  { pitchOwnerId, format, durationMinutes }: repo.TournamentRecord,
   changes: Change[],
   pitches: PitchDetail[],
   now: Date,
@@ -79,7 +79,7 @@ export async function saveChanges(
       tx,
     );
     if (!isBooked) continue;
-    toBook.push({ tournamentMatchId, pitchId, startAt, endAt, ...teams, hostId, pitchOwnerId, format, durationMinutes });
+    toBook.push({ tournamentMatchId, pitchId, startAt, endAt, ...teams, pitchOwnerId, format, durationMinutes });
   }
   return bookingsService.bookTournamentMatches(toBook, now, tx);
 }

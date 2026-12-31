@@ -447,6 +447,18 @@ function assertHost({ hostId }: repo.ProposalRecord, userId: string): void {
 const end = (id: string, status: "REFUSED" | "EXPIRED", tx: RepositoryContext) =>
   repo.updateProposal(id, { status, respondBy: null, matches: { deleteMany: {} } }, tx);
 
+/** The Host doesn't want it any more. A proposal taken back only leaves the Pitch Owner's list. */
+async function endByHost(proposal: repo.ProposalRecord, now: Date, tx: RepositoryContext): Promise<void> {
+  await end(proposal.id, "REFUSED", tx);
+  if (proposal.status !== "OFFERED") return takeBackMessage(proposal, now, tx);
+  await announceProposal(proposal, proposal.pitchOwnerId, { eventType: "tournament.offer_refused" }, now, tx);
+}
+
+/** The Host's account is being deleted. The caller holds the locks of their tournaments. */
+export async function endProposalsOfHost(hostId: string, now: Date, tx: RepositoryContext): Promise<void> {
+  for (const proposal of await repo.findUnansweredOfHost(hostId, tx)) await endByHost(proposal, now, tx);
+}
+
 /** The Host refuses the offer, or takes the proposal back before there is one. */
 export function refuseProposal(
   userId: string,
@@ -462,10 +474,7 @@ export function refuseProposal(
       const status = statusOf(proposal, now);
       if (status !== "PROPOSED" && status !== "OFFERED") throw conflict(REFUSAL[status]);
       assertSeen(proposal, input);
-      await end(id, "REFUSED", tx);
-      // A proposal taken back only leaves the Pitch Owner's list.
-      if (status !== "OFFERED") return takeBackMessage(proposal, now, tx);
-      await announceProposal(proposal, proposal.pitchOwnerId, { eventType: "tournament.offer_refused" }, now, tx);
+      await endByHost(proposal, now, tx);
     },
   );
 }

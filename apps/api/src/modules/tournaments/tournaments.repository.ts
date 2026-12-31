@@ -3,7 +3,9 @@ import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
 const team = { select: { id: true, name: true, logoUrl: true } };
+const host = { select: { displayName: true } };
 const withMatches = {
+  host,
   matches: { orderBy: { number: "asc" }, include: { homeTeam: team, awayTeam: team } },
 } satisfies Prisma.TournamentInclude;
 
@@ -46,12 +48,13 @@ export async function findTournamentById(
   return record ?? null;
 }
 
-/** Every tournament of the Host, the newest first, with only what their list counts. */
-export function findHostedTournaments(hostId: string) {
+/** Every tournament on this owner's Pitches, whoever hosts it, the newest first, with only what their list counts. */
+export function findTournamentsOfPitchOwner(pitchOwnerId: string) {
   return asOpened(
     prisma.tournament.findMany({
-      where: { hostId, status: OPENED },
+      where: { pitchOwnerId, status: OPENED },
       include: {
+        host,
         matches: { select: { id: true, startAt: true, endAt: true } },
         entries: { select: { state: true, paymentStatus: true } },
       },
@@ -60,18 +63,20 @@ export function findHostedTournaments(hostId: string) {
   );
 }
 
-/** The Entry Fees of the Host's tournaments whose first match starts in from..to. */
-export function findEntryFees(hostId: string, { from, to }: { from: Date; to: Date }) {
+/** What this owner's tournaments bring in, of those whose first match starts in from..to. */
+export function findPayments(pitchOwnerId: string, { from, to }: { from: Date; to: Date }) {
   return asOpened(
     prisma.tournament.findMany({
       where: {
-        hostId,
+        pitchOwnerId,
         status: OPENED,
         matches: { some: { startAt: { gte: from, lt: to } }, none: { startAt: { lt: from } } },
       },
       select: {
         status: true,
         entryFeeAmountMinor: true,
+        priceAmountMinor: true,
+        pricePaymentStatus: true,
         entries: { select: { state: true, paymentStatus: true } },
       },
     }),
@@ -91,15 +96,14 @@ export async function lockTournamentById(id: string, db: RepositoryContext): Pro
 /** Cancels it, which frees every time it holds. */
 export async function cancelTournament(
   id: string,
-  { cancelledAt, cancellationReason }: { cancelledAt: Date; cancellationReason: string },
+  cancellation: { cancelledAt: Date; cancellationReason: string; cancelledByUserId: string | null },
   db: RepositoryContext,
 ): Promise<void> {
   await db.tournament.update({
     where: { id },
     data: {
       status: "CANCELLED",
-      cancelledAt,
-      cancellationReason,
+      ...cancellation,
       matches: { updateMany: { where: {}, data: { holdsTime: false } } },
     },
   });
@@ -111,6 +115,37 @@ export async function updateTournament(
   db: RepositoryContext,
 ): Promise<void> {
   await db.tournament.update({ where: { id }, data });
+}
+
+/** Until the transaction ends, nothing else changes the tournaments of this Host, proposals included. */
+export async function lockTournamentsOfHost(hostId: string, db: RepositoryContext): Promise<void> {
+  await db.$queryRaw`SELECT "id" FROM "tournaments" WHERE "hostId" = ${hostId} ORDER BY "id" FOR UPDATE`;
+}
+
+/** Those of this Host that still have something to come. */
+export function findUnfinishedTournamentsOfHost(
+  hostId: string,
+  now: Date,
+  db: RepositoryContext,
+): Promise<TournamentRecord[]> {
+  return asOpened(
+    db.tournament.findMany({
+      where: { hostId, OR: [{ status: "OPEN" }, { status: "DRAWN", matches: { some: { endAt: { gt: now } } } }] },
+      include: withMatches,
+      orderBy: { id: "asc" },
+    }),
+  );
+}
+
+/** Erases what this Host wrote to the Pitch Owner and to the Teams. The name and the prize stay: the Teams entered for them. */
+export async function eraseHostTexts(hostId: string, db: RepositoryContext): Promise<void> {
+  await db.tournament.updateMany({ where: { hostId }, data: { message: null, note: null } });
+  await db.tournament.updateMany({ where: { cancelledByUserId: hostId }, data: { cancellationReason: null } });
+  // Before the Draw, only the Host removes a Team.
+  await db.tournamentEntry.updateMany({
+    where: { tournament: { hostId }, state: "REMOVED", group: null },
+    data: { removalReason: null },
+  });
 }
 
 export function findMatchById(id: string, db: RepositoryContext = prisma): Promise<TournamentMatchRecord | null> {

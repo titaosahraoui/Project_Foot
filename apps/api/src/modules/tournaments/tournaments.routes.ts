@@ -18,7 +18,13 @@ tournamentsRouter.use("/hosting", tournamentHostingRouter);
 tournamentsRouter.use("/:id/entries", tournamentEntriesRouter);
 tournamentsRouter.use(tournamentPlayerViewRouter);
 
-/** For the Pitch's owner only, who is the Host of every tournament for now (Spec 26). */
+/** Up to the Host, who can be a Player (Spec 27), and cancelling to the Pitch Owner too. */
+const host = requireRole("PLAYER", "PITCH_OWNER");
+tournamentsRouter.patch("/:id", host, asyncHandler(c.updateTournamentHandler));
+tournamentsRouter.post("/:id/cancel", host, asyncHandler(c.cancelTournamentHandler));
+tournamentsRouter.post("/:id/draw", host, asyncHandler(c.drawTournamentHandler));
+
+/** For the Pitch Owner only, also when a Player hosts. */
 tournamentsRouter.use(requireRole("PITCH_OWNER"));
 
 tournamentsRouter.post("/schedule", asyncHandler(c.proposeTournamentScheduleHandler));
@@ -26,8 +32,6 @@ tournamentsRouter.post("/schedule/check", asyncHandler(c.checkTournamentSchedule
 tournamentsRouter.post("/", asyncHandler(c.publishTournamentHandler));
 tournamentsRouter.get("/hosted", asyncHandler(c.listHostedTournamentsHandler));
 tournamentsRouter.get("/:id", asyncHandler(c.getTournamentHandler));
-tournamentsRouter.patch("/:id", asyncHandler(c.updateTournamentHandler));
-tournamentsRouter.post("/:id/cancel", asyncHandler(c.cancelTournamentHandler));
-tournamentsRouter.post("/:id/draw", asyncHandler(c.drawTournamentHandler));
+tournamentsRouter.patch("/:id/price/payment", asyncHandler(c.updatePricePaymentHandler));
 tournamentsRouter.use("/:id/matches", tournamentScoresRouter);
 tournamentsRouter.use("/:id/matches", tournamentMovesRouter);

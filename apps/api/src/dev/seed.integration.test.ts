@@ -531,7 +531,8 @@ describe("development world", () => {
   describe("tournaments", () => {
     const tournamentNamed = async (name: string) => {
       const { id } = await db.tournament.findFirstOrThrow({ where: { name, host: { email: SEED_STAFF.owner.email } } });
-      const tournament = await tournamentsService.toTournament(await tournamentsService.requireTournament(id, db));
+      const record = await tournamentsService.requireTournament(id, db);
+      const tournament = await tournamentsService.toTournament(record, record.hostId);
       const played = await db.match.findMany({
         where: { booking: { tournamentMatch: { tournamentId: id } } },
         include: { homeTeam: true, awayTeam: true },

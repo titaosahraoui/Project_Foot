@@ -1,4 +1,4 @@
-import { tournamentStageName } from "@footconnect/shared";
+import { TOURNAMENT_MIN_TEAMS, tournamentStageName, type TournamentPlaces } from "@footconnect/shared";
 import type { RepositoryContext } from "../../lib/transaction";
 import * as notificationsService from "../notifications/notifications.service";
 import * as teamsService from "../teams/teams.service";
@@ -21,28 +21,76 @@ export async function announceOpening(tournamentId: string, tx: RepositoryContex
   await notificationsService.recordOutboxEvent(openedKey(tournamentId), "tournament.opened", payload, tx);
 }
 
+/** Tells one person about a Player's tournament. */
+async function tellOne(
+  { id: tournamentId, name: tournamentName }: { id: string; name: string },
+  recipientUserId: string,
+  event: notificationsService.PlayerTournamentEvent,
+  eventKey: string,
+  tx: RepositoryContext,
+): Promise<void> {
+  const payload: notificationsService.PlayerTournamentPayload = { tournamentId, tournamentName, recipientUserId, ...event };
+  await notificationsService.recordOutboxEvent(eventKey, event.eventType, payload, tx);
+}
+
 /** Each of these happens once to a proposal, except an offer, so its time is in the key. */
 export const proposalKey = (
-  event: notificationsService.TournamentProposalEvent["eventType"],
+  event: notificationsService.PlayerTournamentEvent["eventType"],
   tournamentId: string,
   at: Date,
 ) => `${event}:${tournamentId}${event === "tournament.offered" ? `:${at.getTime()}` : ""}`;
 
 /** Tells one of the two about a Player's tournament while it is a proposal. */
-export async function announceProposal(
-  { id: tournamentId, name: tournamentName }: { id: string; name: string },
+export function announceProposal(
+  tournament: { id: string; name: string },
   recipientUserId: string,
-  event: notificationsService.TournamentProposalEvent,
+  event: notificationsService.PlayerTournamentEvent,
   now: Date,
   tx: RepositoryContext,
 ): Promise<void> {
-  const payload: notificationsService.TournamentProposalPayload = { tournamentId, tournamentName, recipientUserId, ...event };
-  await notificationsService.recordOutboxEvent(
-    proposalKey(event.eventType, tournamentId, now),
-    event.eventType,
-    payload,
-    tx,
-  );
+  return tellOne(tournament, recipientUserId, event, proposalKey(event.eventType, tournament.id, now), tx);
+}
+
+/** A Pitch Owner who hosts sees in the dashboard what a Player has to be told. */
+const isHostedByPlayer = ({ hostId, pitchOwnerId }: TournamentRecord) => hostId !== pitchOwnerId;
+
+/** Tells a Player who hosts that a Team waits for their answer. A Team can ask again, so each time counts. */
+export async function announceAsked(
+  tournament: TournamentRecord,
+  { id, teamName }: { id: string; teamName: string },
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  if (!isHostedByPlayer(tournament)) return;
+  const event = { eventType: "tournament.entry_asked", teamName } as const;
+  await tellOne(tournament, tournament.hostId, event, `${event.eventType}:${id}:${now.getTime()}`, tx);
+}
+
+/** Tells a Player who hosts that entries have closed, and what happens by `deadline`. Once for each closing date. */
+export async function announceEntriesClosed(
+  tournament: TournamentRecord,
+  { teams, deadline }: { teams: number; deadline: Date },
+  tx: RepositoryContext,
+): Promise<void> {
+  if (!isHostedByPlayer(tournament)) return;
+  const event = {
+    eventType: "tournament.entries_closed",
+    teams,
+    minTeams: TOURNAMENT_MIN_TEAMS[tournament.places as TournamentPlaces],
+    deadline: deadline.toISOString(),
+  } as const;
+  const key = `${event.eventType}:${tournament.id}:${tournament.closesAt.getTime()}`;
+  await tellOne(tournament, tournament.hostId, event, key, tx);
+}
+
+/** The Host deleted their account. Tells the Pitch Owner, who is the Host now, and the Captains of the Teams in it. */
+export async function announceNewHost(tournament: TournamentRecord, tx: RepositoryContext): Promise<void> {
+  const { id, pitchOwnerId } = tournament;
+  await tellOne(tournament, pitchOwnerId, { eventType: "tournament.host_left" }, `tournament.host_left:${id}`, tx);
+  const eventType = "tournament.host_changed";
+  for (const captainId of await teamsService.getCaptainsOf(await findAcceptedTeamIds(id, tx), tx)) {
+    await tellOne(tournament, captainId, { eventType }, `${eventType}:${id}:${captainId}`, tx);
+  }
 }
 
 /**
@@ -70,16 +118,22 @@ export async function announceEntry(
 }
 
 /**
- * Tells the Captains of the Teams in it, and returns them. Nobody hears any more that it opened, or
- * of a draw they haven't been told about. Call it before its matches are cancelled.
+ * Tells the Captains of the Teams in it, and returns who was told. A Player's tournament has two
+ * more to tell, the Host and the Pitch Owner, unless they cancelled it. Without an actor, FootConnect
+ * did. Nobody hears any more that it opened, or of a draw they haven't been told about. Call it
+ * before its matches are cancelled.
  */
 export async function announceCancellation(
-  { id, name }: TournamentRecord,
+  tournament: TournamentRecord,
   reason: string,
   tx: RepositoryContext,
+  actorId: string | null,
 ): Promise<string[]> {
+  const { id, name, hostId, pitchOwnerId } = tournament;
   await notificationsService.withdrawOutboxEvents([openedKey(id), drawnKey(id)], new Date(), tx);
-  const recipientUserIds = await teamsService.getCaptainsOf(await findAcceptedTeamIds(id, tx), tx);
+  const captainIds = await teamsService.getCaptainsOf(await findAcceptedTeamIds(id, tx), tx);
+  const concerned = new Set([...captainIds, ...(isHostedByPlayer(tournament) ? [hostId, pitchOwnerId] : [])]);
+  const recipientUserIds = [...concerned].filter((userId) => userId !== actorId);
   const payload: notificationsService.TournamentCancelledPayload = {
     tournamentId: id,
     tournamentName: name,

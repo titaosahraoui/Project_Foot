@@ -74,14 +74,15 @@ export const insightsSchema = z
       })
       .strict(),
     /**
-     * The Entry Fees of the tournaments whose first match is in the period. They aren't in `money`.
-     * Null for one Pitch: a fee is for the whole tournament, which can be on several.
+     * Of the tournaments whose first match is in the period: the Entry Fees of the Pitch Owner's
+     * own, and the Price of those a Player hosts. They aren't in `money`. Null for one Pitch: both
+     * are for the whole tournament, which can be on several.
      */
     tournaments: z
       .object({
-        /** Marked as paid, also by a Team that has left since. */
+        /** Marked as paid, also an Entry Fee of a Team that has left since. */
         takenAmountMinor: amountMinorSchema,
-        /** Of the Teams that are in, unless the tournament is cancelled. */
+        /** The Entry Fees of the Teams that are in, unless it's cancelled, and every Price that isn't waived. */
         unpaidAmountMinor: amountMinorSchema,
         unpaidCount: countSchema,
       })

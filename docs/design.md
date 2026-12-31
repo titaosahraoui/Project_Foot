@@ -44,7 +44,7 @@ FootConnect succeeds when real Teams in Algiers can complete both loops without 
 - Goals, assists, cards, Player of the Match or other player performance claims
 - Sportsmanship stars, written reviews or subjective reputation
 - Automatic opponent assignment
-- Leagues, seasons or seasonal card tiers. [Tournaments](#tournaments-spec-360) are groups, then a knockout. Divisions are permanent: they have no seasons, resets or rewards.
+- Leagues, seasons or seasonal card tiers. [Tournaments](#tournaments-spec-360-361) are groups, then a knockout. Divisions are permanent: they have no seasons, resets or rewards.
 - Dynamic pitch pricing
 - Owner employees, staff permissions, invoices or advanced CRM. A Direct Booking keeps a customer's name and phone for that booking only; there is no customer list
 - Self-service Pitch Owner sign-up or emailed invite links
@@ -88,6 +88,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Sends and responds to challenges. Sending a challenge makes them the **Organizer** for that match.
 - Submits the Team's independent score and responds to booking-outcome disputes.
 - A Team has one active Captain. The Captain must transfer captaincy before leaving, or choose a new Captain while deleting their account.
+- Can propose to host a Tournament on a Pitch Owner's Pitches, once their Team has a Verified Result. The **Host** is a position on the Tournament, not a Role. [Who does what](#tournaments-spec-360-361) there is split with the Pitch Owner. _(spec #361)_
 
 ### Pitch Owner (dashboard)
 
@@ -96,6 +97,7 @@ Every account holds exactly one Role: Player, Pitch Owner or Admin ([ADR 0002](a
 - Records customers who book by phone or at the venue as Direct Bookings, so Players aren't offered that time. _(spec #313)_
 - Confirms or declines Booking requests, and can cancel a confirmed Booking with a reason. An owner cancellation never counts against either Team.
 - Marks payment as _Paid at venue_ or _Waived_, and can undo the mark.
+- Hosts Tournaments of their own, and answers a Player who proposes one. In a Player's Tournament they have the schedule and the scores, and the Host has the Teams. _(spec #360, #361)_
 - Sees what their Pitches took, what is still owed and which hours stay empty. _(spec #315)_
 - Reports each Team's booking outcome and submits an independent match score.
 - Can't alter Captain submissions or change Elo directly.
@@ -220,7 +222,7 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws. Undoing the mark, before any Team is accepted, unlocks them.
 - The match length and the number of places never change, because every match time depends on them. The Host cancels and publishes another.
 
-**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md). The API only, so far: #379)_
+**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md). The API only, so far: #379, #380)_
 
 A Player can host one with a Pitch Owner's agreement. Until entries open it is a Tournament Proposal: a `Tournament` in the state `PROPOSED`, `OFFERED`, `DECLINED`, `REFUSED` or `EXPIRED`. Only its Host and that Pitch Owner can see it, and no command of a Tournament works on it.
 
@@ -231,10 +233,23 @@ A Player can host one with a Pitch Owner's agreement. Until entries open it is a
 - **The Host has 48 hours** to confirm or refuse. Confirming sets the Entry Fee, the prize and the closing date, and opens the Tournament with its times. An answer names the offer it was looking at, so nobody confirms one they haven't seen.
 - A proposal the Host takes back is `REFUSED` too. Whatever nobody answers in time expires, and its times are free again. Until the job has run they stay held, but it can't be answered any more.
 
+Once it's open, the two share it. One function in `packages/shared` says what each can do in each state (`tournamentActions`): the API checks it, and both apps show their buttons by it.
+
+|                 | The Host                                                                                          | The Pitch Owner                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Until the Draw  | Changes the name, Entry Fee, prize, note and closing date. Answers and removes Teams. Makes the Draw. Cancels | Moves matches. Cancels                                    |
+| After the Draw  | Changes the name and the note                                                                     | Moves matches. Enters scores and no-shows. Removes a Team. Cancels    |
+| In every state  | Marks the Entry Fees                                                                              | Marks the Price                                                       |
+
+- Where the rest of this section says that the Host moves a match, or removes a Team after the Draw, it's the Pitch Owner in a Player's Tournament. A Pitch Owner who hosts their own does both columns.
+- The Format can't change, because the offer was made for it. The Host's own Team can enter, like any other.
+- **Two amounts.** The Teams pay the Entry Fee to the Host, who gives the prize. The Host pays the Price to the Pitch Owner, whatever Teams entered, and also when it's cancelled unless the Pitch Owner waives it. Only the Host and the Pitch Owner see the Price. FootConnect collects neither.
+- **When the Host deletes their account,** the Pitch Owner becomes the Host of a Tournament that isn't over. A proposal or an offer ends.
+
 **Who sees it**
 
 - A Player's list has the Tournaments their Teams are in or wait for, in any City, and then the others open for entries in the Player's own cities. One that is over or cancelled stays 30 days for the Teams that were in it.
-- Any Player can open any Tournament, with its Teams, groups, knockout and scores. Teams still waiting for an answer aren't shown. A Player's own Teams also show their Entry, its payment, and why the Host removed them.
+- Any Player can open any Tournament, with its Teams, groups, knockout and scores. Teams still waiting for an answer aren't shown. A Player's own Teams also show their Entry, its payment, and why they were removed.
 
 **Entries**
 
@@ -255,7 +270,7 @@ A Player can host one with a Pitch Owner's agreement. Until entries open it is a
 
 **Its matches**
 
-- A match whose two Teams are known has a confirmed Booking and a match like any other, with Lineups, Replies and reminders. The Booking has no Organizer: `organizerUserId` is the Host. Its Price is 0 and its payment is Waived. It has no challenge.
+- A match whose two Teams are known has a confirmed Booking and a match like any other, with Lineups, Replies and reminders. The Booking has no Organizer: `organizerUserId` is the Pitch Owner, also when a Player hosts. Its Price is 0 and its payment is Waived. It has no challenge.
 - The group matches get theirs at the Draw, and a knockout match as soon as the scores decide both its Teams.
 - Reporting an outcome, marking a payment and cancelling are refused on it, with a message for the apps that still offer them. So is submitting a score, unless the Captains have been asked for it.
 - A Team can't request an ordinary Booking over one of its Tournament matches, and a Pitch Owner can't confirm one. A knockout match whose Teams aren't known blocks nobody.
@@ -311,7 +326,7 @@ What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of
 
 - **Days** are Algiers days, and a Booking belongs to the day it starts.
 - **What counts:** a confirmed Booking, and a Direct Booking that wasn't cancelled. Pending, declined, expired and cancelled ones count for neither money nor occupancy. A Tournament match counts only for occupancy: nobody requests it or pays it, so it's in no amount, no other number and no export. _(spec #360)_
-- **Entry Fees** have a line of their own, and are in neither Taken nor Unpaid. Taken: every one marked paid, also of a Team that left or a Tournament that was cancelled. Unpaid: those of accepted Teams, unless the Tournament was cancelled. They belong to the day of the Tournament's first match and to no Pitch, so the line is left out when one Pitch is chosen. _(spec #360)_
+- **Tournaments** have a line of their own, and are in neither Taken nor Unpaid. It adds up the Entry Fees of the Tournaments the Pitch Owner hosts, and the Price of those a Player hosts, whose Entry Fees count nowhere. Taken: everything marked paid, also by a Team that left or for a Tournament that was cancelled. Unpaid: the Entry Fees of accepted Teams, unless the Tournament was cancelled, and every Price that isn't waived. They belong to the day of the Tournament's first match and to no Pitch, so the line is left out when one Pitch is chosen. _(spec #360, #361)_
 
 | Number               | Meaning                                                                                                                 |
 | -------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -335,7 +350,7 @@ What a Pitch Owner's Pitches bring in over a period of 1 to 100 days, for all of
 ### Match and result
 
 - `Match`: Teams, confirmed Booking, scheduled window, designated Captain snapshots (they change only when that Captain deletes their account) and state (`SCHEDULED`, `AWAITING_RESULTS`, `CONSENSUS_PENDING`, `VERIFIED`, `DISPUTED`, `CANCELLED`, `NO_SHOW`).
-- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner. A [Tournament](#tournaments-spec-360) match has only the Pitch Owner's, which isn't hidden, or the two Captains' when the Pitch Owner forgot it.
+- `MatchResultSubmission`: one hidden, immutable score from each designated Captain and the Pitch Owner. A [Tournament](#tournaments-spec-360-361) match has only the Pitch Owner's, which isn't hidden, or the two Captains' when the Pitch Owner forgot it.
 - `MatchResult`: the verified or admin-resolved score and how it was verified.
 - `MatchResultDispute`: disputing party, reason, state and admin resolution.
 
@@ -403,6 +418,7 @@ A Player deletes their own account in the app, after giving their password, or s
 
 - A Player who isn't Captain leaves the Team.
 - A Captain chooses a new Captain for each Team that has other Players. The new Captain takes over the Team's open windows, challenges, Bookings, scores still to submit and outcomes still to answer.
+- A Tournament they host goes to its Pitch Owner, unless it's over. A proposal or an offer still waiting for an answer ends. What they wrote to the Pitch Owner and to the Teams is erased, but the Tournament keeps its name and prize. _(spec #361)_
 - A Team with no other Player is archived. Its open windows and challenges are cancelled, and so are its Bookings that haven't started. The other Team and the Pitch Owner are told. A late cancellation counts against the archived Team, as it always does.
 
 Everything happens in one transaction, or nothing does. Pitch Owners and Admins can't delete their own accounts.
@@ -820,11 +836,11 @@ _(spec #360, #370, #361)_
 | When                                                | Who is told                                                                                        | Push group              |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
 | It opens                                            | Captains of active Teams with that Home city and a saved Lineup for its Format, or no Lineup at all | Challenges and Bookings |
-| An Entry is accepted, declined or open again, or a Team removed | The Team's Captain, with the Host's reason for a removal                                | Challenges and Bookings |
-| It is cancelled                                     | The Captains of the Teams in it, with the reason                                                   | Challenges and Bookings |
+| An Entry is accepted, declined or open again, or a Team removed | The Team's Captain, with the reason for a removal                                       | Challenges and Bookings |
+| It is cancelled                                     | The Captains of the Teams in it, with the reason. A Player who hosts and the Pitch Owner too, unless they did it | Challenges and Bookings |
 | The Draw is made                                    | Every Player of each Team, with their group matches                                                | Match day               |
 | A Team reaches a knockout match                     | Every Player of the Team: "Hydra Cup, semi-final: … Are you in?"                                    | Match day               |
-| A match is moved                                    | The Captains, and Players who aren't Out, with the Host's reason                                   | Match day               |
+| A match is moved                                    | The Captains, and Players who aren't Out, with the reason                                          | Match day               |
 | The Pitch Owner enters a score                      | Both Captains, with the score and until when they can dispute it                                   | Match day               |
 
 While a Player's Tournament is a proposal:
@@ -836,6 +852,14 @@ While a Player's Tournament is a proposal:
 | The proposal is declined, or expires                             | The Host, with the Pitch Owner's reason                            | Challenges and Bookings |
 | The Host confirms or refuses the offer, or lets it expire        | The Pitch Owner                                                    | None                    |
 
+Once a Player's Tournament is open:
+
+| When                                       | Who is told                                                                                   | Push group              |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------- | ----------------------- |
+| A Team asks to enter                       | The Host, but not for their own Team                                                          | Challenges and Bookings |
+| Entries close                              | The Host: make the Draw by then, or too few Teams entered and it will be cancelled            | Challenges and Bookings |
+| The Host deletes their account             | The Pitch Owner, who is the Host now, and the Captains of the Teams in it                     | Challenges and Bookings |
+
 - These name the Team and the Tournament, never the Player: their account can be deleted, and the messages stay.
 - Taking a proposal back, or withdrawing an offer, sends nothing. The Host of a Tournament isn't told that it opens.
 - A Team has no preferred Format of its own, so its saved Lineups stand for it.
@@ -846,7 +870,7 @@ While a Player's Tournament is a proposal:
 - Nobody hears the same thing twice. A Captain told that the Tournament is cancelled, or that their Team was removed, gets no "is cancelled" for each match. The Team's other Players do, for the matches they had heard of.
 - A Tournament cancelled before a message about its opening or its Draw was sent sends none.
 - The first three rows and the Draw open the Tournament, the others the match. An app from before these messages opens the Inbox.
-- What the Host has to do isn't a message: Teams to answer, a Draw to make and too few Teams are in Needs your action.
+- What a Pitch Owner who hosts has to do isn't a message: Teams to answer, a Draw to make and too few Teams are in Needs your action.
 
 ### Pushes to a Player's phone
 
@@ -854,7 +878,7 @@ _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each plat
 
 | Group                       | Events                                                                                                                           |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders. A Tournament that opens or is cancelled, a Team's Entry, and the answers to a proposal of yours |
+| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders. A Tournament that opens or is cancelled, a Team's Entry, and, for a Player who hosts, the answers of the Pitch Owner, Teams that ask and the end of entries |
 | **Match day**               | Every message about a match, a Tournament's Draw, moved matches and scores, score requested and its reminder, a majority or a dispute, a Booking outcome to review |
 | **Results**                 | Team Elo updated, Promotion, first Division, result or outcome resolved                                                          |
 | **Your Teams**              | An invitation to a Team, a Player who joined yours _(spec #314)_                                                                  |

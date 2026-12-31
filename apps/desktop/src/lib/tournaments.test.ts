@@ -18,6 +18,9 @@ import {
 
 const tournament: HostedTournament = {
   id: "t1",
+  hostId: "o1",
+  host: { displayName: "Hydra Sports" },
+  price: null,
   name: "Hydra Ramadan Cup",
   format: "FIVE_A_SIDE",
   durationMinutes: 60,

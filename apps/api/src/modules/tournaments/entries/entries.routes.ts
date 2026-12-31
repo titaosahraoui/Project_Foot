@@ -3,11 +3,11 @@ import { asyncHandler } from "../../../middleware/async-handler";
 import { requireRole } from "../../../middleware/require-role";
 import * as c from "./entries.controller";
 
-/** Under /tournaments/:id/entries, signed in already. A Captain asks and withdraws; the Host does the rest. */
+/** Under /tournaments/:id/entries, signed in already. A Captain asks and withdraws; the Host and the Pitch Owner do the rest. */
 export const tournamentEntriesRouter: Router = Router({ mergeParams: true });
 
 const captain = requireRole("PLAYER");
-const host = requireRole("PITCH_OWNER");
+const host = requireRole("PLAYER", "PITCH_OWNER");
 
 tournamentEntriesRouter.get("/check", captain, asyncHandler(c.checkEntryHandler));
 tournamentEntriesRouter.post("/", captain, asyncHandler(c.askToEnterHandler));

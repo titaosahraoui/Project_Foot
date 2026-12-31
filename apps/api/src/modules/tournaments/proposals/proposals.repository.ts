@@ -55,6 +55,13 @@ export function findWaitingProposals(pitchOwnerId: string, now: Date): Promise<P
   );
 }
 
+/** The ones this Host waits for or has to answer, also past the deadline. */
+export function findUnansweredOfHost(hostId: string, db: RepositoryContext): Promise<ProposalRecord[]> {
+  return asProposals(
+    db.tournament.findMany({ where: { hostId, status: { in: WAITING }, ...PROPOSED_BY_A_PLAYER }, include: withMatches }),
+  );
+}
+
 /** Every one that waits for an answer, also past its deadline. */
 export function findUnanswered(): Promise<ProposalRecord[]> {
   return asProposals(

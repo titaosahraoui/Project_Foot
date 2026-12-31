@@ -270,7 +270,7 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       const [entryId] = await enterTestTeams(id, [captains[0]!.team]);
       await command(`${id}/entries/${entryId}/remove`, owner.token, { reason: "Never paid the Entry Fee" });
       const { token, team } = captains[0]!;
-      expect(await refusal(`${id}/entries`, token, { teamId: team.id })).toEqual([409, "The Host removed this Team"]);
+      expect(await refusal(`${id}/entries`, token, { teamId: team.id })).toEqual([409, "This Team was removed"]);
     });
 
     it("is archived between two rounds: the worker takes it out, once", async () => {

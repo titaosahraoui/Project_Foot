@@ -90,7 +90,7 @@ export async function getInsights(
   const pitches = await findPitches(ownerId, pitchId);
   const [loaded, tournaments] = await Promise.all([
     load(pitches, { startDay: before?.startDay ?? startDay, endDay }),
-    pitchId ? null : tournamentsService.getEntryFees(ownerId, timesOf(period)),
+    pitchId ? null : tournamentsService.getIncome(ownerId, timesOf(period)),
   ]);
 
   const compared = (days: Period) => {
