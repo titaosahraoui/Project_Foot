@@ -9,8 +9,9 @@ test("a new Booking request alerts the Pitch Owner on Today, with no click", asy
   const page = await dashboard.as(accounts.pitchOwner);
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   const alert = page.getByRole("listitem").filter({ hasText: "New Booking request" });
-  // The queue has loaded, so what follows is an arrival. The seeded request was answered before this test, the seeded
-  // tournament proposal still waits.
+  // Needs your action shows once the queue has loaded, so what follows is an arrival. The seeded request was answered
+  // before this test, the seeded tournament proposal still waits.
+  await expect(page.getByRole("link", { name: "Answer a tournament proposal" })).toBeVisible();
   await expect(nav.getByTestId("requests-badge")).toHaveText("1");
   await expect(alert).toHaveCount(0);
 

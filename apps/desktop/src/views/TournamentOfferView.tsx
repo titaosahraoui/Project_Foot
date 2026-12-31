@@ -20,7 +20,8 @@ import { api } from "@/lib/api";
 import { formatAlgiersDateTime } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
-import { answeredCopy, offerForm, offerStartNote, offerTotal, pitchesInCity, type OfferTerms } from "@/lib/tournamentProposals";
+import { answeredCopy, offerCloses, offerForm, offerStartNote, offerTotal, pitchesInCity, type OfferTerms } from "@/lib/tournamentProposals";
+import { useNow } from "@/lib/useNow";
 
 /** An offer for a Player's tournament, in two steps: a time for every match, then the Price. */
 export function TournamentOfferView() {
@@ -95,7 +96,9 @@ const WORDS = {
 function Offer({ proposal, pitches }: { proposal: TournamentProposal; pitches: readonly PitchDetail[] }) {
   const navigate = useNavigate();
   const [initial] = useState(() => offerForm(proposal, pitches, new Date()));
-  const [form, setForm] = useState(initial);
+  const [edited, setForm] = useState(initial);
+  // The time the Host has starts when the offer is sent, so the earliest match moves on while the owner works on it.
+  const form = { ...edited, ...offerCloses(useNow()) };
   /** Null until the owner types one: it then follows the matches. */
   const [typedPrice, setTypedPrice] = useState<string | null>(null);
   const [step, setStep] = useState(0);
@@ -119,7 +122,7 @@ function Offer({ proposal, pitches }: { proposal: TournamentProposal; pitches: r
     setStep(next);
   }
   function cancel() {
-    if (!matches && typedPrice === null && JSON.stringify(form) === JSON.stringify(initial)) void navigate({ to: "/requests" });
+    if (!matches && typedPrice === null && JSON.stringify(edited) === JSON.stringify(initial)) void navigate({ to: "/requests" });
     else setConfirmDiscard(true);
   }
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));

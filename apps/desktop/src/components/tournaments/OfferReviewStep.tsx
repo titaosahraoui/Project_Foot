@@ -72,6 +72,8 @@ export function OfferReviewStep({ proposal, durationMinutes, price, onPrice, tot
             className="tabular-nums"
             value={price}
             onChange={(e) => onPrice(e.target.value)}
+            // What was sent stays on screen until there is an answer: Try again sends it as it is.
+            readOnly={step.tournament.isSending || step.tournament.isUnanswered}
             aria-invalid={problem}
             aria-describedby={problem ? "offer-price-help offer-price-error" : "offer-price-help"}
           />

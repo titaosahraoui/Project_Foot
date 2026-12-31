@@ -382,7 +382,7 @@ describe("buildPitchWeekSchedule", () => {
   });
 
   it("shows the times that offers hold on this Pitch, which aren't Bookings yet", () => {
-    const held = (id: string, pitchId: string, startAt: string, endAt: string) => ({ id, pitchId, startAt, endAt, status: "HELD_MATCH" }) as HeldMatch;
+    const held = (id: string, pitchId: string, startAt: string, endAt: string) => ({ id, pitchId, startAt, endAt }) as HeldMatch;
     const schedule = buildPitchWeekSchedule({
       days: week.days,
       pitch: mockPitch,

@@ -9,7 +9,8 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { cancellationWords, createOwnerAlerts, reminderWords } from "@/lib/ownerAlerts";
 import { REQUESTS_PATH } from "@/lib/ownerNavigation";
 import { queryKeys } from "@/lib/queryKeys";
-import { refreshTournaments } from "@/lib/tournamentQueries";
+import { proposalsToAnswer } from "@/lib/tournamentProposals";
+import { proposalsQuery, refreshTournaments } from "@/lib/tournamentQueries";
 import { showWindowsAlert } from "@/lib/windowsAlert";
 
 const REMINDER_TOAST_ID = "booking-request-reminder";
@@ -38,6 +39,8 @@ export function OwnerAlerts() {
     queryFn: () => api.getViewerActionQueue(),
     enabled,
   });
+
+  const { data: proposals, dataUpdatedAt: proposalsReadAt } = useQuery({ ...proposalsQuery, enabled });
 
   const signedIn = useRef(false);
   /** What the reminder and the cancellation inside the dashboard are about, while they show. */
@@ -126,6 +129,15 @@ export function OwnerAlerts() {
       if (!inFront) showWindowsAlert(alert);
     });
   }, [queue, dataUpdatedAt, enabled, queryClient, router]);
+
+  // The Host can take the proposal back, or its time runs out: nothing is left to answer.
+  useEffect(() => {
+    if (!proposals) return;
+    const waiting = new Set(proposalsToAnswer(proposals).map(({ id }) => id));
+    for (const item of tournamentNews.current.filter(isAboutRequest)) {
+      if (!waiting.has(item.resourceId!)) toast.dismiss(tournamentToastId(item));
+    }
+  }, [proposals, proposalsReadAt]);
 
   useEffect(() => {
     if (!onRequests) return;

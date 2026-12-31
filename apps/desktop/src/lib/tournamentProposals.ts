@@ -60,12 +60,17 @@ export function answeredCopy({ status, respondBy, host, name }: Pick<TournamentP
 export const pitchesInCity = <P extends Pick<Pitch, "lat" | "lng">>(pitches: readonly P[], city: City): P[] => pitches.filter((pitch) => cityAt(pitch) === city);
 
 /**
- * The schedule step, filled in from the proposal. The Host chooses the closing date later, so the form has
- * the earliest one: once their time to answer is over, and an hour more in which to send the offer.
+ * The Host chooses the closing date later, so the form of an offer has the earliest one: once their time to
+ * answer is over, and an hour more in which to send the offer.
  */
-export function offerForm({ name, format, places, pitch, firstDay, lastDay, weekdays }: TournamentProposal, pitches: readonly PitchDetail[], now: Date): NewTournamentForm {
+export function offerCloses(now: Date): Pick<NewTournamentForm, "closesDay" | "closesTime"> {
   const closesAt = Math.ceil((now.getTime() + (TOURNAMENT_OFFER_HOURS + 1) * HOUR_MS) / HALF_HOUR_MS) * HALF_HOUR_MS;
   const { dateStr, timeStr } = utcIsoToAlgiersLocal(new Date(closesAt).toISOString());
+  return { closesDay: dateStr, closesTime: timeStr };
+}
+
+/** The schedule step, filled in from the proposal. */
+export function offerForm({ name, format, places, pitch, firstDay, lastDay, weekdays }: TournamentProposal, pitches: readonly PitchDetail[], now: Date): NewTournamentForm {
   const form = newTournamentForm(now);
   const lengths = optionsFor(pitches.find(({ id }) => id === pitch.id), format).map((option) => option.durationMinutes);
   return {
@@ -74,8 +79,7 @@ export function offerForm({ name, format, places, pitch, firstDay, lastDay, week
     format,
     places,
     durationMinutes: lengths.length > 0 ? Math.min(...lengths) : form.durationMinutes,
-    closesDay: dateStr,
-    closesTime: timeStr,
+    ...offerCloses(now),
     pitchIds: [pitch.id],
     firstDay,
     lastDay,
@@ -126,7 +130,6 @@ type PlannedMatch = Omit<TournamentSchedule["matches"][number], "clashes" | "war
 /** A time that an offer holds on a Pitch until its Host has answered, as Schedule shows it. */
 export interface HeldMatch extends Pick<PlannedMatch, "pitchId" | "startAt" | "endAt"> {
   id: string;
-  status: "HELD_MATCH";
   title: string;
   proposal: TournamentProposal;
 }
@@ -143,7 +146,6 @@ export function heldMatches(proposals: readonly TournamentProposal[], { from, to
           pitchId: match.pitchId,
           startAt: match.startAt,
           endAt: match.endAt,
-          status: "HELD_MATCH" as const,
           title: matchName(match, matches),
           proposal,
         }));

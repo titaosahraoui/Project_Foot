@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { GameOption, PitchDetail, TournamentProposal, TournamentSchedule } from "@footconnect/shared";
 import { checkScheduleOptions } from "./newTournament";
-import { answeredCopy, checkOffer, heldMatches, offerForm, offerStartNote, offerTotal, pitchesInCity, proposalDays, proposalsToAnswer } from "./tournamentProposals";
+import { answeredCopy, checkOffer, heldMatches, offerCloses, offerForm, offerStartNote, offerTotal, pitchesInCity, proposalDays, proposalsToAnswer } from "./tournamentProposals";
 
 const NOW = new Date("2027-02-01T10:10:00Z"); // 11:10 in Algiers
 const A = "00000000-0000-4000-8000-00000000000a";
@@ -87,6 +87,10 @@ describe("the offer's schedule", () => {
     expect(check).toMatchObject({ ok: true, input: { closesAt: "2027-02-03T11:30:00.000Z" } });
   });
 
+  it("keeps that time ahead while the owner works on the offer", () => {
+    expect(offerCloses(new Date(NOW.getTime() + 2 * 3_600_000))).toEqual({ closesDay: "2027-02-03", closesTime: "14:30" });
+  });
+
   it("says from when a match can start, and why", () => {
     expect(offerStartNote(offerForm(proposal, [pitchA], NOW))).toBe(
       "No match starts before Fri, Feb 5, 12:30: the Host has 48 hours to answer, and entries close 48 hours before the first match.",
@@ -123,7 +127,7 @@ describe("the times an offer holds", () => {
 
   it("are those in the range, in order, each with a name", () => {
     expect(heldMatches([proposal, offered], range)).toMatchObject([
-      { id: "t1:2", pitchId: B, title: "Group A, match 2", status: "HELD_MATCH" },
+      { id: "t1:2", pitchId: B, title: "Group A, match 2" },
       { id: "t1:1", pitchId: A, title: "Group A, match 1", startAt: "2027-02-11T18:00:00.000Z", endAt: "2027-02-11T19:00:00.000Z" },
     ]);
   });
