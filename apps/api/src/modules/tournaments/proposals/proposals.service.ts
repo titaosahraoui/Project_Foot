@@ -281,8 +281,10 @@ async function runProposalCommand(
     const { hostId } = await requireProposal(id, tx);
     await usersService.lockUser(hostId, tx);
     await lockTournamentById(id, tx);
-    const now = new Date(); // the deadline can pass while waiting for the locks
     const proposal = await requireProposal(id, tx);
+    // The deadline can pass while waiting for the locks. Later than the answer before, whatever the
+    // clock says, so that two offers never have the same deadline.
+    const now = new Date(Math.max(Date.now(), proposal.respondBy ? answerDue(proposal).from.getTime() + 1 : 0));
     const result = await runOnce(
       {
         actorId,

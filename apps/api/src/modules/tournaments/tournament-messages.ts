@@ -21,12 +21,12 @@ export async function announceOpening(tournamentId: string, tx: RepositoryContex
   await notificationsService.recordOutboxEvent(openedKey(tournamentId), "tournament.opened", payload, tx);
 }
 
-/** Each proposal, offer or answer counts once, so its time is in the key. */
+/** Each of these happens once to a proposal, except an offer, so its time is in the key. */
 export const proposalKey = (
   event: notificationsService.TournamentProposalEvent["eventType"],
   tournamentId: string,
   at: Date,
-) => `${event}:${tournamentId}:${at.getTime()}`;
+) => `${event}:${tournamentId}${event === "tournament.offered" ? `:${at.getTime()}` : ""}`;
 
 /** Tells one of the two about a Player's tournament while it is a proposal. */
 export async function announceProposal(

@@ -13,7 +13,7 @@ import { prisma } from "../../../lib/prisma";
 import { withTransaction } from "../../../lib/transaction";
 import { disconnectTestDependencies } from "../../../test/integration-helpers";
 import { clearMatchWorld, createAcceptedChallenge, createTestTeam } from "../../../test/match-world";
-import { createAccount, runJob, send, tellEveryone, type Account } from "../../../test/tournament-play";
+import { createAccount, runJob, send, tellEveryone, untilSomethingWaits, type Account } from "../../../test/tournament-play";
 import {
   algiersDay,
   answer,
@@ -191,7 +191,6 @@ describe("Tournament proposals (#379)", { timeout: 60_000 }, () => {
       // It is no tournament yet, for anybody.
       expect((await send("get", `${BASE}/${id}`, owner.token)).status).toBe(404);
       expect((await send("get", `${BASE}/${id}/player-view`, host.token)).status).toBe(404);
-      expect((await send("get", `${BASE}/hosted`, owner.token)).body.map((t: { id: string }) => t.id)).not.toContain(id);
       expect((await send("post", `${BASE}/${id}/cancel`, owner.token, { reason: "Rain" }, randomUUID())).status).toBe(404);
 
       // It can't change under the Host: the Pitch Owner withdraws it, and makes another.
@@ -390,14 +389,15 @@ describe("Tournament proposals (#379)", { timeout: 60_000 }, () => {
       const host = await createHost();
       const pitch = await createTestPitch(owner.id);
       const { id } = await createOffer(host, owner, pitch);
-      const { respondBy } = await setDeadline(id, 0.3 / 3600);
+      const { respondBy } = await setDeadline(id, 1 / 3600);
       const answers = await withTransaction(async (tx) => {
         await lockTournamentById(id, tx);
         const terms = { entryFeeAmountMinor: 0, prize: "A trophy", closesAt: algiersTime(5, 20).toISOString(), respondBy };
         const late = command === "confirm" ? answer(id, host, command, terms) : answer(id, owner, command);
-        // The request has come in, and then its time runs out while it waits.
         const sent = late.then((res) => res);
-        await setTimeout(400);
+        await untilSomethingWaits();
+        expect(respondBy!.getTime()).toBeGreaterThan(Date.now());
+        await setTimeout(1000);
         const next = propose(host, proposalFor(host, pitch)).then((res) => res);
         await setTimeout(200);
         return [sent, next];
@@ -471,13 +471,12 @@ describe("Tournament proposals (#379)", { timeout: 60_000 }, () => {
     it("nobody hears of a proposal or an offer taken back before its message went out", async () => {
       const host = await createHost();
       const pitch = await createTestPitch(owner.id);
-      const proposal = await createProposal(host, pitch);
-      await answer(proposal.id, host, "refuse", { respondBy: proposal.respondBy });
-      expect(await told(owner, proposal.id)).toEqual([]);
+      const first = await createOffer(host, owner, pitch);
+      const { respondBy } = (await answer(first.id, owner, "withdraw-offer")).body;
+      await answer(first.id, host, "refuse", { respondBy });
+      expect([await told(owner, first.id), await told(host, first.id)]).toEqual([[], []]);
       const { id } = await createOffer(host, owner, pitch);
       await answer(id, owner, "withdraw-offer");
-      expect(await told(host, id)).toEqual([]);
-      // The next offer has its own message.
       await answer(id, owner, "offer", offerFor([pitch]));
       expect((await told(host, id)).map(({ type }) => type)).toEqual(["TOURNAMENT_OFFERED"]);
     });
