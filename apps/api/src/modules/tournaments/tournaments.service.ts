@@ -11,6 +11,7 @@ import {
   type ProposeTournamentScheduleInput,
   type PublishTournamentPayload,
   type Tournament,
+  type TournamentEntryState,
   type TournamentMatch,
   type TournamentPlaces,
   type TournamentSchedule,
@@ -338,9 +339,21 @@ export async function getTournament(userId: string, id: string): Promise<Tournam
   return toTournament(record);
 }
 
-export async function listHostedTournaments(userId: string): Promise<HostedTournament[]> {
-  const tournaments = await repo.findHostedTournaments(userId);
-  return tournaments.map(({ id, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, ...found }) => ({
+/** What every list shows of a tournament. */
+export function toListed(tournament: {
+  id: string;
+  name: string;
+  format: HostedTournament["format"];
+  durationMinutes: number;
+  places: number;
+  entryFeeAmountMinor: number;
+  closesAt: Date;
+  status: HostedTournament["status"];
+  matches: { startAt: Date; endAt: Date }[];
+  entries: { state: TournamentEntryState }[];
+}): Omit<HostedTournament, "waiting" | "paid"> {
+  const { id, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, matches, entries } = tournament;
+  return {
     id,
     name,
     format,
@@ -349,11 +362,18 @@ export async function listHostedTournaments(userId: string): Promise<HostedTourn
     entryFeeAmountMinor,
     closesAt: closesAt.toISOString(),
     status,
-    startAt: new Date(Math.min(...found.matches.map((match) => match.startAt.getTime()))).toISOString(),
-    endAt: new Date(Math.max(...found.matches.map((match) => match.endAt.getTime()))).toISOString(),
-    waiting: found.entries.filter((entry) => entry.state === "ASKED").length,
-    accepted: found.entries.filter((entry) => entry.state === "ACCEPTED").length,
-    paid: found.entries.filter((entry) => entry.paymentStatus === "PAID_AT_VENUE").length,
+    startAt: new Date(Math.min(...matches.map((match) => match.startAt.getTime()))).toISOString(),
+    endAt: new Date(Math.max(...matches.map((match) => match.endAt.getTime()))).toISOString(),
+    accepted: entries.filter((entry) => entry.state === "ACCEPTED").length,
+  };
+}
+
+export async function listHostedTournaments(userId: string): Promise<HostedTournament[]> {
+  const tournaments = await repo.findHostedTournaments(userId);
+  return tournaments.map((tournament) => ({
+    ...toListed(tournament),
+    waiting: tournament.entries.filter((entry) => entry.state === "ASKED").length,
+    paid: tournament.entries.filter((entry) => entry.paymentStatus === "PAID_AT_VENUE").length,
   }));
 }
 

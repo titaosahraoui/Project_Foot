@@ -121,6 +121,8 @@ import type {
   CheckTournamentScheduleInput,
   HostedTournament,
   MoveTournamentMatchInput,
+  PlayerTournament,
+  PlayerTournaments,
   ProposeTournamentScheduleInput,
   PublishTournamentInput,
   RemoveTournamentEntryInput,
@@ -130,6 +132,7 @@ import type {
   TournamentEntryCheck,
   TournamentSchedule,
   TournamentScoreInput,
+  TournamentWon,
   UpdateEntryFeePaymentInput,
   UpdateTournamentInput,
   TransferCaptainInput,
@@ -437,7 +440,10 @@ export interface ApiClient {
   ): Promise<TournamentEntry>;
   updateEntryFeePayment(id: string, entryId: string, input: UpdateEntryFeePaymentInput): Promise<TournamentEntry>;
 
-  // Tournaments, for the Captain of a Team that enters
+  // Tournaments, for Players. Any of them can read, and the Captain enters.
+  listPlayerTournaments(): Promise<PlayerTournaments>;
+  getPlayerTournament(id: string): Promise<PlayerTournament>;
+  listTournamentsWon(teamId: string): Promise<TournamentWon[]>;
   checkTournamentEntry(id: string, teamId: string): Promise<TournamentEntryCheck>;
   askToEnterTournament(id: string, teamId: string, idempotencyKey: string): Promise<TournamentEntry>;
   withdrawTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
@@ -977,6 +983,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "PATCH",
         body: json(input),
       }),
+    listPlayerTournaments: () => request<PlayerTournaments>("/api/v1/tournaments"),
+    getPlayerTournament: (id) => request<PlayerTournament>(`/api/v1/tournaments/${id}/player-view`),
+    listTournamentsWon: (teamId) => request<TournamentWon[]>(`/api/v1/tournaments/won?teamId=${teamId}`),
     checkTournamentEntry: (id, teamId) =>
       request<TournamentEntryCheck>(`/api/v1/tournaments/${id}/entries/check?teamId=${teamId}`),
     askToEnterTournament: (id, teamId, idempotencyKey) =>

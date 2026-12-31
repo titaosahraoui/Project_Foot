@@ -101,15 +101,15 @@ export async function hasAcceptedOrPaidEntry(tournamentId: string, db: Repositor
 /** The other tournaments these Teams are in, with the times of their matches. */
 export function findOtherTournamentsOfTeams(
   { teamIds, tournamentId }: { teamIds: string[]; tournamentId: string },
-  db: RepositoryContext,
-): Promise<{ name: string; matches: { startAt: Date; endAt: Date }[] }[]> {
+  db: RepositoryContext = prisma,
+): Promise<{ id: string; name: string; matches: { startAt: Date; endAt: Date }[] }[]> {
   return db.tournament.findMany({
     where: {
       id: { not: tournamentId },
       status: { not: "CANCELLED" },
       entries: { some: { teamId: { in: teamIds }, state: "ACCEPTED" } },
     },
-    select: { name: true, matches: { select: { startAt: true, endAt: true } } },
+    select: { id: true, name: true, matches: { select: { startAt: true, endAt: true } } },
   });
 }
 

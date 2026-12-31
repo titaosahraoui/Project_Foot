@@ -66,6 +66,12 @@ export function findMyTeams(userId: string, db: RepositoryContext = prisma): Pro
   });
 }
 
+/** The Teams a Player is in now, archived ones included. */
+export async function findMyTeamIds(userId: string): Promise<string[]> {
+  const memberships = await prisma.teamMembership.findMany({ where: { userId, status: "ACTIVE" }, select: { teamId: true } });
+  return memberships.map((membership) => membership.teamId);
+}
+
 export function updateTeam(
   id: string,
   data: UpdateTeamInput,
