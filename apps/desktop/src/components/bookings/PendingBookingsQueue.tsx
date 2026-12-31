@@ -44,7 +44,7 @@ export function PendingBookingsQueue() {
           <span className="font-mono text-xs font-semibold tracking-wider text-primary uppercase">Booking Queue</span>
           {pendingCount > 0 && <Badge className="font-mono">{pendingCount} PENDING</Badge>}
         </div>
-        <h2 className="mt-1 font-heading text-2xl font-bold text-foreground uppercase">Pitch Booking Requests</h2>
+        <h2 id="booking-requests" tabIndex={-1} className="mt-1 font-heading text-2xl font-bold text-foreground uppercase outline-none">Pitch Booking Requests</h2>
         <p className="mt-0.5 text-xs text-muted-foreground">Review incoming match challenge requests ordered by confirmation deadline.</p>
       </div>
 

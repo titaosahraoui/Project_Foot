@@ -136,11 +136,11 @@ export function bufferNote(pitches: readonly Pick<Pitch, "id" | "name" | "buffer
   return `The Buffer isn't booked time, so ${new Intl.ListFormat("en-GB").format(names)} can't reach 100%.`;
 }
 
-/** Entry Fees were taken or are still unpaid. Without any, Insights has no Tournaments line. */
-export const hasEntryFees = (tournaments: Insights["tournaments"]): tournaments is NonNullable<Insights["tournaments"]> =>
+/** Entry Fees or Prices were taken, or are still unpaid. Without any, Insights has no Tournaments line. */
+export const hasTournamentMoney = (tournaments: Insights["tournaments"]): tournaments is NonNullable<Insights["tournaments"]> =>
   tournaments !== null && (tournaments.takenAmountMinor > 0 || tournaments.unpaidCount > 0);
 
 /** Nothing to count and nothing before it, as for a new owner, who also sees what will appear. */
 export function hasNothingYet({ bookings, requests, tournaments, comparison }: Insights): boolean {
-  return bookings.total === 0 && requests.received === 0 && !hasEntryFees(tournaments) && comparison === null;
+  return bookings.total === 0 && requests.received === 0 && !hasTournamentMoney(tournaments) && comparison === null;
 }

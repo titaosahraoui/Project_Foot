@@ -1,4 +1,5 @@
 import type { DirectBooking } from "@footconnect/shared";
+import { Link } from "@tanstack/react-router";
 import { Phone, Trophy } from "lucide-react";
 import { PaymentStatusBadge } from "@/components/bookings/PaymentStatusBadge";
 import { WeeklyIcon } from "@/components/bookings/WeeklyIcon";
@@ -9,6 +10,7 @@ import { getFormatBadge } from "@/lib/formatPitch";
 import { formatAlgiersTime } from "@/lib/formatTime";
 import { type PitchScheduleDay, type ScheduledBooking } from "@/lib/scheduleCalendar";
 import { matchName, scoreLabel, type HostedMatch } from "@/lib/tournamentMatches";
+import type { HeldMatch } from "@/lib/tournamentProposals";
 
 interface ScheduleDayColumnProps {
   day: PitchScheduleDay;
@@ -18,12 +20,13 @@ interface ScheduleDayColumnProps {
   onSelectMatch: (match: HostedMatch) => void;
 }
 
-/** One day of the week: its Operating Hours, Closures, Bookings, Direct Bookings and tournament matches. */
+/** One day of the week: its Operating Hours, Closures, Bookings, Direct Bookings, tournament matches and the times offers hold. */
 export function ScheduleDayColumn({ day, isLoading, onSelectBooking, onSelectDirect, onSelectMatch }: ScheduleDayColumnProps) {
   const cards = [
     ...day.bookings.map((b) => ({ startAt: b.startAt, card: <ScheduleBookingCard key={b.id} booking={b} onSelect={onSelectBooking} /> })),
     ...day.directBookings.map((b) => ({ startAt: b.startAt, card: <ScheduleDirectCard key={b.id} booking={b} onSelect={onSelectDirect} /> })),
     ...day.tournamentMatches.map((m) => ({ startAt: m.startAt, card: <ScheduleMatchCard key={m.id} item={m} onSelect={onSelectMatch} /> })),
+    ...day.heldMatches.map((m) => ({ startAt: m.startAt, card: <ScheduleHeldCard key={m.id} item={m} /> })),
   ].sort((a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime());
 
   return (
@@ -176,6 +179,31 @@ function ScheduleDirectCard({ booking, onSelect }: { booking: DirectBooking; onS
         <span className="font-bold text-foreground">{formatDzd(booking.priceAmountMinor)}</span>
       </div>
     </button>
+  );
+}
+
+/** A time that an offer holds. It opens the offer, among the Requests. */
+function ScheduleHeldCard({ item: { startAt, endAt, title, proposal } }: { item: HeldMatch }) {
+  return (
+    <Link
+      to="/requests"
+      className="block w-full rounded-lg border border-dashed border-tournament/50 p-2.5 text-left transition-colors hover:border-tournament hover:bg-tournament/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <span className="mb-1.5 inline-flex items-center gap-1 rounded border border-dashed border-tournament/50 px-1.5 py-0.5 font-mono text-[9px] font-bold text-tournament">
+        <Trophy aria-hidden="true" className="size-2.5 shrink-0" />
+        HELD FOR AN OFFER
+      </span>
+      <div className="flex items-baseline justify-between gap-1">
+        <span className="font-mono text-xs font-bold tracking-tight text-foreground">
+          {formatAlgiersTime(startAt)} – {formatAlgiersTime(endAt)}
+        </span>
+        <span className="font-mono text-[10px] font-semibold text-primary">{getFormatBadge(proposal.format)}</span>
+      </div>
+      <div className="mt-1 flex flex-col gap-0.5">
+        <span className="font-heading text-xs font-bold break-words text-foreground">{title}</span>
+        <span className="font-mono text-[10px] break-words text-muted-foreground">{proposal.name}</span>
+      </div>
+    </Link>
   );
 }
 

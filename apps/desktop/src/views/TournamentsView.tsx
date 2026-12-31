@@ -5,19 +5,21 @@ import type { HostedTournament } from "@footconnect/shared";
 import { AreaError } from "@/components/layout/AreaError";
 import { OwnerShell } from "@/components/layout/OwnerShell";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { PaymentStatusBadge } from "@/components/bookings/PaymentStatusBadge";
 import { TournamentPhaseBadge } from "@/components/tournaments/TournamentPhaseBadge";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
+import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersDate, formatAlgiersDateTime } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
-import { entryCounts, splitTournaments, tournamentPhase, tournamentTerms } from "@/lib/tournaments";
+import { entryCounts, isHostedByPlayer, splitTournaments, tournamentPhase, tournamentTerms } from "@/lib/tournaments";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
-/** Tournaments: the ones the owner hosts, those to follow first. */
+/** Tournaments: the ones on the owner's Pitches, theirs and the Players', those to follow first. */
 export function TournamentsView() {
   const now = useNow();
   const query = useQuery({ queryKey: queryKeys.hostedTournaments(), queryFn: () => api.listHostedTournaments(), refetchInterval: LIVE_REFRESH_MS });
@@ -97,6 +99,12 @@ function TournamentList({ title, tournaments, now }: { title: string; tournament
                 {entryCounts(tournament)}
                 {phase === "open" && <span className="text-muted-foreground">. Entries close {formatAlgiersDateTime(tournament.closesAt)}.</span>}
               </p>
+              {(isHostedByPlayer(tournament) || tournament.price) && (
+                <p className="flex flex-wrap items-center gap-2 text-foreground tabular-nums">
+                  {[isHostedByPlayer(tournament) && `Hosted by ${tournament.host.displayName}, a Player`, tournament.price && `Price ${formatDzd(tournament.price.amountMinor)}`].filter(Boolean).join(". ")}
+                  {tournament.price && <PaymentStatusBadge status={tournament.price.paymentStatus} />}
+                </p>
+              )}
             </li>
           );
         })}

@@ -23,7 +23,20 @@ export interface OwnerNews {
   reminders: ViewerActionQueueItem[];
   /** One line for each confirmed Booking a Team cancelled. */
   cancellations: string[];
+  /** What happened with the tournaments that Players host, or want to. */
+  tournaments: NotificationDto[];
 }
+
+/** The API sends these to a Pitch Owner only for a tournament that a Player hosts, never for what they did themselves. */
+const TOURNAMENT_NEWS: readonly string[] = [
+  "TOURNAMENT_PROPOSED",
+  "TOURNAMENT_PROPOSAL_REMINDER",
+  "TOURNAMENT_OFFER_CONFIRMED",
+  "TOURNAMENT_OFFER_REFUSED",
+  "TOURNAMENT_OFFER_EXPIRED",
+  "TOURNAMENT_HOST_LEFT",
+  "TOURNAMENT_CANCELLED",
+];
 
 const READ_LIMIT_MS = 10_000;
 
@@ -37,7 +50,7 @@ function orNull<T>(answer: Promise<T>): Promise<T | null> {
 
 /**
  * What a Pitch Owner is told about while they use another app. New requests come from the action
- * queue; reminders and cancellations from their notifications. Create one per sign-in: its first
+ * queue; reminders, cancellations and tournaments from their notifications. Create one per sign-in: its first
  * reading raises nothing, because all of it was already there.
  */
 export function createOwnerAlerts({ getNotifications, getBooking, now = () => new Date() }: OwnerAlertPorts) {
@@ -78,12 +91,14 @@ export function createOwnerAlerts({ getNotifications, getBooking, now = () => ne
     arrivals: ViewerActionQueueItem[],
     reminders: ViewerActionQueueItem[],
     cancellations: string[],
+    tournaments: NotificationDto[],
   ): Promise<OwnerAlert | null> {
-    const total = arrivals.length + reminders.length + cancellations.length;
+    const total = arrivals.length + reminders.length + cancellations.length + tournaments.length;
     if (total === 0) return null;
     if (total === 1) {
       if (arrivals[0]) return { title: "New Booking request", body: await requestLine(arrivals[0]) };
       if (reminders[0]) return { ...reminderWords(reminders), body: await requestLine(reminders[0]) };
+      if (tournaments[0]) return { title: tournaments[0].title, body: tournaments[0].body };
       return cancellationWords(cancellations);
     }
     if (arrivals.length === total) {
@@ -91,12 +106,16 @@ export function createOwnerAlerts({ getNotifications, getBooking, now = () => ne
     }
     if (reminders.length === total) return reminderWords(reminders);
     if (cancellations.length === total) return cancellationWords(cancellations);
+    if (tournaments.length === total) {
+      return { title: `${total} tournament updates`, body: tournaments.map(({ title }) => title).join("\n") };
+    }
     const parts = [
       arrivals.length && `${arrivals.length} new ${arrivals.length === 1 ? "request" : "requests"}`,
       reminders.length && `${reminders.length} to answer soon`,
       cancellations.length && `${cancellations.length} cancelled`,
+      tournaments.length && `${tournaments.length} about ${tournaments.length === 1 ? "a tournament" : "tournaments"}`,
     ];
-    return { title: `${total} Booking updates`, body: parts.filter(Boolean).join(" · ") };
+    return { title: tournaments.length > 0 ? `${total} updates` : `${total} Booking updates`, body: parts.filter(Boolean).join(" · ") };
   }
 
   return {
@@ -114,7 +133,8 @@ export function createOwnerAlerts({ getNotifications, getBooking, now = () => ne
       const reminders = waiting.filter((item) => reminded.has(item.bookingId) && !arrivals.includes(item));
       const cancelled = notifications.filter((item) => item.type === "BOOKING_CANCELLED" && item.resourceId);
       const cancellations = (await Promise.all(cancelled.map(cancellationLine))).filter((line) => line !== null);
-      return { alert: await alertFor(arrivals, reminders, cancellations), reminders, cancellations };
+      const tournaments = notifications.filter((item) => TOURNAMENT_NEWS.includes(item.type));
+      return { alert: await alertFor(arrivals, reminders, cancellations, tournaments), reminders, cancellations, tournaments };
     },
   };
 }

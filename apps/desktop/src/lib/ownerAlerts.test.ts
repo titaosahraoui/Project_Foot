@@ -86,14 +86,15 @@ describe("createOwnerAlerts", () => {
       alert: { title: "Booking cancelled", body: LINE },
       reminders: [],
       cancellations: [LINE],
+      tournaments: [],
     });
-    expect(await alerts.read([])).toEqual({ alert: null, reminders: [], cancellations: [] });
+    expect(await alerts.read([])).toEqual({ alert: null, reminders: [], cancellations: [], tournaments: [] });
   });
 
   it("ignores a request withdrawn before it was confirmed", async () => {
     const { world, alerts } = await signedIn({ getBooking: async () => booking(null) });
     world.notices = [notice("n1", "BOOKING_CANCELLED", "a")];
-    expect(await alerts.read([])).toEqual({ alert: null, reminders: [], cancellations: [] });
+    expect(await alerts.read([])).toEqual({ alert: null, reminders: [], cancellations: [], tournaments: [] });
   });
 
   it("waits until a cancelled Booking can be read", async () => {
@@ -133,6 +134,41 @@ describe("createOwnerAlerts", () => {
     world.notices = [notice("n1", "BOOKING_REQUEST_REMINDER", "a")];
     const reading = await alerts.read([A]);
     expect(reading.alert?.title).toBe("New Booking request");
+  });
+
+  const news = (id: string, type: string, title: string, resourceType = "tournament_proposal"): NotificationDto => ({
+    ...notice(id, type, "t1"),
+    title,
+    body: "Hydra Cup",
+    resourceType,
+  });
+
+  it.each([
+    "TOURNAMENT_PROPOSED",
+    "TOURNAMENT_PROPOSAL_REMINDER",
+    "TOURNAMENT_OFFER_CONFIRMED",
+    "TOURNAMENT_OFFER_REFUSED",
+    "TOURNAMENT_OFFER_EXPIRED",
+    "TOURNAMENT_HOST_LEFT",
+    "TOURNAMENT_CANCELLED",
+  ])("raises %s of a Player's tournament in its own words, once", async (type) => {
+    const { world, alerts } = await signedIn();
+    world.notices = [news("n1", type, "Something happened")];
+    const reading = await alerts.read([]);
+    expect(reading.alert).toEqual({ title: "Something happened", body: "Hydra Cup" });
+    expect(reading.tournaments.map(({ id }) => id)).toEqual(["n1"]);
+    expect((await alerts.read([])).tournaments).toEqual([]);
+  });
+
+  it("counts tournaments with the rest, and names them when there is nothing else", async () => {
+    const { world, alerts } = await signedIn();
+    world.notices = [news("n1", "TOURNAMENT_PROPOSED", "A Player wants to host a tournament"), news("n2", "TOURNAMENT_OFFER_REFUSED", "Your offer was refused")];
+    expect((await alerts.read([])).alert).toEqual({
+      title: "2 tournament updates",
+      body: "A Player wants to host a tournament\nYour offer was refused",
+    });
+    world.notices = [news("n3", "TOURNAMENT_OFFER_CONFIRMED", "Your offer was accepted")];
+    expect((await alerts.read([A])).alert).toEqual({ title: "2 updates", body: "1 new request · 1 about a tournament" });
   });
 
   it("counts several of one kind, and says what a mix holds", async () => {

@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { DirectBookingClash, Pitch } from "@footconnect/shared";
 import { ClashSheet } from "@/components/bookings/DirectBookingSheet";
 import { FormErrorSummary } from "@/components/forms/FormErrorSummary";
@@ -30,8 +30,13 @@ interface TournamentScheduleStepProps {
   pitches: readonly Pitch[];
   pitchName: (pitchId: string) => string;
   tournament: NewTournamentState;
+  /** The earliest first match and why, instead of the note about when entries close. */
+  startNote?: string;
+  /** What else the times depend on, above the Pitches. */
+  children?: ReactNode;
   onCancel: () => void;
-  onBack: () => void;
+  /** Left out when this is the first step. */
+  onBack?: () => void;
   onNext: () => void;
 }
 
@@ -43,8 +48,8 @@ function showTimes() {
   heading?.scrollIntoView({ block: "start" });
 }
 
-/** Step 2: where and when it can be played. FootConnect proposes a time for every match, and the Host can move any of them. */
-export function TournamentScheduleStep({ form, onChange, pitches, pitchName, tournament, onCancel, onBack, onNext }: TournamentScheduleStepProps) {
+/** Where and when it can be played. FootConnect proposes a time for every match, and the owner can move any of them. */
+export function TournamentScheduleStep({ form, onChange, pitches, pitchName, tournament, startNote, children, onCancel, onBack, onNext }: TournamentScheduleStepProps) {
   const [attempted, setAttempted] = useState(false);
   const [moving, setMoving] = useState<number | null>(null);
   const [clash, setClash] = useState<DirectBookingClash | null>(null);
@@ -95,6 +100,7 @@ export function TournamentScheduleStep({ form, onChange, pitches, pitchName, tou
     <div className="flex flex-col gap-8">
       <form onSubmit={(e) => void onSubmit(e)} noValidate className="flex max-w-2xl flex-col gap-6">
         <FormErrorSummary ref={summary} problems={problems} action="propose times" />
+        {children}
 
         <FieldSet className="gap-2">
           <FieldLegend variant="label">Pitches</FieldLegend>
@@ -135,7 +141,9 @@ export function TournamentScheduleStep({ form, onChange, pitches, pitchName, tou
           </div>
           {error("tournament-first-day")}
           {error("tournament-last-day")}
-          {closesAt && <FieldDescription>No match starts before {formatAlgiersDateTime(earliestKickOff(closesAt))}, 48 hours after entries close.</FieldDescription>}
+          {closesAt && (
+            <FieldDescription>{startNote ?? `No match starts before ${formatAlgiersDateTime(earliestKickOff(closesAt))}, 48 hours after entries close.`}</FieldDescription>
+          )}
         </div>
 
         <Field data-invalid={!!problemFor(problems, "tournament-weekdays")}>
@@ -270,9 +278,11 @@ export function TournamentScheduleStep({ form, onChange, pitches, pitchName, tou
         <Button type="button" variant="outline" className="h-10" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="button" variant="outline" className="h-10" onClick={onBack}>
-          Back
-        </Button>
+        {onBack && (
+          <Button type="button" variant="outline" className="h-10" onClick={onBack}>
+            Back
+          </Button>
+        )}
         <Button id="tournament-review" type="button" className="h-10" onClick={review} variant={matches ? "default" : "outline"}>
           Next: review
         </Button>

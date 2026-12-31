@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ProposeTournamentScheduleInput, PublishTournamentInput, Tournament, TournamentSchedule } from "@footconnect/shared";
+import type { ProposeTournamentScheduleInput, PublishTournamentInput, TournamentSchedule } from "@footconnect/shared";
 import { api } from "@/lib/api";
 import { useCommandKeys } from "@/lib/idempotency";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
@@ -15,26 +15,40 @@ import {
   timesKey,
   type MatchTime,
   type NewTournamentForm,
-  type TournamentDetails,
 } from "@/lib/newTournament";
 import { queryKeys } from "@/lib/queryKeys";
 import { refreshTournaments } from "@/lib/tournamentQueries";
 
-/** The warnings are no longer those the Host agreed to. Nothing was sent. */
+/** The warnings are no longer those the owner agreed to. Nothing was sent. */
 class WarningsChanged extends Error {}
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
 
+type WithTimes<T> = T & Required<Pick<PublishTournamentInput, "matches" | "acceptWarnings">>;
+
+/** Where the times go: a tournament to publish, or an offer to the Player who wants to host one. */
+interface TimesTarget<Terms, Result> {
+  send: (input: WithTimes<Terms>, idempotencyKey: string) => Promise<Result>;
+  onSent: (result: Result) => void;
+  words: {
+    /** No answer came back, so it may have worked. */
+    unanswered: string;
+    /** Nothing was sent or saved, because the matches have other clashes or warnings now. */
+    calendarChanged: string;
+    failed: string;
+  };
+}
+
 /**
- * The times of a tournament before it's published: proposed by the API, moved by the Host, and checked against
+ * The times of a tournament that isn't published yet: proposed by the API, moved by the owner, and checked against
  * the calendar while they are on screen. They belong to the Pitches, days and hours they were proposed for.
  */
-export function useNewTournament(form: NewTournamentForm, onPublished: (tournament: Tournament) => void) {
+export function useNewTournament<Terms extends object, Result>(form: NewTournamentForm, { send, onSent, words }: TimesTarget<Terms, Result>) {
   const queryClient = useQueryClient();
   const { keyFor } = useCommandKeys();
   const [times, setTimes] = useState<{ key: string; matches: TournamentSchedule["matches"]; isMoved: boolean } | null>(null);
-  /** What was sent when no answer came back. It may be published, and its own matches would then look like clashes. */
-  const [unanswered, setUnanswered] = useState<PublishTournamentInput | null>(null);
+  /** What was sent when no answer came back. It may be saved, and its own matches would then look like clashes. */
+  const [unanswered, setUnanswered] = useState<WithTimes<Terms> | null>(null);
 
   const options = checkScheduleOptions(form);
   const closesAt = closesAtOf(form);
@@ -51,22 +65,22 @@ export function useNewTournament(form: NewTournamentForm, onPublished: (tourname
     },
   });
 
-  const publishing = useMutation({
-    mutationFn: async ({ sent, question }: { sent: PublishTournamentInput; question: string | null }) => {
+  const sending = useMutation({
+    mutationFn: async ({ sent, question }: { sent: WithTimes<Terms>; question: string | null }) => {
       if (question !== null && sent.acceptWarnings) {
         const now = await queryClient.fetchQuery({ queryKey, queryFn, staleTime: 0 });
         if (findObstacles(now.matches).question !== question) throw new WarningsChanged();
       }
       try {
-        return await api.publishTournament(sent, keyFor(JSON.stringify(sent)));
+        return await send(sent, keyFor(JSON.stringify(sent)));
       } catch (err) {
         setUnanswered(isRefusal(err) ? null : sent);
         throw err;
       }
     },
-    onSuccess: async (tournament) => {
-      onPublished(tournament);
-      await refreshTournaments(queryClient, tournament);
+    onSuccess: async (result) => {
+      onSent(result);
+      await refreshTournaments(queryClient);
     },
     onError: (err) => {
       const refused = readRefusedSchedule(err);
@@ -77,7 +91,7 @@ export function useNewTournament(form: NewTournamentForm, onPublished: (tourname
   const check = useQuery({
     queryKey,
     queryFn,
-    enabled: input !== null && !publishing.isPending && unanswered === null,
+    enabled: input !== null && !sending.isPending && unanswered === null,
     refetchInterval: LIVE_REFRESH_MS,
     retry: (count, err) => !isRefusal(err) && count < 3,
   });
@@ -85,12 +99,12 @@ export function useNewTournament(form: NewTournamentForm, onPublished: (tourname
   const problem = input && check.isError && isRefusal(check.error) ? messageOf(check.error, "These times can't be a tournament.") : null;
   const obstacles = input && check.data && !problem ? findObstacles(check.data.matches) : null;
 
-  function publishError(): string | null {
-    const { error } = publishing;
+  function sendError(): string | null {
+    const { error } = sending;
     if (!error) return null;
-    if (unanswered) return "FootConnect didn't answer, so the tournament may be published already. Try again: it's never published twice.";
-    if (error instanceof WarningsChanged || readRefusedSchedule(error)) return "Nothing was published, because the calendar changed. Look at the matches again.";
-    return messageOf(error, "The tournament could not be published. Try again.");
+    if (unanswered) return words.unanswered;
+    if (error instanceof WarningsChanged || readRefusedSchedule(error)) return words.calendarChanged;
+    return messageOf(error, words.failed);
   }
 
   return {
@@ -108,23 +122,24 @@ export function useNewTournament(form: NewTournamentForm, onPublished: (tourname
     proposeError: proposing.isError ? messageOf(proposing.error, "The times could not be proposed. Try again.") : null,
     move: (number: number, time: MatchTime) =>
       setTimes((current) => current && { ...current, isMoved: true, matches: moveMatch(current.matches, number, time) }),
-    /** Publishes the times on screen. After a lost answer it sends the same thing again. */
-    publish(details: TournamentDetails) {
-      if (publishing.isPending) return;
-      if (unanswered) return publishing.mutate({ sent: unanswered, question: null });
+    /** Sends the times on screen with the rest. After a lost answer it sends the same thing again. */
+    send(terms: Terms) {
+      if (sending.isPending) return;
+      if (unanswered) return sending.mutate({ sent: unanswered, question: null });
       if (!input || !obstacles || obstacles.clashing.length > 0) return;
-      publishing.mutate({ sent: { ...details, matches: input.matches, acceptWarnings: obstacles.warned.length > 0 }, question: obstacles.question });
+      sending.mutate({ sent: { ...terms, matches: input.matches, acceptWarnings: obstacles.warned.length > 0 }, question: obstacles.question });
     },
-    isPublishing: publishing.isPending,
+    isSending: sending.isPending,
     /** An answer is missing, so only the same request can be sent again. */
     isUnanswered: unanswered !== null,
-    publishError: publishError(),
-    /** The Host goes back to change something: the last answer is no longer about it. */
-    resetPublishing() {
+    sendError: sendError(),
+    /** The owner goes back to change something: the last answer is no longer about it. */
+    resetSending() {
       setUnanswered(null);
-      publishing.reset();
+      sending.reset();
     },
   };
 }
 
-export type NewTournamentState = ReturnType<typeof useNewTournament>;
+/** Without `send`, which takes what goes with these times. */
+export type NewTournamentState = Omit<ReturnType<typeof useNewTournament>, "send">;

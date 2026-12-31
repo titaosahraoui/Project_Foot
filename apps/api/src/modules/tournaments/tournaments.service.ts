@@ -462,7 +462,7 @@ export function toListed(tournament: {
   status: HostedTournament["status"];
   matches: { startAt: Date; endAt: Date }[];
   entries: { state: TournamentEntryState }[];
-}): Omit<HostedTournament, "host" | "price" | "waiting" | "paid" | "scoresToEnter"> {
+}): Omit<HostedTournament, "pitchOwnerId" | "host" | "price" | "waiting" | "paid" | "scoresToEnter"> {
   const { id, hostId, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, matches, entries } = tournament;
   return {
     id,
@@ -489,6 +489,7 @@ export async function listHostedTournaments(ownerId: string): Promise<HostedTour
   const withoutScore = new Set(toScore);
   return tournaments.map((tournament) => ({
     ...toListed(tournament),
+    pitchOwnerId: ownerId,
     host: tournament.host,
     price: toPrice(tournament),
     waiting: tournament.entries.filter((entry) => entry.state === "ASKED").length,

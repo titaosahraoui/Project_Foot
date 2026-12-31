@@ -2,7 +2,7 @@ import type { Insights } from "@footconnect/shared";
 import { NumberTile } from "@/components/layout/NumberTile";
 import { Button } from "@/components/ui/button";
 import { formatDzd } from "@/lib/formatMoney";
-import { changeLabel, hasEntryFees, openHoursLabel, periodLabel } from "@/lib/insights";
+import { changeLabel, hasTournamentMoney, openHoursLabel, periodLabel } from "@/lib/insights";
 import { countOf } from "@/lib/tournaments";
 import { cn } from "@/lib/utils";
 import { showUnpaidBookings } from "./UnpaidBookings";
@@ -52,15 +52,18 @@ export function InsightsNumbers({ insights, stillToCome }: { insights: Insights;
           {stillToCome}: <span className="font-semibold">{formatDzd(money.stillToComeAmountMinor)}</span>
         </p>
       )}
-      {hasEntryFees(tournaments) && (
+      {hasTournamentMoney(tournaments) && (
         <p className="text-sm text-foreground tabular-nums">
-          Tournaments: <span className="font-semibold">{formatDzd(tournaments.takenAmountMinor)}</span> in Entry Fees taken
+          Tournaments: <span className="font-semibold">{formatDzd(tournaments.takenAmountMinor)}</span> taken
           {tournaments.unpaidCount > 0 && (
             <>
-              , <span className="font-semibold">{formatDzd(tournaments.unpaidAmountMinor)}</span> unpaid by {countOf(tournaments.unpaidCount, "Team")}
+              , <span className="font-semibold">{formatDzd(tournaments.unpaidAmountMinor)}</span> unpaid in {countOf(tournaments.unpaidCount, "payment")}
             </>
           )}
-          . <span className="text-muted-foreground">Not added to Taken or Unpaid. A fee counts on the day of its tournament&apos;s first match.</span>
+          .{" "}
+          <span className="text-muted-foreground">
+            The Entry Fees of yours, and the Price of those a Player hosts. Not added to Taken or Unpaid. Each counts on the day of its tournament&apos;s first match.
+          </span>
         </p>
       )}
       <p className="text-xs text-muted-foreground">

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { UserRole, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
+import type { TournamentProposal, UserRole, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
 import {
   canAccessAdmin,
   getOwnerNavItems,
@@ -115,6 +115,13 @@ describe("owner navigation items and admin access", () => {
     it("falls back to the Booking requests among all items when the API sends no separate list", () => {
       const items = [item("a", "OWNER_CONFIRMATION"), item("b", "OWNER_SCORE"), item("c", "OWNER_CONFIRMATION")];
       expect(requestsBadgeCount(queue({ items }))).toBe(2);
+    });
+
+    it("adds the tournament proposals to answer", () => {
+      const pending = [item("a", "OWNER_CONFIRMATION")];
+      const proposals = [{ status: "PROPOSED" }, { status: "OFFERED" }] as TournamentProposal[];
+      expect(requestsBadgeCount(queue({ ownerConfirmationsPending: pending, items: pending }), proposals)).toBe(2);
+      expect(requestsBadgeCount(undefined, proposals)).toBe(1);
     });
 
     it("is 0, so the badge stays hidden, before the action queue has loaded or when nothing waits", () => {

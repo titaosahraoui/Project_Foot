@@ -1,6 +1,6 @@
 # Spec 27: Player tournaments
 
-> **Status:** approved by the owner on 30 December 2026. Tracked in #361. Vocabulary: `GLOSSARY.md`. Being built, in four slices: #379 to #382. The API (#379, #380) is built.
+> **Status:** approved by the owner on 30 December 2026. Tracked in #361. Vocabulary: `GLOSSARY.md`. Being built, in four slices: #379 to #382. The API (#379, #380) and the dashboard (#381) are built.
 >
 > It builds on Spec 26: [`tournaments-2026-12.md`](tournaments-2026-12.md). Every rule there applies here, except where this spec says otherwise.
 
@@ -180,8 +180,8 @@ All of them need Spec 26 first.
 
 ### [27.3] Dashboard: answer a proposal
 
-- [ ] An offer for 8 Teams can be made with the keyboard alone in under 5 minutes
-- [ ] The Pitch Owner sees whose tournament it is, and which buttons are the Host's
+- [x] An offer for 8 Teams can be made with the keyboard alone in under 5 minutes
+- [x] The Pitch Owner sees whose tournament it is, and which buttons are the Host's
 
 ### [27.4] Mobile: propose and host
 

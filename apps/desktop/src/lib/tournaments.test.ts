@@ -10,7 +10,11 @@ import {
   matchesByDay,
   matchesDropped,
   matchTeams,
+  ownerActions,
   parseTournamentSearch,
+  entryFeeCopy,
+  hostCopy,
+  refundCopy,
   sortEntries,
   splitTournaments,
   tournamentPhase,
@@ -19,6 +23,7 @@ import {
 const tournament: HostedTournament = {
   id: "t1",
   hostId: "o1",
+  pitchOwnerId: "o1",
   host: { displayName: "Hydra Sports" },
   price: null,
   name: "Hydra Ramadan Cup",
@@ -127,4 +132,27 @@ it("keeps only a tab the page has", () => {
   expect(parseTournamentSearch({ tab: "knockout" })).toEqual({ tab: "knockout" });
   expect("tab" in parseTournamentSearch({ tab: "prizes" })).toBe(true);
   expect(parseTournamentSearch({ tab: "prizes" }).tab).toBeUndefined();
+});
+
+describe("a Player's tournament", () => {
+  const byPlayer = { ...tournament, hostId: "p1", host: { displayName: "Yacine Brahimi" }, price: { amountMinor: 6_000_000, paymentStatus: "UNPAID" as const } };
+
+  it("leaves the Teams and the draw to its Host, and the scores to the Pitch Owner", () => {
+    expect([...ownerActions(byPlayer)].sort()).toEqual(["cancel", "markPrice", "moveMatches"]);
+    expect([...ownerActions({ ...byPlayer, status: "DRAWN" })].sort()).toEqual(["cancel", "enterScores", "markPrice", "moveMatches", "removeTeams"]);
+    expect(ownerActions(tournament).has("draw")).toBe(true);
+  });
+
+  it("says who collects the Entry Fee", () => {
+    expect(entryFeeCopy(byPlayer)).toBe("5,000 DZD for each Team, paid to Yacine Brahimi");
+    expect(entryFeeCopy(tournament)).toBe("5,000 DZD for each Team, paid at the venue");
+    expect(entryFeeCopy({ ...byPlayer, entryFeeAmountMinor: 0 })).toBe("Free");
+  });
+
+  it("says what is up to a Player who hosts, and who makes a refund", () => {
+    expect(hostCopy(byPlayer)).toBe("Yacine Brahimi, a Player. They collect the Entry Fee and give the prize.");
+    expect(hostCopy({ ...byPlayer, entryFeeAmountMinor: 0 })).toBe("Yacine Brahimi, a Player. They give the prize.");
+    expect(refundCopy(byPlayer)).toBe("Refunds are up to Yacine Brahimi, outside FootConnect.");
+    expect(refundCopy(tournament)).toBe("Refunds happen outside FootConnect.");
+  });
 });

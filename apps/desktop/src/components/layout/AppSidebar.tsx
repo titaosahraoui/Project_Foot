@@ -20,12 +20,14 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import {
   getAdminNavItems,
   getOwnerNavItems,
+  isPitchOwner,
   isRouteActive,
   requestsBadgeCount,
   type NavIcon,
   type NavItem,
 } from "@/lib/ownerNavigation";
 import { queryKeys } from "@/lib/queryKeys";
+import { proposalsQuery } from "@/lib/tournamentQueries";
 import { AccountMenu } from "./AccountMenu";
 
 const ICONS: Record<NavIcon, LucideIcon> = {
@@ -53,7 +55,8 @@ export function AppSidebar() {
     queryFn: () => api.getViewerActionQueue(),
     enabled: !!user,
   });
-  const pendingRequests = requestsBadgeCount(actionQueue);
+  const { data: proposals } = useQuery({ ...proposalsQuery, enabled: isPitchOwner(user?.roles) });
+  const pendingRequests = requestsBadgeCount(actionQueue, proposals);
   const adminItems = getAdminNavItems(user?.roles);
 
   return (
@@ -117,7 +120,7 @@ function NavMenuItem({ item, pathname, badge }: { item: NavItem; pathname: strin
         <span>{item.label}</span>
       </SidebarMenuButton>
       {badge > 0 && (
-        <SidebarMenuBadge data-testid="requests-badge" className="top-2 bg-primary text-primary-foreground">
+        <SidebarMenuBadge data-testid="requests-badge" className="top-2 bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:text-primary-foreground">
           {badge}
         </SidebarMenuBadge>
       )}

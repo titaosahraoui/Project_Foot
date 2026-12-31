@@ -15,7 +15,6 @@ import { Route as AuthenticatedIndexRouteImport } from './routes/_authenticated/
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedChangePasswordRouteImport } from './routes/_authenticated/change-password'
 import { Route as AuthenticatedInsightsRouteImport } from './routes/_authenticated/insights'
-import { Route as AuthenticatedRequestsRouteImport } from './routes/_authenticated/requests'
 import { Route as AuthenticatedScheduleRouteImport } from './routes/_authenticated/schedule'
 import { Route as AuthenticatedTournamentsRouteRouteImport } from './routes/_authenticated/tournaments/route'
 import { Route as AuthenticatedAdminIndexRouteImport } from './routes/_authenticated/admin/index'
@@ -24,11 +23,13 @@ import { Route as AuthenticatedAdminMatchDisputesRouteImport } from './routes/_a
 import { Route as AuthenticatedMatchesIdRouteImport } from './routes/_authenticated/matches/$id'
 import { Route as AuthenticatedPitchesIndexRouteImport } from './routes/_authenticated/pitches/index'
 import { Route as AuthenticatedPitchesNewRouteImport } from './routes/_authenticated/pitches/new'
+import { Route as AuthenticatedRequestsIndexRouteImport } from './routes/_authenticated/requests/index'
 import { Route as AuthenticatedTournamentsIndexRouteImport } from './routes/_authenticated/tournaments/index'
 import { Route as AuthenticatedTournamentsNewRouteImport } from './routes/_authenticated/tournaments/new'
 import { Route as AuthenticatedAdminPitchOwnersIndexRouteImport } from './routes/_authenticated/admin/pitch-owners/index'
 import { Route as AuthenticatedAdminPitchOwnersCreateRouteImport } from './routes/_authenticated/admin/pitch-owners/create'
 import { Route as AuthenticatedPitchesIdIndexRouteImport } from './routes/_authenticated/pitches/$id/index'
+import { Route as AuthenticatedRequestsIdOfferRouteImport } from './routes/_authenticated/requests/$id/offer'
 import { Route as AuthenticatedTournamentsIdIndexRouteImport } from './routes/_authenticated/tournaments/$id/index'
 
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
@@ -59,11 +60,6 @@ const AuthenticatedChangePasswordRoute =
 const AuthenticatedInsightsRoute = AuthenticatedInsightsRouteImport.update({
   id: '/insights',
   path: '/insights',
-  getParentRoute: () => AuthenticatedRoute,
-} as any)
-const AuthenticatedRequestsRoute = AuthenticatedRequestsRouteImport.update({
-  id: '/requests',
-  path: '/requests',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedScheduleRoute = AuthenticatedScheduleRouteImport.update({
@@ -110,6 +106,12 @@ const AuthenticatedPitchesNewRoute = AuthenticatedPitchesNewRouteImport.update({
   path: '/pitches/new',
   getParentRoute: () => AuthenticatedRoute,
 } as any)
+const AuthenticatedRequestsIndexRoute =
+  AuthenticatedRequestsIndexRouteImport.update({
+    id: '/requests/',
+    path: '/requests/',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTournamentsIndexRoute =
   AuthenticatedTournamentsIndexRouteImport.update({
     id: '/',
@@ -140,6 +142,12 @@ const AuthenticatedPitchesIdIndexRoute =
     path: '/pitches/$id/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedRequestsIdOfferRoute =
+  AuthenticatedRequestsIdOfferRouteImport.update({
+    id: '/requests/$id/offer',
+    path: '/requests/$id/offer',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedTournamentsIdIndexRoute =
   AuthenticatedTournamentsIdIndexRouteImport.update({
     id: '/$id/',
@@ -154,7 +162,6 @@ export interface FileRoutesByFullPath {
   '/tournaments': typeof AuthenticatedTournamentsRouteRouteWithChildren
   '/change-password': typeof AuthenticatedChangePasswordRoute
   '/insights': typeof AuthenticatedInsightsRoute
-  '/requests': typeof AuthenticatedRequestsRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/admin/disputes': typeof AuthenticatedAdminDisputesRoute
   '/admin/match-disputes': typeof AuthenticatedAdminMatchDisputesRoute
@@ -163,8 +170,10 @@ export interface FileRoutesByFullPath {
   '/tournaments/new': typeof AuthenticatedTournamentsNewRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/pitches/': typeof AuthenticatedPitchesIndexRoute
+  '/requests/': typeof AuthenticatedRequestsIndexRoute
   '/tournaments/': typeof AuthenticatedTournamentsIndexRoute
   '/admin/pitch-owners/create': typeof AuthenticatedAdminPitchOwnersCreateRoute
+  '/requests/$id/offer': typeof AuthenticatedRequestsIdOfferRoute
   '/admin/pitch-owners/': typeof AuthenticatedAdminPitchOwnersIndexRoute
   '/pitches/$id/': typeof AuthenticatedPitchesIdIndexRoute
   '/tournaments/$id/': typeof AuthenticatedTournamentsIdIndexRoute
@@ -173,7 +182,6 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/change-password': typeof AuthenticatedChangePasswordRoute
   '/insights': typeof AuthenticatedInsightsRoute
-  '/requests': typeof AuthenticatedRequestsRoute
   '/schedule': typeof AuthenticatedScheduleRoute
   '/': typeof AuthenticatedIndexRoute
   '/admin/disputes': typeof AuthenticatedAdminDisputesRoute
@@ -183,8 +191,10 @@ export interface FileRoutesByTo {
   '/tournaments/new': typeof AuthenticatedTournamentsNewRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/pitches': typeof AuthenticatedPitchesIndexRoute
+  '/requests': typeof AuthenticatedRequestsIndexRoute
   '/tournaments': typeof AuthenticatedTournamentsIndexRoute
   '/admin/pitch-owners/create': typeof AuthenticatedAdminPitchOwnersCreateRoute
+  '/requests/$id/offer': typeof AuthenticatedRequestsIdOfferRoute
   '/admin/pitch-owners': typeof AuthenticatedAdminPitchOwnersIndexRoute
   '/pitches/$id': typeof AuthenticatedPitchesIdIndexRoute
   '/tournaments/$id': typeof AuthenticatedTournamentsIdIndexRoute
@@ -197,7 +207,6 @@ export interface FileRoutesById {
   '/_authenticated/tournaments': typeof AuthenticatedTournamentsRouteRouteWithChildren
   '/_authenticated/change-password': typeof AuthenticatedChangePasswordRoute
   '/_authenticated/insights': typeof AuthenticatedInsightsRoute
-  '/_authenticated/requests': typeof AuthenticatedRequestsRoute
   '/_authenticated/schedule': typeof AuthenticatedScheduleRoute
   '/_authenticated/': typeof AuthenticatedIndexRoute
   '/_authenticated/admin/disputes': typeof AuthenticatedAdminDisputesRoute
@@ -207,8 +216,10 @@ export interface FileRoutesById {
   '/_authenticated/tournaments/new': typeof AuthenticatedTournamentsNewRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/pitches/': typeof AuthenticatedPitchesIndexRoute
+  '/_authenticated/requests/': typeof AuthenticatedRequestsIndexRoute
   '/_authenticated/tournaments/': typeof AuthenticatedTournamentsIndexRoute
   '/_authenticated/admin/pitch-owners/create': typeof AuthenticatedAdminPitchOwnersCreateRoute
+  '/_authenticated/requests/$id/offer': typeof AuthenticatedRequestsIdOfferRoute
   '/_authenticated/admin/pitch-owners/': typeof AuthenticatedAdminPitchOwnersIndexRoute
   '/_authenticated/pitches/$id/': typeof AuthenticatedPitchesIdIndexRoute
   '/_authenticated/tournaments/$id/': typeof AuthenticatedTournamentsIdIndexRoute
@@ -222,7 +233,6 @@ export interface FileRouteTypes {
     | '/tournaments'
     | '/change-password'
     | '/insights'
-    | '/requests'
     | '/schedule'
     | '/admin/disputes'
     | '/admin/match-disputes'
@@ -231,8 +241,10 @@ export interface FileRouteTypes {
     | '/tournaments/new'
     | '/admin/'
     | '/pitches/'
+    | '/requests/'
     | '/tournaments/'
     | '/admin/pitch-owners/create'
+    | '/requests/$id/offer'
     | '/admin/pitch-owners/'
     | '/pitches/$id/'
     | '/tournaments/$id/'
@@ -241,7 +253,6 @@ export interface FileRouteTypes {
     | '/login'
     | '/change-password'
     | '/insights'
-    | '/requests'
     | '/schedule'
     | '/'
     | '/admin/disputes'
@@ -251,8 +262,10 @@ export interface FileRouteTypes {
     | '/tournaments/new'
     | '/admin'
     | '/pitches'
+    | '/requests'
     | '/tournaments'
     | '/admin/pitch-owners/create'
+    | '/requests/$id/offer'
     | '/admin/pitch-owners'
     | '/pitches/$id'
     | '/tournaments/$id'
@@ -264,7 +277,6 @@ export interface FileRouteTypes {
     | '/_authenticated/tournaments'
     | '/_authenticated/change-password'
     | '/_authenticated/insights'
-    | '/_authenticated/requests'
     | '/_authenticated/schedule'
     | '/_authenticated/'
     | '/_authenticated/admin/disputes'
@@ -274,8 +286,10 @@ export interface FileRouteTypes {
     | '/_authenticated/tournaments/new'
     | '/_authenticated/admin/'
     | '/_authenticated/pitches/'
+    | '/_authenticated/requests/'
     | '/_authenticated/tournaments/'
     | '/_authenticated/admin/pitch-owners/create'
+    | '/_authenticated/requests/$id/offer'
     | '/_authenticated/admin/pitch-owners/'
     | '/_authenticated/pitches/$id/'
     | '/_authenticated/tournaments/$id/'
@@ -328,13 +342,6 @@ declare module '@tanstack/react-router' {
       path: '/insights'
       fullPath: '/insights'
       preLoaderRoute: typeof AuthenticatedInsightsRouteImport
-      parentRoute: typeof AuthenticatedRoute
-    }
-    '/_authenticated/requests': {
-      id: '/_authenticated/requests'
-      path: '/requests'
-      fullPath: '/requests'
-      preLoaderRoute: typeof AuthenticatedRequestsRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/schedule': {
@@ -393,6 +400,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPitchesNewRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/requests/': {
+      id: '/_authenticated/requests/'
+      path: '/requests'
+      fullPath: '/requests/'
+      preLoaderRoute: typeof AuthenticatedRequestsIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/tournaments/': {
       id: '/_authenticated/tournaments/'
       path: '/'
@@ -426,6 +440,13 @@ declare module '@tanstack/react-router' {
       path: '/pitches/$id'
       fullPath: '/pitches/$id/'
       preLoaderRoute: typeof AuthenticatedPitchesIdIndexRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
+    '/_authenticated/requests/$id/offer': {
+      id: '/_authenticated/requests/$id/offer'
+      path: '/requests/$id/offer'
+      fullPath: '/requests/$id/offer'
+      preLoaderRoute: typeof AuthenticatedRequestsIdOfferRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/tournaments/$id/': {
@@ -485,12 +506,13 @@ interface AuthenticatedRouteChildren {
   AuthenticatedTournamentsRouteRoute: typeof AuthenticatedTournamentsRouteRouteWithChildren
   AuthenticatedChangePasswordRoute: typeof AuthenticatedChangePasswordRoute
   AuthenticatedInsightsRoute: typeof AuthenticatedInsightsRoute
-  AuthenticatedRequestsRoute: typeof AuthenticatedRequestsRoute
   AuthenticatedScheduleRoute: typeof AuthenticatedScheduleRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedMatchesIdRoute: typeof AuthenticatedMatchesIdRoute
   AuthenticatedPitchesNewRoute: typeof AuthenticatedPitchesNewRoute
   AuthenticatedPitchesIndexRoute: typeof AuthenticatedPitchesIndexRoute
+  AuthenticatedRequestsIndexRoute: typeof AuthenticatedRequestsIndexRoute
+  AuthenticatedRequestsIdOfferRoute: typeof AuthenticatedRequestsIdOfferRoute
   AuthenticatedPitchesIdIndexRoute: typeof AuthenticatedPitchesIdIndexRoute
 }
 
@@ -500,12 +522,13 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
     AuthenticatedTournamentsRouteRouteWithChildren,
   AuthenticatedChangePasswordRoute: AuthenticatedChangePasswordRoute,
   AuthenticatedInsightsRoute: AuthenticatedInsightsRoute,
-  AuthenticatedRequestsRoute: AuthenticatedRequestsRoute,
   AuthenticatedScheduleRoute: AuthenticatedScheduleRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedMatchesIdRoute: AuthenticatedMatchesIdRoute,
   AuthenticatedPitchesNewRoute: AuthenticatedPitchesNewRoute,
   AuthenticatedPitchesIndexRoute: AuthenticatedPitchesIndexRoute,
+  AuthenticatedRequestsIndexRoute: AuthenticatedRequestsIndexRoute,
+  AuthenticatedRequestsIdOfferRoute: AuthenticatedRequestsIdOfferRoute,
   AuthenticatedPitchesIdIndexRoute: AuthenticatedPitchesIdIndexRoute,
 }
 

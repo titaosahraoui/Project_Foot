@@ -56,6 +56,12 @@ export function ScheduleWeekBar({ weekLabel, weekOffset, onWeekOffsetChange, tot
             {totals.tournamentMatches} Tournament
           </span>
         )}
+        {totals.heldMatches > 0 && (
+          <span className="flex items-center gap-1.5 rounded-lg border border-dashed border-tournament/40 px-3 py-1.5 font-bold text-tournament">
+            <span className="size-2 rounded-full border border-tournament" aria-hidden="true" />
+            {totals.heldMatches} Held
+          </span>
+        )}
         {totals.totalClosures > 0 && (
           <span className="flex items-center gap-1.5 rounded-lg border border-destructive/20 bg-destructive/10 px-3 py-1.5 font-bold text-destructive">
             <span aria-hidden="true">🚫</span>

@@ -39,7 +39,8 @@ apps/desktop/
 │   │   ├── _authenticated.tsx            session and password-change gates
 │   │   └── _authenticated/
 │   │       ├── index.tsx                 Today
-│   │       ├── requests.tsx, schedule.tsx, pitches/
+│   │       ├── requests/                 the list, and $id/offer.tsx (Pitch Owners only)
+│   │       ├── schedule.tsx, pitches/
 │   │       ├── tournaments/              Pitch Owners only (route.tsx): the list, /new, and one at $id/
 │   │       ├── insights.tsx              Pitch Owners only; the period and the Pitch are in the address
 │   │       ├── change-password.tsx       (no navigation)
@@ -89,6 +90,13 @@ apps/desktop/
 - The API refuses an Admin, as for Insights. An Admin's Today and Schedule show the Bookings of the matches instead.
 - A day field is a `DayInput`: without a latest day, Chromium takes years of six digits.
 
+**A Player's tournament (#381).** Requests lists the proposals (`components/tournaments/TournamentProposals.tsx`) and `views/TournamentOfferView.tsx` makes the offer. Their rules and words are in `lib/tournamentProposals.ts`.
+
+- What the Pitch Owner can do comes from `ownerActions` (`lib/tournaments.ts`), the shared `tournamentActions` for them. Never compare the state or the Host in a component to show a button.
+- A proposal isn't in the list of tournaments. `proposalsQuery` (`lib/tournamentQueries.ts`) reads those that wait for the owner or for the Host, and an offer brings the times it holds. Requests, its badge, Needs your action and Schedule share it. An offer is never on Today: its first match is at least 4 days away, and it waits 2.
+- An offer is the schedule step of a New tournament, with the Price as its second step. `useNewTournament` runs both. The Host chooses the closing date later, so the form of an offer has the earliest one.
+- A Pitch's `city` is part of its address. Its City is `cityAt` its position, as in the API (`pitchesInCity`).
+
 **Insights (#335, #336).** `views/InsightsView.tsx` and `components/insights/`; the periods, words and grid rules are in `lib/insights.ts`, the exported file in `lib/insightsExport.ts`. The API works out every number, so never add one up here.
 
 - One answer holds the numbers, the hours and the requests, so they load, fail and retry as one. The Pitch list is a second area, and the unpaid Bookings a third.
@@ -97,7 +105,7 @@ apps/desktop/
 - The API refuses an Admin, so `getOwnerNavItems` leaves Insights out for them and `pitchOwnerGate` sends them home.
 - A `validateSearch` must set what it rejects to `undefined`, not leave it out: the router lays the result over the raw address, so a key left out comes back.
 
-**Windows alerts (#317).** `components/bookings/OwnerAlerts.tsx`, mounted beside it, tells a Pitch Owner about new requests, 1-hour reminders and cancellations while they use another app. Each time the action queue is read, it also reads `GET /notifications`; `lib/ownerAlerts.ts` holds the rules and the words. It calls `showWindowsAlert` only when `isWindowInFront()` (`lib/appWindow.ts`) is false. Only an installed build shows it under FootConnect's name: `tauri dev` borrows PowerShell's, and an exe copied out of `target/debug` shows no banner at all.
+**Windows alerts (#317).** `components/bookings/OwnerAlerts.tsx`, mounted beside it, tells a Pitch Owner about new requests, 1-hour reminders, cancellations and Players' tournaments while they use another app. Each time the action queue is read, it also reads `GET /notifications`; `lib/ownerAlerts.ts` holds the rules and the words. It calls `showWindowsAlert` only when `isWindowInFront()` (`lib/appWindow.ts`) is false. Only an installed build shows it under FootConnect's name: `tauri dev` borrows PowerShell's, and an exe copied out of `target/debug` shows no banner at all.
 
 **Timers in the background (#317).** wry doesn't tell WebView2 that the window is minimized, so the page stays `visible` and Chromium never slows its timers: the 15-second refresh keeps its pace without any browser flag. Measure again if a WebView2 or wry update changes that.
 

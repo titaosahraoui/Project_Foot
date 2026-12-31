@@ -58,8 +58,12 @@ export const queryKeys = {
   insightsUnpaid: (query: InsightsQuery) => ["insights", "unpaid", query] as const,
   /** Prefix of every tournament query, lists and details. */
   tournamentsAll: () => ["tournaments"] as const,
-  /** The tournaments the owner hosts (`listHostedTournaments`). */
+  /** The tournaments on the owner's Pitches (`listHostedTournaments`). */
   hostedTournaments: () => ["tournaments", "hosted"] as const,
+  /** The Players' proposals that wait for an answer, the owner's or the Host's (`listTournamentProposals`). */
+  tournamentProposals: () => ["tournaments", "proposals"] as const,
+  /** One proposal, to make an offer for (`getTournamentProposal`). */
+  tournamentProposal: (id: string) => ["tournaments", "proposal", id] as const,
   /** Those with something for Needs your action: Teams to answer, a draw to make, scores to enter. */
   tournamentsToAnswer: () => ["tournaments", "to-answer"] as const,
   /** One tournament with its matches (`getTournament`). */

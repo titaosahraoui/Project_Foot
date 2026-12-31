@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/auth/AuthContext";
 import { invalidateOwnerBookingQueries } from "@/lib/bookingQueries";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { newRequestsMessage, trackRequests, type RequestTracker } from "@/lib/newRequests";
-import { isRouteActive } from "@/lib/ownerNavigation";
+import { REQUESTS_PATH } from "@/lib/ownerNavigation";
 import { queryKeys } from "@/lib/queryKeys";
 
 const TOAST_ID = "new-booking-requests";
@@ -21,7 +21,7 @@ export function NewRequestAlert() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const onRequests = isRouteActive("/requests", pathname);
+  const onRequests = pathname === REQUESTS_PATH;
   const tracker = useRef<RequestTracker | null>(null);
 
   const { data: queue } = useQuery({

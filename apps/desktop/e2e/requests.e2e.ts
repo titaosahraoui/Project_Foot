@@ -6,14 +6,14 @@ test("a Pitch Owner confirms a pending Booking request", async ({ dashboard }) =
   const page = await dashboard.as(accounts.pitchOwner);
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
-  await expect(nav.getByTestId("requests-badge")).toHaveText("1");
+  // The Booking request and the seeded tournament proposal.
+  await expect(nav.getByTestId("requests-badge")).toHaveText("2");
   await nav.getByRole("link", { name: "REQUESTS" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: "Booking Requests" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Requests" })).toBeVisible();
 
   // Casbah United v Bab El Oued FC at Hydra Arena (seed state 4).
-  const request = page.getByRole("listitem").filter({ hasText: "Hydra Arena" });
-  await expect(request).toContainText("Casbah United");
-  await expect(request).toContainText("Bab El Oued FC");
+  const request = page.getByRole("listitem").filter({ hasText: "Casbah United" }).filter({ hasText: "Bab El Oued FC" });
+  await expect(request).toContainText("Hydra Arena");
 
   // A decline needs a reason, and saying so reaches a screen reader. Back out without declining.
   await request.getByRole("button", { name: "Decline", exact: true }).click();
@@ -29,5 +29,5 @@ test("a Pitch Owner confirms a pending Booking request", async ({ dashboard }) =
 
   await expect(page.getByText("Booking confirmed. Both Captains get a notification.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "No Pending Booking Requests" })).toBeVisible();
-  await expect(nav.getByTestId("requests-badge")).toHaveCount(0);
+  await expect(nav.getByTestId("requests-badge")).toHaveText("1");
 });
