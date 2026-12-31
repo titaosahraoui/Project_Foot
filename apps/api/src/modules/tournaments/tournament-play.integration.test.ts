@@ -97,19 +97,25 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
       awayTeamId: away.team.id,
       format: "FIVE_A_SIDE",
       viewerActions: { canSubmitLineup: true },
+      tournament: { id: tournament.id, name: "Hydra Cup", stage: "GROUP", group: match.group },
     });
+    // So it's named in both Captains' lists, and in the Pitch Owner's.
+    for (const [path, token] of [["mine", home.token], ["mine", away.token], ["owner", owner]] as const) {
+      const { items } = (await send("get", `/api/v1/matches/${path}?state=upcoming&pageSize=100`, token)).body;
+      expect(items.find(({ id }: { id: string }) => id === match.matchId).tournament).toEqual(played.body.tournament);
+    }
     // Its Booking holds the time now, and the knockout still holds its own.
     const holding = await prisma.tournamentMatch.findMany({ where: { tournamentId: tournament.id, holdsTime: true } });
     expect(holding.map((held) => held.number).sort()).toEqual([13, 14, 15]);
     expect(matchOf(tournament, 13)).toMatchObject({ homeTeam: null, awayTeam: null, bookingId: null, matchId: null });
 
-    // Both Captains hear about it once, as "New match", and answer like any Player.
+    // Only the message about the draw tells them of it. They answer like any Player.
     await tellEveryone();
     for (const captain of [home, away]) {
       const told = await prisma.notification.findMany({
         where: { recipientUserId: captain.team.captainId, resourceId: { in: [match.matchId!, match.bookingId!] } },
       });
-      expect(told.map((notification) => notification.type)).toEqual(["MATCH_SCHEDULED"]);
+      expect(told).toEqual([]);
       const replies = `/api/v1/matches/${match.matchId}/replies/${captain.team.id}`;
       const reply = await send("put", `${replies}/${captain.team.captainId}`, captain.token, { answer: "IN" });
       expect(reply.status, JSON.stringify(reply.body)).toBe(200);

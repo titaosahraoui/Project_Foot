@@ -1,7 +1,7 @@
 import type { PitchDetail } from "@footconnect/shared";
 import type { RepositoryContext } from "../../lib/transaction";
 import * as bookingsService from "../bookings/bookings.service";
-import type { NewMatch } from "../matches/matches.service";
+import * as matchesService from "../matches/matches.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
 import * as entriesRepo from "./entries/entries.repository";
@@ -64,7 +64,7 @@ export async function saveChanges(
   pitches: PitchDetail[],
   now: Date,
   tx: RepositoryContext,
-): Promise<NewMatch[]> {
+): Promise<matchesService.NewMatch[]> {
   const toBook: bookingsService.TournamentMatchToBook[] = [];
   for (const { match, homeTeamId, awayTeamId, isPlayed, walkover } of changes) {
     const { id: tournamentMatchId, pitchId, startAt, endAt } = match;
@@ -82,6 +82,19 @@ export async function saveChanges(
     toBook.push({ tournamentMatchId, pitchId, startAt, endAt, ...teams, hostId, pitchOwnerId, format, durationMinutes });
   }
   return bookingsService.bookTournamentMatches(toBook, now, tx);
+}
+
+/** The same, and asks every Player of the matches it books "Are you in?". */
+export async function saveChangesAndAsk(
+  tournament: repo.TournamentRecord,
+  changes: Change[],
+  pitches: PitchDetail[],
+  now: Date,
+  tx: RepositoryContext,
+): Promise<matchesService.NewMatch[]> {
+  const scheduled = await saveChanges(tournament, changes, pitches, now, tx);
+  await matchesService.announceMatches(scheduled.map((match) => match.id), tx);
+  return scheduled;
 }
 
 export const correctedBy = (userId: string): Cancellation => ({
@@ -106,7 +119,7 @@ export async function updateMatches(
   { activeTeamIds, pitches }: TournamentLocks,
   cancellation: Cancellation,
   tx: RepositoryContext,
-): Promise<NewMatch[]> {
+): Promise<matchesService.NewMatch[]> {
   const now = new Date(); // kick-off can pass while waiting for the locks
   const tournament = (await repo.findTournamentById(tournamentId, tx))!;
   // A cancelled tournament still takes the scores of the matches played, and nobody goes on.
@@ -132,5 +145,5 @@ export async function updateMatches(
     ...change,
     match: { ...match, holdsTime: match.holdsTime || freed.has(match.id) },
   }));
-  return saveChanges(tournament, withTheirTime, pitches, now, tx);
+  return saveChangesAndAsk(tournament, withTheirTime, pitches, now, tx);
 }

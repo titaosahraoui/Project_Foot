@@ -15,6 +15,7 @@ import { isStillIn } from "../knockout";
 import { getScheduledMatches, lockTeamsAndPitches, teamIdsOf, updateMatches, type Cancellation } from "../pairings";
 import { haveDaysInCommon, matchDay } from "../schedule";
 import { lockTournamentById, type TournamentRecord } from "../tournaments.repository";
+import { announceEntry } from "../tournament-messages";
 import {
   assertHost,
   requireTournament,
@@ -187,6 +188,7 @@ export function acceptEntry(
       }
       await assertNoOverlap(tournament, teamId, tx);
       await repo.updateEntry(id, { state: "ACCEPTED", acceptedAt: now }, tx);
+      await announceEntry(tournament, { id, teamId }, "tournament.entry_accepted", now, tx);
       return id;
     },
   );
@@ -203,11 +205,12 @@ export function declineEntry(
     { actorId: userId, tournamentId, name: "decline", key, input: { entryId: id }, now },
     async (tournament, tx) => {
       assertHost(tournament, userId);
-      const { state } = await requireEntry(tournamentId, id, tx);
+      const { state, teamId } = await requireEntry(tournamentId, id, tx);
       if (state === "DECLINED") return id;
       assertBeforeDraw(tournament);
       if (state !== "ASKED") throw conflict("This Team isn't waiting for an answer");
       await repo.updateEntry(id, { state: "DECLINED" }, tx);
+      await announceEntry(tournament, { id, teamId }, "tournament.entry_declined", now, tx);
       return id;
     },
   );
@@ -288,9 +291,11 @@ export async function removeEntry(
       const current = await requireEntry(tournamentId, id, tx);
       if (current.state === "REMOVED") return id;
       if (current.state !== "ACCEPTED") throw conflict("This Team isn't in the tournament");
-      const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason };
+      const toldUserIds = await teamsService.getCaptainsOf([current.teamId], tx);
+      const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason, toldUserIds };
       const removal = { state: "REMOVED" as const, removalReason: reason };
       scheduled = await leaveTournament(tournament, current, removal, cancellation, tx);
+      await announceEntry(tournament, current, "tournament.entry_removed", now, tx, reason);
       return id;
     },
   );

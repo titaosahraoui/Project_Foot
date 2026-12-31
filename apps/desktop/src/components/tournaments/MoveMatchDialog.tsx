@@ -1,11 +1,11 @@
 import { useState } from "react";
-import type { Pitch, TournamentSchedule } from "@footconnect/shared";
+import { tournamentStageName, type Pitch, type TournamentSchedule } from "@footconnect/shared";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { FieldGroup } from "@/components/ui/field";
 import { algiersInstant } from "@/lib/formatTime";
 import type { MatchTime } from "@/lib/newTournament";
-import { matchTeams, stageLabel } from "@/lib/tournaments";
+import { matchTeams } from "@/lib/tournaments";
 import { MatchTimeFields, MOVE_DAY_ID, typedMatchTime } from "./MatchTimeFields";
 
 interface MoveMatchDialogProps {
@@ -31,7 +31,7 @@ export function MoveMatchDialog({ match, pitches, onMove, onClose }: MoveMatchDi
           <DialogTitle className="font-sans">
             Move match {match.number}, {matchTeams(match)}
           </DialogTitle>
-          <DialogDescription>{stageLabel(match)}. Nothing is booked until you publish.</DialogDescription>
+          <DialogDescription>{tournamentStageName(match)}. Nothing is booked until you publish.</DialogDescription>
         </DialogHeader>
         <form
           noValidate

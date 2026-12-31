@@ -8,6 +8,7 @@ import {
   type City,
   type HostedTournament,
   type Insights,
+  type MatchTournament,
   type PitchDetail,
   type ProposeTournamentScheduleInput,
   type PublishTournamentPayload,
@@ -35,7 +36,8 @@ import { shootoutOf, winnerOf } from "./knockout";
 import { lockTeamsAndPitches, saveChanges, teamIdsOf } from "./pairings";
 import { addMinutes, findScheduleProblem, proposeSchedule, type ScheduledMatch } from "./schedule";
 import { groupTable } from "./standings";
-import { queueTournamentDeadlines } from "./tournament-deadlines";
+import { declineUnanswered, queueTournamentDeadlines } from "./tournament-deadlines";
+import { announceCancellation, announceDraw, announceOpening } from "./tournament-messages";
 import { groupNames, matchesFor } from "./tournament-matches";
 import * as repo from "./tournaments.repository";
 
@@ -50,6 +52,7 @@ export {
   queueWithdrawals,
   withdrawArchivedTeam,
 } from "./tournament-deadlines";
+export { drawnKey } from "./tournament-messages";
 export { findHeldTimes } from "./tournaments.repository";
 
 const refuse = (message: string, details?: TournamentSchedule) =>
@@ -134,6 +137,16 @@ export async function requireTournament(id: string, tx?: RepositoryContext): Pro
   const record = await repo.findTournamentById(id, tx);
   if (!record) throw new HttpError(404, "Tournament not found", "NOT_FOUND");
   return record;
+}
+
+/** What a match shows of its tournament, by tournament match. */
+export async function getMatchTournaments(
+  tournamentMatchIds: string[],
+  tx?: RepositoryContext,
+): Promise<Map<string, MatchTournament>> {
+  if (tournamentMatchIds.length === 0) return new Map();
+  const matches = await repo.findMatchTournaments(tournamentMatchIds, tx);
+  return new Map(matches.map(({ id, stage, group, tournament }) => [id, { ...tournament, stage, group }]));
 }
 
 /** The tournament of a match, and the number of each of its matches, which say which comes first. */
@@ -328,11 +341,13 @@ export async function publishTournament(
       const { matches: _times, acceptWarnings, note, closesAt, ...terms } = input;
       const scheduled = scheduleOf(input, now);
       assertFree(await checkAgainstCalendar(pitches, scheduled, { tx }), acceptWarnings);
-      return repo.createTournament(
+      const id = await repo.createTournament(
         { ...terms, hostId: ownerId, pitchOwnerId: ownerId, city, note: note || null, closesAt: new Date(closesAt) },
         scheduled,
         tx,
       );
+      await announceOpening(await requireTournament(id, tx), tx);
+      return id;
     };
     const { id, isNew } = await runOnce(
       { actorId: ownerId, scope: "tournaments.publish", key, input, resourceType: "Tournament", responseStatus: 201, now },
@@ -471,7 +486,8 @@ export async function cancelTournament(
         await lockTeamsAndPitches(teamIdsOf(current), current, tx);
         const cancelledAt = new Date(); // kick-off can pass while waiting for the locks
         const toCome = current.matches.filter((match) => match.startAt > cancelledAt).map((match) => match.id);
-        const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason };
+        const toldUserIds = await announceCancellation(current, reason, tx);
+        const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason, toldUserIds };
         await bookingsService.cancelTournamentBookings(toCome, cancellation, cancelledAt, tx);
         await repo.cancelTournament(id, { cancelledAt, cancellationReason: reason }, tx);
       }
@@ -579,6 +595,7 @@ export async function makeDraw(
     .flatMap((group) => [1, 2, 3, 4].map((place) => `${group}${place}`))
     .filter((place) => !teamAt.has(place));
 
+  await declineUnanswered(tournament, now, tx);
   await entriesRepo.saveDraw(id, drawn.map((team) => ({ ...team, drawStrength: strengthOf(team.teamId) })), tx);
   await repo.deleteGroupMatchesOf(id, empty, tx);
   await repo.updateTournament(id, { status: "DRAWN", drawnAt: now, drawSeed: seed }, tx);
@@ -590,5 +607,7 @@ export async function makeDraw(
     const awayTeamId = teamAt.get(match.away);
     return homeTeamId && awayTeamId ? [{ match, homeTeamId, awayTeamId, isPlayed: true, walkover: null }] : [];
   });
-  return saveChanges(tournament, paired, locks.pitches, now, tx);
+  const scheduled = await saveChanges(tournament, paired, locks.pitches, now, tx);
+  await announceDraw(await requireTournament(id, tx), tx);
+  return scheduled;
 }

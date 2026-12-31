@@ -91,6 +91,14 @@ export function findMatchById(id: string, db: RepositoryContext = prisma): Promi
   return db.tournamentMatch.findUnique({ where: { id } });
 }
 
+/** The tournament and the stage of each of these matches. */
+export function findMatchTournaments(ids: string[], db: RepositoryContext = prisma) {
+  return db.tournamentMatch.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, stage: true, group: true, tournament: { select: { id: true, name: true } } },
+  });
+}
+
 export async function findMatchNumbers(tournamentId: string, db: RepositoryContext): Promise<Map<string, number>> {
   const matches = await db.tournamentMatch.findMany({ where: { tournamentId }, select: { id: true, number: true } });
   return new Map(matches.map((match) => [match.id, match.number]));

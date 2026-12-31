@@ -1,16 +1,16 @@
-import type { BookingDetailDto, Shootout, Tournament, TournamentMatch, TournamentScoreInput } from "@footconnect/shared";
+import { tournamentStageName, type BookingDetailDto, type Shootout, type Tournament, type TournamentMatch, type TournamentScoreInput } from "@footconnect/shared";
 import type { BookingTone } from "./bookingPresentation";
 import { formatAlgiersDateTime, formatAlgiersTime } from "./formatTime";
-import { matchTeams, stageLabel } from "./tournaments";
+import { matchTeams } from "./tournaments";
 
 type Score = NonNullable<TournamentMatch["score"]>;
 
 /** "Semi-final 1", or "Final", because there is one. In a group, "Group A, match 5". */
 export function matchName(match: TournamentMatch, matches: readonly TournamentMatch[]): string {
-  if (match.stage === "GROUP") return `${stageLabel(match)}, match ${match.number}`;
-  if (match.stage === "FINAL") return stageLabel(match);
+  if (match.stage === "GROUP") return `${tournamentStageName(match)}, match ${match.number}`;
+  if (match.stage === "FINAL") return tournamentStageName(match);
   const before = matches.filter((m) => m.stage === match.stage && m.number < match.number).length;
-  return `${stageLabel(match)} ${before + 1}`;
+  return `${tournamentStageName(match)} ${before + 1}`;
 }
 
 /** Where a Team of the knockout comes from: "First of group A" or "Winner of semi-final 1". */

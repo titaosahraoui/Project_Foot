@@ -8,7 +8,7 @@ import { HttpError } from "../../../middleware/error-handler";
 import * as bookingsService from "../../bookings/bookings.service";
 import * as matchesService from "../../matches/matches.service";
 import * as entriesRepo from "../entries/entries.repository";
-import { correctedBy, lockTeamsAndPitches, saveChanges, updateMatches } from "../pairings";
+import { correctedBy, lockTeamsAndPitches, saveChangesAndAsk, updateMatches } from "../pairings";
 import { addMinutes, findScheduleProblem, haveDaysInCommon } from "../schedule";
 import { updateMatch, type TournamentRecord } from "../tournaments.repository";
 import {
@@ -93,12 +93,12 @@ async function moveLocked(
 
   const notice = { moveReason: reason, shortNotice: startAt < addMinutes(now, TOURNAMENT_MOVE_NOTICE_HOURS * 60) };
   await updateMatch(match.id, { ...time, ...notice }, tx);
-  if (booked) return [await bookingsService.moveTournamentBooking(booked, time, tx)];
+  if (booked) return [await bookingsService.moveTournamentBooking(booked, { ...time, reason }, tx)];
 
   // Without a Booking, it holds the new time itself, or is booked now if both Teams are known.
   const { homeTeamId, awayTeamId } = match;
   const change = { match: { ...moved, holdsTime: true }, homeTeamId, awayTeamId, isPlayed: true, walkover: null };
-  const scheduled = await saveChanges(tournament, [change], locks.pitches, now, tx);
+  const scheduled = await saveChangesAndAsk(tournament, [change], locks.pitches, now, tx);
   // Lets the time go again if one of its Teams can't come.
   return [...scheduled, ...(await updateMatches(tournament.id, locks, correctedBy(userId), tx))];
 }

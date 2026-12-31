@@ -4,7 +4,7 @@ import { tryEnqueueLifecycleJob } from "../../lib/queue";
 import type { RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as bookingsService from "../bookings/bookings.service";
-import * as notificationsService from "../notifications/notifications.service";
+import { announceTournamentScore } from "./match-messages";
 import * as repo from "./matches.repository";
 
 /** What installed apps show when someone submits the score of a tournament match. */
@@ -17,13 +17,14 @@ export const TOURNAMENT_SCORE_MESSAGE = "This is a tournament match. The Pitch O
  */
 export async function enterTournamentScore(
   matchId: string,
-  { homeScore, awayScore }: Pick<TournamentScoreInput, "homeScore" | "awayScore">,
+  score: TournamentScoreInput,
   ownerId: string,
   now: Date,
   tx: RepositoryContext,
 ): Promise<Date> {
   const match = await lockUnscoredMatch(matchId, now, tx);
 
+  const { homeScore, awayScore } = score;
   const disputeBy = new Date(now.getTime() + TOURNAMENT_DISPUTE_HOURS * 3_600_000);
   await repo.createMatchResultSubmission(
     { matchId, submitterUserId: ownerId, role: "PITCH_OWNER", homeScore, awayScore, submittedAt: now },
@@ -47,19 +48,7 @@ export async function enterTournamentScore(
     now,
     tx,
   );
-  await notificationsService.recordOutboxEvent(
-    `score:submitted:${matchId}:PITCH_OWNER`,
-    "score.submitted",
-    {
-      matchId,
-      submitterRole: "OWNER",
-      homeCaptainId: match.homeCaptainId,
-      awayCaptainId: match.awayCaptainId,
-      pitchOwnerId: match.pitchOwnerId,
-      disputeBy: disputeBy.toISOString(),
-    },
-    tx,
-  );
+  await announceTournamentScore(matchId, score, disputeBy, tx);
   logLifecycleTransition({
     actorId: ownerId,
     matchId,

@@ -1,8 +1,10 @@
 import type {
+  City,
   CreateTeamInput,
   FormatCode,
   Invitation,
   InviteInput,
+  MatchFormat,
   PlayerCard,
   PlayerPosition,
   PlayerRatingSummary,
@@ -606,6 +608,20 @@ export interface TeamPlayer {
   userId: string;
   displayName: string;
   avatarUrl: string | null;
+}
+
+/**
+ * Whom a match in this City and Format can interest: the Captains of the Teams with that home city
+ * that play the Format. A Team plays those it has a saved Lineup for, or may play any without one.
+ */
+export function getCaptainsByFormat(city: City, format: MatchFormat): Promise<string[]> {
+  return repo.findCaptainsByFormat(city, format);
+}
+
+/** The Captains of these Teams now. A Team with no Player left has none. */
+export async function getCaptainsOf(teamIds: string[], tx: RepositoryContext): Promise<string[]> {
+  const teams = await repo.findTeamsByIds(teamIds, tx);
+  return teams.flatMap((team) => team.members.filter((m) => m.role === "CAPTAIN").map((m) => m.userId));
 }
 
 /** Who is in each of these Teams now. */

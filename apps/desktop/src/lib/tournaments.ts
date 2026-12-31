@@ -86,15 +86,6 @@ export function matchesByDay<T extends { number: number; startAt: string }>(matc
 
 type MatchPlace = Pick<TournamentMatch, "stage" | "group" | "home" | "away"> & Partial<Pick<TournamentMatch, "homeTeam" | "awayTeam">>;
 
-const STAGE_LABELS: Record<Exclude<TournamentMatch["stage"], "GROUP">, string> = {
-  QUARTER_FINAL: "Quarter-final",
-  SEMI_FINAL: "Semi-final",
-  FINAL: "Final",
-};
-
-/** "Group A", "Semi-final". */
-export const stageLabel = ({ stage, group }: Pick<MatchPlace, "stage" | "group">): string => (stage === "GROUP" ? `Group ${group}` : STAGE_LABELS[stage]);
-
 /** Where a Team comes from: "A1" stays, and "W13" is "Winner of 13". */
 const placeLabel = (place: string) => (place.startsWith("W") ? `Winner of ${place.slice(1)}` : place);
 

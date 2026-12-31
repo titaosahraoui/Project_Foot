@@ -72,13 +72,12 @@ export function findArchivedEntries(teamIds?: string[]): Promise<{ tournamentId:
   });
 }
 
-/** Declines the requests the Host didn't answer before entries closed. */
-export async function declineUnanswered(tournamentId: string, db: RepositoryContext): Promise<number> {
-  const { count } = await db.tournamentEntry.updateMany({
+/** Declines the requests the Host didn't answer before entries closed, and returns them. */
+export function declineUnanswered(tournamentId: string, db: RepositoryContext): Promise<EntryRecord[]> {
+  return db.tournamentEntry.updateManyAndReturn({
     where: { tournamentId, state: "ASKED" },
     data: { state: "DECLINED", unanswered: true },
   });
-  return count;
 }
 
 /** They wait for an answer again, because entries reopened. */
@@ -113,7 +112,7 @@ export function findOtherTournamentsOfTeams(
   });
 }
 
-/** Places the Teams drawn. The other accepted ones can't play, and those still waiting are declined. */
+/** Places the Teams drawn. The other accepted ones can't play. */
 export async function saveDraw(
   tournamentId: string,
   drawn: { teamId: string; group: string; place: number; drawStrength: number }[],
@@ -125,9 +124,5 @@ export async function saveDraw(
   await db.tournamentEntry.updateMany({
     where: { tournamentId, state: "ACCEPTED", group: null },
     data: { state: "WITHDRAWN" },
-  });
-  await db.tournamentEntry.updateMany({
-    where: { tournamentId, state: "ASKED" },
-    data: { state: "DECLINED" },
   });
 }
