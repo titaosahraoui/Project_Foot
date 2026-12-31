@@ -1,4 +1,4 @@
-import { TOURNAMENT_DISPUTE_HOURS, type BookingDetailDto, type Shootout, type Tournament, type TournamentMatch, type TournamentScoreInput } from "@footconnect/shared";
+import type { BookingDetailDto, Shootout, Tournament, TournamentMatch, TournamentScoreInput } from "@footconnect/shared";
 import type { BookingTone } from "./bookingPresentation";
 import { formatAlgiersDateTime, formatAlgiersTime } from "./formatTime";
 import { matchTeams, stageLabel } from "./tournaments";
@@ -120,7 +120,7 @@ export function matchNote(match: TournamentMatch, { status, matches }: Pick<Tour
   const { score, bookingId, missingScore } = match;
   // A Walkover without a Booking was never played, so no Captain has a score to dispute.
   if (score && !bookingId) return "This match isn't played, because a Team left the tournament or didn't come to the match before.";
-  if (score) return `You can't change it. For ${TOURNAMENT_DISPUTE_HOURS} hours after you enter a score, each Captain can dispute it, and an Admin then decides.`;
+  if (score) return "You can't change this score.";
   if (missingScore?.from === "ADMIN") return missingScoreCopy(missingScore);
   if (missingScore) return canEnterScore(match, now) ? null : `You can enter the score once the match has ended, at ${formatAlgiersTime(match.endAt)}.`;
   if (status === "CANCELLED") return "The tournament is cancelled, so this match isn't played.";

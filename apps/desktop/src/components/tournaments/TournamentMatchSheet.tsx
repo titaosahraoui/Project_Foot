@@ -41,15 +41,17 @@ export function TournamentMatchSheet({ matchId, initialTournament, onClose }: To
   });
   const pitchesQuery = useQuery({ queryKey: queryKeys.myPitches(), queryFn: () => api.getMyPitches() });
   // The draw drops the matches of empty places, maybe while one of them is open.
-  const tournament = query.data?.matches.some(({ id }) => id === matchId) ? query.data : initialTournament;
+  const isDropped = query.data !== undefined && !query.data.matches.some(({ id }) => id === matchId);
+  const tournament = query.data && !isDropped ? query.data : initialTournament;
   const match = tournament.matches.find(({ id }) => id === matchId)!;
   const now = useNow(match.endAt);
 
   const { homeTeam, awayTeam, score } = match;
   const name = matchName(match, tournament.matches);
   const title = matchTitle(match, tournament.matches);
-  const note = matchNote(match, tournament, now);
-  const isMoving = moving && match.canMove;
+  const note = isDropped ? "The draw left this match out, because one of its places stayed empty." : matchNote(match, tournament, now);
+  const canMove = match.canMove && !isDropped;
+  const isMoving = moving && canMove;
   const hasScore = score !== null;
 
   const [opened] = useState(match);
@@ -107,7 +109,7 @@ export function TournamentMatchSheet({ matchId, initialTournament, onClose }: To
                 <MatchResultForm tournament={tournament} match={match} teams={{ home: homeTeam, away: awayTeam }} />
               )}
             </div>
-            {match.canMove && (
+            {canMove && (
               <SheetFooter className="flex-row justify-end gap-2 border-t border-border p-4">
                 <Button type="button" variant="outline" aria-disabled={isSaving} onClick={() => !isSaving && setMoving(true)}>
                   Move match

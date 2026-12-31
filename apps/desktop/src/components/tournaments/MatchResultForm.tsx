@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { TOURNAMENT_MOVE_NOTICE_HOURS, type ReportTournamentNoShowInput, type Tournament, type TournamentMatch, type TournamentScoreInput } from "@footconnect/shared";
+import { TOURNAMENT_DISPUTE_HOURS, TOURNAMENT_MOVE_NOTICE_HOURS, type ReportTournamentNoShowInput, type Tournament, type TournamentMatch, type TournamentScoreInput } from "@footconnect/shared";
 import { ScoreStepper } from "@/components/matches/ScoreStepper";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,7 +27,7 @@ export function MatchResultForm({ tournament, match, teams }: MatchResultFormPro
   const [tried, setTried] = useState(false);
   const enterScore = useTournamentCommand({
     run: (input: TournamentScoreInput, key) => api.enterTournamentScore(tournament.id, match.id, input, key),
-    success: "The score is saved.",
+    success: `The score is saved. Each Captain has ${TOURNAMENT_DISPUTE_HOURS} hours to dispute it.`,
   });
   const reportNoShow = useTournamentCommand({
     run: (input: ReportTournamentNoShowInput, key) => api.reportTournamentNoShow(tournament.id, match.id, input, key),

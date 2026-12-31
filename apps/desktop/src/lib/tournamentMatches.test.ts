@@ -117,7 +117,7 @@ describe("what the owner should know about a match", () => {
 
   it("is how a wrong score is put right, which nobody disputes when the match wasn't played", () => {
     const withdrawn = { ...booked, bookingId: null, missingScore: null, hasTime: false, canMove: false, score: score(3, 0, { walkover: true }) };
-    expect(matchNote({ ...booked, missingScore: null, score: score(2, 1) }, drawn, after)).toBe("You can't change it. For 24 hours after you enter a score, each Captain can dispute it, and an Admin then decides.");
+    expect(matchNote({ ...booked, missingScore: null, score: score(2, 1) }, drawn, after)).toBe("You can't change this score.");
     expect(matchNote(withdrawn, drawn, after)).toBe("This match isn't played, because a Team left the tournament or didn't come to the match before.");
   });
 
