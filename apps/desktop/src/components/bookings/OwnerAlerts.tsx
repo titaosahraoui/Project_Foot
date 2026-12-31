@@ -21,8 +21,8 @@ const isAboutRequest = ({ type }: NotificationDto) => type === "TOURNAMENT_PROPO
 /**
  * Tells a Pitch Owner what happened while they use another app: a Windows alert when this window
  * isn't in front. `NewRequestAlert` refreshes the action queue and shows new requests inside the
- * dashboard; this shows the reminders, the cancellations and what
- * happened with Players' tournaments there. It renders nothing itself.
+ * dashboard; this shows the reminders, the cancellations and what happened with Players' tournaments
+ * there. It renders nothing itself.
  */
 export function OwnerAlerts() {
   const { user } = useAuth();
