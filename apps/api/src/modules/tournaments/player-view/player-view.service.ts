@@ -17,15 +17,15 @@ const DAY_MS = 24 * 3_600_000;
 
 const byStart = (a: TournamentSummary, b: TournamentSummary) => a.startAt.localeCompare(b.startAt);
 
-/** Every Player sees the tournaments of their cities (Spec 26), and those of their Teams in any city. */
+/** Every Player sees the tournaments open in their cities (Spec 26), and those of their Teams in any city. */
 export async function listPlayerTournaments(userId: string, now: Date = new Date()): Promise<PlayerTournaments> {
   const [teamIds, { cities }] = await Promise.all([
     teamsService.getActiveTeamIds(userId),
     usersService.getProfile(userId),
   ]);
-  const [own, current] = await Promise.all([
+  const [own, open] = await Promise.all([
     repo.findTournamentsOfTeams({ teamIds, keptSince: new Date(now.getTime() - TOURNAMENT_KEPT_DAYS * DAY_MS) }),
-    repo.findCurrentTournamentsIn({ cities: cities ?? [], now }),
+    repo.findOpenTournamentsIn({ cities: cities ?? [], now }),
   ]);
   const toSummary = (record: (typeof own)[number]): TournamentSummary => ({
     ...toListed(record),
@@ -33,14 +33,12 @@ export async function listPlayerTournaments(userId: string, now: Date = new Date
     entries: record.entries.filter((entry) => teamIds.includes(entry.teamId)),
   });
   const isPast = ({ status, endAt }: TournamentSummary) => status === "CANCELLED" || new Date(endAt) <= now;
-  const isOpen = ({ status, closesAt }: TournamentSummary) => status === "OPEN" && new Date(closesAt) > now;
 
   const yours = own.map(toSummary).sort(byStart);
   const ownIds = new Set(yours.map(({ id }) => id));
-  const others = current.filter(({ id }) => !ownIds.has(id)).map(toSummary).sort(byStart);
   return {
     yours: [...yours.filter((t) => !isPast(t)), ...yours.filter(isPast).reverse()],
-    inYourCities: [...others.filter(isOpen), ...others.filter((t) => !isOpen(t))],
+    inYourCities: open.filter(({ id }) => !ownIds.has(id)).map(toSummary).sort(byStart),
   };
 }
 

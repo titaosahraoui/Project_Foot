@@ -107,13 +107,13 @@ export interface PossibleDate {
   date: string;
   stages: string;
   kickOffs: string;
-  /** What the Team already plays that evening. */
+  /** What the Team already plays that evening, or during one of its matches. */
   clashes: string[];
 }
 
 /** Every evening a Team could play before the draw is made, with the matches it already has then. */
 export function possibleDates(
-  matches: readonly TournamentMatch[],
+  matches: TournamentEntryCheck["schedule"],
   own: TournamentEntryCheck["matches"] = [],
 ): PossibleDate[] {
   return matchesByDay(matches).map(({ date, matches: ofDay }) => {
@@ -124,7 +124,7 @@ export function possibleDates(
       stages: stages.map((stage, i) => (i === 0 ? STAGE_WORDS[stage].many : lowerFirst(STAGE_WORDS[stage].many))).join(" and "),
       kickOffs: first === last ? `Kick-off at ${first}` : `Kick-off from ${first} to ${last}`,
       clashes: own
-        .filter((m) => eveningOf(m.startAt) === date)
+        .filter((m) => eveningOf(m.startAt) === date || ofDay.some((t) => m.startAt < t.endAt && t.startAt < m.endAt))
         .map((m) => `${m.opponentName}, ${formatClock(m.startAt)}–${formatClock(m.endAt)}`),
     };
   });

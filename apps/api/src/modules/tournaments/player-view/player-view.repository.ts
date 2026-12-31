@@ -20,10 +20,10 @@ export function findTournamentsOfTeams({ teamIds, keptSince }: { teamIds: string
   });
 }
 
-/** Those in these cities with a match still to end. */
-export function findCurrentTournamentsIn({ cities, now }: { cities: City[]; now: Date }) {
+/** Those in these cities that a Team can still ask to enter. */
+export function findOpenTournamentsIn({ cities, now }: { cities: City[]; now: Date }) {
   return prisma.tournament.findMany({
-    where: { city: { in: cities }, status: { not: "CANCELLED" }, matches: { some: { endAt: { gt: now } } } },
+    where: { city: { in: cities }, status: "OPEN", closesAt: { gt: now } },
     include: listed,
   });
 }

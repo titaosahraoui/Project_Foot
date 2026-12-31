@@ -109,6 +109,12 @@ describe("the dates a Team could play", () => {
       [],
     ]);
   });
+  it("also puts one under the evening whose first match it overlaps", () => {
+    const early = [{ ...matches[0]!, startAt: "2027-02-09T05:00:00.000Z", endAt: "2027-02-09T06:00:00.000Z" }];
+    const own = { id: "z", opponentName: "Bab Ezzouar SC", startAt: "2027-02-09T04:30:00.000Z", endAt: "2027-02-09T05:30:00.000Z" };
+    expect(possibleDates(early, [own])[0]).toMatchObject({ date: "Tue 9 Feb", clashes: ["Bab Ezzouar SC, 05:30–06:30"] });
+    expect(possibleDates(early, [{ ...own, endAt: "2027-02-09T05:00:00.000Z" }])[0]!.clashes).toEqual([]);
+  });
 });
 
 describe("a match", () => {

@@ -146,7 +146,7 @@ export function EnterTournamentScreen({ route, navigation }: Props) {
                   : "Your Team has no other match on these dates."}
               </Line>
               <Panel style={{ paddingVertical: 6 }}>
-                <DateList dates={possibleDates(tournament.matches, check.matches)} />
+                <DateList dates={possibleDates(check.schedule, check.matches)} />
               </Panel>
             </View>
             <Line>

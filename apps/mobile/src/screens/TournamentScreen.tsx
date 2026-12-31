@@ -1,7 +1,7 @@
 import { ApiProblem } from "@/components/auth";
 import { ConfirmDialog, ScreenState } from "@/components/screen";
 import { Button, Dock, Entrance, Panel } from "@/components/stadium";
-import type { PlayerEntry, TournamentMatch, TournamentStatus } from "@footconnect/shared";
+import type { PlayerEntry, TournamentMatch, WithdrawTournamentEntryInput } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,18 +70,12 @@ export function TournamentScreen({ route, navigation }: Props) {
   // Ask to enter goes at the very moment entries close.
   const now = useNow(tournament?.closesAt);
   // The Entry to withdraw, and where the tournament stood when the dialog said what that costs.
-  const [asking, setAsking] = React.useState<{ entry: PlayerEntry; teamName: string; cost: string; status: TournamentStatus } | null>(null);
+  const [asking, setAsking] = React.useState<({ entry: PlayerEntry; teamName: string; cost: string } & WithdrawTournamentEntryInput) | null>(null);
 
   const withdraw = useMutation({
-    mutationFn: async ({ entry, status }: { entry: PlayerEntry; status: TournamentStatus }) => {
-      const latest = await queryClient.fetchQuery({
-        queryKey: queryKeys.tournament(tournamentId),
-        queryFn: () => api.getPlayerTournament(tournamentId),
-      });
-      // The draw changes what it costs, so the Captain reads that first.
-      if (latest.status !== status) throw new Error("The tournament has changed. Check what withdrawing costs now.");
-      return api.withdrawTournamentEntry(tournamentId, entry.id, idempotencyKey);
-    },
+    // Refused if the draw was made since, so the Captain reads the new cost first.
+    mutationFn: ({ entry, status }: { entry: PlayerEntry } & WithdrawTournamentEntryInput) =>
+      api.withdrawTournamentEntry(tournamentId, entry.id, { status }, idempotencyKey),
     onSuccess: ({ team }) => {
       if (Platform.OS === "ios") {
         AccessibilityInfo.announceForAccessibilityWithOptions(`${team.name} has withdrawn`, { queue: true });
@@ -134,7 +128,8 @@ export function TournamentScreen({ route, navigation }: Props) {
 
   const askToWithdraw = (entry: PlayerEntry, teamName: string) => {
     resetKey();
-    setAsking({ entry, teamName, status: tournament.status, cost: withdrawWords({ phase, entry, teamName }) });
+    const status = tournament.status === "OPEN" ? "OPEN" : "DRAWN";
+    setAsking({ entry, teamName, status, cost: withdrawWords({ phase, entry, teamName }) });
   };
   const openTeam = (teamId: string) => navigation.navigate("TeamDetail", { teamId });
   const matchRow = (match: TournamentMatch, i: number, withDate: boolean) => {

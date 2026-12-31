@@ -53,7 +53,7 @@ Spec #314. For the QR code and the link, set `EXPO_PUBLIC_SITE_URL` in `apps/mob
 
 ### Try a tournament
 
-Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are listed under [Tournaments](#tournaments). On the phone they are under Play, once the Player has chosen Algiers.
+Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are listed under [Tournaments](#tournaments). On the phone, Play lists them for the Players of their Teams, and Casbah Night Cup also for everyone who has chosen Algiers.
 
 1. In the dashboard, sign in as `owner@footconnect.local` and open Tournaments. **Casbah Night Cup** has two Teams waiting for an answer and three accepted, one of them paid.
 2. Accept both. That makes five Teams, one short of the 6 a draw needs.

@@ -303,6 +303,12 @@ export type TournamentEntryState = z.infer<typeof tournamentEntryStateSchema>;
 export const askToEnterTournamentSchema = z.object({ teamId: z.string().uuid() }).strict();
 export type AskToEnterTournamentInput = z.infer<typeof askToEnterTournamentSchema>;
 
+/** Where the tournament stood when the Captain read what withdrawing costs. The Draw changes that. */
+export const withdrawTournamentEntrySchema = z
+  .object({ status: tournamentStatusSchema.extract(["OPEN", "DRAWN"]) })
+  .strict();
+export type WithdrawTournamentEntryInput = z.infer<typeof withdrawTournamentEntrySchema>;
+
 export const removeTournamentEntrySchema = z.object({ reason: reasonSchema }).strict();
 export type RemoveTournamentEntryInput = z.infer<typeof removeTournamentEntrySchema>;
 
@@ -338,6 +344,8 @@ export type TournamentEntry = z.infer<typeof tournamentEntrySchema>;
 
 /** What a Team already has on the tournament's days, for its Captain to see before asking. */
 export const tournamentEntryCheckSchema = z.object({
+  /** The tournament's own matches when this was checked. */
+  schedule: z.array(tournamentMatchSchema.pick({ number: true, stage: true, startAt: true, endAt: true })),
   /** Another tournament the Team is in, with dates in common. The Team can't ask while it is. */
   overlapping: tournamentSchema.pick({ id: true, name: true }).nullable(),
   /** Its matches. They don't stop it from asking. */
@@ -370,7 +378,7 @@ export const playerTournamentsSchema = z
   .object({
     /** Where one of the Player's Teams is in, or waits for an answer: the current ones by first match, then the past ones. */
     yours: z.array(tournamentSummarySchema),
-    /** The others that aren't over in the Player's cities. Those still open for entries come first. */
+    /** The others open for entries in the Player's cities, by first match. */
     inYourCities: z.array(tournamentSummarySchema),
   })
   .strict();

@@ -201,9 +201,16 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       await finishMatch(played!);
       await enterScore(tournament, played!.number, 1, 1);
       const path = `${await entryPath(tournament, leaving)}/withdraw`;
-      expect((await refusal(path, captainOf(matchOf(tournament, 1).awayTeam!.id).token))[0]).toBe(403);
+      expect((await refusal(path, captainOf(matchOf(tournament, 1).awayTeam!.id).token, { status: "DRAWN" }))[0]).toBe(403);
 
-      const entry = await command<TournamentEntry>(path, captainOf(leaving).token);
+      // The Captain read that it's free, then the draw was made.
+      expect(await refusal(path, captainOf(leaving).token, { status: "OPEN" })).toEqual([
+        409,
+        "The draw has been made. Check what withdrawing costs now.",
+      ]);
+      expect(await reliabilityOf(leaving)).toEqual({ ...CLEAN, completed: 1 });
+
+      const entry = await command<TournamentEntry>(path, captainOf(leaving).token, { status: "DRAWN" });
       expect(entry).toMatchObject({ state: "WITHDRAWN", team: { id: leaving } });
       tournament = await read(tournament);
       expect(matchOf(tournament, played!.number).score).toEqual({ homeScore: 1, awayScore: 1, shootout: null, walkover: false });
@@ -220,7 +227,7 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       expect(await reliabilityOf(leaving)).toEqual({ ...CLEAN, completed: 1, lateCancellations: 1 });
 
       // Again, with another key.
-      expect(await command(path, captainOf(leaving).token)).toEqual({ ...entry, team: expect.anything() });
+      expect(await command(path, captainOf(leaving).token, { status: "DRAWN" })).toEqual({ ...entry, team: expect.anything() });
       expect(await reliabilityOf(leaving)).toEqual({ ...CLEAN, completed: 1, lateCancellations: 1 });
     });
 
@@ -229,9 +236,9 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       const [a1, a4, b2] = ["A1", "A4", "B2"].map((place) => teamAt(tournament, place));
       // A Team that is out has nothing left to withdraw from.
       const out = `${await entryPath(tournament, a4!.id)}/withdraw`;
-      expect(await refusal(out, captainOf(a4!.id).token)).toEqual([409, "This Team has no match left in this tournament"]);
+      expect(await refusal(out, captainOf(a4!.id).token, { status: "DRAWN" })).toEqual([409, "This Team has no match left in this tournament"]);
 
-      await command(`${await entryPath(tournament, a1!.id)}/withdraw`, captainOf(a1!.id).token);
+      await command(`${await entryPath(tournament, a1!.id)}/withdraw`, captainOf(a1!.id).token, { status: "DRAWN" });
       tournament = await read(tournament);
       expect(matchOf(tournament, 13)).toMatchObject({ bookingId: null, score: { homeScore: 0, awayScore: 3, walkover: true } });
       expect(teamsOf(tournament, 15)).toEqual([b2, null]);
@@ -252,7 +259,7 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       }
       expect(standingOf(tournament, removed)).toMatchObject({ played: 3, lost: 3, goalsAgainst: 9, points: 0 });
       expect(await reliabilityOf(removed)).toEqual(CLEAN);
-      expect((await refusal(`${await entryPath(tournament, removed)}/withdraw`, captainOf(removed).token))[0]).toBe(409);
+      expect((await refusal(`${await entryPath(tournament, removed)}/withdraw`, captainOf(removed).token, { status: "DRAWN" }))[0]).toBe(409);
     });
 
     it("is removed before the draw, and can't ask again", async () => {

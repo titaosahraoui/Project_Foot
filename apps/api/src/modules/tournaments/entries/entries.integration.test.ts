@@ -105,7 +105,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     expect((await post(`${tournament.id}/entries/${entryId}/decline`)).body.state).toBe("DECLINED");
     expect((await post(`${tournament.id}/entries/${entryId}/accept`)).status).toBe(409);
 
-    expect((await post(`${entry}/withdraw`, captain.token)).body.state).toBe("WITHDRAWN");
+    expect((await post(`${entry}/withdraw`, captain.token, { status: "OPEN" })).body.state).toBe("WITHDRAWN");
     expect((await post(`${entry}/accept`)).status).toBe(409);
     const again = await post(`${tournament.id}/entries`, captain.token, { teamId: captain.team.id });
     expect(again.body).toMatchObject({ id: asked.body.id, state: "ASKED" });
@@ -181,6 +181,25 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
       expect.objectContaining({ id: lastNight, opponentName }),
     ]);
     expect((await get(check, (await createCaptain()).token)).status).toBe(403);
+    expect(res.body.schedule).toHaveLength(15);
+    expect(res.body.schedule[0]).toEqual({
+      number: 1,
+      stage: "GROUP",
+      startAt: algiersTime(FIRST_DAY, 18).toISOString(),
+      endAt: algiersTime(FIRST_DAY, 19).toISOString(),
+    });
+
+    // At 05:30 it counts with the evening before the tournament, but it's still on when the first match starts.
+    await prisma.tournamentMatch.updateMany({
+      where: { tournamentId: tournament.id, number: 1 },
+      data: { startAt: algiersTime(FIRST_DAY, 6), endAt: algiersTime(FIRST_DAY, 7) },
+    });
+    const early = await at(FIRST_DAY, 5.5);
+    expect((await get(check, captain.token)).body.matches.map((match: { id: string }) => match.id)).toEqual([
+      early,
+      sameDay,
+      lastNight,
+    ]);
   });
 
   it("locks the Entry Fee, prize and Format once a Team is accepted, or has paid", async () => {
@@ -254,7 +273,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     expect(refused.status).toBe(409);
     expect(refused.body.message).toBe("This Team is already in Hydra Cup, which has dates in common");
     expect((await ask(nextDay.id)).status).toBe(201);
-    await post(`${sameWeek.id}/entries/${waiting.body.id}/withdraw`, captain.token);
+    await post(`${sameWeek.id}/entries/${waiting.body.id}/withdraw`, captain.token, { status: "OPEN" });
     expect((await ask(sameWeek.id)).status).toBe(409);
     await post(`${cup.id}/cancel`, owner, { reason: "The floodlights are out" });
     expect((await ask(sameWeek.id)).status).toBe(201);
@@ -370,17 +389,17 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     const [askKey, withdrawKey] = [randomUUID(), randomUUID()];
     const { body: entry } = await post(`${tournament.id}/entries`, captain.token, body, askKey);
     const path = `${tournament.id}/entries/${entry.id}`;
-    await post(`${path}/withdraw`, captain.token, {}, withdrawKey);
+    await post(`${path}/withdraw`, captain.token, { status: "OPEN" }, withdrawKey);
     expect((await post(`${tournament.id}/entries`, captain.token, body, askKey)).body.state).toBe("WITHDRAWN");
     await post(`${tournament.id}/entries`, captain.token, body);
-    expect((await post(`${path}/withdraw`, captain.token, {}, withdrawKey)).body.state).toBe("ASKED");
+    expect((await post(`${path}/withdraw`, captain.token, { status: "OPEN" }, withdrawKey)).body.state).toBe("ASKED");
     expect(await prisma.tournamentEntry.count({ where: { tournamentId: tournament.id } })).toBe(1);
 
     // Once someone else is Captain, a repeat shows nothing.
     await prisma.teamMembership.updateMany({ where: { teamId: captain.team.id }, data: { role: "MEMBER" } });
     const repeated = await Promise.all([
       post(`${tournament.id}/entries`, captain.token, body, askKey),
-      post(`${path}/withdraw`, captain.token, {}, withdrawKey),
+      post(`${path}/withdraw`, captain.token, { status: "OPEN" }, withdrawKey),
     ]);
     expect(repeated.map((res) => res.status)).toEqual([403, 403]);
   });
@@ -402,7 +421,7 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
       expect(refused.map((res) => res.status)).toEqual([403, 403, 403, 403, 403, 403]);
     }
     for (const token of [owner, admin, (await createCaptain()).token]) {
-      expect((await post(`${entry}/withdraw`, token)).status).toBe(403);
+      expect((await post(`${entry}/withdraw`, token, { status: "OPEN" })).status).toBe(403);
     }
     // Under another tournament, it isn't found.
     expect((await post(`${another.id}/entries/${entryId}/accept`)).status).toBe(404);

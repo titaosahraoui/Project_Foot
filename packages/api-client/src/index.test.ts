@@ -321,7 +321,7 @@ describe("ApiClient - Bookings methods", () => {
     await client.listTournamentsWon("team-1");
     await client.checkTournamentEntry("t-1", "team-1");
     await client.askToEnterTournament("t-1", "team-1", "key-6");
-    await client.withdrawTournamentEntry("t-1", "e-1", "key-7");
+    await client.withdrawTournamentEntry("t-1", "e-1", { status: "OPEN" }, "key-7");
 
     expect(calls).toEqual([
       "POST /schedule",

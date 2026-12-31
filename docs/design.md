@@ -222,12 +222,12 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 
 **Who sees it**
 
-- A Player's list has the Tournaments their Teams are in or wait for, in any City, and then the others in the Player's own cities until they end. One that is over or cancelled stays 30 days for the Teams that were in it.
+- A Player's list has the Tournaments their Teams are in or wait for, in any City, and then the others open for entries in the Player's own cities. One that is over or cancelled stays 30 days for the Teams that were in it.
 - Any Player can open any Tournament, with its Teams, groups, knockout and scores. Teams still waiting for an answer aren't shown. A Player's own Teams also show their Entry, its payment, and why the Host removed them.
 
 **Entries**
 
-- A Captain asks for an active Team whose Home city is the Tournament's City. Before asking, they can see the matches the Team already has on the Tournament's days, and another Tournament that stops it. A match that starts before 06:00 counts with the evening before.
+- A Captain asks for an active Team whose Home city is the Tournament's City. Before asking, they can see the matches the Team already has on the Tournament's days, and another Tournament that stops it. A match that starts before 06:00 counts with the evening before, and one at the same time as a Tournament match counts too.
 - The Host sees the Team's Division, reliability, and Strength for the Format, then accepts or declines while entries are open.
 - A Team can wait for an answer from several Tournaments, but isn't accepted in two that have a day in common, counted from the first match to the final.
 - Until the Draw, a Team can withdraw, and ask again. A Team that was declined or removed can't ask again.
@@ -625,7 +625,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **The Opponents page:** the window as a scoreboard, then each opponent with its Strength, the gap to yours, the fit score and why it fits. With none, it says "No Team within 150 Strength yet." and offers **Change the window** in lime, which opens the window editor.
   - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Strength. "All" opens Challenges, in the same order.
   - **Matches:** the next three, each with the kick-off big, both crests, the Pitch and the status. "All" opens Matches.
-  - **Tournaments** _(spec #360, #369)_: your Teams' first, then the others in your cities, those open for entries first. Each row has the dates, City, Format, Entry Fee, places taken and where it stands, or where your Entry does until the Draw. It also shows under "No Team yet".
+  - **Tournaments** _(spec #360, #369)_: your Teams' first, then the others open for entries in your cities. Each row has the dates, City, Format, Entry Fee, places taken and where it stands, or where your Entry does until the Draw. It also shows under "No Team yet".
   - **New window and Edit window** ask for the city (the Team's or one of the Captain's own) and say whether the search starts from the Captain's location or the city's centre. _(spec #282)_
   - **Availability:** open windows with their opponent counts, New window and Past windows. Only a Captain opens a window's opponents; a Player's window board and rows don't open.
   - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch. The editor's **Strength range** says how far an opponent's Strength can be from yours, and what Strength is.

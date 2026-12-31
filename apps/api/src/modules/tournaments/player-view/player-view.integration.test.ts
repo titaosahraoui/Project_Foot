@@ -68,11 +68,12 @@ describe("What a Player sees of tournaments (#369)", { timeout: 60_000 }, () => 
     return playerTournamentSchema.parse(res.body);
   };
 
-  it("lists the Player's own first, then the current ones in their Cities", async () => {
-    const [asked, accepted, open, underWay, over, oran, declined, longOver, cancelled] = await Promise.all([
+  it("lists the Player's own first, then those open for entries in their Cities", async () => {
+    const [asked, accepted, open, closed, underWay, over, oran, declined, longOver, cancelled] = await Promise.all([
       createTournament({ firstDay: 9 }),
       createTournament({ firstDay: 6 }),
       createTournament({ firstDay: 8 }),
+      createTournament({ firstDay: 7 }),
       createTournament({ firstDay: 7 }),
       createTournament(),
       createTournament(),
@@ -89,6 +90,7 @@ describe("What a Player sees of tournaments (#369)", { timeout: 60_000 }, () => 
     await enterTestTeams(cancelled.id, [player.team]);
     const [entryId] = await enterTestTeams(declined.id, [player.team], "ASKED");
     await prisma.tournamentEntry.update({ where: { id: entryId }, data: { state: "DECLINED" } });
+    await closeTestEntries(closed.id);
     await prisma.tournament.update({ where: { id: underWay.id }, data: { status: "DRAWN", drawnAt: new Date() } });
     await prisma.tournament.update({ where: { id: oran.id }, data: { city: "ORAN" } });
     await prisma.tournament.updateMany({ where: { id: { in: [over.id, longOver.id] } }, data: { status: "DRAWN" } });
@@ -109,11 +111,11 @@ describe("What a Player sees of tournaments (#369)", { timeout: 60_000 }, () => 
       startAt: algiersTime(6, 18).toISOString(),
       entries: [{ teamId: player.team.id, state: "ACCEPTED" }],
     });
-    // Those still open for entries come first. Other tests publish in Algiers too.
-    const mine = [asked, accepted, open, underWay, over, oran, declined, longOver, cancelled].map((t) => t.id);
+    // Other tests publish in Algiers too.
+    const mine = [asked, accepted, open, closed, underWay, over, oran, declined, longOver, cancelled].map((t) => t.id);
     const nearby = inYourCities.filter((t) => mine.includes(t.id));
-    expect(nearby.map((t) => t.id)).toEqual([open.id, declined.id, underWay.id]);
-    expect(nearby.map((t) => t.entries.map((entry) => entry.state))).toEqual([[], ["DECLINED"], []]);
+    expect(nearby.map((t) => t.id)).toEqual([open.id, declined.id]);
+    expect(nearby.map((t) => t.entries.map((entry) => entry.state))).toEqual([[], ["DECLINED"]]);
 
     const elsewhere = await createPlayer({ cities: ["ORAN"] });
     const inOran = (await get("", elsewhere.token)).body;

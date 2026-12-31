@@ -3,6 +3,7 @@ import type {
   TournamentEntry,
   TournamentEntryCheck,
   UpdateEntryFeePaymentInput,
+  WithdrawTournamentEntryInput,
 } from "@footconnect/shared";
 import { logLifecycleTransition } from "../../../lib/observability";
 import { withTransaction, type RepositoryContext } from "../../../lib/transaction";
@@ -115,10 +116,18 @@ export async function checkEntry(userId: string, tournamentId: string, teamId: s
       new Date(Math.max(...starts) + DAY_MS),
     ),
   ]);
+  const isAtTheSameTime = (own: { startAt: Date; endAt: Date }) =>
+    matches.some((match) => own.startAt < match.endAt && match.startAt < own.endAt);
   return {
+    schedule: matches.map(({ number, stage, startAt, endAt }) => ({
+      number,
+      stage,
+      startAt: startAt.toISOString(),
+      endAt: endAt.toISOString(),
+    })),
     overlapping: overlapping && { id: overlapping.id, name: overlapping.name },
     matches: nearby
-      .filter((match) => days.has(matchDay(match.startAt)))
+      .filter((match) => days.has(matchDay(match.startAt)) || isAtTheSameTime(match))
       .map((match) => ({ ...match, startAt: match.startAt.toISOString(), endAt: match.endAt.toISOString() })),
   };
 }
@@ -231,6 +240,7 @@ export async function withdrawEntry(
   userId: string,
   tournamentId: string,
   id: string,
+  input: WithdrawTournamentEntryInput,
   key: string,
   now: Date = new Date(),
 ): Promise<TournamentEntry> {
@@ -239,12 +249,15 @@ export async function withdrawEntry(
   await teamsService.assertActiveCaptain(teamId, userId, true);
   let scheduled: matchesService.NewMatch[] = [];
   const entry = await runEntryCommand(
-    { actorId: userId, tournamentId, name: "withdraw", key, input: { entryId: id }, now },
+    { actorId: userId, tournamentId, name: "withdraw", key, input: { entryId: id, ...input }, now },
     async (tournament, tx) => {
       const current = await requireEntry(tournamentId, id, tx);
       if (current.state === "WITHDRAWN") return id;
       if (current.state === "DECLINED") throw conflict("The Host declined this Team");
       if (current.state === "REMOVED") throw conflict("The Host removed this Team");
+      if (input.status === "OPEN" && tournament.status === "DRAWN") {
+        throw conflict("The draw has been made. Check what withdrawing costs now.");
+      }
       const cancellation = {
         cancelledByUserId: userId,
         responsibleTeamId: teamId,
