@@ -4,11 +4,12 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 
 ## Unreleased
 
-Specs 18 to 26, merged into `dev` since 1.1.0. A Team fills up from one link, Players say whether they're coming, and a Pitch Owner runs every customer, every payment and whole tournaments from the dashboard.
+Specs 18 to 27, merged into `dev` since 1.1.0. A Team fills up from one link, Players say whether they're coming, and a Pitch Owner runs every customer, every payment and whole tournaments from the dashboard.
 
 ### Players (mobile app)
 
 - **Tournaments:** Play lists the tournaments open in the Player's cities. A Captain asks to enter after seeing every possible date, and every Player follows the groups, the table and the knockout. The Pitch Owner enters the scores, and a Captain has 24 hours to dispute one. Players hear about the draw, their matches and every change.
+- **Host a tournament:** a Captain whose Team has a Verified Result proposes one to a Pitch Owner, who offers the times and one Price. The Captain then sets the Entry Fee and the prize, answers the Teams, marks who has paid and makes the draw. The Host collects the Entry Fee and gives the prize; FootConnect doesn't.
 - **Team links:** a Captain shares one link, QR code or Team code, and any Player who has it can join for 7 days. A personal invitation now reaches the Player's Inbox, and the Captain is told when someone joins.
 - **Replies:** every Player of both Teams is told about a match and answers In or Out in one tap. The Captain sees who is coming, can answer for a Player, and is told when someone in the Lineup is Out.
 - **Reminders** reach Captains before a challenge, a Booking request or a score is due.

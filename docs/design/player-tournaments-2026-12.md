@@ -1,6 +1,6 @@
 # Spec 27: Player tournaments
 
-> **Status:** approved by the owner on 30 December 2026. Tracked in #361. Vocabulary: `GLOSSARY.md`. Being built, in four slices: #379 to #382. The API (#379, #380) and the dashboard (#381) are built.
+> **Status:** approved by the owner on 30 December 2026. Tracked in #361. Vocabulary: `GLOSSARY.md`. Built, in four slices: #379 to #382.
 >
 > It builds on Spec 26: [`tournaments-2026-12.md`](tournaments-2026-12.md). Every rule there applies here, except where this spec says otherwise.
 
@@ -166,17 +166,17 @@ All of them need Spec 26 first.
 
 ### [27.1] API: proposal, offer and confirmation
 
-- [ ] A Captain without a Verified Result, or who already hosts one, is refused with the reason
-- [ ] The times are held from the offer, and freed when it's refused, withdrawn or expires
-- [ ] An offer and a Booking request for the same time, sent together, never both succeed
-- [ ] Confirming twice opens one tournament
+- [x] A Captain without a Verified Result, or who already hosts one, is refused with the reason
+- [x] The times are held from the offer, and freed when it's refused, withdrawn or expires
+- [x] An offer and a Booking request for the same time, sent together, never both succeed
+- [x] Confirming twice opens one tournament
 
 ### [27.2] API: who does what
 
-- [ ] Every action is tested for the Host, the Pitch Owner, another Captain and an Admin, in every state
-- [ ] A Host can't change a score, the schedule, or a Team after the draw
-- [ ] A Host who deletes their account leaves a tournament that can still be finished
-- [ ] The Price counts in the Pitch Owner's Insights, and Entry Fees don't
+- [x] Every action is tested for the Host, the Pitch Owner, another Captain and an Admin, in every state
+- [x] A Host can't change a score, the schedule, or a Team after the draw
+- [x] A Host who deletes their account leaves a tournament that can still be finished
+- [x] The Price counts in the Pitch Owner's Insights, and Entry Fees don't
 
 ### [27.3] Dashboard: answer a proposal
 
@@ -185,9 +185,9 @@ All of them need Spec 26 first.
 
 ### [27.4] Mobile: propose and host
 
-- [ ] A Captain can propose in under 3 minutes
-- [ ] The Host can answer Teams, mark fees and make the draw at the largest text size and with a screen reader
-- [ ] The page always says who collects the Entry Fee
+- [x] A Captain can propose in under 3 minutes
+- [ ] The Host can answer Teams, mark fees and make the draw at the largest text size and with a screen reader. _Checked in a browser on a very narrow page, and by the name of each button. Still to check on a phone, with VoiceOver and TalkBack._
+- [x] The page always says who collects the Entry Fee
 
 Every slice also passes `pnpm typecheck && pnpm lint && pnpm test`, and the API integration tests or `pnpm gate:client` where it touches them. The dashboard is checked headless.
 

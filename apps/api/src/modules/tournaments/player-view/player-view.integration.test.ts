@@ -105,6 +105,7 @@ describe("What a Player sees of tournaments (#369)", { timeout: 60_000 }, () => 
     expect(yours.map((t) => t.id)).toEqual([accepted.id, asked.id, cancelled.id, over.id]);
     expect(yours[0]).toMatchObject({
       name: "Hydra Cup",
+      host: { displayName: expect.stringMatching(/./) },
       city: "ALGIERS",
       places: 8,
       accepted: 3,
@@ -123,6 +124,21 @@ describe("What a Player sees of tournaments (#369)", { timeout: 60_000 }, () => 
     expect(inOran.inYourCities.map((t: { id: string }) => t.id)).toContain(oran.id);
     expect(inOran.inYourCities.map((t: { id: string }) => t.id)).not.toContain(open.id);
     expect((await get("", owner)).status).toBe(403);
+  });
+
+  it("lists the tournament a Player hosts, without a Team in it, also after they cancel it", async () => {
+    const host = await createPlayer({ cities: ["ORAN"], leads: true });
+    const { id } = await createTournament();
+    const offered = await createTournament();
+    await prisma.tournament.updateMany({ where: { id: { in: [id, offered.id] } }, data: { hostId: host.team.captainId } });
+    await prisma.tournament.update({ where: { id: offered.id }, data: { status: "OFFERED" } });
+    const listed = async () => {
+      const { yours } = playerTournamentsSchema.parse((await get("", host.token)).body);
+      return yours.map((t) => [t.id, t.status, t.entries.length]);
+    };
+    expect(await listed()).toEqual([[id, "OPEN", 0]]);
+    await post(`/${id}/cancel`, host.token, { reason: "Too few Teams" });
+    expect(await listed()).toEqual([[id, "CANCELLED", 0]]);
   });
 
   it("shows any Player the whole tournament, and their own Team's Entry", async () => {

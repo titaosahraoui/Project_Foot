@@ -16,7 +16,7 @@ export function EntryPanel({
 }: {
   entry: PlayerEntry;
   team: { id: string; name: string };
-  tournament: Pick<Tournament, "entryFeeAmountMinor">;
+  tournament: Pick<Tournament, "entryFeeAmountMinor" | "host">;
   withdrawing: boolean;
   onWithdraw?: () => void;
 }) {

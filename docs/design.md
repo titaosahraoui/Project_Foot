@@ -210,7 +210,7 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 
 ### Tournaments _(spec #360, #361)_
 
-A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API runs one from publication to the final, with its Walkovers, changes and deadlines. In the dashboard, a Pitch Owner publishes one, answers its Teams, makes the Draw and runs it to the final. In the Player app, a Player finds one, follows it and plays its matches, and a Captain asks to enter, withdraws and disputes a score. Who hears what is under [Messages about a Tournament](#messages-about-a-tournament).
+A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API runs one from publication to the final, with its Walkovers, changes and deadlines. In the dashboard, a Pitch Owner publishes one, answers its Teams, makes the Draw and runs it to the final. In the Player app, a Player finds one, follows it and plays its matches, and a Captain asks to enter, withdraws and disputes a score, or hosts one of their own. Who hears what is under [Messages about a Tournament](#messages-about-a-tournament).
 
 - `Tournament`: Host, City, name, Format, match length, places, Entry Fee, prize, note and closing date. States: `OPEN`, `DRAWN`, `CANCELLED`.
 - `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Later its two Teams, its Booking and its score. Cancelling the Tournament frees every time to come and cancels the matches that haven't started, without a cost for any Team. Those that have can still get their score, and nobody goes on.
@@ -222,7 +222,7 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws. Undoing the mark, before any Team is accepted, unlocks them.
 - The match length and the number of places never change, because every match time depends on them. The Host cancels and publishes another.
 
-**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md). The API and the dashboard so far: #379 to #381)_
+**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md))_
 
 A Player can host one with a Pitch Owner's agreement. Until entries open it is a Tournament Proposal: a `Tournament` in the state `PROPOSED`, `OFFERED`, `DECLINED`, `REFUSED` or `EXPIRED`. Only its Host and that Pitch Owner can see it, and no command of a Tournament works on it.
 
@@ -248,7 +248,7 @@ Once it's open, the two share it. One function in `packages/shared` says what ea
 
 **Who sees it**
 
-- A Player's list has the Tournaments their Teams are in or wait for, in any City, and then the others open for entries in the Player's own cities. One that is over or cancelled stays 30 days for the Teams that were in it.
+- A Player's list has the Tournaments they host, and those their Teams are in or wait for, in any City, and then the others open for entries in the Player's own cities. One that is over or cancelled stays 30 days for its Host and the Teams that were in it.
 - Any Player can open any Tournament, with its Teams, groups, knockout and scores. Teams still waiting for an answer aren't shown. A Player's own Teams also show their Entry, its payment, and why they were removed.
 
 **Entries**
@@ -653,18 +653,23 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **The Opponents page:** the window as a scoreboard, then each opponent with its Strength, the gap to yours, the fit score and why it fits. With none, it says "No Team within 150 Strength yet." and offers **Change the window** in lime, which opens the window editor.
   - **Challenges** (the Team in the top bar): a Received/Sent switch with its counts, then the first four challenges in order: waiting for an answer (soonest deadline first), then upcoming accepted challenges by kick-off, then earlier ones, newest kick-off first. An accepted challenge keeps ACCEPTED after its match, so "earlier" goes by kick-off. Each row shows the other Team's crest with FROM or TO, the time and Format, the status as a word plus an icon, and, while it waits, the time left to answer in place of the Strength. "All" opens Challenges, in the same order.
   - **Matches:** the next three, each with the kick-off big, both crests, the Pitch and the status. "All" opens Matches.
-  - **Tournaments** _(spec #360, #369)_: your Teams' first, then the others open for entries in your cities. Each row has the dates, City, Format, Entry Fee, places taken and where it stands, or where your Entry does until the Draw. It also shows under "No Team yet".
+  - **Tournaments** _(spec #360, #369)_: your Teams' first, then the others open for entries in your cities. Each row has the dates, City, Format, Entry Fee, places taken and where it stands, or where your Entry does until the Draw. It also shows under "No Team yet". A Captain who can host one has **Host a tournament** under the list; another reads why they can't yet. A proposal or an offer of yours comes first, with the time left to answer it. _(spec #361)_
   - **New window and Edit window** ask for the city (the Team's or one of the Captain's own) and say whether the search starts from the Captain's location or the city's centre. _(spec #282)_
   - **Availability:** open windows with their opponent counts, New window and Past windows. Only a Captain opens a window's opponents; a Player's window board and rows don't open.
   - Availability, the window editor, Opponents and Challenges share the same rows, panels and switch. The editor's **Strength range** says how far an opponent's Strength can be from yours, and what Strength is.
 - **Tournament** _(spec #360, #369)_: a page in the tab you're in, from Play or the winner's Team page. In order:
   - **The top:** its name, where it stands, the Host's reason if it was cancelled, and the winner.
   - **Your Entry:** Waiting for the Host, Accepted, Declined, Withdrawn or Removed by the Host, with the Entry Fee's payment. Its Captain has **Withdraw**, which first says what it costs: nothing before the Draw; after it, a 3–0 Walkover for every match left and one late cancellation. If the Draw is made while the question is open, nothing is sent and the Captain reads the new cost.
-  - **Facts:** dates, closing date, Format, Entry Fee, prize, Host, note and Pitches. It says the Entry Fee is paid at the venue and that FootConnect doesn't handle it.
+  - **Facts:** dates, closing date, Format, Entry Fee, prize, Host, note and Pitches. It says who collects the Entry Fee, and that FootConnect doesn't: "Yacine B., a Player, collects the Entry Fee and gives the prize." Its Host also reads the Price and whether it's paid.
   - **Before the Draw:** every possible date with its stage and kick-offs, then the Teams accepted.
   - **After it:** each group's table, with a line under the first two; the knockout by round, where an unknown Team is "Winner of semi-final 1"; then the group matches by evening. A kick-off after midnight is under the evening before, and names its own date. Your Team has its crest's band. Only your own matches open.
   - **Ask to enter** is docked in lime, for a Captain with a Team that can. Its sheet shows every date the Team could play and what it already plays then, before the button that sends. A Team already in a Tournament with dates in common can't ask, and the sheet names it.
   - The table has no columns: each Team is one row and one item for a screen reader, so it holds at the largest text size.
+  - **For its Host** _(spec #361, #382)_, a card says what they have to do and by when: accept Teams, make the Draw, or change the closing date when too few are in. It has Edit and Cancel. Below are the Teams waiting, with **Accept** and **Decline**, then the Teams, each with its Entry Fee to mark and **Remove**. **Make the draw** is docked in lime once entries are closed with enough Teams, and asks first. After the Draw the page is the same as for everyone, with the Entry Fees and "Edit the name and note" at the end. Entry Fees to give back, to Teams that left or after a cancellation, have a list of their own.
+- **Host a tournament** _(spec #361, #382)_: from Play.
+  - **The form:** a name, Format, 8 or 16 Teams, a Pitch from the Captain's cities, the days and evenings that suit, and a message. It starts filled in, so a Captain adds only a name and a Pitch. It says what happens next before the button that sends.
+  - **Your proposal:** where it stands, the time left as a draining bar, and what was asked for. The Host can take it back, and propose another once it's over.
+  - **The offer:** the Price, large, with its share for each place, then every match time by evening. **Confirm and open entries** opens a form for the Entry Fee, the prize, the closing date and a note, which says that the Price is now owed whatever Teams enter. **Refuse** asks first.
 - **Challenge** (Spec 16, #217): Versus.
   - **The hero:** the status as a large chip with its line; both crests face to face, tagged You, Challenger or Opponent, each with its Strength for the challenge's Format; the kick-off and its day between them; and the gap in words ("El Biar Sporting is 40 stronger than you", "Level on Strength").
   - **The deadline:** while it waits for an answer, a bar drains from when the challenge was sent to `responseDeadline`, amber in its last fifth. Words always say the time left ("You have 5 h 10 min left to answer").

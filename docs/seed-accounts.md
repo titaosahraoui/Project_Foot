@@ -84,6 +84,13 @@ Spec #361. A Player hosts it, on a Pitch Owner's Pitches. The dashboard's half, 
 4. **Casbah Derby Cup** has an offer that waits for `captain.b`.
 5. In Tournaments, **El Biar Five Cup** says who hosts it, and that they collect the Entry Fee. Mark the Price as paid. There are no buttons for the Teams or the draw: they're the Host's, `captain.e`.
 
+The Player's half, on the phone:
+
+1. As `captain.d@footconnect.local`, open **Host a tournament** under Tournaments in Play. The form is filled in but for the name and the Pitch. Send it, and it's the first row in Play, waiting for the Pitch Owner. **Take the proposal back** ends it.
+2. As `captain.b`, that first row is the offer for **Casbah Derby Cup**. It shows the Price, its share for each place, and every match time. **Confirm and open entries** asks for the Entry Fee, the prize and the closing date.
+3. As `captain.e`, open **El Biar Five Cup**. Accept Bab El Oued FC, mark an Entry Fee as paid or waive it, and remove a Team with a reason. The draw needs 6 Teams and closed entries.
+4. As `captain.h`, whose Team has no Verified Result, Play says why there is no button.
+
 ### Try the notifications offer
 
 Spec #311. Expo Go can't receive pushes, so the app shows a prompt of its own in place of the phone's, and none arrives. What would be sent is in the API's log.

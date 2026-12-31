@@ -1,11 +1,12 @@
 import { Fact } from "@/components/screen";
 import { Panel } from "@/components/stadium";
 import { CITIES, type PlayerTournament } from "@footconnect/shared";
-import { Banknote, CalendarDays, Clock, MapPin, MessageSquare, Trophy, UserRound, Users } from "lucide-react-native";
+import { Banknote, CalendarDays, Clock, HandCoins, MapPin, MessageSquare, Trophy, UserRound, Users } from "lucide-react-native";
 import * as React from "react";
 import { matchPlaceWords } from "../../lib/match-page";
 import { formatWhen } from "../../lib/time-words";
-import { datesWords, entryFeeWords, FEE_AT_VENUE, termsWords, tournamentDates, type TournamentPhase } from "../../lib/tournaments";
+import { priceWords } from "../../lib/tournament-hosting";
+import { collectsWords, datesWords, entryFeeWords, termsWords, tournamentDates, type TournamentPhase } from "../../lib/tournaments";
 
 /** What a Player needs to know: dates, Format, Entry Fee, prize, Host and Pitches. */
 export function TournamentFacts({ tournament: t, phase, now }: { tournament: PlayerTournament; phase: TournamentPhase; now: Date }) {
@@ -26,10 +27,13 @@ export function TournamentFacts({ tournament: t, phase, now }: { tournament: Pla
         icon={Banknote}
         label="Entry Fee"
         value={t.entryFeeAmountMinor > 0 ? `${entryFeeWords(t.entryFeeAmountMinor)} for each Team` : "Free"}
-        detail={t.entryFeeAmountMinor > 0 ? FEE_AT_VENUE : undefined}
       />
-      <Fact icon={Trophy} label="Prize" value={t.prize} detail="The Host gives the prize. FootConnect doesn't handle it." />
-      <Fact icon={UserRound} label="Host" value={t.host.displayName} />
+      {/* Only the Host is sent the Price. */}
+      {t.price ? (
+        <Fact icon={HandCoins} label="Price" value={priceWords(t.price)} detail="You pay it to the Pitch Owner, whatever Teams enter. They mark it as paid." />
+      ) : null}
+      <Fact icon={Trophy} label="Prize" value={t.prize} />
+      <Fact icon={UserRound} label="Host" value={t.host.displayName} detail={collectsWords(t)} />
       {t.note ? <Fact icon={MessageSquare} label="Note from the Host" value={`“${t.note}”`} /> : null}
       {t.pitches.map((pitch) => (
         <Fact key={pitch.id} icon={MapPin} label="Pitch" value={matchPlaceWords(pitch)} detail={city} />

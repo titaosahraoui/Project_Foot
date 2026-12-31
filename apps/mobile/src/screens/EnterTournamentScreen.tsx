@@ -15,7 +15,7 @@ import { useIdempotencyKey } from "../lib/idempotency";
 import { noteWaitStarted } from "../lib/player-activity";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
-import { entryFeeWords, FEE_AT_VENUE, possibleDates, teamsThatCanAsk } from "../lib/tournaments";
+import { collectsWords, entryFeeWords, possibleDates, teamsThatCanAsk } from "../lib/tournaments";
 import { useNow } from "../lib/use-now";
 import type { SharedPagesParamList } from "../navigation";
 import { FONT } from "../theme/font-names";
@@ -151,8 +151,8 @@ export function EnterTournamentScreen({ route, navigation }: Props) {
             </View>
             <Line>
               {tournament.entryFeeAmountMinor > 0
-                ? `The Entry Fee is ${entryFeeWords(tournament.entryFeeAmountMinor)} for each Team. ${FEE_AT_VENUE}`
-                : "It's free to enter."}
+                ? `The Entry Fee is ${entryFeeWords(tournament.entryFeeAmountMinor)} for each Team. ${collectsWords(tournament)}`
+                : `It's free to enter. ${collectsWords(tournament)}`}
             </Line>
             {isFull ? <Line>Every place is taken for now. The Host can only accept your Team if another one leaves.</Line> : null}
             {check.overlapping ? (

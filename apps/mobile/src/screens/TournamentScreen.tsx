@@ -1,7 +1,7 @@
 import { ApiProblem } from "@/components/auth";
 import { ConfirmDialog, ScreenState } from "@/components/screen";
-import { Button, Dock, Entrance, Panel } from "@/components/stadium";
-import type { PlayerEntry, TournamentMatch, WithdrawTournamentEntryInput } from "@footconnect/shared";
+import { Button, Dock, Entrance, haptics, Panel } from "@/components/stadium";
+import { tournamentActions, type PlayerEntry, type TournamentAction, type TournamentMatch, type WithdrawTournamentEntryInput } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,18 +12,22 @@ import {
   DateList,
   EntryPanel,
   GroupTable,
+  HostEntries,
+  HostPanel,
   refreshTournament,
   TeamRow,
   TournamentFacts,
   TournamentHero,
   TournamentMatchRow,
   useTournament,
+  useTournamentEntries,
 } from "../components/tournament";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
-import { useIdempotencyKey } from "../lib/idempotency";
+import { useCommandKeys, useIdempotencyKey } from "../lib/idempotency";
 import { queryKeys } from "../lib/query-keys";
 import { teamsCaptainedBy } from "../lib/team-summary";
+import { drawWords, hostBoard, hostEntries } from "../lib/tournament-hosting";
 import { knockoutRounds, matchesByDay, matchView, phaseOf, possibleDates, teamsThatCanAsk, withdrawWords } from "../lib/tournaments";
 import { useNow } from "../lib/use-now";
 import type { SharedPagesParamList } from "../navigation";
@@ -54,8 +58,10 @@ function MatchList({ title, children }: { title: string; children: React.ReactNo
 /**
  * A tournament, as every Player sees it: where it stands and who won, the Entry of the viewer's Team,
  * then the facts. Before the draw come every possible date and the Teams; after it the groups, the
- * knockout and the group matches by evening. Only a Captain has buttons: the lime Ask to enter,
- * docked, and Withdraw with their Team's Entry.
+ * knockout and the group matches by evening. A Captain has the lime Ask to enter, docked, and Withdraw
+ * with their Team's Entry. Its Host has a section of their own until the draw: the time left, the
+ * Teams that wait, every Entry Fee, and the lime Make the draw once entries have closed. After it
+ * only the Entry Fees and the name are left, at the end of the page.
  */
 export function TournamentScreen({ route, navigation }: Props) {
   const { tournamentId } = route.params;
@@ -69,6 +75,11 @@ export function TournamentScreen({ route, navigation }: Props) {
   const teamsQuery = useQuery({ queryKey: queryKeys.myTeams, queryFn: () => api.getMyTeams() });
   // Ask to enter goes at the very moment entries close.
   const now = useNow(tournament?.closesAt);
+  const drawKeys = useCommandKeys();
+  const [drawing, setDrawing] = React.useState(false);
+  const actions: ReadonlySet<TournamentAction> = tournament && user ? tournamentActions(tournament, user.id) : new Set();
+  const isHosting = actions.has("markEntryFees");
+  const entriesQuery = useTournamentEntries(tournamentId, isHosting, actions.has("answerTeams"));
   // The Entry to withdraw, and where the tournament stood when the dialog said what that costs.
   const [asking, setAsking] = React.useState<({ entry: PlayerEntry; teamName: string; cost: string } & WithdrawTournamentEntryInput) | null>(null);
 
@@ -93,10 +104,26 @@ export function TournamentScreen({ route, navigation }: Props) {
     },
   });
 
+  const draw = useMutation({
+    mutationFn: () => api.drawTournament(tournamentId, drawKeys.keyFor("draw")),
+    onSuccess: () => {
+      drawKeys.settle();
+      haptics.success();
+      if (Platform.OS !== "web") AccessibilityInfo.announceForAccessibilityWithOptions("The draw is made. Each Team has its group.", { queue: true });
+      // The Host's own Team may have its first matches now.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.myMatches() });
+      void queryClient.invalidateQueries({ queryKey: queryKeys.actionQueue });
+    },
+    onSettled: () => refreshTournament(queryClient, tournamentId),
+    onError: (err) => {
+      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(`Couldn't make the draw. ${errorText(err)}`, { queue: true });
+    },
+  });
+
   const refresh = async () => {
     setRefreshing(true);
     try {
-      await Promise.all([tournamentQuery.refetch(), teamsQuery.refetch()]);
+      await Promise.all([tournamentQuery.refetch(), teamsQuery.refetch(), isHosting && entriesQuery.refetch()]);
     } finally {
       setRefreshing(false);
     }
@@ -124,6 +151,11 @@ export function TournamentScreen({ route, navigation }: Props) {
   const canAsk = teamsThatCanAsk(tournament, captained, now).length > 0;
   const isDrawn = tournament.groups.length > 0;
   const groupMatches = tournament.matches.filter((match) => match.stage === "GROUP");
+  const entries = entriesQuery.data;
+  const board = isHosting && entries ? hostBoard(tournament, entries, now) : null;
+  const lists = entries ? hostEntries(entries, tournament.status) : null;
+  // The Host's list is read every 15 seconds, so it says first that a place is free.
+  const placesTaken = lists?.accepted.length ?? tournament.teams.length;
   const pitchNames = new Map(tournament.pitches.map((pitch) => [pitch.id, pitch.name]));
 
   const askToWithdraw = (entry: PlayerEntry, teamName: string) => {
@@ -132,6 +164,12 @@ export function TournamentScreen({ route, navigation }: Props) {
     setAsking({ entry, teamName, status, cost: withdrawWords({ phase, entry, teamName }) });
   };
   const openTeam = (teamId: string) => navigation.navigate("TeamDetail", { teamId });
+  const openEdit = () => navigation.navigate("EditTournament", { tournamentId });
+  /** Undefined while the Teams load, null when they can't. */
+  const teamsOf = (list: "waiting" | "accepted" | "paidAndOut") => lists?.[list] ?? (entriesQuery.isError ? null : undefined);
+  const hostList = { tournament, onRetry: () => void entriesQuery.refetch(), onOpenTeam: openTeam };
+  const hasFee = tournament.entryFeeAmountMinor > 0;
+  const toPayBack = (lists?.paidAndOut.length ?? 0) > 0;
   const matchRow = (match: TournamentMatch, i: number, withDate: boolean) => {
     const view = matchView(match, tournament, myTeamIds, now);
     const { matchId } = match;
@@ -184,6 +222,30 @@ export function TournamentScreen({ route, navigation }: Props) {
           </Entrance>
         ) : null}
 
+        <ApiProblem title={draw.isError ? "Couldn't make the draw" : undefined} message={draw.isError ? errorText(draw.error) : undefined} />
+        {board ? (
+          <HostPanel
+            board={board}
+            onEdit={openEdit}
+            onCancel={actions.has("cancel") ? () => navigation.navigate("TournamentReason", { tournamentId }) : undefined}
+          />
+        ) : null}
+        {actions.has("answerTeams") ? (
+          <HostEntries
+            {...hostList}
+            title="Teams waiting"
+            caption={
+              phase === "draw"
+                ? "Entries have closed, so you can't accept them now. The draw declines them."
+                : placesTaken >= tournament.places
+                  ? "Every place is taken."
+                  : "Teams that ask to enter. Accept the ones you want before entries close."
+            }
+            entries={teamsOf("waiting")}
+            canAccept={phase === "open" && placesTaken < tournament.places}
+          />
+        ) : null}
+
         <Entrance index={2}>
           <TournamentFacts tournament={tournament} phase={phase} now={now} />
         </Entrance>
@@ -229,28 +291,51 @@ export function TournamentScreen({ route, navigation }: Props) {
                 <DateList dates={possibleDates(tournament.matches)} />
               </Panel>
             </Entrance>
-            <View style={{ gap: 12 }}>
-              <SectionHeading>Teams</SectionHeading>
-              <Caption>{`${tournament.teams.length} of ${tournament.places} places taken.`}</Caption>
-              {tournament.teams.length > 0 ? (
-                <Panel style={{ padding: 6, gap: 0 }}>
-                  {tournament.teams.map((team) => {
-                    const isViewer = myTeamIds.includes(team.id);
-                    return (
-                      <TeamRow
-                        key={team.id}
-                        team={team}
-                        isViewer={isViewer}
-                        label={isViewer ? `${team.name}, your Team` : team.name}
-                        onPress={() => openTeam(team.id)}
-                      />
-                    );
-                  })}
-                </Panel>
-              ) : null}
-            </View>
+            {isHosting ? (
+              <HostEntries
+                {...hostList}
+                title="Teams"
+                caption={`${placesTaken} of ${tournament.places} places taken.${hasFee ? " Mark each Entry Fee once the Team has paid you." : ""}`}
+                entries={teamsOf("accepted")}
+                onRemove={(entryId) => navigation.navigate("TournamentReason", { tournamentId, entryId })}
+              />
+            ) : (
+              <View style={{ gap: 12 }}>
+                <SectionHeading>Teams</SectionHeading>
+                <Caption>{`${tournament.teams.length} of ${tournament.places} places taken.`}</Caption>
+                {tournament.teams.length > 0 ? (
+                  <Panel style={{ padding: 6, gap: 0 }}>
+                    {tournament.teams.map((team) => {
+                      const isViewer = myTeamIds.includes(team.id);
+                      return (
+                        <TeamRow
+                          key={team.id}
+                          team={team}
+                          isViewer={isViewer}
+                          label={isViewer ? `${team.name}, your Team` : team.name}
+                          onPress={() => openTeam(team.id)}
+                        />
+                      );
+                    })}
+                  </Panel>
+                ) : null}
+              </View>
+            )}
           </>
         )}
+
+        {isHosting && (phase === "drawn" || phase === "finished") && hasFee ? (
+          <HostEntries {...hostList} title="Entry Fees" caption="Only you see this. Mark each one once the Team has paid you." entries={teamsOf("accepted")} />
+        ) : null}
+        {isHosting && toPayBack ? (
+          <HostEntries
+            {...hostList}
+            title="Entry Fees to give back"
+            caption="These Teams paid you and are no longer in. Once you've given the Entry Fee back, mark it as not paid."
+            entries={teamsOf("paidAndOut")}
+          />
+        ) : null}
+        {actions.has("edit") && !board && isDrawn ? <Button variant="outline" label="Edit the name and note" onPress={openEdit} /> : null}
       </ScrollView>
 
       <Dock>
@@ -261,6 +346,9 @@ export function TournamentScreen({ route, navigation }: Props) {
             accessibilityHint="Shows every date your Team could play first"
             onPress={() => navigation.navigate("EnterTournament", { tournamentId })}
           />
+        ) : null}
+        {board?.canDraw && actions.has("draw") ? (
+          <Button variant="lime" label="Make the draw" haptic="none" busy={draw.isPending} onPress={() => setDrawing(true)} />
         ) : null}
       </Dock>
 
@@ -273,6 +361,15 @@ export function TournamentScreen({ route, navigation }: Props) {
         description={asking?.cost}
         confirmLabel="Withdraw"
         onConfirm={() => asking && withdraw.mutate(asking)}
+      />
+      <ConfirmDialog
+        open={drawing}
+        onOpenChange={setDrawing}
+        title="Make the draw?"
+        description={drawWords(tournament, entries ?? [])}
+        confirmLabel="Make the draw"
+        cancelLabel="Not yet"
+        onConfirm={() => draw.mutate()}
       />
     </View>
   );

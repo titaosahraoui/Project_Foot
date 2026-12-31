@@ -124,7 +124,7 @@ export const PUSH_GROUPS: readonly { group: PushGroup; title: string; detail: st
   {
     group: "challengesAndBookings",
     title: "Challenges and Bookings",
-    detail: "Challenges, their answers, your Bookings, tournaments to enter, and deadlines to answer or book",
+    detail: "Challenges, their answers, your Bookings, tournaments to enter or that you host, and deadlines to answer or book",
   },
   {
     group: "matchDay",

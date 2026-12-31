@@ -3,21 +3,23 @@ import { prisma } from "../../../lib/prisma";
 import { asOpened } from "../tournaments.repository";
 
 const listed = {
+  host: { select: { displayName: true } },
   matches: { select: { startAt: true, endAt: true } },
   entries: { select: { teamId: true, state: true } },
 } satisfies Prisma.TournamentInclude;
 
-/** Those where one of the Teams is in or waits for an answer, unless they ended before `keptSince`. */
-export function findTournamentsOfTeams({ teamIds, keptSince }: { teamIds: string[]; keptSince: Date }) {
+/** Those the Player hosts, or where one of their Teams is in or waits for an answer, unless they ended before `keptSince`. */
+export function findTournamentsOfPlayer({ userId, teamIds, keptSince }: { userId: string; teamIds: string[]; keptSince: Date }) {
   return asOpened(
     prisma.tournament.findMany({
       where: {
-        // A proposal has no Entries.
-        entries: { some: { teamId: { in: teamIds }, state: { in: ["ASKED", "ACCEPTED"] } } },
-        OR: [
-          { status: "CANCELLED", cancelledAt: { gt: keptSince } },
-          { status: { not: "CANCELLED" }, matches: { some: { endAt: { gt: keptSince } } } },
-        ],
+        OR: [{ hostId: userId }, { entries: { some: { teamId: { in: teamIds }, state: { in: ["ASKED", "ACCEPTED"] } } } }],
+        AND: {
+          OR: [
+            { status: "CANCELLED", cancelledAt: { gt: keptSince } },
+            { status: { in: ["OPEN", "DRAWN"] }, matches: { some: { endAt: { gt: keptSince } } } },
+          ],
+        },
       },
       include: listed,
     }),

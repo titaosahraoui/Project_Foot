@@ -32,7 +32,7 @@ function FormField({
 }) {
   return (
     <View className="gap-2">
-      <View className="flex-row items-center gap-2">
+      <View className="flex-row flex-wrap items-center gap-x-2">
         <Label nativeID={nativeID}>{label}</Label>
         {optional ? <Text className="text-muted-foreground text-sm">Optional</Text> : null}
       </View>

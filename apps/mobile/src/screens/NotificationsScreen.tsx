@@ -20,6 +20,7 @@ async function stillExists(notification: NotificationDto): Promise<boolean> {
   if (resourceType === "match") return Boolean(await api.getMatch(resourceId));
   if (resourceType === "booking") return Boolean(await api.getBooking(resourceId));
   if (resourceType === "tournament") return Boolean(await api.getPlayerTournament(resourceId));
+  if (resourceType === "tournament_proposal") return Boolean(await api.getTournamentProposal(resourceId));
   return true;
 }
 

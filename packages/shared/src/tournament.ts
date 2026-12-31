@@ -415,7 +415,7 @@ export type TournamentEntryCheck = z.infer<typeof tournamentEntryCheckSchema>;
 
 /** A tournament in a Player's list. */
 export const tournamentSummarySchema = hostedTournamentSchema
-  .omit({ pitchOwnerId: true, host: true, price: true, waiting: true, paid: true, scoresToEnter: true })
+  .omit({ pitchOwnerId: true, price: true, waiting: true, paid: true, scoresToEnter: true })
   .extend({
     city: citySchema,
     /** The Entries of the Player's own Teams. */
@@ -424,12 +424,12 @@ export const tournamentSummarySchema = hostedTournamentSchema
   .strict();
 export type TournamentSummary = z.infer<typeof tournamentSummarySchema>;
 
-/** How long a tournament that is over or cancelled stays in the list of the Teams that were in it. */
+/** How long a tournament that is over or cancelled stays in the list of its Host and of the Teams that were in it. */
 export const TOURNAMENT_KEPT_DAYS = 30;
 
 export const playerTournamentsSchema = z
   .object({
-    /** Where one of the Player's Teams is in, or waits for an answer: the current ones by first match, then the past ones. */
+    /** Those the Player hosts, or where one of their Teams is in or waits for an answer: the current ones by first match, then the past ones. */
     yours: z.array(tournamentSummarySchema),
     /** The others open for entries in the Player's cities, by first match. */
     inYourCities: z.array(tournamentSummarySchema),
