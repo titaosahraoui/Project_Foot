@@ -26,7 +26,7 @@ import * as teamsService from "../../teams/teams.service";
 import * as usersService from "../../users/users.service";
 import { addMinutes } from "../schedule";
 import { queueTournamentDeadlines } from "../tournament-deadlines";
-import { announceOpening, announceProposal } from "../tournament-messages";
+import { announceOpening, announceProposal, proposalKey } from "../tournament-messages";
 import { lockTournamentById } from "../tournaments.repository";
 import {
   assertAfterEntriesClose,
@@ -39,8 +39,6 @@ import {
   earliestStart,
   matchesAt,
   pitchIdsOf,
-  runLockedCommand,
-  type TournamentCommand,
 } from "../tournaments.service";
 import * as repo from "./proposals.repository";
 
@@ -184,14 +182,14 @@ export async function proposeTournament(
   userId: string,
   input: ProposeTournamentInput,
   key: string,
-  now: Date = new Date(),
 ): Promise<TournamentProposal> {
   const { teamId, pitchId, message, firstDay, lastDay, ...terms } = input;
   await teamsService.assertActiveCaptain(teamId, userId);
   const [team, pitch] = await Promise.all([teamsService.getTeam(teamId), pitchesService.getPitch(pitchId)]);
-  const { id, isNew } = await withTransaction(async (tx) => {
-    // Another proposal of theirs waits here, and so does deleting their account.
-    await usersService.lockUser(userId, tx);
+  const { id, isNew, now } = await withTransaction(async (tx) => {
+    // Their other commands wait here, and so does deleting their account.
+    if (!(await usersService.lockUser(userId, tx))) throw new HttpError(401, "User no longer exists");
+    const now = new Date();
     const propose = async () => {
       if (team.competitive.matchesPlayed === 0) {
         throw refuse("Your Team needs a Verified Result before you can host a tournament");
@@ -237,11 +235,12 @@ export async function proposeTournament(
       );
       return id;
     };
-    return runOnce(
+    const result = await runOnce(
       { actorId: userId, scope: "tournaments.propose", key, input, resourceType: "Tournament", responseStatus: 201, now },
       propose,
       tx,
     );
+    return { ...result, now };
   });
   return report(id, isNew ? { actorId: userId, name: "propose" } : null, now);
 }
@@ -261,15 +260,46 @@ export async function listProposals(ownerId: string, now: Date = new Date()): Pr
   return toProposals(await repo.findWaitingProposals(ownerId, now), now);
 }
 
-/** Runs it once per key, and returns the proposal as it is now. */
+interface ProposalCommand {
+  actorId: string;
+  id: string;
+  name: "decline-proposal" | "offer" | "withdraw-offer" | "refuse" | "confirm";
+  key: string;
+  /** What else the request asked for. The same key can't ask for something different. */
+  input?: object;
+}
+
+/**
+ * Runs it once per key, and returns the proposal as it is now. It takes the Host's lock like a new
+ * proposal does, so one that comes just in time and the Host's next one follow each other.
+ */
 async function runProposalCommand(
-  command: TournamentCommand,
-  work: (proposal: repo.ProposalRecord, tx: RepositoryContext) => Promise<void>,
+  { actorId, id, name, key, input }: ProposalCommand,
+  work: (proposal: repo.ProposalRecord, now: Date, tx: RepositoryContext) => Promise<void>,
 ): Promise<TournamentProposal> {
-  const { actorId, tournamentId: id, name, now } = command;
-  const { isNew } = await runLockedCommand(command, "Tournament", requireProposal, async (proposal, tx) => {
-    await work(proposal, tx);
-    return id;
+  const { isNew, now } = await withTransaction(async (tx) => {
+    const { hostId } = await requireProposal(id, tx);
+    await usersService.lockUser(hostId, tx);
+    await lockTournamentById(id, tx);
+    const now = new Date(); // the deadline can pass while waiting for the locks
+    const proposal = await requireProposal(id, tx);
+    const result = await runOnce(
+      {
+        actorId,
+        scope: `tournaments.${name}`,
+        key,
+        input: { id, ...input },
+        resourceType: "Tournament",
+        responseStatus: 200,
+        now,
+      },
+      async () => {
+        await work(proposal, now, tx);
+        return id;
+      },
+      tx,
+    );
+    return { ...result, now };
   });
   return report(id, isNew ? { actorId, name } : null, now);
 }
@@ -306,11 +336,10 @@ export function declineProposal(
   id: string,
   input: DeclineTournamentProposalInput,
   key: string,
-  now: Date = new Date(),
 ): Promise<TournamentProposal> {
   return runProposalCommand(
-    { actorId: userId, tournamentId: id, name: "decline-proposal", key, input, now },
-    async (proposal, tx) => {
+    { actorId: userId, id, name: "decline-proposal", key, input },
+    async (proposal, now, tx) => {
       assertPitchOwner(proposal, userId);
       if (proposal.status === "DECLINED") return;
       assertStatus(proposal, "PROPOSED", now);
@@ -329,11 +358,10 @@ export function offerTournament(
   id: string,
   input: OfferTournamentPayload,
   key: string,
-  now: Date = new Date(),
 ): Promise<TournamentProposal> {
   return runProposalCommand(
-    { actorId: userId, tournamentId: id, name: "offer", key, input, now },
-    async (proposal, tx) => {
+    { actorId: userId, id, name: "offer", key, input },
+    async (proposal, now, tx) => {
       assertPitchOwner(proposal, userId);
       assertStatus(proposal, "PROPOSED", now);
       const { durationMinutes, priceAmountMinor, matches, acceptWarnings } = input;
@@ -373,19 +401,25 @@ export function offerTournament(
   );
 }
 
+/** The message about what the proposal is now doesn't go out any more, if it hasn't yet. */
+const takeBackMessage = (proposal: repo.ProposalRecord, now: Date, tx: RepositoryContext) => {
+  const event = proposal.status === "OFFERED" ? "tournament.offered" : "tournament.proposed";
+  return notificationsService.withdrawOutboxEvents([proposalKey(event, proposal.id, answerDue(proposal).from)], now, tx);
+};
+
 /** Frees its times, and gives the Pitch Owner all of their time to make another one. */
 export function withdrawOffer(
   userId: string,
   id: string,
   key: string,
-  now: Date = new Date(),
 ): Promise<TournamentProposal> {
   return runProposalCommand(
-    { actorId: userId, tournamentId: id, name: "withdraw-offer", key, now },
-    async (proposal, tx) => {
+    { actorId: userId, id, name: "withdraw-offer", key },
+    async (proposal, now, tx) => {
       assertPitchOwner(proposal, userId);
       if (statusOf(proposal, now) === "PROPOSED") return;
       assertStatus(proposal, "OFFERED", now);
+      await takeBackMessage(proposal, now, tx);
       await repo.updateProposal(
         id,
         {
@@ -417,11 +451,10 @@ export function refuseProposal(
   id: string,
   input: RefuseTournamentProposalInput,
   key: string,
-  now: Date = new Date(),
 ): Promise<TournamentProposal> {
   return runProposalCommand(
-    { actorId: userId, tournamentId: id, name: "refuse", key, input, now },
-    async (proposal, tx) => {
+    { actorId: userId, id, name: "refuse", key, input },
+    async (proposal, now, tx) => {
       assertHost(proposal, userId);
       if (proposal.status === "REFUSED") return;
       const status = statusOf(proposal, now);
@@ -429,7 +462,7 @@ export function refuseProposal(
       assertSeen(proposal, input);
       await end(id, "REFUSED", tx);
       // A proposal taken back only leaves the Pitch Owner's list.
-      if (status !== "OFFERED") return;
+      if (status !== "OFFERED") return takeBackMessage(proposal, now, tx);
       await announceProposal(proposal, proposal.pitchOwnerId, { eventType: "tournament.offer_refused" }, now, tx);
     },
   );
@@ -441,11 +474,10 @@ export function confirmOffer(
   id: string,
   input: ConfirmTournamentOfferInput,
   key: string,
-  now: Date = new Date(),
 ): Promise<TournamentProposal> {
   return runProposalCommand(
-    { actorId: userId, tournamentId: id, name: "confirm", key, input, now },
-    async (proposal, tx) => {
+    { actorId: userId, id, name: "confirm", key, input },
+    async (proposal, now, tx) => {
       assertHost(proposal, userId);
       if (statusOf(proposal, now) === "CONFIRMED") return;
       assertStatus(proposal, "OFFERED", now);

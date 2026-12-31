@@ -101,8 +101,8 @@ export async function getDeletedUserIds(
 
 /**
  * For what a Player may only have one of: their commands follow each other, and a deletion waits.
- * Take it before any other lock, like a deletion does.
+ * Take it before any other lock, like a deletion does. False once the account is deleted.
  */
-export async function lockUser(userId: string, tx: RepositoryContext): Promise<void> {
-  if (!(await repo.lockUser(userId, tx))) throw new HttpError(401, "User no longer exists");
+export function lockUser(userId: string, tx: RepositoryContext): Promise<boolean> {
+  return repo.lockUser(userId, tx);
 }

@@ -10,6 +10,7 @@ import {
   type TournamentProposal,
 } from "@footconnect/shared";
 import { prisma } from "../../../lib/prisma";
+import { withTransaction } from "../../../lib/transaction";
 import { disconnectTestDependencies } from "../../../test/integration-helpers";
 import { clearMatchWorld, createAcceptedChallenge, createTestTeam } from "../../../test/match-world";
 import { createAccount, runJob, send, tellEveryone, type Account } from "../../../test/tournament-play";
@@ -27,6 +28,7 @@ import {
 } from "../../../test/tournament-proposals";
 import { algiersTime, createTestTournament } from "../../../test/tournament-world";
 import { pushGroupOf } from "../../notifications/push/push-message";
+import { lockTournamentById } from "../tournaments.repository";
 import { reconcileLifecycleDeadlines } from "../../../workers/lifecycle.worker";
 
 const BASE = "/api/v1/tournaments";
@@ -384,6 +386,25 @@ describe("Tournament proposals (#379)", { timeout: 60_000 }, () => {
       expect(await queuedAtStart(id)).toEqual([]);
     });
 
+    it.each(["confirm", "withdraw-offer"] as const)("a %s sent just in time never leaves the Host with two", async (command) => {
+      const host = await createHost();
+      const pitch = await createTestPitch(owner.id);
+      const { id } = await createOffer(host, owner, pitch);
+      const { respondBy } = await setDeadline(id, 0.3 / 3600);
+      const answers = await withTransaction(async (tx) => {
+        await lockTournamentById(id, tx);
+        const terms = { entryFeeAmountMinor: 0, prize: "A trophy", closesAt: algiersTime(5, 20).toISOString(), respondBy };
+        const late = command === "confirm" ? answer(id, host, command, terms) : answer(id, owner, command);
+        // The request has come in, and then its time runs out while it waits.
+        const sent = late.then((res) => res);
+        await setTimeout(400);
+        const next = propose(host, proposalFor(host, pitch)).then((res) => res);
+        await setTimeout(200);
+        return [sent, next];
+      });
+      expect((await Promise.all(answers)).map((res) => res.status)).toEqual([409, 201]);
+    });
+
     it("the job of an offer that was withdrawn does nothing", async () => {
       const host = await createHost();
       const pitch = await createTestPitch(owner.id);
@@ -445,10 +466,20 @@ describe("Tournament proposals (#379)", { timeout: 60_000 }, () => {
         body: `The Host refused your offer for ${cup}. Its times are free again.`,
         resourceType: about,
       });
-      // Taking a proposal back takes it off the Pitch Owner's list, without a message.
-      const third = await createProposal(refusing, pitch);
-      await answer(third.id, refusing, "refuse", { respondBy: third.respondBy });
-      expect((await told(owner, third.id)).map(({ type }) => type)).toEqual(["TOURNAMENT_PROPOSED"]);
+    });
+
+    it("nobody hears of a proposal or an offer taken back before its message went out", async () => {
+      const host = await createHost();
+      const pitch = await createTestPitch(owner.id);
+      const proposal = await createProposal(host, pitch);
+      await answer(proposal.id, host, "refuse", { respondBy: proposal.respondBy });
+      expect(await told(owner, proposal.id)).toEqual([]);
+      const { id } = await createOffer(host, owner, pitch);
+      await answer(id, owner, "withdraw-offer");
+      expect(await told(host, id)).toEqual([]);
+      // The next offer has its own message.
+      await answer(id, owner, "offer", offerFor([pitch]));
+      expect((await told(host, id)).map(({ type }) => type)).toEqual(["TOURNAMENT_OFFERED"]);
     });
 
     it("the Host hears that it was declined, or that nobody answered", async () => {

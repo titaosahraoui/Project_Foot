@@ -469,53 +469,25 @@ export async function getEntryFees(
 export interface TournamentCommand {
   actorId: string;
   tournamentId: string;
-  name:
-    | "cancel"
-    | "draw"
-    | "score"
-    | "no-show"
-    | "move"
-    | "ask"
-    | "accept"
-    | "decline"
-    | "withdraw"
-    | "remove"
-    // On a proposal.
-    | "decline-proposal"
-    | "offer"
-    | "withdraw-offer"
-    | "refuse"
-    | "confirm";
+  name: "cancel" | "draw" | "score" | "no-show" | "move" | "ask" | "accept" | "decline" | "withdraw" | "remove";
   key: string;
   /** What else the request asked for. The same key can't ask for something different. */
   input?: object;
   now: Date;
 }
 
-type CommandWork<T> = (tournament: T, tx: RepositoryContext) => Promise<string>;
-
 /**
  * Runs a command once per key, with the tournament locked: commands on one tournament follow each
  * other. `work` returns the id of what it changed.
  */
 export function runTournamentCommand(
-  command: TournamentCommand,
-  resourceType: "Tournament" | "TournamentEntry",
-  work: CommandWork<repo.TournamentRecord>,
-): Promise<{ id: string; isNew: boolean }> {
-  return runLockedCommand(command, resourceType, requireTournament, work);
-}
-
-/** The same for what `load` finds, which can be a proposal. */
-export function runLockedCommand<T>(
   { actorId, tournamentId, name, key, input, now }: TournamentCommand,
   resourceType: "Tournament" | "TournamentEntry",
-  load: (id: string, tx: RepositoryContext) => Promise<T>,
-  work: CommandWork<T>,
+  work: (tournament: repo.TournamentRecord, tx: RepositoryContext) => Promise<string>,
 ): Promise<{ id: string; isNew: boolean }> {
   return withTransaction(async (tx) => {
     await repo.lockTournamentById(tournamentId, tx);
-    const tournament = await load(tournamentId, tx);
+    const tournament = await requireTournament(tournamentId, tx);
     return runOnce(
       {
         actorId,
