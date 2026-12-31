@@ -48,10 +48,17 @@ function toMissingScore(match: Awaited<ReturnType<typeof repo.findScoreRequests>
   return { from: "PITCH_OWNER", by: scoreRequestAt(match).toISOString() };
 }
 
-/** Who gives the score of each of these tournament matches, for those that don't have one. */
-export async function getMissingScores(matchIds: string[]): Promise<Map<string, MissingScore>> {
+/** Who gives the score of each of these tournament matches without one, and whether a Captain has given theirs. */
+export async function getScoreRequests(
+  matchIds: string[],
+): Promise<Map<string, { missingScore: MissingScore; isAnswered: boolean }>> {
   const matches = await repo.findScoreRequests(matchIds);
-  return new Map(matches.map((match) => [match.id, toMissingScore(match)]));
+  return new Map(
+    matches.map((match) => [
+      match.id,
+      { missingScore: toMissingScore(match), isAnswered: match._count.resultSubmissions > 0 },
+    ]),
+  );
 }
 
 export async function queueCaptainScoreDeadline(matchId: string): Promise<void> {

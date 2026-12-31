@@ -31,7 +31,7 @@ const match = (number: number, patch: Partial<TournamentMatch> = {}): Tournament
   awayTeam: null,
   bookingId: null,
   matchId: null,
-  holdsTime: true,
+  hasTime: true,
   canMove: true,
   score: null,
   missingScore: null,
@@ -69,7 +69,7 @@ describe("its score in words", () => {
     expect(scoreLabel(score(2, 1))).toBe("2–1");
     expect(scoreLabel(score(2, 2, { shootout: { homeScore: 4, awayScore: 3 } }))).toBe("2–2, 4–3 on penalties");
     expect(scoreLabel(score(0, 3, { walkover: true }))).toBe("0–3, Walkover");
-    expect(scoreLabel(score(0, 0, { walkover: true }))).toBe("Neither Team came");
+    expect(scoreLabel(score(0, 0, { walkover: true }))).toBe("Both Teams lose, Walkover");
   });
 
   it("says which side won, also on penalties", () => {
@@ -116,13 +116,13 @@ describe("what the owner should know about a match", () => {
   });
 
   it("is how a wrong score is put right, which nobody disputes when the match wasn't played", () => {
-    const withdrawn = { ...booked, bookingId: null, missingScore: null, holdsTime: false, canMove: false, score: score(3, 0, { walkover: true }) };
-    expect(matchNote({ ...booked, missingScore: null, score: score(2, 1) }, drawn, after)).toBe("Each Captain can dispute it for 24 hours, and an Admin then decides. You can't change it.");
+    const withdrawn = { ...booked, bookingId: null, missingScore: null, hasTime: false, canMove: false, score: score(3, 0, { walkover: true }) };
+    expect(matchNote({ ...booked, missingScore: null, score: score(2, 1) }, drawn, after)).toBe("You can't change it. For 24 hours after you enter a score, each Captain can dispute it, and an Admin then decides.");
     expect(matchNote(withdrawn, drawn, after)).toBe("This match isn't played, because a Team left the tournament or didn't come to the match before.");
   });
 
   it("is that it lost its time, or was cancelled", () => {
-    const lost = { ...final, holdsTime: false };
+    const lost = { ...final, hasTime: false };
     expect(matchNote(lost, drawn, before)).toBe("This match has no time on the Pitch. If both Teams can come, move it to give it one.");
     expect(matchNote({ ...lost, canMove: false }, { status: "CANCELLED", matches: all }, before)).toBe("The tournament is cancelled, so this match isn't played.");
   });
@@ -137,7 +137,7 @@ describe("the matches on the Pitches", () => {
       [
         tournament("cup", [
           match(1, { startAt: "2027-02-08T21:00:00.000Z", endAt: "2027-02-08T22:00:00.000Z" }),
-          match(2, { id: "lost", holdsTime: false }),
+          match(2, { id: "lost", hasTime: false }),
           match(3, { id: "next day", startAt: "2027-02-08T23:00:00.000Z", endAt: "2027-02-09T00:00:00.000Z" }),
           match(4, { id: "from last night", startAt: "2027-02-07T22:30:00.000Z", endAt: "2027-02-07T23:30:00.000Z" }),
         ]),

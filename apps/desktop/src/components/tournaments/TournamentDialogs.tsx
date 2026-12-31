@@ -1,19 +1,18 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { BOOKING_MESSAGE_MAX_LENGTH, type Tournament, type TournamentEntry } from "@footconnect/shared";
+import type { Tournament, TournamentEntry } from "@footconnect/shared";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
-import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { algiersInstant, formatAlgiersDateTime, utcIsoToAlgiersLocal } from "@/lib/formatTime";
 import { useCommandKeys } from "@/lib/idempotency";
 import { closingProblem } from "@/lib/newTournament";
 import { refreshTournaments } from "@/lib/tournamentQueries";
-import { countEntries, countOf, latestClosing, matchesDropped, paidTeams, tournamentDates } from "@/lib/tournaments";
+import { countEntries, countOf, latestClosing, matchesDropped, paidTeams, phaseOf, tournamentDates } from "@/lib/tournaments";
 import { ClosingFields } from "./ClosingFields";
+import { ReasonField, useReason } from "./ReasonField";
 
 interface CommandDialogProps {
   title: string;
@@ -163,47 +162,13 @@ export function ClosingDateDialog({ tournament, entries, onClose }: TournamentDi
   );
 }
 
-/** A reason typed in a dialog. `check` sends the focus to it when it's missing. */
-function useReason() {
-  const [typed, setTyped] = useState("");
-  const [tried, setTried] = useState(false);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const text = typed.trim();
-  return {
-    text,
-    check: () => {
-      setTried(true);
-      if (!text) ref.current?.focus();
-      return text !== "";
-    },
-    field: { ref, value: typed, problem: tried && !text ? "Give a reason." : null, onChange: setTyped },
-  };
-}
-
-function ReasonField({ label, problem, onChange, ...field }: { label: string } & ReturnType<typeof useReason>["field"]) {
-  return (
-    <Field data-invalid={!!problem}>
-      <FieldLabel htmlFor="command-reason">{label}</FieldLabel>
-      <Textarea
-        id="command-reason"
-        rows={3}
-        maxLength={BOOKING_MESSAGE_MAX_LENGTH}
-        aria-invalid={!!problem}
-        aria-describedby={problem ? "command-reason-error" : undefined}
-        onChange={(e) => onChange(e.target.value)}
-        {...field}
-      />
-      {problem && <FieldError id="command-reason-error">{problem}</FieldError>}
-    </Field>
-  );
-}
-
 /** Ends a tournament for good. It names the Teams that have paid, because the Host refunds them. */
 export function CancelTournamentDialog({ tournament, entries, onClose }: TournamentDialogProps) {
   const { keyFor } = useCommandKeys();
   const reason = useReason();
   const now = new Date().toISOString();
-  const toCome = tournament.matches.filter((match) => match.startAt > now).length;
+  const toCome = tournament.matches.filter((match) => match.hasTime && match.startAt > now).length;
+  const hasStarted = tournament.matches.some((match) => match.startAt <= now);
   const paid = paidTeams(entries);
 
   return (
@@ -212,7 +177,7 @@ export function CancelTournamentDialog({ tournament, entries, onClose }: Tournam
       description="This can't be undone."
       changes={[
         toCome > 0 && `${countOf(toCome, "match", "matches")} to come ${toCome === 1 ? "is" : "are"} cancelled, and the times are free again.`,
-        toCome < tournament.matches.length && "Matches already played keep their score and their Elo, and nobody wins.",
+        hasStarted && "Matches already played keep their score and their Elo, and nobody wins.",
         "No Team's reliability changes.",
         paid.length > 0 && `${countOf(paid.length, "Team")} paid the Entry Fee: ${paid.map((entry) => entry.team.name).join(", ")}. Refunds happen outside FootConnect.`,
       ]}
@@ -234,13 +199,16 @@ export function CancelTournamentDialog({ tournament, entries, onClose }: Tournam
 export function RemoveTeamDialog({ tournament, entry, onClose }: { tournament: Tournament; entry: TournamentEntry; onClose: () => void }) {
   const { keyFor } = useCommandKeys();
   const reason = useReason();
+  const phase = phaseOf(tournament, new Date());
   const { name } = entry.team;
   return (
     <CommandDialog
       title={`Remove ${name}?`}
       description={`This can't be undone: a removed Team can't ask to enter ${tournament.name} again.`}
       changes={[
-        tournament.status === "OPEN" ? "Its place is free for another Team." : "Its matches that have kicked off stand. The other Team wins the rest 3–0, a Walkover, and their times are free again.",
+        phase === "open" && "Its place is free for another Team.",
+        phase === "draw" && "Its place is free, but entries are closed. A later closing date lets you accept another Team.",
+        tournament.status === "DRAWN" && "Its matches that have kicked off stand. The other Team wins the rest 3–0, a Walkover, and their times are free again.",
         "Its reliability doesn't change.",
         entry.paymentStatus === "PAID_AT_VENUE" && "Its Entry Fee is marked as paid. Refunds happen outside FootConnect.",
       ]}

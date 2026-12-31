@@ -147,7 +147,7 @@ export function buildPitchWeekSchedule({
   let confirmedBookings = 0;
   let pendingBookings = 0;
   let totalDirectBookings = 0;
-  let totalTournamentMatches = 0;
+  const countedMatchIds = new Set<string>();
   const countedClosureIds = new Set<string>();
 
   const scheduleDays: PitchScheduleDay[] = days.map((day) => {
@@ -251,8 +251,7 @@ export function buildPitchWeekSchedule({
     const dayTournamentMatches = tournamentMatches.filter(
       (m) => m.pitchId === pitch?.id && new Date(m.startAt).getTime() < dayEndMs && new Date(m.endAt).getTime() > dayStartMs,
     );
-    totalBookings += dayTournamentMatches.length;
-    totalTournamentMatches += dayTournamentMatches.length;
+    for (const m of dayTournamentMatches) countedMatchIds.add(m.id);
 
     const pendingCount = dayBookings.filter((b) => b.isPending).length;
     const confirmedCount = dayBookings.filter((b) => b.isConfirmed).length;
@@ -280,11 +279,11 @@ export function buildPitchWeekSchedule({
   return {
     days: scheduleDays,
     totals: {
-      totalBookings,
+      totalBookings: totalBookings + countedMatchIds.size,
       confirmedBookings,
       pendingBookings,
       directBookings: totalDirectBookings,
-      tournamentMatches: totalTournamentMatches,
+      tournamentMatches: countedMatchIds.size,
       totalClosures: countedClosureIds.size,
     },
   };

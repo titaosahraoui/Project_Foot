@@ -91,7 +91,7 @@ export async function toTournament(tournament: repo.TournamentRecord): Promise<T
   const { matches, drawSeed: _drawSeed, ...record } = tournament;
   const now = new Date();
   const bookings = await bookingsService.getTournamentBookings(matches.map((match) => match.id));
-  const missingScores = await matchesService.getMissingScores([...bookings.values()].map((booking) => booking.matchId));
+  const scoreRequests = await matchesService.getScoreRequests([...bookings.values()].map((booking) => booking.matchId));
   return {
     ...record,
     places: record.places as TournamentPlaces,
@@ -105,6 +105,7 @@ export async function toTournament(tournament: repo.TournamentRecord): Promise<T
       const { id, number, stage, group, home, away, pitchId, homeTeam, awayTeam } = match;
       const booking = bookings.get(id);
       const score = toMatchScore(match);
+      const request = booking && score === null ? scoreRequests.get(booking.matchId) : undefined;
       return {
         id,
         number,
@@ -119,10 +120,10 @@ export async function toTournament(tournament: repo.TournamentRecord): Promise<T
         awayTeam,
         bookingId: booking?.bookingId ?? null,
         matchId: booking?.matchId ?? null,
-        holdsTime: match.holdsTime || booking !== undefined,
-        canMove: record.status !== "CANCELLED" && score === null && !hasKickedOff(match, booking, now),
+        hasTime: match.holdsTime || booking !== undefined,
+        canMove: record.status !== "CANCELLED" && score === null && !hasKickedOff(match, booking, now) && !request?.isAnswered,
         score,
-        missingScore: (booking && score === null && missingScores.get(booking.matchId)) || null,
+        missingScore: request?.missingScore ?? null,
       };
     }),
     ...toStandings(tournament),

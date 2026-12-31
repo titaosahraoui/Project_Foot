@@ -629,7 +629,10 @@ const scoreRequestSelect = {
 } satisfies Prisma.MatchSelect;
 
 export function findScoreRequests(ids: string[]) {
-  return prisma.match.findMany({ where: { id: { in: ids } }, select: scoreRequestSelect });
+  return prisma.match.findMany({
+    where: { id: { in: ids } },
+    select: { ...scoreRequestSelect, _count: { select: { resultSubmissions: true } } },
+  });
 }
 
 /** The tournament matches, by their own id, that have ended and whose score the Pitch Owner can enter. */

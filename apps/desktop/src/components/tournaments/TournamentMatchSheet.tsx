@@ -17,6 +17,7 @@ import { queryKeys } from "@/lib/queryKeys";
 import { canEnterScore, matchName, matchNote, matchStatus, matchTitle, scoreLabel } from "@/lib/tournamentMatches";
 import { useNow } from "@/lib/useNow";
 import { MatchResultForm } from "./MatchResultForm";
+import { MOVE_PITCH_ID } from "./MatchTimeFields";
 import { MoveMatchForm } from "./MoveMatchForm";
 
 interface TournamentMatchSheetProps {
@@ -57,7 +58,7 @@ export function TournamentMatchSheet({ matchId, initialTournament, onClose }: To
   // The button that was pressed goes away with its view, which would leave the keyboard nowhere.
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (isMoving) document.getElementById("move-pitch")?.focus();
+    if (isMoving) document.getElementById(MOVE_PITCH_ID)?.focus();
     else if (document.activeElement === document.body) heading.current?.focus();
   }, [isMoving, hasScore]);
 
@@ -103,7 +104,7 @@ export function TournamentMatchSheet({ matchId, initialTournament, onClose }: To
                 </Alert>
               )}
               {homeTeam && awayTeam && canEnterScore(match, now) && (
-                <MatchResultForm tournamentId={tournament.id} match={match} teams={{ home: homeTeam, away: awayTeam }} />
+                <MatchResultForm tournament={tournament} match={match} teams={{ home: homeTeam, away: awayTeam }} />
               )}
             </div>
             {match.canMove && (

@@ -93,7 +93,7 @@ export {
   endCaptainScores,
   getActiveCaptainScoreDeadlines,
   getActiveScoreRequests,
-  getMissingScores,
+  getScoreRequests,
   queueCaptainScoreDeadline,
   requestMatchScores,
 } from "./captain-scores";

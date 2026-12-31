@@ -60,7 +60,7 @@ function KnockoutMatch({ id, match, matches, pitchName, now, onOpen }: KnockoutM
     >
       <span className="flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground tabular-nums">
         <span>{matchName(match, matches)}</span>
-        <span>{match.holdsTime || score ? `${formatAlgiersDateTime(match.startAt)}, ${pitchName}` : "No time on the Pitch"}</span>
+        <span>{match.hasTime ? `${formatAlgiersDateTime(match.startAt)}, ${pitchName}` : score ? "Not played" : "No time on the Pitch"}</span>
       </span>
       {sides.map(({ side, team, from, goals, penalties }) => (
         <span key={side} className={cn("flex items-center gap-2", winner === side ? "font-semibold text-foreground" : team ? "text-foreground" : "text-muted-foreground")}>
@@ -80,7 +80,7 @@ function KnockoutMatch({ id, match, matches, pitchName, now, onOpen }: KnockoutM
         </span>
       ))}
       {isPenalties && <span className="text-xs text-muted-foreground">Penalties in brackets</span>}
-      {score?.walkover && <span className="text-xs text-muted-foreground">{winner ? "Walkover" : "Neither Team came"}</span>}
+      {score?.walkover && <span className="text-xs text-muted-foreground">{winner ? "Walkover" : "Walkover, both Teams lose"}</span>}
       {canEnterScore(match, now) && <span className="text-xs font-medium text-warning">Enter the score</span>}
     </button>
   );

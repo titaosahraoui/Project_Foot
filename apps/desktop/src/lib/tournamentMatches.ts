@@ -1,4 +1,4 @@
-import type { BookingDetailDto, Shootout, Tournament, TournamentMatch, TournamentScoreInput } from "@footconnect/shared";
+import { TOURNAMENT_DISPUTE_HOURS, type BookingDetailDto, type Shootout, type Tournament, type TournamentMatch, type TournamentScoreInput } from "@footconnect/shared";
 import type { BookingTone } from "./bookingPresentation";
 import { formatAlgiersDateTime, formatAlgiersTime } from "./formatTime";
 import { matchTeams, stageLabel } from "./tournaments";
@@ -26,9 +26,9 @@ const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1
 export const matchTitle = (match: TournamentMatch, matches: readonly TournamentMatch[]): string =>
   match.homeTeam && match.awayTeam ? matchTeams(match) : matchName(match, matches);
 
-/** "2–1", "2–2, 4–3 on penalties" or "3–0, Walkover". */
+/** "2–1", "2–2, 4–3 on penalties" or "3–0, Walkover". A level Walkover is when neither Team came or could play. */
 export function scoreLabel({ homeScore, awayScore, shootout, walkover }: Score): string {
-  if (walkover && homeScore === awayScore) return "Neither Team came";
+  if (walkover && homeScore === awayScore) return "Both Teams lose, Walkover";
   const score = `${homeScore}–${awayScore}`;
   if (walkover) return `${score}, Walkover`;
   return shootout ? `${score}, ${shootout.homeScore}–${shootout.awayScore} on penalties` : score;
@@ -65,7 +65,7 @@ export function hostedMatches(tournaments: readonly Tournament[], { from, to }: 
   return tournaments
     .flatMap((tournament) =>
       tournament.matches
-        .filter((match) => match.holdsTime && match.startAt < to && match.endAt > from)
+        .filter((match) => match.hasTime && match.startAt < to && match.endAt > from)
         .map((match) => ({
           id: match.id,
           pitchId: match.pitchId,
@@ -120,11 +120,11 @@ export function matchNote(match: TournamentMatch, { status, matches }: Pick<Tour
   const { score, bookingId, missingScore } = match;
   // A Walkover without a Booking was never played, so no Captain has a score to dispute.
   if (score && !bookingId) return "This match isn't played, because a Team left the tournament or didn't come to the match before.";
-  if (score) return "Each Captain can dispute it for 24 hours, and an Admin then decides. You can't change it.";
+  if (score) return `You can't change it. For ${TOURNAMENT_DISPUTE_HOURS} hours after you enter a score, each Captain can dispute it, and an Admin then decides.`;
   if (missingScore?.from === "ADMIN") return missingScoreCopy(missingScore);
   if (missingScore) return canEnterScore(match, now) ? null : `You can enter the score once the match has ended, at ${formatAlgiersTime(match.endAt)}.`;
   if (status === "CANCELLED") return "The tournament is cancelled, so this match isn't played.";
-  if (!match.holdsTime) return `This match has no time on the Pitch.${match.canMove ? " If both Teams can come, move it to give it one." : ""}`;
+  if (!match.hasTime) return `This match has no time on the Pitch.${match.canMove ? " If both Teams can come, move it to give it one." : ""}`;
   if (match.stage === "GROUP") return "The draw decides which Teams play it.";
   const [home, away] = [match.homeTeam?.name ?? lowerFirst(sourceLabel(match.home, matches)), match.awayTeam?.name ?? lowerFirst(sourceLabel(match.away, matches))];
   return `Its Teams aren't known yet: ${home} v ${away}.`;

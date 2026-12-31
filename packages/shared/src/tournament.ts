@@ -201,7 +201,7 @@ export const tournamentMatchSchema = plannedMatchSchema
     bookingId: z.string().uuid().nullable(),
     matchId: z.string().uuid().nullable(),
     /** The match or its Booking has this time on the Pitch. False when nobody will play it, and once it has lost its time. */
-    holdsTime: z.boolean(),
+    hasTime: z.boolean(),
     /** Until it kicks off, or gets a score when its Teams were only known after that. */
     canMove: z.boolean(),
     /** What counts for the tournament. It can still be disputed until it's the Verified Result. */

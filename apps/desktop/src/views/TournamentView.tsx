@@ -184,7 +184,7 @@ function MatchAction({ match, title, now, onOpen }: { match: TournamentMatch; ti
       {match.score ? (
         <span className="text-right font-medium text-foreground tabular-nums">{scoreLabel(match.score)}</span>
       ) : (
-        !match.holdsTime && <span className="text-right text-muted-foreground">No time on the Pitch</span>
+        !match.hasTime && <span className="text-right text-muted-foreground">No time on the Pitch</span>
       )}
       <Button id={openButtonId(match)} type="button" size="sm" variant={isDue ? "default" : "outline"} aria-label={`${isDue ? "Enter the score of" : "Open"} ${title}`} onClick={onOpen}>
         {isDue ? "Enter score" : "Open"}

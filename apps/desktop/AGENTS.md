@@ -81,10 +81,10 @@ apps/desktop/
 - A clash, or times the API refuses, stops the owner before the review and before publishing. Warnings need "Publish anyway", which counts only for the warnings on screen: they are checked once more, and nothing is sent when they have changed.
 - After a lost answer the check pauses, because the published tournament's own matches would look like clashes. "Try again" sends the same request with the same key.
 - `EntryActions` (accept, decline, the Entry Fee) is the same on a tournament's page and in Needs your action. Needs your action also reads `getTournamentsToAnswer`: when it or the action queue fails, the other still shows, and only the count is unavailable.
-- The query keys of published tournaments start with `queryKeys.tournamentsAll()`, so one invalidation refreshes the list, the page and Needs your action. Matches take time from the Pitches, so publishing, the Draw and cancelling also call `invalidateOwnerBookingQueries`.
+- The query keys of published tournaments start with `queryKeys.tournamentsAll()`, so one invalidation refreshes the list, the page and Needs your action. Matches take time from the Pitches and Entry Fees count in Insights, so publishing and every command on a tournament or a match go through `refreshTournaments`, which also calls `invalidateOwnerBookingQueries`. A paid mark refreshes Insights.
 - The panel of one match is held by `BookingPanelsProvider` too: `openTournamentMatch(tournament, matchId, focusAfter)`. A score or a move can take away what opened the panel, now or once the page has refreshed, so `focusAfter` is the id of something on the page that stays and can take the focus.
 - `useTournamentCommand` runs its commands. It doesn't wait for the refresh, because no panel closes while a command is pending.
-- The API says what a match allows (`holdsTime`, `canMove`, `missingScore`), so never work that out here.
+- The API says what a match allows (`hasTime`, `canMove`, `missingScore`), so never work that out here. Whether a Team can still be removed is the one rule copied from it (`hasMatchesLeft`, the API's `isStillIn`).
 - A tournament match with two Teams also has a Booking. Today and Schedule read the matches with `getTournamentMatches` and leave those Bookings out (`ordinaryBookings`).
 - The API refuses an Admin, as for Insights. An Admin's Today and Schedule show the Bookings of the matches instead.
 - A day field is a `DayInput`: without a latest day, Chromium takes years of six digits.

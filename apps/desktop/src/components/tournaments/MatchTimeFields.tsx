@@ -16,7 +16,8 @@ export function typedMatchTime({ pitchId, startAt }: { pitchId: string; startAt:
   return { pitchId, day: dateStr, time: timeStr };
 }
 
-/** Where a form sends the focus when no day is chosen. */
+/** Where the focus goes when the form opens, and when no day is chosen. */
+export const MOVE_PITCH_ID = "move-pitch";
 export const MOVE_DAY_ID = "move-day";
 
 interface MatchTimeFieldsProps {
@@ -33,8 +34,8 @@ export function MatchTimeFields({ value, onChange, pitches, isDayMissing }: Matc
   return (
     <>
       <Field>
-        <FieldLabel htmlFor="move-pitch">Pitch</FieldLabel>
-        <NativeSelect id="move-pitch" className="w-full" value={value.pitchId} onChange={(e) => onChange({ ...value, pitchId: e.target.value })}>
+        <FieldLabel htmlFor={MOVE_PITCH_ID}>Pitch</FieldLabel>
+        <NativeSelect id={MOVE_PITCH_ID} className="w-full" value={value.pitchId} onChange={(e) => onChange({ ...value, pitchId: e.target.value })}>
           {pitches.map((pitch) => (
             <NativeSelectOption key={pitch.id} value={pitch.id}>
               {pitch.name}

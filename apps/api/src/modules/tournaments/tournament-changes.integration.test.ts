@@ -214,13 +214,13 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       expect(entry).toMatchObject({ state: "WITHDRAWN", team: { id: leaving } });
       tournament = await read(tournament);
       expect(matchOf(tournament, played!.number).score).toEqual({ homeScore: 1, awayScore: 1, shootout: null, walkover: false });
-      expect(matchOf(tournament, played!.number)).toMatchObject({ holdsTime: true, canMove: false });
+      expect(matchOf(tournament, played!.number)).toMatchObject({ hasTime: true, canMove: false });
       expect(left).toHaveLength(2);
       for (const match of left) {
         const isHome = match.homeTeam!.id === leaving;
         expect(matchOf(tournament, match.number)).toMatchObject({
           bookingId: null,
-          holdsTime: false,
+          hasTime: false,
           canMove: false,
           score: { homeScore: isHome ? 0 : 3, awayScore: isHome ? 3 : 0, walkover: true },
         });
@@ -334,7 +334,7 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       const endAt = new Date(new Date(startAt).getTime() + HOUR_MS).toISOString();
       const by = new Date(new Date(endAt).getTime() + 12 * HOUR_MS).toISOString();
       expect(after).toEqual({ ...match, startAt, endAt, missingScore: { from: "PITCH_OWNER", by } });
-      expect(after).toMatchObject({ holdsTime: true, canMove: true });
+      expect(after).toMatchObject({ hasTime: true, canMove: true });
 
       const { token } = captainOf(homeTeam!.id);
       expect((await send("get", `/api/v1/bookings/${bookingId}`, token)).body).toMatchObject({ status: "CONFIRMED", startAt, endAt });
@@ -423,11 +423,11 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       // The groups were the days before, and the knockout is still to come.
       tournament = await playGroups(tournament, owner, 10 * 24 * HOUR_MS);
       expect(matchOf(tournament, 13)).toMatchObject({ homeTeam: teamAt(tournament, "A1"), bookingId: null });
-      expect(matchOf(tournament, 13)).toMatchObject({ holdsTime: false, canMove: true, missingScore: null });
+      expect(matchOf(tournament, 13)).toMatchObject({ hasTime: false, canMove: true, missingScore: null });
 
       const startAt = new Date(new Date(matchOf(tournament, 13).startAt).getTime() - 6 * HOUR_MS).toISOString();
       const moved = matchOf(await move(tournament, 13, { pitchId, startAt }), 13);
-      expect(moved).toMatchObject({ startAt, bookingId: expect.any(String), matchId: expect.any(String), holdsTime: true });
+      expect(moved).toMatchObject({ startAt, bookingId: expect.any(String), matchId: expect.any(String), hasTime: true });
       expect(await book({ pitchId, startAt })).toBe(409);
     });
 
@@ -451,6 +451,12 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
       await prisma.match.update({ where, data: { createdAt: new Date(Date.now() - 13 * HOUR_MS) } });
       await runJob("score-request", matchId!);
       expect(await prisma.match.findUnique({ where })).toMatchObject({ status: "AWAITING_RESULTS" });
+      // Once one has given it, the match was played, so it stays where it is.
+      const { token } = captainOf(matchOf(tournament, 13).homeTeam!.id);
+      const given = await send("post", `/api/v1/matches/${matchId}/result-submissions`, token, { homeScore: 1, awayScore: 0 });
+      expect(given.status, JSON.stringify(given.body)).toBeLessThan(300);
+      expect(matchOf(await read(tournament), 13)).toMatchObject({ canMove: false, missingScore: { from: "CAPTAINS" } });
+      await prisma.matchResultSubmission.deleteMany({ where: { matchId: matchId! } });
       // Neither gives it, so an Admin is asked.
       await prisma.match.update({ where, data: { scoreRequestedAt: new Date(Date.now() - 13 * HOUR_MS) } });
       await runJob("captain-score-deadline", matchId!);
@@ -506,7 +512,7 @@ describe("Changes to a tournament (#366)", { timeout: 60_000 }, () => {
     const cancelled = await read(tournament);
     expect(cancelled).toMatchObject({ status: "CANCELLED", winner: null });
     // The score of a match played can still be entered.
-    expect(cancelled.matches.filter((match) => match.holdsTime).map((match) => match.number)).toEqual([1, 2]);
+    expect(cancelled.matches.filter((match) => match.hasTime).map((match) => match.number)).toEqual([1, 2]);
     expect(cancelled.matches.filter((match) => match.missingScore).map((match) => match.number)).toEqual([2]);
     expect(cancelled.matches.some((match) => match.canMove)).toBe(false);
     // Every time to come, also of the knockout, whose Teams weren't known.

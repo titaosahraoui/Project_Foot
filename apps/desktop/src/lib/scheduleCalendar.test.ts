@@ -372,10 +372,10 @@ describe("buildPitchWeekSchedule", () => {
       tournamentMatches: [
         match("sunday", mockPitch.id, "2026-09-13T19:00:00.000Z", "2026-09-13T20:00:00.000Z"),
         match("other Pitch", "p2", "2026-09-13T19:00:00.000Z", "2026-09-13T20:00:00.000Z"),
-        match("tuesday", mockPitch.id, "2026-09-15T19:00:00.000Z", "2026-09-15T20:00:00.000Z"),
+        match("across midnight", mockPitch.id, "2026-09-15T22:30:00.000Z", "2026-09-15T23:30:00.000Z"), // 23:30 to 00:30 in Algiers
       ],
     });
-    expect(schedule.days.map((day) => day.tournamentMatches.map((m) => m.id))).toEqual([["sunday"], [], ["tuesday"], [], [], [], []]);
+    expect(schedule.days.map((day) => day.tournamentMatches.map((m) => m.id))).toEqual([["sunday"], [], ["across midnight"], ["across midnight"], [], [], []]);
     expect(schedule.days[0]?.totalBookingsCount).toBe(2);
     expect(schedule.totals).toMatchObject({ totalBookings: 3, confirmedBookings: 1, tournamentMatches: 2 });
   });

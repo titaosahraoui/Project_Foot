@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { ReportTournamentNoShowInput, TournamentMatch, TournamentScoreInput } from "@footconnect/shared";
+import { TOURNAMENT_MOVE_NOTICE_HOURS, type ReportTournamentNoShowInput, type Tournament, type TournamentMatch, type TournamentScoreInput } from "@footconnect/shared";
 import { ScoreStepper } from "@/components/matches/ScoreStepper";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,7 @@ type Side = "home" | "away";
 type Team = NonNullable<TournamentMatch["homeTeam"]>;
 
 interface MatchResultFormProps {
-  tournamentId: string;
+  tournament: Pick<Tournament, "id" | "status">;
   match: TournamentMatch;
   teams: Record<Side, Team>;
 }
@@ -21,16 +21,16 @@ const SIDES = ["home", "away"] as const;
 const LEVEL = { homeScore: 0, awayScore: 0 };
 
 /** The Pitch Owner's score of a match that has ended, with its penalties, or a Walkover for a Team that didn't come. */
-export function MatchResultForm({ tournamentId, match, teams }: MatchResultFormProps) {
+export function MatchResultForm({ tournament, match, teams }: MatchResultFormProps) {
   const [form, setForm] = useState<ScoreForm>({ ...LEVEL, shootout: LEVEL });
   const [absent, setAbsent] = useState<readonly Side[]>([]);
   const [tried, setTried] = useState(false);
   const enterScore = useTournamentCommand({
-    run: (input: TournamentScoreInput, key) => api.enterTournamentScore(tournamentId, match.id, input, key),
+    run: (input: TournamentScoreInput, key) => api.enterTournamentScore(tournament.id, match.id, input, key),
     success: "The score is saved.",
   });
   const reportNoShow = useTournamentCommand({
-    run: (input: ReportTournamentNoShowInput, key) => api.reportTournamentNoShow(tournamentId, match.id, input, key),
+    run: (input: ReportTournamentNoShowInput, key) => api.reportTournamentNoShow(tournament.id, match.id, input, key),
     success: "The no-show is saved.",
   });
 
@@ -116,7 +116,9 @@ export function MatchResultForm({ tournamentId, match, teams }: MatchResultFormP
           {absent.length === 2
             ? `Both Teams lose${match.stage === "FINAL" ? ", and nobody wins the tournament" : ""}.`
             : `${teams[absent[0] === "home" ? "away" : "home"].name} wins 3–0, a Walkover.`}{" "}
-          It counts as a no-show, unless the match was moved with less than 24 hours&apos; notice.
+          {tournament.status === "CANCELLED"
+            ? "The tournament is cancelled, so no Team's reliability changes."
+            : `It counts as a no-show, unless the match was moved with less than ${TOURNAMENT_MOVE_NOTICE_HOURS} hours' notice.`}
         </p>
       ) : (
         <div className="grid gap-3">{SIDES.map((side) => stepper(side, "score"))}</div>
