@@ -186,7 +186,7 @@ All of them need Spec 26 first.
 ### [27.4] Mobile: propose and host
 
 - [x] A Captain can propose in under 3 minutes
-- [x] The Host can answer Teams, mark fees and make the draw at the largest text size and with a screen reader
+- [ ] The Host can answer Teams, mark fees and make the draw at the largest text size and with a screen reader. _Checked in a browser on a very narrow page, and by the name of each button. Still to check on a phone, with VoiceOver and TalkBack._
 - [x] The page always says who collects the Entry Fee
 
 Every slice also passes `pnpm typecheck && pnpm lint && pnpm test`, and the API integration tests or `pnpm gate:client` where it touches them. The dashboard is checked headless.
