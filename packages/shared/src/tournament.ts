@@ -91,8 +91,10 @@ const matchTimeSchema = z.object({
 const scheduleSchema = scheduleTermsSchema.extend({
   matches: z.array(matchTimeSchema.extend({ number: z.number().int().min(1) }).strict()),
 });
+/** A match length, and a time and a Pitch for every match. */
+export const tournamentScheduleTimesSchema = scheduleSchema.pick({ durationMinutes: true, matches: true });
 
-const hasEveryMatchOnce = ({ places, matches }: z.infer<typeof scheduleSchema>) => {
+export const hasEveryMatchOnce = ({ places, matches }: Pick<z.infer<typeof scheduleSchema>, "places" | "matches">) => {
   const count = TOURNAMENT_MATCH_COUNT[places];
   const numbers = new Set(matches.map((match) => match.number));
   return matches.length === count && numbers.size === count && Math.max(...numbers) === count;
@@ -135,15 +137,15 @@ export const updateTournamentSchema = detailsSchema
   .strict();
 export type UpdateTournamentInput = z.infer<typeof updateTournamentSchema>;
 
-const reasonSchema = z.string().trim().min(1, "Give a reason").max(BOOKING_MESSAGE_MAX_LENGTH);
+export const tournamentReasonSchema = z.string().trim().min(1, "Give a reason").max(BOOKING_MESSAGE_MAX_LENGTH);
 
-export const cancelTournamentSchema = z.object({ reason: reasonSchema }).strict();
+export const cancelTournamentSchema = z.object({ reason: tournamentReasonSchema }).strict();
 export type CancelTournamentInput = z.infer<typeof cancelTournamentSchema>;
 
 /** Another time for one match, until it kicks off. It is refused like publishing, with the same `details`. */
 export const moveTournamentMatchSchema = matchTimeSchema
   .extend({
-    reason: reasonSchema,
+    reason: tournamentReasonSchema,
     /** The Host has seen the warnings and goes ahead. */
     acceptWarnings: z.boolean().default(false),
   })
@@ -163,7 +165,7 @@ export const reportTournamentNoShowSchema = z
   .strict();
 export type ReportTournamentNoShowInput = z.infer<typeof reportTournamentNoShowSchema>;
 
-const plannedMatchSchema = z.object({
+export const plannedTournamentMatchSchema = z.object({
   number: z.number().int().min(1),
   stage: tournamentStageSchema,
   /** A to D, for a group match. */
@@ -191,7 +193,7 @@ export type TournamentWarning = z.infer<typeof tournamentWarningSchema>;
  */
 export const tournamentScheduleSchema = z.object({
   matches: z.array(
-    plannedMatchSchema.extend({
+    plannedTournamentMatchSchema.extend({
       clashes: z.array(directBookingClashSchema),
       warnings: z.array(tournamentWarningSchema),
     }),
@@ -199,12 +201,17 @@ export const tournamentScheduleSchema = z.object({
 });
 export type TournamentSchedule = z.infer<typeof tournamentScheduleSchema>;
 
+export const tournamentPitchSchema = z
+  .object({ id: z.string().uuid(), name: z.string(), address: z.string() })
+  .strict();
+export type TournamentPitch = z.infer<typeof tournamentPitchSchema>;
+
 export const tournamentTeamSchema = z
   .object({ id: z.string().uuid(), name: z.string(), logoUrl: z.string().nullable() })
   .strict();
 export type TournamentTeam = z.infer<typeof tournamentTeamSchema>;
 
-export const tournamentMatchSchema = plannedMatchSchema
+export const tournamentMatchSchema = plannedTournamentMatchSchema
   .extend({
     id: z.string().uuid(),
     /** Null until the Draw, or until the round before has decided it. */
@@ -336,7 +343,7 @@ export const withdrawTournamentEntrySchema = z
   .strict();
 export type WithdrawTournamentEntryInput = z.infer<typeof withdrawTournamentEntrySchema>;
 
-export const removeTournamentEntrySchema = z.object({ reason: reasonSchema }).strict();
+export const removeTournamentEntrySchema = z.object({ reason: tournamentReasonSchema }).strict();
 export type RemoveTournamentEntryInput = z.infer<typeof removeTournamentEntrySchema>;
 
 export const updateEntryFeePaymentSchema = z
@@ -429,7 +436,7 @@ export const playerTournamentSchema = tournamentSchema
   .extend({
     host: z.object({ displayName: z.string() }).strict(),
     /** Where its matches are played. */
-    pitches: z.array(z.object({ id: z.string().uuid(), name: z.string(), address: z.string() }).strict()),
+    pitches: z.array(tournamentPitchSchema),
     /** The Teams accepted, in the order they asked. */
     teams: z.array(tournamentTeamSchema),
     entries: z.array(playerEntrySchema),

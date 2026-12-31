@@ -102,6 +102,12 @@ export async function handleLifecycleJob(
     case "tournament-withdrawal": {
       return tournamentsService.withdrawArchivedTeam(resourceId);
     }
+    case "tournament-answer-deadline": {
+      return tournamentsService.expireProposal(resourceId);
+    }
+    case "tournament-answer-reminder": {
+      return tournamentsService.sendAnswerReminder(resourceId, reminderClock(deadlineDate));
+    }
     default: {
       const exhaustiveCheck: never = jobName;
       throw new Error(`Unhandled lifecycle job name: ${exhaustiveCheck}`);
@@ -192,6 +198,8 @@ export async function reconcileLifecycleDeadlines(
     entryClosings,
     drawDeadlines,
     withdrawals,
+    answerDeadlines,
+    answerReminders,
   ] = await Promise.all([
     matchmakingService.getActiveAvailabilityDeadlines(),
     matchmakingService.getActiveChallengeDeadlines(),
@@ -210,6 +218,8 @@ export async function reconcileLifecycleDeadlines(
     tournamentsService.getActiveEntryClosings(),
     tournamentsService.getActiveDrawDeadlines(),
     tournamentsService.getActiveWithdrawals(now),
+    tournamentsService.getActiveAnswerDeadlines(),
+    tournamentsService.getActiveAnswerReminders(now),
   ]);
 
   const allJobs: Array<{
@@ -262,6 +272,8 @@ export async function reconcileLifecycleDeadlines(
     ...entryClosings.map((r) => ({ jobName: "tournament-entries-close" as const, ...r })),
     ...drawDeadlines.map((r) => ({ jobName: "tournament-draw" as const, ...r })),
     ...withdrawals.map((r) => ({ jobName: "tournament-withdrawal" as const, ...r })),
+    ...answerDeadlines.map((r) => ({ jobName: "tournament-answer-deadline" as const, ...r })),
+    ...answerReminders.map((r) => ({ jobName: "tournament-answer-reminder" as const, ...r })),
   ];
 
   let enqueuedCount = 0;

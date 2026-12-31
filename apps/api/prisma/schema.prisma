@@ -206,6 +206,7 @@ model Pitch {
   directBookings    DirectBooking[]
   weeklyBookings    WeeklyBooking[]
   tournamentMatches TournamentMatch[]
+  proposedTournaments Tournament[] @relation("proposedTournaments")
   gameOptions       GameOption[]
 
   @@map("pitches")
@@ -321,6 +322,7 @@ model Team {
   opponentRatingHistories RatingHistory[]    @relation("opponentRatingHistories")
   playerRatingHistories   PlayerRatingHistory[]
   tournamentEntries    TournamentEntry[]
+  proposedTournaments  Tournament[]          @relation("proposedTournaments")
   homeTournamentMatches TournamentMatch[]     @relation("homeTournamentMatches")
   awayTournamentMatches TournamentMatch[]     @relation("awayTournamentMatches")
 
@@ -1012,6 +1014,17 @@ enum TournamentStatus {
   /// The draw is made: every Team knows its group.
   DRAWN
   CANCELLED
+  /// A Player asked to host it, and the Pitch Owner hasn't answered (Spec 27). From here on, what
+  /// is a proposal and not yet a tournament.
+  PROPOSED
+  /// The Pitch Owner made an offer, and the Host hasn't answered. Its matches hold their times.
+  OFFERED
+  /// The proposal, by the Pitch Owner.
+  DECLINED
+  /// The offer, by the Host. Or the Host took the proposal back.
+  REFUSED
+  /// Nobody answered in time.
+  EXPIRED
 }
 
 enum TournamentEntryState {
@@ -1032,33 +1045,51 @@ enum TournamentStage {
 
 model Tournament {
   id                  String           @id @default(uuid())
-  /// Who runs it. In Spec 26 that is always the Pitch Owner.
+  /// Who runs it: the Pitch Owner, or the Player who proposed it.
   hostId              String
   pitchOwnerId        String
   city                City
   name                String
   format              MatchFormat
-  durationMinutes     Int
+  /// Null until the Pitch Owner makes an offer.
+  durationMinutes     Int?
   /// 8 or 16.
   places              Int
-  entryFeeAmountMinor Int
+  /// Null, like the prize and the closing date, until entries open. Then the database refuses it
+  /// (see the migration of Spec 27).
+  entryFeeAmountMinor Int?
   currency            String           @default("DZD")
-  prize               String
+  prize               String?
   note                String?
-  closesAt            DateTime         @db.Timestamptz(3)
+  closesAt            DateTime?        @db.Timestamptz(3)
   status              TournamentStatus @default(OPEN)
   cancelledAt         DateTime?
+  /// Also why the Pitch Owner declined a proposal.
   cancellationReason  String?
+  /// What the Player proposed. All null when the Pitch Owner is the Host from the start.
+  hostTeamId          String?
+  proposedPitchId     String?
+  firstDay            DateTime?        @db.Date
+  lastDay             DateTime?        @db.Date
+  /// The evenings that suit them, from 0 for Sunday to 6.
+  weekdays            Int[]            @default([])
+  message             String?
+  /// Until when the Pitch Owner (PROPOSED) or the Host (OFFERED) can answer.
+  respondBy           DateTime?        @db.Timestamptz(3)
+  /// The Price: what the Host pays the Pitch Owner for the Pitches, whatever Teams enter.
+  priceAmountMinor    Int?
   drawnAt             DateTime?
   /// With each Entry's drawStrength, it gives the same groups again (draw.ts).
   drawSeed            String?
   createdAt           DateTime         @default(now())
   updatedAt           DateTime         @updatedAt
 
-  host       User              @relation("hostedTournaments", fields: [hostId], references: [id], onDelete: Cascade)
-  pitchOwner User              @relation("ownedTournaments", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
-  matches    TournamentMatch[]
-  entries    TournamentEntry[]
+  host          User              @relation("hostedTournaments", fields: [hostId], references: [id], onDelete: Cascade)
+  pitchOwner    User              @relation("ownedTournaments", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
+  hostTeam      Team?             @relation("proposedTournaments", fields: [hostTeamId], references: [id], onDelete: SetNull)
+  proposedPitch Pitch?            @relation("proposedTournaments", fields: [proposedPitchId], references: [id], onDelete: SetNull)
+  matches       TournamentMatch[]
+  entries       TournamentEntry[]
 
   @@map("tournaments")
 }

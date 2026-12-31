@@ -6,6 +6,8 @@ export const REMINDER_HOURS = {
   requestBooking: 2,
   submitScore: 12,
   answerBookingRequest: 1,
+  /** A proposal, for the Pitch Owner, and an offer, for its Host (Spec 27). */
+  answerTournamentProposal: 12,
 } as const;
 
 /** With less time than this to act, the first notification was recent: no reminder. */

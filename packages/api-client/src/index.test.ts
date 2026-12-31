@@ -275,6 +275,56 @@ describe("ApiClient - Bookings methods", () => {
     ]);
   });
 
+  it("Tournament proposal methods call the Host's and the Pitch Owner's endpoints, and saving ones carry their key", async () => {
+    const calls: string[] = [];
+    global.fetch = vi.fn().mockImplementation(async (url, init) => {
+      const key = new Headers(init?.headers).get("Idempotency-Key");
+      const path = String(url).replace("https://api.test/api/v1/tournaments", "");
+      calls.push([init?.method ?? "GET", path, key].filter((part) => part !== null).join(" "));
+      return { ok: true, text: async () => "{}" } as Response;
+    });
+
+    const client = createApiClient({ baseUrl: "https://api.test", surface: "mobile" });
+    const respondBy = "2027-01-05T19:00:00.000Z";
+    await client.getTournamentHosting();
+    await client.proposeTournament(
+      {
+        teamId: "team-1",
+        pitchId: "p-1",
+        name: "Bab El Oued Cup",
+        format: "FIVE_A_SIDE",
+        places: 8,
+        firstDay: "2027-02-01",
+        lastDay: "2027-02-14",
+        weekdays: [4, 5, 6],
+      },
+      "key-1",
+    );
+    await client.getTournamentProposal("t-1");
+    await client.confirmTournamentOffer(
+      "t-1",
+      { respondBy, entryFeeAmountMinor: 0, prize: "A cup", closesAt: "2027-01-20T19:00:00.000Z" },
+      "key-2",
+    );
+    await client.refuseTournamentProposal("t-1", { respondBy }, "key-3");
+    await client.listTournamentProposals();
+    await client.declineTournamentProposal("t-1", { reason: "Closed" }, "key-4");
+    await client.offerTournament("t-1", { durationMinutes: 60, priceAmountMinor: 0, matches: [] }, "key-5");
+    await client.withdrawTournamentOffer("t-1", "key-6");
+
+    expect(calls).toEqual([
+      "GET /hosting",
+      "POST /proposals key-1",
+      "GET /proposals/t-1",
+      "POST /proposals/t-1/confirm key-2",
+      "POST /proposals/t-1/refuse key-3",
+      "GET /proposals",
+      "POST /proposals/t-1/decline key-4",
+      "POST /proposals/t-1/offer key-5",
+      "POST /proposals/t-1/withdraw-offer key-6",
+    ]);
+  });
+
   it("Tournament methods call the Host's and the Player's endpoints, and saving ones carry their key", async () => {
     const calls: string[] = [];
     global.fetch = vi.fn().mockImplementation(async (url, init) => {

@@ -119,17 +119,24 @@ import type {
   WeeklyBookingCheck,
   CancelTournamentInput,
   CheckTournamentScheduleInput,
+  ConfirmTournamentOfferInput,
+  DeclineTournamentProposalInput,
   HostedTournament,
   MoveTournamentMatchInput,
+  OfferTournamentInput,
   PlayerTournament,
   PlayerTournaments,
+  ProposeTournamentInput,
   ProposeTournamentScheduleInput,
   PublishTournamentInput,
+  RefuseTournamentProposalInput,
   RemoveTournamentEntryInput,
   ReportTournamentNoShowInput,
   Tournament,
   TournamentEntry,
   TournamentEntryCheck,
+  TournamentHosting,
+  TournamentProposal,
   TournamentSchedule,
   TournamentScoreInput,
   TournamentWon,
@@ -453,6 +460,32 @@ export interface ApiClient {
     input: WithdrawTournamentEntryInput,
     idempotencyKey: string,
   ): Promise<TournamentEntry>;
+
+  // A Player's tournament until entries open. Each command returns the proposal, and once confirmed
+  // it is a tournament with the same id.
+  getTournamentHosting(): Promise<TournamentHosting>;
+  proposeTournament(input: ProposeTournamentInput, idempotencyKey: string): Promise<TournamentProposal>;
+  getTournamentProposal(id: string): Promise<TournamentProposal>;
+  /** For the Host: takes the offer, or refuses it, which also takes back a proposal without one. */
+  confirmTournamentOffer(
+    id: string,
+    input: ConfirmTournamentOfferInput,
+    idempotencyKey: string,
+  ): Promise<TournamentProposal>;
+  refuseTournamentProposal(
+    id: string,
+    input: RefuseTournamentProposalInput,
+    idempotencyKey: string,
+  ): Promise<TournamentProposal>;
+  /** For the Pitch Owner: what waits for them or for the Host, the most urgent first. */
+  listTournamentProposals(): Promise<TournamentProposal[]>;
+  declineTournamentProposal(
+    id: string,
+    input: DeclineTournamentProposalInput,
+    idempotencyKey: string,
+  ): Promise<TournamentProposal>;
+  offerTournament(id: string, input: OfferTournamentInput, idempotencyKey: string): Promise<TournamentProposal>;
+  withdrawTournamentOffer(id: string, idempotencyKey: string): Promise<TournamentProposal>;
 
   // What an owner's Pitches bring in, and the Bookings behind it
   getInsights(query: InsightsQuery): Promise<Insights>;
@@ -1005,6 +1038,44 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
         body: json(input),
+      }),
+    getTournamentHosting: () => request<TournamentHosting>("/api/v1/tournaments/hosting"),
+    proposeTournament: (input, idempotencyKey) =>
+      request<TournamentProposal>("/api/v1/tournaments/proposals", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    getTournamentProposal: (id) => request<TournamentProposal>(`/api/v1/tournaments/proposals/${id}`),
+    confirmTournamentOffer: (id, input, idempotencyKey) =>
+      request<TournamentProposal>(`/api/v1/tournaments/proposals/${id}/confirm`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    refuseTournamentProposal: (id, input, idempotencyKey) =>
+      request<TournamentProposal>(`/api/v1/tournaments/proposals/${id}/refuse`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    listTournamentProposals: () => request<TournamentProposal[]>("/api/v1/tournaments/proposals"),
+    declineTournamentProposal: (id, input, idempotencyKey) =>
+      request<TournamentProposal>(`/api/v1/tournaments/proposals/${id}/decline`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    offerTournament: (id, input, idempotencyKey) =>
+      request<TournamentProposal>(`/api/v1/tournaments/proposals/${id}/offer`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    withdrawTournamentOffer: (id, idempotencyKey) =>
+      request<TournamentProposal>(`/api/v1/tournaments/proposals/${id}/withdraw-offer`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
       }),
     getInsights: (query) =>
       request<Insights>(`/api/v1/bookings/owner/insights${insightsQueryString(query)}`),

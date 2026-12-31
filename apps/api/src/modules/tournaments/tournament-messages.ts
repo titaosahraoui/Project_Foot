@@ -21,6 +21,23 @@ export async function announceOpening(tournamentId: string, tx: RepositoryContex
   await notificationsService.recordOutboxEvent(openedKey(tournamentId), "tournament.opened", payload, tx);
 }
 
+/** Tells one of the two about a Player's tournament while it is a proposal. Each deadline or answer counts once. */
+export async function announceProposal(
+  { id: tournamentId, name: tournamentName }: { id: string; name: string },
+  recipientUserId: string,
+  event: notificationsService.TournamentProposalEvent,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  const payload: notificationsService.TournamentProposalPayload = { tournamentId, tournamentName, recipientUserId, ...event };
+  await notificationsService.recordOutboxEvent(
+    `${event.eventType}:${tournamentId}:${now.getTime()}`,
+    event.eventType,
+    payload,
+    tx,
+  );
+}
+
 /**
  * Tells the Team's Captain what became of its Entry, and returns them. A Team can enter again, so
  * each time counts.

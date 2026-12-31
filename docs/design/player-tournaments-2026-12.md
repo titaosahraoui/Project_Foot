@@ -1,6 +1,6 @@
 # Spec 27: Player tournaments
 
-> **Status:** approved by the owner on 30 December 2026. Tracked in #361. Vocabulary: `GLOSSARY.md`. Not built yet.
+> **Status:** approved by the owner on 30 December 2026. Tracked in #361. Vocabulary: `GLOSSARY.md`. Being built, in four slices: #379 to #382.
 >
 > It builds on Spec 26: [`tournaments-2026-12.md`](tournaments-2026-12.md). Every rule there applies here, except where this spec says otherwise.
 

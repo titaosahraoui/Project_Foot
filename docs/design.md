@@ -206,7 +206,7 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 - Today warns when one to three dates are left. With none left it has ended, and can still be extended until its customer is erased.
 - The customer it keeps for Extend is erased 12 months after its last date ends.
 
-### Tournaments _(spec #360)_
+### Tournaments _(spec #360, #361)_
 
 A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API runs one from publication to the final, with its Walkovers, changes and deadlines. In the dashboard, a Pitch Owner publishes one, answers its Teams, makes the Draw and runs it to the final. In the Player app, a Player finds one, follows it and plays its matches, and a Captain asks to enter, withdraws and disputes a score. Who hears what is under [Messages about a Tournament](#messages-about-a-tournament).
 
@@ -219,6 +219,17 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - Entries close at least 48 hours before the first match. The Host can move the closing date until the Draw, also after it has passed.
 - The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws. Undoing the mark, before any Team is accepted, unlocks them.
 - The match length and the number of places never change, because every match time depends on them. The Host cancels and publishes another.
+
+**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md). The API only, so far: #379)_
+
+A Player can host one with a Pitch Owner's agreement. Until entries open it is a Tournament Proposal: a `Tournament` in the state `PROPOSED`, `OFFERED`, `DECLINED`, `REFUSED` or `EXPIRED`. Only its Host and that Pitch Owner can see it, and no command of a Tournament works on it.
+
+- **Who can propose one:** the Captain of an active Team with a Verified Result, who hosts no other. One counts from the proposal until its last match, unless it is declined, refused, expired or cancelled. A Host who stops being Captain stays the Host.
+- **The proposal** goes to the owner of one Pitch: name, Format, places, first and last day, the evenings that suit, and a message. The Pitch needs a Game Option in that Format. The first day is at least 7 days away, and there are at least 5 evenings for 8 Teams or 6 for 16. It holds no time.
+- **The Pitch Owner has 3 days** to decline it with a reason, or to make an offer: a time for every match, on their Pitches in the same City, and one Price for all of it. The days and evenings asked for are a wish, which nothing checks. The first match is at least 4 days away, because the Host has 48 hours to answer and entries close 48 hours before it.
+- **The offer holds its times** from the moment it is sent. It can't change: the Pitch Owner withdraws it, which frees the times and gives them 3 more days, and makes another.
+- **The Host has 48 hours** to confirm or refuse. Confirming sets the Entry Fee, the prize and the closing date, and opens the Tournament with its times. An answer names the offer it was looking at, so nobody confirms one they haven't seen.
+- A proposal the Host takes back is `REFUSED` too. Whatever nobody answers in time expires, and its times are free again. Until the job has run they stay held, but it can't be answered any more.
 
 **Who sees it**
 
@@ -804,7 +815,7 @@ _(spec #312)_
 
 ### Messages about a Tournament
 
-_(spec #360, #370)_
+_(spec #360, #370, #361)_
 
 | When                                                | Who is told                                                                                        | Push group              |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
@@ -816,6 +827,17 @@ _(spec #360, #370)_
 | A match is moved                                    | The Captains, and Players who aren't Out, with the Host's reason                                   | Match day               |
 | The Pitch Owner enters a score                      | Both Captains, with the score and until when they can dispute it                                   | Match day               |
 
+While a Player's Tournament is a proposal:
+
+| When                                                             | Who is told                                                        | Push group              |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------ | ----------------------- |
+| A proposal arrives, and 12 hours before it expires               | The Pitch Owner                                                    | None                    |
+| An offer arrives, and 12 hours before it expires                 | The Host, with the Price                                           | Challenges and Bookings |
+| The proposal is declined, or expires                             | The Host, with the Pitch Owner's reason                            | Challenges and Bookings |
+| The Host confirms or refuses the offer, or lets it expire        | The Pitch Owner                                                    | None                    |
+
+- These name the Team and the Tournament, never the Player: their account can be deleted, and the messages stay.
+- Taking a proposal back, or withdrawing an offer, sends nothing. The Host of a Tournament isn't told that it opens.
 - A Team has no preferred Format of its own, so its saved Lineups stand for it.
 - An Entry nobody answered is declined when entries close or at the Draw, and its Captain is told then. They are told again if the Host moves the closing date and it waits for an answer once more.
 - A knockout match that moves before both its Teams are known tells nobody. They first hear of it with its new time.
@@ -832,7 +854,7 @@ _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each plat
 
 | Group                       | Events                                                                                                                           |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders. A Tournament that opens or is cancelled, and a Team's Entry |
+| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders. A Tournament that opens or is cancelled, a Team's Entry, and the answers to a proposal of yours |
 | **Match day**               | Every message about a match, a Tournament's Draw, moved matches and scores, score requested and its reminder, a majority or a dispute, a Booking outcome to review |
 | **Results**                 | Team Elo updated, Promotion, first Division, result or outcome resolved                                                          |
 | **Your Teams**              | An invitation to a Team, a Player who joined yours _(spec #314)_                                                                  |
