@@ -149,6 +149,14 @@ export async function deleteNotificationsOf(userId: string, tx: RepositoryContex
   await repo.deleteEvents(playerJoinedKey(userId), tx);
 }
 
+/** How a message ends with the reason someone gave, or without it once it is erased. */
+const reasonGiven = (reason: string | undefined) => (reason ? `: “${reason}”` : ".");
+
+/** Takes the reason out of these events and of everyone's notifications of them. */
+export async function eraseReasons(eventKeyPrefixes: string[], tx: RepositoryContext): Promise<void> {
+  for (const prefix of eventKeyPrefixes) await repo.eraseReasons(prefix, tx);
+}
+
 /** For a match that was moved: its reminders name the old time, and are sent again for the new one. */
 export async function forgetReminders(eventKeyPrefixes: string[], tx: RepositoryContext): Promise<void> {
   for (const prefix of eventKeyPrefixes) await repo.deleteEvents(prefix, tx);
@@ -499,7 +507,8 @@ export interface TournamentEntryPayload {
 export interface TournamentCancelledPayload {
   tournamentId: string;
   tournamentName: string;
-  reason: string;
+  /** Gone once the Player who gave it deletes their account. */
+  reason?: string;
   recipientUserIds: string[];
 }
 
@@ -1188,7 +1197,7 @@ export async function resolveEventNotifications(
         "tournament.entry_removed": {
           type: "TOURNAMENT_ENTRY_REMOVED",
           title: "Your Team was removed",
-          body: `${team.name} was removed from ${tournamentName}: “${reason}”`,
+          body: `${team.name} was removed from ${tournamentName}${reasonGiven(reason)}`,
         },
       }[eventType];
       return recipientUserIds.map((recipientUserId) => ({
@@ -1205,7 +1214,7 @@ export async function resolveEventNotifications(
         recipientUserId,
         type: "TOURNAMENT_CANCELLED",
         title: "Tournament cancelled",
-        body: `${tournamentName} is cancelled: “${reason}”`,
+        body: `${tournamentName} is cancelled${reasonGiven(reason)}`,
         resourceType: "tournament",
         resourceId: tournamentId,
         eventKey: `${eventKey}:${recipientUserId}`,

@@ -36,6 +36,7 @@ import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
+import * as usersService from "../users/users.service";
 import { drawGroups } from "./draw";
 import * as entriesRepo from "./entries/entries.repository";
 import { shootoutOf, winnerOf } from "./knockout";
@@ -626,11 +627,13 @@ export async function updateTournament(
 ): Promise<Tournament> {
   let hasNewDate = false;
   const record = await withTransaction(async (tx) => {
+    // An edit that waited for the Host's deletion must not write their words again.
+    if (!(await usersService.lockUser(userId, tx))) throw new HttpError(401, "User no longer exists");
     await repo.lockTournamentById(id, tx);
     const current = await requireTournament(id, tx);
     assertUpToNow(current, userId, "edit");
-    if (input.format !== undefined && input.format !== current.format && current.hostId !== current.pitchOwnerId) {
-      throw new HttpError(409, "The Format can't change: the Pitch Owner made the offer for it", "CONFLICT");
+    if (input.format !== undefined && input.format !== current.format && current.priceAmountMinor !== null) {
+      throw new HttpError(409, "The Format can't change: the offer was made for it", "CONFLICT");
     }
 
     const changesTerms = LOCKED_TERMS.some((term) => input[term] !== undefined && input[term] !== current[term]);

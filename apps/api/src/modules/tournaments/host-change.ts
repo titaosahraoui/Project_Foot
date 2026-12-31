@@ -1,6 +1,6 @@
 import type { RepositoryContext } from "../../lib/transaction";
 import { endProposalsOfHost } from "./proposals/proposals.service";
-import { announceNewHost } from "./tournament-messages";
+import { announceNewHost, eraseReasonsTold } from "./tournament-messages";
 import * as repo from "./tournaments.repository";
 
 /** What happens to a Player's tournament when they delete their account (ADR 0008). */
@@ -13,7 +13,7 @@ export { lockTournamentsOfHost } from "./tournaments.repository";
  * ends. The caller holds `lockTournamentsOfHost`, and their Teams have their new Captains already.
  */
 export async function handOverTournaments(hostId: string, now: Date, tx: RepositoryContext): Promise<void> {
-  await repo.eraseHostTexts(hostId, tx);
+  await eraseReasonsTold(await repo.eraseHostTexts(hostId, tx), tx);
   await endProposalsOfHost(hostId, now, tx);
   for (const tournament of await repo.findUnfinishedTournamentsOfHost(hostId, now, tx)) {
     await repo.updateTournament(tournament.id, { hostId: tournament.pitchOwnerId }, tx);

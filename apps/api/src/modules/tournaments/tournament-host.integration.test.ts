@@ -17,6 +17,7 @@ import {
   type Account,
   type Captain,
 } from "../../test/tournament-play";
+import { updateTournament } from "./tournaments.service";
 import { createHost, createOffer, createProposal, createTestPitch, type Host } from "../../test/tournament-proposals";
 import { algiersTime, closeTestEntries, createTestTournament, enterTestTeams } from "../../test/tournament-world";
 
@@ -201,14 +202,35 @@ describe("The Player who hosts a tournament (#380)", { timeout: 60_000 }, () => 
       expect(await typesTold(owner.id, offer.id)).toEqual(["TOURNAMENT_PROPOSED", "TOURNAMENT_OFFER_REFUSED"]);
     });
 
-    it("the reason they gave for cancelling is erased, and the Pitch Owner's stays", async () => {
+    it("the reasons they gave are erased, also in what others were told, and the Pitch Owner's stay", async () => {
       const host = await createHost();
-      const [byHost, byOwner] = [await hostedBy(host, []), await hostedBy(host, [])];
-      await command(`${byHost.id}/cancel`, host.token, { reason: "I moved away" });
+      const [captain] = captains;
+      const [byHost, byOwner] = [await hostedBy(host, [captain!]), await hostedBy(host, [captain!])];
+      const removing = await hostedBy(host, [captain!]);
+      await command(`${byHost.id}/cancel`, host.token, { reason: "Ask me on 0550 00 00 00" });
       await command(`${byOwner.id}/cancel`, owner.token, { reason: "The Pitch is flooded" });
+      const said = async ({ id }: { id: string }) => (await told(captainId(captain!), id)).map(({ body }) => body);
+      expect(await said(byHost)).toEqual([`${byHost.name} is cancelled: “Ask me on 0550 00 00 00”`]);
+      // This one waits to be sent when the account goes.
+      await command(`${removing.id}/entries/${removing.entryIds[0]}/remove`, host.token, { reason: "Ask me on 0550 00 00 00" });
       await deleteAccount(host);
+
       expect(await read(byHost.id)).toMatchObject({ hostId: host.id, cancellationReason: null });
       expect(await read(byOwner.id)).toMatchObject({ cancellationReason: "The Pitch is flooded" });
+      const team = await prisma.team.findUniqueOrThrow({ where: { id: captain!.team.id } });
+      expect(await said(byHost)).toEqual([`${byHost.name} is cancelled.`]);
+      expect(await said(removing)).toEqual([`${team.name} was removed from ${removing.name}.`]);
+      expect(await said(byOwner)).toEqual([`${byOwner.name} is cancelled: “The Pitch is flooded”`]);
+    });
+
+    it("an edit that waited for the deletion writes nothing", async () => {
+      const host = await createHost();
+      const { id } = await hostedBy(host, []);
+      await prisma.tournament.update({ where: { id }, data: { status: "DRAWN" } }); // over, so it stays theirs
+      await prisma.tournamentMatch.updateMany({ where: { tournamentId: id }, data: { startAt: algiersTime(-1, 18), endAt: algiersTime(-1, 19), holdsTime: false } });
+      await deleteAccount(host);
+      await expect(updateTournament(host.id, id, { note: "Call me on 0550 00 00 00" })).rejects.toMatchObject({ status: 401 });
+      expect(await read(id)).toMatchObject({ hostId: host.id, note: null });
     });
   });
 });

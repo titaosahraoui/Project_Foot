@@ -137,15 +137,27 @@ export function findUnfinishedTournamentsOfHost(
   );
 }
 
-/** Erases what this Host wrote to the Pitch Owner and to the Teams. The name and the prize stay: the Teams entered for them. */
-export async function eraseHostTexts(hostId: string, db: RepositoryContext): Promise<void> {
+/**
+ * Erases what this Host wrote to the Pitch Owner and to the Teams. The name and the prize stay: the
+ * Teams entered for them. Returns the tournaments they cancelled and the Entries they removed.
+ */
+export async function eraseHostTexts(
+  hostId: string,
+  db: RepositoryContext,
+): Promise<{ cancelledIds: string[]; removedEntryIds: string[] }> {
   await db.tournament.updateMany({ where: { hostId }, data: { message: null, note: null } });
-  await db.tournament.updateMany({ where: { cancelledByUserId: hostId }, data: { cancellationReason: null } });
+  const cancelled = await db.tournament.updateManyAndReturn({
+    where: { cancelledByUserId: hostId },
+    data: { cancellationReason: null },
+    select: { id: true },
+  });
   // Before the Draw, only the Host removes a Team.
-  await db.tournamentEntry.updateMany({
+  const removed = await db.tournamentEntry.updateManyAndReturn({
     where: { tournament: { hostId }, state: "REMOVED", group: null },
     data: { removalReason: null },
+    select: { id: true },
   });
+  return { cancelledIds: cancelled.map(({ id }) => id), removedEntryIds: removed.map(({ id }) => id) };
 }
 
 export function findMatchById(id: string, db: RepositoryContext = prisma): Promise<TournamentMatchRecord | null> {

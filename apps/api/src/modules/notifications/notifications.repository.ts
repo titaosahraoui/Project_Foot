@@ -161,6 +161,17 @@ export async function deleteEvents(eventKeyPrefix: string, db: RepositoryContext
   await db.notification.deleteMany({ where });
 }
 
+/** Everyone keeps their notification of these events, without the reason it ended with. */
+export async function eraseReasons(eventKeyPrefix: string, db: RepositoryContext): Promise<void> {
+  // The events first: that waits for the worker to finish sending one it has claimed.
+  await db.$executeRaw`
+    UPDATE "notification_outbox" SET "payload" = "payload" - 'reason' WHERE starts_with("eventKey", ${eventKeyPrefix})
+  `;
+  await db.$executeRaw`
+    UPDATE "notifications" SET "body" = regexp_replace("body", ': “.*”$', '.') WHERE starts_with("eventKey", ${eventKeyPrefix})
+  `;
+}
+
 // ---------------------------------------------------------------------------
 // Transactional Outbox Repository (M13-T04)
 // ---------------------------------------------------------------------------

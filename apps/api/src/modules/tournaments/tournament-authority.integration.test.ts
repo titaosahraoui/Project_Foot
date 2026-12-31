@@ -210,6 +210,9 @@ describe("Who does what in a Player's tournament (#380)", { timeout: 60_000 }, (
       entryFeeAmountMinor: 0,
       prize: "A cup",
     });
+    // Also once the Pitch Owner has taken over from a Host who left.
+    await prisma.tournament.update({ where: { id }, data: { hostId: owner.id } });
+    expect((await send("patch", `${BASE}/${id}`, owner.token, { format: "SEVEN_A_SIDE" })).status).toBe(409);
   });
 
   it("the Bookings of its matches are the Pitch Owner's", async () => {
@@ -236,6 +239,8 @@ describe("Who does what in a Player's tournament (#380)", { timeout: 60_000 }, (
     expect((await send("get", `${BASE}/${id}/entries`, host.token)).body).toHaveLength(8);
     expect((await send("get", `${BASE}/${id}/entries`, owner.token)).body).toHaveLength(8);
     expect((await send("get", `${BASE}/${id}/entries`, captains[0]!.token)).status).toBe(403);
+    // Declining is the Host's too, like accepting.
+    expect((await post(`${id}/entries/${await entryOf(id, waiting)}/decline`, owner)).status).toBe(403);
   });
 
   it("the Pitch Owner's list has the Players' tournaments once they open", async () => {

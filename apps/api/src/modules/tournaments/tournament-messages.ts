@@ -14,6 +14,8 @@ import type { TournamentRecord } from "./tournaments.repository";
 
 const openedKey = (tournamentId: string) => `tournament:opened:${tournamentId}`;
 export const drawnKey = (tournamentId: string) => `tournament:drawn:${tournamentId}`;
+const cancelledKey = (tournamentId: string) => `tournament:cancelled:${tournamentId}`;
+const entryKeyPrefix = (event: notificationsService.EntryEvent, entryId: string) => `${event}:${entryId}:`;
 
 /** Tells the Captains it can interest. Call it as the tournament is published. */
 export async function announceOpening(tournamentId: string, tx: RepositoryContext): Promise<void> {
@@ -113,8 +115,17 @@ export async function announceEntry(
     reason,
     recipientUserIds,
   };
-  await notificationsService.recordOutboxEvent(`${event}:${entry.id}:${now.getTime()}`, event, payload, tx);
+  await notificationsService.recordOutboxEvent(`${entryKeyPrefix(event, entry.id)}${now.getTime()}`, event, payload, tx);
   return recipientUserIds;
+}
+
+/** The Captains and the Pitch Owner keep these messages, without what a Host who left gave as the reason. */
+export function eraseReasonsTold(
+  { cancelledIds, removedEntryIds }: { cancelledIds: string[]; removedEntryIds: string[] },
+  tx: RepositoryContext,
+): Promise<void> {
+  const removals = removedEntryIds.map((id) => entryKeyPrefix("tournament.entry_removed", id));
+  return notificationsService.eraseReasons([...cancelledIds.map(cancelledKey), ...removals], tx);
 }
 
 /**
@@ -140,7 +151,7 @@ export async function announceCancellation(
     reason,
     recipientUserIds,
   };
-  await notificationsService.recordOutboxEvent(`tournament:cancelled:${id}`, "tournament.cancelled", payload, tx);
+  await notificationsService.recordOutboxEvent(cancelledKey(id), "tournament.cancelled", payload, tx);
   return recipientUserIds;
 }
 

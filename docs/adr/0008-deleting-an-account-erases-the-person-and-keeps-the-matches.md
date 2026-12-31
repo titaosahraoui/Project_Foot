@@ -20,7 +20,7 @@ _Added on 31 December 2026, for Spec 27 (#380)._
 
 A Player can host a tournament (Spec 27). When its Host deletes their account, its Pitch Owner becomes the Host in the same transaction, because Teams have entered and paid, and the matches are on their Pitches. Nobody has to accept it, and the Captains are told. A proposal or an offer has no Teams yet, so it ends instead, and its times are free. A tournament that is over keeps its Host, who shows as **Deleted player**.
 
-The name and the prize stay, because the Teams entered for them. The Host's message, note and reasons are erased. The tournaments are locked before the Teams, like everywhere else ([ADR 0011](0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)).
+The name and the prize stay, because the Teams entered for them. The Host's message, note and reasons are erased, the reasons also in the messages others got. The tournaments are locked before the Teams, like everywhere else ([ADR 0011](0011-a-lock-keeps-bookings-and-direct-bookings-apart.md)).
 
 ## Considered Options
 
