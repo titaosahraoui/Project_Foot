@@ -13,7 +13,7 @@ import {
   type TournamentMatchRecord,
   type TournamentRecord,
 } from "../tournaments.repository";
-import { requireTournament, runTournamentCommand, toTournament } from "../tournaments.service";
+import { assertUpTo, requireTournament, runTournamentCommand, toTournament } from "../tournaments.service";
 
 const refuse = (message: string) => new HttpError(422, message, "CONDITIONS_VIOLATION");
 
@@ -80,9 +80,7 @@ async function runScoreCommand(
     { actorId: userId, tournamentId, name, key, input: { tournamentMatchId, ...input }, now },
     "Tournament",
     async (tournament, tx) => {
-      if (tournament.pitchOwnerId !== userId) {
-        throw new HttpError(403, "Only the Pitch Owner can enter a score", "FORBIDDEN");
-      }
+      assertUpTo(tournament, userId, "enterScores");
       const match = tournament.matches.find(({ id }) => id === tournamentMatchId);
       if (!match) throw new HttpError(404, "Match not found", "NOT_FOUND");
       const data = toData(match);
@@ -105,7 +103,7 @@ async function runScoreCommand(
   );
   await queueJobs?.();
   await matchesService.queueMatchJobs(scheduled);
-  return toTournament(await requireTournament(tournamentId));
+  return toTournament(await requireTournament(tournamentId), userId);
 }
 
 /** The Pitch Owner's score. Each Captain can dispute it for 24 hours (ADR 0012). */

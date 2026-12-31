@@ -5,7 +5,7 @@ import * as matchesService from "../matches/matches.service";
 import * as entriesRepo from "./entries/entries.repository";
 import { lockTeamsAndPitches, teamIdsOf, updateMatches } from "./pairings";
 import { addMinutes } from "./schedule";
-import { announceCancellation, announceEntry } from "./tournament-messages";
+import { announceCancellation, announceEntriesClosed, announceEntry } from "./tournament-messages";
 import * as repo from "./tournaments.repository";
 import { logTransition, makeDraw, requireTournament } from "./tournaments.service";
 
@@ -50,12 +50,15 @@ export async function declineUnanswered(
   return declined.length;
 }
 
-/** Once entries have closed, nobody waits for an answer any more. */
+/** Once entries have closed, nobody waits for an answer any more, and a Player who hosts is told what comes next. */
 export function closeEntries(id: string): Promise<{ declinedCount: number }> {
   return withLockedTournament(id, async (tournament, tx) => {
     const now = new Date();
-    const isClosed = tournament.status === "OPEN" && now >= tournament.closesAt;
-    return { declinedCount: isClosed ? await declineUnanswered(tournament, now, tx) : 0 };
+    if (tournament.status !== "OPEN" || now < tournament.closesAt) return { declinedCount: 0 };
+    const teams = (await entriesRepo.findAcceptedTeamIds(id, tx)).length;
+    const deadline = drawDeadline(tournament);
+    if (now < deadline) await announceEntriesClosed(tournament, { teams, deadline }, tx);
+    return { declinedCount: await declineUnanswered(tournament, now, tx) };
   });
 }
 
@@ -73,8 +76,8 @@ export async function drawOverdueTournament(id: string): Promise<{ outcome: "dra
     const tooFew = activeTeamIds.size < TOURNAMENT_MIN_TEAMS[tournament.places as TournamentPlaces];
     if (tooFew || tournament.matches.some((match) => match.startAt <= now)) {
       const cancellationReason = tooFew ? "Too few Teams entered" : "The draw wasn't made before the first match";
-      await announceCancellation(tournament, cancellationReason, tx);
-      await repo.cancelTournament(id, { cancelledAt: now, cancellationReason }, tx);
+      await announceCancellation(tournament, cancellationReason, tx, null);
+      await repo.cancelTournament(id, { cancelledAt: now, cancellationReason, cancelledByUserId: null }, tx);
       return "cancelled";
     }
     scheduled = await makeDraw(tournament, now, tx);

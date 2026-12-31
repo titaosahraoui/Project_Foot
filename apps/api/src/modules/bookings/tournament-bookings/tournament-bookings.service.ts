@@ -18,7 +18,6 @@ export interface TournamentMatchToBook {
   tournamentMatchId: string;
   pitchId: string;
   pitchOwnerId: string;
-  hostId: string;
   homeTeamId: string;
   awayTeamId: string;
   startAt: Date;
@@ -39,9 +38,10 @@ export async function bookTournamentMatches(
 ): Promise<matchesService.NewMatch[]> {
   if (matches.length === 0) return [];
   const bookingIds = await repo.createTournamentBookings(
-    matches.map(({ hostId, pitchOwnerId: _pitchOwnerId, homeTeamId, awayTeamId, ...match }) => ({
+    matches.map(({ pitchOwnerId, homeTeamId, awayTeamId, ...match }) => ({
       ...match,
-      organizerUserId: hostId,
+      // Also when a Player hosts: the matches and their times are up to the Pitch Owner.
+      organizerUserId: pitchOwnerId,
       challengerTeamId: homeTeamId,
       opponentTeamId: awayTeamId,
     })),

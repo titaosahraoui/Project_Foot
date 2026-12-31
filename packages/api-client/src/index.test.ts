@@ -366,6 +366,7 @@ describe("ApiClient - Bookings methods", () => {
     await client.declineTournamentEntry("t-1", "e-1", "key-5");
     await client.removeTournamentEntry("t-1", "e-1", { reason: "Never paid" }, "key-11");
     await client.updateEntryFeePayment("t-1", "e-1", { paymentStatus: "WAIVED" });
+    await client.updateTournamentPricePayment("t-1", { paymentStatus: "PAID_AT_VENUE" });
     await client.listPlayerTournaments();
     await client.getPlayerTournament("t-1");
     await client.listTournamentsWon("team-1");
@@ -390,6 +391,7 @@ describe("ApiClient - Bookings methods", () => {
       "POST /t-1/entries/e-1/decline key-5",
       "POST /t-1/entries/e-1/remove key-11",
       "PATCH /t-1/entries/e-1/payment",
+      "PATCH /t-1/price/payment",
       "GET ",
       "GET /t-1/player-view",
       "GET /won?teamId=team-1",

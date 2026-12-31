@@ -19,3 +19,4 @@ export * from "./weekly-booking";
 export * from "./insights";
 export * from "./tournament";
 export * from "./tournament-proposal";
+export * from "./tournament-authority";

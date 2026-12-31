@@ -264,11 +264,26 @@ export const tournamentStandingSchema = z
   .strict();
 export type TournamentStanding = z.infer<typeof tournamentStandingSchema>;
 
+/** What a Player who hosts pays the Pitch Owner for the Pitches, whatever Teams enter (Spec 27). */
+export const tournamentPriceSchema = z
+  .object({ amountMinor: z.number().int().nonnegative(), paymentStatus: offlinePaymentStatusSchema })
+  .strict();
+export type TournamentPrice = z.infer<typeof tournamentPriceSchema>;
+
+export const updateTournamentPricePaymentSchema = z
+  .object({ paymentStatus: offlinePaymentStatusSchema })
+  .strict();
+export type UpdateTournamentPricePaymentInput = z.infer<typeof updateTournamentPricePaymentSchema>;
+
 export const tournamentSchema = z
   .object({
     id: z.string().uuid(),
     hostId: z.string().uuid(),
     pitchOwnerId: z.string().uuid(),
+    /** Who collects the Entry Fee and gives the prize. */
+    host: z.object({ displayName: z.string() }).strict(),
+    /** Null when the Pitch Owner is the Host from the start, and for everyone but the Host and the Pitch Owner. */
+    price: tournamentPriceSchema.nullable(),
     city: citySchema,
     name: z.string(),
     format: matchFormatSchema,
@@ -297,10 +312,11 @@ export const tournamentSchema = z
   .strict();
 export type Tournament = z.infer<typeof tournamentSchema>;
 
-/** A tournament in its Host's list, with what they have to follow. */
+/** A tournament in the list of its Pitch Owner, with what there is to follow. */
 export const hostedTournamentSchema = tournamentSchema
   .pick({
     id: true,
+    hostId: true,
     name: true,
     format: true,
     durationMinutes: true,
@@ -313,7 +329,9 @@ export const hostedTournamentSchema = tournamentSchema
     /** The first kick-off, and the end of the last match. */
     startAt: utcDateTimeSchema,
     endAt: utcDateTimeSchema,
-    /** Teams waiting for an answer, and Teams accepted. */
+    host: tournamentSchema.shape.host,
+    price: tournamentSchema.shape.price,
+    /** Teams waiting for the Host's answer, and Teams accepted. */
     waiting: z.number().int().nonnegative(),
     accepted: z.number().int().nonnegative(),
     /** Entry Fees marked as paid, also by a Team that has withdrawn since. */
@@ -396,7 +414,7 @@ export type TournamentEntryCheck = z.infer<typeof tournamentEntryCheckSchema>;
 
 /** A tournament in a Player's list. */
 export const tournamentSummarySchema = hostedTournamentSchema
-  .omit({ waiting: true, paid: true, scoresToEnter: true })
+  .omit({ host: true, price: true, waiting: true, paid: true, scoresToEnter: true })
   .extend({
     city: citySchema,
     /** The Entries of the Player's own Teams. */
@@ -434,7 +452,6 @@ export type PlayerEntry = z.infer<typeof playerEntrySchema>;
 /** The tournament page of the Player app. */
 export const playerTournamentSchema = tournamentSchema
   .extend({
-    host: z.object({ displayName: z.string() }).strict(),
     /** Where its matches are played. */
     pitches: z.array(tournamentPitchSchema),
     /** The Teams accepted, in the order they asked. */

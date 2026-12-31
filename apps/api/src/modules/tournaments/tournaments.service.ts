@@ -1,25 +1,31 @@
 import { randomUUID } from "node:crypto";
 import {
   cityAt,
+  isEverUpTo,
   TOURNAMENT_ENTRIES_CLOSE_HOURS,
   TOURNAMENT_MIN_TEAMS,
+  tournamentActions,
   type CancelTournamentInput,
   type CheckTournamentScheduleInput,
   type City,
   type HostedTournament,
   type Insights,
   type MatchTournament,
+  type OfflinePaymentStatus,
   type PitchDetail,
   type ProposeTournamentScheduleInput,
   type PublishTournamentPayload,
   type Tournament,
+  type TournamentAction,
   type TournamentEntryState,
   type TournamentMatch,
   type TournamentPlaces,
+  type TournamentPrice,
   type TournamentSchedule,
   type TournamentTeam,
   type TournamentWarning,
   type UpdateTournamentInput,
+  type UpdateTournamentPricePaymentInput,
 } from "@footconnect/shared";
 import { addDays, dayOf, startOfDay } from "../../lib/algiers-day";
 import { runOnce } from "../../lib/idempotency";
@@ -30,6 +36,7 @@ import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 import * as pitchesService from "../pitches/pitches.service";
 import * as teamsService from "../teams/teams.service";
+import * as usersService from "../users/users.service";
 import { drawGroups } from "./draw";
 import * as entriesRepo from "./entries/entries.repository";
 import { shootoutOf, winnerOf } from "./knockout";
@@ -58,6 +65,7 @@ export {
   getActiveAnswerReminders,
   sendAnswerReminder,
 } from "./proposals/proposals.service";
+export { handOverTournaments, lockTournamentsOfHost } from "./host-change";
 export { drawnKey } from "./tournament-messages";
 export { findHeldTimes } from "./tournaments.repository";
 
@@ -96,16 +104,28 @@ function toStandings({
 export const hasKickedOff = ({ startAt }: { startAt: Date }, booking: { bookedAt: Date } | undefined, now: Date) =>
   booking !== undefined && startAt <= now && booking.bookedAt <= startAt;
 
-export async function toTournament(tournament: repo.TournamentRecord): Promise<Tournament> {
+const isHostOrPitchOwner = ({ hostId, pitchOwnerId }: repo.TournamentRecord, userId: string) =>
+  userId === hostId || userId === pitchOwnerId;
+
+const toPrice = ({
+  priceAmountMinor,
+  pricePaymentStatus,
+}: Pick<repo.TournamentRecord, "priceAmountMinor" | "pricePaymentStatus">): TournamentPrice | null =>
+  priceAmountMinor === null ? null : { amountMinor: priceAmountMinor, paymentStatus: pricePaymentStatus };
+
+/** As this person sees it: the Price is between the Host and the Pitch Owner. */
+export async function toTournament(tournament: repo.TournamentRecord, viewerId: string): Promise<Tournament> {
   const { matches, ...record } = tournament;
   const now = new Date();
   const bookings = await bookingsService.getTournamentBookings(matches.map((match) => match.id));
   const scoreRequests = await matchesService.getScoreRequests([...bookings.values()].map((booking) => booking.matchId));
   return {
-    // By name: what the Host wrote to the Pitch Owner, and the Price, are between the two of them.
+    // By name, because the message the Host wrote with the proposal is for the Pitch Owner only.
     id: record.id,
     hostId: record.hostId,
     pitchOwnerId: record.pitchOwnerId,
+    host: record.host,
+    price: isHostOrPitchOwner(tournament, viewerId) ? toPrice(record) : null,
     city: record.city,
     name: record.name,
     format: record.format,
@@ -184,8 +204,32 @@ export async function getMatchNumbers(
   return { tournamentId, numbers: await repo.findMatchNumbers(tournamentId, tx) };
 }
 
-export function assertHost({ hostId }: repo.TournamentRecord, userId: string): void {
-  if (hostId !== userId) throw new HttpError(403, "Only its Host can manage a tournament", "FORBIDDEN");
+const forbidden = (message: string) => new HttpError(403, message, "FORBIDDEN");
+
+export function assertHostOrPitchOwner(tournament: repo.TournamentRecord, userId: string): void {
+  if (!isHostOrPitchOwner(tournament, userId)) {
+    throw forbidden("Only its Host and the Pitch Owner can see this");
+  }
+}
+
+/** Refuses what is never up to this person. A command that repeats itself stops here, and changes nothing. */
+export function assertUpTo(tournament: repo.TournamentRecord, userId: string, action: TournamentAction): void {
+  if (isEverUpTo(tournament, userId, action)) return;
+  const isUpToHost = isEverUpTo(tournament, tournament.hostId, action);
+  throw forbidden(`Only ${isUpToHost ? "its Host" : "the Pitch Owner"} can do this`);
+}
+
+const NOT_NOW: Readonly<Record<repo.TournamentRecord["status"], string>> = {
+  OPEN: "Before the draw, only its Host can do this",
+  DRAWN: "After the draw, only the Pitch Owner can do this",
+  CANCELLED: "This tournament is cancelled",
+};
+
+/** Refuses what isn't up to this person in the state the tournament is in. */
+export function assertUpToNow(tournament: repo.TournamentRecord, userId: string, action: TournamentAction): void {
+  assertUpTo(tournament, userId, action);
+  if (tournamentActions(tournament, userId).has(action)) return;
+  throw new HttpError(409, NOT_NOW[tournament.status], "CONFLICT");
 }
 
 export function assertOwner(pitches: PitchDetail[], userId: string): void {
@@ -396,18 +440,19 @@ export async function publishTournament(
   });
   if (isNew) logTransition(ownerId, record, "publish");
   await queueTournamentDeadlines(record);
-  return toTournament(record);
+  return toTournament(record, ownerId);
 }
 
 export async function getTournament(userId: string, id: string): Promise<Tournament> {
   const record = await requireTournament(id);
-  assertHost(record, userId);
-  return toTournament(record);
+  assertHostOrPitchOwner(record, userId);
+  return toTournament(record, userId);
 }
 
 /** What every list shows of a tournament. */
 export function toListed(tournament: {
   id: string;
+  hostId: string;
   name: string;
   format: HostedTournament["format"];
   durationMinutes: number;
@@ -417,10 +462,11 @@ export function toListed(tournament: {
   status: HostedTournament["status"];
   matches: { startAt: Date; endAt: Date }[];
   entries: { state: TournamentEntryState }[];
-}): Omit<HostedTournament, "waiting" | "paid" | "scoresToEnter"> {
-  const { id, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, matches, entries } = tournament;
+}): Omit<HostedTournament, "host" | "price" | "waiting" | "paid" | "scoresToEnter"> {
+  const { id, hostId, name, format, durationMinutes, places, entryFeeAmountMinor, closesAt, status, matches, entries } = tournament;
   return {
     id,
+    hostId,
     name,
     format,
     durationMinutes,
@@ -434,36 +480,51 @@ export function toListed(tournament: {
   };
 }
 
-export async function listHostedTournaments(userId: string): Promise<HostedTournament[]> {
+/** For a Pitch Owner: the tournaments they host, and those of the Players they made an offer to. */
+export async function listHostedTournaments(ownerId: string): Promise<HostedTournament[]> {
   const [tournaments, toScore] = await Promise.all([
-    repo.findHostedTournaments(userId),
-    matchesService.getTournamentMatchesToScore(userId),
+    repo.findTournamentsOfPitchOwner(ownerId),
+    matchesService.getTournamentMatchesToScore(ownerId),
   ]);
   const withoutScore = new Set(toScore);
   return tournaments.map((tournament) => ({
     ...toListed(tournament),
+    host: tournament.host,
+    price: toPrice(tournament),
     waiting: tournament.entries.filter((entry) => entry.state === "ASKED").length,
     paid: tournament.entries.filter((entry) => entry.paymentStatus === "PAID_AT_VENUE").length,
     scoresToEnter: tournament.matches.filter((match) => withoutScore.has(match.id)).length,
   }));
 }
 
-/** What a Host took and is still owed in Entry Fees, by the day of each tournament's first match. */
-export async function getEntryFees(
-  hostId: string,
+/**
+ * What a Pitch Owner took and is still owed for tournaments, by the day of each one's first match:
+ * the Price of a Player's tournament, and the Entry Fees of their own. A Price is owed until the
+ * Pitch Owner waives it, also once the tournament is cancelled.
+ */
+export async function getIncome(
+  ownerId: string,
   period: { from: Date; to: Date },
 ): Promise<NonNullable<Insights["tournaments"]>> {
-  const fees = { takenAmountMinor: 0, unpaidAmountMinor: 0, unpaidCount: 0 };
-  for (const { status, entryFeeAmountMinor, entries } of await repo.findEntryFees(hostId, period)) {
-    if (entryFeeAmountMinor === 0) continue;
+  const income = { takenAmountMinor: 0, unpaidAmountMinor: 0, unpaidCount: 0 };
+  const add = (amountMinor: number, paymentStatus: OfflinePaymentStatus, isOwed: boolean) => {
+    if (amountMinor === 0) return;
+    if (paymentStatus === "PAID_AT_VENUE") income.takenAmountMinor += amountMinor;
+    if (paymentStatus !== "UNPAID" || !isOwed) return;
+    income.unpaidAmountMinor += amountMinor;
+    income.unpaidCount += 1;
+  };
+  for (const tournament of await repo.findPayments(ownerId, period)) {
+    const { status, entryFeeAmountMinor, entries, priceAmountMinor, pricePaymentStatus } = tournament;
+    if (priceAmountMinor !== null) {
+      add(priceAmountMinor, pricePaymentStatus, true);
+      continue;
+    }
     for (const { state, paymentStatus } of entries) {
-      if (paymentStatus === "PAID_AT_VENUE") fees.takenAmountMinor += entryFeeAmountMinor;
-      if (paymentStatus !== "UNPAID" || state !== "ACCEPTED" || status === "CANCELLED") continue;
-      fees.unpaidAmountMinor += entryFeeAmountMinor;
-      fees.unpaidCount += 1;
+      add(entryFeeAmountMinor, paymentStatus, state === "ACCEPTED" && status !== "CANCELLED");
     }
   }
-  return fees;
+  return income;
 }
 
 export interface TournamentCommand {
@@ -519,22 +580,40 @@ export async function cancelTournament(
     { actorId: userId, tournamentId: id, name: "cancel", key, input: { reason }, now },
     "Tournament",
     async (current, tx) => {
-      assertHost(current, userId);
+      assertUpTo(current, userId, "cancel");
       if (current.status !== "CANCELLED") {
+        assertUpToNow(current, userId, "cancel");
         await lockTeamsAndPitches(teamIdsOf(current), current, tx);
         const cancelledAt = new Date(); // kick-off can pass while waiting for the locks
         const toCome = current.matches.filter((match) => match.startAt > cancelledAt).map((match) => match.id);
-        const toldUserIds = await announceCancellation(current, reason, tx);
+        const toldUserIds = await announceCancellation(current, reason, tx, userId);
         const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason, toldUserIds };
         await bookingsService.cancelTournamentBookings(toCome, cancellation, cancelledAt, tx);
-        await repo.cancelTournament(id, { cancelledAt, cancellationReason: reason }, tx);
+        await repo.cancelTournament(id, { cancelledAt, cancellationReason: reason, cancelledByUserId: userId }, tx);
       }
       return id;
     },
   );
   const record = await requireTournament(id);
   if (isNew) logTransition(userId, record, "cancel");
-  return toTournament(record);
+  return toTournament(record, userId);
+}
+
+/** What the Host paid the Pitch Owner, which happens outside FootConnect. In any state, also once cancelled. */
+export async function updatePricePayment(
+  userId: string,
+  id: string,
+  { paymentStatus }: UpdateTournamentPricePaymentInput,
+): Promise<Tournament> {
+  const record = await withTransaction(async (tx) => {
+    await repo.lockTournamentById(id, tx);
+    const current = await requireTournament(id, tx);
+    assertUpToNow(current, userId, "markPrice");
+    if (current.priceAmountMinor === null) throw new HttpError(409, "This tournament has no Price", "CONFLICT");
+    await repo.updateTournament(id, { pricePaymentStatus: paymentStatus }, tx);
+    return requireTournament(id, tx);
+  });
+  return toTournament(record, userId);
 }
 
 /** What a Team agreed to when it was accepted, or paid. */
@@ -548,10 +627,14 @@ export async function updateTournament(
 ): Promise<Tournament> {
   let hasNewDate = false;
   const record = await withTransaction(async (tx) => {
+    // An edit that waited for the Host's deletion must not write their words again.
+    if (!(await usersService.lockUser(userId, tx))) throw new HttpError(401, "User no longer exists");
     await repo.lockTournamentById(id, tx);
     const current = await requireTournament(id, tx);
-    assertHost(current, userId);
-    if (current.status === "CANCELLED") throw new HttpError(409, "This tournament is cancelled", "CONFLICT");
+    assertUpToNow(current, userId, "edit");
+    if (input.format !== undefined && input.format !== current.format && current.priceAmountMinor !== null) {
+      throw new HttpError(409, "The Format can't change: the offer was made for it", "CONFLICT");
+    }
 
     const changesTerms = LOCKED_TERMS.some((term) => input[term] !== undefined && input[term] !== current[term]);
     if (changesTerms && (await entriesRepo.hasAcceptedOrPaidEntry(id, tx))) {
@@ -575,7 +658,7 @@ export async function updateTournament(
     return requireTournament(id, tx);
   });
   if (hasNewDate) await queueTournamentDeadlines(record);
-  return toTournament(record);
+  return toTournament(record, userId);
 }
 
 /**
@@ -594,7 +677,7 @@ export async function drawTournament(
     { actorId: userId, tournamentId: id, name: "draw", key, now },
     "Tournament",
     async (current, tx) => {
-      assertHost(current, userId);
+      assertUpTo(current, userId, "draw");
       if (!current.drawnAt) scheduled = await makeDraw(current, now, tx);
       return id;
     },
@@ -602,7 +685,7 @@ export async function drawTournament(
   await matchesService.queueMatchJobs(scheduled);
   const record = await requireTournament(id);
   if (isNew) logTransition(userId, record, "draw");
-  return toTournament(record);
+  return toTournament(record, userId);
 }
 
 /** The caller holds the tournament's lock, and queues the jobs of the matches returned. */

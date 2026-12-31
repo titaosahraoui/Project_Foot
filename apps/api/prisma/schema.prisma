@@ -78,6 +78,7 @@ model User {
   pitches                     Pitch[]
   hostedTournaments           Tournament[]             @relation("hostedTournaments")
   ownedTournaments            Tournament[]             @relation("ownedTournaments")
+  cancelledTournaments        Tournament[]             @relation("cancelledTournaments")
   refreshSessions             RefreshSession[]
   connectedAccounts           ConnectedAccount[]
   organizedChallenges         MatchChallenge[]
@@ -1066,6 +1067,8 @@ model Tournament {
   cancelledAt         DateTime?
   /// Also why the Pitch Owner declined a proposal.
   cancellationReason  String?
+  /// Null when FootConnect cancelled it.
+  cancelledByUserId   String?
   /// What the Player proposed. All null when the Pitch Owner is the Host from the start.
   hostTeamId          String?
   proposedPitchId     String?
@@ -1078,6 +1081,7 @@ model Tournament {
   respondBy           DateTime?        @db.Timestamptz(3)
   /// The Price: what the Host pays the Pitch Owner for the Pitches, whatever Teams enter.
   priceAmountMinor    Int?
+  pricePaymentStatus  OfflinePaymentStatus @default(UNPAID)
   drawnAt             DateTime?
   /// With each Entry's drawStrength, it gives the same groups again (draw.ts).
   drawSeed            String?
@@ -1086,6 +1090,7 @@ model Tournament {
 
   host          User              @relation("hostedTournaments", fields: [hostId], references: [id], onDelete: Cascade)
   pitchOwner    User              @relation("ownedTournaments", fields: [pitchOwnerId], references: [id], onDelete: Cascade)
+  cancelledBy   User?             @relation("cancelledTournaments", fields: [cancelledByUserId], references: [id], onDelete: SetNull)
   hostTeam      Team?             @relation("proposedTournaments", fields: [hostTeamId], references: [id], onDelete: SetNull)
   proposedPitch Pitch?            @relation("proposedTournaments", fields: [proposedPitchId], references: [id], onDelete: SetNull)
   matches       TournamentMatch[]

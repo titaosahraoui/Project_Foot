@@ -14,8 +14,8 @@ import { updateMatch, type TournamentRecord } from "../tournaments.repository";
 import {
   assertAfterEntriesClose,
   assertFree,
-  assertHost,
   assertOwner,
+  assertUpToNow,
   checkAgainstCalendar,
   cityOf,
   hasKickedOff,
@@ -47,17 +47,16 @@ export async function moveMatch(
     { actorId: userId, tournamentId, name: "move", key, input: { tournamentMatchId, ...input }, now },
     "Tournament",
     async (tournament, tx) => {
-      assertHost(tournament, userId);
+      assertUpToNow(tournament, userId, "moveMatches");
       const match = tournament.matches.find(({ id }) => id === tournamentMatchId);
       if (!match) throw new HttpError(404, "Match not found", "NOT_FOUND");
-      if (tournament.status === "CANCELLED") throw conflict("This tournament is cancelled");
       if (match.homeScore !== null) throw conflict("This match has a score");
       toQueue = await moveLocked(tournament, match, input, userId, tx);
       return tournamentId;
     },
   );
   await matchesService.queueMatchJobs(toQueue);
-  return toTournament(await requireTournament(tournamentId));
+  return toTournament(await requireTournament(tournamentId), userId);
 }
 
 /** Returns the matches whose jobs to queue. */

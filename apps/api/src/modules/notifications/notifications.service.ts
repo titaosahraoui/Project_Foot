@@ -149,6 +149,18 @@ export async function deleteNotificationsOf(userId: string, tx: RepositoryContex
   await repo.deleteEvents(playerJoinedKey(userId), tx);
 }
 
+/** How a message ends with the reason someone gave, or without it once it is erased. */
+const reasonGiven = (reason: string | undefined) => (reason ? `: “${reason}”` : ".");
+
+/** Takes the reason out of these events and of everyone's notifications of them. */
+export async function eraseReasons(eventKeyPrefixes: string[], tx: RepositoryContext): Promise<void> {
+  for (const prefix of eventKeyPrefixes) {
+    for (const { eventKey, reason } of await repo.takeReasons(prefix, tx)) {
+      await repo.replaceEnding(eventKey, reasonGiven(reason), reasonGiven(undefined), tx);
+    }
+  }
+}
+
 /** For a match that was moved: its reminders name the old time, and are sent again for the new one. */
 export async function forgetReminders(eventKeyPrefixes: string[], tx: RepositoryContext): Promise<void> {
   for (const prefix of eventKeyPrefixes) await repo.deleteEvents(prefix, tx);
@@ -364,28 +376,42 @@ export interface TournamentOpenedPayload {
 }
 
 /**
- * What is said about a Player's tournament until entries open (Spec 27), to the Pitch Owner or to
- * its Host. None names the Player: their account can be deleted, and these messages stay.
+ * What one person is told about a Player's tournament (Spec 27): its Host, the Pitch Owner or a
+ * Captain. None names the Player: their account can be deleted, and these messages stay.
  */
-export type TournamentProposalEvent =
+export type PlayerTournamentEvent =
   | { eventType: "tournament.proposed"; teamName: string; pitchName: string; places: number; deadline: string }
   | { eventType: "tournament.offered"; price: { amountMinor: number; currency: "DZD" }; deadline: string }
   | { eventType: "tournament.proposal_declined"; reason: string }
+  | { eventType: "tournament.entry_asked"; teamName: string }
+  | { eventType: "tournament.entries_closed"; teams: number; minTeams: number; deadline: string }
   | {
       eventType:
         | "tournament.proposal_expired"
         | "tournament.offer_confirmed"
         | "tournament.offer_refused"
-        | "tournament.offer_expired";
+        | "tournament.offer_expired"
+        | "tournament.host_left"
+        | "tournament.host_changed";
     };
-export type TournamentProposalPayload = {
+export type PlayerTournamentPayload = {
   tournamentId: string;
   tournamentName: string;
   recipientUserId: string;
-} & TournamentProposalEvent;
+} & PlayerTournamentEvent;
+
+/** Until the Host confirms, it isn't a tournament yet, and has a page of its own. */
+const ABOUT_A_PROPOSAL: readonly string[] = [
+  "tournament.proposed",
+  "tournament.offered",
+  "tournament.proposal_declined",
+  "tournament.proposal_expired",
+  "tournament.offer_refused",
+  "tournament.offer_expired",
+] satisfies PlayerTournamentEvent["eventType"][];
 
 /** The type, title and text of each. */
-function proposalMessage(event: TournamentProposalPayload): Pick<CreateNotificationInput, "type" | "title" | "body"> {
+function playerTournamentMessage(event: PlayerTournamentPayload): Pick<CreateNotificationInput, "type" | "title" | "body"> {
   const name = event.tournamentName;
   switch (event.eventType) {
     case "tournament.proposed":
@@ -430,6 +456,38 @@ function proposalMessage(event: TournamentProposalPayload): Pick<CreateNotificat
         title: "Your offer expired",
         body: `The Host didn't answer your offer for ${name} in time. Its times are free again.`,
       };
+    case "tournament.entry_asked":
+      return {
+        type: "TOURNAMENT_ENTRY_ASKED",
+        title: "A Team wants to enter",
+        body: `${event.teamName} asks to enter ${name}. Answer before entries close.`,
+      };
+    case "tournament.entries_closed": {
+      const { teams, minTeams } = event;
+      const entered = `${name} has ${teams} ${teams === 1 ? "Team" : "Teams"}`;
+      const by = formatDeadline(event.deadline);
+      return {
+        type: "TOURNAMENT_ENTRIES_CLOSED",
+        ...(teams < minTeams
+          ? {
+              title: "Too few Teams entered",
+              body: `${entered} and needs ${minTeams}. Without a later closing date, it's cancelled on ${by}.`,
+            }
+          : { title: "Entries are closed", body: `${entered}. Make the draw by ${by}, or FootConnect makes it.` }),
+      };
+    }
+    case "tournament.host_left":
+      return {
+        type: "TOURNAMENT_HOST_LEFT",
+        title: "You're the Host now",
+        body: `The Player who hosted ${name} deleted their account. Its Teams, Entry Fee and prize are up to you now.`,
+      };
+    case "tournament.host_changed":
+      return {
+        type: "TOURNAMENT_HOST_CHANGED",
+        title: "A new Host",
+        body: `The Pitch Owner hosts ${name} now, so they collect the Entry Fee and give the prize.`,
+      };
   }
 }
 
@@ -443,7 +501,7 @@ export interface TournamentEntryPayload {
   tournamentId: string;
   tournamentName: string;
   teamId: string;
-  /** Why the Host removed the Team. */
+  /** Why the Team was removed. */
   reason?: string;
   /** Its Captain. */
   recipientUserIds: string[];
@@ -453,7 +511,8 @@ export interface TournamentEntryPayload {
 export interface TournamentCancelledPayload {
   tournamentId: string;
   tournamentName: string;
-  reason: string;
+  /** Gone once the Player who gave it deletes their account. */
+  reason?: string;
   recipientUserIds: string[];
 }
 
@@ -1101,14 +1160,17 @@ export async function resolveEventNotifications(
     case "tournament.proposal_expired":
     case "tournament.offer_confirmed":
     case "tournament.offer_refused":
-    case "tournament.offer_expired": {
-      const { tournamentId, recipientUserId } = payload as TournamentProposalPayload;
+    case "tournament.offer_expired":
+    case "tournament.entry_asked":
+    case "tournament.entries_closed":
+    case "tournament.host_left":
+    case "tournament.host_changed": {
+      const { tournamentId, recipientUserId } = payload as PlayerTournamentPayload;
       return [
         {
           recipientUserId,
-          ...proposalMessage(payload as TournamentProposalPayload),
-          // Once the Host has confirmed, it is a tournament like any other.
-          resourceType: eventType === "tournament.offer_confirmed" ? "tournament" : "tournament_proposal",
+          ...playerTournamentMessage(payload as PlayerTournamentPayload),
+          resourceType: ABOUT_A_PROPOSAL.includes(eventType) ? "tournament_proposal" : "tournament",
           resourceId: tournamentId,
           eventKey: `${eventKey}:${recipientUserId}`,
         },
@@ -1139,7 +1201,7 @@ export async function resolveEventNotifications(
         "tournament.entry_removed": {
           type: "TOURNAMENT_ENTRY_REMOVED",
           title: "Your Team was removed",
-          body: `The Host removed ${team.name} from ${tournamentName}: “${reason}”`,
+          body: `${team.name} was removed from ${tournamentName}${reasonGiven(reason)}`,
         },
       }[eventType];
       return recipientUserIds.map((recipientUserId) => ({
@@ -1156,7 +1218,7 @@ export async function resolveEventNotifications(
         recipientUserId,
         type: "TOURNAMENT_CANCELLED",
         title: "Tournament cancelled",
-        body: `${tournamentName} is cancelled: “${reason}”`,
+        body: `${tournamentName} is cancelled${reasonGiven(reason)}`,
         resourceType: "tournament",
         resourceId: tournamentId,
         eventKey: `${eventKey}:${recipientUserId}`,
@@ -1322,8 +1384,8 @@ export async function processOutbox(
           notifications.map((notif) => notif.recipientUserId),
           tx,
         );
-        // Before anything is sent: the event may have been withdrawn meanwhile.
-        if ((await repo.markOutboxRecordsProcessed([record.eventKey], now, tx)) === 0) return;
+        // Before anything is sent: the event may have been withdrawn meanwhile, or changed, and then the next pass sends it.
+        if (!(await repo.claimOutboxRecord(record, now, tx))) return;
         // Deliver notification to each recipient whose account still exists
         for (const notif of notifications) {
           if (deleted.has(notif.recipientUserId)) continue;
