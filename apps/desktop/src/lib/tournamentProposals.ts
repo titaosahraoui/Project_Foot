@@ -90,10 +90,10 @@ export function offerForm({ name, format, places, pitch, firstDay, lastDay, week
   };
 }
 
-/** From when a match can start, and why. */
+/** From when times are proposed, and why. */
 export function offerStartNote(form: Pick<NewTournamentForm, "closesDay" | "closesTime">): string {
   const earliest = earliestKickOff(closesAtOf(form)!);
-  return `No match starts before ${formatAlgiersDateTime(earliest)}: the Host has ${TOURNAMENT_OFFER_HOURS} hours to answer, and entries close ${TOURNAMENT_ENTRIES_CLOSE_HOURS} hours before the first match.`;
+  return `FootConnect proposes no match before ${formatAlgiersDateTime(earliest)}: the Host has ${TOURNAMENT_OFFER_HOURS} hours to answer, and entries close ${TOURNAMENT_ENTRIES_CLOSE_HOURS} hours before the first match.`;
 }
 
 const optionsFor = (pitch: PitchDetail | undefined, format: MatchFormat) => (pitch?.gameOptions ?? []).filter((option) => option.isActive && option.format === format);

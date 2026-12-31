@@ -96,7 +96,7 @@ describe("the offer's schedule", () => {
 
   it("says from when a match can start, and why", () => {
     expect(offerStartNote(offerForm(proposal, [pitchA], NOW))).toBe(
-      "No match starts before Fri, Feb 5, 12:30: the Host has 48 hours to answer, and entries close 48 hours before the first match.",
+      "FootConnect proposes no match before Fri, Feb 5, 12:30: the Host has 48 hours to answer, and entries close 48 hours before the first match.",
     );
   });
 
