@@ -225,17 +225,14 @@ export function offerDays({ matches, pitches }: Pick<NonNullable<TournamentPropo
   }));
 }
 
-/** The tournament a Player hosts, in Play: what it waits for, and the page it opens. */
+/** A Player's proposal in Play: what it waits for. Null once it's open, when the list has it like any other. */
 export function hostedRow(
   { status, respondBy }: Pick<NonNullable<TournamentHosting["current"]>, "status" | "respondBy">,
   now: Date,
-): StatusWords & { detail: string; page: "TournamentProposal" | "Tournament" } {
-  if (status === "PROPOSED" || status === "OFFERED") {
-    const { word, kind } = proposalStatus({ status, declineReason: null });
-    return { word, kind, detail: respondBy ? formatDue(respondBy, now).text : "", page: "TournamentProposal" };
-  }
-  const detail = status === "OPEN" ? "Answer the Teams and make the draw on its page." : "Follow it on its page.";
-  return { word: "You're the Host", kind: "confirmed", detail, page: "Tournament" };
+): (StatusWords & { detail: string }) | null {
+  if (status !== "PROPOSED" && status !== "OFFERED") return null;
+  const { word, kind } = proposalStatus({ status, declineReason: null });
+  return { word, kind, detail: respondBy ? formatDue(respondBy, now).text : "" };
 }
 
 // ---------------------------------------------------------------------------
@@ -512,10 +509,12 @@ export function checkReason(typed: string): FormCheck<{ reason: string }> {
 
 const PROPOSAL_ROUTES: ReadonlySet<string> = new Set(["TournamentProposal", "OpenEntries"]);
 
-/** The stack after entries open: the proposal's pages leave it, and it ends on the tournament they became. */
-export function tournamentOpenedRoutes<R extends { name: string }>(
+/** The stack after entries open: this proposal's pages leave it, and it ends on the tournament they became. */
+export function tournamentOpenedRoutes<R extends { name: string; params?: object }>(
   routes: readonly R[],
   tournamentId: string,
 ): (R | { name: "Tournament"; params: { tournamentId: string } })[] {
-  return [...routes.filter(({ name }) => !PROPOSAL_ROUTES.has(name)), { name: "Tournament", params: { tournamentId } }];
+  const isProposal = ({ name, params }: R) =>
+    PROPOSAL_ROUTES.has(name) && (params as { proposalId?: string } | undefined)?.proposalId === tournamentId;
+  return [...routes.filter((route) => !isProposal(route)), { name: "Tournament", params: { tournamentId } }];
 }

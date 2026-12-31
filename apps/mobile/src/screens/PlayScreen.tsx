@@ -3,6 +3,7 @@ import { Button, Entrance, Panel, Segmented } from "@/components/stadium";
 import { Skeleton } from "@/components/stadium/motion";
 import type { OpponentRecommendation, TeamAvailability } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
+import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useQuery } from "@tanstack/react-query";
 import { CalendarPlus, History, Trophy } from "lucide-react-native";
@@ -106,6 +107,8 @@ export function PlayScreen({ navigation }: Props) {
     queryKey: queryKeys.tournaments({ cities: user?.cities ?? [], teamIds: teams.map((t) => t.id) }),
     queryFn: () => api.listPlayerTournaments(),
     enabled: teamsQuery.isSuccess,
+    // Read again on the way back to Play: a proposal may have become a tournament meanwhile.
+    subscribed: useIsFocused(),
   });
   const hostingQuery = useHosting();
 
@@ -159,24 +162,21 @@ export function PlayScreen({ navigation }: Props) {
     if (tournamentsQuery.isError) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void tournamentsQuery.refetch()} /></View>;
     const { yours, inYourCities } = tournamentsQuery.data;
     const listed = [...yours, ...inYourCities];
-    // The list has the tournaments to enter, so the one you host is often not in it.
+    // The list has the one you host once it's open. Until then it's a proposal, and comes first.
     const hosted = hostingQuery.data?.current;
-    const ownRow = hosted && !listed.some((t) => t.id === hosted.id) ? { ...hosted, ...hostedRow(hosted, now) } : null;
+    const status = hosted && hostedRow(hosted, now);
+    const ownRow = hosted && status ? { ...hosted, status } : null;
     if (listed.length === 0 && !ownRow) return <PanelText>No tournament in your cities. One appears here when its Host opens entries.</PanelText>;
     return (
       <>
         {ownRow ? (
           <TournamentListRow
             name={ownRow.name}
-            terms={[ownRow.detail]}
-            status={ownRow}
-            hint={ownRow.page === "Tournament" ? "Opens the tournament" : "Opens your proposal"}
+            terms={[ownRow.status.detail]}
+            status={ownRow.status}
+            hint="Opens your proposal"
             first
-            onPress={() =>
-              ownRow.page === "Tournament"
-                ? navigation.navigate("Tournament", { tournamentId: ownRow.id })
-                : navigation.navigate("TournamentProposal", { proposalId: ownRow.id })
-            }
+            onPress={() => navigation.navigate("TournamentProposal", { proposalId: ownRow.id })}
           />
         ) : null}
         {listed.map((t, i) => (

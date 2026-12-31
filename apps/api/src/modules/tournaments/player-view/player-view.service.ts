@@ -24,7 +24,7 @@ export async function listPlayerTournaments(userId: string, now: Date = new Date
     usersService.getProfile(userId),
   ]);
   const [own, open] = await Promise.all([
-    repo.findTournamentsOfTeams({ teamIds, keptSince: new Date(now.getTime() - TOURNAMENT_KEPT_DAYS * DAY_MS) }),
+    repo.findTournamentsOfPlayer({ userId, teamIds, keptSince: new Date(now.getTime() - TOURNAMENT_KEPT_DAYS * DAY_MS) }),
     repo.findOpenTournamentsIn({ cities: cities ?? [], now }),
   ]);
   const toSummary = (record: (typeof own)[number]): TournamentSummary => ({

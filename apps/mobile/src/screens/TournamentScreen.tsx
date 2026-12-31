@@ -79,7 +79,7 @@ export function TournamentScreen({ route, navigation }: Props) {
   const [drawing, setDrawing] = React.useState(false);
   const actions: ReadonlySet<TournamentAction> = tournament && user ? tournamentActions(tournament, user.id) : new Set();
   const isHosting = actions.has("markEntryFees");
-  const entriesQuery = useTournamentEntries(tournamentId, isHosting);
+  const entriesQuery = useTournamentEntries(tournamentId, isHosting, actions.has("answerTeams"));
   // The Entry to withdraw, and where the tournament stood when the dialog said what that costs.
   const [asking, setAsking] = React.useState<({ entry: PlayerEntry; teamName: string; cost: string } & WithdrawTournamentEntryInput) | null>(null);
 

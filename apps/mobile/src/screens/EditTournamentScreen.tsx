@@ -26,11 +26,14 @@ function announce(message: string) {
 function EditForm({ tournament, entries, onSaved }: { tournament: PlayerTournament; entries: readonly TournamentEntry[]; onSaved: () => void }) {
   const queryClient = useQueryClient();
   const now = useNow();
-  const [values, setValues] = React.useState<TournamentEditValues>(() => entryTermsOf(tournament));
+  // What the form started from. Another phone may change the tournament meanwhile, and only what is
+  // changed here is sent.
+  const [opened] = React.useState(tournament);
+  const [values, setValues] = React.useState<TournamentEditValues>(() => entryTermsOf(opened));
   const [attempted, setAttempted] = React.useState(false);
   const change = (changed: Partial<TournamentEditValues>) => setValues((v) => ({ ...v, ...changed }));
   const can = editableTerms(tournament, entries, now);
-  const check = checkTournamentEdit(values, tournament, can, new Date());
+  const check = checkTournamentEdit(values, opened, can, new Date());
   const problems = attempted && !check.ok ? check.problems : [];
 
   const save = useMutation({

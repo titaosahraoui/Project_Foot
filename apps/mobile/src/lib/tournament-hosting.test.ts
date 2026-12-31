@@ -16,7 +16,6 @@ import {
   feeActions,
   feeWords,
   firstDayChoices,
-  HOSTING_REFUSAL,
   hostBoard,
   hostedRow,
   hostEntries,
@@ -117,16 +116,6 @@ describe("the Pitches to choose from", () => {
       { city: "ORAN", pitches: [seafront] },
     ]);
     expect(pitchesToHost([seafront], ["ALGIERS"])).toEqual([]);
-  });
-});
-
-describe("who can host", () => {
-  it("says why a Player can't yet", () => {
-    expect(HOSTING_REFUSAL).toEqual({
-      NOT_A_CAPTAIN: "Only the Captain of a Team can host a tournament.",
-      NO_VERIFIED_RESULT: "To host a tournament, your Team needs a Verified Result first.",
-      ALREADY_HOSTING: "You can host one tournament at a time.",
-    });
   });
 });
 
@@ -354,20 +343,19 @@ describe("the tournament a Player hosts, in Play", () => {
   const row = (current: Parameters<typeof hostedRow>[0]) => hostedRow(current, now);
   const base = { id: "t", name: "Kouba Winter Cup" };
 
-  it("says what it waits for, and which page it opens", () => {
+  it("says what it waits for while it's a proposal", () => {
     expect(row({ ...base, status: "PROPOSED", respondBy: "2027-02-04T12:00:00.000Z" })).toEqual({
       word: "Waiting for the Pitch Owner",
       kind: "waiting",
       detail: "By Thu 4 Feb, 13:00",
-      page: "TournamentProposal",
     });
     expect(row({ ...base, status: "OFFERED", respondBy: "2027-02-02T12:00:00.000Z" })).toEqual({
       word: "You have an offer",
       kind: "score-due",
       detail: "Due in 24 h · Tomorrow, 13:00",
-      page: "TournamentProposal",
     });
-    expect(row({ ...base, status: "OPEN", respondBy: null })).toMatchObject({ word: "You're the Host", page: "Tournament" });
+    // Once open it's in the list like any other.
+    expect(row({ ...base, status: "OPEN", respondBy: null })).toBeNull();
   });
 });
 
@@ -451,6 +439,7 @@ describe("the pages after entries open", () => {
   it("end on the tournament, without the proposal it was", () => {
     const tournament = { name: "Tournament", params: { tournamentId: "t" } };
     expect(tournamentOpenedRoutes([play!, proposal!, form!], "t")).toEqual([play, tournament]);
-    expect(tournamentOpenedRoutes([{ name: "HomeMain" }, { name: "Notifications" }, proposal!, form!], "t")).toEqual([{ name: "HomeMain" }, { name: "Notifications" }, tournament]);
+    const older = { name: "TournamentProposal", params: { proposalId: "older" } };
+    expect(tournamentOpenedRoutes([{ name: "Notifications" }, older, proposal!, form!], "t")).toEqual([{ name: "Notifications" }, older, tournament]);
   });
 });

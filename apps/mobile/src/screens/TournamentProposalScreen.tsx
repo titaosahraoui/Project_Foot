@@ -3,14 +3,13 @@ import { ConfirmDialog, Fact, ScreenState } from "@/components/screen";
 import { Button, CountdownBar, Dock, Entrance, Eyebrow, KindChip, Panel } from "@/components/stadium";
 import { CITIES, tournamentActions, type RefuseTournamentProposalInput } from "@footconnect/shared";
 import { colors } from "@footconnect/ui";
-import { useIsFocused } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, MapPin, MessageSquare, Moon, Users } from "lucide-react-native";
 import * as React from "react";
 import { AccessibilityInfo, Platform, RefreshControl, ScrollView, Text, View } from "react-native";
 import { SectionHeading } from "../components/home";
-import { OfferSchedule, showProposal, useHosting, useProposal } from "../components/tournament";
+import { OfferSchedule, showProposal, useHosting, useOpenedTournament, useProposal } from "../components/tournament";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { FORMAT_LABEL } from "../lib/booking-flow";
@@ -37,7 +36,6 @@ export function TournamentProposalScreen({ route, navigation }: Props) {
   const { proposalId } = route.params;
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const isFocused = useIsFocused();
   const { keyFor, settle } = useCommandKeys();
   const [refreshing, setRefreshing] = React.useState(false);
   // The offer the dialog is about, so another one is never refused unseen.
@@ -48,10 +46,7 @@ export function TournamentProposalScreen({ route, navigation }: Props) {
   const hostingQuery = useHosting();
   const now = useNow(proposal?.respondBy ?? undefined);
 
-  const isConfirmed = proposal?.status === "CONFIRMED";
-  React.useEffect(() => {
-    if (isConfirmed && isFocused) navigation.replace("Tournament", { tournamentId: proposalId });
-  }, [isConfirmed, isFocused, navigation, proposalId]);
+  const isOpened = useOpenedTournament(proposal);
 
   const refuse = useMutation({
     mutationFn: (input: RefuseTournamentProposalInput) => api.refuseTournamentProposal(proposalId, input, keyFor(input)),
@@ -75,7 +70,7 @@ export function TournamentProposalScreen({ route, navigation }: Props) {
     }
   };
 
-  if (proposalQuery.isPending || isConfirmed) {
+  if (proposalQuery.isPending || isOpened) {
     return (
       <View style={{ flex: 1, padding: 16 }}>
         <ScreenState state="loading" />

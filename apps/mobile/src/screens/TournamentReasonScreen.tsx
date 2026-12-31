@@ -101,6 +101,7 @@ export function TournamentReasonScreen({ route, navigation }: Props) {
           onPress={() => {
             setAttempted(true);
             if (check.ok) send.mutate(check.input);
+            else if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibilityWithOptions(check.problems[0]!.message, { queue: true });
           }}
         />
       </>

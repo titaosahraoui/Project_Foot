@@ -15,3 +15,4 @@ export { TournamentMatchRow } from "./TournamentMatchRow";
 export { TournamentRow } from "./TournamentRow";
 export { TournamentsWon } from "./TournamentsWon";
 export { refreshTournament, showProposal, useHosting, useProposal, useTournament, useTournamentEntries } from "./useTournamentQueries";
+export { useOpenedTournament } from "./useOpenedTournament";

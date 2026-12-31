@@ -248,7 +248,7 @@ Once it's open, the two share it. One function in `packages/shared` says what ea
 
 **Who sees it**
 
-- A Player's list has the Tournaments their Teams are in or wait for, in any City, and then the others open for entries in the Player's own cities. One that is over or cancelled stays 30 days for the Teams that were in it.
+- A Player's list has the Tournaments they host, and those their Teams are in or wait for, in any City, and then the others open for entries in the Player's own cities. One that is over or cancelled stays 30 days for its Host and the Teams that were in it.
 - Any Player can open any Tournament, with its Teams, groups, knockout and scores. Teams still waiting for an answer aren't shown. A Player's own Teams also show their Entry, its payment, and why they were removed.
 
 **Entries**

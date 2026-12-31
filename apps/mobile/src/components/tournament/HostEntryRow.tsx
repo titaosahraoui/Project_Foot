@@ -10,7 +10,7 @@ import { api } from "../../lib/api";
 import { useCommandKeys } from "../../lib/idempotency";
 import { entrantWords, feeActions, feeWords } from "../../lib/tournament-hosting";
 import { FONT } from "../../theme/font-names";
-import { refreshTournament } from "./useTournamentQueries";
+import { refreshTournament, showEntry } from "./useTournamentQueries";
 
 type Command = "accept" | "decline" | { paymentStatus: TournamentEntry["paymentStatus"] };
 
@@ -53,6 +53,7 @@ export function HostEntryRow({
     },
     onSuccess: (saved, what) => {
       settle();
+      showEntry(queryClient, saved);
       if (what === "accept") haptics.success();
       // The row leaves its list with the button that was pressed, so both platforms are told.
       const news = what === "accept" ? "is in" : what === "decline" ? "is declined" : feeWords(saved, tournament.entryFeeAmountMinor);

@@ -7,12 +7,13 @@ import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { AccessibilityInfo, KeyboardAvoidingView, Platform, ScrollView, Text, View } from "react-native";
-import { EntryTermsFields, showProposal, useProposal } from "../components/tournament";
+import { EntryTermsFields, showProposal, useOpenedTournament, useProposal } from "../components/tournament";
 import { api } from "../lib/api";
 import { problemCountAnnouncement } from "../lib/form-problems";
 import { useCommandKeys } from "../lib/idempotency";
 import { noteWaitStarted } from "../lib/player-activity";
-import { checkEntryTerms, entryTermsDefaults, offerPrice, tournamentOpenedRoutes } from "../lib/tournament-hosting";
+import { queryKeys } from "../lib/query-keys";
+import { checkEntryTerms, entryTermsDefaults, offerPrice } from "../lib/tournament-hosting";
 import { tournamentDates } from "../lib/tournaments";
 import { useNow } from "../lib/use-now";
 import type { SharedPagesParamList } from "../navigation";
@@ -28,8 +29,7 @@ function OpenEntriesForm({
   proposal,
   offer,
   respondBy,
-  navigation,
-}: Pick<Props, "navigation"> & { proposal: TournamentProposal; offer: NonNullable<TournamentProposal["offer"]>; respondBy: string }) {
+}: { proposal: TournamentProposal; offer: NonNullable<TournamentProposal["offer"]>; respondBy: string }) {
   const queryClient = useQueryClient();
   const { keyFor, settle } = useCommandKeys();
   const now = useNow();
@@ -52,12 +52,12 @@ function OpenEntriesForm({
       haptics.success();
       announce("Entries are open");
       noteWaitStarted();
-      const routes = tournamentOpenedRoutes(navigation.getState().routes, saved.id);
-      navigation.reset({ index: routes.length - 1, routes: routes as never });
       showProposal(queryClient, saved);
     },
     onError: (err) => {
       if (Platform.OS === "ios") announce(err.message);
+      // It may have been withdrawn, or confirmed on another phone.
+      void queryClient.invalidateQueries({ queryKey: queryKeys.tournamentProposal(proposal.id) });
     },
   });
 
@@ -104,18 +104,23 @@ function OpenEntriesForm({
   );
 }
 
-/** What the Host adds to an offer to take it: the Entry Fee, the prize and when entries close. */
-export function OpenEntriesScreen({ route, navigation }: Props) {
+/**
+ * What the Host adds to an offer to take it: the Entry Fee, the prize and when entries close. It's
+ * about the one offer they read: another one is never taken from here.
+ */
+export function OpenEntriesScreen({ route }: Props) {
   const { proposalId, respondBy } = route.params;
   const { data: proposal, ...proposalQuery } = useProposal(proposalId);
 
-  if (proposal?.offer) return <OpenEntriesForm proposal={proposal} offer={proposal.offer} respondBy={respondBy} navigation={navigation} />;
+  const isOpened = useOpenedTournament(proposal);
+
+  if (proposal?.offer && proposal.respondBy === respondBy) return <OpenEntriesForm proposal={proposal} offer={proposal.offer} respondBy={respondBy} />;
   return (
     <View style={{ flex: 1, padding: 16 }}>
-      {proposalQuery.isPending ? (
+      {proposalQuery.isPending || isOpened ? (
         <ScreenState state="loading" />
       ) : proposal ? (
-        <ScreenState state="empty" title="This offer is over" message="The Pitch Owner withdrew it, or the time to answer has passed." />
+        <ScreenState state="empty" title="This offer is over" message="The Pitch Owner withdrew it, or the time to answer has passed. Go back to see where it stands." />
       ) : (
         <ScreenState state="error" onRetry={() => void proposalQuery.refetch()} />
       )}
