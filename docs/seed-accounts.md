@@ -66,6 +66,14 @@ Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are list
 9. In its Teams tab, **Remove** takes a Team out. The other Teams win its remaining matches 3–0.
 10. Insights shows the Entry Fees taken and unpaid in a line of their own.
 
+Its matches and messages, on the phone:
+
+1. As `captain.n@footconnect.local`, Home's next match is one of Hydra Arena Cup, with its name and "Group A". Matches and the match page say so too, and a tap on the name opens the tournament.
+2. As `captain.a`, Notifications has "The draw is made" with the Team's three group matches, "New tournament" for Casbah Night Cup, and "The score is in" for the 1–2 defeat to Kouba Stars.
+3. "The score is in" opens the match: the Pitch Owner's score, the time left to dispute it and **Dispute**. As `player.a2`, the same page has no button.
+4. As `captain.f`, Home asks for the score the owner forgot. When `captain.b` gives the same one, it's Verified. Entering it in the dashboard first also works: both Captains are then told.
+5. In the dashboard, move a match, remove a Team or cancel the tournament, each with a reason. The Captains find it in Notifications within about 25 seconds.
+
 ### Try the notifications offer
 
 Spec #311. Expo Go can't receive pushes, so the app shows a prompt of its own in place of the phone's, and none arrives. What would be sent is in the API's log.
@@ -280,7 +288,7 @@ Spec #360. One in each stage, all 5-a-side and hosted by `owner@footconnect.loca
 
 Deadlines for states 1 to 4 sit at least 48 hours out, which is longer than the 24 hours the product normally allows, so they do not lapse during a day of testing. State 6 follows the real rule: scores are due 48 hours after the final whistle.
 
-Each state comes with its notifications (challenge received, challenge accepted, Booking requested, Booking confirmed, score requested, result disputed). History has none.
+Each state comes with its notifications (challenge received, challenge accepted, Booking requested, Booking confirmed, score requested, result disputed, a tournament's score entered). History has none. The worker sends the opening of Casbah Night Cup and the draw of Hydra Arena Cup when it starts.
 
 ## External image hosts
 

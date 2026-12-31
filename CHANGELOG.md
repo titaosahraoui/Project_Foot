@@ -4,10 +4,11 @@ What changed in each platform release. Versions follow [semantic versioning](htt
 
 ## Unreleased
 
-Specs 18 to 25, merged into `dev` since 1.1.0. A Team fills up from one link, Players say whether they're coming, and a Pitch Owner runs every customer and every payment from the dashboard.
+Specs 18 to 26, merged into `dev` since 1.1.0. A Team fills up from one link, Players say whether they're coming, and a Pitch Owner runs every customer, every payment and whole tournaments from the dashboard.
 
 ### Players (mobile app)
 
+- **Tournaments:** Play lists the tournaments open in the Player's cities. A Captain asks to enter after seeing every possible date, and every Player follows the groups, the table and the knockout. The Pitch Owner enters the scores, and a Captain has 24 hours to dispute one. Players hear about the draw, their matches and every change.
 - **Team links:** a Captain shares one link, QR code or Team code, and any Player who has it can join for 7 days. A personal invitation now reaches the Player's Inbox, and the Captain is told when someone joins.
 - **Replies:** every Player of both Teams is told about a match and answers In or Out in one tap. The Captain sees who is coming, can answer for a Player, and is told when someone in the Lineup is Out.
 - **Reminders** reach Captains before a challenge, a Booking request or a score is due.
@@ -18,6 +19,7 @@ Specs 18 to 25, merged into `dev` since 1.1.0. A Team fills up from one link, Pl
 
 ### Pitch Owners and Admins (Windows dashboard)
 
+- **Tournaments** for 8 or 16 Teams, in groups and then a knockout. FootConnect proposes the schedule, makes the draw, keeps the tables and decides who goes through. The owner answers the Teams, marks the Entry Fees paid, and enters or moves each match.
 - **Direct Bookings** record customers who call or walk in, and **Weekly Bookings** the groups that play every week. Players aren't offered that time.
 - **Insights** shows what the Pitches took, what is unpaid, which hours stay empty and what became of the requests, for a week up to three months. It exports the Bookings to a file for Excel.
 - **Alerts:** the dashboard refreshes itself every 15 seconds and announces new requests. With another window in front, Windows shows the alert.
@@ -35,7 +37,7 @@ Specs 18 to 25, merged into `dev` since 1.1.0. A Team fills up from one link, Pl
 - Deleting an account erases the person and keeps the matches ([ADR 0008](docs/adr/0008-deleting-an-account-erases-the-person-and-keeps-the-matches.md)). Staff can do it with `delete-player`.
 - A Direct Booking's customer details are erased 12 months after it ends.
 - `pnpm local-world` starts a private, seeded world for both apps. The seed refuses any database or Redis that isn't on the same computer.
-- Twelve database migrations. The merge to `main` applies those the pilot doesn't have yet.
+- Sixteen database migrations. The merge to `main` applies those the pilot doesn't have yet.
 
 ### Fixed
 
@@ -47,7 +49,7 @@ Specs 18 to 25, merged into `dev` since 1.1.0. A Team fills up from one link, Pl
 ### Known limits
 
 - Google and Apple sign-in (#303), pushes (#321) and Team links that open the app without the web page (#333) wait for keys, a domain, our own builds and a check on real phones: see [the pilot runbook](docs/operations/pilot-api.md).
-- No check on a real phone is recorded for the ladder, the Promotion animation, searching by city, deleting an account, Player codes, Sign-in methods, Replies or Team links.
+- No check on a real phone is recorded for the ladder, the Promotion animation, searching by city, deleting an account, Player codes, Sign-in methods, Replies, Team links or tournaments.
 - The pilot API sleeps most of the time, because GitHub runs the keep-alive far less often than asked. Asleep, it sends no reminders: see [what the free plans mean](docs/operations/pilot-api.md#what-the-free-plans-mean).
 - Nothing tells a Captain to submit the score when a match ends. They first hear about it when somebody else submits one, or from the reminder 12 hours before the deadline.
 - The privacy policy doesn't mention the customers of Direct Bookings yet, and nobody qualified has checked what Algerian law asks for (#313). Both are due before the first real customer is entered.

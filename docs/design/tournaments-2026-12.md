@@ -1,6 +1,6 @@
 # Spec 26: Pitch Owner tournaments
 
-> **Status:** approved by the owner on 30 December 2026. Tracked in #360. Vocabulary: `GLOSSARY.md`. Not built yet.
+> **Status:** approved by the owner on 30 December 2026. Tracked in #360. Vocabulary: `GLOSSARY.md`. Built (#363 to #370).
 >
 > Tournaments hosted by a Player are Spec 27: [`player-tournaments-2026-12.md`](player-tournaments-2026-12.md).
 
@@ -221,6 +221,8 @@ Fri 12 Feb   21:00  Final
 | A Team asks to enter, a draw is due, too few Teams       | The Host, in Needs your action                                                | None                    |
 
 The message about the draw replaces the "Are you in?" of each group match. The reminders 24 hours and 2 hours before kick-off stay. There's no new push switch.
+
+_As built (#370):_ a Team has no preferred Formats, so a tournament is announced to the Captains of Teams with a saved Lineup for its Format, or with no saved Lineup.
 
 ## How it fits the code
 

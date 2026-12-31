@@ -1226,6 +1226,8 @@ export async function resetAndSeed(
 
   // ---- Tournaments: one open for entries, one in its groups and one finished -------------------
 
+  // The worker sends these once it starts: who they are for depends on the Teams written below.
+  const tournamentEvents: Prisma.NotificationOutboxCreateManyInput[] = [];
   for (const t of SEED_TOURNAMENTS) {
     const id = randomUUID();
     const { id: pitchId, def: pitch, ownerId } = pitchCtx[t.pitch];
@@ -1270,7 +1272,29 @@ export async function resetAndSeed(
       });
     });
 
-    for (const match of playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now)) {
+    const played = playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now);
+    const news = { tournamentId: id, tournamentName: t.name };
+    if (!drawnAt) {
+      const startAt = played.map((match) => match.startAt).reduce((a, b) => (a < b ? a : b));
+      const payload = { ...news, city: pitch.city, format: SEED_FORMAT, startAt: startAt.toISOString(), closesAt: closesAt.toISOString() };
+      tournamentEvents.push({ eventType: "tournament.opened", eventKey: `tournament:opened:${id}`, payload });
+    } else if (played.some((match) => match.startAt > now)) {
+      const teams = Object.entries(t.groups!).flatMap(([group, inGroup]) =>
+        inGroup.map((team) => ({
+          teamId: teamCtx[team].id,
+          stageName: `Group ${group}`,
+          matches: played
+            .filter((match) => match.stage === "GROUP" && (match.home === team || match.away === team))
+            .map(({ home, away, startAt }) => ({
+              opponentTeamName: teamCtx[(home === team ? away : home)!].def.name,
+              startAt: startAt.toISOString(),
+            })),
+        })),
+      );
+      tournamentEvents.push({ eventType: "tournament.drawn", eventKey: `tournament:drawn:${id}`, payload: { ...news, teams } });
+    }
+
+    for (const match of played) {
       const { home, away, homeSource, awaySource, startAt, endAt, ...rest } = match;
       const tournamentMatchId = randomUUID();
       tournamentMatches.push({
@@ -1346,7 +1370,20 @@ export async function resetAndSeed(
         status: isVerified ? "VERIFIED" : "OPEN",
         createdAt: reportedAt,
       });
-      if (isVerified) addVerifiedResult({ matchId, home, away, score, method: "PITCH_OWNER", verifiedAt: closes });
+      if (isVerified) {
+        addVerifiedResult({ matchId, home, away, score, method: "PITCH_OWNER", verifiedAt: closes });
+        continue;
+      }
+      const entered = {
+        matchId,
+        homeTeamName: teamCtx[home].def.name,
+        awayTeamName: teamCtx[away].def.name,
+        homeScore: score[0],
+        awayScore: score[1],
+        recipientUserIds: [teamCtx[home].captainId, teamCtx[away].captainId],
+        disputeBy: closes.toISOString(),
+      };
+      await notify("score.entered", `score:entered:${matchId}`, entered, reportedAt);
     }
   }
 
@@ -1504,6 +1541,7 @@ export async function resetAndSeed(
     db.ratingHistory.createMany({ data: ratingHistories }),
     db.playerRatingHistory.createMany({ data: ledger.histories }),
     db.notification.createMany({ data: notifications }),
+    db.notificationOutbox.createMany({ data: tournamentEvents }),
   ]);
 
   return {

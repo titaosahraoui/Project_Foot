@@ -7,6 +7,7 @@ import { parseRedisConnection } from "../lib/queue";
 import { getVerifiedAppearancesBatch } from "../modules/matches/matches.service";
 import { calculateReliability } from "../modules/bookings/reliability";
 import { checkRecommendationEligibility } from "../modules/matchmaking/recommendation-score";
+import type { TournamentDrawnPayload } from "../modules/notifications/notifications.service";
 import { getLeaderboard, getPlayerElos, getWaitingPromotion } from "../modules/ratings/ratings.service";
 import { getTeamStrengths, strengthKey } from "../modules/teams/teams.service";
 import { findScheduleProblem, haveDaysInCommon } from "../modules/tournaments/schedule";
@@ -603,11 +604,22 @@ describe("development world", () => {
         "BOOKING_CONFIRMED",
         "SCORE_REQUESTED",
         "RESULT_DISPUTED",
+        "SCORE_ENTERED",
       ]),
     );
     expect(notifications.some((n) => n.readAt)).toBe(true);
     expect(notifications.some((n) => !n.readAt)).toBe(true);
     const owner = await db.user.findUniqueOrThrow({ where: { email: SEED_STAFF.owner.email } });
     expect(notifications.filter((n) => n.recipientUserId === owner.id && !n.readAt)).toHaveLength(1);
+  });
+
+  it("leaves the worker a tournament's opening and a draw to tell about", async () => {
+    const events = await db.notificationOutbox.findMany({ orderBy: { eventType: "desc" } });
+    expect(events.map(({ eventType, payload }) => [eventType, (payload as { tournamentName: string }).tournamentName])).toEqual([
+      ["tournament.opened", "Casbah Night Cup"],
+      ["tournament.drawn", "Hydra Arena Cup"],
+    ]);
+    const { teams } = events[1]!.payload as unknown as TournamentDrawnPayload;
+    expect(teams.map((team) => team.matches.length)).toEqual(Array(8).fill(3));
   });
 });
