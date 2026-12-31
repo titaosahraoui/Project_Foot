@@ -18,6 +18,7 @@ import {
   assertOwner,
   checkAgainstCalendar,
   cityOf,
+  hasKickedOff,
   requireTournament,
   runTournamentCommand,
   toTournament,
@@ -75,9 +76,7 @@ async function moveLocked(
   const now = new Date(); // kick-off can pass while waiting for the locks
 
   const booked = (await bookingsService.getTournamentBookings([match.id], tx)).get(match.id);
-  // It can't have when its Teams were only known after its time.
-  const hasKickedOff = booked && match.startAt <= now && booked.bookedAt <= match.startAt;
-  if (hasKickedOff) throw conflict("This match has kicked off");
+  if (hasKickedOff(match, booked, now)) throw conflict("This match has kicked off");
   if (startAt <= now) throw refuse("Choose a time that hasn't passed");
   if (tournament.status === "OPEN") assertAfterEntriesClose([time], tournament.closesAt);
   const [pitch] = locks.pitches.filter(({ id }) => id === pitchId);

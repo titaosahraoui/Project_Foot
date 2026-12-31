@@ -194,6 +194,7 @@ describe("Insights (#334)", { timeout: 60_000 }, () => {
         waivedAmountMinor: 400_000,
         stillToComeAmountMinor: 900_000,
       },
+      tournaments: { takenAmountMinor: 0, unpaidAmountMinor: 0, unpaidCount: 0 },
       bookings: { total: 6, footConnect: 2, direct: 4 },
       // Ten evenings of 4 hours and 2 hours of tonight, without the Closure on the 1st.
       occupancy: { percent: 11, bookedMinutes: 270, openMinutes: 2_520 },

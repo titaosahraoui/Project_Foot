@@ -34,7 +34,10 @@ function match(number: number, startAt: string, rest: Partial<TournamentMatch> =
     awayTeam: null,
     bookingId: null,
     matchId: null,
+    hasTime: true,
+    canMove: true,
     score: null,
+    missingScore: null,
     ...rest,
   };
 }

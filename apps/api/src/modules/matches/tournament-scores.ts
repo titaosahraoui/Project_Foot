@@ -103,6 +103,10 @@ async function lockUnscoredMatch(matchId: string, now: Date, tx: RepositoryConte
   return match;
 }
 
+/** The Pitch Owner's tournament matches that have ended and still take their score, by tournament match. */
+export const getTournamentMatchesToScore = (ownerId: string, now: Date = new Date()): Promise<string[]> =>
+  repo.findTournamentMatchesToScore(ownerId, now);
+
 /** Verifies the score once nobody can dispute it any more. */
 export async function queueTournamentScore(matchId: string, disputeBy: Date): Promise<void> {
   await tryEnqueueLifecycleJob("consensus-finalization", matchId, disputeBy);

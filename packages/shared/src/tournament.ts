@@ -200,6 +200,10 @@ export const tournamentMatchSchema = plannedMatchSchema
     /** Null until both Teams are known, and again once the match is cancelled. */
     bookingId: z.string().uuid().nullable(),
     matchId: z.string().uuid().nullable(),
+    /** The match or its Booking has this time on the Pitch. False when nobody will play it, and once it has lost its time. */
+    holdsTime: z.boolean(),
+    /** Until it kicks off, or gets a score when its Teams were only known after that. */
+    canMove: z.boolean(),
     /** What counts for the tournament. It can still be disputed until it's the Verified Result. */
     score: z
       .object({
@@ -209,6 +213,14 @@ export const tournamentMatchSchema = plannedMatchSchema
         /** Awarded 3-0 without being played. Level when neither Team came, and then both lose. */
         walkover: z.boolean(),
       })
+      .strict()
+      .nullable(),
+    /**
+     * Who gives the score, once the match has ended, and until when. The Pitch Owner still can while
+     * the Captains are asked. Null once it has a score, and without a Booking.
+     */
+    missingScore: z
+      .object({ from: z.enum(["PITCH_OWNER", "CAPTAINS", "ADMIN"]), by: utcDateTimeSchema.nullable() })
       .strict()
       .nullable(),
   })
@@ -286,6 +298,8 @@ export const hostedTournamentSchema = tournamentSchema
     accepted: z.number().int().nonnegative(),
     /** Entry Fees marked as paid, also by a Team that has withdrawn since. */
     paid: z.number().int().nonnegative(),
+    /** Matches that have ended without a score, which the Pitch Owner can still enter. */
+    scoresToEnter: z.number().int().nonnegative(),
   })
   .strict();
 export type HostedTournament = z.infer<typeof hostedTournamentSchema>;
@@ -362,7 +376,7 @@ export type TournamentEntryCheck = z.infer<typeof tournamentEntryCheckSchema>;
 
 /** A tournament in a Player's list. */
 export const tournamentSummarySchema = hostedTournamentSchema
-  .omit({ waiting: true, paid: true })
+  .omit({ waiting: true, paid: true, scoresToEnter: true })
   .extend({
     city: citySchema,
     /** The Entries of the Player's own Teams. */

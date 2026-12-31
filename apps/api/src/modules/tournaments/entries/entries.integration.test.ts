@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { hostedTournamentSchema, type TournamentEntry } from "@footconnect/shared";
+import { hostedTournamentSchema, insightsSchema, type TournamentEntry } from "@footconnect/shared";
 import { createApp } from "../../../app";
+import { dayOf } from "../../../lib/algiers-day";
 import { prisma } from "../../../lib/prisma";
 import {
   authHeader,
@@ -131,6 +132,41 @@ describe("Entries and the draw (#364)", { timeout: 60_000 }, () => {
     expect((await get("hosted", otherOwner)).body).toEqual([]);
     expect((await get("hosted", admin)).status).toBe(403);
     expect((await get("hosted", (await createCaptain()).token)).status).toBe(403);
+  });
+
+  it("adds up the Entry Fees in Insights on the day of the first match, apart from what was taken", async () => {
+    const [firstDay, secondDay] = [40, 41].map((days) => dayOf(algiersTime(days, 18))) as [string, string];
+    const mark = async (tournamentId: string, entryIds: string[], paymentStatus: string) => {
+      for (const id of entryIds) await patch(`${tournamentId}/entries/${id}/payment`, { paymentStatus });
+    };
+    // 5 000 DZD each: two have paid and one of those left, one was let off, and two owe it.
+    const played = await createTournament({ firstDay: 40 });
+    const [paid, left, waived] = await enterTestTeams(played.id, await createTeams(5));
+    await enterTestTeams(played.id, await createTeams(1), "ASKED");
+    await mark(played.id, [paid!, left!], "PAID_AT_VENUE");
+    await mark(played.id, [waived!], "WAIVED");
+    await prisma.tournamentEntry.update({ where: { id: left }, data: { state: "WITHDRAWN" } });
+    // Nobody owes the fee of a cancelled one, but what was taken stays until the Host gives it back.
+    const cancelled = await createTournament({ firstDay: 40 });
+    const [kept] = await enterTestTeams(cancelled.id, await createTeams(2));
+    await mark(cancelled.id, [kept!], "PAID_AT_VENUE");
+    await post(`${cancelled.id}/cancel`, owner, { reason: "The floodlights are out" });
+
+    const insightsOf = async (query: Record<string, string>, token = owner) => {
+      const res = await request(app).get("/api/v1/bookings/owner/insights").query(query).set(authHeader(token));
+      expect(res.status, JSON.stringify(res.body)).toBe(200);
+      return insightsSchema.parse(res.body);
+    };
+    const nothing = { takenAmountMinor: 0, unpaidAmountMinor: 0, unpaidCount: 0 };
+    const { tournaments, money } = await insightsOf({ startDay: firstDay, endDay: firstDay });
+    expect(tournaments).toEqual({ takenAmountMinor: 1_500_000, unpaidAmountMinor: 1_000_000, unpaidCount: 2 });
+    expect(money).toMatchObject({ takenAmountMinor: 0, unpaidAmountMinor: 0, stillToComeAmountMinor: 0 });
+    // Both still have matches on the next day.
+    expect((await insightsOf({ startDay: secondDay, endDay: secondDay })).tournaments).toEqual(nothing);
+    expect((await insightsOf({ startDay: firstDay, endDay: firstDay }, otherOwner)).tournaments).toEqual(nothing);
+    // A fee is for the tournament, which can be on several Pitches.
+    const onePitch = await insightsOf({ startDay: firstDay, endDay: firstDay, pitchId: played.pitchId });
+    expect(onePitch.tournaments).toBeNull();
   });
 
   it("refuses a Team that can't enter, and anything once entries close", async () => {

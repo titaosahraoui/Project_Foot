@@ -4,6 +4,7 @@ import {
   type MatchResultSubmitterRole,
   type MatchStatus,
   type SubmitMatchResultInput,
+  type TournamentMatch,
 } from "@footconnect/shared";
 import { logLifecycleTransition } from "../../lib/observability";
 import { tryEnqueueLifecycleJob } from "../../lib/queue";
@@ -36,6 +37,21 @@ export const scoreRequestAt = ({ endAt, createdAt }: { endAt: Date; createdAt: D
 export function captainScoreDeadline(match: { status: MatchStatus; scoreRequestedAt: Date | null }): Date | null {
   if (match.status !== "AWAITING_RESULTS" || !match.scoreRequestedAt) return null;
   return new Date(match.scoreRequestedAt.getTime() + TOURNAMENT_CAPTAINS_SCORE_HOURS * HOUR_MS);
+}
+
+type MissingScore = NonNullable<TournamentMatch["missingScore"]>;
+
+function toMissingScore(match: Awaited<ReturnType<typeof repo.findScoreRequests>>[number]): MissingScore {
+  if (match.status === "DISPUTED") return { from: "ADMIN", by: null };
+  const deadline = captainScoreDeadline(match);
+  if (deadline) return { from: "CAPTAINS", by: deadline.toISOString() };
+  return { from: "PITCH_OWNER", by: scoreRequestAt(match).toISOString() };
+}
+
+/** Who gives the score of each of these tournament matches, for those that don't have one. */
+export async function getMissingScores(matchIds: string[]): Promise<Map<string, MissingScore>> {
+  const matches = await repo.findScoreRequests(matchIds);
+  return new Map(matches.map((match) => [match.id, toMissingScore(match)]));
 }
 
 export async function queueCaptainScoreDeadline(matchId: string): Promise<void> {

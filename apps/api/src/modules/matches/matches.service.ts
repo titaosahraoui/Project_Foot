@@ -93,10 +93,16 @@ export {
   endCaptainScores,
   getActiveCaptainScoreDeadlines,
   getActiveScoreRequests,
+  getMissingScores,
   queueCaptainScoreDeadline,
   requestMatchScores,
 } from "./captain-scores";
-export { enterTournamentNoShow, enterTournamentScore, queueTournamentScore } from "./tournament-scores";
+export {
+  enterTournamentNoShow,
+  enterTournamentScore,
+  getTournamentMatchesToScore,
+  queueTournamentScore,
+} from "./tournament-scores";
 
 export interface ScheduleMatchInput {
   bookingId: string;
