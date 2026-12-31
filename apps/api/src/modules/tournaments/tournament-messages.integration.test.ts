@@ -266,6 +266,24 @@ describe("Who is told about a tournament (#370)", { timeout: 60_000 }, () => {
     expect(player.map(({ resourceId }) => resourceId)).toEqual([...(isOpponent ? [match.matchId, match.matchId] : []), other.matchId]);
   });
 
+  it("tells a Player who joined after the draw that a match is cancelled, once they heard it was moved", async () => {
+    const tournament = await drawTestTournament(host, captains, { firstDay: FIRST_DAY + 160 });
+    const { team } = captains[2]!;
+    await tellEveryone();
+    const [joinerId] = (await createTestPlayers(1)) as [string];
+    await prisma.teamMembership.create({ data: { teamId: team.id, userId: joinerId, role: "MEMBER" } });
+    const [{ id, matchId, pitchId, startAt }] = matchesOf(tournament, team.id) as [Tournament["matches"][number]];
+    const earlier = new Date(new Date(startAt).getTime() - 8 * HOUR_MS).toISOString();
+    await command(`${tournament.id}/matches/${id}/move`, host.token, { pitchId, startAt: earlier, reason: "Another event" });
+    await tellEveryone();
+    await command(`${tournament.id}/cancel`, host.token, { reason: "The floodlights are out" });
+
+    expect(await told(joinerId, tournament)).toMatchObject([
+      { type: "MATCH_MOVED", resourceId: matchId },
+      { type: "MATCH_CANCELLED", resourceId: matchId },
+    ]);
+  });
+
   it("tells both Captains the score the Pitch Owner entered, and until when they can dispute it", async () => {
     const tournament = await drawTestTournament(host, captains, { firstDay: FIRST_DAY + 80 });
     const match = matchOf(tournament, 1);

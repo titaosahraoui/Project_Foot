@@ -1166,6 +1166,10 @@ export async function withdrawOutboxEvents(
   await repo.markOutboxRecordsProcessed(eventKeys, now, tx);
 }
 
+/** The events recorded so far, sent or not, whose keys start with one of these. */
+export const getEventKeys = (eventKeyPrefixes: string[], tx: RepositoryContext) =>
+  repo.findEventKeys(eventKeyPrefixes, tx);
+
 /** For each of these, whether one of its events was sent to its user, or waits to be, in the same order. */
 export async function wereNotified(
   asked: { userId: string; eventKeys: string[] }[],

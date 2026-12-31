@@ -35,6 +35,7 @@ const scheduledKey = (matchId: string) => `match:scheduled:${matchId}`;
 const replyReminderKey = (matchId: string) => `match:reply-reminder:${matchId}`;
 const matchReminderKey = (matchId: string) => `match:reminder:${matchId}`;
 const repliesKey = (matchId: string) => `match:replies:${matchId}:`;
+const movedKey = (matchId: string) => `match:moved:${matchId}:`;
 
 /** What the keys of a match's reminders start with. */
 export const reminderKeys = (matchId: string) => [
@@ -154,7 +155,7 @@ export async function announceMove(matchId: string, reason: string, now: Date, t
     reason,
     sides,
   };
-  await notificationsService.recordOutboxEvent(`match:moved:${matchId}:${now.getTime()}`, "match.moved", payload, tx);
+  await notificationsService.recordOutboxEvent(`${movedKey(matchId)}${now.getTime()}`, "match.moved", payload, tx);
 }
 
 /** Tells both Captains the score the Pitch Owner entered, which counts already, and until when to dispute it. */
@@ -198,6 +199,8 @@ export async function announceCancellations(
 
   const cancelled = await withSides(matches, tx);
   const tournaments = await tournamentsOf(matches, tx);
+  // A Player who joined since may only have heard that it was moved.
+  const moves = await notificationsService.getEventKeys(matchIds.map(movedKey), tx);
   const toTell = cancelled.flatMap(({ match, sides }) =>
     sides.flatMap(({ teamId, captainId, players }) =>
       players
@@ -212,6 +215,7 @@ export async function announceCancellations(
             replyReminderKey(match.id),
             matchReminderKey(match.id),
             ...drawKeys(tournaments.get(match.id)),
+            ...moves.filter((key) => key.startsWith(movedKey(match.id))),
           ],
         })),
     ),

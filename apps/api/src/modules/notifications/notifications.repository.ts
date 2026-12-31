@@ -43,6 +43,14 @@ export async function findSentEventKeys(
   return rows.map((row) => row.eventKey);
 }
 
+export async function findEventKeys(eventKeyPrefixes: string[], db: RepositoryContext): Promise<string[]> {
+  const rows = await db.notificationOutbox.findMany({
+    where: { OR: eventKeyPrefixes.map((prefix) => ({ eventKey: { startsWith: prefix } })) },
+    select: { eventKey: true },
+  });
+  return rows.map((row) => row.eventKey);
+}
+
 /** Which of these events were recorded and wait to be sent. */
 export async function findWaitingEventKeys(eventKeys: string[], db: RepositoryContext): Promise<string[]> {
   const rows = await db.notificationOutbox.findMany({
