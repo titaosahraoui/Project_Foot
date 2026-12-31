@@ -161,7 +161,8 @@ export function PlayScreen({ navigation }: Props) {
 
   const tournaments = (() => {
     if (tournamentsQuery.isPending) return <View style={{ padding: 16 }}><ScreenState state="loading" /></View>;
-    if (tournamentsQuery.isError) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void tournamentsQuery.refetch()} /></View>;
+    // A refresh that fails keeps the list it had.
+    if (!tournamentsQuery.data) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void tournamentsQuery.refetch()} /></View>;
     const { yours, inYourCities } = tournamentsQuery.data;
     const listed = [...yours, ...inYourCities];
     // The list has the one you host once it's open. Until then it's a proposal, and comes first.
