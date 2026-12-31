@@ -55,3 +55,11 @@ export async function findDeletedIds(
   `;
   return users.filter((user) => user.deletedAt).map((user) => user.id);
 }
+
+/** Until the transaction ends, no other one locks this account or deletes it. False once it is deleted. */
+export async function lockUser(id: string, db: RepositoryContext): Promise<boolean> {
+  const [user] = await db.$queryRaw<{ deletedAt: Date | null }[]>`
+    SELECT "deletedAt" FROM "users" WHERE "id" = ${id} FOR NO KEY UPDATE
+  `;
+  return user !== undefined && user.deletedAt === null;
+}

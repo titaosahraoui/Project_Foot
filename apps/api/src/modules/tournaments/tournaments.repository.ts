@@ -6,7 +6,21 @@ const team = { select: { id: true, name: true, logoUrl: true } };
 const withMatches = {
   matches: { orderBy: { number: "asc" }, include: { homeTeam: team, awayTeam: team } },
 } satisfies Prisma.TournamentInclude;
-export type TournamentRecord = Prisma.TournamentGetPayload<{ include: typeof withMatches }>;
+
+/** What the database has for every tournament that has opened, and maybe not for a proposal (./proposals). */
+export interface Terms {
+  status: "OPEN" | "DRAWN" | "CANCELLED";
+  closesAt: Date;
+  durationMinutes: number;
+  entryFeeAmountMinor: number;
+  prize: string;
+}
+export type Opened<T> = Omit<T, keyof Terms> & Pick<Terms, keyof T & keyof Terms>;
+const OPENED = { in: ["OPEN", "DRAWN", "CANCELLED"] } satisfies Prisma.EnumTournamentStatusFilter;
+/** The rows of a query that leaves out proposals. */
+export const asOpened = <T>(rows: Promise<T[]>) => rows as unknown as Promise<Opened<T>[]>;
+
+export type TournamentRecord = Opened<Prisma.TournamentGetPayload<{ include: typeof withMatches }>>;
 export type TournamentMatchRecord = Prisma.TournamentMatchGetPayload<object>;
 
 export async function createTournament(
@@ -21,40 +35,52 @@ export async function createTournament(
   return id;
 }
 
-export function findTournamentById(
+/** Null for a proposal: until entries open, nothing can be done with it as a tournament. */
+export async function findTournamentById(
   id: string,
   db: RepositoryContext = prisma,
 ): Promise<TournamentRecord | null> {
-  return db.tournament.findUnique({ where: { id }, include: withMatches });
+  const [record] = await asOpened(
+    db.tournament.findMany({ where: { id, status: OPENED }, include: withMatches }),
+  );
+  return record ?? null;
 }
 
 /** Every tournament of the Host, the newest first, with only what their list counts. */
 export function findHostedTournaments(hostId: string) {
-  return prisma.tournament.findMany({
-    where: { hostId },
-    include: {
-      matches: { select: { id: true, startAt: true, endAt: true } },
-      entries: { select: { state: true, paymentStatus: true } },
-    },
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-  });
+  return asOpened(
+    prisma.tournament.findMany({
+      where: { hostId, status: OPENED },
+      include: {
+        matches: { select: { id: true, startAt: true, endAt: true } },
+        entries: { select: { state: true, paymentStatus: true } },
+      },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+  );
 }
 
 /** The Entry Fees of the Host's tournaments whose first match starts in from..to. */
 export function findEntryFees(hostId: string, { from, to }: { from: Date; to: Date }) {
-  return prisma.tournament.findMany({
-    where: { hostId, matches: { some: { startAt: { gte: from, lt: to } }, none: { startAt: { lt: from } } } },
-    select: {
-      status: true,
-      entryFeeAmountMinor: true,
-      entries: { select: { state: true, paymentStatus: true } },
-    },
-  });
+  return asOpened(
+    prisma.tournament.findMany({
+      where: {
+        hostId,
+        status: OPENED,
+        matches: { some: { startAt: { gte: from, lt: to } }, none: { startAt: { lt: from } } },
+      },
+      select: {
+        status: true,
+        entryFeeAmountMinor: true,
+        entries: { select: { state: true, paymentStatus: true } },
+      },
+    }),
+  );
 }
 
 /** The tournaments whose draw hasn't been made. */
 export function findOpenTournaments(): Promise<{ id: string; closesAt: Date }[]> {
-  return prisma.tournament.findMany({ where: { status: "OPEN" }, select: { id: true, closesAt: true } });
+  return asOpened(prisma.tournament.findMany({ where: { status: "OPEN" }, select: { id: true, closesAt: true } }));
 }
 
 /** Until the transaction ends, nothing else changes the tournament. */

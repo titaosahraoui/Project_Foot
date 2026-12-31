@@ -86,7 +86,7 @@ describe("Lifecycle Queue & Worker Infrastructure (unit - M13-T02)", () => {
 
     it("supports all 17 named lifecycle jobs and excludes notification-delivery", () => {
       expect((LIFECYCLE_JOB_NAMES as readonly string[])).not.toContain("notification-delivery");
-      expect(LIFECYCLE_JOB_NAMES).toHaveLength(17);
+      expect(LIFECYCLE_JOB_NAMES).toHaveLength(19);
 
       const deadline = "2026-11-01T15:30:00.000Z";
       const resourceId = "resource-abc";

@@ -5,6 +5,7 @@ import { requireRole } from "../../middleware/require-role";
 import { tournamentEntriesRouter } from "./entries/entries.routes";
 import { tournamentMovesRouter } from "./moves/moves.routes";
 import { tournamentPlayerViewRouter } from "./player-view/player-view.routes";
+import { tournamentHostingRouter, tournamentProposalsRouter } from "./proposals/proposals.routes";
 import { tournamentScoresRouter } from "./scores/scores.routes";
 import * as c from "./tournaments.controller";
 
@@ -12,6 +13,8 @@ export const tournamentsRouter: Router = Router();
 
 tournamentsRouter.use(requireAuth);
 // Before the rest, because Players use them too.
+tournamentsRouter.use("/proposals", tournamentProposalsRouter);
+tournamentsRouter.use("/hosting", tournamentHostingRouter);
 tournamentsRouter.use("/:id/entries", tournamentEntriesRouter);
 tournamentsRouter.use(tournamentPlayerViewRouter);
 

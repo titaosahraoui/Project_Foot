@@ -1,6 +1,7 @@
 import {
   createNotificationInputSchema,
   divisionName,
+  formatPitchPrice,
   listNotificationsQuerySchema,
   type CreateNotificationInput,
   type DivisionLevel,
@@ -218,7 +219,7 @@ const algiersDate = new Intl.DateTimeFormat("en-GB", {
   month: "short",
 });
 
-/** A deadline at most two days away, in Algiers time: "Sunday 21:30". */
+/** A deadline at most three days away, in Algiers time: "Sunday 21:30". */
 function formatDeadline(iso: string): string {
   const date = new Date(iso);
   return `${algiersWeekday.format(date)} ${algiersClock.format(date)}`;
@@ -321,7 +322,7 @@ export type ReminderEvent = { deadline: string } & (
   | OneActionReminder
 );
 
-/** The four reminders of Spec 21. Each is for one person, who still has to act by the deadline. */
+/** Reminders for one person, who still has to act by the deadline (Specs 21 and 27). */
 type OneActionReminder = { recipientUserId: string } & (
   | { eventType: "challenge.reminder"; challengeId: string; challengerTeamName: string }
   | { eventType: "booking.reminder"; challengeId: string; opponentTeamName: string }
@@ -332,6 +333,11 @@ type OneActionReminder = { recipientUserId: string } & (
       challengerTeamName: string;
       opponentTeamName: string;
       pitchName: string;
+    }
+  | {
+      eventType: "tournament.proposal_reminder" | "tournament.offer_reminder";
+      tournamentId: string;
+      tournamentName: string;
     }
 );
 
@@ -355,6 +361,76 @@ export interface PlayerPromotedPayload {
 /** What `tournament.opened` carries. The rest is read when it is sent: the Host can change it until then. */
 export interface TournamentOpenedPayload {
   tournamentId: string;
+}
+
+/**
+ * What is said about a Player's tournament until entries open (Spec 27), to the Pitch Owner or to
+ * its Host. None names the Player: their account can be deleted, and these messages stay.
+ */
+export type TournamentProposalEvent =
+  | { eventType: "tournament.proposed"; teamName: string; pitchName: string; places: number; deadline: string }
+  | { eventType: "tournament.offered"; price: { amountMinor: number; currency: "DZD" }; deadline: string }
+  | { eventType: "tournament.proposal_declined"; reason: string }
+  | {
+      eventType:
+        | "tournament.proposal_expired"
+        | "tournament.offer_confirmed"
+        | "tournament.offer_refused"
+        | "tournament.offer_expired";
+    };
+export type TournamentProposalPayload = {
+  tournamentId: string;
+  tournamentName: string;
+  recipientUserId: string;
+} & TournamentProposalEvent;
+
+/** The type, title and text of each. */
+function proposalMessage(event: TournamentProposalPayload): Pick<CreateNotificationInput, "type" | "title" | "body"> {
+  const name = event.tournamentName;
+  switch (event.eventType) {
+    case "tournament.proposed":
+      return {
+        type: "TOURNAMENT_PROPOSED",
+        title: "A Player wants to host a tournament",
+        body: `${event.teamName} wants to host ${name} at ${event.pitchName}, for ${event.places} Teams. Answer by ${formatDeadline(event.deadline)}.`,
+      };
+    case "tournament.offered":
+      return {
+        type: "TOURNAMENT_OFFERED",
+        title: "You have an offer",
+        body: `${name}: a time for every match, for ${formatPitchPrice(event.price)}. Answer by ${formatDeadline(event.deadline)}.`,
+      };
+    case "tournament.proposal_declined":
+      return {
+        type: "TOURNAMENT_PROPOSAL_DECLINED",
+        title: "Your proposal was declined",
+        body: `The Pitch Owner declined ${name}: “${event.reason}”`,
+      };
+    case "tournament.proposal_expired":
+      return {
+        type: "TOURNAMENT_PROPOSAL_EXPIRED",
+        title: "Your proposal expired",
+        body: `The Pitch Owner didn't answer ${name} in time. You can propose it at another Pitch.`,
+      };
+    case "tournament.offer_confirmed":
+      return {
+        type: "TOURNAMENT_OFFER_CONFIRMED",
+        title: "Your offer was accepted",
+        body: `The Host took your offer for ${name}. It's open for entries.`,
+      };
+    case "tournament.offer_refused":
+      return {
+        type: "TOURNAMENT_OFFER_REFUSED",
+        title: "Your offer was refused",
+        body: `The Host refused your offer for ${name}. Its times are free again.`,
+      };
+    case "tournament.offer_expired":
+      return {
+        type: "TOURNAMENT_OFFER_EXPIRED",
+        title: "Your offer expired",
+        body: `The Host didn't answer your offer for ${name} in time. Its times are free again.`,
+      };
+  }
 }
 
 /** What a Team's Captain is told about its Entry. */
@@ -744,6 +820,24 @@ export async function resolveEventNotifications(
           eventKey: `${eventKey}:${payload.recipientUserId}`,
         },
       ];
+    case "tournament.proposal_reminder":
+    case "tournament.offer_reminder": {
+      const toOffer = eventType === "tournament.proposal_reminder";
+      const by = formatDeadline(payload.deadline);
+      return [
+        {
+          recipientUserId: payload.recipientUserId,
+          type: toOffer ? "TOURNAMENT_PROPOSAL_REMINDER" : "TOURNAMENT_OFFER_REMINDER",
+          title: toOffer ? "Answer a tournament proposal" : "Answer the offer for your tournament",
+          body: toOffer
+            ? `${payload.tournamentName} waits for your answer. Make an offer or decline by ${by}.`
+            : `${payload.tournamentName}: confirm by ${by}, or its times are gone.`,
+          resourceType: "tournament_proposal",
+          resourceId: payload.tournamentId,
+          eventKey: `${eventKey}:${payload.recipientUserId}`,
+        },
+      ];
+    }
     case "outcome.reported": {
       const challengerCap =
         payload.challengerCaptainId ?? (await resolveCaptainId(payload.challengerTeamId));
@@ -989,8 +1083,9 @@ export async function resolveEventNotifications(
       const { tournamentId } = payload as TournamentOpenedPayload;
       const opening = await tournamentsService.getOpening(tournamentId, now);
       if (!opening) return [];
-      const { name, city, format, startAt, closesAt } = opening;
-      return (await teamsService.getCaptainsByFormat(city, format)).map((recipientUserId) => ({
+      const { hostId, name, city, format, startAt, closesAt } = opening;
+      const captains = await teamsService.getCaptainsByFormat(city, format);
+      return captains.filter((captainId) => captainId !== hostId).map((recipientUserId) => ({
         recipientUserId,
         type: "TOURNAMENT_OPENED",
         title: "New tournament",
@@ -999,6 +1094,25 @@ export async function resolveEventNotifications(
         resourceId: tournamentId,
         eventKey: `${eventKey}:${recipientUserId}`,
       }));
+    }
+    case "tournament.proposed":
+    case "tournament.offered":
+    case "tournament.proposal_declined":
+    case "tournament.proposal_expired":
+    case "tournament.offer_confirmed":
+    case "tournament.offer_refused":
+    case "tournament.offer_expired": {
+      const { tournamentId, recipientUserId } = payload as TournamentProposalPayload;
+      return [
+        {
+          recipientUserId,
+          ...proposalMessage(payload as TournamentProposalPayload),
+          // Once the Host has confirmed, it is a tournament like any other.
+          resourceType: eventType === "tournament.offer_confirmed" ? "tournament" : "tournament_proposal",
+          resourceId: tournamentId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        },
+      ];
     }
     case "tournament.entry_accepted":
     case "tournament.entry_declined":

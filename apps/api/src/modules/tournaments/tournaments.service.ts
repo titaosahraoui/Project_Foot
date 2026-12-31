@@ -52,6 +52,12 @@ export {
   queueWithdrawals,
   withdrawArchivedTeam,
 } from "./tournament-deadlines";
+export {
+  expireProposal,
+  getActiveAnswerDeadlines,
+  getActiveAnswerReminders,
+  sendAnswerReminder,
+} from "./proposals/proposals.service";
 export { drawnKey } from "./tournament-messages";
 export { findHeldTimes } from "./tournaments.repository";
 
@@ -91,14 +97,26 @@ export const hasKickedOff = ({ startAt }: { startAt: Date }, booking: { bookedAt
   booking !== undefined && startAt <= now && booking.bookedAt <= startAt;
 
 export async function toTournament(tournament: repo.TournamentRecord): Promise<Tournament> {
-  const { matches, drawSeed: _drawSeed, ...record } = tournament;
+  const { matches, ...record } = tournament;
   const now = new Date();
   const bookings = await bookingsService.getTournamentBookings(matches.map((match) => match.id));
   const scoreRequests = await matchesService.getScoreRequests([...bookings.values()].map((booking) => booking.matchId));
   return {
-    ...record,
+    // By name: what the Host wrote to the Pitch Owner, and the Price, are between the two of them.
+    id: record.id,
+    hostId: record.hostId,
+    pitchOwnerId: record.pitchOwnerId,
+    city: record.city,
+    name: record.name,
+    format: record.format,
+    durationMinutes: record.durationMinutes,
     places: record.places as TournamentPlaces,
+    entryFeeAmountMinor: record.entryFeeAmountMinor,
     currency: record.currency as "DZD",
+    prize: record.prize,
+    note: record.note,
+    status: record.status,
+    cancellationReason: record.cancellationReason,
     closesAt: record.closesAt.toISOString(),
     cancelledAt: record.cancelledAt?.toISOString() ?? null,
     drawnAt: record.drawnAt?.toISOString() ?? null,
@@ -151,10 +169,10 @@ export async function getMatchTournaments(
 
 /** What there is to say about a tournament a Team can ask to enter, or null once none can. */
 export async function getOpening(id: string, now: Date) {
-  const { name, city, format, status, closesAt, matches } = await requireTournament(id);
+  const { hostId, name, city, format, status, closesAt, matches } = await requireTournament(id);
   if (status !== "OPEN" || closesAt <= now) return null;
   const startAt = new Date(Math.min(...matches.map((match) => match.startAt.getTime())));
-  return { name, city, format, startAt: startAt.toISOString(), closesAt: closesAt.toISOString() };
+  return { hostId, name, city, format, startAt: startAt.toISOString(), closesAt: closesAt.toISOString() };
 }
 
 /** The tournament of a match, and the number of each of its matches, which say which comes first. */
@@ -187,30 +205,42 @@ export function cityOf(pitches: PitchDetail[]): City {
 
 const CLOSES_TOO_LATE = `Entries close at least ${TOURNAMENT_ENTRIES_CLOSE_HOURS} hours before the first match`;
 
-const earliestStart = (closesAt: Date) => addMinutes(closesAt, TOURNAMENT_ENTRIES_CLOSE_HOURS * 60);
+/** The first moment a match can start after entries close. */
+export const earliestStart = (closesAt: Date) => addMinutes(closesAt, TOURNAMENT_ENTRIES_CLOSE_HOURS * 60);
 
 export function assertAfterEntriesClose(matches: { startAt: Date }[], closesAt: Date): void {
   if (matches.some((match) => match.startAt < earliestStart(closesAt))) throw refuse(CLOSES_TOO_LATE);
 }
 
-function assertClosesLater(closesAt: Date, now: Date): void {
+export function assertClosesLater(closesAt: Date, now: Date): void {
   if (closesAt <= now) throw refuse("Entries can't close in the past");
 }
 
-/** The matches at the Host's times. Refuses what can't be a tournament, whatever is on the calendar. */
-function scheduleOf(
-  { places, durationMinutes, closesAt, matches }: CheckTournamentScheduleInput,
-  now: Date,
-): ScheduledMatch[] {
-  assertClosesLater(new Date(closesAt), now);
+/** Every match at its time, given one for each. */
+export function matchesAt({
+  places,
+  durationMinutes,
+  matches,
+}: Pick<CheckTournamentScheduleInput, "places" | "durationMinutes" | "matches">): ScheduledMatch[] {
   const times = new Map(matches.map((match) => [match.number, match]));
-  const scheduled = matchesFor(places).map((match) => {
+  return matchesFor(places).map((match) => {
     const { pitchId, startAt } = times.get(match.number)!;
     return { ...match, pitchId, startAt: new Date(startAt), endAt: addMinutes(new Date(startAt), durationMinutes) };
   });
-  assertAfterEntriesClose(scheduled, new Date(closesAt));
+}
+
+/** Refuses what can't be a tournament, whatever is on the calendar. */
+export function assertPlayable(scheduled: ScheduledMatch[]): void {
   const problem = findScheduleProblem(scheduled);
   if (problem) throw refuse(problem);
+}
+
+/** The matches at the Host's times, if they can be a tournament. */
+function scheduleOf(input: CheckTournamentScheduleInput, now: Date): ScheduledMatch[] {
+  assertClosesLater(new Date(input.closesAt), now);
+  const scheduled = matchesAt(input);
+  assertAfterEntriesClose(scheduled, new Date(input.closesAt));
+  assertPlayable(scheduled);
   return scheduled;
 }
 
@@ -277,7 +307,7 @@ export function assertFree(schedule: TournamentSchedule, acceptWarnings: boolean
   }
 }
 
-const pitchIdsOf = (matches: { pitchId: string }[]) => [...new Set(matches.map((match) => match.pitchId))];
+export const pitchIdsOf = (matches: { pitchId: string }[]) => [...new Set(matches.map((match) => match.pitchId))];
 const getPitches = (ids: string[]) => Promise.all([...new Set(ids)].map((id) => pitchesService.getPitch(id)));
 
 /** A time for every match around what is on the calendar. It can be outside Operating Hours, because the Host chose the hours. */

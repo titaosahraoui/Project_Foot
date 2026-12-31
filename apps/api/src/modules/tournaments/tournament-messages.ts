@@ -21,6 +21,30 @@ export async function announceOpening(tournamentId: string, tx: RepositoryContex
   await notificationsService.recordOutboxEvent(openedKey(tournamentId), "tournament.opened", payload, tx);
 }
 
+/** Each of these happens once to a proposal, except an offer, so its time is in the key. */
+export const proposalKey = (
+  event: notificationsService.TournamentProposalEvent["eventType"],
+  tournamentId: string,
+  at: Date,
+) => `${event}:${tournamentId}${event === "tournament.offered" ? `:${at.getTime()}` : ""}`;
+
+/** Tells one of the two about a Player's tournament while it is a proposal. */
+export async function announceProposal(
+  { id: tournamentId, name: tournamentName }: { id: string; name: string },
+  recipientUserId: string,
+  event: notificationsService.TournamentProposalEvent,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  const payload: notificationsService.TournamentProposalPayload = { tournamentId, tournamentName, recipientUserId, ...event };
+  await notificationsService.recordOutboxEvent(
+    proposalKey(event.eventType, tournamentId, now),
+    event.eventType,
+    payload,
+    tx,
+  );
+}
+
 /**
  * Tells the Team's Captain what became of its Entry, and returns them. A Team can enter again, so
  * each time counts.

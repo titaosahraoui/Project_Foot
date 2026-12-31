@@ -78,7 +78,7 @@ The API is one deployable split into bounded contexts under `apps/api/src/module
 | `matchmaking`   | Team availability, opponent recommendations, challenges                                   |
 | `bookings`      | Bookings, Direct Bookings (`direct-bookings/`), Weekly Bookings (`weekly-bookings/`), the Bookings of tournament matches (`tournament-bookings/`), Insights (`insights/`), collision prevention, offline payment state, booking outcomes, team reliability |
 | `matches`       | Scheduled matches, Replies (`replies/`), lineup snapshots, hidden score submissions, consensus, result disputes |
-| `tournaments`   | Tournaments, their proposed schedule, the time each match holds until it has a Booking, Entries (`entries/`), the draw, scores and no-shows (`scores/`), moving a match (`moves/`), what Players read (`player-view/`), group tables, who goes through, and what FootConnect does when nobody acts |
+| `tournaments`   | Tournaments, their proposed schedule, the time each match holds until it has a Booking, a Player's proposal and the offer for it (`proposals/`), Entries (`entries/`), the draw, scores and no-shows (`scores/`), moving a match (`moves/`), what Players read (`player-view/`), group tables, who goes through, and what FootConnect does when nobody acts |
 | `ratings`       | Team Elo, Player Elo, Divisions, competitive records, rating history, leaderboards        |
 | `notifications` | In-app notifications, the delivery outbox, and pushes to phones (`push/`)                  |
 | `admin`         | Pitch Owner provisioning and audited resolution of outcome and result disputes            |
