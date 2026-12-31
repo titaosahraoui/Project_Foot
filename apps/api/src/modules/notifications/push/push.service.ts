@@ -176,10 +176,12 @@ async function sendClaimed(claimed: repo.ClaimedDelivery[], clock: () => Date): 
 
 /** `refused` means Expo takes none of it because of one message, and nothing has been saved. */
 async function sendBatch(
-  deliveries: repo.ClaimedDelivery[],
+  batch: repo.ClaimedDelivery[],
   unread: Map<string, number>,
   now: Date,
 ): Promise<"done" | "refused" | "unreachable"> {
+  // Read again right before each request: a text can be taken back while Expo answers an earlier one (ADR 0008).
+  const deliveries = await repo.readDeliveries(batch.map(({ id }) => id), "WAITING");
   if (deliveries.length === 0) return "done";
 
   let tickets: PushTicket[];

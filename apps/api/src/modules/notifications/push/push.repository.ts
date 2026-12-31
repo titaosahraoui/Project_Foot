@@ -92,13 +92,18 @@ export async function claimDeliveries(
     FROM due WHERE p."id" = due."id"
     RETURNING p."id"
   `;
+  return readDeliveries(claimed.map(({ id }) => id), status);
+}
+
+/** Those of these that still have this status, as they are now. */
+export function readDeliveries(ids: string[], status: PushDeliveryStatus) {
   return prisma.pushDelivery.findMany({
-    where: { id: { in: claimed.map(({ id }) => id) } },
+    where: { id: { in: ids }, status },
     include: { device: true, notification: true },
     orderBy: { createdAt: "asc" },
   });
 }
-export type ClaimedDelivery = Awaited<ReturnType<typeof claimDeliveries>>[number];
+export type ClaimedDelivery = Awaited<ReturnType<typeof readDeliveries>>[number];
 
 /** Keeps deliveries this worker took, when sending them takes longer than expected. */
 export async function renewClaim(ids: string[], until: Date): Promise<void> {

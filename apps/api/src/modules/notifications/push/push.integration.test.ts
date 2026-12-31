@@ -41,7 +41,7 @@ class ExpoStandIn {
   ticketFor: (message: Message) => Answer = () => ({ status: "ok", id: randomUUID() });
   receiptFor: (ticketId: string) => Answer | undefined = () => ({ status: "ok" });
   /** Answers a whole request instead, such as while Expo is down. */
-  refusal: (messages: Message[]) => Response | undefined | Promise<undefined> = () => undefined;
+  refusal: (messages: Message[]) => Response | undefined | Promise<Response | undefined> = () => undefined;
 
   readonly fetch = async (input: unknown, init?: RequestInit): Promise<Response> => {
     const body = JSON.parse(String(init?.body));
@@ -585,6 +585,24 @@ describe("push (integration, #319)", { timeout: 60_000 }, () => {
     expo.refusal = () => undefined;
     await deliverPushes(at(fromNow(HOUR)));
     expect(expo.to(foreign)).toEqual([]);
+  });
+
+  it("never repeats a text that was taken back while Expo refused it", async () => {
+    const players = await Promise.all([registerTestUser(app), registerTestUser(app)]);
+    const phones = await Promise.all(players.map((player) => register(player)));
+    for (const player of players) await notify(player);
+    // As when a Host leaves: what they wrote is erased, also from others' notifications.
+    const erase = () =>
+      prisma.notification.updateMany({
+        where: { recipientUserId: { in: players.map(({ user }) => user.id) } },
+        data: { body: "Without the reason" },
+      });
+    expo.refusal = (messages) =>
+      messages.length > 1
+        ? erase().then(() => Response.json({ errors: [{ code: "VALIDATION_ERROR" }] }, { status: 400 }))
+        : undefined;
+    await deliverPushes();
+    expect(phones.map((token) => expo.to(token).map(({ body }) => body))).toEqual([["Without the reason"], ["Without the reason"]]);
   });
 
   it("keeps the pushes it is still sorting out from another worker", async () => {
