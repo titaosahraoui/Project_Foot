@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersDateTime } from "@/lib/formatTime";
 import { hasMatchesLeft } from "@/lib/tournamentMatches";
-import { sortEntries, type TournamentPhase } from "@/lib/tournaments";
+import { isHostedByPlayer, ownerActions, refundCopy, sortEntries, type TournamentPhase } from "@/lib/tournaments";
 import { EntryActions, EntryTeam } from "./EntryActions";
 import { RemoveTeamDialog } from "./TournamentDialogs";
 
@@ -27,9 +27,11 @@ export function TournamentTeams({ tournament, entries, phase, now }: TournamentT
   const [removing, setRemoving] = useState<TournamentEntry | null>(null);
   const { waiting, accepted, out } = sortEntries(entries);
   const isBeforeDraw = phase === "open" || phase === "draw";
+  const hasPlayerHost = isHostedByPlayer(tournament);
+  const actions = ownerActions(tournament);
   // Once the draw is made, a Team that is out has no match left to give up.
   const canRemove = (entry: TournamentEntry) =>
-    entry.state === "ACCEPTED" && (isBeforeDraw || (tournament.status === "DRAWN" && hasMatchesLeft(tournament.matches, entry.team.id, now)));
+    actions.has("removeTeams") && entry.state === "ACCEPTED" && (isBeforeDraw || hasMatchesLeft(tournament.matches, entry.team.id, now));
   const row = (entry: TournamentEntry, state?: string) => (
     <li key={entry.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3">
       <div className="flex min-w-0 items-center gap-3">
@@ -47,23 +49,29 @@ export function TournamentTeams({ tournament, entries, phase, now }: TournamentT
     </li>
   );
 
+  /** What the owner does with the Entry Fees, or what the Player who hosts does. */
+  function teamsNote(): string | null {
+    const { entryFeeAmountMinor, host } = tournament;
+    if (phase === "cancelled") return entryFeeAmountMinor > 0 ? refundCopy(tournament) : null;
+    if (hasPlayerHost && isBeforeDraw) return `${host.displayName} hosts it. They answer the Teams${entryFeeAmountMinor > 0 ? ", mark the Entry Fees" : ""} and make the draw, in the app.`;
+    if (entryFeeAmountMinor === 0) return null;
+    return hasPlayerHost
+      ? `${host.displayName} collects the Entry Fees and marks them.`
+      : `Mark each Entry Fee of ${formatDzd(entryFeeAmountMinor)} when the Team pays you at the venue, or waive it.`;
+  }
+
   return (
     <div className="flex max-w-5xl flex-col gap-8">
-      {tournament.entryFeeAmountMinor > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {phase === "cancelled"
-            ? "Refunds happen outside FootConnect."
-            : `Mark each Entry Fee of ${formatDzd(tournament.entryFeeAmountMinor)} when the Team pays you at the venue, or waive it.`}
-        </p>
-      )}
+      {teamsNote() && <p className="text-sm text-muted-foreground">{teamsNote()}</p>}
       {(isBeforeDraw || waiting.length > 0) && (
         <div className="flex flex-col gap-2">
-          <TeamList id="teams-waiting" title={`${isBeforeDraw ? "Waiting for your answer" : "Without an answer"} (${waiting.length})`} empty="No Team is waiting.">
+          <TeamList id="teams-waiting" title={`${!isBeforeDraw ? "Without an answer" : hasPlayerHost ? "Waiting for the Host's answer" : "Waiting for your answer"} (${waiting.length})`} empty="No Team is waiting.">
             {waiting.map((entry) => row(entry))}
           </TeamList>
           {phase === "draw" && waiting.length > 0 && (
             <p className="text-sm text-muted-foreground">
-              Entries closed on {formatAlgiersDateTime(tournament.closesAt)}, so a Team that still waits can't be accepted, and the draw declines it. Change the closing date to accept it.
+              Entries closed on {formatAlgiersDateTime(tournament.closesAt)}, so a Team that still waits can't be accepted, and the draw declines it.
+              {actions.has("edit") && " Change the closing date to accept it."}
             </p>
           )}
         </div>

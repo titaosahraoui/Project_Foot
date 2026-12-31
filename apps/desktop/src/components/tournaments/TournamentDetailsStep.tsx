@@ -10,9 +10,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { problemFor } from "@/lib/formProblems";
 import { formatAlgiersDateTime } from "@/lib/formatTime";
 import { checkDetails, closesAtOf, type NewTournamentForm } from "@/lib/newTournament";
-import { DURATION_OPTIONS, durationLabel, FORMAT_OPTIONS } from "@/lib/pitchForm";
+import { FORMAT_OPTIONS } from "@/lib/pitchForm";
 import { earliestKickOff } from "@/lib/tournaments";
 import { ClosingFields } from "./ClosingFields";
+import { MatchLengthField } from "./MatchLengthField";
 import { WizardFooter } from "./WizardFooter";
 
 interface TournamentDetailsStepProps {
@@ -80,21 +81,7 @@ export function TournamentDetailsStep({ form, onChange, onCancel, onNext }: Tour
               ))}
             </NativeSelect>
           </Field>
-          <Field>
-            <FieldLabel htmlFor="tournament-duration">Match length</FieldLabel>
-            <NativeSelect
-              id="tournament-duration"
-              className="w-full"
-              value={form.durationMinutes}
-              onChange={(e) => onChange({ durationMinutes: Number(e.target.value) })}
-            >
-              {DURATION_OPTIONS.map((minutes) => (
-                <NativeSelectOption key={minutes} value={minutes}>
-                  {durationLabel(minutes)}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
+          <MatchLengthField value={form.durationMinutes} onChange={(durationMinutes) => onChange({ durationMinutes })} />
           <Field>
             <FieldLabel htmlFor="tournament-places">Places</FieldLabel>
             <NativeSelect

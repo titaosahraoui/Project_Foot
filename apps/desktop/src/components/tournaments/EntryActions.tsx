@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import type { HostedTournament, TournamentEntry } from "@footconnect/shared";
+import { PaymentStatusBadge } from "@/components/bookings/PaymentStatusBadge";
 import { PaymentToggle } from "@/components/bookings/PaymentToggle";
 import { TeamReliabilityBadge } from "@/components/teams/TeamReliabilityBadge";
 import {
@@ -20,7 +21,7 @@ import { PAYMENT_LABELS } from "@/lib/bookingPresentation";
 import { useCommandKeys } from "@/lib/idempotency";
 import { isRefusal } from "@/lib/newTournament";
 import { queryKeys } from "@/lib/queryKeys";
-import { teamDivision } from "@/lib/tournaments";
+import { ownerActions, teamDivision } from "@/lib/tournaments";
 
 /** What helps the Host decide: the Team's Division, its Strength for the Format and its reliability. */
 export function EntryTeam({ team }: { team: TournamentEntry["team"] }) {
@@ -36,7 +37,7 @@ export function EntryTeam({ team }: { team: TournamentEntry["team"] }) {
 }
 
 interface EntryActionsProps {
-  tournament: Pick<HostedTournament, "id" | "name" | "places" | "accepted" | "status" | "entryFeeAmountMinor">;
+  tournament: Pick<HostedTournament, "id" | "hostId" | "pitchOwnerId" | "name" | "places" | "accepted" | "status" | "entryFeeAmountMinor">;
   entry: TournamentEntry;
   /** Entries are still open. Once they close, a Team can only be declined. */
   isOpen: boolean;
@@ -44,15 +45,19 @@ interface EntryActionsProps {
   onAnswered: () => void;
 }
 
-/** Accept or decline a Team that waits, and mark its Entry Fee: the same on the tournament's page and in Needs your action. */
+/**
+ * Accept or decline a Team that waits, and mark its Entry Fee: the same on the tournament's page and in Needs your
+ * action. When a Player hosts, both are theirs, so the owner only sees where the fee stands.
+ */
 export function EntryActions({ tournament, entry, isOpen, onAnswered }: EntryActionsProps) {
   const queryClient = useQueryClient();
   const { keyFor, settle } = useCommandKeys();
   const [confirmDecline, setConfirmDecline] = useState(false);
   const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.tournamentsAll() });
   const { id: tournamentId, entryFeeAmountMinor } = tournament;
+  const actions = ownerActions(tournament);
   // Nobody answers a Team once the tournament is cancelled, but a fee it paid can still be undone.
-  const isWaiting = entry.state === "ASKED" && tournament.status === "OPEN";
+  const isWaiting = entry.state === "ASKED" && actions.has("answerTeams");
   const isFull = tournament.accepted >= tournament.places;
 
   const answer = useMutation({
@@ -84,7 +89,8 @@ export function EntryActions({ tournament, entry, isOpen, onAnswered }: EntryAct
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
-        {entryFeeAmountMinor > 0 && (
+        {entryFeeAmountMinor > 0 && !actions.has("markEntryFees") && <PaymentStatusBadge status={entry.paymentStatus} />}
+        {entryFeeAmountMinor > 0 && actions.has("markEntryFees") && (
           <PaymentToggle
             aria-label={`Entry Fee of ${entry.team.name}`}
             // Shows the choice while it saves.

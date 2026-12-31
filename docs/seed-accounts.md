@@ -53,7 +53,7 @@ Spec #314. For the QR code and the link, set `EXPO_PUBLIC_SITE_URL` in `apps/mob
 
 ### Try a tournament
 
-Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are listed under [Tournaments](#tournaments). On the phone, Play lists them for the Players of their Teams, and Casbah Night Cup also for everyone who has chosen Algiers.
+Spec #360. Start from `pnpm local-world --fresh`. The tournaments are listed under [Tournaments](#tournaments). On the phone, Play lists them for the Players of their Teams, and those open for entries for everyone who has chosen Algiers.
 
 1. In the dashboard, sign in as `owner@footconnect.local` and open Tournaments. **Casbah Night Cup** has two Teams waiting for an answer and three accepted, one of them paid.
 2. Accept both. That makes five Teams, one short of the 6 a draw needs.
@@ -69,10 +69,20 @@ Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are list
 Its matches and messages, on the phone:
 
 1. As `captain.n@footconnect.local`, Home's next match is one of Hydra Arena Cup, with its name and "Group A". Matches and the match page say so too, and a tap on the name opens the tournament.
-2. As `captain.a`, Notifications has "The draw is made" with the Team's three group matches, "New tournament" for Casbah Night Cup, and "The score is in" for the 1–2 defeat to Kouba Stars.
+2. As `captain.a`, Notifications has "The draw is made" with the Team's three group matches, "New tournament" for each one open for entries, and "The score is in" for the 1–2 defeat to Kouba Stars.
 3. "The score is in" opens the match: the Pitch Owner's score, the time left to dispute it and **Dispute**. As `player.a2`, the same page has no button.
 4. As `captain.f`, Home asks for the score the owner forgot. When `captain.b` gives the same one, it's Verified. Entering it in the dashboard first also works: both Captains are then told.
 5. In the dashboard, move a match, remove a Team or cancel the tournament, each with a reason. The Captains find it in Notifications within about 25 seconds.
+
+### Try a Player's tournament
+
+Spec #361. A Player hosts it, on a Pitch Owner's Pitches. The dashboard's half, as `owner@footconnect.local`:
+
+1. **Requests** has two. **Kouba Stars Cup** waits for an answer. Its badge counts it with the Booking request.
+2. **Make an offer** opens the schedule, filled in from the proposal. **Propose times**, then **Next: review**: the Price starts at 75,000 DZD, 15 matches at 5,000. Send it, and it waits for its Host.
+3. On Schedule, four weeks ahead, the times of an offer have a dashed outline. **Withdraw the offer** on Requests frees them.
+4. **Casbah Derby Cup** has an offer that waits for `captain.b`.
+5. In Tournaments, **El Biar Five Cup** says who hosts it, and that they collect the Entry Fee. Mark the Price as paid. There are no buttons for the Teams or the draw: they're the Host's, `captain.e`.
 
 ### Try the notifications offer
 
@@ -124,7 +134,7 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 | Email | Name | Role | Use it to test |
 | --- | --- | --- | --- |
 | `admin@footconnect.local` | Nadia Benali | Admin | The open result dispute (Casbah United v Kouba Stars), provisioning Pitch Owners |
-| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, three months of Direct Bookings, three tournaments, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
+| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, three months of Direct Bookings, four tournaments, one of them a Player's, a proposal and a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
 | `owner2@footconnect.local` | Samir Bouzid | Pitch Owner | One Pitch with history only. Confirms that an owner cannot see another owner's Bookings |
 | `owner3@footconnect.local` | Abdelkrim Mansour | Pitch Owner | The Pitch in Oran, with history only |
 | `owner4@footconnect.local` | Leila Ferroukhi | Pitch Owner | The Pitch in Blida, with history only |
@@ -255,13 +265,16 @@ One live example of each stage of the loop, all in Algiers. Oran and Blida have 
 
 ## Tournaments
 
-Spec #360. One in each stage, all 5-a-side and hosted by `owner@footconnect.local`. The source is `apps/api/src/dev/seed-tournaments.ts`. Day 0 is the day of the seed.
+Spec #360 and #361. All 5-a-side, on the Pitches of `owner@footconnect.local`, who hosts the first three, one in each stage. The source is `apps/api/src/dev/seed-tournaments.ts`. Day 0 is the day of the seed.
 
 | Tournament | Stage | Where and when | Entry Fee, prize |
 | --- | --- | --- | --- |
 | Casbah Night Cup | Open for entries until day 13 at 20:00 | Casbah Indoor Five, days 16 to 20, 18:00 to 22:00 | 6,000 DZD; "80 000 DZD and a cup" |
 | Hydra Arena Cup | In its groups | Hydra Arena, days -1, 2, 3, 9 and 10, 15:00 to 21:00 | 8,000 DZD; "100 000 DZD" |
 | Indoor Five Trophy | Finished | Casbah Indoor Five, days -14, -13, -11, -9 and -8 | 5,000 DZD; "50 000 DZD" |
+| El Biar Five Cup, hosted by `captain.e` | Open for entries until day 20 at 20:00 | Hydra Arena, days 23 to 27, 17:00 to 23:00 | 15,000 DZD; "30 000 DZD and a cup". Price 90,000 DZD, unpaid |
+| Casbah Derby Cup, hosted by `captain.b` | An offer, waiting 48 hours for the Host | Hydra Arena, days 30 to 34, 17:00 to 23:00 | Price 85,000 DZD |
+| Kouba Stars Cup, hosted by `captain.c` | A proposal, waiting 48 hours for the Pitch Owner | Asked for: Casbah Indoor Five, between days 24 and 37, on Thursday, Friday or Saturday | None yet |
 
 **Casbah Night Cup:** Kouba Stars (paid), Cheraga United and Bab El Oued FC are in. Ben Aknoun Tigers and Bir Mourad Rais FC wait for an answer. Atlas Hydra FC and Casbah United can still ask, as `captain.a` and `captain.b`.
 
@@ -277,6 +290,10 @@ Spec #360. One in each stage, all 5-a-side and hosted by `owner@footconnect.loca
 
 **Indoor Five Trophy:** six Teams in two groups of three. Ben Aknoun Tigers didn't come to one match, a Walkover for El Biar Sporting. Kouba Stars beat El Biar Sporting 4-3 in a Shootout after a 1-1 semi-final. Bab El Oued FC won the final 2-0 against Kouba Stars.
 
+**El Biar Five Cup:** El Biar Sporting, the Host's own Team (paid), and Cheraga United are in. Bab El Oued FC waits for the Host's answer.
+
+A Player hosts one tournament at a time, so `captain.b`, `captain.c` and `captain.e` can't propose another. `captain.a`, `captain.d`, `captain.f`, `captain.g` and `captain.n` can. `captain.h`, whose Team has no Verified Result, can't.
+
 **Replies** _(spec #312)_:
 
 | Match | Team | In | Out | No Reply |
@@ -288,7 +305,7 @@ Spec #360. One in each stage, all 5-a-side and hosted by `owner@footconnect.loca
 
 Deadlines for states 1 to 4 sit at least 48 hours out, which is longer than the 24 hours the product normally allows, so they do not lapse during a day of testing. State 6 follows the real rule: scores are due 48 hours after the final whistle.
 
-Each state comes with its notifications (challenge received, challenge accepted, Booking requested, Booking confirmed, score requested, result disputed, a tournament's score entered). History has none. The worker sends the opening of Casbah Night Cup and the draw of Hydra Arena Cup when it starts.
+Each state comes with its notifications (challenge received, challenge accepted, Booking requested, Booking confirmed, score requested, result disputed, a tournament's score entered). History has none. When the worker starts, it sends the opening of the two tournaments open for entries, the draw of Hydra Arena Cup, the proposal and the offer.
 
 ## External image hosts
 

@@ -1,91 +1,14 @@
-import { useState, type ReactNode } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
+import { useState } from "react";
 import type { Tournament, TournamentEntry } from "@footconnect/shared";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { api } from "@/lib/api";
+import { formatDzd } from "@/lib/formatMoney";
 import { algiersInstant, formatAlgiersDateTime, utcIsoToAlgiersLocal } from "@/lib/formatTime";
 import { useCommandKeys } from "@/lib/idempotency";
 import { closingProblem } from "@/lib/newTournament";
-import { refreshTournaments } from "@/lib/tournamentQueries";
-import { countEntries, countOf, latestClosing, matchesDropped, paidTeams, phaseOf, tournamentDates } from "@/lib/tournaments";
+import { countEntries, countOf, isHostedByPlayer, latestClosing, matchesDropped, paidTeams, phaseOf, refundCopy, tournamentDates } from "@/lib/tournaments";
 import { ClosingFields } from "./ClosingFields";
+import { CommandDialog } from "./CommandDialog";
 import { ReasonField, useReason } from "./ReasonField";
-
-interface CommandDialogProps {
-  title: string;
-  description?: ReactNode;
-  /** What pressing the button changes, one line for each thing. */
-  changes?: readonly (string | false)[];
-  children?: ReactNode;
-  submit: string;
-  submitting: string;
-  keep: string;
-  isDestructive?: boolean;
-  /** Null when what was typed can't be sent. Only called on submit. */
-  prepare?: () => boolean;
-  /** Resolves to the tournament when the API answers with it. */
-  run: () => Promise<Tournament | void>;
-  success: string;
-  onClose: () => void;
-}
-
-/** One command on a tournament, with what it changes. It stays open until the API has answered. */
-function CommandDialog({ title, description, changes = [], children, submit, submitting, keep, isDestructive, prepare, run, success, onClose }: CommandDialogProps) {
-  const queryClient = useQueryClient();
-  const command = useMutation({
-    mutationFn: run,
-    onSuccess: async (tournament) => {
-      toast.success(success);
-      onClose();
-      await refreshTournaments(queryClient, tournament ?? undefined);
-    },
-  });
-  const lines = changes.filter((line): line is string => Boolean(line));
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && !command.isPending && onClose()}>
-      <DialogContent finalFocus={() => document.getElementById("tournament-summary")}>
-        <DialogHeader>
-          <DialogTitle className="font-sans">{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
-        </DialogHeader>
-        <form
-          noValidate
-          className="contents"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!command.isPending && (!prepare || prepare())) command.mutate();
-          }}
-        >
-          {children}
-          {lines.length > 0 && (
-            <ul aria-label="What changes" className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-muted-foreground">
-              {lines.map((line) => (
-                <li key={line}>{line}</li>
-              ))}
-            </ul>
-          )}
-          {command.isError && (
-            <Alert variant="destructive">
-              <AlertDescription>{command.error.message || "This could not be saved. Try again."}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" aria-disabled={command.isPending} onClick={() => !command.isPending && onClose()}>
-              {keep}
-            </Button>
-            <Button type="submit" variant={isDestructive ? "destructive" : "default"} aria-disabled={command.isPending}>
-              {command.isPending ? submitting : submit}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
 
 interface TournamentDialogProps {
   tournament: Tournament;
@@ -162,7 +85,7 @@ export function ClosingDateDialog({ tournament, entries, onClose }: TournamentDi
   );
 }
 
-/** Ends a tournament for good. It names the Teams that have paid, because the Host refunds them. */
+/** Ends a tournament for good. It names the Teams that have paid, because the Host refunds them, and says what becomes of the Price. */
 export function CancelTournamentDialog({ tournament, entries, onClose }: TournamentDialogProps) {
   const { keyFor } = useCommandKeys();
   const reason = useReason();
@@ -170,6 +93,7 @@ export function CancelTournamentDialog({ tournament, entries, onClose }: Tournam
   const toCome = tournament.matches.filter((match) => match.hasTime && match.startAt > now).length;
   const hasStarted = tournament.matches.some((match) => match.startAt <= now);
   const paid = paidTeams(entries);
+  const { price } = tournament;
 
   return (
     <CommandDialog
@@ -179,7 +103,9 @@ export function CancelTournamentDialog({ tournament, entries, onClose }: Tournam
         toCome > 0 && `${countOf(toCome, "match", "matches")} to come ${toCome === 1 ? "is" : "are"} cancelled, and the times are free again.`,
         hasStarted && "Matches already played keep their score and their Elo, and nobody wins.",
         "No Team's reliability changes.",
-        paid.length > 0 && `${countOf(paid.length, "Team")} paid the Entry Fee: ${paid.map((entry) => entry.team.name).join(", ")}. Refunds happen outside FootConnect.`,
+        paid.length > 0 && `${countOf(paid.length, "Team")} paid the Entry Fee: ${paid.map((entry) => entry.team.name).join(", ")}. ${refundCopy(tournament)}`,
+        price?.paymentStatus === "UNPAID" && `The Price of ${formatDzd(price.amountMinor)} is still owed to you, unless you waive it.`,
+        price?.paymentStatus === "PAID_AT_VENUE" && `The Price of ${formatDzd(price.amountMinor)} is marked as paid. If you give it back, do that outside FootConnect.`,
       ]}
       keep="Keep the tournament"
       submit="Cancel tournament"
@@ -190,7 +116,7 @@ export function CancelTournamentDialog({ tournament, entries, onClose }: Tournam
       run={() => api.cancelTournament(tournament.id, { reason: reason.text }, keyFor(`cancel:${reason.text}`))}
       onClose={onClose}
     >
-      <ReasonField label="Reason for the Teams" {...reason.field} />
+      <ReasonField label={isHostedByPlayer(tournament) ? "Reason for the Host and the Teams" : "Reason for the Teams"} {...reason.field} />
     </CommandDialog>
   );
 }
@@ -210,7 +136,7 @@ export function RemoveTeamDialog({ tournament, entry, onClose }: { tournament: T
         phase === "draw" && "Its place is free, but entries are closed. A later closing date lets you accept another Team.",
         tournament.status === "DRAWN" && "Its matches that have kicked off stand. The other Team wins the rest 3–0, a Walkover, and their times are free again.",
         "Its reliability doesn't change.",
-        entry.paymentStatus === "PAID_AT_VENUE" && "Its Entry Fee is marked as paid. Refunds happen outside FootConnect.",
+        entry.paymentStatus === "PAID_AT_VENUE" && `Its Entry Fee is marked as paid. ${refundCopy(tournament)}`,
       ]}
       keep="Keep the Team"
       submit="Remove the Team"

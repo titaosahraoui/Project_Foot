@@ -4,11 +4,14 @@ import {
   TOURNAMENT_DRAW_HOURS,
   TOURNAMENT_ENTRIES_CLOSE_HOURS,
   TOURNAMENT_MIN_TEAMS,
+  tournamentActions,
   type HostedTournament,
   type Tournament,
+  type TournamentAction,
   type TournamentEntry,
   type TournamentMatch,
 } from "@footconnect/shared";
+import { formatDzd } from "./formatMoney";
 import { getFormatBadge } from "./formatPitch";
 import { utcIsoToAlgiersLocal } from "./formatTime";
 import { durationLabel } from "./pitchForm";
@@ -53,6 +56,29 @@ export function tournamentDates(matches: readonly { startAt: string; endAt: stri
 /** "5v5, 60 min, 8 places". */
 export const tournamentTerms = (t: Pick<HostedTournament, "format" | "durationMinutes" | "places">): string =>
   `${getFormatBadge(t.format)}, ${durationLabel(t.durationMinutes)}, ${t.places} places`;
+
+type Parties = Pick<HostedTournament, "hostId" | "pitchOwnerId">;
+
+/** A Player is its Host, and pays the Price for the Pitches. The Pitch Owner takes over from one who leaves. */
+export const isHostedByPlayer = ({ hostId, pitchOwnerId }: Parties): boolean => hostId !== pitchOwnerId;
+
+/** What the Pitch Owner can do now. A Player who hosts has the rest, in the app. */
+export const ownerActions = (tournament: Parties & Pick<HostedTournament, "status">): ReadonlySet<TournamentAction> =>
+  tournamentActions(tournament, tournament.pitchOwnerId);
+
+/** The Player who hosts, and what is up to them. */
+export const hostCopy = ({ host, entryFeeAmountMinor }: Pick<HostedTournament, "host" | "entryFeeAmountMinor">): string =>
+  `${host.displayName}, a Player. They ${entryFeeAmountMinor > 0 ? "collect the Entry Fee and " : ""}give the prize.`;
+
+/** "5,000 DZD for each Team, paid at the venue". A Player who hosts collects it themselves. */
+export const entryFeeCopy = (tournament: Parties & Pick<HostedTournament, "entryFeeAmountMinor" | "host">): string => {
+  if (tournament.entryFeeAmountMinor === 0) return "Free";
+  return `${formatDzd(tournament.entryFeeAmountMinor)} for each Team, paid ${isHostedByPlayer(tournament) ? `to ${tournament.host.displayName}` : "at the venue"}`;
+};
+
+/** Who gives a Team its Entry Fee back. */
+export const refundCopy = (tournament: Parties & Pick<HostedTournament, "host">): string =>
+  isHostedByPlayer(tournament) ? `Refunds are up to ${tournament.host.displayName}, outside FootConnect.` : "Refunds happen outside FootConnect.";
 
 /** The latest that entries can close before this first kick-off. */
 export const latestClosing = (firstKickOff: string): string =>

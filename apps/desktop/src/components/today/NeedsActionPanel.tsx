@@ -11,9 +11,11 @@ import {
   type EntryActionItem,
   type NeedsActionData,
   type OwnerActionItem,
+  type ProposalActionItem,
   type TournamentScoreActionItem,
 } from "@/lib/needsAction";
 import { matchTitle } from "@/lib/tournamentMatches";
+import { proposalTerms } from "@/lib/tournamentProposals";
 import { useNow } from "@/lib/useNow";
 import { cn } from "@/lib/utils";
 
@@ -25,7 +27,7 @@ interface NeedsActionPanelProps {
   onOpenBooking: (bookingId: string) => void;
 }
 
-/** Requests and Teams to answer, outcomes to report, scores to give and draws to make, by deadline. */
+/** Requests, tournament proposals and Teams to answer, outcomes to report, scores to give and draws to make, by deadline. */
 export function NeedsActionPanel({ data, isPartial, onOpenBooking }: NeedsActionPanelProps) {
   const now = useNow();
   const needs = summarizeNeedsAction(data, now);
@@ -40,7 +42,9 @@ export function NeedsActionPanel({ data, isPartial, onOpenBooking }: NeedsAction
       ) : (
         <ul className="divide-y divide-border">
           {needs.items.map((item) =>
-            item.type === "TOURNAMENT_ENTRY" ? (
+            item.type === "TOURNAMENT_PROPOSAL" ? (
+              <ProposalRow key={item.id} item={item} now={now} />
+            ) : item.type === "TOURNAMENT_ENTRY" ? (
               <EntryRow key={item.id} item={item} now={now} />
             ) : item.type === "TOURNAMENT_DRAW" ? (
               <DrawRow key={item.id} item={item} now={now} />
@@ -64,6 +68,21 @@ const VERB_CLASS = "h-auto min-h-8 justify-start px-2 py-1 text-left whitespace-
 function Due({ deadline, now }: { deadline: string; now: Date }) {
   const due = dueLabel(deadline, now);
   return <span className={cn("px-2 text-xs tabular-nums", due.urgent ? "text-destructive" : "text-muted-foreground")}>{due.text}</span>;
+}
+
+/** A Player who wants to host a tournament, answered on Requests. */
+function ProposalRow({ item: { proposal, deadline }, now }: { item: ProposalActionItem; now: Date }) {
+  return (
+    <li className="flex flex-col gap-0.5 py-2.5">
+      <Link to="/requests" className={cn(buttonVariants({ variant: "link" }), VERB_CLASS)}>
+        Answer a tournament proposal
+      </Link>
+      <span className="px-2 text-sm text-foreground">
+        {proposal.name}, {proposalTerms(proposal)}, from {proposal.host.displayName}
+      </span>
+      {deadline && <Due deadline={deadline} now={now} />}
+    </li>
+  );
 }
 
 /** A Team that asks to enter a tournament, answered here or on the tournament's page. */

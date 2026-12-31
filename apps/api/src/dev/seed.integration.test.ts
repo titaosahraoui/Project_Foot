@@ -95,7 +95,7 @@ describe("development world", () => {
   it("rebuilds the same world on every run, with no leftovers", async () => {
     expect(secondRun).toEqual(firstRun);
     expect(await db.team.count({ where: { name: "Leftover junk" } })).toBe(0);
-    expect(secondRun).toMatchObject({ users: 71, teams: 14, pitches: 6, tournaments: 3 });
+    expect(secondRun).toMatchObject({ users: 71, teams: 14, pitches: 6, tournaments: 6 });
   });
 
   it("gives every account exactly one Role and the shared password", async () => {
@@ -577,6 +577,36 @@ describe("development world", () => {
       expect(groups.map(({ standings }) => standings.map((row) => row.points))).toEqual([[6, 3, 0], [4, 3, 1]]);
     });
 
+    it("has three that Players host: a proposal, an offer and one open for entries", async () => {
+      const byPlayers = await db.tournament.findMany({
+        where: { hostTeamId: { not: null } },
+        include: { host: true, hostTeam: { include: { members: true } }, pitchOwner: true, matches: true, entries: true },
+        orderBy: { name: "asc" },
+      });
+      expect(byPlayers.map(({ name, status, matches }) => [name, status, matches.length])).toEqual([
+        ["Casbah Derby Cup", "OFFERED", 15],
+        ["El Biar Five Cup", "OPEN", 15],
+        ["Kouba Stars Cup", "PROPOSED", 0],
+      ]);
+      for (const { host, hostTeam, pitchOwner } of byPlayers) {
+        expect(pitchOwner.email).toBe(SEED_STAFF.owner.email);
+        expect(hostTeam!.members.find((member) => member.role === "CAPTAIN")?.userId).toBe(host.id);
+        expect(await db.ratingHistory.count({ where: { teamId: hostTeam!.id } })).toBeGreaterThan(0);
+      }
+      // One at a time for each Player, and the Captain of Atlas Hydra FC can still propose one.
+      expect(new Set(byPlayers.map(({ host }) => host.email))).toEqual(
+        new Set(["captain.b@footconnect.local", "captain.c@footconnect.local", "captain.e@footconnect.local"]),
+      );
+      const [offered, open, proposed] = byPlayers;
+      for (const { respondBy } of [offered!, proposed!]) {
+        expect(respondBy!.getTime()).toBeGreaterThanOrEqual(now.getTime() + SEED_MIN_DEADLINE_HOURS * 3_600_000);
+      }
+      const firstMatch = Math.min(...offered!.matches.map((match) => match.startAt.getTime()));
+      expect(firstMatch).toBeGreaterThan(offered!.respondBy!.getTime() + 48 * 3_600_000);
+      expect([open!.priceAmountMinor, open!.pricePaymentStatus]).toEqual([9_000_000, "UNPAID"]);
+      expect(open!.entries.map(({ state }) => state).sort()).toEqual(["ACCEPTED", "ACCEPTED", "ASKED"]);
+    });
+
     it("never needs a Team in two places at once, nor in two tournaments with days in common", async () => {
       const matches = await db.match.findMany({
         where: { status: { not: "CANCELLED" } },
@@ -588,7 +618,10 @@ describe("development world", () => {
           expect(next.startAt.getTime()).toBeGreaterThanOrEqual(own[i]!.endAt.getTime());
         }
       }
-      const tournaments = await db.tournament.findMany({ include: { matches: true } });
+      const tournaments = await db.tournament.findMany({
+        where: { matches: { some: {} } },
+        include: { matches: true },
+      });
       for (const [i, one] of tournaments.entries()) {
         for (const other of tournaments.slice(i + 1)) expect(haveDaysInCommon(one.matches, other.matches)).toBe(false);
       }
@@ -614,14 +647,18 @@ describe("development world", () => {
     expect(notifications.filter((n) => n.recipientUserId === owner.id && !n.readAt)).toHaveLength(1);
   });
 
-  it("leaves the worker a tournament's opening and a draw to tell about", async () => {
-    const events = await db.notificationOutbox.findMany({ orderBy: { eventType: "desc" } });
+  it("leaves the worker what to tell about the tournaments", async () => {
+    const events = await db.notificationOutbox.findMany();
     const names = new Map((await db.tournament.findMany()).map(({ id, name }) => [id, name]));
-    expect(events.map(({ eventType, payload }) => [eventType, names.get((payload as { tournamentId: string }).tournamentId)])).toEqual([
-      ["tournament.opened", "Casbah Night Cup"],
-      ["tournament.drawn", "Hydra Arena Cup"],
+    const nameOf = ({ payload }: (typeof events)[number]) => names.get((payload as { tournamentId: string }).tournamentId);
+    expect(events.map((event) => `${event.eventType}: ${nameOf(event)}`).sort()).toEqual([
+      "tournament.drawn: Hydra Arena Cup",
+      "tournament.offered: Casbah Derby Cup",
+      "tournament.opened: Casbah Night Cup",
+      "tournament.opened: El Biar Five Cup",
+      "tournament.proposed: Kouba Stars Cup",
     ]);
-    const { teams } = events[1]!.payload as unknown as TournamentDrawnPayload;
+    const { teams } = events.find(({ eventType }) => eventType === "tournament.drawn")!.payload as unknown as TournamentDrawnPayload;
     expect(teams.map((team) => team.matches.length)).toEqual(Array(8).fill(3));
   });
 });

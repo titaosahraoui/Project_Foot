@@ -5,23 +5,40 @@ import { proposeSchedule } from "../modules/tournaments/schedule";
 import type { PitchKey, TeamKey } from "./seed-world";
 
 /**
- * The three tournaments of the development world: one open for entries, one in its groups and one
- * finished (spec #360). Their times and who goes through come from the tournaments module. Nothing
- * here touches the database.
+ * The tournaments of the development world. The Pitch Owner hosts one that is open for entries, one
+ * in its groups and one finished (spec #360). Players host one that is open, and two more are still a
+ * proposal and an offer (spec #361). Their times and who goes through come from the tournaments
+ * module. Nothing here touches the database.
  */
 
 type SeedResult = { score: [home: number, away: number]; shootout?: [home: number, away: number] } | { absent: TeamKey };
 
-export interface SeedTournament {
+/** What `playSeedTournament` gives a time to. */
+interface SeedSchedule {
+  /** In days from today: the three days of the groups, the semi-finals and the final. */
+  days: [number, number, number, number, number];
+  /** The hours the Pitch Owner gave it each day, in Algiers. */
+  hours: { from: number; to: number };
+}
+
+/** What a Player asked the Pitch Owner for. The Captain of `team` hosts it. */
+interface SeedRequest {
+  team: TeamKey;
+  /** The first and last day that suit them, in days from today. */
+  between: [number, number];
+  /** 0 is Sunday. */
+  weekdays: number[];
+  message: string;
+}
+
+export interface SeedTournament extends SeedSchedule {
   name: string;
   pitch: PitchKey;
+  /** Without one, the Pitch Owner hosts it. */
+  byPlayer?: SeedRequest & { priceDzd: number };
   prize: string;
   note?: string;
   entryFeeDzd: number;
-  /** In days from today: the three days of the groups, the semi-finals and the final. */
-  days: [number, number, number, number, number];
-  /** The hours the Host gave it each day, in Algiers. */
-  hours: { from: number; to: number };
   /** At 20:00, in days from today. */
   closesOn: number;
   accepted: Partial<Record<TeamKey, OfflinePaymentStatus>>;
@@ -46,6 +63,25 @@ export const SEED_TOURNAMENTS: readonly SeedTournament[] = [
     closesOn: 13,
     accepted: { c: "PAID_AT_VENUE", d: "UNPAID", f: "UNPAID" },
     asked: ["g", "h"],
+  },
+  {
+    // Its Host answers the Teams and makes the draw in the app. Their own Team is in it.
+    name: "El Biar Five Cup",
+    pitch: "hydra",
+    byPlayer: {
+      team: "e",
+      between: [21, 34],
+      weekdays: [0, 1, 2, 3, 4, 5, 6],
+      message: "We're eight Teams who play together every year.",
+      priceDzd: 90_000,
+    },
+    prize: "30 000 DZD and a cup",
+    entryFeeDzd: 15_000,
+    days: [23, 24, 25, 26, 27],
+    hours: { from: 17, to: 23 },
+    closesOn: 20,
+    accepted: { e: "PAID_AT_VENUE", d: "UNPAID" },
+    asked: ["f"],
   },
   {
     // The first day of the groups was yesterday. Match 3 has no score yet.
@@ -101,9 +137,36 @@ export const SEED_TOURNAMENTS: readonly SeedTournament[] = [
   },
 ];
 
+export interface SeedProposal extends SeedRequest {
+  name: string;
+  pitch: PitchKey;
+  /** With one, it waits for its Host. Without, for the Pitch Owner. */
+  offer?: SeedSchedule & { priceDzd: number };
+}
+
+export const SEED_PROPOSALS: readonly SeedProposal[] = [
+  {
+    name: "Kouba Stars Cup",
+    pitch: "casbah",
+    team: "c",
+    between: [24, 37],
+    weekdays: [4, 5, 6],
+    message: "Seven Teams have said yes already. We'd like to play the final on a Friday.",
+  },
+  {
+    name: "Casbah Derby Cup",
+    pitch: "hydra",
+    team: "b",
+    between: [29, 42],
+    weekdays: [0, 1, 2, 3, 4, 5, 6],
+    message: "Evenings after 17:00, please.",
+    offer: { days: [30, 31, 32, 33, 34], hours: { from: 17, to: 23 }, priceDzd: 85_000 },
+  },
+];
+
 /** Its matches in order, with their Teams and scores. The knockout has the Teams that went through. */
 export function playSeedTournament(
-  { name, days, hours, groups, results = {} }: SeedTournament,
+  { name, days, hours, groups, results = {} }: SeedSchedule & Pick<SeedTournament, "name" | "groups" | "results">,
   pitch: { id: string; bufferMinutes: number },
   now: Date,
 ) {

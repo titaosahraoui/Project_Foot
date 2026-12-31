@@ -1,7 +1,12 @@
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+export type Fact = readonly [label: string, value: ReactNode];
+
 /** A tournament's details as a list of words and values. One without a value is left out. */
-export function Facts({ items }: { items: readonly (readonly [label: string, value: string | null | undefined])[] }) {
+export function Facts({ items, className }: { items: readonly Fact[]; className?: string }) {
   return (
-    <dl className="grid grid-cols-[9rem_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border bg-card p-5 text-sm">
+    <dl className={cn("grid grid-cols-[9rem_minmax(0,1fr)] gap-x-4 gap-y-2 rounded-xl border border-border bg-card p-5 text-sm", className)}>
       {items.map(([label, value]) =>
         value ? (
           <div key={label} className="contents">

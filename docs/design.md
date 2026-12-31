@@ -222,7 +222,7 @@ A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockou
 - The Entry Fee, prize and Format are locked once a Team has been accepted, or its Entry Fee is marked Paid at venue. They stay locked when an accepted Team withdraws. Undoing the mark, before any Team is accepted, unlocks them.
 - The match length and the number of places never change, because every match time depends on them. The Host cancels and publishes another.
 
-**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md). The API only, so far: #379, #380)_
+**A Player's Tournament** _(spec #361, [`design/player-tournaments-2026-12.md`](design/player-tournaments-2026-12.md). The API and the dashboard so far: #379 to #381)_
 
 A Player can host one with a Pitch Owner's agreement. Until entries open it is a Tournament Proposal: a `Tournament` in the state `PROPOSED`, `OFFERED`, `DECLINED`, `REFUSED` or `EXPIRED`. Only its Host and that Pitch Owner can see it, and no command of a Tournament works on it.
 
@@ -737,19 +737,22 @@ The mobile app shares the dashboard's **Stadium-at-Night** visual language and, 
 
 The dashboard is organised around the owner's day. There's no public sign-up, and the sign-in page explains how to get an account.
 
-1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, outcomes, scores, Teams waiting to enter a Tournament, and Draws to make, by deadline. The numbers, the board and the list include Direct Bookings and Tournament matches.
-2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability.
-3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, pending and confirmed Bookings, Direct Bookings and Tournament matches.
+1. **Today** (home): the day's numbers (Bookings, next kick-off, paid at the venue, actions due), a board with a lane per Pitch over its Operating Hours, with a list view, and a Needs your action panel listing requests, Tournament Proposals, outcomes, scores, Teams waiting to enter a Tournament, and Draws to make, by deadline. The numbers, the board and the list include Direct Bookings and Tournament matches.
+2. **Requests:** every pending Booking, most urgent first, with confirm and decline-with-reason. Each request shows both Teams' reliability. The badge counts everything here that waits for the owner.
+   - **Tournament proposals** _(spec #361)_ come first, for a Pitch Owner: what the Host asks for, their Team with its reliability, and the time left to answer. **Decline** asks for a reason. An offer that waits for its Host stays here with its Price and its times, and can be withdrawn.
+   - **Make an offer**, in two steps: the schedule of a New tournament, filled in from the proposal, then one Price, which starts as the total of the Game Options. It says from when a match can start and why, and what happens once it's sent.
+3. **Schedule:** a week calendar per Pitch showing Operating Hours, Closures, pending and confirmed Bookings, Direct Bookings and Tournament matches. The times an offer holds have a dashed outline and "Held for an offer", and aren't counted as Bookings.
 4. **Tournaments** (Pitch Owners only): the current ones by first match, and the past ones. _(spec #360)_
    - **New tournament**, in three steps: the details, the schedule, and a review before publishing. FootConnect proposes a time for every match, and the owner can move any of them. Clashes stop the owner. Warnings, such as a match outside Operating Hours, need "Publish anyway".
    - A Tournament's page shows its Teams (waiting, accepted, declined), each with its Division, Strength, reliability and Entry Fee, and its schedule. The owner accepts, declines and marks each Entry Fee there or from Needs your action.
    - Making the Draw, changing the closing date, removing a Team and cancelling each say what they change first. Removing and cancelling ask for a reason. Cancelling names the Teams that have paid.
    - After the Draw, the page also has the group tables, the knockout and the winner.
    - **A match** has its own mark and the word "Tournament" on Today and Schedule. Until its Teams are known it says "Group A, match 5" or "Semi-final 1". It opens a panel with its stage, both Teams, the score with any penalties, who didn't come, and **Move match**. A move asks for a reason, a clash stops it, and warnings need "Move anyway".
+   - **A Player's Tournament** says who hosts it and that they collect the Entry Fee, and shows the Price, which the owner marks as paid or waived. The buttons are the owner's half of [Who does what](#tournaments-spec-360-361): the Entry Fees are there to read, and answering Teams and making the Draw stay with the Host. _(spec #361)_
    - An Admin can't read Tournaments, so on Today and Schedule they see these matches as Bookings, once both Teams are known.
 5. **Pitches:** create and edit Pitches, Game Options, Operating Hours, Closures, Buffer and Lead Time. The owner is warned when a Pitch has no active Game Option and is therefore invisible to Players.
 6. **Insights** (Pitch Owners only): what the Pitches, or one of them, brought in this week, this month, last month or in the last 3 whole months. The choice stays in the address. _(spec #315)_
-   - Taken, Unpaid, Occupancy and Bookings, with the change from [the period before](#insights-spec-315), the money still to come, and the Entry Fees of Tournaments.
+   - Taken, Unpaid, Occupancy and Bookings, with the change from [the period before](#insights-spec-315), the money still to come, and a line for the Entry Fees and Prices of Tournaments.
    - **When your Pitches are full:** occupancy for each hour of the week. Every open hour shows its percentage, or a dash while it's still to come, so the shade is only extra help. The arrow keys move between the hours.
    - Requests by what became of them, with the value of the expired ones and the usual time to answer.
    - **Unpaid:** the Bookings behind the Unpaid number, the latest first. Each opens the same panel as on Today. Marking one as paid takes it off the list, and the totals follow.
@@ -760,7 +763,7 @@ The dashboard is organised around the owner's day. There's no public sign-up, an
 
 The dashboard refreshes its Bookings and the Requests badge every 15 seconds, and Insights every minute. When a Booking request arrives, an alert inside the dashboard names the Teams and the Pitch, and stays until the owner opens Requests, closes it, or the request is no longer waiting. Requests already waiting at sign-in raise none. _(#277)_
 
-When the dashboard's window isn't in front, a Pitch Owner also gets a **Windows alert** for a new Booking request, for a request with 1 hour left to answer, and for a confirmed Booking a Team cancelled. Several at once become one alert with a count. The alert says what happened and promises no click; the same news waits inside the dashboard. With the window in front, only the dashboard shows it. What happened before sign-in raises none, and neither Admins nor a signed-out window get any. _(spec #311)_
+When the dashboard's window isn't in front, a Pitch Owner also gets a **Windows alert** for a new Booking request, for a request with 1 hour left to answer, for a confirmed Booking a Team cancelled, and, with a Player's Tournament, for a new proposal, one with 12 hours left, what became of an offer, and becoming its Host. Several at once become one alert with a count. The alert says what happened and promises no click; the same news waits inside the dashboard. With the window in front, only the dashboard shows it. What happened before sign-in raises none, and neither Admins nor a signed-out window get any. _(spec #311)_
 
 Closing the window hides it for a signed-in Pitch Owner, and the dashboard stays in the tray, next to the clock. The first time, a Windows alert says so. For an Admin, or signed out, it quits. The tray icon opens the window, and its menu has **Open** and **Quit**; starting the dashboard again opens the window that's already running. **Settings**, in a Pitch Owner's account menu, holds "Keep running when I close the window" (on) and "Start with Windows" (off). _(spec #311)_
 

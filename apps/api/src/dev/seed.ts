@@ -1,10 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type PlayerPosition, type PrismaClient } from "@prisma/client";
 import type { Queue } from "bullmq";
+import { addDays, dayOf } from "../lib/algiers-day";
 import { hashPassword } from "../lib/password";
 import { calculateReliability } from "../modules/bookings/reliability";
 import {
   resolveEventNotifications,
+  type PlayerTournamentEvent,
+  type PlayerTournamentPayload,
   type TournamentDrawnPayload,
   type TournamentOpenedPayload,
 } from "../modules/notifications/notifications.service";
@@ -12,8 +15,9 @@ import { CITIES, cityArea, nextDivision, tournamentStageName, type DivisionLevel
 import { calculateEloDelta } from "../modules/ratings/elo";
 import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
+import { proposalKey } from "../modules/tournaments/tournament-messages";
 import { directBookingHistory, HISTORY_DAYS } from "./seed-history";
-import { playSeedTournament, SEED_TOURNAMENTS } from "./seed-tournaments";
+import { playSeedTournament, SEED_PROPOSALS, SEED_TOURNAMENTS, type SeedProposal } from "./seed-tournaments";
 import {
   BACKGROUND_FIXTURES,
   CITY_FIXTURES,
@@ -42,7 +46,7 @@ import {
  * Development reset-and-seed (spec #103).
  *
  * Empties every table and rebuilds a known world: 71 single-Role accounts, 14 Teams, 6 Pitches,
- * a verified match history, three months of Direct Bookings on the core owner's Pitches, three
+ * a verified match history, three months of Direct Bookings on the core owner's Pitches, six
  * tournaments and one live example of each stage of the competitive loop.
  *
  * History is inserted directly, because the services enforce Lead Time and deadlines and cannot
@@ -1228,10 +1232,19 @@ export async function resetAndSeed(
     );
   }
 
-  // ---- Tournaments: one open for entries, one in its groups and one finished -------------------
+  // ---- Tournaments: the Pitch Owner's three, and those that Players host or want to ------------
 
   // The worker sends these once it starts: who they are for depends on the Teams written below.
   const tournamentEvents: Prisma.NotificationOutboxCreateManyInput[] = [];
+  const askedFor = ({ team, between, weekdays, message }: Omit<SeedProposal, "name" | "pitch">, pitchId: string) => ({
+    hostId: teamCtx[team].captainId,
+    hostTeamId: teamCtx[team].id,
+    proposedPitchId: pitchId,
+    firstDay: new Date(addDays(dayOf(now), between[0])),
+    lastDay: new Date(addDays(dayOf(now), between[1])),
+    weekdays,
+    message,
+  });
   for (const t of SEED_TOURNAMENTS) {
     const id = randomUUID();
     const { id: pitchId, def: pitch, ownerId } = pitchCtx[t.pitch];
@@ -1241,6 +1254,7 @@ export async function resetAndSeed(
     tournaments.push({
       id,
       hostId: ownerId,
+      ...(t.byPlayer && { ...askedFor(t.byPlayer, pitchId), priceAmountMinor: t.byPlayer.priceDzd * 100 }),
       pitchOwnerId: ownerId,
       city: pitch.city,
       name: t.name,
@@ -1388,6 +1402,39 @@ export async function resetAndSeed(
       };
       await notify("score.entered", `score:entered:${matchId}`, entered, reportedAt);
     }
+  }
+
+  for (const { name, pitch: pitchKey, offer, ...request } of SEED_PROPOSALS) {
+    const id = randomUUID();
+    const { id: pitchId, def: pitch, ownerId } = pitchCtx[pitchKey];
+    const { captainId, def: team } = teamCtx[request.team];
+    const respondBy = plus(now, SEED_MIN_DEADLINE_HOURS * HOUR_MS);
+    const deadline = respondBy.toISOString();
+    tournaments.push({
+      id,
+      ...askedFor(request, pitchId),
+      pitchOwnerId: ownerId,
+      city: pitch.city,
+      name,
+      format: SEED_FORMAT,
+      places: 8,
+      status: offer ? "OFFERED" : "PROPOSED",
+      respondBy,
+      durationMinutes: offer && 60,
+      priceAmountMinor: offer && offer.priceDzd * 100,
+      createdAt: plus(now, -24 * HOUR_MS),
+    });
+    if (offer) {
+      for (const match of playSeedTournament({ name, ...offer }, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now)) {
+        const { number, stage, group, homeSource, awaySource, startAt, endAt } = match;
+        tournamentMatches.push({ tournamentId: id, number, stage, group, home: homeSource, away: awaySource, pitchId, startAt, endAt });
+      }
+    }
+    const event: PlayerTournamentEvent = offer
+      ? { eventType: "tournament.offered", price: { amountMinor: offer.priceDzd * 100, currency: "DZD" }, deadline }
+      : { eventType: "tournament.proposed", teamName: team.name, pitchName: pitch.name, places: 8, deadline };
+    const payload = { tournamentId: id, tournamentName: name, recipientUserId: offer ? captainId : ownerId, ...event } satisfies PlayerTournamentPayload;
+    tournamentEvents.push({ eventType: event.eventType, eventKey: proposalKey(event.eventType, id, now), payload });
   }
 
   // ---- Direct Bookings, around the Bookings above -----------------------------------------------

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BookingDetailDto, DirectBooking, PitchDetail } from "@footconnect/shared";
 import { getWeekBoundaries } from "./formatTime";
 import type { HostedMatch } from "./tournamentMatches";
+import type { HeldMatch } from "./tournamentProposals";
 import {
   buildPitchWeekSchedule,
   getBookingStatusBadge,
@@ -378,6 +379,22 @@ describe("buildPitchWeekSchedule", () => {
     expect(schedule.days.map((day) => day.tournamentMatches.map((m) => m.id))).toEqual([["sunday"], [], ["across midnight"], ["across midnight"], [], [], []]);
     expect(schedule.days[0]?.totalBookingsCount).toBe(2);
     expect(schedule.totals).toMatchObject({ totalBookings: 3, confirmedBookings: 1, tournamentMatches: 2 });
+  });
+
+  it("shows the times that offers hold on this Pitch, which aren't Bookings yet", () => {
+    const held = (id: string, pitchId: string, startAt: string, endAt: string) => ({ id, pitchId, startAt, endAt }) as HeldMatch;
+    const schedule = buildPitchWeekSchedule({
+      days: week.days,
+      pitch: mockPitch,
+      bookings: [],
+      heldMatches: [
+        held("across midnight", mockPitch.id, "2026-09-15T22:30:00.000Z", "2026-09-15T23:30:00.000Z"),
+        held("other Pitch", "p2", "2026-09-13T19:00:00.000Z", "2026-09-13T20:00:00.000Z"),
+      ],
+    });
+    expect(schedule.days.map((day) => day.heldMatches.map((m) => m.id))).toEqual([[], [], ["across midnight"], ["across midnight"], [], [], []]);
+    expect(schedule.days[2]?.totalBookingsCount).toBe(0);
+    expect(schedule.totals).toMatchObject({ totalBookings: 0, heldMatches: 1 });
   });
 
   it("handles empty or null pitch gracefully", () => {

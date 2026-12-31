@@ -4,9 +4,10 @@ import { formatAlgiersDateTime, formatAlgiersTime } from "./formatTime";
 import { matchTeams } from "./tournaments";
 
 type Score = NonNullable<TournamentMatch["score"]>;
+type NamedMatch = Pick<TournamentMatch, "number" | "stage" | "group">;
 
 /** "Semi-final 1", or "Final", because there is one. In a group, "Group A, match 5". */
-export function matchName(match: TournamentMatch, matches: readonly TournamentMatch[]): string {
+export function matchName(match: NamedMatch, matches: readonly NamedMatch[]): string {
   if (match.stage === "GROUP") return `${tournamentStageName(match)}, match ${match.number}`;
   if (match.stage === "FINAL") return tournamentStageName(match);
   const before = matches.filter((m) => m.stage === match.stage && m.number < match.number).length;

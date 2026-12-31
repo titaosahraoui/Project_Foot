@@ -7,13 +7,13 @@ test("a Pitch Owner moves between the owner pages from the sidebar", async ({ da
 
   const nav = page.getByRole("navigation", { name: "Main navigation" });
   await expect(nav.getByRole("link", { name: "TODAY" })).toHaveAttribute("aria-current", "page");
-  // The seeded Pitch Owner has one Booking request to answer.
-  await expect(nav.getByTestId("requests-badge")).toHaveText("1");
+  // The seeded Pitch Owner has a Booking request and a tournament proposal to answer.
+  await expect(nav.getByTestId("requests-badge")).toHaveText("2");
   await expect(nav.getByText("Admin", { exact: true })).toHaveCount(0);
   await expect(page.getByText(/^\d{2}:\d{2} in Algiers$/)).toBeVisible();
 
   for (const [label, heading] of [
-    ["REQUESTS", "Booking Requests"],
+    ["REQUESTS", "Requests"],
     ["SCHEDULE", "Pitch Schedule"],
     ["TOURNAMENTS", "Tournaments"],
     ["PITCHES", "Pitches"],

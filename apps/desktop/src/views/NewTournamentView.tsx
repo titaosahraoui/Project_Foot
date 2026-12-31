@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
-import type { Pitch } from "@footconnect/shared";
+import type { Pitch, Tournament } from "@footconnect/shared";
 import { DiscardChangesDialog } from "@/components/forms/DiscardChangesDialog";
 import { AreaError } from "@/components/layout/AreaError";
 import { OwnerShell } from "@/components/layout/OwnerShell";
@@ -11,12 +11,13 @@ import { TournamentDetailsStep } from "@/components/tournaments/TournamentDetail
 import { TournamentReviewStep } from "@/components/tournaments/TournamentReviewStep";
 import { TournamentScheduleStep } from "@/components/tournaments/TournamentScheduleStep";
 import { useNewTournament } from "@/components/tournaments/useNewTournament";
+import { WizardStep } from "@/components/tournaments/WizardStep";
 import { buttonVariants } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { formatAlgiersDateTime } from "@/lib/formatTime";
-import { checkDetails, newTournamentForm } from "@/lib/newTournament";
+import { checkDetails, newTournamentForm, type TournamentDetails } from "@/lib/newTournament";
 import { queryKeys } from "@/lib/queryKeys";
 
 /** New tournament, in three steps: the details, the schedule, and a review before publishing. */
@@ -52,36 +53,35 @@ export function NewTournamentView() {
   );
 }
 
-const STEPS = ["The details", "The schedule", "Review"] as const;
+const STEPS = ["The details", "The schedule", "Review"];
+const WORDS = {
+  unanswered: "FootConnect didn't answer, so the tournament may be published already. Try again: it's never published twice.",
+  calendarChanged: "Nothing was published, because the calendar changed. Look at the matches again.",
+  failed: "The tournament could not be published. Try again.",
+};
 
 function NewTournament({ pitches }: { pitches: readonly Pitch[] }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [initial] = useState(() => ({ ...newTournamentForm(new Date()), pitchIds: pitches.length === 1 ? [pitches[0]!.id] : [] }));
   const [form, setForm] = useState(initial);
   const [step, setStep] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
-  const tournament = useNewTournament(form, ({ id, name, closesAt }) => {
-    toast.success(`${name} is published. Teams can ask to enter until ${formatAlgiersDateTime(closesAt)}.`);
-    void navigate({ to: "/tournaments/$id", params: { id } });
+  const tournament = useNewTournament<TournamentDetails, Tournament>(form, {
+    send: api.publishTournament,
+    onSent: (published) => {
+      const { id, name, closesAt } = published;
+      queryClient.setQueryData(queryKeys.tournament(id), published);
+      toast.success(`${name} is published. Teams can ask to enter until ${formatAlgiersDateTime(closesAt)}.`);
+      void navigate({ to: "/tournaments/$id", params: { id } });
+    },
+    words: WORDS,
   });
   const details = checkDetails(form, new Date());
   const pitchName = (id: string) => pitches.find((pitch) => pitch.id === id)?.name ?? "A Pitch";
 
-  // The page is one form, so it opens on its first field. A new step replaces the button that was pressed, so the
-  // focus goes to its title.
-  const title = useRef<HTMLHeadingElement>(null);
-  const shown = useRef<number | null>(null);
-  useEffect(() => {
-    if (shown.current === step) return;
-    const isOpening = shown.current === null;
-    shown.current = step;
-    if (isOpening) return document.getElementById("tournament-name")?.focus();
-    title.current?.focus({ preventScroll: true });
-    document.getElementById("main-content")?.scrollTo({ top: 0 });
-  }, [step]);
-
   function goTo(next: number) {
-    tournament.resetPublishing();
+    tournament.resetSending();
     setStep(next);
   }
   function cancel() {
@@ -91,16 +91,7 @@ function NewTournament({ pitches }: { pitches: readonly Pitch[] }) {
   const update = (patch: Partial<typeof form>) => setForm((current) => ({ ...current, ...patch }));
 
   return (
-    <div className="flex min-h-full flex-col gap-6">
-      <div>
-        <p className="text-sm text-muted-foreground">
-          Step {step + 1} of {STEPS.length}
-        </p>
-        <h2 ref={title} tabIndex={-1} className="font-heading text-2xl font-bold text-foreground outline-none">
-          {STEPS[step]}
-        </h2>
-      </div>
-
+    <WizardStep titles={STEPS} step={step} firstField="tournament-name">
       {step === 0 && <TournamentDetailsStep form={form} onChange={update} onCancel={cancel} onNext={() => goTo(1)} />}
       {step === 1 && (
         <TournamentScheduleStep
@@ -116,7 +107,15 @@ function NewTournament({ pitches }: { pitches: readonly Pitch[] }) {
       )}
       {step === 2 &&
         (details.ok && tournament.matches ? (
-          <TournamentReviewStep details={details.input} matches={tournament.matches} tournament={tournament} pitchName={pitchName} onCancel={cancel} onBack={() => goTo(1)} />
+          <TournamentReviewStep
+            details={details.input}
+            matches={tournament.matches}
+            tournament={tournament}
+            pitchName={pitchName}
+            onSend={() => tournament.send(details.input)}
+            onCancel={cancel}
+            onBack={() => goTo(1)}
+          />
         ) : (
           // The day entries close has passed while the review was open.
           <AreaError message="The details need another look before you publish." actionLabel="Back to the details" onAction={() => goTo(0)} />
@@ -131,6 +130,6 @@ function NewTournament({ pitches }: { pitches: readonly Pitch[] }) {
           void navigate({ to: "/tournaments" });
         }}
       />
-    </div>
+    </WizardStep>
   );
 }

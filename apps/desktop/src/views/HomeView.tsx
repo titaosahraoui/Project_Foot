@@ -20,7 +20,7 @@ import { formatAlgiersLongDate } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
 import { ordinaryBookings } from "@/lib/tournamentMatches";
-import { getTournamentMatches, getTournamentsToAnswer } from "@/lib/tournamentQueries";
+import { getTournamentMatches, getTournamentsToAnswer, proposalsQuery } from "@/lib/tournamentQueries";
 import { useAlgiersDay } from "@/lib/useAlgiersDay";
 
 /**
@@ -85,10 +85,13 @@ export function HomeView() {
     // An Admin hosts none, and the API refuses them.
     enabled: hasDirectBookings,
   });
-  // When one half fails, the other still shows. A failed query that tries again counts as failed until it succeeds, so nothing blinks.
-  const needsQueries = [actionQueue, toAnswer];
+  const proposals = useQuery({ ...proposalsQuery, enabled: hasDirectBookings });
+  // When one part fails, the others still show. A failed query that tries again counts as failed until it succeeds, so nothing blinks.
+  const needsQueries = [actionQueue, toAnswer, proposals];
   const failedNeeds = needsQueries.filter((q) => q.isFetched && !q.isSuccess);
-  const needsData = needsQueries.some((q) => q.isLoading && !q.isFetched) ? null : { queue: actionQueue.data, tournaments: toAnswer.data ?? [] };
+  const needsData = needsQueries.some((q) => q.isLoading && !q.isFetched)
+    ? null
+    : { queue: actionQueue.data, tournaments: toAnswer.data ?? [], proposals: proposals.data ?? [] };
 
   // Requests and outcomes carry only the Booking id: load the Booking (into the panel's cache) first.
   async function openBookingById(bookingId: string) {
@@ -146,7 +149,7 @@ export function HomeView() {
               <TodayNumbers
                 bookings={[...bookings, ...[...directBookings, ...tournamentMatches].map((b) => ({ ...b, pitch: { name: pitchName(b.pitchId) } }))]}
                 dateStr={today.dateStr}
-                // With one half missing, the count would be too low.
+                // With one part missing, the count would be too low.
                 needsData={failedNeeds.length > 0 ? null : needsData}
                 needsFailed={failedNeeds.length > 0}
               />

@@ -1,7 +1,8 @@
-import type { HostedTournament, Tournament, TournamentEntry, TournamentMatch, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
+import type { HostedTournament, Tournament, TournamentEntry, TournamentMatch, TournamentProposal, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
 import { ALGIERS_TIMEZONE, formatAlgiersLongDate, formatAlgiersTime } from "./formatTime";
 import { canEnterScore } from "./tournamentMatches";
-import { canDraw, drawDeadline, sortEntries, tournamentPhase } from "./tournaments";
+import { proposalsToAnswer } from "./tournamentProposals";
+import { canDraw, drawDeadline, ownerActions, sortEntries, tournamentPhase } from "./tournaments";
 
 /** The action types the Pitch Owner acts on from Today. */
 export type OwnerActionType = Extract<ViewerActionQueueItem["type"], "OWNER_CONFIRMATION" | "OWNER_REPORT" | "OWNER_SCORE">;
@@ -12,7 +13,7 @@ const OWNER_ACTION_TYPES: readonly OwnerActionType[] = ["OWNER_CONFIRMATION", "O
 const isOwnerAction = (item: ViewerActionQueueItem): item is OwnerActionItem =>
   (OWNER_ACTION_TYPES as readonly string[]).includes(item.type);
 
-/** A tournament that may need something from its Host. */
+/** A tournament that may need something from the owner. */
 export interface TournamentToAnswer {
   tournament: HostedTournament;
   /** Its Teams, while some wait for an answer. */
@@ -44,12 +45,20 @@ export interface TournamentScoreActionItem {
   tournament: Tournament;
   match: TournamentMatch;
 }
-export type NeedsActionItem = OwnerActionItem | EntryActionItem | DrawActionItem | TournamentScoreActionItem;
+/** A Player who wants to host a tournament on the owner's Pitches. */
+export interface ProposalActionItem {
+  id: string;
+  type: "TOURNAMENT_PROPOSAL";
+  deadline: string | null;
+  proposal: TournamentProposal;
+}
+export type NeedsActionItem = OwnerActionItem | ProposalActionItem | EntryActionItem | DrawActionItem | TournamentScoreActionItem;
 
 /** What Needs your action is worked out from, as the API sent it. */
 export interface NeedsActionData {
   queue: ViewerActionQueueResponse | undefined;
   tournaments: readonly TournamentToAnswer[];
+  proposals: readonly TournamentProposal[];
 }
 
 export interface NeedsActionSummary {
@@ -60,8 +69,8 @@ export interface NeedsActionSummary {
 
 const deadlineTime = (item: NeedsActionItem) => (item.deadline ? new Date(item.deadline).getTime() : Number.POSITIVE_INFINITY);
 
-/** What the Host has to do for one tournament: answer the Teams until entries close, then the draw, then the scores. */
-const tournamentActions = (toAnswer: TournamentToAnswer, now: Date): NeedsActionItem[] => [...beforeTheDraw(toAnswer, now), ...scoresToEnter(toAnswer, now)];
+/** What the owner has to do for one tournament: answer the Teams until entries close, then the draw, then the scores. */
+const tournamentItems = (toAnswer: TournamentToAnswer, now: Date): NeedsActionItem[] => [...beforeTheDraw(toAnswer, now), ...scoresToEnter(toAnswer, now)];
 
 const scoresToEnter = ({ detail }: TournamentToAnswer, now: Date): TournamentScoreActionItem[] =>
   (detail?.matches ?? [])
@@ -69,6 +78,8 @@ const scoresToEnter = ({ detail }: TournamentToAnswer, now: Date): TournamentSco
     .map((match) => ({ id: match.id, type: "TOURNAMENT_SCORE", deadline: match.missingScore?.by ?? null, tournament: detail!, match }));
 
 function beforeTheDraw({ tournament, entries }: TournamentToAnswer, now: Date): NeedsActionItem[] {
+  // A Player who hosts does this in the app.
+  if (!ownerActions(tournament).has("draw")) return [];
   switch (tournamentPhase(tournament, now)) {
     case "open":
       return sortEntries(entries).waiting.map((entry) => ({ id: entry.id, type: "TOURNAMENT_ENTRY", deadline: tournament.closesAt, tournament, entry }));
@@ -80,8 +91,9 @@ function beforeTheDraw({ tournament, entries }: TournamentToAnswer, now: Date): 
 }
 
 /** What Today's needs-your-action panel shows: earliest deadline first, undated last. */
-export function summarizeNeedsAction({ queue, tournaments }: NeedsActionData, now: Date): NeedsActionSummary {
-  const items = [...(queue?.items ?? []).filter(isOwnerAction), ...tournaments.flatMap((t) => tournamentActions(t, now))].sort(
+export function summarizeNeedsAction({ queue, tournaments, proposals }: NeedsActionData, now: Date): NeedsActionSummary {
+  const toAnswer = proposalsToAnswer(proposals).map((proposal): ProposalActionItem => ({ id: proposal.id, type: "TOURNAMENT_PROPOSAL", deadline: proposal.respondBy, proposal }));
+  const items = [...(queue?.items ?? []).filter(isOwnerAction), ...toAnswer, ...tournaments.flatMap((t) => tournamentItems(t, now))].sort(
     (a, b) => deadlineTime(a) - deadlineTime(b),
   );
   const count = (type: OwnerActionType) => items.filter((i) => i.type === type).length;

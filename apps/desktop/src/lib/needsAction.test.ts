@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HostedTournament, Tournament, TournamentEntry, TournamentMatch, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
+import type { HostedTournament, Tournament, TournamentEntry, TournamentMatch, TournamentProposal, ViewerActionQueueItem, ViewerActionQueueResponse } from "@footconnect/shared";
 import { actionCopy, drawCopy, dueLabel, summarizeNeedsAction as summarize, type OwnerActionItem, type TournamentToAnswer } from "./needsAction";
 
 const item = (id: string, type: ViewerActionQueueItem["type"]): ViewerActionQueueItem => ({
@@ -17,7 +17,8 @@ const queue = (items: ViewerActionQueueItem[]): ViewerActionQueueResponse => ({
 });
 
 const NOW = new Date("2026-12-10T17:40:00Z");
-const summarizeNeedsAction = (q: ViewerActionQueueResponse | undefined, tournaments: TournamentToAnswer[] = [], now = NOW) => summarize({ queue: q, tournaments }, now);
+const summarizeNeedsAction = (q: ViewerActionQueueResponse | undefined, tournaments: TournamentToAnswer[] = [], now = NOW) =>
+  summarize({ queue: q, tournaments, proposals: [] }, now);
 
 describe("summarizeNeedsAction", () => {
   it("keeps only the owner's three action types, in queue order", () => {
@@ -100,6 +101,8 @@ describe("needs-your-action copy", () => {
 describe("tournaments in needs-your-action", () => {
   const tournament = {
     id: "t1",
+    hostId: "o1",
+    pitchOwnerId: "o1",
     name: "Hydra Ramadan Cup",
     places: 8,
     accepted: 6,
@@ -148,6 +151,18 @@ describe("tournaments in needs-your-action", () => {
         { id: "ended", type: "TOURNAMENT_SCORE", deadline: "2026-12-11T05:00:00.000Z" },
       ]);
     }
+  });
+
+  it("leaves the Teams and the draw to a Player who hosts", () => {
+    const byPlayer = { tournament: { ...tournament, hostId: "p1" }, entries, detail: null };
+    expect(summarizeNeedsAction(undefined, [byPlayer]).total).toBe(0);
+    expect(summarizeNeedsAction(undefined, [byPlayer], new Date(tournament.closesAt)).total).toBe(0);
+  });
+
+  it("lists the proposals to answer, but not the offers that wait for a Host", () => {
+    const proposal = (id: string, status: TournamentProposal["status"]) => ({ id, status, respondBy: "2026-12-12T10:00:00.000Z" }) as TournamentProposal;
+    const data = { queue: undefined, tournaments: [], proposals: [proposal("p1", "PROPOSED"), proposal("p2", "OFFERED")] };
+    expect(summarize(data, NOW).items).toMatchObject([{ id: "p1", type: "TOURNAMENT_PROPOSAL", deadline: "2026-12-12T10:00:00.000Z" }]);
   });
 
   it("says when there are too few Teams for a draw", () => {

@@ -1,5 +1,6 @@
-import type { UserRole, ViewerActionQueueResponse } from "@footconnect/shared";
+import type { TournamentProposal, UserRole, ViewerActionQueueResponse } from "@footconnect/shared";
 import type { LinkProps } from "@tanstack/react-router";
+import { proposalsToAnswer } from "./tournamentProposals";
 
 /** A path the router knows, so a renamed route breaks the typecheck rather than a link. */
 export type NavPath = NonNullable<LinkProps["to"]>;
@@ -70,11 +71,11 @@ export function isRouteActive(itemPath: string, currentPathname: string): boolea
   return currentPathname.startsWith(itemPath);
 }
 
-/** The number on the Requests item: Booking requests waiting for the Pitch Owner to confirm. */
-export function requestsBadgeCount(queue: ViewerActionQueueResponse | undefined): number {
-  if (!queue) return 0;
-  return (
-    queue.ownerConfirmationsPending?.length ??
-    queue.items.filter((item) => item.type === "OWNER_CONFIRMATION").length
-  );
+/** The list of requests itself. The pages under it, such as an offer, don't show what has just arrived. */
+export const REQUESTS_PATH = "/requests" satisfies NavPath;
+
+/** The number on the Requests item: Booking requests and tournament proposals waiting for the Pitch Owner's answer. */
+export function requestsBadgeCount(queue: ViewerActionQueueResponse | undefined, proposals?: readonly TournamentProposal[]): number {
+  const bookings = queue?.ownerConfirmationsPending ?? queue?.items.filter((item) => item.type === "OWNER_CONFIRMATION") ?? [];
+  return bookings.length + proposalsToAnswer(proposals).length;
 }

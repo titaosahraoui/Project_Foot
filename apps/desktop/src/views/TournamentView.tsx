@@ -12,13 +12,13 @@ import { CancelTournamentDialog, ClosingDateDialog, DrawDialog } from "@/compone
 import { TournamentGroups } from "@/components/tournaments/TournamentGroups";
 import { TournamentKnockout } from "@/components/tournaments/TournamentKnockout";
 import { TournamentPhaseBadge } from "@/components/tournaments/TournamentPhaseBadge";
+import { TournamentPrice } from "@/components/tournaments/TournamentPrice";
 import { TournamentTeams } from "@/components/tournaments/TournamentTeams";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { api } from "@/lib/api";
-import { formatDzd } from "@/lib/formatMoney";
 import { formatAlgiersDate, formatAlgiersDateTime } from "@/lib/formatTime";
 import { LIVE_REFRESH_MS } from "@/lib/liveRefresh";
 import { queryKeys } from "@/lib/queryKeys";
@@ -29,6 +29,10 @@ import {
   countOf,
   drawDeadline,
   entryCounts,
+  entryFeeCopy,
+  hostCopy,
+  isHostedByPlayer,
+  ownerActions,
   phaseOf,
   TOURNAMENT_TABS,
   tournamentDates,
@@ -40,7 +44,7 @@ import { useNow } from "@/lib/useNow";
 const TAB_LABELS: Record<TournamentTab, string> = { teams: "Teams", schedule: "Schedule", groups: "Groups", knockout: "Knockout" };
 type OpenDialog = "draw" | "closing" | "cancel";
 
-/** One tournament: where it stands, what the Host can do now, its Teams and its schedule. */
+/** One tournament: where it stands, what the owner can do now, its Teams and its schedule. */
 export function TournamentView() {
   const { id } = useParams({ from: "/_authenticated/tournaments/$id/" });
   const tournamentQuery = useQuery({ queryKey: queryKeys.tournament(id), queryFn: () => api.getTournament(id), refetchInterval: LIVE_REFRESH_MS });
@@ -87,6 +91,7 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
   const counts = countEntries(entries);
   const { startAt, endAt } = tournamentDates(tournament.matches);
   const isBeforeDraw = phase === "open" || phase === "draw";
+  const actions = ownerActions(tournament);
   const close = () => setDialog(null);
 
   return (
@@ -99,12 +104,12 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
           </h2>
           <TournamentPhaseBadge phase={phase} />
           <div className="ml-auto flex gap-2">
-            {isBeforeDraw && (
+            {isBeforeDraw && actions.has("edit") && (
               <Button type="button" variant="outline" className="h-9" onClick={() => setDialog("closing")}>
                 Change closing date
               </Button>
             )}
-            {phase !== "cancelled" && (
+            {actions.has("cancel") && (
               <Button type="button" variant="outline" className="h-9 text-destructive" onClick={() => setDialog("cancel")}>
                 Cancel tournament
               </Button>
@@ -116,14 +121,16 @@ function TournamentPage({ tournament, entries }: { tournament: Tournament; entri
         {tournament.cancelledAt && (
           <Alert>
             <AlertTitle>Cancelled on {formatAlgiersDateTime(tournament.cancelledAt)}</AlertTitle>
-            <AlertDescription>{tournament.cancellationReason}</AlertDescription>
+            {tournament.cancellationReason && <AlertDescription>{tournament.cancellationReason}</AlertDescription>}
           </Alert>
         )}
 
         <Facts
           items={[
             ["Game", tournamentTerms(tournament)],
-            ["Entry Fee", tournament.entryFeeAmountMinor > 0 ? `${formatDzd(tournament.entryFeeAmountMinor)} for each Team, paid at the venue` : "Free"],
+            ["Host", isHostedByPlayer(tournament) && hostCopy(tournament)],
+            ["Price", tournament.price && <TournamentPrice tournamentId={tournament.id} price={tournament.price} />],
+            ["Entry Fee", entryFeeCopy(tournament)],
             ["Winner", tournament.winner?.name],
             ["Prize", tournament.prize],
             ["Note", tournament.note],
@@ -193,24 +200,26 @@ function MatchAction({ match, title, now, onOpen }: { match: TournamentMatch; ti
   );
 }
 
-/** Entries have closed: the draw is the Host's to make, or there are too few Teams for one. */
+/** Entries have closed: the draw is to make, by the owner or by the Player who hosts, or there are too few Teams for one. */
 function DrawAlert({ tournament, accepted, onDraw }: { tournament: Tournament; accepted: number; onDraw: () => void }) {
   const deadline = formatAlgiersDateTime(drawDeadline(tournament.closesAt));
   const isReady = canDraw({ places: tournament.places, accepted });
+  const canMake = ownerActions(tournament).has("draw");
+  const host = tournament.host.displayName;
   return (
     <Alert className="border-warning/40">
       <AlertTitle>
         {isReady
-          ? `Make the draw with ${countOf(accepted, "Team")}`
+          ? `${canMake ? "Make the" : "The Host makes the"} draw with ${countOf(accepted, "Team")}`
           : `The draw needs ${TOURNAMENT_MIN_TEAMS[tournament.places]} Teams, and ${accepted === 0 ? "none is" : accepted === 1 ? "1 is" : `${accepted} are`} in`}
       </AlertTitle>
       <AlertDescription className="flex flex-col items-start gap-3">
         <p>
           {isReady
-            ? `Entries are closed. If you don't make the draw by ${deadline}, FootConnect makes it.`
-            : `Change the closing date to accept more. If nothing changes by ${deadline}, FootConnect cancels the tournament.`}
+            ? `Entries are closed. If ${canMake ? "you don't make" : `${host} doesn't make`} the draw by ${deadline}, FootConnect makes it.`
+            : `${canMake ? "Change" : `${host} can change`} the closing date to accept more. If nothing changes by ${deadline}, FootConnect cancels the tournament.`}
         </p>
-        {isReady && (
+        {isReady && canMake && (
           <Button type="button" onClick={onDraw}>
             Make the draw
           </Button>

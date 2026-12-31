@@ -18,10 +18,11 @@ import { queryKeys } from "@/lib/queryKeys";
 import { buildPitchWeekSchedule } from "@/lib/scheduleCalendar";
 import { resolveSchedulePitchId } from "@/lib/scheduleSearch";
 import { ordinaryBookings } from "@/lib/tournamentMatches";
-import { getTournamentMatches } from "@/lib/tournamentQueries";
+import { heldMatches } from "@/lib/tournamentProposals";
+import { getTournamentMatches, proposalsQuery } from "@/lib/tournamentQueries";
 import { cn } from "@/lib/utils";
 
-/** Schedule: one Pitch's week, Sunday to Saturday in Algiers, with its hours, Closures, Bookings, Direct Bookings and tournament matches. */
+/** Schedule: one Pitch's week, Sunday to Saturday in Algiers, with its hours, Closures, Bookings, Direct Bookings, tournament matches and the times offers hold. */
 export function ScheduleView() {
   const { pitchId: urlPitchId } = useSearch({ from: "/_authenticated/schedule" });
   const navigate = useNavigate({ from: "/schedule" });
@@ -72,7 +73,10 @@ export function ScheduleView() {
     enabled: hasDirectBookings,
   });
 
-  const weekQueries = [bookingsQuery, directQuery, matchesQuery];
+  // Their offers hold times too.
+  const offersQuery = useQuery({ ...proposalsQuery, enabled: hasDirectBookings });
+
+  const weekQueries = [bookingsQuery, directQuery, matchesQuery, offersQuery];
   const weekFailed = weekQueries.some((query) => query.isError);
   const loadError = weekQueries.find((query) => query.error)?.error ?? pitchQuery.error;
 
@@ -85,9 +89,10 @@ export function ScheduleView() {
         bookings: hasDirectBookings ? ordinaryBookings(bookingsQuery.data?.items ?? []) : (bookingsQuery.data?.items ?? []),
         directBookings: directQuery.data,
         tournamentMatches: matchesQuery.data,
+        heldMatches: heldMatches(offersQuery.data ?? [], week),
         todayDateStr,
       }),
-    [week.days, pitchQuery.data, bookingsQuery.data, directQuery.data, matchesQuery.data, hasDirectBookings, todayDateStr],
+    [week, pitchQuery.data, bookingsQuery.data, directQuery.data, matchesQuery.data, offersQuery.data, hasDirectBookings, todayDateStr],
   );
 
   return (

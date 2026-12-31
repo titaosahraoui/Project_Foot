@@ -20,6 +20,7 @@ Specs 18 to 26, merged into `dev` since 1.1.0. A Team fills up from one link, Pl
 ### Pitch Owners and Admins (Windows dashboard)
 
 - **Tournaments** for 8 or 16 Teams, in groups and then a knockout. FootConnect proposes the schedule, makes the draw, keeps the tables and decides who goes through. The owner answers the Teams, marks the Entry Fees paid, and enters or moves each match.
+- **A Player's tournament** arrives as a proposal among the Requests. The owner declines it, or offers a time for every match and one Price. Then the Host answers the Teams, and the owner keeps the schedule and the scores.
 - **Direct Bookings** record customers who call or walk in, and **Weekly Bookings** the groups that play every week. Players aren't offered that time.
 - **Insights** shows what the Pitches took, what is unpaid, which hours stay empty and what became of the requests, for a week up to three months. It exports the Bookings to a file for Excel.
 - **Alerts:** the dashboard refreshes itself every 15 seconds and announces new requests. With another window in front, Windows shows the alert.
