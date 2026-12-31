@@ -773,6 +773,9 @@ model BookingTeamOutcome {
   teamId           String
   type             BookingTeamOutcomeType
   state            BookingTeamOutcomeState @default(PENDING_RESPONSE)
+  /// Never counts for reliability, whatever its type: the tournament match was moved at short
+  /// notice, or its tournament was cancelled.
+  excused          Boolean                 @default(false)
   responseDeadline DateTime
   finalizedAt      DateTime?
   createdAt        DateTime                @default(now())
@@ -872,6 +875,8 @@ model Match {
   endAt         DateTime             @db.Timestamptz(3)
   format        MatchFormat
   status        MatchStatus          @default(SCHEDULED)
+  /// When the Captains were asked for the score of a tournament match the Pitch Owner forgot.
+  scoreRequestedAt DateTime?         @db.Timestamptz(3)
   createdAt     DateTime             @default(now())
   updatedAt     DateTime             @updatedAt
 
@@ -1014,6 +1019,8 @@ enum TournamentEntryState {
   ACCEPTED
   DECLINED
   WITHDRAWN
+  /// By the Host, with a reason. It never counts against the Team.
+  REMOVED
 }
 
 enum TournamentStage {
@@ -1068,7 +1075,11 @@ model TournamentEntry {
   askedAt       DateTime
   /// Kept after a withdrawal, because the first Team accepted locks the tournament's terms for good.
   acceptedAt    DateTime?
-  /// A to D, and 1 to 4, from the draw.
+  /// Declined because entries closed before the Host answered. It waits again if they reopen.
+  unanswered    Boolean              @default(false)
+  removalReason String?
+  /// A to D, and 1 to 4, from the draw. A WITHDRAWN Team that has one left after the draw, which
+  /// counts as one late cancellation.
   group         String?
   place         Int?
   /// The Strength the draw used.
@@ -1114,6 +1125,10 @@ model TournamentMatch {
   awayShootout Int?
   /// Awarded 3-0 without being played. Level when neither Team came, and then both lose.
   walkover     Boolean         @default(false)
+  /// Why the Host moved it last.
+  moveReason   String?
+  /// Moved less than 24 hours before its new time, so missing it doesn't count for reliability.
+  shortNotice  Boolean         @default(false)
 
   tournament Tournament @relation(fields: [tournamentId], references: [id], onDelete: Cascade)
   pitch      Pitch      @relation(fields: [pitchId], references: [id], onDelete: Cascade)
@@ -1156,6 +1171,9 @@ model MatchResultSubmission {
   role            MatchResultSubmitterRole
   homeScore       Int
   awayScore       Int
+  /// Only for a knockout match of a tournament that ended level.
+  homeShootout    Int?
+  awayShootout    Int?
   submittedAt     DateTime                 @default(now())
 
   match     Match @relation(fields: [matchId], references: [id], onDelete: Cascade)

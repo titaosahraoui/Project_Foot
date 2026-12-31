@@ -3,6 +3,7 @@ import { asyncHandler } from "../../middleware/async-handler";
 import { requireAuth } from "../../middleware/require-auth";
 import { requireRole } from "../../middleware/require-role";
 import { tournamentEntriesRouter } from "./entries/entries.routes";
+import { tournamentMovesRouter } from "./moves/moves.routes";
 import { tournamentScoresRouter } from "./scores/scores.routes";
 import * as c from "./tournaments.controller";
 
@@ -24,3 +25,4 @@ tournamentsRouter.patch("/:id", asyncHandler(c.updateTournamentHandler));
 tournamentsRouter.post("/:id/cancel", asyncHandler(c.cancelTournamentHandler));
 tournamentsRouter.post("/:id/draw", asyncHandler(c.drawTournamentHandler));
 tournamentsRouter.use("/:id/matches", tournamentScoresRouter);
+tournamentsRouter.use("/:id/matches", tournamentMovesRouter);

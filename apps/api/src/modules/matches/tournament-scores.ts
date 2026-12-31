@@ -22,14 +22,7 @@ export async function enterTournamentScore(
   now: Date,
   tx: RepositoryContext,
 ): Promise<Date> {
-  await repo.lockMatch(matchId, tx);
-  const match = (await repo.findMatchById(matchId, tx))!;
-  if (now < match.endAt) {
-    throw new HttpError(409, "The score can be entered once the match has ended", "CONFLICT");
-  }
-  if (match.status !== "SCHEDULED" && match.status !== "AWAITING_RESULTS") {
-    throw new HttpError(409, `This match can't take a score: it's ${match.status}`, "CONFLICT");
-  }
+  const match = await lockUnscoredMatch(matchId, now, tx);
 
   const disputeBy = new Date(now.getTime() + TOURNAMENT_DISPUTE_HOURS * 3_600_000);
   await repo.createMatchResultSubmission(
@@ -75,6 +68,39 @@ export async function enterTournamentScore(
     nextState: "CONSENSUS_PENDING",
   });
   return disputeBy;
+}
+
+/**
+ * One or both Teams didn't come. The caller makes the Walkover count for the tournament, and once
+ * it has committed calls `queueNoShows` of the Bookings.
+ */
+export async function enterTournamentNoShow(
+  matchId: string,
+  { absentTeamIds, excused }: { absentTeamIds: string[]; excused: boolean },
+  ownerId: string,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<bookingsService.ReportedNoShows> {
+  const { bookingId, homeTeamId, awayTeamId } = await lockUnscoredMatch(matchId, now, tx);
+  await repo.updateMatchStatus(matchId, "NO_SHOW", tx);
+  return bookingsService.recordTournamentNoShow(
+    { bookingId, ownerId, teamIds: [homeTeamId, awayTeamId], absentTeamIds, excused },
+    now,
+    tx,
+  );
+}
+
+/** Locks a match that has ended and that nobody has given a score, or refuses. */
+async function lockUnscoredMatch(matchId: string, now: Date, tx: RepositoryContext) {
+  await repo.lockMatch(matchId, tx);
+  const match = (await repo.findMatchById(matchId, tx))!;
+  if (now < match.endAt) {
+    throw new HttpError(409, "The score can be entered once the match has ended", "CONFLICT");
+  }
+  if (match.status !== "SCHEDULED" && match.status !== "AWAITING_RESULTS") {
+    throw new HttpError(409, `This match can't take a score: it's ${match.status}`, "CONFLICT");
+  }
+  return match;
 }
 
 /** Verifies the score once nobody can dispute it any more. */

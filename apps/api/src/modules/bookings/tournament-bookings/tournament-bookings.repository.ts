@@ -36,27 +36,70 @@ export async function createTournamentBookings(
 export async function findTournamentBookings(
   tournamentMatchIds: string[],
   db: RepositoryContext = prisma,
-): Promise<Map<string, { bookingId: string; matchId: string }>> {
+): Promise<Map<string, { bookingId: string; matchId: string; bookedAt: Date }>> {
   const bookings = await db.booking.findMany({
     where: { tournamentMatchId: { in: tournamentMatchIds }, status: "CONFIRMED" },
-    select: { id: true, tournamentMatchId: true, match: { select: { id: true } } },
+    select: { id: true, tournamentMatchId: true, confirmedAt: true, match: { select: { id: true } } },
   });
-  return new Map(bookings.map((b) => [b.tournamentMatchId!, { bookingId: b.id, matchId: b.match!.id }]));
+  return new Map(
+    bookings.map((b) => [b.tournamentMatchId!, { bookingId: b.id, matchId: b.match!.id, bookedAt: b.confirmedAt! }]),
+  );
+}
+
+export async function moveBooking(
+  id: string,
+  time: { pitchId: string; startAt: Date; endAt: Date },
+  db: RepositoryContext,
+): Promise<void> {
+  await db.booking.update({ where: { id }, data: time });
+}
+
+export interface TournamentCancellation {
+  /** Null when FootConnect does it. */
+  cancelledByUserId: string | null;
+  /** The Team that withdrew, or null when the cancellation is nobody's fault. */
+  responsibleTeamId: string | null;
+  reason: string;
 }
 
 /** Cancels the Bookings that hold these matches now, in one statement. */
 export async function cancelTournamentBookings(
   tournamentMatchIds: string[],
-  { cancelledByUserId, reason }: { cancelledByUserId: string; reason: string },
+  { cancelledByUserId, responsibleTeamId, reason }: TournamentCancellation,
   now: Date,
   db: RepositoryContext,
 ): Promise<{ id: string; tournamentMatchId: string }[]> {
   const bookings = await db.booking.updateManyAndReturn({
     where: { tournamentMatchId: { in: tournamentMatchIds }, status: "CONFIRMED" },
-    data: { status: "CANCELLED_BY_OWNER", cancelledAt: now, cancelledByUserId, cancellationReason: reason },
+    data: {
+      status: responsibleTeamId ? "CANCELLED_BY_TEAM" : "CANCELLED_BY_OWNER",
+      cancelledAt: now,
+      cancelledByUserId,
+      responsibleTeamId,
+      cancellationReason: reason,
+    },
     select: { id: true, tournamentMatchId: true },
   });
   return bookings.map(({ id, tournamentMatchId }) => ({ id, tournamentMatchId: tournamentMatchId! }));
+}
+
+/** The first tournament match with a Booking on the Pitch in from..to, if any. */
+export async function findBookedTournamentMatch(
+  { pitchId, from, to }: { pitchId: string; from: Date; to: Date },
+  db: RepositoryContext,
+): Promise<{ id: string; startAt: Date; endAt: Date } | null> {
+  const booking = await db.booking.findFirst({
+    where: {
+      pitchId,
+      tournamentMatchId: { not: null },
+      status: "CONFIRMED",
+      startAt: { lt: to },
+      endAt: { gt: from },
+    },
+    select: { tournamentMatchId: true, startAt: true, endAt: true },
+    orderBy: { startAt: "asc" },
+  });
+  return booking && { id: booking.tournamentMatchId!, startAt: booking.startAt, endAt: booking.endAt };
 }
 
 /** The Team of `teamIds` that has a tournament match in from..to, if any. */
@@ -79,13 +122,25 @@ export async function findTeamInTournamentMatch(
   return teamIds.includes(booking.challengerTeam.id) ? booking.challengerTeam : booking.opponentTeam;
 }
 
-/** Both Teams came, and nobody has to answer: the Pitch Owner entered a score. */
-export async function createPlayedReport(
-  { bookingId, ownerId, teamIds }: { bookingId: string; ownerId: string; teamIds: string[] },
+export interface TournamentAttendance {
+  bookingId: string;
+  ownerId: string;
+  teamIds: string[];
+}
+
+/**
+ * Who came, once per Booking. A Team that came has nothing to answer. One that didn't has until
+ * `respondBy` to dispute it. Returns the outcomes of the absent Teams, or null when somebody said
+ * who came before.
+ */
+export async function createAttendanceReport(
+  { bookingId, ownerId, teamIds }: TournamentAttendance,
+  { absentTeamIds, excused, respondBy }: { absentTeamIds: string[]; excused: boolean; respondBy: Date },
   now: Date,
   db: RepositoryContext,
-): Promise<void> {
-  await db.bookingOutcomeReport.create({
+): Promise<{ id: string; teamId: string }[] | null> {
+  if (await db.bookingOutcomeReport.findUnique({ where: { bookingId }, select: { id: true } })) return null;
+  const { teamOutcomes } = await db.bookingOutcomeReport.create({
     data: {
       bookingId,
       ownerId,
@@ -94,12 +149,13 @@ export async function createPlayedReport(
         create: teamIds.map((teamId) => ({
           bookingId,
           teamId,
-          type: "COMPLETED" as const,
-          state: "ACCEPTED" as const,
-          responseDeadline: now,
-          finalizedAt: now,
+          ...(absentTeamIds.includes(teamId)
+            ? { type: "NO_SHOW" as const, state: "PENDING_RESPONSE" as const, excused, responseDeadline: respondBy }
+            : { type: "COMPLETED" as const, state: "ACCEPTED" as const, responseDeadline: now, finalizedAt: now }),
         })),
       },
     },
+    select: { teamOutcomes: { where: { type: "NO_SHOW" }, select: { id: true, teamId: true } } },
   });
+  return teamOutcomes;
 }

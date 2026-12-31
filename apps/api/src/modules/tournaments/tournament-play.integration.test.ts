@@ -1,27 +1,38 @@
 import { randomUUID } from "node:crypto";
-import request from "supertest";
+import type request from "supertest";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { MatchResultViewerState, Tournament, TournamentMatch } from "@footconnect/shared";
-import { createApp } from "../../app";
 import { dayOf } from "../../lib/algiers-day";
 import { prisma } from "../../lib/prisma";
-import { authHeader, createTestUserWithRoles, disconnectTestDependencies } from "../../test/integration-helpers";
-import { clearMatchWorld, createAcceptedChallenge, createTestTeam, type TestTeam } from "../../test/match-world";
-import { algiersTime, closeTestEntries, createTestTournament, enterTestTeams, FIRST_DAY } from "../../test/tournament-world";
+import { disconnectTestDependencies } from "../../test/integration-helpers";
+import { clearMatchWorld, createAcceptedChallenge } from "../../test/match-world";
+import {
+  createAccount,
+  createCaptains,
+  drawTestTournament,
+  finishMatch as finish,
+  HOUR_MS,
+  matchesOf,
+  matchOf,
+  playGroups as playGroupsOf,
+  readTournament,
+  runJob,
+  send,
+  teamAt,
+  teamsOf,
+  tellEveryone,
+  untilSomethingWaits,
+  type Account,
+  type Captain,
+} from "../../test/tournament-play";
+import { algiersTime, createTestTournament, FIRST_DAY } from "../../test/tournament-world";
+import { lockMatch, lockTournamentLineups } from "../matches/matches.repository";
 import { finalizeConsensusWindows, processResultDeadlines } from "../matches/matches.service";
-import { processOutbox } from "../notifications/notifications.service";
 
-const app = createApp();
 const BASE = "/api/v1/tournaments";
 const INSIGHTS = "/api/v1/bookings/owner/insights";
-const HOUR_MS = 3_600_000;
-
-interface Captain {
-  token: string;
-  team: TestTeam;
-}
-
 describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
+  let host: Account;
   let ownerId: string;
   let owner: string;
   let admin: string;
@@ -30,19 +41,10 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
   let captains: Captain[];
 
   beforeAll(async () => {
-    const [ownerAccount, adminAccount] = await Promise.all(
-      (["PITCH_OWNER", "ADMIN"] as const).map((role) => createTestUserWithRoles(app, [role])),
-    );
-    ownerId = ownerAccount!.user.id;
-    owner = ownerAccount!.accessToken;
-    admin = adminAccount!.accessToken;
-    adminId = adminAccount!.user.id;
-    captains = await Promise.all(
-      Array.from({ length: 8 }, async () => {
-        const { user, accessToken } = await createTestUserWithRoles(app, ["PLAYER"]);
-        return { token: accessToken, team: await createTestTeam([user.id]) };
-      }),
-    );
+    host = await createAccount("PITCH_OWNER");
+    ({ id: ownerId, token: owner } = host);
+    ({ id: adminId, token: admin } = await createAccount("ADMIN"));
+    captains = await createCaptains(8);
   });
 
   afterAll(async () => {
@@ -52,36 +54,10 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     await disconnectTestDependencies();
   });
 
-  const send = (method: "get" | "post" | "patch", path: string, token: string, body?: object, key?: string) => {
-    const call = request(app)[method](path).set(authHeader(token));
-    if (key) void call.set("Idempotency-Key", key);
-    return body ? call.send(body) : call;
-  };
   const captainOf = (teamId: string) => captains.find((captain) => captain.team.id === teamId)!;
-  const read = async (id: string): Promise<Tournament> => (await send("get", `${BASE}/${id}`, owner)).body;
-  const matchOf = (tournament: Tournament, number: number): TournamentMatch =>
-    tournament.matches.find((match) => match.number === number)!;
-
-  /** A tournament on a Pitch of its own, after the draw. */
-  async function drawnTournament(firstDay = FIRST_DAY, entered = captains): Promise<Tournament> {
-    const { id } = await createTestTournament(ownerId, { firstDay });
-    await enterTestTeams(id, entered.map((captain) => captain.team));
-    await closeTestEntries(id);
-    const drawn = await send("post", `${BASE}/${id}/draw`, owner, {}, randomUUID());
-    expect(drawn.status, JSON.stringify(drawn.body)).toBe(200);
-    return drawn.body;
-  }
-
-  /** As if the match had been played, each at an hour of its own on the Pitch. */
-  async function finish(
-    { id, number }: TournamentMatch,
-    startAt = new Date(Date.now() - (40 - 2 * number) * HOUR_MS),
-  ): Promise<void> {
-    const data = { startAt, endAt: new Date(startAt.getTime() + HOUR_MS) };
-    await prisma.tournamentMatch.update({ where: { id }, data });
-    await prisma.booking.updateMany({ where: { tournamentMatchId: id }, data });
-    await prisma.match.updateMany({ where: { booking: { tournamentMatchId: id } }, data });
-  }
+  const read = (id: string) => readTournament(id, owner);
+  const drawnTournament = (firstDay = FIRST_DAY, entered = captains) => drawTestTournament(host, entered, { firstDay });
+  const playGroups = (tournament: Tournament) => playGroupsOf(tournament, host);
   const enterScore = (tournament: Tournament, number: number, score: object, token = owner, key: string = randomUUID()) =>
     send("post", `${BASE}/${tournament.id}/matches/${matchOf(tournament, number).id}/score`, token, score, key);
   /** Plays a match, and returns the tournament with its score. */
@@ -90,10 +66,6 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     const res = await enterScore(tournament, number, { homeScore, awayScore, shootout });
     expect(res.status, JSON.stringify(res.body)).toBe(200);
     return res.body as Tournament;
-  }
-  /** Sends every message waiting, also those other test files left behind. */
-  async function tellEveryone(): Promise<void> {
-    while ((await processOutbox(200)).processedCount > 0);
   }
   const resultSeenBy = async (match: TournamentMatch, token: string): Promise<MatchResultViewerState> =>
     (await send("get", `/api/v1/matches/${match.matchId}/results`, token)).body;
@@ -139,10 +111,7 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
       });
       expect(told.map((notification) => notification.type)).toEqual(["MATCH_SCHEDULED"]);
       const replies = `/api/v1/matches/${match.matchId}/replies/${captain.team.id}`;
-      const reply = await request(app)
-        .put(`${replies}/${captain.team.captainId}`)
-        .set(authHeader(captain.token))
-        .send({ answer: "IN" });
+      const reply = await send("put", `${replies}/${captain.team.captainId}`, captain.token, { answer: "IN" });
       expect(reply.status, JSON.stringify(reply.body)).toBe(200);
     }
   });
@@ -293,28 +262,6 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     });
   });
 
-  /** Every group match, the lower place always winning 1-0: A1 and B1 are first, A2 and B2 second. */
-  async function playGroups(tournament: Tournament): Promise<Tournament> {
-    const numbers = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-    await Promise.all(numbers.map((number) => finish(matchOf(tournament, number))));
-    for (const number of numbers.slice(0, 10)) {
-      expect((await enterScore(tournament, number, { homeScore: 1, awayScore: 0 })).status).toBe(200);
-    }
-    // The last of each group, sent together.
-    const last = await Promise.all([11, 12].map((number) => enterScore(tournament, number, { homeScore: 1, awayScore: 0 })));
-    expect(last.map((res) => res.status)).toEqual([200, 200]);
-    return read(tournament.id);
-  }
-  /** Who has a place of the draw: "A1" from the first match of its group. */
-  const teamAt = (tournament: Tournament, place: string) => {
-    const match = tournament.matches.find((m) => m.stage === "GROUP" && (m.home === place || m.away === place))!;
-    return match.home === place ? match.homeTeam! : match.awayTeam!;
-  };
-  const teamsOf = (tournament: Tournament, number: number) => {
-    const { homeTeam, awayTeam } = matchOf(tournament, number);
-    return [homeTeam, awayTeam];
-  };
-
   it("goes from the groups to the semi-finals, a shootout and a winner", async () => {
     let tournament = await playGroups(await drawnTournament());
     const [a1, a2, b1, b2] = ["A1", "A2", "B1", "B2"].map((place) => teamAt(tournament, place));
@@ -420,6 +367,22 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
     }
   });
 
+  it("an Admin's correction waits for a Captain who is setting the next match's Lineup, without a deadlock", async () => {
+    const before = await playGroups(await drawnTournament());
+    let correction!: Promise<Tournament>;
+    // What setting a Lineup locks: the match, then who plays for whom in the tournament.
+    await prisma.$transaction(
+      async (tx) => {
+        await lockMatch(matchOf(before, 13).matchId!, tx);
+        correction = correctFirstMatch(before);
+        await untilSomethingWaits();
+        await lockTournamentLineups(before.id, tx);
+      },
+      { timeout: 20_000 },
+    );
+    expect(teamsOf(await correction, 13)).toEqual(["A2", "B2"].map((place) => teamAt(before, place)));
+  });
+
   it("an Admin's correction doesn't book a match whose time something else has taken since", async () => {
     const before = await playGroups(await drawnTournament());
     const [a1, a2, b1, b2] = ["A1", "A2", "B1", "B2"].map((place) => teamAt(before, place));
@@ -466,20 +429,30 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
   });
 
   it("a Team whose last Player deletes their account leaves its matches, and each person hears it once", async () => {
-    const { user, accessToken } = await createTestUserWithRoles(app, ["PLAYER"]);
-    const leaving = { token: accessToken, team: await createTestTeam([user.id]) };
-    const tournament = await drawnTournament(FIRST_DAY, [leaving, ...captains.slice(1)]);
+    const [leaving] = await createCaptains(1);
+    const tournament = await drawnTournament(FIRST_DAY, [leaving!, ...captains.slice(1)]);
     await tellEveryone();
 
-    const deleted = await send("post", "/api/v1/users/me/deletion", leaving.token, { password: "password123" });
+    const deleted = await send("post", "/api/v1/users/me/deletion", leaving!.token, { password: "password123" });
     expect(deleted.status, JSON.stringify(deleted.body)).toBe(204);
-    await tellEveryone();
+    // The worker takes the Team out of the tournament. A second time changes nothing.
+    await runJob("tournament-withdrawal", leaving!.team.id);
     const after = await read(tournament.id);
-    const own = tournament.matches.filter((match) => [match.homeTeam?.id, match.awayTeam?.id].includes(leaving.team.id));
+    await runJob("tournament-withdrawal", leaving!.team.id);
+    expect(await read(tournament.id)).toEqual(after);
+    await tellEveryone();
+    const own = matchesOf(tournament, leaving!.team.id);
     expect(own).toHaveLength(3);
     for (const { number, matchId, bookingId, homeTeam, awayTeam } of own) {
-      expect(matchOf(after, number)).toMatchObject({ homeTeam, awayTeam, bookingId: null, matchId: null });
-      const opponent = captainOf(homeTeam!.id === leaving.team.id ? awayTeam!.id : homeTeam!.id);
+      const isHome = homeTeam!.id === leaving!.team.id;
+      expect(matchOf(after, number)).toMatchObject({
+        homeTeam,
+        awayTeam,
+        bookingId: null,
+        matchId: null,
+        score: { homeScore: isHome ? 0 : 3, awayScore: isHome ? 3 : 0, walkover: true },
+      });
+      const opponent = captainOf(isHome ? awayTeam!.id : homeTeam!.id);
       const told = async (recipientUserId: string) =>
         (
           await prisma.notification.findMany({
@@ -489,5 +462,7 @@ describe("Playing a tournament (#365)", { timeout: 60_000 }, () => {
       expect(await told(opponent.team.captainId)).toEqual(["MATCH_CANCELLED"]);
       expect(await told(ownerId)).toEqual(["BOOKING_CANCELLED"]);
     }
+    const reliability = await prisma.teamReliability.findUniqueOrThrow({ where: { teamId: leaving!.team.id } });
+    expect(reliability).toMatchObject({ completed: 0, lateCancellations: 1, noShows: 0 });
   });
 });

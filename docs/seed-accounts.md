@@ -39,7 +39,7 @@ Spec #282. Start from `pnpm local-world --fresh`.
 - **A new Player:** sign up, choose Oran, create a Team there and publish a window for the evening in 6 days, 19:00 to 21:00. It finds Sidi El Houari FC and Akid Lotfi Stars. In Blida, the same evening finds Bab Essebt FC and Ouled Yaich United.
 - **Location refused:** the same, without "Use my location" or with the prompt refused. The search starts from the city's centre and finds the same Teams.
 - **From Algiers to Oran:** sign in as `captain.a@footconnect.local` and choose Algiers and Oran. Edit Atlas Hydra FC's open window, in 6 days at 19:00, and change its city to Oran. It finds both Oran Teams, and any Team you made there with an open window that evening.
-- **Leaderboards:** seven ranked Teams in Algiers, two in Oran and two in Blida. No Team is on two of them.
+- **Leaderboards:** eight ranked Teams in Algiers, two in Oran and two in Blida. No Team is on two of them.
 - **A Booking in Oran:** as `captain.a`, after the step above, challenge Akid Lotfi Stars. Accept as `captain.k@footconnect.local`, then sign back in as `captain.a`, the Organizer, and book Front de Mer Five. Confirm it in the dashboard as `owner3@footconnect.local`.
 
 ### Try a Team link
@@ -50,6 +50,14 @@ Spec #314. For the QR code and the link, set `EXPO_PUBLIC_SITE_URL` in `apps/mob
 2. Sign out, create an account and answer "Where do you play?". In the Team tab, open **Have a Team code?** and type the code. The Team shows first; **Join this Team** joins it.
 3. The Captain finds "New Player" in the Inbox, and it opens the Team.
 4. **A code through sign-up:** sign out, and open `exp://<this computer's address>:8081/--/join#<code>` from the phone's Notes or Safari. Create an account: after "Where do you play?", the Team shows.
+
+### Try a tournament
+
+Spec #360. Start from `pnpm local-world --fresh`. The three tournaments are listed under [Tournaments](#tournaments). The Player app has no tournament screens yet, so only the Pitch Owner's half can be tried by hand.
+
+1. In the dashboard, sign in as `owner@footconnect.local` and open Tournaments. **Casbah Night Cup** has two Teams waiting for an answer and three accepted, one of them paid.
+2. Accept both. That makes five Teams, one short of the 6 a draw needs. Another can only enter through the API until the Player app has its screens ([#369](https://github.com/titaosahraoui/Project_Foot/issues/369)).
+3. **Hydra Arena Cup** is in its groups, and **Indoor Five Trophy** is finished.
 
 ### Try the notifications offer
 
@@ -101,7 +109,7 @@ pnpm --filter @footconnect/api prisma:seed --confirm  # empties every table and 
 | Email | Name | Role | Use it to test |
 | --- | --- | --- | --- |
 | `admin@footconnect.local` | Nadia Benali | Admin | The open result dispute (Casbah United v Kouba Stars), provisioning Pitch Owners |
-| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, three months of Direct Bookings, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
+| `owner@footconnect.local` | Karim Haddad | Pitch Owner | Three Pitches, three months of Direct Bookings, three tournaments, a Booking request to answer, tonight's and tomorrow's matches, a score to confirm, a disputed match |
 | `owner2@footconnect.local` | Samir Bouzid | Pitch Owner | One Pitch with history only. Confirms that an owner cannot see another owner's Bookings |
 | `owner3@footconnect.local` | Abdelkrim Mansour | Pitch Owner | The Pitch in Oran, with history only |
 | `owner4@footconnect.local` | Leila Ferroukhi | Pitch Owner | The Pitch in Blida, with history only |
@@ -120,7 +128,7 @@ Every Team is 5-a-side, so no seeded Team can book the 7-a-side or 11-a-side Gam
 
 ## Three months of Direct Bookings
 
-Spec #315. The core owner's three Pitches have about 770 Direct Bookings over the past 91 days, up to yesterday, so Insights has something to show. They are the same on every run of the same day.
+Spec #315. The core owner's three Pitches have about 765 Direct Bookings over the past 91 days, up to yesterday, so Insights has something to show. They are the same on every run of the same day.
 
 - Weekday mornings are nearly empty. Evenings, and Thursday to Saturday, are the busiest.
 - Most are paid. Some are waived, some customers didn't come, and most of what is still owed is from the last two weeks.
@@ -174,11 +182,12 @@ They fill the leaderboard, opponent recommendations and Pitch history. Emails fo
 | d | Cheraga United | Tarek Bensalem | Plays tonight; has an open availability |
 | e | El Biar Sporting | Hamza Brahimi | One late cancellation; accepted Atlas Hydra's challenge |
 | f | Bab El Oued FC | Farid Amrani | Opponent in the Booking awaiting the owner |
-| g | Ben Aknoun Tigers | Omar Larbi | One no-show; owes a score against Atlas Hydra |
+| g | Ben Aknoun Tigers | Omar Larbi | Two no-shows, one of them in a tournament; owes a score against Atlas Hydra |
 | h | Bir Mourad Rais FC | Ismail Benyoucef | New Team: no matches, no reliability history |
 | i | Algiers Select | Malik Hadj (`player.f2`) | New Team of strong Players: no matches as a Team |
+| n | Birkhadem Athletic | Mahfoud Derradji | Plays only in tournaments. With 2 rated matches of 4, its Players are in Placement |
 
-Teams C to G share 16 verified matches.
+Teams C to G share 16 verified matches outside tournaments.
 
 **Algiers Select has no accounts of its own.** Its Players also play for other Teams: `player.f2` (Captain), `player.f3` and `player.f4` from Bab El Oued FC, `player.c2` and `player.c3` from Kouba Stars.
 
@@ -199,15 +208,16 @@ Every Player and Team starts at 1000, and the real rating functions replay the v
 
 | Team | Team Elo | Its Players' Elo |
 | --- | --- | --- |
-| Bab El Oued FC | 1073 | 1096, the highest |
-| Kouba Stars | 1037 | 1070 |
+| Bab El Oued FC | 1118 | 1137, the highest |
+| Kouba Stars | 1032 | 1059 |
 | Atlas Hydra FC | 1011 | 1017 |
-| Cheraga United | 990 | 982 |
 | Casbah United | 989 | 983; `player.b5` 997; `player.b6` hidden |
-| El Biar Sporting | 967 | 967 |
-| Ben Aknoun Tigers | 933 | 885 |
+| Birkhadem Athletic | 985 | Hidden |
+| Cheraga United | 981 | 978 |
+| El Biar Sporting | 960 | 962 |
+| Ben Aknoun Tigers | 924 | 878 |
 | Bir Mourad Rais FC | Unranked | Not rated yet |
-| Algiers Select | Unranked | 1096 and 1070, an average of 1086 |
+| Algiers Select | Unranked | 1137 and 1059, an average of 1106 |
 | Sidi El Houari FC (Oran) | 1014 | 1023 |
 | Akid Lotfi Stars (Oran) | 986 | 977 |
 | Ouled Yaich United (Blida) | 1015 | 1027 |
@@ -227,6 +237,30 @@ One live example of each stage of the loop, all in Algiers. Oran and Blida have 
 | 5b | Confirmed match tonight | Kouba Stars v Cheraga United at Casbah Indoor Five, 21:00 | `owner`, for the Today view |
 | 6 | Played match awaiting scores | Atlas Hydra FC v Ben Aknoun Tigers at Hydra Arena. The owner entered 2-1 | `captain.a` or `captain.g` to submit a score |
 | 7 | Disputed result | Casbah United v Kouba Stars: three different scores | `admin` to resolve |
+
+## Tournaments
+
+Spec #360. One in each stage, all 5-a-side and hosted by `owner@footconnect.local`. The source is `apps/api/src/dev/seed-tournaments.ts`. Day 0 is the day of the seed.
+
+| Tournament | Stage | Where and when | Entry Fee, prize |
+| --- | --- | --- | --- |
+| Casbah Night Cup | Open for entries until day 13 at 20:00 | Casbah Indoor Five, days 16 to 20, 18:00 to 22:00 | 6,000 DZD; "80 000 DZD and a cup" |
+| Hydra Arena Cup | In its groups | Hydra Arena, days -1, 2, 3, 9 and 10, 15:00 to 21:00 | 8,000 DZD; "100 000 DZD" |
+| Indoor Five Trophy | Finished | Casbah Indoor Five, days -14, -13, -11, -9 and -8 | 5,000 DZD; "50 000 DZD" |
+
+**Casbah Night Cup:** Kouba Stars (paid), Cheraga United and Bab El Oued FC are in. Ben Aknoun Tigers and Bir Mourad Rais FC wait for an answer. Atlas Hydra FC and Casbah United can still ask, as `captain.a` and `captain.b`.
+
+**Hydra Arena Cup:** 8 Teams, and 8 group matches to come. Four were played yesterday:
+
+| Group | Teams | Yesterday |
+| --- | --- | --- |
+| A | Kouba Stars, Atlas Hydra FC, Birkhadem Athletic, Ben Aknoun Tigers | Kouba Stars 2-1 Atlas Hydra FC; Birkhadem Athletic 1-3 Ben Aknoun Tigers |
+| B | Bab El Oued FC, Casbah United, Cheraga United, El Biar Sporting | Cheraga United 1-1 El Biar Sporting; Bab El Oued FC v Casbah United has no score |
+
+- The three scores can be disputed for 72 hours, longer than the real 24, so they don't lapse during a day of testing.
+- The Pitch Owner forgot the fourth score, so both Captains (`captain.f`, `captain.b`) have been asked for it. They have 12 hours from the seed. Then it goes to the Admin.
+
+**Indoor Five Trophy:** six Teams in two groups of three. Ben Aknoun Tigers didn't come to one match, a Walkover for El Biar Sporting. Kouba Stars beat El Biar Sporting 4-3 in a Shootout after a 1-1 semi-final. Bab El Oued FC won the final 2-0 against Kouba Stars.
 
 **Replies** _(spec #312)_:
 

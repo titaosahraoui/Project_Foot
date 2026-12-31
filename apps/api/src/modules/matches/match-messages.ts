@@ -27,6 +27,14 @@ export function messageTimes(match: { startAt: Date; createdAt: Date }) {
 const scheduledKey = (matchId: string) => `match:scheduled:${matchId}`;
 const replyReminderKey = (matchId: string) => `match:reply-reminder:${matchId}`;
 const matchReminderKey = (matchId: string) => `match:reminder:${matchId}`;
+const repliesKey = (matchId: string) => `match:replies:${matchId}:`;
+
+/** What the keys of a match's reminders start with. */
+export const reminderKeys = (matchId: string) => [
+  replyReminderKey(matchId),
+  matchReminderKey(matchId),
+  repliesKey(matchId),
+];
 
 /** Each match with both its Teams, and of each Team its Players now and their Replies. */
 async function withSides(matches: repo.MatchWithDetail[], tx: RepositoryContext) {
@@ -62,7 +70,8 @@ async function captainToTell(
 }
 
 export interface MatchCancellation {
-  cancelledByUserId: string;
+  /** Null when FootConnect did it. */
+  cancelledByUserId: string | null;
   /** The Team that cancelled, or null for the Pitch Owner. */
   responsibleTeamId: string | null;
 }
@@ -202,7 +211,7 @@ export function sendReplyReminder(matchId: string, clock: () => Date = () => new
       const count = (answer: MatchReplyAnswer | null) =>
         players.filter((player) => player.answer === answer).length;
       await notificationsService.sendReminder(
-        `match:replies:${matchId}:${teamId}`,
+        `${repliesKey(matchId)}${teamId}`,
         {
           eventType: "match.replies",
           matchId,

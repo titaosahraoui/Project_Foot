@@ -16,6 +16,7 @@ import * as authService from "../auth/auth.service";
 import * as bookingsService from "../bookings/bookings.service";
 import * as matchesService from "../matches/matches.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
 import * as repo from "./admin.repository";
 
@@ -125,8 +126,13 @@ export async function resolveBookingOutcomeDispute(
     );
   }
 
-  return withTransaction(async (tx) => {
+  const { tournamentMatchId } = existing.teamOutcome.booking;
+  let queueJobs: (() => Promise<void>) | undefined;
+  const resolved = await withTransaction(async (tx) => {
     const captainDeleted = (await usersService.getDeletedUserIds([existing.captainId], tx)).size > 0;
+    const tournamentLocks = tournamentMatchId
+      ? await tournamentsService.lockForCorrection(tournamentMatchId, tx)
+      : null;
     const fresh = await repo.findBookingOutcomeDisputeById(disputeId, tx);
     if (!fresh) {
       throw new HttpError(404, "Booking outcome dispute not found", "NOT_FOUND");
@@ -161,6 +167,9 @@ export async function resolveBookingOutcomeDispute(
 
     // Atomically recompute only the affected team's reliability
     await bookingsService.recomputeTeamReliability(fresh.teamOutcome.teamId, tx);
+    if (tournamentMatchId && tournamentLocks) {
+      queueJobs = await tournamentsService.correctNoShow(resolverId, tournamentMatchId, tournamentLocks, now, tx);
+    }
 
     await notificationsService.recordOutboxEvent(
       `outcome:resolved:${fresh.teamOutcomeId}`,
@@ -178,6 +187,8 @@ export async function resolveBookingOutcomeDispute(
 
     return toDisputeDto(updated);
   });
+  await queueJobs?.();
+  return resolved;
 }
 
 export async function listMatchResultDisputes(filters?: {

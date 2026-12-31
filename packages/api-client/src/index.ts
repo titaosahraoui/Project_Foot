@@ -120,8 +120,11 @@ import type {
   CancelTournamentInput,
   CheckTournamentScheduleInput,
   HostedTournament,
+  MoveTournamentMatchInput,
   ProposeTournamentScheduleInput,
   PublishTournamentInput,
+  RemoveTournamentEntryInput,
+  ReportTournamentNoShowInput,
   Tournament,
   TournamentEntry,
   TournamentEntryCheck,
@@ -411,9 +414,27 @@ export interface ApiClient {
     input: TournamentScoreInput,
     idempotencyKey: string,
   ): Promise<Tournament>;
+  reportTournamentNoShow(
+    id: string,
+    tournamentMatchId: string,
+    input: ReportTournamentNoShowInput,
+    idempotencyKey: string,
+  ): Promise<Tournament>;
+  moveTournamentMatch(
+    id: string,
+    tournamentMatchId: string,
+    input: MoveTournamentMatchInput,
+    idempotencyKey: string,
+  ): Promise<Tournament>;
   listTournamentEntries(id: string): Promise<TournamentEntry[]>;
   acceptTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
   declineTournamentEntry(id: string, entryId: string, idempotencyKey: string): Promise<TournamentEntry>;
+  removeTournamentEntry(
+    id: string,
+    entryId: string,
+    input: RemoveTournamentEntryInput,
+    idempotencyKey: string,
+  ): Promise<TournamentEntry>;
   updateEntryFeePayment(id: string, entryId: string, input: UpdateEntryFeePaymentInput): Promise<TournamentEntry>;
 
   // Tournaments, for the Captain of a Team that enters
@@ -921,6 +942,18 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         headers: { "Idempotency-Key": idempotencyKey },
         body: json(input),
       }),
+    reportTournamentNoShow: (id, tournamentMatchId, input, idempotencyKey) =>
+      request<Tournament>(`/api/v1/tournaments/${id}/matches/${tournamentMatchId}/no-show`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
+    moveTournamentMatch: (id, tournamentMatchId, input, idempotencyKey) =>
+      request<Tournament>(`/api/v1/tournaments/${id}/matches/${tournamentMatchId}/move`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
+      }),
     listTournamentEntries: (id) =>
       request<TournamentEntry[]>(`/api/v1/tournaments/${id}/entries`),
     acceptTournamentEntry: (id, entryId, idempotencyKey) =>
@@ -932,6 +965,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
       request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/decline`, {
         method: "POST",
         headers: { "Idempotency-Key": idempotencyKey },
+      }),
+    removeTournamentEntry: (id, entryId, input, idempotencyKey) =>
+      request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/remove`, {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: json(input),
       }),
     updateEntryFeePayment: (id, entryId, input) =>
       request<TournamentEntry>(`/api/v1/tournaments/${id}/entries/${entryId}/payment`, {

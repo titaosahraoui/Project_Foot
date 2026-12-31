@@ -24,6 +24,7 @@ import {
   getBlockingBookingRangesForPitch,
   getBlockingBookingsForPitch,
   getBlockingDirectBookingsForPitch,
+  findBookedTournamentMatch,
 } from "../bookings/bookings.service";
 import { findHeldTimes } from "../tournaments/tournaments.service";
 import { findGameOptionById, toGameOption } from "./game-options/game-options.service";
@@ -314,17 +315,20 @@ export async function createPitchBlock(
     if (pitch.ownerId !== userId) {
       throw new HttpError(403, "Only the pitch owner can block this pitch");
     }
+    // One whose Teams are known has a Booking, and before that it holds the time itself.
     const [held] = await findHeldTimes({ pitchIds: [pitchId], from: startAt, to: endAt }, tx);
-    if (held) {
+    const toCome = { pitchId, from: new Date(Math.max(startAt.getTime(), Date.now())), to: endAt };
+    const match = held ?? (await findBookedTournamentMatch(toCome, tx));
+    if (match) {
       const details: DirectBookingClash = {
         kind: "TOURNAMENT_MATCH",
-        id: held.id,
-        startAt: held.startAt.toISOString(),
-        endAt: held.endAt.toISOString(),
+        id: match.id,
+        startAt: match.startAt.toISOString(),
+        endAt: match.endAt.toISOString(),
       };
       throw new HttpError(
         409,
-        "A tournament match has some of this time. Choose another time, or cancel the tournament",
+        "A tournament match has some of this time. Move the match first, or cancel the tournament",
         "INVENTORY_CONFLICT",
         details,
       );

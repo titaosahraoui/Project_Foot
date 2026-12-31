@@ -9,6 +9,7 @@ import { calculateEloDelta } from "../modules/ratings/elo";
 import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
 import { directBookingHistory, HISTORY_DAYS } from "./seed-history";
+import { playSeedTournament, SEED_TOURNAMENTS } from "./seed-tournaments";
 import {
   BACKGROUND_FIXTURES,
   CITY_FIXTURES,
@@ -36,9 +37,9 @@ import {
 /**
  * Development reset-and-seed (spec #103).
  *
- * Empties every table and rebuilds a known world: 66 single-Role accounts, 13 Teams, 6 Pitches,
- * a verified match history, three months of Direct Bookings on the core owner's Pitches and one live
- * example of each stage of the competitive loop.
+ * Empties every table and rebuilds a known world: 71 single-Role accounts, 14 Teams, 6 Pitches,
+ * a verified match history, three months of Direct Bookings on the core owner's Pitches, three
+ * tournaments and one live example of each stage of the competitive loop.
  *
  * History is inserted directly, because the services enforce Lead Time and deadlines and cannot
  * create matches in the past. Every Elo and reliability number is still computed by the real
@@ -110,6 +111,7 @@ export interface SeedSummary {
   directBookings: number;
   matches: number;
   verifiedMatches: number;
+  tournaments: number;
   ratingHistories: number;
   playerRatingHistories: number;
   notifications: number;
@@ -142,6 +144,9 @@ export async function resetAndSeed(
   const challenges: Prisma.MatchChallengeCreateManyInput[] = [];
   const bookings: Prisma.BookingCreateManyInput[] = [];
   const directBookings: Prisma.DirectBookingCreateManyInput[] = [];
+  const tournaments: Prisma.TournamentCreateManyInput[] = [];
+  const tournamentEntries: Prisma.TournamentEntryCreateManyInput[] = [];
+  const tournamentMatches: Prisma.TournamentMatchCreateManyInput[] = [];
   const matches: Prisma.MatchCreateManyInput[] = [];
   const participants: Prisma.MatchParticipantCreateManyInput[] = [];
   const snapshots: Prisma.MatchLineupSnapshotCreateManyInput[] = [];
@@ -150,6 +155,7 @@ export async function resetAndSeed(
   const outcomeReports: Prisma.BookingOutcomeReportCreateManyInput[] = [];
   const teamOutcomes: Prisma.BookingTeamOutcomeCreateManyInput[] = [];
   const submissions: Prisma.MatchResultSubmissionCreateManyInput[] = [];
+  const consensusWindows: Prisma.MatchConsensusWindowCreateManyInput[] = [];
   const results: Prisma.MatchResultCreateManyInput[] = [];
   const resultDisputes: Prisma.MatchResultDisputeCreateManyInput[] = [];
   const ratingHistories: Prisma.RatingHistoryCreateManyInput[] = [];
@@ -530,8 +536,9 @@ export async function resetAndSeed(
     status: Prisma.MatchCreateManyInput["status"];
     createdAt: Date;
     change?: SeedFixture["change"];
-    /** This Team's Captain hasn't set a Lineup for the match. */
-    withoutLineup?: TeamKey;
+    /** These Teams' Captains haven't set a Lineup for the match. */
+    withoutLineup?: TeamKey[];
+    scoreRequestedAt?: Date;
   }): string => {
     const id = randomUUID();
     const sides = [
@@ -550,6 +557,7 @@ export async function resetAndSeed(
       endAt: p.endAt,
       format: SEED_FORMAT,
       status: p.status,
+      scoreRequestedAt: p.scoreRequestedAt,
       createdAt: p.createdAt,
     });
     for (const { team, role, starters } of sides) {
@@ -560,7 +568,7 @@ export async function resetAndSeed(
         role,
         createdAt: p.createdAt,
       });
-      if (team.def.key === p.withoutLineup) continue;
+      if (p.withoutLineup?.includes(team.def.key)) continue;
       const snapshotId = randomUUID();
       snapshots.push({
         id: snapshotId,
@@ -675,7 +683,39 @@ export async function resetAndSeed(
 
   const fixtureStart = (f: SeedFixture) => algiersTime(now, -f.daysAgo, f.hour);
 
-  /** A played match that all three parties agreed on. Elo is applied later, in date order. */
+  /** Elo is applied later, in date order. */
+  const addVerifiedResult = (p: {
+    matchId: string;
+    home: TeamKey;
+    away: TeamKey;
+    score: Score;
+    method: Prisma.MatchResultCreateManyInput["verificationMethod"];
+    verifiedAt: Date;
+    change?: SeedFixture["change"];
+  }): void => {
+    const { matchId, home, away, score, verifiedAt } = p;
+    results.push({
+      matchId,
+      homeScore: score[0],
+      awayScore: score[1],
+      verificationMethod: p.method,
+      verifiedAt,
+      ratingAppliedAt: verifiedAt,
+      createdAt: verifiedAt,
+    });
+    const starterIds = (team: TeamKey) => startersOf(team, p.change).map((player) => player.id);
+    verifiedLog.push({
+      matchId,
+      home,
+      away,
+      score,
+      verifiedAt,
+      homePlayerIds: starterIds(home),
+      awayPlayerIds: starterIds(away),
+    });
+  };
+
+  /** A played match that all three parties agreed on. */
   const addVerifiedMatch = (f: SeedFixture): void => {
     const startAt = fixtureStart(f);
     const { bookingId, endAt, confirmedAt } = addPastConfirmedBooking(f, startAt);
@@ -708,26 +748,7 @@ export async function resetAndSeed(
       scores: { HOME_CAPTAIN: score, AWAY_CAPTAIN: score, PITCH_OWNER: score },
       firstAt: plus(endAt, 40 * MINUTE_MS),
     });
-    const verifiedAt = plus(endAt, 60 * MINUTE_MS);
-    results.push({
-      matchId,
-      homeScore: f.homeScore,
-      awayScore: f.awayScore,
-      verificationMethod: "UNANIMOUS",
-      verifiedAt,
-      ratingAppliedAt: verifiedAt,
-      createdAt: verifiedAt,
-    });
-    const starterIds = (team: TeamKey) => startersOf(team, f.change).map((player) => player.id);
-    verifiedLog.push({
-      matchId,
-      home: f.home,
-      away: f.away,
-      score,
-      verifiedAt,
-      homePlayerIds: starterIds(f.home),
-      awayPlayerIds: starterIds(f.away),
-    });
+    addVerifiedResult({ ...f, matchId, score, method: "UNANIMOUS", verifiedAt: plus(endAt, 60 * MINUTE_MS) });
   };
 
   // ---- History --------------------------------------------------------------------------------
@@ -1009,7 +1030,7 @@ export async function resetAndSeed(
     pitch: PitchKey,
     startAt: Date,
     readBy: string[] = [],
-    withoutLineup?: TeamKey,
+    withoutLineup?: TeamKey[],
   ) => {
     const endAt = plus(startAt, HOUR_MS);
     const confirmedAt = plus(now, -26 * HOUR_MS);
@@ -1075,7 +1096,7 @@ export async function resetAndSeed(
     "casbah",
     algiersTime(now, 1, 19),
     [teamCtx.a.captainId],
-    "a",
+    ["a"],
   );
   addReplies(derbyId, "a", { 0: "IN", 1: "IN", 4: "OUT" });
   addReplies(derbyId, "b", { 0: "IN", 1: "IN", 2: "IN", 5: "OUT" }, [2]);
@@ -1201,6 +1222,132 @@ export async function resetAndSeed(
       { matchId, reason: "ALL_DIFFERENT", pitchOwnerId: pitchCtx.hydra.ownerId, ...captainsPayload(f.home, f.away) },
       disputedAt,
     );
+  }
+
+  // ---- Tournaments: one open for entries, one in its groups and one finished -------------------
+
+  for (const t of SEED_TOURNAMENTS) {
+    const id = randomUUID();
+    const { id: pitchId, def: pitch, ownerId } = pitchCtx[t.pitch];
+    const closesAt = algiersTime(now, t.closesOn, 20);
+    const publishedAt = algiersTime(now, t.closesOn - 14, 12);
+    const drawnAt = t.groups ? plus(closesAt, HOUR_MS) : null;
+    tournaments.push({
+      id,
+      hostId: ownerId,
+      pitchOwnerId: ownerId,
+      city: pitch.city,
+      name: t.name,
+      format: SEED_FORMAT,
+      durationMinutes: 60,
+      places: 8,
+      entryFeeAmountMinor: t.entryFeeDzd * 100,
+      prize: t.prize,
+      note: t.note,
+      closesAt,
+      status: drawnAt ? "DRAWN" : "OPEN",
+      drawnAt,
+      drawSeed: drawnAt && t.name,
+      createdAt: publishedAt,
+    });
+
+    const placeOf = (team: TeamKey) => {
+      const [group, teams] = Object.entries(t.groups ?? {}).find(([, inGroup]) => inGroup.includes(team)) ?? [];
+      return { group, place: teams && teams.indexOf(team) + 1 };
+    };
+    const accepted = Object.keys(t.accepted) as TeamKey[];
+    [...accepted, ...(t.asked ?? [])].forEach((team, i) => {
+      const askedAt = plus(publishedAt, (i + 1) * 30 * MINUTE_MS);
+      tournamentEntries.push({
+        tournamentId: id,
+        teamId: teamCtx[team].id,
+        state: accepted.includes(team) ? "ACCEPTED" : "ASKED",
+        paymentStatus: t.accepted[team],
+        askedAt,
+        acceptedAt: accepted.includes(team) ? plus(askedAt, HOUR_MS) : null,
+        ...placeOf(team),
+        createdAt: askedAt,
+      });
+    });
+
+    for (const match of playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now)) {
+      const { home, away, homeSource, awaySource, startAt, endAt, ...rest } = match;
+      const tournamentMatchId = randomUUID();
+      tournamentMatches.push({
+        ...rest,
+        id: tournamentMatchId,
+        tournamentId: id,
+        startAt,
+        endAt,
+        home: homeSource,
+        away: awaySource,
+        homeTeamId: home && teamCtx[home].id,
+        awayTeamId: away && teamCtx[away].id,
+      });
+      if (!home || !away) continue;
+
+      // Its Teams have been known since the draw, or since the evening before.
+      const createdAt = match.stage === "GROUP" ? drawnAt! : plus(startAt, -20 * HOUR_MS);
+      const bookingId = randomUUID();
+      bookings.push({
+        id: bookingId,
+        tournamentMatchId,
+        pitchId,
+        organizerUserId: ownerId,
+        challengerTeamId: teamCtx[home].id,
+        opponentTeamId: teamCtx[away].id,
+        startAt,
+        endAt,
+        priceAmountMinor: 0,
+        paymentStatus: "WAIVED",
+        format: SEED_FORMAT,
+        durationMinutes: 60,
+        status: "CONFIRMED",
+        ownerResponseDeadline: createdAt,
+        confirmedAt: createdAt,
+        createdAt,
+      });
+      const teams = { bookingId, home, away, pitch: t.pitch, startAt, endAt, createdAt };
+      if (startAt > now) {
+        addMatch({ ...teams, status: "SCHEDULED", withoutLineup: [home, away] });
+        continue;
+      }
+      if (match.homeScore === null || match.awayScore === null) {
+        // The owner forgot the score, so both Captains are asked for it.
+        const matchId = addMatch({ ...teams, status: "AWAITING_RESULTS", scoreRequestedAt: now });
+        const people = { matchId, pitchOwnerId: ownerId, ...captainsPayload(home, away) };
+        await notify("score.requested", `score:requested:${matchId}`, people, now);
+        continue;
+      }
+
+      const reportedAt = plus(endAt, 15 * MINUTE_MS);
+      const came = (score: number): OutcomeType => (match.walkover && score === 0 ? "NO_SHOW" : "COMPLETED");
+      const outcomes: [TeamKey, OutcomeType][] = [
+        [home, came(match.homeScore)],
+        [away, came(match.awayScore)],
+      ];
+      addAcceptedOutcomes({ bookingId, pitch: t.pitch, outcomes, reportedAt });
+      if (match.walkover) {
+        addMatch({ ...teams, status: "NO_SHOW" });
+        continue;
+      }
+      const score: Score = [match.homeScore, match.awayScore];
+      // Yesterday's can still be disputed.
+      const isVerified = plus(endAt, 48 * HOUR_MS) <= now;
+      const matchId = addMatch({ ...teams, status: isVerified ? "VERIFIED" : "CONSENSUS_PENDING" });
+      addSubmissions({ matchId, home, away, pitch: t.pitch, scores: { PITCH_OWNER: score }, firstAt: reportedAt });
+      const closes = isVerified ? plus(reportedAt, 24 * HOUR_MS) : farDeadline;
+      consensusWindows.push({
+        matchId,
+        proposedHomeScore: score[0],
+        proposedAwayScore: score[1],
+        opensAt: reportedAt,
+        closesAt: closes,
+        status: isVerified ? "VERIFIED" : "OPEN",
+        createdAt: reportedAt,
+      });
+      if (isVerified) addVerifiedResult({ matchId, home, away, score, method: "PITCH_OWNER", verifiedAt: closes });
+    }
   }
 
   // ---- Direct Bookings, around the Bookings above -----------------------------------------------
@@ -1338,6 +1485,9 @@ export async function resetAndSeed(
     db.teamLineupSlot.createMany({ data: lineupSlots }),
     db.teamAvailability.createMany({ data: availabilities }),
     db.matchChallenge.createMany({ data: challenges }),
+    db.tournament.createMany({ data: tournaments }),
+    db.tournamentEntry.createMany({ data: tournamentEntries }),
+    db.tournamentMatch.createMany({ data: tournamentMatches }),
     db.booking.createMany({ data: bookings }),
     db.directBooking.createMany({ data: directBookings }),
     db.match.createMany({ data: matches }),
@@ -1348,6 +1498,7 @@ export async function resetAndSeed(
     db.bookingOutcomeReport.createMany({ data: outcomeReports }),
     db.bookingTeamOutcome.createMany({ data: teamOutcomes }),
     db.matchResultSubmission.createMany({ data: submissions }),
+    db.matchConsensusWindow.createMany({ data: consensusWindows }),
     db.matchResult.createMany({ data: results }),
     db.matchResultDispute.createMany({ data: resultDisputes }),
     db.ratingHistory.createMany({ data: ratingHistories }),
@@ -1364,6 +1515,7 @@ export async function resetAndSeed(
     directBookings: directBookings.length,
     matches: matches.length,
     verifiedMatches: verifiedLog.length,
+    tournaments: tournaments.length,
     ratingHistories: ratingHistories.length,
     playerRatingHistories: ledger.histories.length,
     notifications: notifications.length,

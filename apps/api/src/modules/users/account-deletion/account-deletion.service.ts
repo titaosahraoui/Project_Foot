@@ -11,6 +11,7 @@ import * as matchesService from "../../matches/matches.service";
 import * as matchmakingService from "../../matchmaking/matchmaking.service";
 import * as notificationsService from "../../notifications/notifications.service";
 import * as teamsService from "../../teams/teams.service";
+import * as tournamentsService from "../../tournaments/tournaments.service";
 import * as repo from "./account-deletion.repository";
 
 /** A Player deletes their own account, after confirming it with a Sign-in method. */
@@ -89,7 +90,8 @@ export async function deletePlayer(plan: PlayerDeletionPlan, now: Date = new Dat
 /**
  * Erases the person and keeps the matches (ADR 0008). The Captain of each Team takes over what the
  * Player left unfinished there, and a Team left without a Player is archived and its upcoming
- * Bookings cancelled. All of it happens, or none. `confirmation` is how the Player confirmed it;
+ * Bookings cancelled. All of it happens, or none, and then such a Team withdraws from its
+ * tournaments (`queueWithdrawals`). `confirmation` is how the Player confirmed it;
  * staff give none.
  */
 async function deleteAccount(
@@ -98,7 +100,7 @@ async function deleteAccount(
   newCaptains: DeleteAccountDto["newCaptains"],
   now: Date,
 ): Promise<void> {
-  await withTransaction(async (tx) => {
+  const archivedTeamIds = await withTransaction(async (tx) => {
     const account = await repo.lockAccount(userId, tx);
     if (!account || account.deletedAt) throw new HttpError(401, "User no longer exists");
     if (confirmation) {
@@ -130,7 +132,9 @@ async function deleteAccount(
     // After the sessions and phones: signing out locks a phone before what is on its way there.
     await notificationsService.deleteNotificationsOf(userId, tx);
     await repo.eraseAccount(userId, now, tx);
+    return emptyTeamIds;
   });
+  await tournamentsService.queueWithdrawals(archivedTeamIds);
 
   logLifecycleTransition({
     actorId: userId,

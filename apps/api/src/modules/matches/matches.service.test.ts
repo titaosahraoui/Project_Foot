@@ -26,6 +26,7 @@ describe("matches.service (unit)", () => {
     status: "SCHEDULED" as const,
     createdAt: new Date("2026-10-10T12:00:00.000Z"),
     updatedAt: new Date("2026-10-10T12:00:00.000Z"),
+    scoreRequestedAt: null,
     participants: [
       {
         id: "part-1",
@@ -77,7 +78,7 @@ describe("matches.service (unit)", () => {
     giveUp();
     await scheduling;
 
-    expect(queued).toEqual(["lineup-lock", "result-deadline", "match-reminder", "reply-reminder", "score-reminder"]);
+    expect(queued.sort()).toEqual(["lineup-lock", "match-reminder", "reply-reminder", "result-deadline", "score-reminder"]);
   });
 
   it("limits result viewing to assigned roles, admins and active team members", async () => {
@@ -221,6 +222,7 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
     status: "SCHEDULED" as const,
     createdAt: new Date("2026-10-10T12:00:00.000Z"),
     updatedAt: new Date("2026-10-10T12:00:00.000Z"),
+    scoreRequestedAt: null,
     participants: [
       { id: "p-1", matchId, teamId: homeTeamId, captainId: homeCaptainId, role: "HOME" as const, createdAt: new Date() },
       { id: "p-2", matchId, teamId: awayTeamId, captainId: awayCaptainId, role: "AWAY" as const, createdAt: new Date() },
@@ -271,11 +273,12 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     vi.spyOn(repo, "lockMatch").mockResolvedValue();
+    vi.spyOn(repo, "findTournamentMatchId").mockResolvedValue(null);
   });
 
   // 1. Both Teams: Home and Away captains can submit before match start
   it("allows designated HOME captain to submit lineup before match start", async () => {
-    vi.spyOn(repo, "findMatchById").mockResolvedValueOnce(matchFixture);
+    vi.spyOn(repo, "findMatchById").mockResolvedValue(matchFixture);
     vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValue(null);
     vi.spyOn(teamsService, "validateMatchLineup").mockResolvedValueOnce(validPlayerCardMap);
     const createSpy = vi.spyOn(repo, "createLineupSnapshot").mockResolvedValueOnce(
@@ -316,7 +319,7 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
   });
 
   it("allows designated AWAY captain to submit lineup before match start", async () => {
-    vi.spyOn(repo, "findMatchById").mockResolvedValueOnce(matchFixture);
+    vi.spyOn(repo, "findMatchById").mockResolvedValue(matchFixture);
     vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValue(null);
     vi.spyOn(teamsService, "validateMatchLineup").mockResolvedValueOnce(validPlayerCardMap);
     const createSpy = vi.spyOn(repo, "createLineupSnapshot").mockResolvedValueOnce(
@@ -511,7 +514,7 @@ describe("submitMatchLineup & replaceMatchLineup (M09-T02 unit)", () => {
   // 6. Replacement
   it("allows replacement before deadline retaining previous snapshot version and incrementing version to 2", async () => {
     const existingV1 = mockCreatedSnapshot(homeTeamId, homeCaptainId, 1);
-    vi.spyOn(repo, "findMatchById").mockResolvedValueOnce(matchFixture);
+    vi.spyOn(repo, "findMatchById").mockResolvedValue(matchFixture);
     vi.spyOn(repo, "findLatestLineupSnapshot").mockResolvedValue(existingV1);
     vi.spyOn(teamsService, "validateMatchLineup").mockResolvedValueOnce(validPlayerCardMap);
 
@@ -625,6 +628,7 @@ describe("getMatchLineupsView (M09-T03 unit)", () => {
     status: "SCHEDULED" as const,
     createdAt: new Date("2026-10-10T12:00:00.000Z"),
     updatedAt: new Date("2026-10-10T12:00:00.000Z"),
+    scoreRequestedAt: null,
     participants: [
       { id: "p-1", matchId, teamId: homeTeamId, captainId: homeCaptainId, role: "HOME" as const, createdAt: new Date() },
       { id: "p-2", matchId, teamId: awayTeamId, captainId: awayCaptainId, role: "AWAY" as const, createdAt: new Date() },
@@ -751,6 +755,7 @@ describe("findMatchesForViewer single query list projection (M09-T05 unit)", () 
         status: "SCHEDULED" as const,
         createdAt: new Date(),
         updatedAt: new Date(),
+        scoreRequestedAt: null,
         homeTeam: { id: "team-1", name: "Team 1", logoUrl: null, rating: { rating: 1200 } },
         awayTeam: { id: "team-2", name: "Team 2", logoUrl: null, rating: { rating: 1150 } },
         homeCaptain: { id: "cap-1", displayName: "Captain One" },
@@ -789,6 +794,7 @@ describe("findMatchesForViewer single query list projection (M09-T05 unit)", () 
         status: "SCHEDULED" as const,
         createdAt: new Date(),
         updatedAt: new Date(),
+        scoreRequestedAt: null,
         homeTeam: { id: "team-1", name: "Team 1", logoUrl: null, rating: { rating: 1200 } },
         awayTeam: { id: "team-3", name: "Team 3", logoUrl: null, rating: { rating: 1300 } },
         homeCaptain: { id: "cap-1", displayName: "Captain One" },

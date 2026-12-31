@@ -23,6 +23,7 @@ import * as bookingsService from "../bookings/bookings.service";
 import { SUPPORTED_FORMATIONS, validateLineup } from "./lineup-rules";
 import * as matchesService from "../matches/matches.service";
 import * as notificationsService from "../notifications/notifications.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import { findPlayerByCode, getDeletedUserIds } from "../users/users.service";
 import { strength } from "./strength";
 import { replaceLiveLink } from "./team-link/new-link";
@@ -361,6 +362,7 @@ export async function archiveTeam(teamId: string, userId: string): Promise<TeamD
     }
     return repo.updateTeamStatus(teamId, "ARCHIVED", tx);
   });
+  await tournamentsService.queueWithdrawals([teamId]);
   const [rating, reliability] = await Promise.all([
     ratingsService.getTeamRating(teamId),
     bookingsService.getTeamReliabilitySummary(teamId),
@@ -617,13 +619,14 @@ export async function getTeamPlayers(
 
 /**
  * Before writing something about their Players: until `tx` ends none can delete their account, and
- * the Teams can't be archived. Two transactions can both hold it.
+ * the Teams can't be archived. Two transactions can both hold it, unless one asks for it `alone`.
  */
 export function lockTeams(
   teamIds: string[],
   tx: RepositoryContext,
+  { alone = false }: { alone?: boolean } = {},
 ): Promise<{ id: string; status: TeamStatus }[]> {
-  return repo.lockTeams(teamIds, tx);
+  return repo.lockTeams(teamIds, alone, tx);
 }
 
 /** The same for one Team, held by one transaction at a time. Null if there is no such Team. */

@@ -75,8 +75,13 @@ export * from "./weekly-bookings/weekly-bookings.service";
 export {
   bookTournamentMatches,
   cancelTournamentBookings,
+  findBookedTournamentMatch,
   getTournamentBookings,
+  moveTournamentBooking,
+  queueNoShows,
   recordTournamentMatchPlayed,
+  recordTournamentNoShow,
+  type ReportedNoShows,
   type TournamentMatchToBook,
 } from "./tournament-bookings/tournament-bookings.service";
 
@@ -773,8 +778,10 @@ export async function confirmBooking(
       );
     }
 
-    // The draw can come between the request and this answer.
-    await assertTeamsFreeOfTournaments([fresh.challengerTeamId, fresh.opponentTeamId], fresh, tx);
+    // The draw can come between the request and this answer. A match being moved waits for this one.
+    const teamIds = [fresh.challengerTeamId, fresh.opponentTeamId];
+    await teamsService.lockTeams(teamIds, tx);
+    await assertTeamsFreeOfTournaments(teamIds, fresh, tx);
 
     const applied = await repo.updateBookingIfStatus(
       bookingId,
@@ -1059,7 +1066,8 @@ export async function cancelUpcomingBookingsOfTeam(
         cancelledByUserId: actorId,
         responsibleTeamId: teamId,
         cancellationReason: null,
-        isLateCancellation: isLateCancellation(booking.startAt, now),
+        // The Team's withdrawal from the tournament counts instead, once for all its matches.
+        isLateCancellation: !booking.tournamentMatchId && isLateCancellation(booking.startAt, now),
       },
       tx,
     );
@@ -1465,7 +1473,7 @@ export async function reportBookingOutcome(
     );
   }
 
-  assertOrdinaryBooking(booking, "Its score says who came.");
+  assertOrdinaryBooking(booking, "Enter its score, or report a no-show, on the tournament.");
 
   // 2. Check for idempotent retry or conflict against existing report
   const existingReport = await repo.findOutcomeReportByBookingId(bookingId);
@@ -1763,13 +1771,19 @@ export async function recomputeTeamReliability(
   teamId: string,
   tx?: RepositoryContext,
 ): Promise<void> {
+  // One at a time for each Team, or two at once would each miss what the other has just written.
+  if (tx) await repo.lockTeamReliability(teamId, tx);
   const outcomes = await repo.findTeamOutcomesByTeamId(teamId, tx);
-  const mapped = outcomes.map((o) => ({
-    type: o.type,
-    state: o.state,
-    dispute: o.dispute ? { status: o.dispute.status } : null,
-  }));
-  const calc = calculateReliability(mapped);
+  const mapped = outcomes
+    .filter((o) => !o.excused)
+    .map((o) => ({
+      type: o.type,
+      state: o.state,
+      dispute: o.dispute ? { status: o.dispute.status } : null,
+    }));
+  // Leaving a tournament after its draw counts once, however many matches were left (Spec 26).
+  const withdrawals = await tournamentsService.countLateWithdrawals(teamId, tx);
+  const calc = calculateReliability([...mapped, ...Array<string>(withdrawals).fill("LATE_CANCELLATION")]);
 
   await repo.upsertTeamReliability(
     {

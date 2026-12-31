@@ -1,4 +1,5 @@
 import type {
+  RemoveTournamentEntryInput,
   TournamentEntry,
   TournamentEntryCheck,
   UpdateEntryFeePaymentInput,
@@ -6,8 +7,11 @@ import type {
 import { logLifecycleTransition } from "../../../lib/observability";
 import { withTransaction, type RepositoryContext } from "../../../lib/transaction";
 import { HttpError } from "../../../middleware/error-handler";
+import * as bookingsService from "../../bookings/bookings.service";
 import * as matchesService from "../../matches/matches.service";
 import * as teamsService from "../../teams/teams.service";
+import { isStillIn } from "../knockout";
+import { getScheduledMatches, lockTeamsAndPitches, teamIdsOf, updateMatches, type Cancellation } from "../pairings";
 import { haveDaysInCommon, matchDay } from "../schedule";
 import { lockTournamentById, type TournamentRecord } from "../tournaments.repository";
 import {
@@ -66,7 +70,7 @@ function assertEntriesOpen(tournament: TournamentRecord, now: Date): void {
 }
 
 async function assertNoOverlap(tournament: TournamentRecord, teamId: string, tx: RepositoryContext): Promise<void> {
-  const others = await repo.findOtherTournamentsOfTeam({ teamId, tournamentId: tournament.id }, tx);
+  const others = await repo.findOtherTournamentsOfTeams({ teamIds: [teamId], tournamentId: tournament.id }, tx);
   const overlapping = others.find((other) => haveDaysInCommon(tournament.matches, other.matches));
   if (overlapping) throw conflict(`This Team is already in ${overlapping.name}, which has dates in common`);
 }
@@ -125,6 +129,7 @@ export async function askToEnter(
       const existing = await repo.findEntry({ tournamentId, teamId }, tx);
       if (existing?.state === "ASKED" || existing?.state === "ACCEPTED") return existing.id;
       if (existing?.state === "DECLINED") throw conflict("The Host declined this Team");
+      if (existing?.state === "REMOVED") throw conflict("The Host removed this Team");
       assertEntriesOpen(tournament, now);
       if (team.city !== tournament.city) {
         throw new HttpError(422, "Only Teams from the tournament's City can enter", "CONDITIONS_VIOLATION");
@@ -189,7 +194,29 @@ export function declineEntry(
   );
 }
 
-/** Free of consequences until the draw. After it, withdrawing comes with #366. */
+/** Takes an accepted Team out. Once the draw is made, the matches it has left become Walkovers. */
+async function leaveTournament(
+  tournament: TournamentRecord,
+  { id, teamId }: repo.EntryRecord,
+  data: { state: "WITHDRAWN" } | { state: "REMOVED"; removalReason: string },
+  cancellation: Cancellation,
+  tx: RepositoryContext,
+): Promise<matchesService.NewMatch[]> {
+  if (tournament.status === "CANCELLED") throw conflict("This tournament is cancelled");
+  if (tournament.status === "OPEN") {
+    await repo.updateEntry(id, data, tx);
+    return [];
+  }
+  const locks = await lockTeamsAndPitches(teamIdsOf(tournament), tournament, tx);
+  if (!isStillIn(await getScheduledMatches(tournament, tx), teamId, new Date())) {
+    throw conflict("This Team has no match left in this tournament");
+  }
+  await repo.updateEntry(id, data, tx);
+  await bookingsService.recomputeTeamReliability(teamId, tx);
+  return updateMatches(tournament.id, locks, cancellation, tx);
+}
+
+/** Free of consequences until the draw. After it, withdrawing counts as one late cancellation. */
 export async function withdrawEntry(
   userId: string,
   tournamentId: string,
@@ -200,17 +227,52 @@ export async function withdrawEntry(
   // Before the command, so a repeated request is checked too.
   const { teamId } = await requireEntry(tournamentId, id);
   await teamsService.assertActiveCaptain(teamId, userId, true);
-  return runEntryCommand(
+  let scheduled: matchesService.NewMatch[] = [];
+  const entry = await runEntryCommand(
     { actorId: userId, tournamentId, name: "withdraw", key, input: { entryId: id }, now },
     async (tournament, tx) => {
-      const { state } = await requireEntry(tournamentId, id, tx);
-      if (state === "WITHDRAWN") return id;
-      assertBeforeDraw(tournament);
-      if (state === "DECLINED") throw conflict("The Host declined this Team");
-      await repo.updateEntry(id, { state: "WITHDRAWN" }, tx);
+      const current = await requireEntry(tournamentId, id, tx);
+      if (current.state === "WITHDRAWN") return id;
+      if (current.state === "DECLINED") throw conflict("The Host declined this Team");
+      if (current.state === "REMOVED") throw conflict("The Host removed this Team");
+      const cancellation = {
+        cancelledByUserId: userId,
+        responsibleTeamId: teamId,
+        reason: "The Team withdrew from the tournament",
+      };
+      scheduled = await leaveTournament(tournament, current, { state: "WITHDRAWN" }, cancellation, tx);
       return id;
     },
   );
+  await matchesService.queueMatchJobs(scheduled);
+  return entry;
+}
+
+/** The Host takes a Team out, before or after the draw. It never changes the Team's reliability. */
+export async function removeEntry(
+  userId: string,
+  tournamentId: string,
+  id: string,
+  { reason }: RemoveTournamentEntryInput,
+  key: string,
+  now: Date = new Date(),
+): Promise<TournamentEntry> {
+  let scheduled: matchesService.NewMatch[] = [];
+  const entry = await runEntryCommand(
+    { actorId: userId, tournamentId, name: "remove", key, input: { entryId: id, reason }, now },
+    async (tournament, tx) => {
+      assertHost(tournament, userId);
+      const current = await requireEntry(tournamentId, id, tx);
+      if (current.state === "REMOVED") return id;
+      if (current.state !== "ACCEPTED") throw conflict("This Team isn't in the tournament");
+      const cancellation = { cancelledByUserId: userId, responsibleTeamId: null, reason };
+      const removal = { state: "REMOVED" as const, removalReason: reason };
+      scheduled = await leaveTournament(tournament, current, removal, cancellation, tx);
+      return id;
+    },
+  );
+  await matchesService.queueMatchJobs(scheduled);
+  return entry;
 }
 
 /** In any state, also once cancelled: a refund happens outside FootConnect, and the Host then undoes the mark. */

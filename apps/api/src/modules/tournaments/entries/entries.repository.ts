@@ -45,6 +45,50 @@ export async function findAcceptedTeamIds(tournamentId: string, db: RepositoryCo
   return entries.map((entry) => entry.teamId);
 }
 
+/** Unless the Host removed the Team first. */
+export async function withdrawTeam(tournamentId: string, teamId: string, db: RepositoryContext): Promise<void> {
+  await db.tournamentEntry.updateMany({
+    where: { tournamentId, teamId, state: "ACCEPTED" },
+    data: { state: "WITHDRAWN" },
+  });
+}
+
+/** How often a Team withdrew from a tournament after its draw. */
+export function countLateWithdrawals(teamId: string, db: RepositoryContext = prisma): Promise<number> {
+  return db.tournamentEntry.count({ where: { teamId, state: "WITHDRAWN", group: { not: null } } });
+}
+
+/** Where archived Teams, or those of `teamIds`, are still accepted in a tournament that isn't over. */
+export function findArchivedEntries(teamIds?: string[]): Promise<{ tournamentId: string; teamId: string }[]> {
+  return prisma.tournamentEntry.findMany({
+    where: {
+      teamId: { in: teamIds },
+      state: "ACCEPTED",
+      team: { status: "ARCHIVED" },
+      tournament: { status: { not: "CANCELLED" }, matches: { some: { homeScore: null } } },
+    },
+    select: { tournamentId: true, teamId: true },
+    orderBy: { tournamentId: "asc" },
+  });
+}
+
+/** Declines the requests the Host didn't answer before entries closed. */
+export async function declineUnanswered(tournamentId: string, db: RepositoryContext): Promise<number> {
+  const { count } = await db.tournamentEntry.updateMany({
+    where: { tournamentId, state: "ASKED" },
+    data: { state: "DECLINED", unanswered: true },
+  });
+  return count;
+}
+
+/** They wait for an answer again, because entries reopened. */
+export async function reopenUnanswered(tournamentId: string, db: RepositoryContext): Promise<void> {
+  await db.tournamentEntry.updateMany({
+    where: { tournamentId, unanswered: true },
+    data: { state: "ASKED", unanswered: false },
+  });
+}
+
 /** Also a Team that was accepted and has withdrawn since. */
 export async function hasAcceptedOrPaidEntry(tournamentId: string, db: RepositoryContext): Promise<boolean> {
   const entry = await db.tournamentEntry.findFirst({
@@ -54,16 +98,16 @@ export async function hasAcceptedOrPaidEntry(tournamentId: string, db: Repositor
   return entry !== null;
 }
 
-/** The other tournaments the Team is in, with the times of their matches. */
-export function findOtherTournamentsOfTeam(
-  { teamId, tournamentId }: { teamId: string; tournamentId: string },
+/** The other tournaments these Teams are in, with the times of their matches. */
+export function findOtherTournamentsOfTeams(
+  { teamIds, tournamentId }: { teamIds: string[]; tournamentId: string },
   db: RepositoryContext,
 ): Promise<{ name: string; matches: { startAt: Date; endAt: Date }[] }[]> {
   return db.tournament.findMany({
     where: {
       id: { not: tournamentId },
       status: { not: "CANCELLED" },
-      entries: { some: { teamId, state: "ACCEPTED" } },
+      entries: { some: { teamId: { in: teamIds }, state: "ACCEPTED" } },
     },
     select: { name: true, matches: { select: { startAt: true, endAt: true } } },
   });

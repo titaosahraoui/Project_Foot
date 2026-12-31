@@ -146,6 +146,11 @@ export async function deleteNotificationsOf(userId: string, tx: RepositoryContex
   await repo.deleteEvents(playerJoinedKey(userId), tx);
 }
 
+/** For a match that was moved: its reminders name the old time, and are sent again for the new one. */
+export async function forgetReminders(eventKeyPrefixes: string[], tx: RepositoryContext): Promise<void> {
+  for (const prefix of eventKeyPrefixes) await repo.deleteEvents(prefix, tx);
+}
+
 /** What the Inbox already says about cancelled matches no longer reaches the phones. */
 export function dropPushesAboutMatches(matchIds: string[], tx: RepositoryContext): Promise<void> {
   return pushService.dropPushesAbout("match", matchIds, tx);
@@ -243,7 +248,7 @@ export interface MatchCancelledPayload {
   pitchName: string;
   /** Null for a tournament match, whose Booking has no messages of its own. */
   organizerUserId: string | null;
-  cancelledByUserId: string;
+  cancelledByUserId: string | null;
   responsibleTeamId: string | null;
   /** The Organizer's Team first. */
   sides: { teamId: string; opponentTeamName: string; userIds: string[] }[];

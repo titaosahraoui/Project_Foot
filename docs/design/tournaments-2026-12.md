@@ -250,7 +250,7 @@ A tournament's Booking is created confirmed, with a price of 0 and payment Waive
 - It uses `bookings.service`, `matches.service`, `teams.service` (`getTeamStrengths`), `pitches.service` (`lockPitch`) and `notifications.service`, and never their tables.
 - `matches.service.scheduleMatches` creates the matches from the tournament's Bookings, together, so participants, reminders and the kept Lineup are the same as today. It sends "Are you in?" for each match, which the message about the draw has to replace.
 - `verifyMatchResult` stays the only way to a Verified Result. `matches.service` tells `tournaments.service` when a score is entered, verified or changed.
-- The worker gets the closing date, the 12 hours for the draw, the 12 hours for the score and the 24 hours for a dispute. PostgreSQL holds the state, and every job can run twice. Nothing asks Captains for a score today (`requestMatchScores` is never called), so asking them after 12 hours is new.
+- The worker gets the closing date, the 12 hours for the draw, the 12 hours for the score and the 24 hours for a dispute. PostgreSQL holds the state, and every job can run twice. Only a tournament match asks its Captains for a score (`requestMatchScores`).
 - Publishing, accepting, drawing, withdrawing, moving and cancelling take an idempotency key. The draw's random seed is stored with it.
 - Contracts: a new `packages/shared/src/tournament.ts`.
 - Local world: one tournament open for entries, one in its groups, and one finished.

@@ -13,6 +13,7 @@ import * as bookingsService from "../modules/bookings/bookings.service";
 import * as matchesService from "../modules/matches/matches.service";
 import * as matchmakingService from "../modules/matchmaking/matchmaking.service";
 import * as notificationsService from "../modules/notifications/notifications.service";
+import * as tournamentsService from "../modules/tournaments/tournaments.service";
 
 // ---------------------------------------------------------------------------
 // Lifecycle Job Processor Router (M13-T02)
@@ -49,7 +50,8 @@ export async function handleLifecycleJob(
       return bookingsService.finalizeDueTeamOutcomes(deadlineDate);
     }
     case "lineup-lock": {
-      return matchesService.keepLineupsAtKickOff(resourceId, deadlineDate);
+      // The real time: a late job also looks at the matches that have started since this one.
+      return matchesService.keepLineupsAtKickOff(resourceId, reminderClock(deadlineDate)());
     }
     case "result-deadline": {
       return matchesService.processResultDeadlines(deadlineDate);
@@ -82,6 +84,23 @@ export async function handleLifecycleJob(
     }
     case "score-reminder": {
       return matchesService.sendScoreReminders(resourceId, reminderClock(deadlineDate));
+    }
+    // From here on, jobs go by the real time. One that runs late, after the worker was down, still
+    // gives the Captains all of theirs.
+    case "score-request": {
+      return matchesService.requestMatchScores(resourceId);
+    }
+    case "captain-score-deadline": {
+      return matchesService.endCaptainScores(resourceId);
+    }
+    case "tournament-entries-close": {
+      return tournamentsService.closeEntries(resourceId);
+    }
+    case "tournament-draw": {
+      return tournamentsService.drawOverdueTournament(resourceId);
+    }
+    case "tournament-withdrawal": {
+      return tournamentsService.withdrawArchivedTeam(resourceId);
     }
     default: {
       const exhaustiveCheck: never = jobName;
@@ -168,6 +187,11 @@ export async function reconcileLifecycleDeadlines(
     scoreReminders,
     replyReminders,
     matchReminders,
+    scoreRequests,
+    captainScoreDeadlines,
+    entryClosings,
+    drawDeadlines,
+    withdrawals,
   ] = await Promise.all([
     matchmakingService.getActiveAvailabilityDeadlines(),
     matchmakingService.getActiveChallengeDeadlines(),
@@ -181,6 +205,11 @@ export async function reconcileLifecycleDeadlines(
     matchesService.getActiveScoreReminders(now),
     matchesService.getActiveReplyReminders(now),
     matchesService.getActiveMatchReminders(now),
+    matchesService.getActiveScoreRequests(),
+    matchesService.getActiveCaptainScoreDeadlines(),
+    tournamentsService.getActiveEntryClosings(),
+    tournamentsService.getActiveDrawDeadlines(),
+    tournamentsService.getActiveWithdrawals(now),
   ]);
 
   const allJobs: Array<{
@@ -228,6 +257,11 @@ export async function reconcileLifecycleDeadlines(
     ...scoreReminders.map((r) => ({ jobName: "score-reminder" as const, ...r })),
     ...replyReminders.map((r) => ({ jobName: "reply-reminder" as const, ...r })),
     ...matchReminders.map((r) => ({ jobName: "match-reminder" as const, ...r })),
+    ...scoreRequests.map((r) => ({ jobName: "score-request" as const, ...r })),
+    ...captainScoreDeadlines.map((r) => ({ jobName: "captain-score-deadline" as const, ...r })),
+    ...entryClosings.map((r) => ({ jobName: "tournament-entries-close" as const, ...r })),
+    ...drawDeadlines.map((r) => ({ jobName: "tournament-draw" as const, ...r })),
+    ...withdrawals.map((r) => ({ jobName: "tournament-withdrawal" as const, ...r })),
   ];
 
   let enqueuedCount = 0;

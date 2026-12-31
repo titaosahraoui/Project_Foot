@@ -13,7 +13,7 @@ export const SEED_FORMAT: MatchFormat = "FIVE_A_SIDE";
 
 export const seedEmail = (local: string) => `${local}@${SEED_EMAIL_DOMAIN}`;
 
-export const TEAM_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m"] as const;
+export const TEAM_KEYS = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n"] as const;
 export type TeamKey = (typeof TEAM_KEYS)[number];
 export const CORE_TEAM_KEYS: readonly TeamKey[] = ["a", "b"];
 /** The Teams outside Algiers: two in Oran, then two in Blida. */
@@ -167,6 +167,17 @@ export const SEED_TEAMS: readonly SeedTeam[] = [
     lng: 2.8602,
     skillLevel: "INTERMEDIATE",
     players: ["Billel Guenane", "Raouf Ameur", "Yanis Laribi", "Seif Boualem", "Mounir Hachemi"],
+  },
+  {
+    // Has only played in tournaments.
+    key: "n",
+    name: "Birkhadem Athletic",
+    city: "ALGIERS",
+    district: "Birkhadem",
+    lat: 36.715,
+    lng: 3.05,
+    skillLevel: "INTERMEDIATE",
+    players: ["Mahfoud Derradji", "Idir Bouzidi", "Chafik Benali", "Nazim Hocine", "Rabah Tounsi"],
   },
 ];
 

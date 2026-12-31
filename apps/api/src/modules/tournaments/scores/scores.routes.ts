@@ -6,3 +6,4 @@ import * as c from "./scores.controller";
 export const tournamentScoresRouter: Router = Router({ mergeParams: true });
 
 tournamentScoresRouter.post("/:tournamentMatchId/score", asyncHandler(c.enterScoreHandler));
+tournamentScoresRouter.post("/:tournamentMatchId/no-show", asyncHandler(c.reportNoShowHandler));

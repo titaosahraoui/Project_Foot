@@ -1,5 +1,9 @@
 import type { Request, Response } from "express";
-import { askToEnterTournamentSchema, updateEntryFeePaymentSchema } from "@footconnect/shared";
+import {
+  askToEnterTournamentSchema,
+  removeTournamentEntrySchema,
+  updateEntryFeePaymentSchema,
+} from "@footconnect/shared";
 import { requireKey } from "../tournaments.controller";
 import * as service from "./entries.service";
 
@@ -28,6 +32,12 @@ export async function declineEntryHandler(req: Request, res: Response): Promise<
 
 export async function withdrawEntryHandler(req: Request, res: Response): Promise<void> {
   res.json(await service.withdrawEntry(req.userId!, req.params.id!, req.params.entryId!, requireKey(req)));
+}
+
+export async function removeEntryHandler(req: Request, res: Response): Promise<void> {
+  const key = requireKey(req);
+  const input = removeTournamentEntrySchema.parse(req.body);
+  res.json(await service.removeEntry(req.userId!, req.params.id!, req.params.entryId!, input, key));
 }
 
 export async function updateEntryFeePaymentHandler(req: Request, res: Response): Promise<void> {

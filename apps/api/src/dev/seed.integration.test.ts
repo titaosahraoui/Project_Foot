@@ -9,6 +9,8 @@ import { calculateReliability } from "../modules/bookings/reliability";
 import { checkRecommendationEligibility } from "../modules/matchmaking/recommendation-score";
 import { getLeaderboard, getPlayerElos, getWaitingPromotion } from "../modules/ratings/ratings.service";
 import { getTeamStrengths, strengthKey } from "../modules/teams/teams.service";
+import { findScheduleProblem, haveDaysInCommon } from "../modules/tournaments/schedule";
+import * as tournamentsService from "../modules/tournaments/tournaments.service";
 import { rebuildPlayerRatings } from "./rebuild-player-ratings";
 import {
   assertSeedAllowed,
@@ -34,6 +36,9 @@ const SEED_DB = "footconnect_test_seed";
 
 const admin = new PrismaClient({ datasources: { db: { url: `${SERVER_URL}/postgres` } } });
 const db = new PrismaClient({ datasources: { db: { url: `${SERVER_URL}/${SEED_DB}` } } });
+
+/** The last are those of the finished tournament: nine, one of them a Walkover. */
+const VERIFIED_MATCHES = CORE_FIXTURES.length + BACKGROUND_FIXTURES.length + CITY_FIXTURES.length + 8;
 
 const now = new Date();
 let firstRun: SeedSummary;
@@ -89,7 +94,7 @@ describe("development world", () => {
   it("rebuilds the same world on every run, with no leftovers", async () => {
     expect(secondRun).toEqual(firstRun);
     expect(await db.team.count({ where: { name: "Leftover junk" } })).toBe(0);
-    expect(secondRun).toMatchObject({ users: 66, teams: 13, pitches: 6 });
+    expect(secondRun).toMatchObject({ users: 71, teams: 14, pitches: 6, tournaments: 3 });
   });
 
   it("gives every account exactly one Role and the shared password", async () => {
@@ -100,7 +105,7 @@ describe("development world", () => {
     expect({ admins: byRole("ADMIN"), owners: byRole("PITCH_OWNER"), players: byRole("PLAYER") }).toEqual({
       admins: 1,
       owners: 4,
-      players: 61,
+      players: 66,
     });
 
     for (const email of [SEED_STAFF.admin.email, SEED_STAFF.owner.email, playerEmail("a", 0), playerEmail("b", 5), playerEmail("h", 4)]) {
@@ -187,9 +192,7 @@ describe("development world", () => {
       expect(team.ratingHistories).toHaveLength(outcomes.length);
     }
 
-    expect(await db.match.count({ where: { status: "VERIFIED" } })).toBe(
-      CORE_FIXTURES.length + BACKGROUND_FIXTURES.length + CITY_FIXTURES.length,
-    );
+    expect(await db.match.count({ where: { status: "VERIFIED" } })).toBe(VERIFIED_MATCHES);
     const newTeam = teams.find((t) => t.name === "Bir Mourad Rais FC")!;
     expect(newTeam.rating!.matchesPlayed).toBe(0);
   });
@@ -244,7 +247,7 @@ describe("development world", () => {
         }),
       });
       const seeded = await read();
-      expect(seeded.histories).toHaveLength((CORE_FIXTURES.length + BACKGROUND_FIXTURES.length + CITY_FIXTURES.length) * 10);
+      expect(seeded.histories).toHaveLength(VERIFIED_MATCHES * 10);
 
       await rebuildPlayerRatings({ confirm: true }, db);
       expect(await read()).toEqual(seeded);
@@ -354,7 +357,7 @@ describe("development world", () => {
         const { items } = await getLeaderboard({ area: city, page: 1, pageSize: 50 }, db);
         ranked[city] = items.map((item) => item.team.name);
       }
-      expect(ranked.ALGIERS).toHaveLength(7);
+      expect(ranked.ALGIERS).toHaveLength(8);
       expect(ranked.ORAN!.sort()).toEqual(["Akid Lotfi Stars", "Sidi El Houari FC"]);
       expect(ranked.BLIDA!.sort()).toEqual(["Bab Essebt FC", "Ouled Yaich United"]);
     });
@@ -370,9 +373,11 @@ describe("development world", () => {
     it("plays every match and challenge in the home Team's city", async () => {
       const bookings = await db.booking.findMany({ include: { pitch: true, challenge: true, challengerTeam: true } });
       for (const { pitch, challenge, challengerTeam } of bookings) {
-        expect(challenge!.city).toBe(challengerTeam!.city);
-        const agreed = { lat: challenge!.originLat, lng: challenge!.originLng };
-        expect(haversineKm(pitch, agreed)).toBeLessThanOrEqual(challenge!.radiusKm);
+        expect(isInCity(pitch, challengerTeam!.city)).toBe(true);
+        if (!challenge) continue; // a tournament match
+        expect(challenge.city).toBe(challengerTeam!.city);
+        const agreed = { lat: challenge.originLat, lng: challenge.originLng };
+        expect(haversineKm(pitch, agreed)).toBeLessThanOrEqual(challenge.radiusKm);
       }
     });
   });
@@ -481,7 +486,7 @@ describe("development world", () => {
 
     // 6. Played match awaiting scores: only the owner has submitted
     const awaiting = await db.match.findMany({
-      where: { status: "AWAITING_RESULTS" },
+      where: { status: "AWAITING_RESULTS", booking: { tournamentMatchId: null } },
       include: { resultSubmissions: true },
     });
     expect(awaiting).toHaveLength(1);
@@ -520,6 +525,72 @@ describe("development world", () => {
     const out = derby.find((reply) => reply.user.email === "player.a5@footconnect.local")!;
     expect(out.answer).toBe("OUT");
     expect(await db.teamLineupSlot.count({ where: { userId: out.userId, lineup: { teamId: out.teamId } } })).toBe(1);
+  });
+
+  describe("tournaments", () => {
+    const tournamentNamed = async (name: string) => {
+      const { id } = await db.tournament.findFirstOrThrow({ where: { name, host: { email: SEED_STAFF.owner.email } } });
+      const tournament = await tournamentsService.toTournament(await tournamentsService.requireTournament(id, db));
+      const played = await db.match.findMany({
+        where: { booking: { tournamentMatch: { tournamentId: id } } },
+        include: { homeTeam: true, awayTeam: true },
+      });
+      return { tournament, played };
+    };
+
+    it("has one open for entries, that both core Teams can still ask to enter", async () => {
+      const { id, status, closesAt, matches } = (await tournamentNamed("Casbah Night Cup")).tournament;
+      expect([status, matches.length]).toEqual(["OPEN", 15]);
+      expect(new Date(closesAt).getTime()).toBeGreaterThan(now.getTime() + SEED_MIN_DEADLINE_HOURS * 3_600_000);
+      const entries = await db.tournamentEntry.findMany({ where: { tournamentId: id }, include: { team: true } });
+      expect(entries.filter((entry) => entry.state === "ASKED")).toHaveLength(2);
+      expect(entries.map((entry) => entry.team.name)).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/Atlas Hydra FC|Casbah United/)]),
+      );
+    });
+
+    it("has one in its groups: scores to dispute, one missing, and matches to come", async () => {
+      const { tournament, played } = await tournamentNamed("Hydra Arena Cup");
+      const { status, matches, winner } = tournament;
+      expect([status, winner]).toEqual(["DRAWN", null]);
+      const teamsIn = (state: string) =>
+        played.filter((match) => match.status === state).flatMap((match) => [match.homeTeam.name, match.awayTeam.name]);
+      expect(played.filter((match) => match.status === "SCHEDULED" && match.startAt > now)).toHaveLength(8);
+      expect(teamsIn("CONSENSUS_PENDING")).toHaveLength(6);
+      expect(teamsIn("CONSENSUS_PENDING")).toContain("Atlas Hydra FC");
+      expect(teamsIn("AWAITING_RESULTS")).toEqual(["Bab El Oued FC", "Casbah United"]);
+      // Until the Host changes something, nothing about it is wrong.
+      expect(findScheduleProblem(matches.map((m) => ({ ...m, startAt: new Date(m.startAt), endAt: new Date(m.endAt) })))).toBeNull();
+    });
+
+    it("has one finished, with a Walkover, a shootout and a winner", async () => {
+      const { tournament, played } = await tournamentNamed("Indoor Five Trophy");
+      const { status, matches, winner, groups } = tournament;
+      expect([status, winner?.name]).toEqual(["DRAWN", "Bab El Oued FC"]);
+      expect(matches).toHaveLength(9);
+      expect(matches.every((match) => match.score)).toBe(true);
+      expect(matches.filter((match) => match.score!.walkover)).toHaveLength(1);
+      expect(played.map((match) => match.status).sort()).toEqual(["NO_SHOW", ...Array<string>(8).fill("VERIFIED")]);
+      expect(matches.filter((match) => match.score!.shootout)).toHaveLength(1);
+      expect(groups.map(({ standings }) => standings.map((row) => row.points))).toEqual([[6, 3, 0], [4, 3, 1]]);
+    });
+
+    it("never needs a Team in two places at once, nor in two tournaments with days in common", async () => {
+      const matches = await db.match.findMany({
+        where: { status: { not: "CANCELLED" } },
+        orderBy: { startAt: "asc" },
+      });
+      for (const { id } of await db.team.findMany()) {
+        const own = matches.filter((match) => match.homeTeamId === id || match.awayTeamId === id);
+        for (const [i, next] of own.slice(1).entries()) {
+          expect(next.startAt.getTime()).toBeGreaterThanOrEqual(own[i]!.endAt.getTime());
+        }
+      }
+      const tournaments = await db.tournament.findMany({ include: { matches: true } });
+      for (const [i, one] of tournaments.entries()) {
+        for (const other of tournaments.slice(i + 1)) expect(haveDaysInCommon(one.matches, other.matches)).toBe(false);
+      }
+    });
   });
 
   it("adds notifications for the in-flight states only, some unread", async () => {
