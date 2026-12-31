@@ -154,6 +154,8 @@ export function TournamentScreen({ route, navigation }: Props) {
   const entries = entriesQuery.data;
   const board = isHosting && entries ? hostBoard(tournament, entries, now) : null;
   const lists = entries ? hostEntries(entries, tournament.status) : null;
+  // The Host's list is read every 15 seconds, so it says first that a place is free.
+  const placesTaken = lists?.accepted.length ?? tournament.teams.length;
   const pitchNames = new Map(tournament.pitches.map((pitch) => [pitch.id, pitch.name]));
 
   const askToWithdraw = (entry: PlayerEntry, teamName: string) => {
@@ -235,12 +237,12 @@ export function TournamentScreen({ route, navigation }: Props) {
             caption={
               phase === "draw"
                 ? "Entries have closed, so you can't accept them now. The draw declines them."
-                : tournament.teams.length >= tournament.places
+                : placesTaken >= tournament.places
                   ? "Every place is taken."
                   : "Teams that ask to enter. Accept the ones you want before entries close."
             }
             entries={teamsOf("waiting")}
-            canAccept={phase === "open" && tournament.teams.length < tournament.places}
+            canAccept={phase === "open" && placesTaken < tournament.places}
           />
         ) : null}
 
@@ -293,7 +295,7 @@ export function TournamentScreen({ route, navigation }: Props) {
               <HostEntries
                 {...hostList}
                 title="Teams"
-                caption={`${tournament.teams.length} of ${tournament.places} places taken.${hasFee ? " Mark each Entry Fee once the Team has paid you." : ""}`}
+                caption={`${placesTaken} of ${tournament.places} places taken.${hasFee ? " Mark each Entry Fee once the Team has paid you." : ""}`}
                 entries={teamsOf("accepted")}
                 onRemove={(entryId) => navigation.navigate("TournamentReason", { tournamentId, entryId })}
               />

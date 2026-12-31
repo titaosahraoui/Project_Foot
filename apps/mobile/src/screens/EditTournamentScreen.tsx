@@ -33,7 +33,7 @@ function EditForm({ tournament, entries, onSaved }: { tournament: PlayerTourname
   const [attempted, setAttempted] = React.useState(false);
   const change = (changed: Partial<TournamentEditValues>) => setValues((v) => ({ ...v, ...changed }));
   const can = editableTerms(tournament, entries, now);
-  const check = checkTournamentEdit(values, opened, can, new Date());
+  const check = checkTournamentEdit(values, { ...opened, matches: tournament.matches }, can, new Date());
   const problems = attempted && !check.ok ? check.problems : [];
 
   const save = useMutation({

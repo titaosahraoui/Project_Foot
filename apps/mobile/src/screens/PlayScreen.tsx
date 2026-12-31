@@ -103,14 +103,16 @@ export function PlayScreen({ navigation }: Props) {
     queryKey: queryKeys.myMatches("upcoming", { pageSize: 10 }),
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 10, state: "upcoming" }),
   });
+  const hostingQuery = useHosting();
   const tournamentsQuery = useQuery({
     queryKey: queryKeys.tournaments({ cities: user?.cities ?? [], teamIds: teams.map((t) => t.id) }),
     queryFn: () => api.listPlayerTournaments(),
     enabled: teamsQuery.isSuccess,
     // Read again on the way back to Play: a proposal may have become a tournament meanwhile.
     subscribed: useIsFocused(),
+    // Or while Play is open, when the Host confirms on another phone.
+    refetchInterval: hostingQuery.data?.current ? 15_000 : false,
   });
-  const hostingQuery = useHosting();
 
   // The top bar: the Team's mark, "Play", and the Team's name with "Captain".
   const titleKey = `${team?.id}|${team?.name}|${isCaptain}`;
