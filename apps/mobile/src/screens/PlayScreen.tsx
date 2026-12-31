@@ -19,6 +19,7 @@ import {
   WindowBoard,
   WindowRow,
 } from "../components/matchmaking";
+import { TournamentRow } from "../components/tournament";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth-context";
 import { orderChallenges } from "../lib/challenge-board";
@@ -64,8 +65,9 @@ function PanelText({ children }: { children: string }) {
 /**
  * Play, the Matchday hub: your open window as a scoreboard with the screen's one lime button,
  * Find an opponent (Captains only), the window's opponents as crest tiles, Challenges (Received
- * and Sent), the next three matches, and Availability. A Player sees no opponents, no count and
- * no Find an opponent: recommendations are Captain-only.
+ * and Sent), the next three matches, tournaments, and Availability. A Player sees no opponents, no
+ * count and no Find an opponent: recommendations are Captain-only. Without a Team, tournaments are
+ * all there is to see.
  */
 export function PlayScreen({ navigation }: Props) {
   const { user } = useAuth();
@@ -99,6 +101,11 @@ export function PlayScreen({ navigation }: Props) {
     queryKey: queryKeys.myMatches("upcoming", { pageSize: 10 }),
     queryFn: () => api.getMyMatches({ page: 1, pageSize: 10, state: "upcoming" }),
   });
+  const tournamentsQuery = useQuery({
+    queryKey: queryKeys.tournaments({ cities: user?.cities ?? [], teamIds: teams.map((t) => t.id) }),
+    queryFn: () => api.listPlayerTournaments(),
+    enabled: teamsQuery.isSuccess,
+  });
 
   // The top bar: the Team's mark, "Play", and the Team's name with "Captain".
   const titleKey = `${team?.id}|${team?.name}|${isCaptain}`;
@@ -116,7 +123,7 @@ export function PlayScreen({ navigation }: Props) {
   const refresh = async () => {
     setRefreshing(true);
     try {
-      const queries = [teamsQuery, windowsQuery, opponentsQuery, queueQuery, lists.received, lists.sent, matchesQuery];
+      const queries = [teamsQuery, windowsQuery, opponentsQuery, queueQuery, lists.received, lists.sent, matchesQuery, tournamentsQuery];
       await Promise.all(queries.filter((q) => !q.isPending || q.isError).map((q) => q.refetch()));
     } finally {
       setRefreshing(false);
@@ -144,17 +151,36 @@ export function PlayScreen({ navigation }: Props) {
       </View>
     );
   }
+
+  const tournaments = (() => {
+    if (tournamentsQuery.isPending) return <View style={{ padding: 16 }}><ScreenState state="loading" /></View>;
+    if (tournamentsQuery.isError) return <View style={{ padding: 16 }}><ScreenState state="error" onRetry={() => void tournamentsQuery.refetch()} /></View>;
+    const { yours, inYourCities } = tournamentsQuery.data;
+    const listed = [...yours, ...inYourCities];
+    if (listed.length === 0) return <PanelText>No tournament in your cities. One appears here when a Pitch Owner publishes it.</PanelText>;
+    return listed.map((t, i) => (
+      <TournamentRow key={t.id} tournament={t} now={now} first={i === 0} onPress={() => navigation.navigate("Tournament", { tournamentId: t.id })} />
+    ));
+  })();
+  const refreshControl = <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />;
+
   if (!team) {
     return (
-      <View style={{ flex: 1, padding: 16, gap: 14 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: FONT.heading, fontSize: 40, textTransform: "uppercase", color: colors.textPrimary }}>
-          No Team yet
-        </Text>
-        <Text style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>
-          Play starts with a Team: publish when you want to play, then challenge an opponent.
-        </Text>
-        <Button variant="lime" label="Create a Team" onPress={() => navigation.navigate("CreateTeam")} />
-      </View>
+      <ScrollView className="bg-transparent flex-1" contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 26 }} refreshControl={refreshControl}>
+        <View style={{ gap: 14 }}>
+          <Text accessibilityRole="header" style={{ fontFamily: FONT.heading, fontSize: 40, textTransform: "uppercase", color: colors.textPrimary }}>
+            No Team yet
+          </Text>
+          <Text style={{ fontFamily: FONT.sans, fontSize: 15, lineHeight: 21, color: colors.textSecondary }}>
+            Play starts with a Team: publish when you want to play, then challenge an opponent.
+          </Text>
+          <Button variant="lime" label="Create a Team" onPress={() => navigation.navigate("CreateTeam")} />
+        </View>
+        <View style={{ gap: 10 }}>
+          <SectionHead title="Tournaments" />
+          <RowsPanel>{tournaments}</RowsPanel>
+        </View>
+      </ScrollView>
     );
   }
 
@@ -191,7 +217,7 @@ export function PlayScreen({ navigation }: Props) {
     <ScrollView
       className="bg-transparent flex-1"
       contentContainerStyle={{ padding: 16, paddingBottom: 28, gap: 26 }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.brand} colors={[colors.brand]} />}
+      refreshControl={refreshControl}
     >
       <Entrance index={0}>
         {windowsQuery.isPending ? (
@@ -256,6 +282,11 @@ export function PlayScreen({ navigation }: Props) {
       </Entrance>
 
       <Entrance index={4} style={{ gap: 10 }}>
+        <SectionHead title="Tournaments" />
+        <RowsPanel>{tournaments}</RowsPanel>
+      </Entrance>
+
+      <Entrance index={5} style={{ gap: 10 }}>
         <SectionHead title="Availability" count={windowsQuery.isSuccess ? open.length : undefined} />
         <RowsPanel>
           {open.length === 0 ? (

@@ -86,6 +86,8 @@ import { LeaderboardScreen } from "./src/screens/LeaderboardScreen";
 import { DivisionLadderScreen } from "./src/screens/DivisionLadderScreen";
 import { NotificationsScreen } from "./src/screens/NotificationsScreen";
 import { PushOfferScreen } from "./src/screens/PushOfferScreen";
+import { TournamentScreen } from "./src/screens/TournamentScreen";
+import { EnterTournamentScreen } from "./src/screens/EnterTournamentScreen";
 import { WhereYouPlayScreen } from "./src/screens/WhereYouPlayScreen";
 
 // The app has one theme. RNR's components use dark: classes, so force dark before the first render.
@@ -197,6 +199,9 @@ const SHARED_SCREENS: Record<
     },
   },
   PushOffer: { component: PushOfferScreen, options: { title: "Know when they answer", ...sheetOptions } },
+  Tournament: { component: TournamentScreen, options: { title: "Tournament" } },
+  // Up to 62 dates, so the sheet opens full height and scrolls.
+  EnterTournament: { component: EnterTournamentScreen, options: { title: "Ask to enter", ...sheetOptions, sheetAllowedDetents: [1] } },
 };
 
 /**
