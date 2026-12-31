@@ -283,6 +283,7 @@ export const stadium = {
   kindElo: "#3ddc97",
   kindDivision: "#f58ac2",
   kindTeam: "#ffb200",
+  kindTournament: "#e0b98a",
   kindOther: "#7d8574",
   /** A player card's face and the dashed outline of an empty position. */
   cardFace: "#1c231d",

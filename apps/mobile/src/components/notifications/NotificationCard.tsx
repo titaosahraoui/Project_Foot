@@ -3,7 +3,7 @@ import { PressBounce, raisedSurface } from "@/components/stadium";
 import type { NotificationDto } from "@footconnect/shared";
 import { colors, stadium } from "@footconnect/ui";
 import type { LucideIcon } from "lucide-react-native";
-import { Bell, Calendar, CalendarClock, CircleAlert, Medal, ShieldCheck, Swords, TrendingUp, Users } from "lucide-react-native";
+import { Bell, Calendar, CalendarClock, CircleAlert, Medal, ShieldCheck, Swords, TrendingUp, Trophy, Users } from "lucide-react-native";
 import * as React from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import {
@@ -21,6 +21,7 @@ const ICONS: Record<NotificationIconName, LucideIcon> = {
   "trending-up": TrendingUp,
   medal: Medal,
   users: Users,
+  trophy: Trophy,
   bell: Bell,
 };
 
@@ -33,6 +34,7 @@ const KIND_COLOR: Record<NotificationKind, string> = {
   elo: stadium.kindElo,
   division: stadium.kindDivision,
   team: stadium.kindTeam,
+  tournament: stadium.kindTournament,
   other: stadium.kindOther,
 };
 
@@ -116,7 +118,8 @@ export function NotificationCard({
         >
           {notification.title}
         </Text>
-        <Text numberOfLines={3} style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>
+        {/* The draw's message lists the Team's matches, so a tournament's is never cut. */}
+        <Text numberOfLines={meta.kind === "tournament" ? undefined : 3} style={{ fontFamily: FONT.sans, fontSize: 14, lineHeight: 19, color: colors.textSecondary }}>
           {notification.body}
         </Text>
         {problemText ? (

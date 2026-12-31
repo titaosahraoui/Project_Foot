@@ -12,13 +12,14 @@ import { groupByDay, isGone, resolveNotificationDeepLink } from "../lib/notifica
 import { queryKeys } from "../lib/query-keys";
 import { formatClock, formatWhen } from "../lib/time-words";
 
-/** Checks that a notification's Challenge, match or Booking still exists before opening it. */
+/** Checks that a notification's Challenge, match, Booking or tournament still exists before opening it. */
 async function stillExists(notification: NotificationDto): Promise<boolean> {
   const { resourceType, resourceId } = notification;
   if (!resourceId) return true;
   if (resourceType === "challenge") return Boolean(await api.getChallenge(resourceId));
   if (resourceType === "match") return Boolean(await api.getMatch(resourceId));
   if (resourceType === "booking") return Boolean(await api.getBooking(resourceId));
+  if (resourceType === "tournament") return Boolean(await api.getPlayerTournament(resourceId));
   return true;
 }
 

@@ -1,7 +1,14 @@
-import type { FormatCode, MatchReplyAnswer } from "@footconnect/shared";
+import {
+  tournamentStageName,
+  type FormatCode,
+  type MatchReplyAnswer,
+  type MatchTournament,
+  type TournamentScoreInput,
+} from "@footconnect/shared";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import * as notificationsService from "../notifications/notifications.service";
 import * as teamsService from "../teams/teams.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import * as repo from "./matches.repository";
 import { findReplies } from "./replies/replies.repository";
 
@@ -28,6 +35,7 @@ const scheduledKey = (matchId: string) => `match:scheduled:${matchId}`;
 const replyReminderKey = (matchId: string) => `match:reply-reminder:${matchId}`;
 const matchReminderKey = (matchId: string) => `match:reminder:${matchId}`;
 const repliesKey = (matchId: string) => `match:replies:${matchId}:`;
+const movedKey = (matchId: string) => `match:moved:${matchId}:`;
 
 /** What the keys of a match's reminders start with. */
 export const reminderKeys = (matchId: string) => [
@@ -74,13 +82,30 @@ export interface MatchCancellation {
   cancelledByUserId: string | null;
   /** The Team that cancelled, or null for the Pitch Owner. */
   responsibleTeamId: string | null;
+  /** Who hears of it from another message. */
+  toldUserIds?: string[];
 }
 
 /** Who books a match also gets the Booking's messages. Nobody does for a tournament match. */
 const toldByBooking = ({ booking }: repo.MatchWithDetail) =>
   booking.tournamentMatchId ? null : booking.organizerUserId;
 
-const toScheduledPayload = (match: repo.MatchWithDetail): notificationsService.MatchScheduledPayload => ({
+/** The tournament of each of these matches that has one, by match. */
+export async function tournamentsOf(
+  matches: repo.MatchWithDetail[],
+  tx?: RepositoryContext,
+): Promise<Map<string, MatchTournament>> {
+  const matchIds = new Map(
+    matches.flatMap(({ id, booking }) => (booking.tournamentMatchId ? [[booking.tournamentMatchId, id]] : [])),
+  );
+  const tournaments = await tournamentsService.getMatchTournaments([...matchIds.keys()], tx);
+  return new Map([...tournaments].map(([tournamentMatchId, found]) => [matchIds.get(tournamentMatchId)!, found]));
+}
+
+const toScheduledPayload = (
+  match: repo.MatchWithDetail,
+  tournament?: MatchTournament,
+): notificationsService.MatchScheduledPayload => ({
   matchId: match.id,
   startAt: match.startAt.toISOString(),
   pitchName: match.booking.pitch.name,
@@ -89,6 +114,7 @@ const toScheduledPayload = (match: repo.MatchWithDetail): notificationsService.M
     { teamId: match.homeTeamId, opponentTeamName: match.awayTeam.name },
     { teamId: match.awayTeamId, opponentTeamName: match.homeTeam.name },
   ],
+  tournament: tournament && { name: tournament.name, stageName: tournamentStageName(tournament) },
 });
 
 /** Asks every Player whom "Booking confirmed" doesn't reach. Call it as the match is scheduled. */
@@ -98,41 +124,99 @@ export async function announceMatch(matchId: string, tx?: RepositoryContext): Pr
   await notificationsService.recordOutboxEvent(scheduledKey(matchId), "match.scheduled", toScheduledPayload(match), tx);
 }
 
-/** The same for matches scheduled together. */
+/** The same for tournament matches scheduled together. The draw has a message of its own instead. */
 export async function announceMatches(matchIds: string[], tx: RepositoryContext): Promise<void> {
+  if (matchIds.length === 0) return;
   const matches = await repo.findMatchDetailsByIds(matchIds, tx);
+  const tournaments = await tournamentsOf(matches, tx);
   await notificationsService.recordOutboxEvents(
     "match.scheduled",
-    matches.map((match) => ({ eventKey: scheduledKey(match.id), payload: toScheduledPayload(match) })),
+    matches.map((match) => ({
+      eventKey: scheduledKey(match.id),
+      payload: toScheduledPayload(match, tournaments.get(match.id)),
+    })),
     tx,
   );
 }
 
+/** Tells the Captains, and the Players who aren't Out, the new time and Pitch. Call it once they are saved. */
+export async function announceMove(matchId: string, reason: string, now: Date, tx: RepositoryContext): Promise<void> {
+  const match = (await repo.findMatchDetailById(matchId, tx))!;
+  const sides: notificationsService.MatchMovedPayload["sides"] = [];
+  for (const side of await getSides(match, tx)) {
+    const captainId = await captainToTell(side, tx);
+    const told = side.players.filter(({ userId, answer }) => answer !== "OUT" || userId === captainId);
+    sides.push({ opponentTeamName: side.opponentTeamName, userIds: told.map(({ userId }) => userId) });
+  }
+  const payload: notificationsService.MatchMovedPayload = {
+    matchId,
+    startAt: match.startAt.toISOString(),
+    pitchName: match.booking.pitch.name,
+    reason,
+    sides,
+  };
+  await notificationsService.recordOutboxEvent(`${movedKey(matchId)}${now.getTime()}`, "match.moved", payload, tx);
+}
+
+/** Tells both Captains the score the Pitch Owner entered, which counts already, and until when to dispute it. */
+export async function announceTournamentScore(
+  matchId: string,
+  { homeScore, awayScore, shootout }: TournamentScoreInput,
+  disputeBy: Date,
+  tx: RepositoryContext,
+): Promise<void> {
+  const { homeTeam, awayTeam, homeCaptainId, awayCaptainId } = (await repo.findMatchDetailById(matchId, tx))!;
+  const payload: notificationsService.ScoreEnteredPayload = {
+    matchId,
+    homeTeamName: homeTeam.name,
+    awayTeamName: awayTeam.name,
+    homeScore,
+    awayScore,
+    shootout,
+    recipientUserIds: [homeCaptainId, awayCaptainId],
+    disputeBy: disputeBy.toISOString(),
+  };
+  await notificationsService.recordOutboxEvent(`score:entered:${matchId}`, "score.entered", payload, tx);
+}
+
+/** The message about the draw is how Players first heard of a group match. */
+const drawKeys = (tournament?: MatchTournament) =>
+  tournament?.stage === "GROUP" ? [tournamentsService.drawnKey(tournament.id)] : [];
+
 /**
- * Tells everyone who heard about these matches and isn't Out, except whom "Booking cancelled" tells
- * and whoever cancelled. Call it as the matches are cancelled.
+ * Tells everyone who heard about these matches and isn't Out, except whom "Booking cancelled" or
+ * another message tells, and whoever cancelled. Call it as the matches are cancelled.
  */
 export async function announceCancellations(
   matchIds: string[],
-  { cancelledByUserId, responsibleTeamId }: MatchCancellation,
+  { cancelledByUserId, responsibleTeamId, toldUserIds = [] }: MatchCancellation,
   tx: RepositoryContext,
 ): Promise<void> {
   const matches = await repo.findMatchDetailsByIds(matchIds, tx);
+  // A Player who joined since the match was scheduled may only have heard that it was moved.
+  const moves = await notificationsService.getEventKeys(matchIds.map(movedKey), tx);
   // Nobody who hasn't been asked yet needs to hear about it at all.
-  await notificationsService.withdrawOutboxEvents(matchIds.map(scheduledKey), new Date(), tx);
+  await notificationsService.withdrawOutboxEvents([...matchIds.map(scheduledKey), ...moves], new Date(), tx);
   await notificationsService.dropPushesAboutMatches(matchIds, tx);
 
   const cancelled = await withSides(matches, tx);
+  const tournaments = await tournamentsOf(matches, tx);
   const toTell = cancelled.flatMap(({ match, sides }) =>
     sides.flatMap(({ teamId, captainId, players }) =>
       players
-        .filter(({ answer }) => answer !== "OUT")
+        .filter(({ userId, answer }) => answer !== "OUT" && !toldUserIds.includes(userId))
         .map(({ userId, answer }) => ({
           teamId,
           userId,
           isExpected: answer === "IN" || userId === captainId,
           matchId: match.id,
-          eventKeys: [scheduledKey(match.id), replyReminderKey(match.id), matchReminderKey(match.id)],
+          eventKeys: [
+            scheduledKey(match.id),
+            replyReminderKey(match.id),
+            matchReminderKey(match.id),
+            ...drawKeys(tournaments.get(match.id)),
+            ...moves.filter((key) => key.startsWith(movedKey(match.id))),
+          ],
         })),
     ),
   );

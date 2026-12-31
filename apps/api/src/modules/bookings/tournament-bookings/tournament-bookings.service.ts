@@ -64,16 +64,17 @@ export async function bookTournamentMatches(
 }
 
 /**
- * Another time or Pitch for a Booking and its match, which stay confirmed. The caller holds both
- * Pitches' locks, has checked the calendar, and queues the match's jobs once it has committed.
+ * Another time or Pitch for a Booking and its match, which stay confirmed, and tells both Teams why.
+ * The caller holds both Pitches' locks, has checked the calendar, and queues the match's jobs once
+ * it has committed.
  */
 export async function moveTournamentBooking(
   { bookingId, matchId }: { bookingId: string; matchId: string },
-  time: { pitchId: string; startAt: Date; endAt: Date },
+  { reason, ...time }: { pitchId: string; startAt: Date; endAt: Date; reason: string },
   tx: RepositoryContext,
 ): Promise<matchesService.NewMatch> {
   await repo.moveBooking(bookingId, time, tx);
-  return matchesService.moveScheduledMatch(matchId, time, tx);
+  return matchesService.moveScheduledMatch(matchId, { ...time, reason }, tx);
 }
 
 /**

@@ -14,6 +14,7 @@ import { useMatch, useMatchResult } from "../components/match";
 import { api } from "../lib/api";
 import { problemFor, type FieldProblem } from "../lib/form-problems";
 import { checkDispute } from "../lib/match-forms";
+import { shootoutWords } from "../lib/match-page";
 import { queryKeys } from "../lib/query-keys";
 import { FONT } from "../theme/font-names";
 import type { SharedPagesParamList } from "../navigation";
@@ -25,8 +26,8 @@ function errorText(err: unknown): string {
 }
 
 /**
- * The dispute sheet, a native form sheet: the score the others agreed on between both crests,
- * then what happened, for an Admin to review. Dispute is never lime.
+ * The dispute sheet, a native form sheet: the score the others agreed on, or the Pitch Owner's in a
+ * tournament, between both crests, then what happened, for an Admin to review. Dispute is never lime.
  */
 export function DisputeScoreScreen({ route, navigation }: Props) {
   const { matchId } = route.params;
@@ -88,6 +89,9 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
     dispute.mutate(checked.input);
   };
   const reasonError = problemFor(problems, "reason");
+  const whose = match.tournament ? "The Pitch Owner entered" : "The others agreed on";
+  const { shootout } = resultQuery.data;
+  const penalties = shootout ? shootoutWords(shootout, match.homeTeam.name, match.awayTeam.name) : null;
 
   return (
     <ScrollView
@@ -104,10 +108,12 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
       {window ? (
         <View
           accessible
-          accessibilityLabel={`The others agreed on ${match.homeTeam.name} ${window.proposedHomeScore}, ${match.awayTeam.name} ${window.proposedAwayScore}`}
+          accessibilityLabel={[`${whose} ${match.homeTeam.name} ${window.proposedHomeScore}`, `${match.awayTeam.name} ${window.proposedAwayScore}`, penalties]
+            .filter(Boolean)
+            .join(", ")}
           style={[raisedSurface, { padding: 16, gap: 10, alignItems: "center" }]}
         >
-          <Eyebrow>The others agreed on</Eyebrow>
+          <Eyebrow>{whose}</Eyebrow>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
             <Crest teamId={match.homeTeam.id} name={match.homeTeam.name} size={40} />
             <Text allowFontScaling={false} style={{ fontFamily: FONT.heading, fontSize: 44, lineHeight: 46, color: colors.textPrimary, fontVariant: ["tabular-nums"] }}>
@@ -118,6 +124,9 @@ export function DisputeScoreScreen({ route, navigation }: Props) {
           <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary, textAlign: "center" }}>
             {match.homeTeam.name} v {match.awayTeam.name}
           </Text>
+          {penalties ? (
+            <Text style={{ fontFamily: FONT.sansMedium, fontSize: 13, color: colors.textSecondary, textAlign: "center" }}>{penalties}</Text>
+          ) : null}
         </View>
       ) : null}
 

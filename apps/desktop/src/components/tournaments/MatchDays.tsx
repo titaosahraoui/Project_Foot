@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
-import type { TournamentMatch } from "@footconnect/shared";
+import { tournamentStageName, type TournamentMatch } from "@footconnect/shared";
 import { formatAlgiersLongDate, formatAlgiersTime } from "@/lib/formatTime";
-import { matchesByDay, matchTeams, stageLabel } from "@/lib/tournaments";
+import { matchesByDay, matchTeams } from "@/lib/tournaments";
 
 type DayMatch = Pick<TournamentMatch, "number" | "stage" | "group" | "home" | "away" | "pitchId" | "startAt"> & Partial<Pick<TournamentMatch, "homeTeam" | "awayTeam">>;
 
@@ -30,7 +30,7 @@ export function MatchDays<T extends DayMatch>({ matches, pitchName, action, belo
                   <span className="w-12 shrink-0 font-medium text-foreground tabular-nums">{formatAlgiersTime(match.startAt)}</span>
                   <span className="min-w-0 flex-1 break-words text-foreground">{matchTeams(match)}</span>
                   <span className="w-44 shrink-0 text-muted-foreground tabular-nums">
-                    Match {match.number}, {stageLabel(match)}
+                    Match {match.number}, {tournamentStageName(match)}
                   </span>
                   <span className="w-40 shrink-0 truncate text-muted-foreground">{pitchName(match.pitchId)}</span>
                   {action?.(match)}

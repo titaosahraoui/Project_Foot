@@ -65,9 +65,10 @@ import { wasKnownInTime } from "./kick-off-lineups";
 import {
   announceCancellations,
   announceMatch,
-  announceMatches,
+  announceMove,
   messageTimes,
   reminderKeys,
+  tournamentsOf,
   type MatchCancellation,
 } from "./match-messages";
 import * as repo from "./matches.repository";
@@ -82,6 +83,7 @@ import type {
 
 export { getActiveLineupLocks, keepLineupsAtKickOff } from "./kick-off-lineups";
 export {
+  announceMatches,
   getActiveMatchReminders,
   getActiveReplyReminders,
   sendMatchReminder,
@@ -201,6 +203,15 @@ export function toMatchSummary(m: MatchWithDetail): MatchSummary {
     currency: m.booking.currency,
     paymentStatus: m.booking.paymentStatus as OfflinePaymentStatus,
   };
+}
+
+/** The same for a list, with the tournament of each match that has one. */
+async function toMatchSummaries(matches: MatchWithDetail[]): Promise<MatchSummary[]> {
+  const tournaments = await tournamentsOf(matches);
+  return matches.map((match) => ({
+    ...toMatchSummary(match),
+    tournament: tournaments.get(match.id),
+  }));
 }
 
 export function toMatchDetail(
@@ -438,8 +449,8 @@ export async function scheduleFromConfirmedBooking(
 
 /**
  * Schedules the matches of Bookings made in the same transaction, together: a draw has up to 24.
- * `now` is when those were confirmed.
- * Once that commits, the caller queues their jobs with `queueMatchJobs`.
+ * `now` is when those were confirmed. The caller tells the Players, with `announceMatches` unless
+ * another message does, and once that commits queues their jobs with `queueMatchJobs`.
  */
 export async function scheduleMatches(
   matches: (Pick<ScheduleMatchInput, "bookingId" | "pitchOwnerId" | "format"> & {
@@ -462,17 +473,17 @@ export async function scheduleMatches(
     })),
     tx,
   );
-  await announceMatches(scheduled.map((match) => match.id), tx);
   return scheduled;
 }
 
 /**
- * Another time for a scheduled match. What was sent about the old one is forgotten, so the
- * reminders go out again for the new one. The caller queues them with `queueMatchJobs`.
+ * Another time for a scheduled match, whose Booking has moved already. Both Teams are told. The
+ * reminders sent about the old one are forgotten, so they go out again for the new one. The caller
+ * queues them with `queueMatchJobs`.
  */
 export async function moveScheduledMatch(
   matchId: string,
-  { startAt, endAt }: { startAt: Date; endAt: Date },
+  { startAt, endAt, reason }: { startAt: Date; endAt: Date; reason: string },
   tx: RepositoryContext,
 ): Promise<NewMatch> {
   await repo.lockMatch(matchId, tx);
@@ -485,6 +496,7 @@ export async function moveScheduledMatch(
   }
   await repo.moveMatch(matchId, { startAt, endAt }, tx);
   await notificationsService.forgetReminders([...reminderKeys(matchId), `result:disputed:${matchId}`], tx);
+  await announceMove(matchId, reason, new Date(), tx);
   return { id: matchId, startAt, endAt, createdAt: match.createdAt };
 }
 
@@ -642,6 +654,7 @@ export async function getMatchDetail(
 
   const detail = toMatchDetail(match, actorId, actorRoles, userRoleInMatch, now);
   detail.viewerReplies = (await repliesService.getViewerReplies(actorId, [match])).get(matchId);
+  detail.tournament = (await tournamentsOf([match])).get(matchId);
   if (match.status === "VERIFIED") {
     const [changes, viewerPlayerRating] = await Promise.all([
       ratingsService.getMatchRatingChanges(matchId),
@@ -710,13 +723,13 @@ export async function getMyMatches(
     }),
     repo.countMatchesForViewer(where),
   ]);
-  const viewerReplies = await repliesService.getViewerReplies(actorId, items);
+  const [viewerReplies, summaries] = await Promise.all([
+    repliesService.getViewerReplies(actorId, items),
+    toMatchSummaries(items),
+  ]);
 
   return {
-    items: items.map((match) => ({
-      ...toMatchSummary(match),
-      viewerReplies: viewerReplies.get(match.id),
-    })),
+    items: summaries.map((match) => ({ ...match, viewerReplies: viewerReplies.get(match.id) })),
     total,
     page,
     pageSize,
@@ -776,7 +789,7 @@ export async function getOwnerMatches(
   ]);
 
   return {
-    items: items.map(toMatchSummary),
+    items: await toMatchSummaries(items),
     total,
     page,
     pageSize,
@@ -1939,11 +1952,12 @@ async function disputeLockedMatch(
   }
 
   // 3. Check window state
+  const tooLate = isTournament ? "This score can't be disputed any more" : null;
   const window = match.consensusWindow;
   if (!window || window.status !== "OPEN") {
     throw new HttpError(
       409,
-      "No open majority consensus window exists for this match",
+      tooLate ?? "No open majority consensus window exists for this match",
       "STATE_CONFLICT",
     );
   }
@@ -1952,7 +1966,7 @@ async function disputeLockedMatch(
   if (now.getTime() >= window.closesAt.getTime()) {
     throw new HttpError(
       409,
-      "Majority consensus window has closed",
+      tooLate ?? "Majority consensus window has closed",
       "STATE_CONFLICT",
     );
   }

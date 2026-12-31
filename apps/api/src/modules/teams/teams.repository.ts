@@ -1,5 +1,11 @@
 import { Prisma, type TeamStatus } from "@prisma/client";
-import { DEFAULT_CITY, type CreateTeamInput, type UpdateTeamInput } from "@footconnect/shared";
+import {
+  DEFAULT_CITY,
+  type City,
+  type CreateTeamInput,
+  type MatchFormat,
+  type UpdateTeamInput,
+} from "@footconnect/shared";
 import { prisma } from "../../lib/prisma";
 import type { RepositoryContext } from "../../lib/transaction";
 
@@ -110,6 +116,20 @@ export function findActiveMembers(
     where: { teamId: { in: teamIds }, status: "ACTIVE" },
     select: { teamId: true, userId: true },
   });
+}
+
+/** The Captains of a City's active Teams with a saved Lineup for this Format, or with none for any. */
+export async function findCaptainsByFormat(city: City, format: MatchFormat): Promise<string[]> {
+  const captains = await prisma.teamMembership.findMany({
+    where: {
+      role: "CAPTAIN",
+      status: "ACTIVE",
+      team: { city, status: "ACTIVE", OR: [{ lineups: { some: { format } } }, { lineups: { none: {} } }] },
+    },
+    select: { userId: true },
+    distinct: ["userId"],
+  });
+  return captains.map((captain) => captain.userId);
 }
 
 /** Keeps an account deletion from taking anyone out of these Teams until the transaction ends. */

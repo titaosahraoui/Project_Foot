@@ -60,6 +60,8 @@ export interface TournamentCancellation {
   /** The Team that withdrew, or null when the cancellation is nobody's fault. */
   responsibleTeamId: string | null;
   reason: string;
+  /** Who hears of it from a message of the tournament's own, so not once for each match. */
+  toldUserIds?: string[];
 }
 
 /** Cancels the Bookings that hold these matches now, in one statement. */

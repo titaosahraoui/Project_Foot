@@ -3,8 +3,12 @@ import { Prisma, type PlayerPosition, type PrismaClient } from "@prisma/client";
 import type { Queue } from "bullmq";
 import { hashPassword } from "../lib/password";
 import { calculateReliability } from "../modules/bookings/reliability";
-import { resolveEventNotifications } from "../modules/notifications/notifications.service";
-import { CITIES, cityArea, nextDivision, type DivisionLevel } from "@footconnect/shared";
+import {
+  resolveEventNotifications,
+  type TournamentDrawnPayload,
+  type TournamentOpenedPayload,
+} from "../modules/notifications/notifications.service";
+import { CITIES, cityArea, nextDivision, tournamentStageName, type DivisionLevel } from "@footconnect/shared";
 import { calculateEloDelta } from "../modules/ratings/elo";
 import { PlayerRatingLedger } from "../modules/ratings/ratings.service";
 import { SUPPORTED_FORMATIONS } from "../modules/teams/lineup-rules";
@@ -1226,6 +1230,8 @@ export async function resetAndSeed(
 
   // ---- Tournaments: one open for entries, one in its groups and one finished -------------------
 
+  // The worker sends these once it starts: who they are for depends on the Teams written below.
+  const tournamentEvents: Prisma.NotificationOutboxCreateManyInput[] = [];
   for (const t of SEED_TOURNAMENTS) {
     const id = randomUUID();
     const { id: pitchId, def: pitch, ownerId } = pitchCtx[t.pitch];
@@ -1270,7 +1276,28 @@ export async function resetAndSeed(
       });
     });
 
-    for (const match of playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now)) {
+    const played = playSeedTournament(t, { id: pitchId, bufferMinutes: pitch.bufferMinutes }, now);
+    if (!drawnAt) {
+      const payload = { tournamentId: id } satisfies TournamentOpenedPayload;
+      tournamentEvents.push({ eventType: "tournament.opened", eventKey: `tournament:opened:${id}`, payload });
+    } else if (played.some((match) => match.startAt > now)) {
+      const teams = Object.entries(t.groups!).flatMap(([group, inGroup]) =>
+        inGroup.map((team) => ({
+          teamId: teamCtx[team].id,
+          stageName: tournamentStageName({ stage: "GROUP", group }),
+          matches: played
+            .filter((match) => match.stage === "GROUP" && (match.home === team || match.away === team))
+            .map(({ home, away, startAt }) => ({
+              opponentTeamName: teamCtx[(home === team ? away : home)!].def.name,
+              startAt: startAt.toISOString(),
+            })),
+        })),
+      );
+      const payload = { tournamentId: id, tournamentName: t.name, teams } satisfies TournamentDrawnPayload;
+      tournamentEvents.push({ eventType: "tournament.drawn", eventKey: `tournament:drawn:${id}`, payload });
+    }
+
+    for (const match of played) {
       const { home, away, homeSource, awaySource, startAt, endAt, ...rest } = match;
       const tournamentMatchId = randomUUID();
       tournamentMatches.push({
@@ -1346,7 +1373,20 @@ export async function resetAndSeed(
         status: isVerified ? "VERIFIED" : "OPEN",
         createdAt: reportedAt,
       });
-      if (isVerified) addVerifiedResult({ matchId, home, away, score, method: "PITCH_OWNER", verifiedAt: closes });
+      if (isVerified) {
+        addVerifiedResult({ matchId, home, away, score, method: "PITCH_OWNER", verifiedAt: closes });
+        continue;
+      }
+      const entered = {
+        matchId,
+        homeTeamName: teamCtx[home].def.name,
+        awayTeamName: teamCtx[away].def.name,
+        homeScore: score[0],
+        awayScore: score[1],
+        recipientUserIds: [teamCtx[home].captainId, teamCtx[away].captainId],
+        disputeBy: closes.toISOString(),
+      };
+      await notify("score.entered", `score:entered:${matchId}`, entered, reportedAt);
     }
   }
 
@@ -1504,6 +1544,7 @@ export async function resetAndSeed(
     db.ratingHistory.createMany({ data: ratingHistories }),
     db.playerRatingHistory.createMany({ data: ledger.histories }),
     db.notification.createMany({ data: notifications }),
+    db.notificationOutbox.createMany({ data: tournamentEvents }),
   ]);
 
   return {

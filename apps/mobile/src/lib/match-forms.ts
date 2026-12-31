@@ -1,23 +1,37 @@
+import type { MatchTournament, SubmitMatchResultInput } from "@footconnect/shared";
 import type { FieldProblem, FormCheck } from "./form-problems";
 
 /** The most goals a Team can be given on the score sheet. */
 export const MAX_SCORE = 99;
 const MAX_REASON = 500;
 
-/** Both Teams' goals, each a whole number from 0 to 99. */
-export function checkScore(v: {
+interface Goals {
   home: number;
   away: number;
-}): FormCheck<{ homeScore: number; awayScore: number }> {
+}
+
+/** A knockout match of a tournament that ended level: penalties decided it. */
+export const needsShootout = (tournament: Pick<MatchTournament, "stage"> | undefined, { home, away }: Goals): boolean =>
+  !!tournament && tournament.stage !== "GROUP" && home === away;
+
+/** Both Teams' goals, each a whole number from 0 to 99, and the shootout when the match had one. */
+export function checkScore({ shootout, ...v }: Goals & { shootout?: Goals }): FormCheck<SubmitMatchResultInput> {
   const problems: FieldProblem[] = [];
   for (const field of ["home", "away"] as const) {
     const n = v[field];
     if (!Number.isInteger(n) || n < 0 || n > MAX_SCORE)
       problems.push({ field, message: "Enter 0 to 99." });
   }
-  return problems.length > 0
-    ? { ok: false, problems }
-    : { ok: true, input: { homeScore: v.home, awayScore: v.away } };
+  if (shootout && shootout.home === shootout.away) problems.push({ field: "shootout", message: "Somebody wins the penalties." });
+  if (problems.length > 0) return { ok: false, problems };
+  return {
+    ok: true,
+    input: {
+      homeScore: v.home,
+      awayScore: v.away,
+      ...(shootout ? { shootout: { homeScore: shootout.home, awayScore: shootout.away } } : {}),
+    },
+  };
 }
 
 /** The app's one reason check, for a score dispute and a Booking outcome dispute. */

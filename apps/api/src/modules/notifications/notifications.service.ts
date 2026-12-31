@@ -10,11 +10,13 @@ import {
   type NotificationDto,
   type PaginatedNotifications,
   type PlayerPromotion,
+  type Shootout,
 } from "@footconnect/shared";
 import { computeBackoffMs } from "../../lib/backoff";
 import { withTransaction, type RepositoryContext } from "../../lib/transaction";
 import { HttpError } from "../../middleware/error-handler";
 import * as teamsService from "../teams/teams.service";
+import * as tournamentsService from "../tournaments/tournaments.service";
 import * as usersService from "../users/users.service";
 import * as repo from "./notifications.repository";
 import * as pushService from "./push/push.service";
@@ -230,6 +232,8 @@ function formatKickOff(iso: string, now: Date): string {
   return `${day}${isFarAway ? ` ${algiersDate.format(date)}` : ""} ${algiersClock.format(date)}`;
 }
 
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
+
 /** What `match.scheduled` carries. Its recipients are worked out when it is sent. */
 export interface MatchScheduledPayload {
   matchId: string;
@@ -239,6 +243,29 @@ export interface MatchScheduledPayload {
   organizerUserId: string | null;
   /** The Organizer's Team first. */
   sides: { teamId: string; opponentTeamName: string }[];
+  /** For a tournament match: "Hydra Cup" and "Semi-final". */
+  tournament?: { name: string; stageName: string };
+}
+
+/** What `match.moved` carries: of each Team, whom the new time and Pitch concern. */
+export interface MatchMovedPayload {
+  matchId: string;
+  startAt: string;
+  pitchName: string;
+  reason: string;
+  sides: { opponentTeamName: string; userIds: string[] }[];
+}
+
+/** What `score.entered` carries: the Pitch Owner's score of a tournament match, for both Captains. */
+export interface ScoreEnteredPayload {
+  matchId: string;
+  homeTeamName: string;
+  awayTeamName: string;
+  homeScore: number;
+  awayScore: number;
+  shootout?: Shootout;
+  recipientUserIds: string[];
+  disputeBy: string;
 }
 
 /** What `match.cancelled` carries: of each Team, the Players who were asked and aren't Out. */
@@ -323,6 +350,42 @@ export interface PlayerPromotedPayload {
     /** Left out for a first Division: it would give away the Elo that Placement hid. */
     change?: number;
   }[];
+}
+
+/** What `tournament.opened` carries. The rest is read when it is sent: the Host can change it until then. */
+export interface TournamentOpenedPayload {
+  tournamentId: string;
+}
+
+/** What a Team's Captain is told about its Entry. */
+export type EntryEvent =
+  | "tournament.entry_accepted"
+  | "tournament.entry_declined"
+  | "tournament.entry_reopened"
+  | "tournament.entry_removed";
+export interface TournamentEntryPayload {
+  tournamentId: string;
+  tournamentName: string;
+  teamId: string;
+  /** Why the Host removed the Team. */
+  reason?: string;
+  /** Its Captain. */
+  recipientUserIds: string[];
+}
+
+/** What `tournament.cancelled` carries. */
+export interface TournamentCancelledPayload {
+  tournamentId: string;
+  tournamentName: string;
+  reason: string;
+  recipientUserIds: string[];
+}
+
+/** What `tournament.drawn` carries: each Team drawn, with its group matches in order. */
+export interface TournamentDrawnPayload {
+  tournamentId: string;
+  tournamentName: string;
+  teams: { teamId: string; stageName: string; matches: { opponentTeamName: string; startAt: string }[] }[];
 }
 
 export async function resolveEventNotifications(
@@ -536,14 +599,30 @@ export async function resolveEventNotifications(
     }
     // A Player in both Teams gets each of these once: both sides give them the same event key.
     case "match.scheduled": {
-      const { matchId, startAt, pitchName, organizerUserId, sides } = payload as MatchScheduledPayload;
+      const { matchId, startAt, pitchName, organizerUserId, sides, tournament } = payload as MatchScheduledPayload;
       if (new Date(startAt) <= now) return [];
+      const stage = tournament ? `${tournament.name}, ${lowerFirst(tournament.stageName)}: ` : "";
       return (await withPlayersNow(organizerUserId, sides)).flatMap(({ playerIds, opponentTeamName }) =>
         playerIds.map((recipientUserId) => ({
           recipientUserId,
           type: "MATCH_SCHEDULED",
           title: "New match",
-          body: `${opponentTeamName}, ${formatKickOff(startAt, now)} at ${pitchName}. Are you in?`,
+          body: `${stage}${opponentTeamName}, ${formatKickOff(startAt, now)} at ${pitchName}. Are you in?`,
+          resourceType: "match",
+          resourceId: matchId,
+          eventKey: `${eventKey}:${recipientUserId}`,
+        })),
+      );
+    }
+    case "match.moved": {
+      const { matchId, startAt, pitchName, reason, sides } = payload as MatchMovedPayload;
+      if (new Date(startAt) <= now) return [];
+      return sides.flatMap(({ opponentTeamName, userIds }) =>
+        userIds.map((recipientUserId) => ({
+          recipientUserId,
+          type: "MATCH_MOVED",
+          title: "Match moved",
+          body: `${opponentTeamName} is now ${formatKickOff(startAt, now)} at ${pitchName}: “${reason}”`,
           resourceType: "match",
           resourceId: matchId,
           eventKey: `${eventKey}:${recipientUserId}`,
@@ -761,16 +840,28 @@ export async function resolveEventNotifications(
           submitYours = ` Submit yours by ${formatDeadline(payload.submitBy)}.`;
         }
       }
-      // Only a tournament's score has this deadline. It counts already.
-      const canDispute = payload.disputeBy && now < new Date(payload.disputeBy);
-      const disputeIt = canDispute ? ` You can dispute it until ${formatDeadline(payload.disputeBy)}.` : "";
       return validRecipients.map((recipientUserId) => ({
         recipientUserId,
         type: "SCORE_SUBMITTED",
         title: "Score Submitted",
-        body: `${submitter} submitted a score.${submitYours}${disputeIt}`,
+        body: `${submitter} submitted a score.${submitYours}`,
         resourceType: "match",
         resourceId: payload.matchId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "score.entered": {
+      const { matchId, homeTeamName, awayTeamName, homeScore, awayScore, shootout, recipientUserIds, disputeBy } =
+        payload as ScoreEnteredPayload;
+      const penalties = shootout ? ` (${shootout.homeScore}–${shootout.awayScore} on penalties)` : "";
+      const disputeIt = now < new Date(disputeBy) ? ` You can dispute it until ${formatDeadline(disputeBy)}.` : "";
+      return recipientUserIds.map((recipientUserId) => ({
+        recipientUserId,
+        type: "SCORE_ENTERED",
+        title: "The score is in",
+        body: `${homeTeamName} ${homeScore}, ${awayTeamName} ${awayScore}${penalties}.${disputeIt}`,
+        resourceType: "match",
+        resourceId: matchId,
         eventKey: `${eventKey}:${recipientUserId}`,
       }));
     }
@@ -894,6 +985,90 @@ export async function resolveEventNotifications(
         eventKey: `${eventKey}:${recipientUserId}`,
       }));
     }
+    case "tournament.opened": {
+      const { tournamentId } = payload as TournamentOpenedPayload;
+      const opening = await tournamentsService.getOpening(tournamentId, now);
+      if (!opening) return [];
+      const { name, city, format, startAt, closesAt } = opening;
+      return (await teamsService.getCaptainsByFormat(city, format)).map((recipientUserId) => ({
+        recipientUserId,
+        type: "TOURNAMENT_OPENED",
+        title: "New tournament",
+        body: `${name} starts ${formatKickOff(startAt, now)}. Ask to enter by ${formatKickOff(closesAt, now)}.`,
+        resourceType: "tournament",
+        resourceId: tournamentId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "tournament.entry_accepted":
+    case "tournament.entry_declined":
+    case "tournament.entry_reopened":
+    case "tournament.entry_removed": {
+      const { tournamentId, tournamentName, teamId, reason, recipientUserIds } = payload as TournamentEntryPayload;
+      const team = await teamsService.getTeam(teamId);
+      const message = {
+        "tournament.entry_accepted": {
+          type: "TOURNAMENT_ENTRY_ACCEPTED",
+          title: "Your Team is in",
+          body: `${team.name} has a place in ${tournamentName}.`,
+        },
+        "tournament.entry_declined": {
+          type: "TOURNAMENT_ENTRY_DECLINED",
+          title: "Your Team isn't in",
+          body: `${team.name} didn't get a place in ${tournamentName}.`,
+        },
+        "tournament.entry_reopened": {
+          type: "TOURNAMENT_ENTRY_REOPENED",
+          title: "Your request is open again",
+          body: `The Host moved the closing date of ${tournamentName}, so ${team.name} waits for an answer again.`,
+        },
+        "tournament.entry_removed": {
+          type: "TOURNAMENT_ENTRY_REMOVED",
+          title: "Your Team was removed",
+          body: `The Host removed ${team.name} from ${tournamentName}: “${reason}”`,
+        },
+      }[eventType];
+      return recipientUserIds.map((recipientUserId) => ({
+        recipientUserId,
+        ...message,
+        resourceType: "tournament",
+        resourceId: tournamentId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "tournament.cancelled": {
+      const { tournamentId, tournamentName, reason, recipientUserIds } = payload as TournamentCancelledPayload;
+      return recipientUserIds.map((recipientUserId) => ({
+        recipientUserId,
+        type: "TOURNAMENT_CANCELLED",
+        title: "Tournament cancelled",
+        body: `${tournamentName} is cancelled: “${reason}”`,
+        resourceType: "tournament",
+        resourceId: tournamentId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
+    case "tournament.drawn": {
+      const { tournamentId, tournamentName, teams } = payload as TournamentDrawnPayload;
+      const players = await teamsService.getTeamPlayers(teams.map(({ teamId }) => teamId));
+      // One message each, also for a Player in two of the Teams.
+      const groupsOf = new Map<string, string[]>();
+      for (const { teamId, stageName, matches } of teams) {
+        const list = matches.map((match) => `${match.opponentTeamName}, ${formatKickOff(match.startAt, now)}`).join("; ");
+        for (const { userId } of players.get(teamId) ?? []) {
+          groupsOf.set(userId, [...(groupsOf.get(userId) ?? []), `${stageName}: ${list}.`]);
+        }
+      }
+      return [...groupsOf].map(([recipientUserId, groups]) => ({
+        recipientUserId,
+        type: "TOURNAMENT_DRAWN",
+        title: "The draw is made",
+        body: `${tournamentName}. ${groups.join(" ")}`,
+        resourceType: "tournament",
+        resourceId: tournamentId,
+        eventKey: `${eventKey}:${recipientUserId}`,
+      }));
+    }
     default:
       throw new Error(`Unhandled event type: ${eventType}`);
   }
@@ -986,7 +1161,11 @@ export async function withdrawOutboxEvents(
   await repo.markOutboxRecordsProcessed(eventKeys, now, tx);
 }
 
-/** For each of these, whether one of its events was sent to its user, in the same order. */
+/** The events recorded so far, sent or not, whose keys start with one of these. */
+export const getEventKeys = (eventKeyPrefixes: string[], tx: RepositoryContext) =>
+  repo.findEventKeys(eventKeyPrefixes, tx);
+
+/** For each of these, whether one of its events was sent to its user, or waits to be, in the same order. */
 export async function wereNotified(
   asked: { userId: string; eventKeys: string[] }[],
   tx: RepositoryContext,
@@ -994,7 +1173,9 @@ export async function wereNotified(
   const keys = asked.map(({ userId, eventKeys }) => eventKeys.map((eventKey) => `${eventKey}:${userId}`));
   const userIds = [...new Set(asked.map(({ userId }) => userId))];
   const sent = new Set(await repo.findSentEventKeys(userIds, keys.flat(), tx));
-  return keys.map((own) => own.some((key) => sent.has(key)));
+  const eventKeys = [...new Set(asked.flatMap((one) => one.eventKeys))];
+  const waiting = new Set(await repo.findWaitingEventKeys(eventKeys, tx));
+  return asked.map((one, i) => keys[i]!.some((key) => sent.has(key)) || one.eventKeys.some((key) => waiting.has(key)));
 }
 
 /**

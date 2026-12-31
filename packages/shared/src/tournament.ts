@@ -12,7 +12,14 @@ import {
   priceAmountMinorSchema,
 } from "./direct-booking";
 import { divisionLevelSchema } from "./division";
-import { currencyCodeSchema, daySchema, matchFormatSchema, utcDateTimeSchema } from "./domain";
+import {
+  currencyCodeSchema,
+  daySchema,
+  matchFormatSchema,
+  tournamentStageSchema,
+  utcDateTimeSchema,
+  type TournamentStage,
+} from "./domain";
 import { gameOptionDurationSchema } from "./game-option";
 import { matchScoreSchema, shootoutSchema } from "./match";
 
@@ -46,9 +53,15 @@ export const TOURNAMENT_MIN_TEAMS: Readonly<Record<TournamentPlaces, number>> = 
 export const tournamentStatusSchema = z.enum(["OPEN", "DRAWN", "CANCELLED"]);
 export type TournamentStatus = z.infer<typeof tournamentStatusSchema>;
 
-/** In the order they are played. */
-export const tournamentStageSchema = z.enum(["GROUP", "QUARTER_FINAL", "SEMI_FINAL", "FINAL"]);
-export type TournamentStage = z.infer<typeof tournamentStageSchema>;
+const KNOCKOUT_STAGE_NAMES: Readonly<Record<Exclude<TournamentStage, "GROUP">, string>> = {
+  QUARTER_FINAL: "Quarter-final",
+  SEMI_FINAL: "Semi-final",
+  FINAL: "Final",
+};
+
+/** "Group A", "Semi-final". */
+export const tournamentStageName = ({ stage, group }: { stage: TournamentStage; group: string | null }): string =>
+  stage === "GROUP" ? `Group ${group}` : KNOCKOUT_STAGE_NAMES[stage];
 
 const scheduleTermsSchema = z.object({
   places: tournamentPlacesSchema,

@@ -12,12 +12,13 @@ export interface TeamRef {
 }
 
 /**
- * A match as a card: the two Teams face to face on crests, when and where under them. It reads as
- * one item, "Team A versus Team B, when, where", and opens the match when it has `onPress`.
+ * A match as a card: the two Teams face to face on crests, with its tournament, when and where
+ * under them. It reads as one item, "Team A versus Team B, tournament, when, where", and opens the match when it has `onPress`.
  */
 export function MatchdayCard({
   home,
   away,
+  tournament,
   when,
   where,
   status,
@@ -25,6 +26,8 @@ export function MatchdayCard({
 }: {
   home: TeamRef;
   away: TeamRef;
+  /** "Hydra Cup · Semi-final", for a tournament match. */
+  tournament?: string;
   when: string;
   where?: string;
   /** A StatusChip. */
@@ -41,6 +44,9 @@ export function MatchdayCard({
         <TeamSide team={away} />
       </View>
       <View style={{ gap: 2, alignItems: "center" }}>
+        {tournament ? (
+          <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textPrimary, textAlign: "center" }}>{tournament}</Text>
+        ) : null}
         <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 15, color: colors.textPrimary, textAlign: "center" }}>{when}</Text>
         {where ? <Text style={{ fontFamily: FONT.sans, fontSize: 13, color: colors.textSecondary, textAlign: "center" }}>{where}</Text> : null}
       </View>
@@ -48,7 +54,7 @@ export function MatchdayCard({
     </>
   );
   const style = [raisedSurface, { padding: 16, gap: 12 }];
-  const label = `${home.name} versus ${away.name}, ${when}${where ? `, ${where}` : ""}`;
+  const label = [`${home.name} versus ${away.name}`, tournament, when, where].filter(Boolean).join(", ");
   if (!onPress) {
     return (
       <View accessible accessibilityLabel={label} style={style}>

@@ -208,7 +208,7 @@ A Pitch has no hourly price and no size of its own: Game Options replaced both. 
 
 ### Tournaments _(spec #360)_
 
-A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API runs one from publication to the final, with its Walkovers, changes and deadlines. In the dashboard, a Pitch Owner publishes one, answers its Teams, makes the Draw and runs it to the final. In the Player app, a Player finds one and follows it, and a Captain asks to enter and withdraws. Its messages, and its name on the match page ([#370](https://github.com/titaosahraoui/Project_Foot/issues/370)), aren't built yet.
+A Pitch Owner's competition for 8 or 16 Teams: groups of up to 4, then a knockout. The whole spec is [`design/tournaments-2026-12.md`](design/tournaments-2026-12.md). The API runs one from publication to the final, with its Walkovers, changes and deadlines. In the dashboard, a Pitch Owner publishes one, answers its Teams, makes the Draw and runs it to the final. In the Player app, a Player finds one, follows it and plays its matches, and a Captain asks to enter, withdraws and disputes a score. Who hears what is under [Messages about a Tournament](#messages-about-a-tournament).
 
 - `Tournament`: Host, City, name, Format, match length, places, Entry Fee, prize, note and closing date. States: `OPEN`, `DRAWN`, `CANCELLED`.
 - `TournamentMatch`: its stage, where each Team comes from ("A1", "Winner of match 13"), and the Pitch and time it holds from publication ([ADR 0013](adr/0013-a-tournament-match-holds-its-time-until-its-teams-are-known.md)). Later its two Teams, its Booking and its score. Cancelling the Tournament frees every time to come and cancels the matches that haven't started, without a cost for any Team. Those that have can still get their score, and nobody goes on.
@@ -605,7 +605,7 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
 - **Home** (Spec 16, #221): the active Team (the first one you captain, otherwise your first Team). Its top bar carries the Team's crest, Elo and Rank, and whether you're its Captain, next to the bell. Then, in order:
   - **The standing, as a scoreboard:** the full Division badge (92 points) beside the Elo, big and counting up, with the Division's word; Rank as "3 of 7" ("in Oran" under it, or "Top of Oran" for first place, by the Team's home city); the bar and "57 Elo to Platinum", and the last change; form as the last five W/D/L letters, oldest first; the W-D-L record; and reliability. An Unranked Team has the empty ball, "Unranked" and "First Division after one verified match" in place of the Elo and Rank. A tap opens the Leaderboard. It never shows a rating change that didn't happen.
   - **Needs your action** (Captains only): a deck of cards you swipe, from the viewer action queue (answer a challenge, book a Pitch or book again, submit or review the score, review a Booking outcome), soonest deadline first. The first card holds the screen's one lime button: the first action the app knows leads the deck. A kind it doesn't know is a plain card that opens Notifications. With nothing due, the deck holds "Find an opponent".
-  - **Next match:** a matchday card with both crests, the kick-off with its day, the Pitch and Format, and the status, with "Are you in?" (until kick-off), Set lineup and Directions under it. With no match, an empty card; it holds an outline "Find an opponent" when the deck already has actions.
+  - **Next match:** a matchday card with both crests, the Tournament and stage of a Tournament match ("Hydra Cup · Semi-final"), the kick-off with its day, the Pitch and Format, and the status, with "Are you in?" (until kick-off), Set lineup and Directions under it. With no match, an empty card; it holds an outline "Find an opponent" when the deck already has actions.
   - **Opponents for your window** (Captains only; a Player's Home leaves them out): the active Team's next open window and its first three opponents, each with its crest, Strength and the gap to yours ("69 above you"). A tap opens the **Team card**.
 - **Team card:** a native form sheet that opens from every opponent, on Home and on Play. It shows the other Team's crest, then its Strength as the main number with the gap to yours, over Elo ("Unranked" before its first Verified Result), Rank, W-D-L and reliability. Then why it fits your window ("Close in level (Strength within 70), 3 km away, same Format and time"), and the challenge's time and Format. "Add a message" opens a field. The lime **Send challenge** sends from the sheet, gives the success haptic, and opens the challenge's page in the tab you're in; **Team page** opens the full page.
 - **Team** (Spec 16, #216): the same Team Home shows. Its top bar carries the Team's crest, name, number of Players and "You're the Captain", with one action, **Your Teams**: a native form sheet listing your Teams (a tap shows that Team), Invitations with its count, **Have a Team code?** and New Team. Then, in order:
@@ -655,8 +655,12 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Panels:** Lineups side by side (position codes and names, the formation code, and Change for the Captain while the Lineup can still be set); Booking (Pitch, Slot, Game Option, Price with payment, Directions and Cancel the Booking, which asks first); and the Timeline.
   - **Setting the Lineup (Captain only):** a sheet that starts from the Lineup set for the match, otherwise the Team's saved Lineup for the Format. Players who are Out, or have left the Team, start outside it and their positions open empty. Each Player shows In, Out or No reply, on the pitch and in the list for a position, where In comes first and Out last. Saving with someone Out asks first: "Yacine B. said Out. Keep them in the Lineup?" _(spec #312)_
   - **Docked above the tab bar:** the state's one action. **Set lineup** or **Submit the score** in lime, or **Dispute** as an outline button (never lime). Before kick-off with nothing to do, **Directions**; a cancelled match offers **Open the challenge**.
+  - **In a Tournament** _(spec #360, #370)_, the hero also names the Tournament and the stage, and a tap opens the Tournament. There's no Price, Game Option or challenge.
+    - **After the match** it says that the Pitch Owner enters the score. Once entered, everyone sees the score between the crests, with any Shootout under it ("4–3 on penalties"). For a Captain, a bar drains the time left to dispute it, above **Dispute**. Both go the moment the time is up. A Player reads until when a Captain can.
+    - **When the Pitch Owner forgot it,** each Captain gets **Submit the score**. For a level knockout match the score sheet also asks for the penalties.
+    - **Once verified,** a match decided on penalties is a DRAW, as it is for Elo, and the line names who won them.
   - **The score sheet:** a native form sheet with both crests and a big score under each, typed on the number pad or changed with − and +. Each change springs the number with a haptic tick. A read-back ("Atlas Hydra FC win 3–1", "… and … draw 2–2") sits above the lime **Submit the score**, which gives the success haptic when sent.
-  - **The dispute sheet:** a native form sheet with the score the others agreed on between both crests, then "What happened?" for an Admin. **Dispute the score** is an outline button.
+  - **The dispute sheet:** a native form sheet with the score the others agreed on, or the Pitch Owner's in a Tournament, between both crests, then "What happened?" for an Admin. **Dispute the score** is an outline button.
 - **Booking flow** (Spec 16, #219): Step by step, from the Challenge page's Book a Pitch or Book again, in the tab you're in. Choose a Pitch, the Game Option and the Slot are three pushed pages. Each has:
   - **a glass top bar:** "Book a Pitch" over "Step n of 3 · Choose a …". Steps keep their numbers, so a skipped Game Option step goes from 1 to 3.
   - **the match strip:** both crests, the kick-off big with its day, the Format and the end time. On step 1, "Book by" drains from the acceptance to `bookingDeadline`, amber in its last fifth.
@@ -668,11 +672,11 @@ Tabs: **Home, Play, Team, Profile** ([ADR 0006](adr/0006-player-app-draws-its-ow
   - **Docked:** the lime Continue, then "Review Booking · 19:00". Until there's a choice it is grey and says what's missing ("Choose a Slot").
 - **Booking review:** a native form sheet with both crests and the Slot's kick-off between them, the Price big with "Pay at the Pitch", then the Pitch and the Game Option as rows with icons. The lime **Send Booking request** gives the success haptic and a "Request sent" moment, then the Challenge page shows the new state. On a failure, a red panel says why and the lime button becomes the way out: "Choose another Slot", "Choose another Game Option", "Choose another Pitch" or "Back to the challenge" (or Send Booking request again after a network failure). **Not now** is an outline button.
 - **Booking outcome:** a native form sheet with what the Pitch Owner reported for your Team, the deadline, the owner's note and your Team's reliability now. The lime **Accept** gives the success haptic; **Dispute** (outline) asks what happened, for an Admin.
-- **Matches:** Upcoming and Past behind a switch, each row with the kick-off big, both crests, the Pitch and the status. A past row adds its result and the Elo change at the time.
-- **Notifications** (Spec 16, #220): the Inbox, behind Home's bell in Home's stack. Challenge, Booking, outcome, score, dispute, Elo and Division events, each linking to the action it needs.
+- **Matches:** Upcoming and Past behind a switch, each row with the kick-off big, both crests, the Tournament and stage if it has one, the Pitch and the status. A past row adds its result and the Elo change at the time.
+- **Notifications** (Spec 16, #220): the Inbox, behind Home's bell in Home's stack. Challenge, Booking, outcome, score, dispute, Elo, Division and Tournament events, each linking to the action it needs.
   - **The scoreboard:** "Unread 2 of 3", the count counting up, with an outline **Mark all as read**, or "You're all caught up".
-  - **Cards** grouped by Today, Yesterday and Earlier, by the Algiers day. Each has an icon tile in its kind's colour (challenge, Booking, match, Booking outcome, Elo, Division, Team, or a plain bell for a kind the app doesn't know; never lime), the kind and the time, the title and the body. An unread card is raised, with a white dot and **NEW**; it reads as "New, Challenge, …".
-  - **Opening one** marks it read and opens its page in the stack you're in. When its challenge, match or Booking answers 404, the card says "This is no longer available."; any other failure says "Couldn't open this. Try again."
+  - **Cards** grouped by Today, Yesterday and Earlier, by the Algiers day. Each has an icon tile in its kind's colour (challenge, Booking, match, Booking outcome, Elo, Division, Team, Tournament, or a plain bell for a kind the app doesn't know; never lime), the kind and the time, the title and the body. An unread card is raised, with a white dot and **NEW**; it reads as "New, Challenge, …".
+  - **Opening one** marks it read and opens its page in the stack you're in. When its challenge, match, Booking or Tournament answers 404, the card says "This is no longer available."; any other failure says "Couldn't open this. Try again."
   - No lime button on this screen.
 - **Profile** (Spec 16, #220): the Player card, the Profile tab's first screen.
   - **The portrait card:** a band in the position's line colour with the position code big and its word, and the avatar; the name big with the email; Skill level as four pips and a word, the cities with a pin and "Location on" or "Location off", never a coordinate; the bio; then **Player Elo** in a block of its own, counting up beside the full Division badge (104 points), with the Division's word, the bar and "57 Elo to Platinum"; then Teams and Captain of along the bottom. During Placement the block shows the empty ball, "Placement 2/4", four pips and "2 more matches to your first Division". A tap on the block opens the Player's **ladder**.
@@ -752,8 +756,9 @@ Events include:
 - Challenge received, accepted, declined, cancelled and expired
 - Booking requested, confirmed, declined, cancelled and expired
 - A match scheduled, cancelled or about to start, who has replied, and a Player of the Lineup who is Out: [Messages about a match](#messages-about-a-match) below
+- A Tournament that opens, its Entries, its Draw, its moved matches and its scores: [Messages about a Tournament](#messages-about-a-tournament) below
 - Outcome reported, accepted, disputed and resolved
-- Score requested, and submitted by another party. When the other Captain submits, the message gives the reader's own deadline if they still have a score to submit: "Your opponent submitted a score. Submit yours by Sunday 21:30." _(spec #311)_ For a Tournament match both Captains hear that the Pitch Owner entered the score, and until when they can dispute it. They are asked for a score only when the Pitch Owner forgot it.
+- Score requested, and submitted by another party. When the other Captain submits, the message gives the reader's own deadline if they still have a score to submit: "Your opponent submitted a score. Submit yours by Sunday 21:30." _(spec #311)_ The Captains of a Tournament match are asked for a score only when the Pitch Owner forgot it.
 - A deadline approaching: the four reminders below
 - Majority awaiting dispute
 - Result disputed and resolved
@@ -797,14 +802,38 @@ _(spec #312)_
 - The worker rebuilds both reminders when it starts. A late 24-hour message is still sent until 2 hours before kick-off, and a late 2-hour one until kick-off.
 - A match cancelled before its first message was sent sends none, and pushes about it that are still waiting are dropped. "Is out" is deleted when that Player deletes their account. The date is added when the match is six days away or more.
 
+### Messages about a Tournament
+
+_(spec #360, #370)_
+
+| When                                                | Who is told                                                                                        | Push group              |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
+| It opens                                            | Captains of active Teams with that Home city and a saved Lineup for its Format, or no Lineup at all | Challenges and Bookings |
+| An Entry is accepted, declined or open again, or a Team removed | The Team's Captain, with the Host's reason for a removal                                | Challenges and Bookings |
+| It is cancelled                                     | The Captains of the Teams in it, with the reason                                                   | Challenges and Bookings |
+| The Draw is made                                    | Every Player of each Team, with their group matches                                                | Match day               |
+| A Team reaches a knockout match                     | Every Player of the Team: "Hydra Cup, semi-final: … Are you in?"                                    | Match day               |
+| A match is moved                                    | The Captains, and Players who aren't Out, with the Host's reason                                   | Match day               |
+| The Pitch Owner enters a score                      | Both Captains, with the score and until when they can dispute it                                   | Match day               |
+
+- A Team has no preferred Format of its own, so its saved Lineups stand for it.
+- An Entry nobody answered is declined when entries close or at the Draw, and its Captain is told then. They are told again if the Host moves the closing date and it waits for an answer once more.
+- A knockout match that moves before both its Teams are known tells nobody. They first hear of it with its new time.
+- A Walkover sends no message.
+- The message about the Draw takes the place of "Are you in?" for each group match. A Player in two of the Teams gets one, with both groups. The reminders 24 hours and 2 hours before kick-off stay.
+- Nobody hears the same thing twice. A Captain told that the Tournament is cancelled, or that their Team was removed, gets no "is cancelled" for each match. The Team's other Players do, for the matches they had heard of.
+- A Tournament cancelled before a message about its opening or its Draw was sent sends none.
+- The first three rows and the Draw open the Tournament, the others the match. An app from before these messages opens the Inbox.
+- What the Host has to do isn't a message: Teams to answer, a Draw to make and too few Teams are in Needs your action.
+
 ### Pushes to a Player's phone
 
 _(spec #311, [ADR 0010](adr/0010-pushes-go-through-expo.md). Off until each platform is switched on.)_
 
 | Group                       | Events                                                                                                                           |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders |
-| **Match day**               | Every message about a match, score requested and its reminder, a majority or a dispute, a Booking outcome to review              |
+| **Challenges and Bookings** | Challenge received, accepted, declined, cancelled, expired. Booking confirmed, declined, cancelled, expired. Their two reminders. A Tournament that opens or is cancelled, and a Team's Entry |
+| **Match day**               | Every message about a match, a Tournament's Draw, moved matches and scores, score requested and its reminder, a majority or a dispute, a Booking outcome to review |
 | **Results**                 | Team Elo updated, Promotion, first Division, result or outcome resolved                                                          |
 | **Your Teams**              | An invitation to a Team, a Player who joined yours _(spec #314)_                                                                  |
 

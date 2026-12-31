@@ -1,5 +1,6 @@
 import {
   TOURNAMENT_DAY_STARTS_AT_MINUTE,
+  tournamentStageName,
   tournamentStageSchema,
   type PlayerEntry,
   type PlayerTournament,
@@ -12,7 +13,7 @@ import {
   type TournamentSummary,
 } from "@footconnect/shared";
 import { FORMAT_LABEL } from "./booking-flow";
-import { scoreWords } from "./match-page";
+import { scoreWords, shootoutWords } from "./match-page";
 import { formatDzd } from "./money";
 import { signedChange } from "./rating-display";
 import type { StatusKind } from "./status-words";
@@ -74,11 +75,11 @@ export const entryFeeWords = (amountMinor: number): string => (amountMinor === 0
 /** What FootConnect does with the Entry Fee: nothing. */
 export const FEE_AT_VENUE = "You pay the Entry Fee at the venue. FootConnect doesn't handle it.";
 
-const STAGE_WORDS: Record<TournamentStage, { one: string; many: string }> = {
-  GROUP: { one: "Group match", many: "Group matches" },
-  QUARTER_FINAL: { one: "Quarter-final", many: "Quarter-finals" },
-  SEMI_FINAL: { one: "Semi-final", many: "Semi-finals" },
-  FINAL: { one: "Final", many: "Final" },
+const STAGE_MATCHES: Record<TournamentStage, string> = {
+  GROUP: "Group matches",
+  QUARTER_FINAL: "Quarter-finals",
+  SEMI_FINAL: "Semi-finals",
+  FINAL: "Final",
 };
 const lowerFirst = (text: string) => text[0]!.toLowerCase() + text.slice(1);
 
@@ -97,7 +98,7 @@ export function knockoutRounds<T extends Pick<TournamentMatch, "stage" | "number
   return tournamentStageSchema.options
     .filter((stage) => stage !== "GROUP")
     .map((stage) => ({
-      title: STAGE_WORDS[stage].many,
+      title: STAGE_MATCHES[stage],
       matches: matches.filter((m) => m.stage === stage).sort((a, b) => a.number - b.number),
     }))
     .filter((round) => round.matches.length > 0);
@@ -121,7 +122,7 @@ export function possibleDates(
     const [first, last] = [ofDay[0]!, ofDay.at(-1)!].map((m) => formatClock(m.startAt));
     return {
       date,
-      stages: stages.map((stage, i) => (i === 0 ? STAGE_WORDS[stage].many : lowerFirst(STAGE_WORDS[stage].many))).join(" and "),
+      stages: stages.map((stage, i) => (i === 0 ? STAGE_MATCHES[stage] : lowerFirst(STAGE_MATCHES[stage]))).join(" and "),
       kickOffs: first === last ? `Kick-off at ${first}` : `Kick-off from ${first} to ${last}`,
       clashes: own
         .filter((m) => eveningOf(m.startAt) === date || ofDay.some((t) => m.startAt < t.endAt && t.startAt < m.endAt))
@@ -132,10 +133,9 @@ export function possibleDates(
 
 /** "Group A", "Semi-final 1", "Final". */
 function stageName(match: Pick<TournamentMatch, "stage" | "group" | "number">, matches: readonly TournamentMatch[]): string {
-  if (match.stage === "GROUP") return `Group ${match.group}`;
-  const { one } = STAGE_WORDS[match.stage];
-  if (match.stage === "FINAL") return one;
-  return `${one} ${matches.filter((m) => m.stage === match.stage && m.number <= match.number).length}`;
+  const name = tournamentStageName(match);
+  if (match.stage === "GROUP" || match.stage === "FINAL") return name;
+  return `${name} ${matches.filter((m) => m.stage === match.stage && m.number <= match.number).length}`;
 }
 
 /** Where a knockout Team comes from while it isn't known: "First of group A", "Winner of semi-final 1". */
@@ -171,11 +171,7 @@ function matchStatus(
   now: Date,
 ): string | null {
   if (score?.walkover) return score.homeScore === score.awayScore ? "Walkover: both Teams lose 0–3" : "Walkover";
-  if (score?.shootout) {
-    const { homeScore, awayScore } = score.shootout;
-    const winner = homeScore > awayScore ? homeTeam : awayTeam;
-    return `${winner?.name} won ${scoreWords(Math.max(homeScore, awayScore), Math.min(homeScore, awayScore))} on penalties`;
-  }
+  if (score?.shootout) return shootoutWords(score.shootout, homeTeam?.name ?? "", awayTeam?.name ?? "");
   if (score) return null;
   if (status === "CANCELLED" && cancelledAt && startAt > cancelledAt) return "Cancelled";
   return new Date(endAt) <= now ? "Waiting for the score" : null;

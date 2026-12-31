@@ -5,6 +5,7 @@ import * as matchesService from "../matches/matches.service";
 import * as entriesRepo from "./entries/entries.repository";
 import { lockTeamsAndPitches, teamIdsOf, updateMatches } from "./pairings";
 import { addMinutes } from "./schedule";
+import { announceCancellation, announceEntry } from "./tournament-messages";
 import * as repo from "./tournaments.repository";
 import { logTransition, makeDraw, requireTournament } from "./tournaments.service";
 
@@ -38,11 +39,24 @@ function withLockedTournament<T>(
   });
 }
 
-/** Declines the Teams still waiting for an answer once entries have closed. */
+/** Declines the Teams still waiting for an answer, and tells their Captains. Returns how many. */
+export async function declineUnanswered(
+  tournament: repo.TournamentRecord,
+  now: Date,
+  tx: RepositoryContext,
+): Promise<number> {
+  const declined = await entriesRepo.declineUnanswered(tournament.id, tx);
+  for (const entry of declined) await announceEntry(tournament, entry, "tournament.entry_declined", now, tx);
+  return declined.length;
+}
+
+/** Once entries have closed, nobody waits for an answer any more. */
 export function closeEntries(id: string): Promise<{ declinedCount: number }> {
-  return withLockedTournament(id, async ({ status, closesAt }, tx) => ({
-    declinedCount: status === "OPEN" && new Date() >= closesAt ? await entriesRepo.declineUnanswered(id, tx) : 0,
-  }));
+  return withLockedTournament(id, async (tournament, tx) => {
+    const now = new Date();
+    const isClosed = tournament.status === "OPEN" && now >= tournament.closesAt;
+    return { declinedCount: isClosed ? await declineUnanswered(tournament, now, tx) : 0 };
+  });
 }
 
 /** Makes the draw the Host didn't make in time, or cancels a tournament that can't be played. */
@@ -59,6 +73,7 @@ export async function drawOverdueTournament(id: string): Promise<{ outcome: "dra
     const tooFew = activeTeamIds.size < TOURNAMENT_MIN_TEAMS[tournament.places as TournamentPlaces];
     if (tooFew || tournament.matches.some((match) => match.startAt <= now)) {
       const cancellationReason = tooFew ? "Too few Teams entered" : "The draw wasn't made before the first match";
+      await announceCancellation(tournament, cancellationReason, tx);
       await repo.cancelTournament(id, { cancelledAt: now, cancellationReason }, tx);
       return "cancelled";
     }

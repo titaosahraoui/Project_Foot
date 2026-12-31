@@ -8,6 +8,10 @@ export const matchFormatSchema = z.enum([
 ]);
 export type MatchFormat = z.infer<typeof matchFormatSchema>;
 
+/** The stages of a tournament, in the order they are played. */
+export const tournamentStageSchema = z.enum(["GROUP", "QUARTER_FINAL", "SEMI_FINAL", "FINAL"]);
+export type TournamentStage = z.infer<typeof tournamentStageSchema>;
+
 export const currencyCodeSchema = z.literal("DZD");
 export type CurrencyCode = z.infer<typeof currencyCodeSchema>;
 

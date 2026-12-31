@@ -6,13 +6,13 @@ import { ChevronRight } from "lucide-react-native";
 import * as React from "react";
 import { Text, View } from "react-native";
 import { FORMAT_LABEL } from "../../lib/booking-flow";
-import { matchStatusWords } from "../../lib/match-page";
+import { matchStatusWords, matchTournamentWords } from "../../lib/match-page";
 import { formatClock, formatDay } from "../../lib/time-words";
 import { FONT } from "../../theme/font-names";
 
 /**
  * One match in a list (Play, Matches): the kick-off big with its day, both crests and names, the
- * Pitch and the status. `detail` adds a line, such as a past match's result and Elo. One item.
+ * tournament it belongs to, the Pitch and the status. `detail` adds a line, such as a past match's result and Elo. One item.
  */
 function MatchRow({
   match,
@@ -27,14 +27,15 @@ function MatchRow({
   detail?: string;
   onPress: () => void;
 }) {
-  const status = matchStatusWords(match.status);
+  const status = matchStatusWords(match.status, match.tournament);
+  const tournament = match.tournament ? matchTournamentWords(match.tournament) : undefined;
   const kickOff = formatClock(match.startAt);
   const day = formatDay(match.startAt, now);
   const where = [match.pitch.name, FORMAT_LABEL[match.format]].filter(Boolean).join(" · ");
   return (
     <PressBounce
       role="button"
-      accessibilityLabel={[`${match.homeTeam.name} versus ${match.awayTeam.name}`, day, kickOff, where, detail, status.label].filter(Boolean).join(", ")}
+      accessibilityLabel={[`${match.homeTeam.name} versus ${match.awayTeam.name}`, tournament, day, kickOff, where, detail, status.label].filter(Boolean).join(", ")}
       accessibilityHint="Opens the match"
       onPress={onPress}
       scaleTo={0.98}
@@ -66,6 +67,7 @@ function MatchRow({
             </Text>
           </View>
         ))}
+        {tournament ? <Text style={{ fontFamily: FONT.sansSemibold, fontSize: 13, color: colors.textPrimary }}>{tournament}</Text> : null}
         <Text numberOfLines={2} style={{ fontFamily: FONT.sansMedium, fontSize: 12, color: colors.textSecondary }}>
           {where}
         </Text>

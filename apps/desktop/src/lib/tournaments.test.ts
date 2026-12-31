@@ -13,7 +13,6 @@ import {
   parseTournamentSearch,
   sortEntries,
   splitTournaments,
-  stageLabel,
   tournamentPhase,
 } from "./tournaments";
 
@@ -82,8 +81,6 @@ describe("the matches", () => {
     expect(matchTeams({ stage: "GROUP", group: "A", home: "A1", away: "A2" })).toBe("A1 v A2");
     expect(matchTeams(final)).toBe("Winner of 13 v Winner of 14");
     expect(matchTeams({ ...final, homeTeam: { id: "a", name: "Atlas Hydra", logoUrl: null }, awayTeam: null })).toBe("Atlas Hydra v Winner of 14");
-    expect(stageLabel(final)).toBe("Final");
-    expect(stageLabel({ stage: "GROUP", group: "B" })).toBe("Group B");
   });
 
   it("puts a match after midnight with the evening before, until 06:00", () => {

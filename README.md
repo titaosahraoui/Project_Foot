@@ -149,4 +149,4 @@ CI runs the typecheck, lint, unit tests and builds on every pull request, and th
 
 ## Status
 
-**v1.1.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. Specs 18 to 25 are merged into `dev` for the next release. The [changelog](CHANGELOG.md) lists what each release includes, what is waiting under **Unreleased**, and the known limits.
+**v1.1.0, pilot stage.** The whole loop is built. FootConnect isn't open to the public yet: the Player app isn't in the app stores, and the dashboard's installer isn't code-signed. Specs 18 to 26 are merged into `dev` for the next release. The [changelog](CHANGELOG.md) lists what each release includes, what is waiting under **Unreleased**, and the known limits.

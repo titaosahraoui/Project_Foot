@@ -124,12 +124,12 @@ export const PUSH_GROUPS: readonly { group: PushGroup; title: string; detail: st
   {
     group: "challengesAndBookings",
     title: "Challenges and Bookings",
-    detail: "Challenges, their answers, your Bookings, and deadlines to answer or book",
+    detail: "Challenges, their answers, your Bookings, tournaments to enter, and deadlines to answer or book",
   },
   {
     group: "matchDay",
     title: "Match day",
-    detail: "Match reminders, scores to submit, and results or Booking outcomes to review",
+    detail: "Match reminders, tournament draws and moved matches, scores to submit, and results or Booking outcomes to review",
   },
   { group: "results", title: "Results", detail: "Your Team's Elo, your Promotions, and settled disputes" },
   { group: "teams", title: "Your Teams", detail: "Invitations to a Team, and Players who join yours" },

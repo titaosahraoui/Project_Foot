@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { matchFormatSchema, utcDateTimeSchema } from "./domain";
+import { matchFormatSchema, tournamentStageSchema, utcDateTimeSchema } from "./domain";
 import {
   disputeBookingSummarySchema,
   offlinePaymentStatusSchema,
@@ -160,6 +160,16 @@ export const viewerMatchRepliesSchema = z.object({
 });
 export type ViewerMatchReplies = z.infer<typeof viewerMatchRepliesSchema>;
 
+/** The tournament a match belongs to, and its stage of it. */
+export const matchTournamentSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  stage: tournamentStageSchema,
+  /** A to D, for a group match. */
+  group: z.string().nullable(),
+});
+export type MatchTournament = z.infer<typeof matchTournamentSchema>;
+
 export const matchSummarySchema = z.object({
   id: z.string().uuid(),
   bookingId: z.string().uuid(),
@@ -190,6 +200,8 @@ export const matchSummarySchema = z.object({
    * for everyone else, and from an API without Replies.
    */
   viewerReplies: z.array(viewerMatchRepliesSchema).optional(),
+  /** Missing for an ordinary match, which has a challenge instead. */
+  tournament: matchTournamentSchema.optional(),
 });
 export type MatchSummary = z.infer<typeof matchSummarySchema>;
 

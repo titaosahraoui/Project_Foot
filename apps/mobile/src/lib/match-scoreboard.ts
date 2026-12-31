@@ -1,6 +1,6 @@
-import type { MatchDetail, MatchResultViewerState } from "@footconnect/shared";
+import type { MatchDetail, MatchResultViewerState, Shootout } from "@footconnect/shared";
 import { deadlineCountdown } from "./countdown";
-import { eloChangeWords, scoreWords, type MatchPageView } from "./match-page";
+import { eloChangeWords, scoreWords, toIso, type MatchPageView } from "./match-page";
 import { matchChangeWords } from "./player-elo-words";
 import { formatClock, formatDay } from "./time-words";
 
@@ -75,13 +75,14 @@ export type HeroCentre =
   | { kind: "clock"; clock: string; day: string; until: string | null; untilSpoken: string | null }
   | { kind: "live" }
   | { kind: "dashes" }
-  | { kind: "score"; home: number; away: number; caption: "Full time" };
+  | { kind: "score"; home: number; away: number; shootout: Shootout | null };
 
-export interface LineupLock {
+/** The one deadline that drains under the hero. */
+export interface HeroCountdown {
   remainingMs: number;
   totalMs: number;
-  /** The time left in words: "5 h 10 min". */
-  left: string;
+  /** "Lineup locks in 5 h 10 min", "Dispute within 23 h 10 min". */
+  label: string;
   /** The Captain's line under it; null for a Player. */
   line: string | null;
 }
@@ -98,8 +99,11 @@ export interface ResultCard {
 export interface MatchHero {
   tags: { home: string; away: string };
   centre: HeroCentre;
-  /** "Lineup locks in", draining from the Booking to the lineup deadline, before kick-off only. */
-  lineupLock: LineupLock | null;
+  /**
+   * Before kick-off, "Lineup locks in", draining from the Booking to the lineup deadline. After a
+   * tournament match, the time left to dispute the Pitch Owner's score.
+   */
+  countdown: HeroCountdown | null;
   /** A verified match's result from the viewer's side. */
   result: ResultCard | null;
 }
@@ -118,7 +122,25 @@ export function matchHero(input: {
 }): MatchHero {
   const { match, viewerSide, now } = input;
   const tags = { home: viewerSide === "home" ? "You" : "Home", away: viewerSide === "away" ? "You" : "Away" };
-  return { tags, centre: heroCentre(input), lineupLock: lineupLock(input), result: resultCard(input) };
+  return { tags, centre: heroCentre(input), countdown: disputeCountdown(input) ?? lineupLock(input), result: resultCard(input) };
+}
+
+/** For a Captain who can dispute the Pitch Owner's score of a tournament match. */
+function disputeCountdown({
+  match,
+  view,
+  result,
+  now,
+}: {
+  match: MatchDetail;
+  view: MatchPageView;
+  result: MatchResultViewerState | null;
+  now: Date;
+}): HeroCountdown | null {
+  const window = result?.consensusWindow;
+  if (!match.tournament || view.primary?.action !== "dispute" || !window) return null;
+  const { remainingMs, totalMs, left } = deadlineCountdown({ fromIso: toIso(window.opensAt), deadlineIso: toIso(window.closesAt), now });
+  return left ? { remainingMs, totalMs, label: `Dispute within ${left}`, line: null } : null;
 }
 
 function lineupLock({
@@ -131,7 +153,7 @@ function lineupLock({
   view: MatchPageView;
   viewerIsCaptain: boolean;
   now: Date;
-}): LineupLock | null {
+}): HeroCountdown | null {
   const deadline = match.viewerActions.lineupDeadline;
   if (view.state !== "upcoming" || !deadline) return null;
   const countdown = deadlineCountdown({ fromIso: match.createdAt, deadlineIso: deadline, now });
@@ -139,7 +161,7 @@ function lineupLock({
   return {
     remainingMs: countdown.remainingMs,
     totalMs: countdown.totalMs,
-    left: countdown.left,
+    label: `Lineup locks in ${countdown.left}`,
     line: viewerIsCaptain ? "Your Lineup is what counts your Players' Appearances." : null,
   };
 }
@@ -185,13 +207,20 @@ function heroCentre({
       return { kind: "live" };
     case "verified": {
       const final = result?.result;
-      return final ? { kind: "score", home: final.homeScore, away: final.awayScore, caption: "Full time" } : { kind: "dashes" };
+      return final
+        ? { kind: "score", home: final.homeScore, away: final.awayScore, shootout: result.shootout ?? null }
+        : { kind: "dashes" };
     }
     case "score-due":
     case "waiting":
     case "majority":
-    case "disputed":
-      return { kind: "dashes" };
+    case "disputed": {
+      // Nobody hides the score of a tournament match: the Pitch Owner's counts at once.
+      const entered = match.tournament && result?.consensusWindow;
+      return entered
+        ? { kind: "score", home: entered.proposedHomeScore, away: entered.proposedAwayScore, shootout: result.shootout ?? null }
+        : { kind: "dashes" };
+    }
     case "upcoming":
     case "cancelled":
     case "no-show": {
